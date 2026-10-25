@@ -12,7 +12,7 @@ import { captureSnapshot, restoreSnapshot } from '@/features/canvas/hooks/useUnd
  */
 function recipe(): RecipeNodeData {
   const port = (portId: string) => ({ portId, category: 'item', id: 'resource', amount: 1, routing_mode: 'wired' as const })
-  return { recipe_id: 'r', machine_name: 'r', system: 'vanilla', duration_seconds: 1, inputs: [], outputs: [], base_inputs: [port('in')], base_outputs: [port('out')], base_utility_inputs: [port('utility-in')], base_utility_outputs: [port('utility-out')], metadata: {} }
+  return { recipe_id: 'r', machine_name: 'r', system: 'vanilla', recipe_type_id: 'custom_generic', recipe_type_parameters: {}, duration_seconds: 1, inputs: [], outputs: [], base_inputs: [port('in')], base_outputs: [port('out')], base_utility_inputs: [port('utility-in')], base_utility_outputs: [port('utility-out')], metadata: {} }
 }
 
 const edges: Edge[] = [

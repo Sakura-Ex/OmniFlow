@@ -1,4 +1,4 @@
-import { recommendInstalled, buildStartupChecklist } from './installation'
+import { projectMachineInstallation, buildStartupChecklist } from './installation'
 import { computeCapexList } from './capEx'
 import type { LPResponse } from '@/common/types/lp'
 import type { CalculateResponse, CalculationNodeResult, NetSummary } from '@/common/types/api'
@@ -17,13 +17,7 @@ export function mapCalculationResult(model: CompiledNetwork, response: LPRespons
   response.solution?.values.forEach((value, index) => {
     const origin = model.provenance.variables[index]
     if (origin.kind === 'operation' && origin.nodeId) {
-      const recipe = model.recipeDefinitions[origin.nodeId]
-      const policy = model.configuration.machines[origin.nodeId]
-      const fixed = policy ? policy.installed : recipe?.mode === 'limit' ? recipe.manual_machines ?? null : null
-      const recommended = recommendInstalled(value, index, model, response)
-      const planned = fixed ?? recommended
-      const existing = policy?.existing ?? null
-      nodeResults[origin.nodeId] = { operating_equivalent: value, recommended_installed: recommended, fixed_installed: fixed, planned_installed: planned, existing_installed: existing, additional_installed: existing === null ? null : Math.max(0, planned - existing), utilization: value <= 0 || planned <= 0 ? null : value / planned }
+      nodeResults[origin.nodeId] = projectMachineInstallation(value, index, model, response)
     }
     if (!['source', 'delivery', 'spill'].includes(origin.kind)) return
     const net = nets.find(item => item.id === origin.netId)

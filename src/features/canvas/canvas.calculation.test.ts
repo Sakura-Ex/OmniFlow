@@ -1,3 +1,4 @@
+import { calculationDocumentKey } from '@/features/calculation/calculationSession'
 import { beforeEach, expect, it } from 'vitest'
 import { useCanvasStore } from './canvas.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
@@ -8,7 +9,7 @@ beforeEach(() => {
   useCanvasStore.getState().resetCanvas()
   useRecipeStore.setState({ recipes: {
     recipe: {
-      recipe_id: 'recipe', machine_name: 'Machine', system: 'custom',
+      recipe_id: 'recipe', machine_name: 'Machine', system: 'custom', recipe_type_id: 'custom_generic', recipe_type_parameters: {},
       duration_seconds: 1, inputs: [], outputs: [], metadata: {},
       base_inputs: [{ category: 'item', id: 'catalyst', amount: 1, consumable: false }],
     },
@@ -116,4 +117,16 @@ it('retains result-owned labels and units across edits, panel lifetimes and fail
     useSettingsStore.getState().setEnvironment(settings)
     useGlobalResourceTable.setState({ entries })
   }
+})
+
+
+it('ignores rebuilt compatibility port aliases but detects changes to authoritative recipe amounts', () => {
+  const state = useCanvasStore.getState()
+  const key = () => calculationDocumentKey(state.nodes, state.edges, useRecipeStore.getState().recipes, state.networkConfiguration, useSettingsStore.getState().units)
+  const before = key()
+  const recipe = useRecipeStore.getState().recipes.recipe
+  useRecipeStore.setState({ recipes: { recipe: { ...recipe, inputs: structuredClone(recipe.base_inputs!) } } })
+  expect(key()).toBe(before)
+  useRecipeStore.setState({ recipes: { recipe: { ...recipe, base_inputs: recipe.base_inputs!.map(port => ({ ...port, amount: 2 })) } } })
+  expect(key()).not.toBe(before)
 })

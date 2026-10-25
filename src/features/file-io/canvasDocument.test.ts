@@ -1,127 +1,108 @@
-import exportedDocumentJson from '../../../fixtures/documents/legacy-v4-export.json?raw'
 import { describe, expect, it } from 'vitest'
-import type { RecipeNodeData } from '@/common/types/recipe'
-import { readCanvasDocument } from './canvasDocument'
+import baseline from '../../../fixtures/canvas/baseline.json'
+import { readCanvasDocument, validateCanvasDocument, encodeCanvasDocument } from './canvasDocument'
 import { UnitSystem } from '@/common/units/UnitSystem'
-import { DEFAULT_UNIT_SNAPSHOT } from '@/common/units/defaults'
 import { runModifierPipeline } from '@/features/modifier/modifier.pipeline'
+import { createExampleDocument } from './exampleDocuments'
 
-const recipe: RecipeNodeData = {
-  recipe_id: 'r', machine_name: 'Machine', system: 'custom', duration_seconds: 4,
-  inputs: [{ category: 'item', id: 'ore', amount: 1 }], outputs: [{ category: 'item', id: 'plate', amount: 1 }], metadata: {},
-}
-const legacy = () => ({
-  version: 2,
-  ui: { nodes: [
-    { id: 'r', type: 'recipeNode', position: { x: 0, y: 0 }, data: { label: 'Machine' } },
-    { id: 's', type: 'sourceNode', position: { x: -300, y: 0 }, data: { mode: 'limit', ports: [{ category: 'item', id: 'ore', amount: 10 }] } },
-  ], edges: [{ id: 'e', source: 's', sourceHandle: 'item:ore', target: 'r', targetHandle: 'item:ore' }] },
-  domain: { recipes: { r: structuredClone(recipe) } },
-})
+const document = () => readCanvasDocument(baseline).document
 
-describe('versioned document migration', () => {
-  it('upgrades v2 units/environment/ports without mutating the original and reports default TPS', () => {
-    const raw = legacy(), original = structuredClone(raw)
-    const { document, warnings } = readCanvasDocument(raw)
-    expect(document.version).toBe(5)
-    expect(document.environment.ticksPerSecond).toBe(20)
-    expect(warnings.join(' ')).toContain('20 TPS')
-    expect(document.ui.edges[0].targetHandle).toBe(document.domain.recipes.r.base_inputs![0].portId)
-    expect(document.ui.edges[0].sourceHandle).toBe(document.ui.nodes[1].data.ports[0].portId)
-    expect(raw).toEqual(original)
+describe('current document validation', () => {
+  it('reads only the current compact format and keeps internal inputs unversioned', () => {
+    const expanded = document()
+    expect(expanded).not.toHaveProperty('version')
+    expect(expanded).not.toHaveProperty('pluginApiVersion')
+    expect(() => readCanvasDocument(expanded)).toThrow()
+    expect(validateCanvasDocument(expanded).warnings).toEqual([])
+    expect(readCanvasDocument(encodeCanvasDocument(expanded)).document).toEqual(expanded)
+    for (const version of [2, 3, 4, 5, 6, 7, 8, 9, '8', '1.0.1']) expect(() => readCanvasDocument({ ...baseline, version })).toThrow()
+    expect(() => validateCanvasDocument({ ...expanded, version: 7 })).toThrow()
+    expect(() => validateCanvasDocument({ ...expanded, pluginApiVersion: 2 })).toThrow()
   })
-  it('round trips kg, m/s, EU/tick and custom environment definitions as JSON', () => {
-    const raw = legacy()
-    raw.domain.recipes.r.inputs = [
-      { category: 'mass', id: 'powder', amount: 1, unit: [{ baseUnitId: 'g', prefixId: 'k', exponent: 1 }] },
-      { category: 'speed', id: 'belt', amount: 10, unit: [{ baseUnitId: 'm', exponent: 1 }, { baseUnitId: 's', exponent: -1 }] },
-      { category: 'energy', id: 'eu', amount: 32, unit: [{ baseUnitId: 'EU', exponent: 1 }, { baseUnitId: 'tick', exponent: -1 }] },
+
+  it('requires complete environment, registry, policies and group declarations', () => {
+    const expanded = document()
+    for (const field of ['environment', 'registry', 'networkConfiguration'] as const) expect(() => validateCanvasDocument({ ...expanded, [field]: undefined })).toThrow()
+    expect(() => validateCanvasDocument({ ...expanded, ui: { ...expanded.ui, groups: undefined } })).toThrow()
+    expect(() => validateCanvasDocument({ ...expanded, environment: { ...expanded.environment, ticksPerSecond: 0 } })).toThrow()
+  })
+
+  it('requires current recipe-type references and validates fixed-port overrides', () => {
+    const expanded = createExampleDocument('starter'), recipe = expanded.domain.recipes['node-1']
+    delete recipe.recipe_type_id
+    expect(() => validateCanvasDocument(expanded)).toThrow()
+    recipe.recipe_type_id = 'gt_electric'
+    Object.assign(recipe, { recipe_type_utility_overrides: { 'utility-gt_energy': { category: 'item' } } })
+    expect(() => validateCanvasDocument(expanded)).toThrow('Fixed recipe type port field')
+  })
+
+  it('preserves declared compound units, prefixes and tick conversion through current JSON', () => {
+    const expanded = createExampleDocument('simple'), recipe = expanded.domain.recipes['node-2']
+    expanded.environment = { ...expanded.environment, ticksPerSecond: 40, definitions: [...expanded.environment.definitions, { id: 'custom', symbol: 'custom', scale: 2, derived: [{ baseUnitId: 'J', exponent: 1 }] }] }
+    recipe.base_inputs = [
+      { portId: 'mass', category: 'mass', id: 'powder', amount: 1, unit: [{ baseUnitId: 'g', prefixId: 'k', exponent: 1 }] },
+      { portId: 'speed', category: 'speed', id: 'belt', amount: 10, unit: [{ baseUnitId: 'm', exponent: 1 }, { baseUnitId: 's', exponent: -1 }] },
     ]
-    raw.ui.edges = []
-    raw.ui.nodes = raw.ui.nodes.slice(0, 1)
-    const migrated = readCanvasDocument(raw).document
-    const environment = { ...DEFAULT_UNIT_SNAPSHOT, ticksPerSecond: 40, definitions: [...DEFAULT_UNIT_SNAPSHOT.definitions, { id: 'custom', symbol: 'custom', scale: 2, derived: [{ baseUnitId: 'J', exponent: 1 }] }] }
-    const saved = { ...migrated, environment }
-    const restored = readCanvasDocument(JSON.parse(JSON.stringify(saved)))
-    expect(restored.warnings).toEqual([])
-    expect(restored.document.environment.ticksPerSecond).toBe(40)
-    expect(restored.document.domain.recipes.r.base_inputs?.map((p) => p.unit)).toEqual(migrated.domain.recipes.r.base_inputs?.map((p) => p.unit))
-    const units = new UnitSystem(restored.document.environment)
+    recipe.inputs = recipe.base_inputs
+    expanded.ui.edges = []
+    const restored = readCanvasDocument(encodeCanvasDocument(validateCanvasDocument(expanded).document)).document
+    expect(restored.domain.recipes['node-2'].base_inputs?.map(port => port.unit)).toEqual(recipe.base_inputs.map(port => port.unit))
+    const units = new UnitSystem(restored.environment)
     expect(units.unit('custom').conversionScale(units.unit('J'))).toBe(2)
-    expect(runModifierPipeline(restored.document.domain.recipes.r, restored.document.environment).recipe_inputs.find((port) => port.id === 'eu')?.amount).toBe(1280)
+    expect(runModifierPipeline(restored.domain.recipes['node-2'], restored.environment).final_ports.every(({ port }) => Number.isFinite(port.quantity_amount))).toBe(true)
   })
-  it('preserves unrecognized legacy labels as isolated atoms and only maps explicit kg', () => {
-    const registry = { categories: {
-      item: { id: 'item', displayName: 'Items', base_unit: 'mysterykg', themeColor: '#fff', preferred_time_base: 'per_cycle' },
-    }, overrides: { 'item:plate': { unit_override: 'kg' } }, entries: {} }
-    const { document } = readCanvasDocument({ ...legacy(), registry })
-    expect(document.environment.definitions).toContainEqual({ id: 'legacy:mysterykg', symbol: 'mysterykg' })
-    expect(document.domain.recipes.r.base_inputs![0].unit).toEqual([{ baseUnitId: 'legacy:mysterykg', exponent: 1 }])
-    expect(document.domain.recipes.r.base_outputs![0].unit).toEqual([{ baseUnitId: 'g', prefixId: 'k', exponent: 1 }])
+
+  it('resolves optional current units against the owning registry and rejects undeclared atoms', () => {
+    const expanded = document(), recipe = expanded.domain.recipes.r
+    delete recipe.base_inputs![0].unit
+    delete recipe.inputs[0].unit
+    expect(validateCanvasDocument(expanded).document.domain.recipes.r.base_inputs![0].unit).toEqual([{ baseUnitId: 'item', exponent: 1 }])
+    expanded.registry.categories.item.base_unit = 'unregistered'
+    expect(() => validateCanvasDocument(expanded)).toThrow('Unknown unit')
   })
-  it('keeps ambiguous legacy edges with repair messages', () => {
-    const raw = legacy()
-    raw.domain.recipes.r.inputs.push({ category: 'item', id: 'ore', amount: 2 })
-    const { document, warnings } = readCanvasDocument(raw)
-    expect(document.ui.edges[0].targetHandle).toBe('item:ore')
-    expect(warnings.join(' ')).toContain('ambiguous')
-    expect(document.ui.edges[0].data.legacyHandles.target).toBe('item:ore')
+
+  it('rejects missing persistent port identities rather than creating them on read', () => {
+    const expanded = document()
+    delete expanded.domain.recipes.r.base_inputs![0].portId
+    expect(() => validateCanvasDocument(expanded)).toThrow('Missing persisted port identity')
   })
-  it('rejects invalid environment, unknown factors and unsupported file/plugin API versions', () => {
-    const migrated = readCanvasDocument(legacy()).document
-    expect(() => readCanvasDocument({ ...migrated, version: 6 })).toThrow()
-    expect(() => readCanvasDocument({ ...migrated, pluginApiVersion: 1 })).toThrow()
-    expect(() => readCanvasDocument({ ...migrated, environment: undefined })).toThrow('environment')
-    expect(() => readCanvasDocument({ ...migrated, environment: { ...migrated.environment, ticksPerSecond: 0 } })).toThrow()
-    const unknown = structuredClone(migrated)
-    unknown.domain.recipes.r.inputs[0].unit = [{ baseUnitId: 'unknown', exponent: 1 }]
-    expect(() => readCanvasDocument(unknown)).toThrow('Unknown unit')
+
+  it('rejects duplicate graph identities, nonfinite amounts and unknown units', () => {
+    const expanded = document()
+    expanded.ui.nodes.push(structuredClone(expanded.ui.nodes[0]))
+    expect(() => validateCanvasDocument(expanded)).toThrow('Duplicate graph identity')
+    expanded.ui.nodes.pop()
+    expanded.ui.edges.push(structuredClone(expanded.ui.edges[0]))
+    expect(() => validateCanvasDocument(expanded)).toThrow('Duplicate graph identity')
+    expanded.ui.edges.pop()
+    const source = expanded.ui.nodes.find(node => node.type === 'sourceNode')!
+    source.data.ports[0].amount = Infinity
+    expect(() => validateCanvasDocument(expanded)).toThrow()
+    source.data.ports[0].amount = 1
+    source.data.ports[0].unit = [{ baseUnitId: 'unknown', exponent: 1 }]
+    expect(() => validateCanvasDocument(expanded)).toThrow('Unknown unit')
   })
-  it('rejects non-finite external amounts before any store can be modified', () => {
-    const raw = legacy()
-    raw.ui.nodes[1].data.ports = [{ category: 'item', id: 'ore', amount: Infinity }]
-    expect(() => readCanvasDocument(raw)).toThrow()
-  })
-  it('rejects duplicate graph identities before they can alias persistent port addresses', () => {
-    const raw = legacy()
-    raw.ui.nodes.push(structuredClone(raw.ui.nodes[0]))
-    expect(() => readCanvasDocument(raw)).toThrow('Duplicate graph identity')
-    raw.ui.nodes.pop()
-    raw.ui.edges.push(structuredClone(raw.ui.edges[0]))
-    expect(() => readCanvasDocument(raw)).toThrow('Duplicate graph identity')
-  })
+
   it('rejects incompatible endpoint display units while preserving valid rate prefixes', () => {
-    const document = readCanvasDocument(legacy()).document
-    const port = document.ui.nodes[1].data.ports[0]
-    port.displayUnit = [{ baseUnitId: 'item', prefixId: 'k', exponent: 1 }, { baseUnitId: 's', exponent: -1 }]
-    expect(() => readCanvasDocument(document)).not.toThrow()
-    port.displayUnit = [{ baseUnitId: 'g', exponent: 1 }, { baseUnitId: 's', exponent: -1 }]
-    expect(() => readCanvasDocument(document)).toThrow('Incompatible')
+    const expanded = document(), source = expanded.ui.nodes.find(node => node.type === 'sourceNode')!
+    source.data.ports[0].displayUnit = [{ baseUnitId: 'item', prefixId: 'k', exponent: 1 }, { baseUnitId: 's', exponent: -1 }]
+    expect(() => validateCanvasDocument(expanded)).not.toThrow()
+    source.data.ports[0].displayUnit = [{ baseUnitId: 'g', exponent: 1 }, { baseUnitId: 's', exponent: -1 }]
+    expect(() => validateCanvasDocument(expanded)).toThrow('Incompatible')
   })
-})
 
-it('reopens the real browser-exported v4 document with stable handles and physical quantities', () => {
-  const raw = JSON.parse(exportedDocumentJson)
-  const { document, warnings } = readCanvasDocument(raw)
-  expect(warnings.join(' ')).toContain('隐式')
-  expect(document.ui.edges).toEqual(raw.ui.edges)
-  expect(document.ui.nodes).toHaveLength(6)
-  expect(document.domain.recipes['node-1'].base_inputs![0].amount).toBe(1)
-  expect(document.domain.recipes['node-1'].base_inputs![0].unit).toEqual([{ baseUnitId: 'mB', prefixId: 'k', exponent: 1 }])
-  expect(new UnitSystem(document.environment).toRate(1, document.domain.recipes['node-1'].base_inputs![0].unit!, 'per_cycle', 5)).toBe(200)
-  expect(JSON.stringify(raw)).not.toContain('_computed')
-})
-
-
-it('migrates only visible endpoints and round trips explicit v5 policies without hidden supply', () => {
-  const { document } = readCanvasDocument(legacy())
-  const address = JSON.stringify(['s', document.ui.nodes[1].data.ports[0].portId])
-  expect(Object.keys(document.networkConfiguration.ports)).toEqual([address])
-  expect(document.networkConfiguration.ports[address].boundary).toEqual({ kind: 'source', capacity: 10 })
-  document.networkConfiguration.ports[address].boundary = { kind: 'source', capacity: 3.5 }
-  document.networkConfiguration.machines.r = { installed: 2, operatingUpper: 1.2 }
-  const restored = readCanvasDocument(JSON.parse(JSON.stringify(document)))
-  expect(restored.document.networkConfiguration).toEqual(document.networkConfiguration)
-  expect(restored.warnings).toEqual([])
-  expect(() => readCanvasDocument({ ...document, networkConfiguration: undefined })).toThrow('Missing network configuration')
+  it('preserves explicit network policies and validates exclusive group membership', () => {
+    const expanded = document(), ids = expanded.ui.nodes.map(node => node.id)
+    expanded.networkConfiguration.machines.r = { installed: 2, operatingUpper: 1.2 }
+    expanded.ui.groups = [{ id: 'first', name: 'Area', nodeIds: [ids[0]] }, { id: 'second', name: 'Area', nodeIds: [ids[1]] }]
+    const original = structuredClone(expanded)
+    expect(readCanvasDocument(encodeCanvasDocument(expanded)).document.networkConfiguration).toEqual(expanded.networkConfiguration)
+    expect(validateCanvasDocument(expanded).document.ui.groups).toEqual(expanded.ui.groups)
+    expect(expanded).toEqual(original)
+    for (const groups of [
+      [...expanded.ui.groups, { id: 'third', name: 'Other', nodeIds: [ids[0]] }],
+      [{ id: 'first', name: 'Area', nodeIds: ['missing'] }],
+      [expanded.ui.groups[0], { ...expanded.ui.groups[1], id: 'first' }],
+    ]) expect(() => validateCanvasDocument({ ...expanded, ui: { ...expanded.ui, groups } })).toThrow()
+  })
 })

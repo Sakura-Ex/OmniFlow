@@ -1,4 +1,4 @@
-import type { IMachineModifier, PipelineContext } from '../modifier.types'
+import type { RecipeModifierDefinition, PipelineContext } from '../modifier.types'
 
 /**
  * Chance Output modifier plugin.
@@ -7,7 +7,7 @@ import type { IMachineModifier, PipelineContext } from '../modifier.types'
  * When no target resource ID is specified, the probability applies to all outputs.
  * Can be placed up to 4 times for targeting different outputs.
  */
-export const chanceOutputModifier: IMachineModifier = {
+export const chanceOutputModifier: RecipeModifierDefinition = {
   apiVersion: 2,
   version: 2,
   id: 'chance_output',

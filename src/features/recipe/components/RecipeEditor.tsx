@@ -1,3 +1,4 @@
+import { captureRecipeTypeUtilityOverrides } from '@/features/modifier/recipeTypeUtilities'
 import { useTranslation } from '@/common/i18n'
 import { translateDiagnostic } from '@/common/i18n/translateDiagnostic'
 import { useEditorDraft } from '@/common/components/EditorDraftContext'
@@ -11,9 +12,7 @@ import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { RecipeSettings } from '@/features/recipe/components/RecipeSettings'
 import { previewModifierPipeline } from '@/features/modifier/modifier.pipeline'
 import { ensureRecipeDataShape } from '@/features/modifier/modifier.normalize'
-import { generateId } from '@/common/utils/id'
-import { createDefaultModifierState } from '@/features/modifier/modifier.state'
-import { applyArchetypeToInputs, getDefaultArchetypeIdForSystem, getMachineArchetype } from '@/data/archetypes/index'
+import { changeRecipeType } from '@/features/modifier/recipeTypeTransition'
 import styles from './RecipeEditor.module.css'
 
 /** Form data shape for the recipe editor modal. */
@@ -24,9 +23,10 @@ export type RecipeFormData = {
   base_outputs: Resource[]
   base_utility_inputs: Resource[]
   base_utility_outputs: Resource[]
-  archetype_id: string
+  recipe_type_id: string
+  recipe_type_parameters: Record<string, unknown>
   active_modifiers: ActiveModifier[]
-  hardware_specs: Record<string, unknown>
+  recipe_type_configuration: Record<string, unknown>
 }
 
 /** The node target for the recipe editor. */
@@ -58,9 +58,10 @@ function buildFormDefaults(node: EditorTarget | null, stored?: RecipeNodeData): 
       base_outputs: [],
       base_utility_inputs: [],
       base_utility_outputs: [],
-      archetype_id: 'custom_generic',
+      recipe_type_id: 'custom_generic',
+      recipe_type_parameters: {},
       active_modifiers: [],
-      hardware_specs: {},
+      recipe_type_configuration: {},
     }
   }
 
@@ -72,9 +73,10 @@ function buildFormDefaults(node: EditorTarget | null, stored?: RecipeNodeData): 
     base_outputs: (source.base_outputs ?? []).map((item) => ({ ...item })),
     base_utility_inputs: (source.base_utility_inputs ?? []).map((item) => ({ ...item })),
     base_utility_outputs: (source.base_utility_outputs ?? []).map((item) => ({ ...item })),
-    archetype_id: source.archetype_id ?? getDefaultArchetypeIdForSystem(source.system ?? 'custom'),
+    recipe_type_id: source.recipe_type_id!,
+    recipe_type_parameters: source.recipe_type_parameters ?? {},
     active_modifiers: (source.active_modifiers ?? []).map((m) => ({ ...m })),
-    hardware_specs: source.hardware_specs ? { ...source.hardware_specs } : {},
+    recipe_type_configuration: source.recipe_type_configuration ? { ...source.recipe_type_configuration } : {},
   }
 }
 
@@ -96,7 +98,7 @@ export function RecipeEditor({ node, onClose, onSave, presentation = 'sidebar' }
   const methods = useForm<RecipeFormData>({
     defaultValues: buildFormDefaults(node, storedRecipe),
   })
-  const { reset, handleSubmit, setValue, getValues } = methods
+  const { reset, handleSubmit, getValues } = methods
   const [baseline, setBaseline] = useState(() => buildFormDefaults(node, storedRecipe))
   const [error, setError] = useState<string | null>(null)
   const formValues = useWatch({ control: methods.control })
@@ -109,41 +111,14 @@ export function RecipeEditor({ node, onClose, onSave, presentation = 'sidebar' }
   const normalized = node ? ensureRecipeDataShape(node.data) : undefined
   const metadata = useMemo(() => normalized?.metadata ? { ...normalized.metadata } : {}, [normalized])
 
-  const handleArchetypeChange = (nextArchetypeId: string) => {
-    setValue('archetype_id', nextArchetypeId)
-
-    const prevInputs = getValues('base_inputs')
-    const prevUtilityInputs = getValues('base_utility_inputs')
-    const prevUtilityOutputs = getValues('base_utility_outputs')
-
-    const { materials, utilityInputs, utilityOutputs } = applyArchetypeToInputs(prevInputs, nextArchetypeId, metadata)
-
-    inputFields.replace(materials)
-
-    const userAddedInputs = prevUtilityInputs.filter((u) => !(u._uid?.startsWith('utility-')))
-    const userAddedOutputs = prevUtilityOutputs.filter((u) => !(u._uid?.startsWith('utility-')))
-
-    utilityInputFields.replace([...utilityInputs, ...userAddedInputs])
-    utilityOutputFields.replace([...utilityOutputs, ...userAddedOutputs])
-
-    const defaults = getMachineArchetype(nextArchetypeId).default_modifiers
-    if (defaults.length > 0) {
-      const currentActive = getValues('active_modifiers')
-      const currentDefIds = new Set(currentActive.map((m) => m.definition_id))
-      const newInstances = defaults
-        .filter((d) => !currentDefIds.has(d))
-        .map((d) => ({
-          instance_id: generateId(),
-          definition_id: d,
-          uiState: createDefaultModifierState(d),
-        }))
-      if (newInstances.length > 0) {
-        setValue('active_modifiers', [...currentActive, ...newInstances])
-      }
-    }
+  const handleRecipeTypeChange = (nextRecipeTypeId: string) => {
+    if (!node || !normalized) return
+    const changed = changeRecipeType(captureRecipeTypeUtilityOverrides({ ...normalized, ...getValues() }), nextRecipeTypeId)
+    reset(buildFormDefaults({ id: node.id, data: changed }))
   }
 
-  const watchedArchetypeId = useWatch({ control: methods.control, name: 'archetype_id' })
+  const watchedRecipeTypeParameters = useWatch({ control: methods.control, name: 'recipe_type_parameters' })
+  const watchedRecipeTypeId = useWatch({ control: methods.control, name: 'recipe_type_id' })
   const watchedMachineName = useWatch({ control: methods.control, name: 'machine_name' })
   const watchedBaseDuration = useWatch({ control: methods.control, name: 'base_duration_seconds' })
   const watchedBaseInputs = useWatch({ control: methods.control, name: 'base_inputs' }) as Resource[]
@@ -151,14 +126,15 @@ export function RecipeEditor({ node, onClose, onSave, presentation = 'sidebar' }
   const watchedBaseUtilityInputs = useWatch({ control: methods.control, name: 'base_utility_inputs' }) as Resource[]
   const watchedBaseUtilityOutputs = useWatch({ control: methods.control, name: 'base_utility_outputs' }) as Resource[]
   const watchedActiveModifiers = useWatch({ control: methods.control, name: 'active_modifiers' }) as ActiveModifier[]
-  const watchedHardwareSpecs = useWatch({ control: methods.control, name: 'hardware_specs' }) as Record<string, unknown>
+  const watchedTypeConfiguration = useWatch({ control: methods.control, name: 'recipe_type_configuration' }) as Record<string, unknown>
 
   const liveData = useMemo(() => {
     if (!node) return null
-    return {
+    return captureRecipeTypeUtilityOverrides({
       ...node.data,
       machine_name: (watchedMachineName || '').trim() || 'Custom Machine',
-      archetype_id: watchedArchetypeId,
+      recipe_type_id: watchedRecipeTypeId,
+      recipe_type_parameters: watchedRecipeTypeParameters,
       metadata,
       base_inputs: watchedBaseInputs,
       base_outputs: watchedBaseOutputs,
@@ -167,11 +143,12 @@ export function RecipeEditor({ node, onClose, onSave, presentation = 'sidebar' }
       base_duration_seconds: Number(watchedBaseDuration) || 0,
       duration_seconds: Number(watchedBaseDuration) || 0,
       active_modifiers: watchedActiveModifiers,
-      hardware_specs: watchedHardwareSpecs,
-    }
+      recipe_type_configuration: watchedTypeConfiguration,
+    })
   }, [
     node,
-    watchedArchetypeId,
+    watchedRecipeTypeId,
+    watchedRecipeTypeParameters,
     watchedMachineName,
     watchedBaseDuration,
     watchedBaseInputs,
@@ -179,7 +156,7 @@ export function RecipeEditor({ node, onClose, onSave, presentation = 'sidebar' }
     watchedBaseUtilityInputs,
     watchedBaseUtilityOutputs,
     watchedActiveModifiers,
-    watchedHardwareSpecs,
+    watchedTypeConfiguration,
     metadata,
   ])
 
@@ -201,10 +178,11 @@ export function RecipeEditor({ node, onClose, onSave, presentation = 'sidebar' }
   const onSubmit = (formData: RecipeFormData) => {
     if (!node) return false
 
-    const assembled: RecipeNodeData = {
+    const assembled: RecipeNodeData = captureRecipeTypeUtilityOverrides({
       ...node.data,
       machine_name: formData.machine_name.trim() || 'Custom Machine',
-      archetype_id: formData.archetype_id,
+      recipe_type_id: formData.recipe_type_id,
+      recipe_type_parameters: formData.recipe_type_parameters,
       metadata,
       base_inputs: formData.base_inputs,
       base_outputs: formData.base_outputs,
@@ -213,8 +191,8 @@ export function RecipeEditor({ node, onClose, onSave, presentation = 'sidebar' }
       base_duration_seconds: Number(formData.base_duration_seconds) || 0,
       duration_seconds: Number(formData.base_duration_seconds) || 0,
       active_modifiers: formData.active_modifiers,
-      hardware_specs: formData.hardware_specs,
-    }
+      recipe_type_configuration: formData.recipe_type_configuration,
+    })
 
     const preview = previewModifierPipeline(assembled, environment)
     if (!preview.trace.length && !preview.eligibility.eligible) { setError(preview.eligibility.reasons.map(reason => translateDiagnostic(reason)).join('; ')); return false }
@@ -245,7 +223,7 @@ export function RecipeEditor({ node, onClose, onSave, presentation = 'sidebar' }
               outputFields={outputFields}
               utilityInputFields={utilityInputFields}
               utilityOutputFields={utilityOutputFields}
-              onArchetypeChange={handleArchetypeChange}
+              onRecipeTypeChange={handleRecipeTypeChange}
               previewDurationSeconds={livePayload?.duration_seconds ?? (watchedBaseDuration ?? 0)}
               previewInputRates={allInputRates}
               previewOutputRates={allOutputRates}

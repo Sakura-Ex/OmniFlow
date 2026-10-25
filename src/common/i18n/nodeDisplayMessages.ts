@@ -1,4 +1,9 @@
 export const nodeDisplayZhCN = {
+  'canvas.modifierPosition': '第 {position} 项 · {name}',
+  'canvas.modifierDefaults': '使用默认配置',
+  'canvas.modifierEnabled': '开启',
+  'canvas.modifierDisabled': '关闭',
+  'canvas.moreModifiers': '查看全部 {count} 项修饰器及配置',
   'canvas.nodeDetails': '查看详情',
   'canvas.targetMet': '达标',
   'canvas.targetUnmet': '未达标',
@@ -14,6 +19,11 @@ export const nodeDisplayZhCN = {
 } as const
 
 export const nodeDisplayEn: Record<keyof typeof nodeDisplayZhCN, string> = {
+  'canvas.modifierPosition': 'Step {position} · {name}',
+  'canvas.modifierDefaults': 'Default configuration',
+  'canvas.modifierEnabled': 'On',
+  'canvas.modifierDisabled': 'Off',
+  'canvas.moreModifiers': 'View all {count} modifiers and their settings',
   'canvas.nodeDetails': 'View details',
   'canvas.targetMet': 'Met',
   'canvas.targetUnmet': 'Unmet',

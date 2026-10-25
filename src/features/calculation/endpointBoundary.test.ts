@@ -6,6 +6,22 @@ import { changeEndpointBoundaryAmount, changeEndpointBoundaryMode, replaceEndpoi
 import { portKey } from './topology'
 
 describe('direct endpoint boundary controls', () => {
+  it('uses only current boundary quantities or the original port quantity across mode changes', () => {
+    const demand: Boundary = { kind: 'delivery', mode: 'at_least', amount: 2, capacity: null }
+    expect(changeEndpointBoundaryMode(demand, 'exact', 1000)).toMatchObject({ mode: 'exact', amount: 2 })
+    const spill = changeEndpointBoundaryMode(demand, 'spill', 1000)
+    expect(changeEndpointBoundaryMode(spill, 'exact', 1000)).toMatchObject({ mode: 'exact', amount: 1000 })
+    const unlimited = changeEndpointBoundaryMode({ kind: 'source', capacity: 2 }, 'unlimited', 1000)
+    expect(changeEndpointBoundaryMode(unlimited, 'limited', 1000)).toEqual({ kind: 'source', capacity: 1000 })
+  })
+  it('preserves advanced constraints when an existing mode is selected again', () => {
+    const spill: Boundary = { kind: 'spill', capacity: 4, cost: { priority: 3, weight: 2, scale: 1 } }
+    expect(changeEndpointBoundaryMode(spill, 'spill', 999)).toEqual(spill)
+    expect(changeEndpointBoundaryMode(spill, 'spill', 999)).not.toBe(spill)
+    const maximize: Boundary = { kind: 'delivery', mode: 'maximize', amount: 0, capacity: 7, objective: { priority: 5, weight: 9, scale: 3 } }
+    expect(changeEndpointBoundaryMode(maximize, 'maximize', 999)).toEqual(maximize)
+    expect(() => changeEndpointBoundaryMode({ ...spill, capacity: -1 }, 'spill', 999)).toThrow()
+  })
   it('batches distinct port quantities without changing unrelated policies', () => {
     const configuration = emptyNetworkConfiguration()
     configuration.ports[portKey('other', 'a')] = { scopeId: 'document', busId: 'default', semantics: { kind: 'flow' }, boundary: { kind: 'source', capacity: 99 } }

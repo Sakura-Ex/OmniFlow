@@ -1,5 +1,5 @@
 import type { Resource } from '@/common/types/resource'
-import type { IMachineModifier } from './modifier.types'
+import type { RecipeModifierDefinition } from './modifier.types'
 import { getModifierById } from './modifier.registry'
 
 /**
@@ -15,7 +15,7 @@ export function createDefaultModifierState(modifierId: string): Record<string, u
   if (!modifier) return {}
 
   return modifier.ui_schema.reduce<Record<string, unknown>>((acc, control) => {
-    acc[control.key] = control.defaultValue
+    acc[control.key] = structuredClone(control.defaultValue)
     return acc
   }, {})
 }
@@ -31,18 +31,18 @@ export function createDefaultModifierState(modifierId: string): Record<string, u
  * @returns A new modifier instance with the patched schema, or the original modifier unchanged.
  */
 export function patchModifierSchemaWithNodeResources(
-  modifier: IMachineModifier,
+  modifier: RecipeModifierDefinition,
   outputs: Resource[]
-): IMachineModifier {
+): RecipeModifierDefinition {
   if (modifier.id !== 'chance_output') return modifier
 
-  const dynamicOptions = outputs.map((o) => o.id)
+  const dynamicOptions = ['', ...new Set(outputs.map((o) => o.id).filter(Boolean))]
   const ui_schema = modifier.ui_schema.map((item) => {
     if (item.key !== 'targetResourceId') return item
     return {
       ...item,
       options: dynamicOptions,
-      defaultValue: dynamicOptions[0] ?? '',
+      defaultValue: '',
     }
   })
 

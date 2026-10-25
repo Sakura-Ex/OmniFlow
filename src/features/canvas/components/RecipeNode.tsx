@@ -1,3 +1,4 @@
+import { InspectNetworkButton } from '@/features/calculation/components/InspectNetworkButton'
 import { translateDiagnostic } from '@/common/i18n/translateDiagnostic'
 import { categoryDisplayName } from '@/common/i18n/resourceLabels'
 import { t, useTranslation } from '@/common/i18n'
@@ -32,8 +33,7 @@ import { NodeCategoryHeading, NodeQuantity, NodeResourceIdentity, NodeResourceRo
 import { PortPolicyBadge } from './PortPolicyBadge'
 import { PortSupplyStatus } from './PortSupplyStatus'
 import { MachineLimit } from './MachineLimit'
-import { modifierNameKeys } from '@/common/i18n/editorMessages'
-import { getModifierById } from '@/features/modifier/modifier.registry'
+import { ModifierBadges, ModifierDetails } from './ModifierBadges'
 
 /**
  * Present one recipe with readable resource flows and a compact installation summary.
@@ -64,7 +64,6 @@ export function RecipeNode({ id, data }: NodeProps<RecipeNodeData>) {
   const machineName = recipe?.machine_name ?? data.machine_name
   const implemented = recipe?.is_implemented ?? false
   const modifiers = recipe?.active_modifiers ?? data.active_modifiers ?? []
-  const modifierNames = modifiers.map(modifier => { const key = modifierNameKeys[modifier.definition_id]; return key ? t(key) : getModifierById(modifier.definition_id)?.name ?? modifier.definition_id })
   const allPorts = [...payload.recipe_inputs, ...payload.recipe_outputs, ...payload.utility_inputs, ...payload.utility_outputs]
   const hasUtilities = payload.utility_inputs.length > 0 || payload.utility_outputs.length > 0
 
@@ -106,7 +105,7 @@ export function RecipeNode({ id, data }: NodeProps<RecipeNodeData>) {
   </ul>
 
   return <NodeFrame className={`${styles.card}${!payload.eligibility.eligible ? ` ${styles.blocked}` : ''}`} mode={mode}>
-    <NodeHeader title={machineName || t('canvas.unnamed_machine')} actions={<><button className={styles.editButton} onClick={() => commitEdit(() => useRecipeStore.getState().updateRecipe(id, { is_implemented: !implemented }))} aria-label={t('canvas.toggle_built_status')} aria-pressed={implemented} title={implemented ? t('canvas.remove_built_mark') : t('canvas.mark_built')}><Icon name="check" size={15} /></button><button className={styles.editButton} onClick={() => onAutoFill(id)} aria-label={t('canvas.fill_ports')} title={t('canvas.fill_unconnected_ports')}><Icon name="wand" size={15} /></button><button className={styles.editButton} onClick={() => openPlanning(id)} aria-label={t('canvas.supplyAndBoundaries')} title={t('canvas.supplyAndBoundaries')}><Icon name="boundary" size={15} /></button><button className={styles.editButton} onClick={() => onEdit(id, data)} aria-label={t('canvas.edit_recipe')} title={t('canvas.edit_recipe')}><Icon name="settings" /></button><NodeDetails title={machineName || t('canvas.unnamed_machine')}>
+    <NodeHeader title={machineName || t('canvas.unnamed_machine')} titleAccessory={<ModifierBadges modifiers={modifiers} />} actions={<><button className={styles.editButton} onClick={() => commitEdit(() => useRecipeStore.getState().updateRecipe(id, { is_implemented: !implemented }))} aria-label={t('canvas.toggle_built_status')} aria-pressed={implemented} title={implemented ? t('canvas.remove_built_mark') : t('canvas.mark_built')}><Icon name="check" size={15} /></button><button className={styles.editButton} onClick={() => onAutoFill(id)} aria-label={t('canvas.fill_ports')} title={t('canvas.fill_unconnected_ports')}><Icon name="wand" size={15} /></button><button className={styles.editButton} onClick={() => openPlanning(id)} aria-label={t('canvas.supplyAndBoundaries')} title={t('canvas.supplyAndBoundaries')}><Icon name="boundary" size={15} /></button><button className={styles.editButton} onClick={() => onEdit(id, data)} aria-label={t('canvas.edit_recipe')} title={t('canvas.edit_recipe')}><Icon name="settings" /></button><NodeDetails title={machineName || t('canvas.unnamed_machine')}>
         <p>{t('recipeDisplay.cycle', { value: formatMachineExact(payload.duration_seconds) })}</p>
         <p>{t('canvas.running_machines_installed_machines_utilization', { p0: data.operating_equivalent === undefined ? '—' : formatMachineExact(data.operating_equivalent), p1: data.planned_installed === undefined ? '—' : formatCapEx(data.planned_installed), p2: data.utilization == null ? '—' : formatProbability(data.utilization) })}</p>
         <dl className={styles.equipment}>
@@ -118,9 +117,9 @@ export function RecipeNode({ id, data }: NodeProps<RecipeNodeData>) {
           const category = resolveCategoryDef(port.utility_type ?? port.category, categories, overrides)
           const policy = portPolicies[portKey(id, portIdentity(port))]
           const presentation = recipePortPresentation(port, payload, data.port_throughputs?.[portIdentity(port)], units, category, policy?.semantics)
-          return <li key={portIdentity(port)}><span>{port.id}<small>{port.routing_mode === 'global' ? `${t('canvas.global_bus')}: ${policy?.scopeId ?? 'document'} / ${policy?.busId ?? 'default'}` : portIdentity(port)}</small></span><span>{presentation.amount}<small>{data.port_throughputs?.[portIdentity(port)] === undefined ? t('shell.idle') : presentation.rate}</small><small>{t('recipeDisplay.probability', { value: formatProbability(port.probability ?? 1) })}</small><PortPolicyBadge policy={policy} formatQuantity={presentation.formatQuantity} formatAmount={amount => recipePortPresentation(port, payload, amount, units, category).rateValue} /></span></li>
+          return <li key={portIdentity(port)}><span>{port.id}<InspectNetworkButton nodeId={id} portId={portIdentity(port)} /><small>{port.routing_mode === 'global' ? `${t('canvas.global_bus')}: ${policy?.scopeId ?? 'document'} / ${policy?.busId ?? 'default'}` : portIdentity(port)}</small></span><span>{presentation.amount}<small>{data.port_throughputs?.[portIdentity(port)] === undefined ? t('shell.idle') : presentation.rate}</small><small>{t('recipeDisplay.probability', { value: formatProbability(port.probability ?? 1) })}</small><PortPolicyBadge policy={policy} formatQuantity={presentation.formatQuantity} formatAmount={amount => recipePortPresentation(port, payload, amount, units, category).rateValue} /></span></li>
         })}</ul>
-        <p>{t('recipeDisplay.modifiers', { count: modifiers.length })}</p><ol>{modifierNames.map((name, index) => <li key={modifiers[index].instance_id}>{name}</li>)}</ol>
+        <p>{t('recipeDisplay.modifiers', { count: modifiers.length })}</p><ModifierDetails modifiers={modifiers} />
       </NodeDetails></>} />
     <section className={styles.machineOverview} data-density={mode}>
       <div className={styles.machineSummary}>
@@ -128,7 +127,6 @@ export function RecipeNode({ id, data }: NodeProps<RecipeNodeData>) {
         {mode !== 'compact' && <div className={styles.auxiliaryCount}>{t('canvas.running')} <strong>{data.operating_equivalent === undefined ? '—' : formatMachineExact(data.operating_equivalent)}</strong>{mode === 'detailed' && <span> · {t('canvas.utilization')} {data.utilization == null ? '—' : formatProbability(data.utilization)}</span>}</div>}
         <MachineLimit id={id} />
       </div>
-      {mode === 'detailed' && <div className={styles.modifiers}><span title={modifierNames.join(' → ')}>{t('recipeDisplay.cycle', { value: formatMachineExact(payload.duration_seconds) })} · {modifierNames[0] ?? t('canvas.none')}</span>{modifiers.length > 1 && <button className={`${styles.planningLink} nodrag`} onClick={() => onEdit(id, data)}>{t('recipeDisplay.more', { count: modifiers.length - 1 })}</button>}</div>}
 
     </section>
     {!payload.eligibility.eligible && <div className={styles.warning} title={payload.eligibility.reasons.map(reason => translateDiagnostic(reason)).join('; ')}>{t('canvas.cannot_run')} {translateDiagnostic(payload.eligibility.reasons[0] ?? t('canvas.check_recipe_settings'))}</div>}

@@ -1,20 +1,58 @@
 import type { SourceNodeData } from '@/common/types/recipe'
-import { normalizeEndpointData } from './recipe.endpointNorm'
+import { normalizeEndpointData, normalizeEndpointPorts } from './recipe.endpointNorm'
 import { graphPorts } from '@/features/calculation/graphPorts'
 import { beforeEach, expect, it } from 'vitest'
 import { useRecipeStore } from './recipe.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
 import { DEFAULT_UNIT_SNAPSHOT } from '@/common/units/defaults'
+import { captureModifierAdditionBatch, prepareModifierAdditionBatch } from '@/features/modifier/batchModifierAddition'
 
 beforeEach(() => {
   useRecipeStore.setState({ recipes: {} })
   useSettingsStore.getState().setEnvironment(DEFAULT_UNIT_SNAPSHOT)
 })
 
+it('adds a modifier to a real GT store snapshot without changing its authoritative ports', () => {
+  const store = useRecipeStore.getState()
+  store.setRecipe('gt', { recipe_id: 'gt', machine_name: 'GT machine', system: 'gregtech', recipe_type_id: 'gt_electric', recipe_type_parameters: { eu_per_tick: 32 },
+    duration_seconds: 4, inputs: [{ category: 'item', id: 'ore', amount: 2 }], outputs: [{ category: 'item', id: 'plate', amount: 1 }], metadata: {} })
+  const recipes = store.dumpAll()
+  const input = { nodes: [{ id: 'gt', type: 'recipeNode', selected: true, position: { x: 0, y: 0 }, data: {} }], edges: [], recipes, environment: useSettingsStore.getState().units }
+  const preview = captureModifierAdditionBatch(input, { modifierId: 'gt_parallel', state: { parallelLimit: '4' }, position: 'start' })
+  const result = prepareModifierAdditionBatch(preview, input)
+  if (!result.ok) throw new Error(result.message)
+  expect(result.recipes.gt.base_inputs).toEqual(recipes.gt.base_inputs)
+  expect(result.recipes.gt.base_utility_inputs).toEqual(recipes.gt.base_utility_inputs)
+  store.setRecipe('gt', result.recipes.gt)
+  expect(store.getPayload('gt')?.eligibility.eligible).toBe(true)
+  expect(store.getPayload('gt')?.trace.map(step => step.definitionId)).toEqual(['gt_parallel', 'gt_overclocker'])
+  expect(store.dumpAll().gt.base_inputs?.map(port => port.portId)).toEqual(recipes.gt.base_inputs?.map(port => port.portId))
+})
+
+it('normalizes endpoint units using registry defaults while preserving explicit units', () => {
+  const registry = useGlobalResourceTable.getState()
+  const previous = structuredClone({ categories: registry.categories, overrides: registry.overrides, entries: registry.entries })
+  try {
+    registry.addCategory({ id: 'mass', displayName: 'Mass', base_unit: 'g', themeColor: 'gray', preferred_time_base: 'rate_per_sec' })
+    registry.setOverride('mass:ore', { unit_override: 'kg' })
+    const ports = normalizeEndpointPorts({ ports: [
+      { category: 'mass', id: 'ore', amount: 2 },
+      { category: 'mass', id: 'dust', amount: 3 },
+      { category: 'mass', id: 'ore', amount: 4, unit: [{ baseUnitId: 'g', exponent: 1 }] },
+    ] })
+    expect(ports.map(port => port.unit)).toEqual([
+      [{ baseUnitId: 'g', prefixId: 'k', exponent: 1 }],
+      [{ baseUnitId: 'g', exponent: 1 }],
+      [{ baseUnitId: 'g', exponent: 1 }],
+    ])
+    expect(ports.map(port => port.amount)).toEqual([2, 3, 4])
+  } finally { useGlobalResourceTable.getState().restore(previous) }
+})
+
 it('invalidates cached recipes and subscribed previews when TPS changes', () => {
   useRecipeStore.getState().setRecipe('r', {
-    recipe_id: 'r', machine_name: 'Machine', system: 'custom', duration_seconds: 4,
+    recipe_id: 'r', machine_name: 'Machine', system: 'custom', recipe_type_id: 'custom_generic', recipe_type_parameters: {}, duration_seconds: 4,
     inputs: [{ category: 'energy', id: 'gt_eu', amount: 32, time_base: 'rate_per_tick' }], outputs: [], metadata: {},
   })
   const before = useRecipeStore.getState().getPayload('r')!
@@ -28,7 +66,7 @@ it('invalidates cached recipes and subscribed previews when TPS changes', () => 
 
 it('resolves registered custom categories into units without filtering their rates', () => {
   useGlobalResourceTable.getState().addCategory({ id: 'service', displayName: 'Service', base_unit: 'custom-unit', themeColor: '#fff', preferred_time_base: 'per_cycle' })
-  useRecipeStore.getState().setRecipe('r', { recipe_id: 'r', machine_name: 'Service', system: 'custom', duration_seconds: 2, inputs: [], outputs: [{ category: 'service', id: 'work', amount: 4 }], metadata: {} })
+  useRecipeStore.getState().setRecipe('r', { recipe_id: 'r', machine_name: 'Service', system: 'custom', recipe_type_id: 'custom_generic', recipe_type_parameters: {}, duration_seconds: 2, inputs: [], outputs: [{ category: 'service', id: 'work', amount: 4 }], metadata: {} })
   const payload = useRecipeStore.getState().getPayload('r')!
   expect(payload.eligibility.eligible).toBe(true)
   expect(payload.recipe_outputs[0].amount).toBe(2)
@@ -43,7 +81,7 @@ it('rejects invalid TPS updates atomically', () => {
 
 it('updates display prefixes without recompiling physical rates or changing the model cache key', () => {
   useRecipeStore.getState().setRecipe('r', {
-    recipe_id: 'r', machine_name: 'Fluid', system: 'custom', duration_seconds: 4,
+    recipe_id: 'r', machine_name: 'Fluid', system: 'custom', recipe_type_id: 'custom_generic', recipe_type_parameters: {}, duration_seconds: 4,
     inputs: [], outputs: [{ category: 'fluid', id: 'water', amount: 2, portId: 'water', unit: [{ baseUnitId: 'L', exponent: 1 }] }], metadata: {},
   })
   const before = useRecipeStore.getState().getPayload('r')!

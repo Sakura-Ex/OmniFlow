@@ -1,10 +1,11 @@
 import { flushSync } from 'react-dom'
 import type { Node, Edge } from 'reactflow'
-import type { CanvasDocument } from './canvasDocument'
+import { readCanvasDocument, type ParsedCanvasDocument, type PersistedCanvasDocument } from './canvasDocument'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
+import { useNodeDisplayStore } from '@/features/settings/nodeDisplay.store'
 
 /** Graph adapters belonging to the caller's document transaction. */
 interface ReplacementAdapters {
@@ -12,6 +13,21 @@ interface ReplacementAdapters {
   setEdges: (edges: Edge[]) => void
   normalizeCanvasNode: (node: Node) => Node
   resetSystemStats: () => void
+}
+
+/** Apply retained document inputs as one reversible edit without acknowledging a normal save.
+ * @param snapshot - Compact document validated again before mutation.
+ * @param commit - Existing rollback-capable document history transaction.
+ * @param adapters - Graph and result replacement callbacks.
+ * @returns Rebuilt nodes for the application's synchronous references.
+ */
+export function applyDocumentSnapshot(snapshot: PersistedCanvasDocument, commit: (action: () => void) => void, adapters: ReplacementAdapters): Node[] {
+  const { document } = readCanvasDocument(snapshot)
+  let nodes = document.ui.nodes
+  commit(() => {
+    nodes = replaceDocument(document, adapters)
+  })
+  return nodes
 }
 
 /** Replace a validated document inside the caller's rollback-capable transaction.
@@ -22,7 +38,7 @@ interface ReplacementAdapters {
  * @param adapters - Existing graph setters and normalization callbacks.
  * @returns Normalized nodes for the caller's synchronous refs.
  */
-export function replaceDocument(document: CanvasDocument, adapters: ReplacementAdapters): Node[] {
+export function replaceDocument(document: ParsedCanvasDocument, adapters: ReplacementAdapters): Node[] {
   flushSync(() => { adapters.setNodes([]); adapters.setEdges([]) })
   useRecipeStore.setState({ recipes: {} })
   useSettingsStore.getState().setEnvironment(document.environment)
@@ -33,5 +49,7 @@ export function replaceDocument(document: CanvasDocument, adapters: ReplacementA
   useCanvasStore.getState().setNetworkConfiguration(document.networkConfiguration)
   adapters.setNodes(nodes)
   adapters.setEdges(document.ui.edges)
+  useCanvasStore.getState().setGroups(document.ui.groups ?? [])
+  useNodeDisplayStore.getState().restoreMode(document.ui.nodeDisplayMode)
   return nodes
 }

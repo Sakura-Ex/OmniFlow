@@ -1,4 +1,4 @@
-import type { IMachineModifier, PipelineContext } from '../modifier.types'
+import type { RecipeModifierDefinition, PipelineContext } from '../modifier.types'
 import type { Resource } from '@/common/types/resource'
 
 /**
@@ -7,7 +7,7 @@ import type { Resource } from '@/common/types/resource'
  * Scales all resource amounts (inputs and outputs) and recipe duration by a configurable
  * efficiency multiplier. Can be placed up to 4 times for compounding effects.
  */
-export const baseChassisEfficiencyModifier: IMachineModifier = {
+export const baseChassisEfficiencyModifier: RecipeModifierDefinition = {
   apiVersion: 2,
   version: 2,
   id: 'base_chassis_efficiency',

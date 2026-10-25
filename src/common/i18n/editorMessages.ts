@@ -35,7 +35,7 @@ export const editorZhCN = {
   "editor.resourceId": "资源 ID",
   "editor.timeBase": "基准",
   "editor.category": "类别",
-  "editor.routingLocked": "此端口的连接方式由机器范式固定",
+  "editor.routingLocked": "此端口的连接方式由配方类型固定",
   "editor.routingHint": "勾选使用全局总线；保存后断开原物理线，可撤销",
   "editor.unnamedResource": "未命名资源",
   "editor.global": "全局",
@@ -99,6 +99,7 @@ export const editorZhCN = {
   "editor.chassisEfficiency": "底盘效率",
   "editor.efficiencyMultiplier": "效率倍率",
   "editor.targetOutputId": "目标产出 ID",
+  "editor.allOutputs": "全部输出",
   "editor.probability": "概率 (0-1)"
 } as const
 
@@ -138,7 +139,7 @@ export const editorEn: Record<keyof typeof editorZhCN, string> = {
   "editor.resourceId": "Resource ID",
   "editor.timeBase": "Time basis",
   "editor.category": "Category",
-  "editor.routingLocked": "This port routing is fixed by the machine archetype",
+  "editor.routingLocked": "This port routing is fixed by the recipe type",
   "editor.routingHint": "Use the global bus. Saving disconnects existing physical edges; this can be undone.",
   "editor.unnamedResource": "Unnamed resource",
   "editor.global": "Global",
@@ -202,6 +203,7 @@ export const editorEn: Record<keyof typeof editorZhCN, string> = {
   "editor.chassisEfficiency": "Base Chassis Efficiency",
   "editor.efficiencyMultiplier": "Efficiency Multiplier",
   "editor.targetOutputId": "Target Output ID",
+  "editor.allOutputs": "All outputs",
   "editor.probability": "Probability (0-1)"
 }
 /** Built-in modifier presentation uses stable IDs; plugin names remain intact. */

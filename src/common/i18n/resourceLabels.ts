@@ -21,18 +21,18 @@ export function categoryDisplayName(id: string, displayName: string, locale: Loc
   return builtin && displayName === builtin[0] ? builtin[locale === 'en' ? 1 : 0] : displayName
 }
 
-const builtInArchetypes: Record<string, readonly [string, string]> = {
-  custom_generic: ['通用自定义范式', 'Generic custom archetype'],
-  gt_electric: ['格雷电力机器范式', 'GregTech electric archetype'],
-  fluid_networked: ['流体公用范式', 'Fluid utility archetype'],
+const builtInRecipeTypes: Record<string, readonly [string, string]> = {
+  custom_generic: ['通用自定义配方类型', 'Generic custom recipe type'],
+  gt_electric: ['格雷电力配方类型', 'GregTech electric recipe type'],
+  fluid_networked: ['流体公用配方类型', 'Fluid utility recipe type'],
 }
 
-/** Localize built-in archetype metadata without modifying machine or resource names.
- * @param id Stable archetype ID.
+/** Localize built-in recipeType metadata without modifying machine or resource names.
+ * @param id Stable recipeType ID.
  * @param name Display metadata.
  * @returns Localized built-in label or original metadata.
  */
-export function archetypeDisplayName(id: string, name: string): string {
-  const builtin = builtInArchetypes[id]
+export function recipeTypeDisplayName(id: string, name: string): string {
+  const builtin = builtInRecipeTypes[id]
   return builtin && name === builtin[0] ? builtin[getLocale() === 'en' ? 1 : 0] : name
 }

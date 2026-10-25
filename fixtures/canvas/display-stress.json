@@ -1,5 +1,133 @@
 {
-  "version": 5,
+  "version": "1.0.0",
+  "environment": {
+    "ticksPerSecond": 20,
+    "definitions": [
+      "s",
+      "g",
+      "m",
+      "L",
+      "J",
+      "EU",
+      "RF",
+      "HU",
+      "su",
+      "RPM",
+      "mB",
+      "item",
+      "tick",
+      "W"
+    ],
+    "prefixes": [
+      "k",
+      "milli",
+      "micro",
+      "mega"
+    ]
+  },
+  "registry": {
+    "categories": [
+      "item",
+      "fluid",
+      "energy",
+      "stress",
+      "heat"
+    ],
+    "overrides": {
+      "stress:create_su": {
+        "unit_override": "RPM"
+      },
+      "energy:thermal_rf": {
+        "unit_override": "RF"
+      }
+    },
+    "entries": {
+      "item:精密输入-0-ultra-long-feedstock-name": {
+        "displayName": "超长资源名称 0 / Precision feedstock with multilingual label"
+      },
+      "item:最终产品-0-extended-product-description": {
+        "displayName": "多类别产出 0 / High-purity engineered product"
+      },
+      "item:精密输入-1-ultra-long-feedstock-name": {
+        "displayName": "超长资源名称 1 / Precision feedstock with multilingual label"
+      },
+      "item:最终产品-1-extended-product-description": {
+        "displayName": "多类别产出 1 / High-purity engineered product"
+      },
+      "item:精密输入-2-ultra-long-feedstock-name": {
+        "displayName": "超长资源名称 2 / Precision feedstock with multilingual label"
+      },
+      "item:最终产品-2-extended-product-description": {
+        "displayName": "多类别产出 2 / High-purity engineered product"
+      },
+      "item:精密输入-3-ultra-long-feedstock-name": {
+        "displayName": "超长资源名称 3 / Precision feedstock with multilingual label"
+      },
+      "item:最终产品-3-extended-product-description": {
+        "displayName": "多类别产出 3 / High-purity engineered product"
+      },
+      "item:精密输入-4-ultra-long-feedstock-name": {
+        "displayName": "超长资源名称 4 / Precision feedstock with multilingual label"
+      },
+      "item:最终产品-4-extended-product-description": {
+        "displayName": "多类别产出 4 / High-purity engineered product"
+      },
+      "item:精密输入-5-ultra-long-feedstock-name": {
+        "displayName": "超长资源名称 5 / Precision feedstock with multilingual label"
+      },
+      "item:最终产品-5-extended-product-description": {
+        "displayName": "多类别产出 5 / High-purity engineered product"
+      },
+      "fluid:精密输入-6-ultra-long-feedstock-name": {
+        "displayName": "超长资源名称 6 / Precision feedstock with multilingual label"
+      },
+      "fluid:最终产品-6-extended-product-description": {
+        "displayName": "多类别产出 6 / High-purity engineered product"
+      },
+      "fluid:精密输入-7-ultra-long-feedstock-name": {
+        "displayName": "超长资源名称 7 / Precision feedstock with multilingual label"
+      },
+      "fluid:最终产品-7-extended-product-description": {
+        "displayName": "多类别产出 7 / High-purity engineered product"
+      },
+      "fluid:精密输入-8-ultra-long-feedstock-name": {
+        "displayName": "超长资源名称 8 / Precision feedstock with multilingual label"
+      },
+      "fluid:最终产品-8-extended-product-description": {
+        "displayName": "多类别产出 8 / High-purity engineered product"
+      },
+      "fluid:精密输入-9-ultra-long-feedstock-name": {
+        "displayName": "超长资源名称 9 / Precision feedstock with multilingual label"
+      },
+      "fluid:最终产品-9-extended-product-description": {
+        "displayName": "多类别产出 9 / High-purity engineered product"
+      },
+      "fluid:精密输入-10-ultra-long-feedstock-name": {
+        "displayName": "超长资源名称 10 / Precision feedstock with multilingual label"
+      },
+      "fluid:最终产品-10-extended-product-description": {
+        "displayName": "多类别产出 10 / High-purity engineered product"
+      },
+      "energy:精密输入-11-ultra-long-feedstock-name": {
+        "displayName": "超长资源名称 11 / Precision feedstock with multilingual label"
+      },
+      "energy:最终产品-11-extended-product-description": {
+        "displayName": "多类别产出 11 / High-purity engineered product"
+      },
+      "energy:精密输入-12-ultra-long-feedstock-name": {
+        "displayName": "超长资源名称 12 / Precision feedstock with multilingual label"
+      },
+      "energy:最终产品-12-extended-product-description": {
+        "displayName": "多类别产出 12 / High-purity engineered product"
+      },
+      "energy:精密输入-13-ultra-long-feedstock-name": {
+        "displayName": "超长资源名称 13 / Precision feedstock with multilingual label"
+      },
+      "energy:最终产品-13-extended-product-description": {
+        "displayName": "多类别产出 13 / High-purity engineered product"
+      }
+    }
+  },
   "networkConfiguration": {
     "version": 1,
     "ports": {
@@ -443,277 +571,14 @@
     "machines": {
       "dense": {
         "installed": 4,
-        "operatingUpper": 3,
-        "existing": 1
+        "existing": 1,
+        "operatingUpper": 3
       }
     },
     "minimizeMachines": {
       "priority": 10,
       "weight": 1,
       "scale": 1
-    }
-  },
-  "pluginApiVersion": 2,
-  "environment": {
-    "ticksPerSecond": 20,
-    "definitions": [
-      {
-        "id": "s",
-        "symbol": "s"
-      },
-      {
-        "id": "g",
-        "symbol": "g"
-      },
-      {
-        "id": "m",
-        "symbol": "m"
-      },
-      {
-        "id": "L",
-        "symbol": "L"
-      },
-      {
-        "id": "J",
-        "symbol": "J"
-      },
-      {
-        "id": "EU",
-        "symbol": "EU"
-      },
-      {
-        "id": "RF",
-        "symbol": "RF"
-      },
-      {
-        "id": "HU",
-        "symbol": "HU"
-      },
-      {
-        "id": "su",
-        "symbol": "su"
-      },
-      {
-        "id": "RPM",
-        "symbol": "RPM"
-      },
-      {
-        "id": "mB",
-        "symbol": "mB"
-      },
-      {
-        "id": "item",
-        "symbol": "个"
-      },
-      {
-        "id": "tick",
-        "symbol": "t",
-        "scale": 0.05,
-        "derived": [
-          {
-            "baseUnitId": "s",
-            "exponent": 1
-          }
-        ]
-      },
-      {
-        "id": "W",
-        "symbol": "W",
-        "nativeRate": true,
-        "derived": [
-          {
-            "baseUnitId": "J",
-            "exponent": 1
-          },
-          {
-            "baseUnitId": "s",
-            "exponent": -1
-          }
-        ]
-      }
-    ],
-    "prefixes": [
-      {
-        "id": "k",
-        "symbol": "k",
-        "scale": 1000
-      },
-      {
-        "id": "milli",
-        "symbol": "m",
-        "scale": 0.001
-      },
-      {
-        "id": "micro",
-        "symbol": "µ",
-        "scale": 0.000001
-      },
-      {
-        "id": "mega",
-        "symbol": "M",
-        "scale": 1000000
-      }
-    ]
-  },
-  "registry": {
-    "categories": {
-      "item": {
-        "id": "item",
-        "displayName": "物品",
-        "base_unit": "个",
-        "themeColor": "#e5e7eb",
-        "preferred_time_base": "per_cycle"
-      },
-      "fluid": {
-        "id": "fluid",
-        "displayName": "流体",
-        "base_unit": "mB",
-        "themeColor": "#4ddcff",
-        "preferred_time_base": "per_cycle"
-      },
-      "energy": {
-        "id": "energy",
-        "displayName": "能源",
-        "base_unit": "EU",
-        "themeColor": "#f59e0b",
-        "preferred_time_base": "rate_per_tick"
-      },
-      "stress": {
-        "id": "stress",
-        "displayName": "应力",
-        "base_unit": "su",
-        "themeColor": "#c084fc",
-        "preferred_time_base": "per_cycle"
-      },
-      "heat": {
-        "id": "heat",
-        "displayName": "热能",
-        "base_unit": "HU",
-        "themeColor": "#fb7185",
-        "preferred_time_base": "rate_per_tick"
-      }
-    },
-    "overrides": {
-      "stress:create_su": {
-        "unit_override": "RPM"
-      },
-      "energy:thermal_rf": {
-        "unit_override": "RF"
-      }
-    },
-    "entries": {
-      "item:精密输入-0-ultra-long-feedstock-name": {
-        "fullId": "item:精密输入-0-ultra-long-feedstock-name",
-        "displayName": "超长资源名称 0 / Precision feedstock with multilingual label"
-      },
-      "item:最终产品-0-extended-product-description": {
-        "fullId": "item:最终产品-0-extended-product-description",
-        "displayName": "多类别产出 0 / High-purity engineered product"
-      },
-      "item:精密输入-1-ultra-long-feedstock-name": {
-        "fullId": "item:精密输入-1-ultra-long-feedstock-name",
-        "displayName": "超长资源名称 1 / Precision feedstock with multilingual label"
-      },
-      "item:最终产品-1-extended-product-description": {
-        "fullId": "item:最终产品-1-extended-product-description",
-        "displayName": "多类别产出 1 / High-purity engineered product"
-      },
-      "item:精密输入-2-ultra-long-feedstock-name": {
-        "fullId": "item:精密输入-2-ultra-long-feedstock-name",
-        "displayName": "超长资源名称 2 / Precision feedstock with multilingual label"
-      },
-      "item:最终产品-2-extended-product-description": {
-        "fullId": "item:最终产品-2-extended-product-description",
-        "displayName": "多类别产出 2 / High-purity engineered product"
-      },
-      "item:精密输入-3-ultra-long-feedstock-name": {
-        "fullId": "item:精密输入-3-ultra-long-feedstock-name",
-        "displayName": "超长资源名称 3 / Precision feedstock with multilingual label"
-      },
-      "item:最终产品-3-extended-product-description": {
-        "fullId": "item:最终产品-3-extended-product-description",
-        "displayName": "多类别产出 3 / High-purity engineered product"
-      },
-      "item:精密输入-4-ultra-long-feedstock-name": {
-        "fullId": "item:精密输入-4-ultra-long-feedstock-name",
-        "displayName": "超长资源名称 4 / Precision feedstock with multilingual label"
-      },
-      "item:最终产品-4-extended-product-description": {
-        "fullId": "item:最终产品-4-extended-product-description",
-        "displayName": "多类别产出 4 / High-purity engineered product"
-      },
-      "item:精密输入-5-ultra-long-feedstock-name": {
-        "fullId": "item:精密输入-5-ultra-long-feedstock-name",
-        "displayName": "超长资源名称 5 / Precision feedstock with multilingual label"
-      },
-      "item:最终产品-5-extended-product-description": {
-        "fullId": "item:最终产品-5-extended-product-description",
-        "displayName": "多类别产出 5 / High-purity engineered product"
-      },
-      "fluid:精密输入-6-ultra-long-feedstock-name": {
-        "fullId": "fluid:精密输入-6-ultra-long-feedstock-name",
-        "displayName": "超长资源名称 6 / Precision feedstock with multilingual label"
-      },
-      "fluid:最终产品-6-extended-product-description": {
-        "fullId": "fluid:最终产品-6-extended-product-description",
-        "displayName": "多类别产出 6 / High-purity engineered product"
-      },
-      "fluid:精密输入-7-ultra-long-feedstock-name": {
-        "fullId": "fluid:精密输入-7-ultra-long-feedstock-name",
-        "displayName": "超长资源名称 7 / Precision feedstock with multilingual label"
-      },
-      "fluid:最终产品-7-extended-product-description": {
-        "fullId": "fluid:最终产品-7-extended-product-description",
-        "displayName": "多类别产出 7 / High-purity engineered product"
-      },
-      "fluid:精密输入-8-ultra-long-feedstock-name": {
-        "fullId": "fluid:精密输入-8-ultra-long-feedstock-name",
-        "displayName": "超长资源名称 8 / Precision feedstock with multilingual label"
-      },
-      "fluid:最终产品-8-extended-product-description": {
-        "fullId": "fluid:最终产品-8-extended-product-description",
-        "displayName": "多类别产出 8 / High-purity engineered product"
-      },
-      "fluid:精密输入-9-ultra-long-feedstock-name": {
-        "fullId": "fluid:精密输入-9-ultra-long-feedstock-name",
-        "displayName": "超长资源名称 9 / Precision feedstock with multilingual label"
-      },
-      "fluid:最终产品-9-extended-product-description": {
-        "fullId": "fluid:最终产品-9-extended-product-description",
-        "displayName": "多类别产出 9 / High-purity engineered product"
-      },
-      "fluid:精密输入-10-ultra-long-feedstock-name": {
-        "fullId": "fluid:精密输入-10-ultra-long-feedstock-name",
-        "displayName": "超长资源名称 10 / Precision feedstock with multilingual label"
-      },
-      "fluid:最终产品-10-extended-product-description": {
-        "fullId": "fluid:最终产品-10-extended-product-description",
-        "displayName": "多类别产出 10 / High-purity engineered product"
-      },
-      "energy:精密输入-11-ultra-long-feedstock-name": {
-        "fullId": "energy:精密输入-11-ultra-long-feedstock-name",
-        "displayName": "超长资源名称 11 / Precision feedstock with multilingual label"
-      },
-      "energy:最终产品-11-extended-product-description": {
-        "fullId": "energy:最终产品-11-extended-product-description",
-        "displayName": "多类别产出 11 / High-purity engineered product"
-      },
-      "energy:精密输入-12-ultra-long-feedstock-name": {
-        "fullId": "energy:精密输入-12-ultra-long-feedstock-name",
-        "displayName": "超长资源名称 12 / Precision feedstock with multilingual label"
-      },
-      "energy:最终产品-12-extended-product-description": {
-        "fullId": "energy:最终产品-12-extended-product-description",
-        "displayName": "多类别产出 12 / High-purity engineered product"
-      },
-      "energy:精密输入-13-ultra-long-feedstock-name": {
-        "fullId": "energy:精密输入-13-ultra-long-feedstock-name",
-        "displayName": "超长资源名称 13 / Precision feedstock with multilingual label"
-      },
-      "energy:最终产品-13-extended-product-description": {
-        "fullId": "energy:最终产品-13-extended-product-description",
-        "displayName": "多类别产出 13 / High-purity engineered product"
-      }
     }
   },
   "ui": {
@@ -726,11 +591,11 @@
           "y": 1900
         },
         "data": {
+          "mode": "limit",
           "ports": [
             {
-              "portId": "s",
-              "id": "stage-0",
               "category": "item",
+              "id": "stage-0",
               "amount": 8,
               "unit": [
                 {
@@ -738,10 +603,10 @@
                   "exponent": 1
                 }
               ],
-              "routing_mode": "wired"
+              "routing_mode": "wired",
+              "portId": "s"
             }
-          ],
-          "mode": "limit"
+          ]
         }
       },
       {
@@ -751,9 +616,7 @@
           "x": 420,
           "y": 1900
         },
-        "data": {
-          "label": "Continuous precision production stage 1 — long machine name"
-        }
+        "data": {}
       },
       {
         "id": "line-1",
@@ -762,9 +625,7 @@
           "x": 850,
           "y": 1900
         },
-        "data": {
-          "label": "精密连续制造工序 2 · 长名称检查"
-        }
+        "data": {}
       },
       {
         "id": "line-2",
@@ -773,9 +634,7 @@
           "x": 1280,
           "y": 1900
         },
-        "data": {
-          "label": "Continuous precision production stage 3 — long machine name"
-        }
+        "data": {}
       },
       {
         "id": "line-3",
@@ -784,9 +643,7 @@
           "x": 1710,
           "y": 1900
         },
-        "data": {
-          "label": "精密连续制造工序 4 · 长名称检查"
-        }
+        "data": {}
       },
       {
         "id": "line-4",
@@ -795,9 +652,7 @@
           "x": 2140,
           "y": 1900
         },
-        "data": {
-          "label": "Continuous precision production stage 5 — long machine name"
-        }
+        "data": {}
       },
       {
         "id": "line-5",
@@ -806,9 +661,7 @@
           "x": 2570,
           "y": 1900
         },
-        "data": {
-          "label": "精密连续制造工序 6 · 长名称检查"
-        }
+        "data": {}
       },
       {
         "id": "line-6",
@@ -817,9 +670,7 @@
           "x": 3000,
           "y": 1900
         },
-        "data": {
-          "label": "Continuous precision production stage 7 — long machine name"
-        }
+        "data": {}
       },
       {
         "id": "line-7",
@@ -828,9 +679,7 @@
           "x": 3430,
           "y": 1900
         },
-        "data": {
-          "label": "精密连续制造工序 8 · 长名称检查"
-        }
+        "data": {}
       },
       {
         "id": "line-8",
@@ -839,9 +688,7 @@
           "x": 3430,
           "y": 2340
         },
-        "data": {
-          "label": "Continuous precision production stage 9 — long machine name"
-        }
+        "data": {}
       },
       {
         "id": "line-9",
@@ -850,9 +697,7 @@
           "x": 3000,
           "y": 2340
         },
-        "data": {
-          "label": "精密连续制造工序 10 · 长名称检查"
-        }
+        "data": {}
       },
       {
         "id": "line-10",
@@ -861,9 +706,7 @@
           "x": 2570,
           "y": 2340
         },
-        "data": {
-          "label": "Continuous precision production stage 11 — long machine name"
-        }
+        "data": {}
       },
       {
         "id": "line-11",
@@ -872,9 +715,7 @@
           "x": 2140,
           "y": 2340
         },
-        "data": {
-          "label": "精密连续制造工序 12 · 长名称检查"
-        }
+        "data": {}
       },
       {
         "id": "line-12",
@@ -883,9 +724,7 @@
           "x": 1710,
           "y": 2340
         },
-        "data": {
-          "label": "Continuous precision production stage 13 — long machine name"
-        }
+        "data": {}
       },
       {
         "id": "line-13",
@@ -894,9 +733,7 @@
           "x": 1280,
           "y": 2340
         },
-        "data": {
-          "label": "精密连续制造工序 14 · 长名称检查"
-        }
+        "data": {}
       },
       {
         "id": "line-14",
@@ -905,9 +742,7 @@
           "x": 850,
           "y": 2340
         },
-        "data": {
-          "label": "Continuous precision production stage 15 — long machine name"
-        }
+        "data": {}
       },
       {
         "id": "line-15",
@@ -916,9 +751,7 @@
           "x": 420,
           "y": 2340
         },
-        "data": {
-          "label": "精密连续制造工序 16 · 长名称检查"
-        }
+        "data": {}
       },
       {
         "id": "line-16",
@@ -927,9 +760,7 @@
           "x": 420,
           "y": 2780
         },
-        "data": {
-          "label": "Continuous precision production stage 17 — long machine name"
-        }
+        "data": {}
       },
       {
         "id": "line-17",
@@ -938,9 +769,7 @@
           "x": 850,
           "y": 2780
         },
-        "data": {
-          "label": "精密连续制造工序 18 · 长名称检查"
-        }
+        "data": {}
       },
       {
         "id": "line-18",
@@ -949,9 +778,7 @@
           "x": 1280,
           "y": 2780
         },
-        "data": {
-          "label": "Continuous precision production stage 19 — long machine name"
-        }
+        "data": {}
       },
       {
         "id": "line-19",
@@ -960,9 +787,7 @@
           "x": 1710,
           "y": 2780
         },
-        "data": {
-          "label": "精密连续制造工序 20 · 长名称检查"
-        }
+        "data": {}
       },
       {
         "id": "line-20",
@@ -971,9 +796,7 @@
           "x": 2140,
           "y": 2780
         },
-        "data": {
-          "label": "Continuous precision production stage 21 — long machine name"
-        }
+        "data": {}
       },
       {
         "id": "line-21",
@@ -982,9 +805,7 @@
           "x": 2570,
           "y": 2780
         },
-        "data": {
-          "label": "精密连续制造工序 22 · 长名称检查"
-        }
+        "data": {}
       },
       {
         "id": "line-22",
@@ -993,9 +814,7 @@
           "x": 3000,
           "y": 2780
         },
-        "data": {
-          "label": "Continuous precision production stage 23 — long machine name"
-        }
+        "data": {}
       },
       {
         "id": "line-23",
@@ -1004,9 +823,7 @@
           "x": 3430,
           "y": 2780
         },
-        "data": {
-          "label": "精密连续制造工序 24 · 长名称检查"
-        }
+        "data": {}
       },
       {
         "id": "line-24",
@@ -1015,9 +832,7 @@
           "x": 3430,
           "y": 3220
         },
-        "data": {
-          "label": "Continuous precision production stage 25 — long machine name"
-        }
+        "data": {}
       },
       {
         "id": "line-25",
@@ -1026,9 +841,7 @@
           "x": 3000,
           "y": 3220
         },
-        "data": {
-          "label": "精密连续制造工序 26 · 长名称检查"
-        }
+        "data": {}
       },
       {
         "id": "line-26",
@@ -1037,9 +850,7 @@
           "x": 2570,
           "y": 3220
         },
-        "data": {
-          "label": "Continuous precision production stage 27 — long machine name"
-        }
+        "data": {}
       },
       {
         "id": "line-27",
@@ -1048,9 +859,7 @@
           "x": 2140,
           "y": 3220
         },
-        "data": {
-          "label": "精密连续制造工序 28 · 长名称检查"
-        }
+        "data": {}
       },
       {
         "id": "line-28",
@@ -1059,9 +868,7 @@
           "x": 1710,
           "y": 3220
         },
-        "data": {
-          "label": "Continuous precision production stage 29 — long machine name"
-        }
+        "data": {}
       },
       {
         "id": "line-29",
@@ -1070,9 +877,7 @@
           "x": 1280,
           "y": 3220
         },
-        "data": {
-          "label": "精密连续制造工序 30 · 长名称检查"
-        }
+        "data": {}
       },
       {
         "id": "line-30",
@@ -1081,9 +886,7 @@
           "x": 850,
           "y": 3220
         },
-        "data": {
-          "label": "Continuous precision production stage 31 — long machine name"
-        }
+        "data": {}
       },
       {
         "id": "line-31",
@@ -1092,9 +895,7 @@
           "x": 420,
           "y": 3220
         },
-        "data": {
-          "label": "精密连续制造工序 32 · 长名称检查"
-        }
+        "data": {}
       },
       {
         "id": "line-target",
@@ -1104,11 +905,11 @@
           "y": 3220
         },
         "data": {
+          "mode": "maximize",
           "ports": [
             {
-              "portId": "t",
-              "id": "stage-32",
               "category": "item",
+              "id": "stage-32",
               "amount": 8,
               "unit": [
                 {
@@ -1116,10 +917,10 @@
                   "exponent": 1
                 }
               ],
-              "routing_mode": "wired"
+              "routing_mode": "wired",
+              "portId": "t"
             }
-          ],
-          "mode": "maximize"
+          ]
         }
       },
       {
@@ -1129,9 +930,7 @@
           "x": 600,
           "y": 0
         },
-        "data": {
-          "label": "多资源联合制造机 · Integrated multi-resource manufacturing / extended machine name"
-        }
+        "data": {}
       },
       {
         "id": "dense-source",
@@ -1141,11 +940,11 @@
           "y": 0
         },
         "data": {
+          "mode": "limit",
           "ports": [
             {
-              "portId": "feed",
-              "id": "精密输入-0-ultra-long-feedstock-name",
               "category": "item",
+              "id": "精密输入-0-ultra-long-feedstock-name",
               "amount": 10,
               "unit": [
                 {
@@ -1153,12 +952,12 @@
                   "exponent": 1
                 }
               ],
-              "routing_mode": "wired"
+              "routing_mode": "wired",
+              "portId": "feed"
             },
             {
-              "portId": "state",
-              "id": "温度状态 / Qualified temperature",
               "category": "item",
+              "id": "温度状态 / Qualified temperature",
               "amount": 500,
               "unit": [
                 {
@@ -1166,10 +965,10 @@
                   "exponent": 1
                 }
               ],
-              "routing_mode": "wired"
+              "routing_mode": "wired",
+              "portId": "state"
             }
-          ],
-          "mode": "limit"
+          ]
         }
       },
       {
@@ -1180,11 +979,11 @@
           "y": 0
         },
         "data": {
+          "mode": "demand",
           "ports": [
             {
-              "portId": "product",
-              "id": "最终产品-0-extended-product-description",
               "category": "item",
+              "id": "最终产品-0-extended-product-description",
               "amount": 2,
               "unit": [
                 {
@@ -1192,12 +991,12 @@
                   "exponent": 1
                 }
               ],
-              "routing_mode": "wired"
+              "routing_mode": "wired",
+              "portId": "product"
             },
             {
-              "portId": "state",
-              "id": "交付状态 / Delivery qualification",
               "category": "item",
+              "id": "交付状态 / Delivery qualification",
               "amount": 500,
               "unit": [
                 {
@@ -1205,10 +1004,10 @@
                   "exponent": 1
                 }
               ],
-              "routing_mode": "wired"
+              "routing_mode": "wired",
+              "portId": "state"
             }
-          ],
-          "mode": "demand"
+          ]
         }
       },
       {
@@ -1219,10 +1018,17 @@
           "y": 100
         },
         "data": {
+          "capacity": 2.5,
           "input": {
             "category": "item",
             "id": "ore",
             "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
             "portId": "in"
           },
           "outputs": [
@@ -1230,6 +1036,12 @@
               "category": "item",
               "id": "ore",
               "amount": 1,
+              "unit": [
+                {
+                  "baseUnitId": "item",
+                  "exponent": 1
+                }
+              ],
               "portId": "a",
               "ratio": 0.4
             },
@@ -1237,11 +1049,16 @@
               "category": "item",
               "id": "ore",
               "amount": 1,
+              "unit": [
+                {
+                  "baseUnitId": "item",
+                  "exponent": 1
+                }
+              ],
               "portId": "b",
               "ratio": 0.6
             }
-          ],
-          "capacity": 2.5
+          ]
         }
       },
       {
@@ -1252,11 +1069,18 @@
           "y": 100
         },
         "data": {
+          "mode": "infinite",
           "ports": [
             {
               "category": "item",
               "id": "ore",
               "amount": 1,
+              "unit": [
+                {
+                  "baseUnitId": "item",
+                  "exponent": 1
+                }
+              ],
               "portId": "s"
             }
           ]
@@ -1270,11 +1094,18 @@
           "y": 100
         },
         "data": {
+          "mode": "maximize",
           "ports": [
             {
               "category": "item",
               "id": "ore",
               "amount": 1,
+              "unit": [
+                {
+                  "baseUnitId": "item",
+                  "exponent": 1
+                }
+              ],
               "portId": "t"
             }
           ]
@@ -1288,11 +1119,18 @@
           "y": 400
         },
         "data": {
+          "mode": "maximize",
           "ports": [
             {
               "category": "item",
               "id": "ore",
               "amount": 1,
+              "unit": [
+                {
+                  "baseUnitId": "item",
+                  "exponent": 1
+                }
+              ],
               "portId": "u"
             }
           ]
@@ -1303,3446 +1141,2631 @@
       {
         "id": "edge-0",
         "source": "line-source",
-        "sourceHandle": "s",
         "target": "line-0",
+        "sourceHandle": "s",
         "targetHandle": "in"
       },
       {
         "id": "edge-1",
         "source": "line-0",
-        "sourceHandle": "out",
         "target": "line-1",
+        "sourceHandle": "out",
         "targetHandle": "in"
       },
       {
         "id": "edge-2",
         "source": "line-1",
-        "sourceHandle": "out",
         "target": "line-2",
+        "sourceHandle": "out",
         "targetHandle": "in"
       },
       {
         "id": "edge-3",
         "source": "line-2",
-        "sourceHandle": "out",
         "target": "line-3",
+        "sourceHandle": "out",
         "targetHandle": "in"
       },
       {
         "id": "edge-4",
         "source": "line-3",
-        "sourceHandle": "out",
         "target": "line-4",
+        "sourceHandle": "out",
         "targetHandle": "in"
       },
       {
         "id": "edge-5",
         "source": "line-4",
-        "sourceHandle": "out",
         "target": "line-5",
+        "sourceHandle": "out",
         "targetHandle": "in"
       },
       {
         "id": "edge-6",
         "source": "line-5",
-        "sourceHandle": "out",
         "target": "line-6",
+        "sourceHandle": "out",
         "targetHandle": "in"
       },
       {
         "id": "edge-7",
         "source": "line-6",
-        "sourceHandle": "out",
         "target": "line-7",
+        "sourceHandle": "out",
         "targetHandle": "in"
       },
       {
         "id": "edge-8",
         "source": "line-7",
-        "sourceHandle": "out",
         "target": "line-8",
+        "sourceHandle": "out",
         "targetHandle": "in"
       },
       {
         "id": "edge-9",
         "source": "line-8",
-        "sourceHandle": "out",
         "target": "line-9",
+        "sourceHandle": "out",
         "targetHandle": "in"
       },
       {
         "id": "edge-10",
         "source": "line-9",
-        "sourceHandle": "out",
         "target": "line-10",
+        "sourceHandle": "out",
         "targetHandle": "in"
       },
       {
         "id": "edge-11",
         "source": "line-10",
-        "sourceHandle": "out",
         "target": "line-11",
+        "sourceHandle": "out",
         "targetHandle": "in"
       },
       {
         "id": "edge-12",
         "source": "line-11",
-        "sourceHandle": "out",
         "target": "line-12",
+        "sourceHandle": "out",
         "targetHandle": "in"
       },
       {
         "id": "edge-13",
         "source": "line-12",
-        "sourceHandle": "out",
         "target": "line-13",
+        "sourceHandle": "out",
         "targetHandle": "in"
       },
       {
         "id": "edge-14",
         "source": "line-13",
-        "sourceHandle": "out",
         "target": "line-14",
+        "sourceHandle": "out",
         "targetHandle": "in"
       },
       {
         "id": "edge-15",
         "source": "line-14",
-        "sourceHandle": "out",
         "target": "line-15",
+        "sourceHandle": "out",
         "targetHandle": "in"
       },
       {
         "id": "edge-16",
         "source": "line-15",
-        "sourceHandle": "out",
         "target": "line-16",
+        "sourceHandle": "out",
         "targetHandle": "in"
       },
       {
         "id": "edge-17",
         "source": "line-16",
-        "sourceHandle": "out",
         "target": "line-17",
+        "sourceHandle": "out",
         "targetHandle": "in"
       },
       {
         "id": "edge-18",
         "source": "line-17",
-        "sourceHandle": "out",
         "target": "line-18",
+        "sourceHandle": "out",
         "targetHandle": "in"
       },
       {
         "id": "edge-19",
         "source": "line-18",
-        "sourceHandle": "out",
         "target": "line-19",
+        "sourceHandle": "out",
         "targetHandle": "in"
       },
       {
         "id": "edge-20",
         "source": "line-19",
-        "sourceHandle": "out",
         "target": "line-20",
+        "sourceHandle": "out",
         "targetHandle": "in"
       },
       {
         "id": "edge-21",
         "source": "line-20",
-        "sourceHandle": "out",
         "target": "line-21",
+        "sourceHandle": "out",
         "targetHandle": "in"
       },
       {
         "id": "edge-22",
         "source": "line-21",
-        "sourceHandle": "out",
         "target": "line-22",
+        "sourceHandle": "out",
         "targetHandle": "in"
       },
       {
         "id": "edge-23",
         "source": "line-22",
-        "sourceHandle": "out",
         "target": "line-23",
+        "sourceHandle": "out",
         "targetHandle": "in"
       },
       {
         "id": "edge-24",
         "source": "line-23",
-        "sourceHandle": "out",
         "target": "line-24",
+        "sourceHandle": "out",
         "targetHandle": "in"
       },
       {
         "id": "edge-25",
         "source": "line-24",
-        "sourceHandle": "out",
         "target": "line-25",
+        "sourceHandle": "out",
         "targetHandle": "in"
       },
       {
         "id": "edge-26",
         "source": "line-25",
-        "sourceHandle": "out",
         "target": "line-26",
+        "sourceHandle": "out",
         "targetHandle": "in"
       },
       {
         "id": "edge-27",
         "source": "line-26",
-        "sourceHandle": "out",
         "target": "line-27",
+        "sourceHandle": "out",
         "targetHandle": "in"
       },
       {
         "id": "edge-28",
         "source": "line-27",
-        "sourceHandle": "out",
         "target": "line-28",
+        "sourceHandle": "out",
         "targetHandle": "in"
       },
       {
         "id": "edge-29",
         "source": "line-28",
-        "sourceHandle": "out",
         "target": "line-29",
+        "sourceHandle": "out",
         "targetHandle": "in"
       },
       {
         "id": "edge-30",
         "source": "line-29",
-        "sourceHandle": "out",
         "target": "line-30",
+        "sourceHandle": "out",
         "targetHandle": "in"
       },
       {
         "id": "edge-31",
         "source": "line-30",
-        "sourceHandle": "out",
         "target": "line-31",
+        "sourceHandle": "out",
         "targetHandle": "in"
       },
       {
         "id": "edge-32",
         "source": "line-31",
-        "sourceHandle": "out",
         "target": "line-target",
+        "sourceHandle": "out",
         "targetHandle": "t"
       },
       {
         "id": "edge-33",
         "source": "dense-source",
-        "sourceHandle": "feed",
         "target": "dense",
+        "sourceHandle": "feed",
         "targetHandle": "in-0"
       },
       {
         "id": "edge-34",
         "source": "dense",
-        "sourceHandle": "out-0",
         "target": "dense-target",
+        "sourceHandle": "out-0",
         "targetHandle": "product"
       },
       {
         "id": "edge-35",
         "source": "split-s",
-        "sourceHandle": "s",
         "target": "split-f",
+        "sourceHandle": "s",
         "targetHandle": "in"
       },
       {
         "id": "edge-36",
         "source": "split-f",
-        "sourceHandle": "a",
         "target": "split-t",
+        "sourceHandle": "a",
         "targetHandle": "t"
       },
       {
         "id": "edge-37",
         "source": "split-f",
-        "sourceHandle": "b",
         "target": "split-u",
+        "sourceHandle": "b",
         "targetHandle": "u"
       }
     ],
+    "groups": [],
     "nodeDisplayMode": "compact"
   },
   "domain": {
+    "definitions": {
+      "d0": {
+        "recipe_type_id": "custom_generic",
+        "recipe_type_parameters": {},
+        "duration_seconds": 1,
+        "inputs": [
+          {
+            "category": "item",
+            "id": "stage-0",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "outputs": [
+          {
+            "category": "item",
+            "id": "stage-1",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "utility_inputs": [],
+        "utility_outputs": []
+      },
+      "d1": {
+        "recipe_type_id": "custom_generic",
+        "recipe_type_parameters": {},
+        "duration_seconds": 1,
+        "inputs": [
+          {
+            "category": "item",
+            "id": "stage-1",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "outputs": [
+          {
+            "category": "item",
+            "id": "stage-2",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "utility_inputs": [],
+        "utility_outputs": []
+      },
+      "d2": {
+        "recipe_type_id": "custom_generic",
+        "recipe_type_parameters": {},
+        "duration_seconds": 1,
+        "inputs": [
+          {
+            "category": "item",
+            "id": "stage-2",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "outputs": [
+          {
+            "category": "item",
+            "id": "stage-3",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "utility_inputs": [],
+        "utility_outputs": []
+      },
+      "d3": {
+        "recipe_type_id": "custom_generic",
+        "recipe_type_parameters": {},
+        "duration_seconds": 1,
+        "inputs": [
+          {
+            "category": "item",
+            "id": "stage-3",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "outputs": [
+          {
+            "category": "item",
+            "id": "stage-4",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "utility_inputs": [],
+        "utility_outputs": []
+      },
+      "d4": {
+        "recipe_type_id": "custom_generic",
+        "recipe_type_parameters": {},
+        "duration_seconds": 1,
+        "inputs": [
+          {
+            "category": "item",
+            "id": "stage-4",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "outputs": [
+          {
+            "category": "item",
+            "id": "stage-5",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "utility_inputs": [],
+        "utility_outputs": []
+      },
+      "d5": {
+        "recipe_type_id": "custom_generic",
+        "recipe_type_parameters": {},
+        "duration_seconds": 1,
+        "inputs": [
+          {
+            "category": "item",
+            "id": "stage-5",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "outputs": [
+          {
+            "category": "item",
+            "id": "stage-6",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "utility_inputs": [],
+        "utility_outputs": []
+      },
+      "d6": {
+        "recipe_type_id": "custom_generic",
+        "recipe_type_parameters": {},
+        "duration_seconds": 1,
+        "inputs": [
+          {
+            "category": "item",
+            "id": "stage-6",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "outputs": [
+          {
+            "category": "item",
+            "id": "stage-7",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "utility_inputs": [],
+        "utility_outputs": []
+      },
+      "d7": {
+        "recipe_type_id": "custom_generic",
+        "recipe_type_parameters": {},
+        "duration_seconds": 1,
+        "inputs": [
+          {
+            "category": "item",
+            "id": "stage-7",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "outputs": [
+          {
+            "category": "item",
+            "id": "stage-8",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "utility_inputs": [],
+        "utility_outputs": []
+      },
+      "d8": {
+        "recipe_type_id": "custom_generic",
+        "recipe_type_parameters": {},
+        "duration_seconds": 1,
+        "inputs": [
+          {
+            "category": "item",
+            "id": "stage-8",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "outputs": [
+          {
+            "category": "item",
+            "id": "stage-9",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "utility_inputs": [],
+        "utility_outputs": []
+      },
+      "d9": {
+        "recipe_type_id": "custom_generic",
+        "recipe_type_parameters": {},
+        "duration_seconds": 1,
+        "inputs": [
+          {
+            "category": "item",
+            "id": "stage-9",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "outputs": [
+          {
+            "category": "item",
+            "id": "stage-10",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "utility_inputs": [],
+        "utility_outputs": []
+      },
+      "d10": {
+        "recipe_type_id": "custom_generic",
+        "recipe_type_parameters": {},
+        "duration_seconds": 1,
+        "inputs": [
+          {
+            "category": "item",
+            "id": "stage-10",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "outputs": [
+          {
+            "category": "item",
+            "id": "stage-11",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "utility_inputs": [],
+        "utility_outputs": []
+      },
+      "d11": {
+        "recipe_type_id": "custom_generic",
+        "recipe_type_parameters": {},
+        "duration_seconds": 1,
+        "inputs": [
+          {
+            "category": "item",
+            "id": "stage-11",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "outputs": [
+          {
+            "category": "item",
+            "id": "stage-12",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "utility_inputs": [],
+        "utility_outputs": []
+      },
+      "d12": {
+        "recipe_type_id": "custom_generic",
+        "recipe_type_parameters": {},
+        "duration_seconds": 1,
+        "inputs": [
+          {
+            "category": "item",
+            "id": "stage-12",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "outputs": [
+          {
+            "category": "item",
+            "id": "stage-13",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "utility_inputs": [],
+        "utility_outputs": []
+      },
+      "d13": {
+        "recipe_type_id": "custom_generic",
+        "recipe_type_parameters": {},
+        "duration_seconds": 1,
+        "inputs": [
+          {
+            "category": "item",
+            "id": "stage-13",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "outputs": [
+          {
+            "category": "item",
+            "id": "stage-14",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "utility_inputs": [],
+        "utility_outputs": []
+      },
+      "d14": {
+        "recipe_type_id": "custom_generic",
+        "recipe_type_parameters": {},
+        "duration_seconds": 1,
+        "inputs": [
+          {
+            "category": "item",
+            "id": "stage-14",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "outputs": [
+          {
+            "category": "item",
+            "id": "stage-15",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "utility_inputs": [],
+        "utility_outputs": []
+      },
+      "d15": {
+        "recipe_type_id": "custom_generic",
+        "recipe_type_parameters": {},
+        "duration_seconds": 1,
+        "inputs": [
+          {
+            "category": "item",
+            "id": "stage-15",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "outputs": [
+          {
+            "category": "item",
+            "id": "stage-16",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "utility_inputs": [],
+        "utility_outputs": []
+      },
+      "d16": {
+        "recipe_type_id": "custom_generic",
+        "recipe_type_parameters": {},
+        "duration_seconds": 1,
+        "inputs": [
+          {
+            "category": "item",
+            "id": "stage-16",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "outputs": [
+          {
+            "category": "item",
+            "id": "stage-17",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "utility_inputs": [],
+        "utility_outputs": []
+      },
+      "d17": {
+        "recipe_type_id": "custom_generic",
+        "recipe_type_parameters": {},
+        "duration_seconds": 1,
+        "inputs": [
+          {
+            "category": "item",
+            "id": "stage-17",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "outputs": [
+          {
+            "category": "item",
+            "id": "stage-18",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "utility_inputs": [],
+        "utility_outputs": []
+      },
+      "d18": {
+        "recipe_type_id": "custom_generic",
+        "recipe_type_parameters": {},
+        "duration_seconds": 1,
+        "inputs": [
+          {
+            "category": "item",
+            "id": "stage-18",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "outputs": [
+          {
+            "category": "item",
+            "id": "stage-19",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "utility_inputs": [],
+        "utility_outputs": []
+      },
+      "d19": {
+        "recipe_type_id": "custom_generic",
+        "recipe_type_parameters": {},
+        "duration_seconds": 1,
+        "inputs": [
+          {
+            "category": "item",
+            "id": "stage-19",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "outputs": [
+          {
+            "category": "item",
+            "id": "stage-20",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "utility_inputs": [],
+        "utility_outputs": []
+      },
+      "d20": {
+        "recipe_type_id": "custom_generic",
+        "recipe_type_parameters": {},
+        "duration_seconds": 1,
+        "inputs": [
+          {
+            "category": "item",
+            "id": "stage-20",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "outputs": [
+          {
+            "category": "item",
+            "id": "stage-21",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "utility_inputs": [],
+        "utility_outputs": []
+      },
+      "d21": {
+        "recipe_type_id": "custom_generic",
+        "recipe_type_parameters": {},
+        "duration_seconds": 1,
+        "inputs": [
+          {
+            "category": "item",
+            "id": "stage-21",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "outputs": [
+          {
+            "category": "item",
+            "id": "stage-22",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "utility_inputs": [],
+        "utility_outputs": []
+      },
+      "d22": {
+        "recipe_type_id": "custom_generic",
+        "recipe_type_parameters": {},
+        "duration_seconds": 1,
+        "inputs": [
+          {
+            "category": "item",
+            "id": "stage-22",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "outputs": [
+          {
+            "category": "item",
+            "id": "stage-23",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "utility_inputs": [],
+        "utility_outputs": []
+      },
+      "d23": {
+        "recipe_type_id": "custom_generic",
+        "recipe_type_parameters": {},
+        "duration_seconds": 1,
+        "inputs": [
+          {
+            "category": "item",
+            "id": "stage-23",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "outputs": [
+          {
+            "category": "item",
+            "id": "stage-24",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "utility_inputs": [],
+        "utility_outputs": []
+      },
+      "d24": {
+        "recipe_type_id": "custom_generic",
+        "recipe_type_parameters": {},
+        "duration_seconds": 1,
+        "inputs": [
+          {
+            "category": "item",
+            "id": "stage-24",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "outputs": [
+          {
+            "category": "item",
+            "id": "stage-25",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "utility_inputs": [],
+        "utility_outputs": []
+      },
+      "d25": {
+        "recipe_type_id": "custom_generic",
+        "recipe_type_parameters": {},
+        "duration_seconds": 1,
+        "inputs": [
+          {
+            "category": "item",
+            "id": "stage-25",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "outputs": [
+          {
+            "category": "item",
+            "id": "stage-26",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "utility_inputs": [],
+        "utility_outputs": []
+      },
+      "d26": {
+        "recipe_type_id": "custom_generic",
+        "recipe_type_parameters": {},
+        "duration_seconds": 1,
+        "inputs": [
+          {
+            "category": "item",
+            "id": "stage-26",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "outputs": [
+          {
+            "category": "item",
+            "id": "stage-27",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "utility_inputs": [],
+        "utility_outputs": []
+      },
+      "d27": {
+        "recipe_type_id": "custom_generic",
+        "recipe_type_parameters": {},
+        "duration_seconds": 1,
+        "inputs": [
+          {
+            "category": "item",
+            "id": "stage-27",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "outputs": [
+          {
+            "category": "item",
+            "id": "stage-28",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "utility_inputs": [],
+        "utility_outputs": []
+      },
+      "d28": {
+        "recipe_type_id": "custom_generic",
+        "recipe_type_parameters": {},
+        "duration_seconds": 1,
+        "inputs": [
+          {
+            "category": "item",
+            "id": "stage-28",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "outputs": [
+          {
+            "category": "item",
+            "id": "stage-29",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "utility_inputs": [],
+        "utility_outputs": []
+      },
+      "d29": {
+        "recipe_type_id": "custom_generic",
+        "recipe_type_parameters": {},
+        "duration_seconds": 1,
+        "inputs": [
+          {
+            "category": "item",
+            "id": "stage-29",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "outputs": [
+          {
+            "category": "item",
+            "id": "stage-30",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "utility_inputs": [],
+        "utility_outputs": []
+      },
+      "d30": {
+        "recipe_type_id": "custom_generic",
+        "recipe_type_parameters": {},
+        "duration_seconds": 1,
+        "inputs": [
+          {
+            "category": "item",
+            "id": "stage-30",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "outputs": [
+          {
+            "category": "item",
+            "id": "stage-31",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "utility_inputs": [],
+        "utility_outputs": []
+      },
+      "d31": {
+        "recipe_type_id": "custom_generic",
+        "recipe_type_parameters": {},
+        "duration_seconds": 1,
+        "inputs": [
+          {
+            "category": "item",
+            "id": "stage-31",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "outputs": [
+          {
+            "category": "item",
+            "id": "stage-32",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "utility_inputs": [],
+        "utility_outputs": []
+      },
+      "d32": {
+        "recipe_type_id": "custom_generic",
+        "recipe_type_parameters": {},
+        "duration_seconds": 1,
+        "inputs": [
+          {
+            "category": "item",
+            "id": "精密输入-0-ultra-long-feedstock-name",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "item",
+            "id": "精密输入-1-ultra-long-feedstock-name",
+            "amount": 1.1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "item",
+            "id": "精密输入-2-ultra-long-feedstock-name",
+            "amount": 1.2,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "item",
+            "id": "精密输入-3-ultra-long-feedstock-name",
+            "amount": 1.3,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "item",
+            "id": "精密输入-4-ultra-long-feedstock-name",
+            "amount": 1.4,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "item",
+            "id": "精密输入-5-ultra-long-feedstock-name",
+            "amount": 1.5,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "fluid",
+            "id": "精密输入-6-ultra-long-feedstock-name",
+            "amount": 1.6,
+            "unit": [
+              {
+                "baseUnitId": "L",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "fluid",
+            "id": "精密输入-7-ultra-long-feedstock-name",
+            "amount": 1.7,
+            "unit": [
+              {
+                "baseUnitId": "L",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "fluid",
+            "id": "精密输入-8-ultra-long-feedstock-name",
+            "amount": 1.8,
+            "unit": [
+              {
+                "baseUnitId": "L",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "fluid",
+            "id": "精密输入-9-ultra-long-feedstock-name",
+            "amount": 1.9,
+            "unit": [
+              {
+                "baseUnitId": "L",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "fluid",
+            "id": "精密输入-10-ultra-long-feedstock-name",
+            "amount": 2,
+            "unit": [
+              {
+                "baseUnitId": "L",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "energy",
+            "id": "精密输入-11-ultra-long-feedstock-name",
+            "amount": 2.1,
+            "unit": [
+              {
+                "baseUnitId": "J",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "energy",
+            "id": "精密输入-12-ultra-long-feedstock-name",
+            "amount": 2.2,
+            "unit": [
+              {
+                "baseUnitId": "J",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "energy",
+            "id": "精密输入-13-ultra-long-feedstock-name",
+            "amount": 2.3,
+            "unit": [
+              {
+                "baseUnitId": "J",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "item",
+            "id": "厂务容量 / Shared service capacity",
+            "amount": 2,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "outputs": [
+          {
+            "category": "item",
+            "id": "最终产品-0-extended-product-description",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "item",
+            "id": "最终产品-1-extended-product-description",
+            "amount": 1.05,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "item",
+            "id": "最终产品-2-extended-product-description",
+            "amount": 1.1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "item",
+            "id": "最终产品-3-extended-product-description",
+            "amount": 1.15,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "item",
+            "id": "最终产品-4-extended-product-description",
+            "amount": 1.2,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "item",
+            "id": "最终产品-5-extended-product-description",
+            "amount": 1.25,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "fluid",
+            "id": "最终产品-6-extended-product-description",
+            "amount": 1.3,
+            "unit": [
+              {
+                "baseUnitId": "L",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "fluid",
+            "id": "最终产品-7-extended-product-description",
+            "amount": 1.35,
+            "unit": [
+              {
+                "baseUnitId": "L",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "fluid",
+            "id": "最终产品-8-extended-product-description",
+            "amount": 1.4,
+            "unit": [
+              {
+                "baseUnitId": "L",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "fluid",
+            "id": "最终产品-9-extended-product-description",
+            "amount": 1.45,
+            "unit": [
+              {
+                "baseUnitId": "L",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "fluid",
+            "id": "最终产品-10-extended-product-description",
+            "amount": 1.5,
+            "unit": [
+              {
+                "baseUnitId": "L",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "energy",
+            "id": "最终产品-11-extended-product-description",
+            "amount": 1.55,
+            "unit": [
+              {
+                "baseUnitId": "J",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "energy",
+            "id": "最终产品-12-extended-product-description",
+            "amount": 1.6,
+            "unit": [
+              {
+                "baseUnitId": "J",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "energy",
+            "id": "最终产品-13-extended-product-description",
+            "amount": 1.65,
+            "unit": [
+              {
+                "baseUnitId": "J",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "utility_inputs": [
+          {
+            "category": "energy",
+            "id": "高温循环热源",
+            "amount": 2,
+            "unit": [
+              {
+                "baseUnitId": "J",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "utility_type": "heat"
+          }
+        ],
+        "utility_outputs": [
+          {
+            "category": "energy",
+            "id": "余热回收",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "J",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "utility_type": "heat"
+          }
+        ]
+      }
+    },
     "recipes": {
       "line-0": {
+        "definition": "d0",
         "recipe_id": "line-0",
         "machine_name": "Continuous precision production stage 1 — long machine name",
         "system": "vanilla",
-        "duration_seconds": 1,
-        "inputs": [
-          {
-            "portId": "in",
-            "id": "stage-0",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "outputs": [
-          {
-            "portId": "out",
-            "id": "stage-1",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
         "metadata": {},
-        "archetype_id": "custom_generic",
-        "base_inputs": [
-          {
-            "portId": "in",
-            "id": "stage-0",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_outputs": [
-          {
-            "portId": "out",
-            "id": "stage-1",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_utility_inputs": [],
-        "base_utility_outputs": [],
-        "base_duration_seconds": 1,
+        "portIds": {
+          "inputs": [
+            "in"
+          ],
+          "outputs": [
+            "out"
+          ],
+          "utility_inputs": [],
+          "utility_outputs": [],
+          "fixed": {}
+        },
+        "recipe_type_configuration": {},
+        "recipe_type_utility_overrides": {},
         "active_modifiers": [],
-        "hardware_specs": {},
         "mode": "auto"
       },
       "line-1": {
+        "definition": "d1",
         "recipe_id": "line-1",
         "machine_name": "精密连续制造工序 2 · 长名称检查",
         "system": "vanilla",
-        "duration_seconds": 1,
-        "inputs": [
-          {
-            "portId": "in",
-            "id": "stage-1",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "outputs": [
-          {
-            "portId": "out",
-            "id": "stage-2",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
         "metadata": {},
-        "archetype_id": "custom_generic",
-        "base_inputs": [
-          {
-            "portId": "in",
-            "id": "stage-1",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_outputs": [
-          {
-            "portId": "out",
-            "id": "stage-2",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_utility_inputs": [],
-        "base_utility_outputs": [],
-        "base_duration_seconds": 1,
+        "portIds": {
+          "inputs": [
+            "in"
+          ],
+          "outputs": [
+            "out"
+          ],
+          "utility_inputs": [],
+          "utility_outputs": [],
+          "fixed": {}
+        },
+        "recipe_type_configuration": {},
+        "recipe_type_utility_overrides": {},
         "active_modifiers": [],
-        "hardware_specs": {},
         "mode": "auto"
       },
       "line-2": {
+        "definition": "d2",
         "recipe_id": "line-2",
         "machine_name": "Continuous precision production stage 3 — long machine name",
         "system": "vanilla",
-        "duration_seconds": 1,
-        "inputs": [
-          {
-            "portId": "in",
-            "id": "stage-2",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "outputs": [
-          {
-            "portId": "out",
-            "id": "stage-3",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
         "metadata": {},
-        "archetype_id": "custom_generic",
-        "base_inputs": [
-          {
-            "portId": "in",
-            "id": "stage-2",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_outputs": [
-          {
-            "portId": "out",
-            "id": "stage-3",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_utility_inputs": [],
-        "base_utility_outputs": [],
-        "base_duration_seconds": 1,
+        "portIds": {
+          "inputs": [
+            "in"
+          ],
+          "outputs": [
+            "out"
+          ],
+          "utility_inputs": [],
+          "utility_outputs": [],
+          "fixed": {}
+        },
+        "recipe_type_configuration": {},
+        "recipe_type_utility_overrides": {},
         "active_modifiers": [],
-        "hardware_specs": {},
         "mode": "auto"
       },
       "line-3": {
+        "definition": "d3",
         "recipe_id": "line-3",
         "machine_name": "精密连续制造工序 4 · 长名称检查",
         "system": "vanilla",
-        "duration_seconds": 1,
-        "inputs": [
-          {
-            "portId": "in",
-            "id": "stage-3",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "outputs": [
-          {
-            "portId": "out",
-            "id": "stage-4",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
         "metadata": {},
-        "archetype_id": "custom_generic",
-        "base_inputs": [
-          {
-            "portId": "in",
-            "id": "stage-3",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_outputs": [
-          {
-            "portId": "out",
-            "id": "stage-4",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_utility_inputs": [],
-        "base_utility_outputs": [],
-        "base_duration_seconds": 1,
+        "portIds": {
+          "inputs": [
+            "in"
+          ],
+          "outputs": [
+            "out"
+          ],
+          "utility_inputs": [],
+          "utility_outputs": [],
+          "fixed": {}
+        },
+        "recipe_type_configuration": {},
+        "recipe_type_utility_overrides": {},
         "active_modifiers": [],
-        "hardware_specs": {},
         "mode": "auto"
       },
       "line-4": {
+        "definition": "d4",
         "recipe_id": "line-4",
         "machine_name": "Continuous precision production stage 5 — long machine name",
         "system": "vanilla",
-        "duration_seconds": 1,
-        "inputs": [
-          {
-            "portId": "in",
-            "id": "stage-4",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "outputs": [
-          {
-            "portId": "out",
-            "id": "stage-5",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
         "metadata": {},
-        "archetype_id": "custom_generic",
-        "base_inputs": [
-          {
-            "portId": "in",
-            "id": "stage-4",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_outputs": [
-          {
-            "portId": "out",
-            "id": "stage-5",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_utility_inputs": [],
-        "base_utility_outputs": [],
-        "base_duration_seconds": 1,
+        "portIds": {
+          "inputs": [
+            "in"
+          ],
+          "outputs": [
+            "out"
+          ],
+          "utility_inputs": [],
+          "utility_outputs": [],
+          "fixed": {}
+        },
+        "recipe_type_configuration": {},
+        "recipe_type_utility_overrides": {},
         "active_modifiers": [],
-        "hardware_specs": {},
         "mode": "auto"
       },
       "line-5": {
+        "definition": "d5",
         "recipe_id": "line-5",
         "machine_name": "精密连续制造工序 6 · 长名称检查",
         "system": "vanilla",
-        "duration_seconds": 1,
-        "inputs": [
-          {
-            "portId": "in",
-            "id": "stage-5",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "outputs": [
-          {
-            "portId": "out",
-            "id": "stage-6",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
         "metadata": {},
-        "archetype_id": "custom_generic",
-        "base_inputs": [
-          {
-            "portId": "in",
-            "id": "stage-5",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_outputs": [
-          {
-            "portId": "out",
-            "id": "stage-6",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_utility_inputs": [],
-        "base_utility_outputs": [],
-        "base_duration_seconds": 1,
+        "portIds": {
+          "inputs": [
+            "in"
+          ],
+          "outputs": [
+            "out"
+          ],
+          "utility_inputs": [],
+          "utility_outputs": [],
+          "fixed": {}
+        },
+        "recipe_type_configuration": {},
+        "recipe_type_utility_overrides": {},
         "active_modifiers": [],
-        "hardware_specs": {},
         "mode": "auto"
       },
       "line-6": {
+        "definition": "d6",
         "recipe_id": "line-6",
         "machine_name": "Continuous precision production stage 7 — long machine name",
         "system": "vanilla",
-        "duration_seconds": 1,
-        "inputs": [
-          {
-            "portId": "in",
-            "id": "stage-6",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "outputs": [
-          {
-            "portId": "out",
-            "id": "stage-7",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
         "metadata": {},
-        "archetype_id": "custom_generic",
-        "base_inputs": [
-          {
-            "portId": "in",
-            "id": "stage-6",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_outputs": [
-          {
-            "portId": "out",
-            "id": "stage-7",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_utility_inputs": [],
-        "base_utility_outputs": [],
-        "base_duration_seconds": 1,
+        "portIds": {
+          "inputs": [
+            "in"
+          ],
+          "outputs": [
+            "out"
+          ],
+          "utility_inputs": [],
+          "utility_outputs": [],
+          "fixed": {}
+        },
+        "recipe_type_configuration": {},
+        "recipe_type_utility_overrides": {},
         "active_modifiers": [],
-        "hardware_specs": {},
         "mode": "auto"
       },
       "line-7": {
+        "definition": "d7",
         "recipe_id": "line-7",
         "machine_name": "精密连续制造工序 8 · 长名称检查",
         "system": "vanilla",
-        "duration_seconds": 1,
-        "inputs": [
-          {
-            "portId": "in",
-            "id": "stage-7",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "outputs": [
-          {
-            "portId": "out",
-            "id": "stage-8",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
         "metadata": {},
-        "archetype_id": "custom_generic",
-        "base_inputs": [
-          {
-            "portId": "in",
-            "id": "stage-7",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_outputs": [
-          {
-            "portId": "out",
-            "id": "stage-8",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_utility_inputs": [],
-        "base_utility_outputs": [],
-        "base_duration_seconds": 1,
+        "portIds": {
+          "inputs": [
+            "in"
+          ],
+          "outputs": [
+            "out"
+          ],
+          "utility_inputs": [],
+          "utility_outputs": [],
+          "fixed": {}
+        },
+        "recipe_type_configuration": {},
+        "recipe_type_utility_overrides": {},
         "active_modifiers": [],
-        "hardware_specs": {},
         "mode": "auto"
       },
       "line-8": {
+        "definition": "d8",
         "recipe_id": "line-8",
         "machine_name": "Continuous precision production stage 9 — long machine name",
         "system": "vanilla",
-        "duration_seconds": 1,
-        "inputs": [
-          {
-            "portId": "in",
-            "id": "stage-8",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "outputs": [
-          {
-            "portId": "out",
-            "id": "stage-9",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
         "metadata": {},
-        "archetype_id": "custom_generic",
-        "base_inputs": [
-          {
-            "portId": "in",
-            "id": "stage-8",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_outputs": [
-          {
-            "portId": "out",
-            "id": "stage-9",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_utility_inputs": [],
-        "base_utility_outputs": [],
-        "base_duration_seconds": 1,
+        "portIds": {
+          "inputs": [
+            "in"
+          ],
+          "outputs": [
+            "out"
+          ],
+          "utility_inputs": [],
+          "utility_outputs": [],
+          "fixed": {}
+        },
+        "recipe_type_configuration": {},
+        "recipe_type_utility_overrides": {},
         "active_modifiers": [],
-        "hardware_specs": {},
         "mode": "auto"
       },
       "line-9": {
+        "definition": "d9",
         "recipe_id": "line-9",
         "machine_name": "精密连续制造工序 10 · 长名称检查",
         "system": "vanilla",
-        "duration_seconds": 1,
-        "inputs": [
-          {
-            "portId": "in",
-            "id": "stage-9",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "outputs": [
-          {
-            "portId": "out",
-            "id": "stage-10",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
         "metadata": {},
-        "archetype_id": "custom_generic",
-        "base_inputs": [
-          {
-            "portId": "in",
-            "id": "stage-9",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_outputs": [
-          {
-            "portId": "out",
-            "id": "stage-10",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_utility_inputs": [],
-        "base_utility_outputs": [],
-        "base_duration_seconds": 1,
+        "portIds": {
+          "inputs": [
+            "in"
+          ],
+          "outputs": [
+            "out"
+          ],
+          "utility_inputs": [],
+          "utility_outputs": [],
+          "fixed": {}
+        },
+        "recipe_type_configuration": {},
+        "recipe_type_utility_overrides": {},
         "active_modifiers": [],
-        "hardware_specs": {},
         "mode": "auto"
       },
       "line-10": {
+        "definition": "d10",
         "recipe_id": "line-10",
         "machine_name": "Continuous precision production stage 11 — long machine name",
         "system": "vanilla",
-        "duration_seconds": 1,
-        "inputs": [
-          {
-            "portId": "in",
-            "id": "stage-10",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "outputs": [
-          {
-            "portId": "out",
-            "id": "stage-11",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
         "metadata": {},
-        "archetype_id": "custom_generic",
-        "base_inputs": [
-          {
-            "portId": "in",
-            "id": "stage-10",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_outputs": [
-          {
-            "portId": "out",
-            "id": "stage-11",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_utility_inputs": [],
-        "base_utility_outputs": [],
-        "base_duration_seconds": 1,
+        "portIds": {
+          "inputs": [
+            "in"
+          ],
+          "outputs": [
+            "out"
+          ],
+          "utility_inputs": [],
+          "utility_outputs": [],
+          "fixed": {}
+        },
+        "recipe_type_configuration": {},
+        "recipe_type_utility_overrides": {},
         "active_modifiers": [],
-        "hardware_specs": {},
         "mode": "auto"
       },
       "line-11": {
+        "definition": "d11",
         "recipe_id": "line-11",
         "machine_name": "精密连续制造工序 12 · 长名称检查",
         "system": "vanilla",
-        "duration_seconds": 1,
-        "inputs": [
-          {
-            "portId": "in",
-            "id": "stage-11",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "outputs": [
-          {
-            "portId": "out",
-            "id": "stage-12",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
         "metadata": {},
-        "archetype_id": "custom_generic",
-        "base_inputs": [
-          {
-            "portId": "in",
-            "id": "stage-11",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_outputs": [
-          {
-            "portId": "out",
-            "id": "stage-12",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_utility_inputs": [],
-        "base_utility_outputs": [],
-        "base_duration_seconds": 1,
+        "portIds": {
+          "inputs": [
+            "in"
+          ],
+          "outputs": [
+            "out"
+          ],
+          "utility_inputs": [],
+          "utility_outputs": [],
+          "fixed": {}
+        },
+        "recipe_type_configuration": {},
+        "recipe_type_utility_overrides": {},
         "active_modifiers": [],
-        "hardware_specs": {},
         "mode": "auto"
       },
       "line-12": {
+        "definition": "d12",
         "recipe_id": "line-12",
         "machine_name": "Continuous precision production stage 13 — long machine name",
         "system": "vanilla",
-        "duration_seconds": 1,
-        "inputs": [
-          {
-            "portId": "in",
-            "id": "stage-12",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "outputs": [
-          {
-            "portId": "out",
-            "id": "stage-13",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
         "metadata": {},
-        "archetype_id": "custom_generic",
-        "base_inputs": [
-          {
-            "portId": "in",
-            "id": "stage-12",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_outputs": [
-          {
-            "portId": "out",
-            "id": "stage-13",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_utility_inputs": [],
-        "base_utility_outputs": [],
-        "base_duration_seconds": 1,
+        "portIds": {
+          "inputs": [
+            "in"
+          ],
+          "outputs": [
+            "out"
+          ],
+          "utility_inputs": [],
+          "utility_outputs": [],
+          "fixed": {}
+        },
+        "recipe_type_configuration": {},
+        "recipe_type_utility_overrides": {},
         "active_modifiers": [],
-        "hardware_specs": {},
         "mode": "auto"
       },
       "line-13": {
+        "definition": "d13",
         "recipe_id": "line-13",
         "machine_name": "精密连续制造工序 14 · 长名称检查",
         "system": "vanilla",
-        "duration_seconds": 1,
-        "inputs": [
-          {
-            "portId": "in",
-            "id": "stage-13",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "outputs": [
-          {
-            "portId": "out",
-            "id": "stage-14",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
         "metadata": {},
-        "archetype_id": "custom_generic",
-        "base_inputs": [
-          {
-            "portId": "in",
-            "id": "stage-13",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_outputs": [
-          {
-            "portId": "out",
-            "id": "stage-14",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_utility_inputs": [],
-        "base_utility_outputs": [],
-        "base_duration_seconds": 1,
+        "portIds": {
+          "inputs": [
+            "in"
+          ],
+          "outputs": [
+            "out"
+          ],
+          "utility_inputs": [],
+          "utility_outputs": [],
+          "fixed": {}
+        },
+        "recipe_type_configuration": {},
+        "recipe_type_utility_overrides": {},
         "active_modifiers": [],
-        "hardware_specs": {},
         "mode": "auto"
       },
       "line-14": {
+        "definition": "d14",
         "recipe_id": "line-14",
         "machine_name": "Continuous precision production stage 15 — long machine name",
         "system": "vanilla",
-        "duration_seconds": 1,
-        "inputs": [
-          {
-            "portId": "in",
-            "id": "stage-14",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "outputs": [
-          {
-            "portId": "out",
-            "id": "stage-15",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
         "metadata": {},
-        "archetype_id": "custom_generic",
-        "base_inputs": [
-          {
-            "portId": "in",
-            "id": "stage-14",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_outputs": [
-          {
-            "portId": "out",
-            "id": "stage-15",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_utility_inputs": [],
-        "base_utility_outputs": [],
-        "base_duration_seconds": 1,
+        "portIds": {
+          "inputs": [
+            "in"
+          ],
+          "outputs": [
+            "out"
+          ],
+          "utility_inputs": [],
+          "utility_outputs": [],
+          "fixed": {}
+        },
+        "recipe_type_configuration": {},
+        "recipe_type_utility_overrides": {},
         "active_modifiers": [],
-        "hardware_specs": {},
         "mode": "auto"
       },
       "line-15": {
+        "definition": "d15",
         "recipe_id": "line-15",
         "machine_name": "精密连续制造工序 16 · 长名称检查",
         "system": "vanilla",
-        "duration_seconds": 1,
-        "inputs": [
-          {
-            "portId": "in",
-            "id": "stage-15",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "outputs": [
-          {
-            "portId": "out",
-            "id": "stage-16",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
         "metadata": {},
-        "archetype_id": "custom_generic",
-        "base_inputs": [
-          {
-            "portId": "in",
-            "id": "stage-15",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_outputs": [
-          {
-            "portId": "out",
-            "id": "stage-16",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_utility_inputs": [],
-        "base_utility_outputs": [],
-        "base_duration_seconds": 1,
+        "portIds": {
+          "inputs": [
+            "in"
+          ],
+          "outputs": [
+            "out"
+          ],
+          "utility_inputs": [],
+          "utility_outputs": [],
+          "fixed": {}
+        },
+        "recipe_type_configuration": {},
+        "recipe_type_utility_overrides": {},
         "active_modifiers": [],
-        "hardware_specs": {},
         "mode": "auto"
       },
       "line-16": {
+        "definition": "d16",
         "recipe_id": "line-16",
         "machine_name": "Continuous precision production stage 17 — long machine name",
         "system": "vanilla",
-        "duration_seconds": 1,
-        "inputs": [
-          {
-            "portId": "in",
-            "id": "stage-16",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "outputs": [
-          {
-            "portId": "out",
-            "id": "stage-17",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
         "metadata": {},
-        "archetype_id": "custom_generic",
-        "base_inputs": [
-          {
-            "portId": "in",
-            "id": "stage-16",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_outputs": [
-          {
-            "portId": "out",
-            "id": "stage-17",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_utility_inputs": [],
-        "base_utility_outputs": [],
-        "base_duration_seconds": 1,
+        "portIds": {
+          "inputs": [
+            "in"
+          ],
+          "outputs": [
+            "out"
+          ],
+          "utility_inputs": [],
+          "utility_outputs": [],
+          "fixed": {}
+        },
+        "recipe_type_configuration": {},
+        "recipe_type_utility_overrides": {},
         "active_modifiers": [],
-        "hardware_specs": {},
         "mode": "auto"
       },
       "line-17": {
+        "definition": "d17",
         "recipe_id": "line-17",
         "machine_name": "精密连续制造工序 18 · 长名称检查",
         "system": "vanilla",
-        "duration_seconds": 1,
-        "inputs": [
-          {
-            "portId": "in",
-            "id": "stage-17",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "outputs": [
-          {
-            "portId": "out",
-            "id": "stage-18",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
         "metadata": {},
-        "archetype_id": "custom_generic",
-        "base_inputs": [
-          {
-            "portId": "in",
-            "id": "stage-17",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_outputs": [
-          {
-            "portId": "out",
-            "id": "stage-18",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_utility_inputs": [],
-        "base_utility_outputs": [],
-        "base_duration_seconds": 1,
+        "portIds": {
+          "inputs": [
+            "in"
+          ],
+          "outputs": [
+            "out"
+          ],
+          "utility_inputs": [],
+          "utility_outputs": [],
+          "fixed": {}
+        },
+        "recipe_type_configuration": {},
+        "recipe_type_utility_overrides": {},
         "active_modifiers": [],
-        "hardware_specs": {},
         "mode": "auto"
       },
       "line-18": {
+        "definition": "d18",
         "recipe_id": "line-18",
         "machine_name": "Continuous precision production stage 19 — long machine name",
         "system": "vanilla",
-        "duration_seconds": 1,
-        "inputs": [
-          {
-            "portId": "in",
-            "id": "stage-18",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "outputs": [
-          {
-            "portId": "out",
-            "id": "stage-19",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
         "metadata": {},
-        "archetype_id": "custom_generic",
-        "base_inputs": [
-          {
-            "portId": "in",
-            "id": "stage-18",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_outputs": [
-          {
-            "portId": "out",
-            "id": "stage-19",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_utility_inputs": [],
-        "base_utility_outputs": [],
-        "base_duration_seconds": 1,
+        "portIds": {
+          "inputs": [
+            "in"
+          ],
+          "outputs": [
+            "out"
+          ],
+          "utility_inputs": [],
+          "utility_outputs": [],
+          "fixed": {}
+        },
+        "recipe_type_configuration": {},
+        "recipe_type_utility_overrides": {},
         "active_modifiers": [],
-        "hardware_specs": {},
         "mode": "auto"
       },
       "line-19": {
+        "definition": "d19",
         "recipe_id": "line-19",
         "machine_name": "精密连续制造工序 20 · 长名称检查",
         "system": "vanilla",
-        "duration_seconds": 1,
-        "inputs": [
-          {
-            "portId": "in",
-            "id": "stage-19",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "outputs": [
-          {
-            "portId": "out",
-            "id": "stage-20",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
         "metadata": {},
-        "archetype_id": "custom_generic",
-        "base_inputs": [
-          {
-            "portId": "in",
-            "id": "stage-19",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_outputs": [
-          {
-            "portId": "out",
-            "id": "stage-20",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_utility_inputs": [],
-        "base_utility_outputs": [],
-        "base_duration_seconds": 1,
+        "portIds": {
+          "inputs": [
+            "in"
+          ],
+          "outputs": [
+            "out"
+          ],
+          "utility_inputs": [],
+          "utility_outputs": [],
+          "fixed": {}
+        },
+        "recipe_type_configuration": {},
+        "recipe_type_utility_overrides": {},
         "active_modifiers": [],
-        "hardware_specs": {},
         "mode": "auto"
       },
       "line-20": {
+        "definition": "d20",
         "recipe_id": "line-20",
         "machine_name": "Continuous precision production stage 21 — long machine name",
         "system": "vanilla",
-        "duration_seconds": 1,
-        "inputs": [
-          {
-            "portId": "in",
-            "id": "stage-20",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "outputs": [
-          {
-            "portId": "out",
-            "id": "stage-21",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
         "metadata": {},
-        "archetype_id": "custom_generic",
-        "base_inputs": [
-          {
-            "portId": "in",
-            "id": "stage-20",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_outputs": [
-          {
-            "portId": "out",
-            "id": "stage-21",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_utility_inputs": [],
-        "base_utility_outputs": [],
-        "base_duration_seconds": 1,
+        "portIds": {
+          "inputs": [
+            "in"
+          ],
+          "outputs": [
+            "out"
+          ],
+          "utility_inputs": [],
+          "utility_outputs": [],
+          "fixed": {}
+        },
+        "recipe_type_configuration": {},
+        "recipe_type_utility_overrides": {},
         "active_modifiers": [],
-        "hardware_specs": {},
         "mode": "auto"
       },
       "line-21": {
+        "definition": "d21",
         "recipe_id": "line-21",
         "machine_name": "精密连续制造工序 22 · 长名称检查",
         "system": "vanilla",
-        "duration_seconds": 1,
-        "inputs": [
-          {
-            "portId": "in",
-            "id": "stage-21",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "outputs": [
-          {
-            "portId": "out",
-            "id": "stage-22",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
         "metadata": {},
-        "archetype_id": "custom_generic",
-        "base_inputs": [
-          {
-            "portId": "in",
-            "id": "stage-21",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_outputs": [
-          {
-            "portId": "out",
-            "id": "stage-22",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_utility_inputs": [],
-        "base_utility_outputs": [],
-        "base_duration_seconds": 1,
+        "portIds": {
+          "inputs": [
+            "in"
+          ],
+          "outputs": [
+            "out"
+          ],
+          "utility_inputs": [],
+          "utility_outputs": [],
+          "fixed": {}
+        },
+        "recipe_type_configuration": {},
+        "recipe_type_utility_overrides": {},
         "active_modifiers": [],
-        "hardware_specs": {},
         "mode": "auto"
       },
       "line-22": {
+        "definition": "d22",
         "recipe_id": "line-22",
         "machine_name": "Continuous precision production stage 23 — long machine name",
         "system": "vanilla",
-        "duration_seconds": 1,
-        "inputs": [
-          {
-            "portId": "in",
-            "id": "stage-22",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "outputs": [
-          {
-            "portId": "out",
-            "id": "stage-23",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
         "metadata": {},
-        "archetype_id": "custom_generic",
-        "base_inputs": [
-          {
-            "portId": "in",
-            "id": "stage-22",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_outputs": [
-          {
-            "portId": "out",
-            "id": "stage-23",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_utility_inputs": [],
-        "base_utility_outputs": [],
-        "base_duration_seconds": 1,
+        "portIds": {
+          "inputs": [
+            "in"
+          ],
+          "outputs": [
+            "out"
+          ],
+          "utility_inputs": [],
+          "utility_outputs": [],
+          "fixed": {}
+        },
+        "recipe_type_configuration": {},
+        "recipe_type_utility_overrides": {},
         "active_modifiers": [],
-        "hardware_specs": {},
         "mode": "auto"
       },
       "line-23": {
+        "definition": "d23",
         "recipe_id": "line-23",
         "machine_name": "精密连续制造工序 24 · 长名称检查",
         "system": "vanilla",
-        "duration_seconds": 1,
-        "inputs": [
-          {
-            "portId": "in",
-            "id": "stage-23",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "outputs": [
-          {
-            "portId": "out",
-            "id": "stage-24",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
         "metadata": {},
-        "archetype_id": "custom_generic",
-        "base_inputs": [
-          {
-            "portId": "in",
-            "id": "stage-23",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_outputs": [
-          {
-            "portId": "out",
-            "id": "stage-24",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_utility_inputs": [],
-        "base_utility_outputs": [],
-        "base_duration_seconds": 1,
+        "portIds": {
+          "inputs": [
+            "in"
+          ],
+          "outputs": [
+            "out"
+          ],
+          "utility_inputs": [],
+          "utility_outputs": [],
+          "fixed": {}
+        },
+        "recipe_type_configuration": {},
+        "recipe_type_utility_overrides": {},
         "active_modifiers": [],
-        "hardware_specs": {},
         "mode": "auto"
       },
       "line-24": {
+        "definition": "d24",
         "recipe_id": "line-24",
         "machine_name": "Continuous precision production stage 25 — long machine name",
         "system": "vanilla",
-        "duration_seconds": 1,
-        "inputs": [
-          {
-            "portId": "in",
-            "id": "stage-24",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "outputs": [
-          {
-            "portId": "out",
-            "id": "stage-25",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
         "metadata": {},
-        "archetype_id": "custom_generic",
-        "base_inputs": [
-          {
-            "portId": "in",
-            "id": "stage-24",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_outputs": [
-          {
-            "portId": "out",
-            "id": "stage-25",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_utility_inputs": [],
-        "base_utility_outputs": [],
-        "base_duration_seconds": 1,
+        "portIds": {
+          "inputs": [
+            "in"
+          ],
+          "outputs": [
+            "out"
+          ],
+          "utility_inputs": [],
+          "utility_outputs": [],
+          "fixed": {}
+        },
+        "recipe_type_configuration": {},
+        "recipe_type_utility_overrides": {},
         "active_modifiers": [],
-        "hardware_specs": {},
         "mode": "auto"
       },
       "line-25": {
+        "definition": "d25",
         "recipe_id": "line-25",
         "machine_name": "精密连续制造工序 26 · 长名称检查",
         "system": "vanilla",
-        "duration_seconds": 1,
-        "inputs": [
-          {
-            "portId": "in",
-            "id": "stage-25",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "outputs": [
-          {
-            "portId": "out",
-            "id": "stage-26",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
         "metadata": {},
-        "archetype_id": "custom_generic",
-        "base_inputs": [
-          {
-            "portId": "in",
-            "id": "stage-25",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_outputs": [
-          {
-            "portId": "out",
-            "id": "stage-26",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_utility_inputs": [],
-        "base_utility_outputs": [],
-        "base_duration_seconds": 1,
+        "portIds": {
+          "inputs": [
+            "in"
+          ],
+          "outputs": [
+            "out"
+          ],
+          "utility_inputs": [],
+          "utility_outputs": [],
+          "fixed": {}
+        },
+        "recipe_type_configuration": {},
+        "recipe_type_utility_overrides": {},
         "active_modifiers": [],
-        "hardware_specs": {},
         "mode": "auto"
       },
       "line-26": {
+        "definition": "d26",
         "recipe_id": "line-26",
         "machine_name": "Continuous precision production stage 27 — long machine name",
         "system": "vanilla",
-        "duration_seconds": 1,
-        "inputs": [
-          {
-            "portId": "in",
-            "id": "stage-26",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "outputs": [
-          {
-            "portId": "out",
-            "id": "stage-27",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
         "metadata": {},
-        "archetype_id": "custom_generic",
-        "base_inputs": [
-          {
-            "portId": "in",
-            "id": "stage-26",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_outputs": [
-          {
-            "portId": "out",
-            "id": "stage-27",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_utility_inputs": [],
-        "base_utility_outputs": [],
-        "base_duration_seconds": 1,
+        "portIds": {
+          "inputs": [
+            "in"
+          ],
+          "outputs": [
+            "out"
+          ],
+          "utility_inputs": [],
+          "utility_outputs": [],
+          "fixed": {}
+        },
+        "recipe_type_configuration": {},
+        "recipe_type_utility_overrides": {},
         "active_modifiers": [],
-        "hardware_specs": {},
         "mode": "auto"
       },
       "line-27": {
+        "definition": "d27",
         "recipe_id": "line-27",
         "machine_name": "精密连续制造工序 28 · 长名称检查",
         "system": "vanilla",
-        "duration_seconds": 1,
-        "inputs": [
-          {
-            "portId": "in",
-            "id": "stage-27",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "outputs": [
-          {
-            "portId": "out",
-            "id": "stage-28",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
         "metadata": {},
-        "archetype_id": "custom_generic",
-        "base_inputs": [
-          {
-            "portId": "in",
-            "id": "stage-27",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_outputs": [
-          {
-            "portId": "out",
-            "id": "stage-28",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_utility_inputs": [],
-        "base_utility_outputs": [],
-        "base_duration_seconds": 1,
+        "portIds": {
+          "inputs": [
+            "in"
+          ],
+          "outputs": [
+            "out"
+          ],
+          "utility_inputs": [],
+          "utility_outputs": [],
+          "fixed": {}
+        },
+        "recipe_type_configuration": {},
+        "recipe_type_utility_overrides": {},
         "active_modifiers": [],
-        "hardware_specs": {},
         "mode": "auto"
       },
       "line-28": {
+        "definition": "d28",
         "recipe_id": "line-28",
         "machine_name": "Continuous precision production stage 29 — long machine name",
         "system": "vanilla",
-        "duration_seconds": 1,
-        "inputs": [
-          {
-            "portId": "in",
-            "id": "stage-28",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "outputs": [
-          {
-            "portId": "out",
-            "id": "stage-29",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
         "metadata": {},
-        "archetype_id": "custom_generic",
-        "base_inputs": [
-          {
-            "portId": "in",
-            "id": "stage-28",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_outputs": [
-          {
-            "portId": "out",
-            "id": "stage-29",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_utility_inputs": [],
-        "base_utility_outputs": [],
-        "base_duration_seconds": 1,
+        "portIds": {
+          "inputs": [
+            "in"
+          ],
+          "outputs": [
+            "out"
+          ],
+          "utility_inputs": [],
+          "utility_outputs": [],
+          "fixed": {}
+        },
+        "recipe_type_configuration": {},
+        "recipe_type_utility_overrides": {},
         "active_modifiers": [],
-        "hardware_specs": {},
         "mode": "auto"
       },
       "line-29": {
+        "definition": "d29",
         "recipe_id": "line-29",
         "machine_name": "精密连续制造工序 30 · 长名称检查",
         "system": "vanilla",
-        "duration_seconds": 1,
-        "inputs": [
-          {
-            "portId": "in",
-            "id": "stage-29",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "outputs": [
-          {
-            "portId": "out",
-            "id": "stage-30",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
         "metadata": {},
-        "archetype_id": "custom_generic",
-        "base_inputs": [
-          {
-            "portId": "in",
-            "id": "stage-29",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_outputs": [
-          {
-            "portId": "out",
-            "id": "stage-30",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_utility_inputs": [],
-        "base_utility_outputs": [],
-        "base_duration_seconds": 1,
+        "portIds": {
+          "inputs": [
+            "in"
+          ],
+          "outputs": [
+            "out"
+          ],
+          "utility_inputs": [],
+          "utility_outputs": [],
+          "fixed": {}
+        },
+        "recipe_type_configuration": {},
+        "recipe_type_utility_overrides": {},
         "active_modifiers": [],
-        "hardware_specs": {},
         "mode": "auto"
       },
       "line-30": {
+        "definition": "d30",
         "recipe_id": "line-30",
         "machine_name": "Continuous precision production stage 31 — long machine name",
         "system": "vanilla",
-        "duration_seconds": 1,
-        "inputs": [
-          {
-            "portId": "in",
-            "id": "stage-30",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "outputs": [
-          {
-            "portId": "out",
-            "id": "stage-31",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
         "metadata": {},
-        "archetype_id": "custom_generic",
-        "base_inputs": [
-          {
-            "portId": "in",
-            "id": "stage-30",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_outputs": [
-          {
-            "portId": "out",
-            "id": "stage-31",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_utility_inputs": [],
-        "base_utility_outputs": [],
-        "base_duration_seconds": 1,
+        "portIds": {
+          "inputs": [
+            "in"
+          ],
+          "outputs": [
+            "out"
+          ],
+          "utility_inputs": [],
+          "utility_outputs": [],
+          "fixed": {}
+        },
+        "recipe_type_configuration": {},
+        "recipe_type_utility_overrides": {},
         "active_modifiers": [],
-        "hardware_specs": {},
         "mode": "auto"
       },
       "line-31": {
+        "definition": "d31",
         "recipe_id": "line-31",
         "machine_name": "精密连续制造工序 32 · 长名称检查",
         "system": "vanilla",
-        "duration_seconds": 1,
-        "inputs": [
-          {
-            "portId": "in",
-            "id": "stage-31",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "outputs": [
-          {
-            "portId": "out",
-            "id": "stage-32",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
         "metadata": {},
-        "archetype_id": "custom_generic",
-        "base_inputs": [
-          {
-            "portId": "in",
-            "id": "stage-31",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_outputs": [
-          {
-            "portId": "out",
-            "id": "stage-32",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_utility_inputs": [],
-        "base_utility_outputs": [],
-        "base_duration_seconds": 1,
+        "portIds": {
+          "inputs": [
+            "in"
+          ],
+          "outputs": [
+            "out"
+          ],
+          "utility_inputs": [],
+          "utility_outputs": [],
+          "fixed": {}
+        },
+        "recipe_type_configuration": {},
+        "recipe_type_utility_overrides": {},
         "active_modifiers": [],
-        "hardware_specs": {},
         "mode": "auto"
       },
       "dense": {
+        "definition": "d32",
         "recipe_id": "dense",
         "machine_name": "多资源联合制造机 · Integrated multi-resource manufacturing / extended machine name",
         "system": "vanilla",
-        "duration_seconds": 1,
-        "inputs": [
-          {
-            "portId": "in-0",
-            "id": "精密输入-0-ultra-long-feedstock-name",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "in-1",
-            "id": "精密输入-1-ultra-long-feedstock-name",
-            "category": "item",
-            "amount": 1.1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "in-2",
-            "id": "精密输入-2-ultra-long-feedstock-name",
-            "category": "item",
-            "amount": 1.2,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "in-3",
-            "id": "精密输入-3-ultra-long-feedstock-name",
-            "category": "item",
-            "amount": 1.3,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "in-4",
-            "id": "精密输入-4-ultra-long-feedstock-name",
-            "category": "item",
-            "amount": 1.4,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "in-5",
-            "id": "精密输入-5-ultra-long-feedstock-name",
-            "category": "item",
-            "amount": 1.5,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "in-6",
-            "id": "精密输入-6-ultra-long-feedstock-name",
-            "category": "fluid",
-            "amount": 1.6,
-            "unit": [
-              {
-                "baseUnitId": "L",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "in-7",
-            "id": "精密输入-7-ultra-long-feedstock-name",
-            "category": "fluid",
-            "amount": 1.7,
-            "unit": [
-              {
-                "baseUnitId": "L",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "in-8",
-            "id": "精密输入-8-ultra-long-feedstock-name",
-            "category": "fluid",
-            "amount": 1.8,
-            "unit": [
-              {
-                "baseUnitId": "L",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "in-9",
-            "id": "精密输入-9-ultra-long-feedstock-name",
-            "category": "fluid",
-            "amount": 1.9,
-            "unit": [
-              {
-                "baseUnitId": "L",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "in-10",
-            "id": "精密输入-10-ultra-long-feedstock-name",
-            "category": "fluid",
-            "amount": 2,
-            "unit": [
-              {
-                "baseUnitId": "L",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "in-11",
-            "id": "精密输入-11-ultra-long-feedstock-name",
-            "category": "energy",
-            "amount": 2.1,
-            "unit": [
-              {
-                "baseUnitId": "J",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "in-12",
-            "id": "精密输入-12-ultra-long-feedstock-name",
-            "category": "energy",
-            "amount": 2.2,
-            "unit": [
-              {
-                "baseUnitId": "J",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "in-13",
-            "id": "精密输入-13-ultra-long-feedstock-name",
-            "category": "energy",
-            "amount": 2.3,
-            "unit": [
-              {
-                "baseUnitId": "J",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "capacity",
-            "id": "厂务容量 / Shared service capacity",
-            "category": "item",
-            "amount": 2,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "outputs": [
-          {
-            "portId": "out-0",
-            "id": "最终产品-0-extended-product-description",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "out-1",
-            "id": "最终产品-1-extended-product-description",
-            "category": "item",
-            "amount": 1.05,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "out-2",
-            "id": "最终产品-2-extended-product-description",
-            "category": "item",
-            "amount": 1.1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "out-3",
-            "id": "最终产品-3-extended-product-description",
-            "category": "item",
-            "amount": 1.15,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "out-4",
-            "id": "最终产品-4-extended-product-description",
-            "category": "item",
-            "amount": 1.2,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "out-5",
-            "id": "最终产品-5-extended-product-description",
-            "category": "item",
-            "amount": 1.25,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "out-6",
-            "id": "最终产品-6-extended-product-description",
-            "category": "fluid",
-            "amount": 1.3,
-            "unit": [
-              {
-                "baseUnitId": "L",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "out-7",
-            "id": "最终产品-7-extended-product-description",
-            "category": "fluid",
-            "amount": 1.35,
-            "unit": [
-              {
-                "baseUnitId": "L",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "out-8",
-            "id": "最终产品-8-extended-product-description",
-            "category": "fluid",
-            "amount": 1.4,
-            "unit": [
-              {
-                "baseUnitId": "L",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "out-9",
-            "id": "最终产品-9-extended-product-description",
-            "category": "fluid",
-            "amount": 1.45,
-            "unit": [
-              {
-                "baseUnitId": "L",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "out-10",
-            "id": "最终产品-10-extended-product-description",
-            "category": "fluid",
-            "amount": 1.5,
-            "unit": [
-              {
-                "baseUnitId": "L",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "out-11",
-            "id": "最终产品-11-extended-product-description",
-            "category": "energy",
-            "amount": 1.55,
-            "unit": [
-              {
-                "baseUnitId": "J",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "out-12",
-            "id": "最终产品-12-extended-product-description",
-            "category": "energy",
-            "amount": 1.6,
-            "unit": [
-              {
-                "baseUnitId": "J",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "out-13",
-            "id": "最终产品-13-extended-product-description",
-            "category": "energy",
-            "amount": 1.65,
-            "unit": [
-              {
-                "baseUnitId": "J",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
         "metadata": {},
-        "archetype_id": "custom_generic",
-        "base_inputs": [
-          {
-            "portId": "in-0",
-            "id": "精密输入-0-ultra-long-feedstock-name",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "in-1",
-            "id": "精密输入-1-ultra-long-feedstock-name",
-            "category": "item",
-            "amount": 1.1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "in-2",
-            "id": "精密输入-2-ultra-long-feedstock-name",
-            "category": "item",
-            "amount": 1.2,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "in-3",
-            "id": "精密输入-3-ultra-long-feedstock-name",
-            "category": "item",
-            "amount": 1.3,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "in-4",
-            "id": "精密输入-4-ultra-long-feedstock-name",
-            "category": "item",
-            "amount": 1.4,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "in-5",
-            "id": "精密输入-5-ultra-long-feedstock-name",
-            "category": "item",
-            "amount": 1.5,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "in-6",
-            "id": "精密输入-6-ultra-long-feedstock-name",
-            "category": "fluid",
-            "amount": 1.6,
-            "unit": [
-              {
-                "baseUnitId": "L",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "in-7",
-            "id": "精密输入-7-ultra-long-feedstock-name",
-            "category": "fluid",
-            "amount": 1.7,
-            "unit": [
-              {
-                "baseUnitId": "L",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "in-8",
-            "id": "精密输入-8-ultra-long-feedstock-name",
-            "category": "fluid",
-            "amount": 1.8,
-            "unit": [
-              {
-                "baseUnitId": "L",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "in-9",
-            "id": "精密输入-9-ultra-long-feedstock-name",
-            "category": "fluid",
-            "amount": 1.9,
-            "unit": [
-              {
-                "baseUnitId": "L",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "in-10",
-            "id": "精密输入-10-ultra-long-feedstock-name",
-            "category": "fluid",
-            "amount": 2,
-            "unit": [
-              {
-                "baseUnitId": "L",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "in-11",
-            "id": "精密输入-11-ultra-long-feedstock-name",
-            "category": "energy",
-            "amount": 2.1,
-            "unit": [
-              {
-                "baseUnitId": "J",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "in-12",
-            "id": "精密输入-12-ultra-long-feedstock-name",
-            "category": "energy",
-            "amount": 2.2,
-            "unit": [
-              {
-                "baseUnitId": "J",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "in-13",
-            "id": "精密输入-13-ultra-long-feedstock-name",
-            "category": "energy",
-            "amount": 2.3,
-            "unit": [
-              {
-                "baseUnitId": "J",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "capacity",
-            "id": "厂务容量 / Shared service capacity",
-            "category": "item",
-            "amount": 2,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_outputs": [
-          {
-            "portId": "out-0",
-            "id": "最终产品-0-extended-product-description",
-            "category": "item",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "out-1",
-            "id": "最终产品-1-extended-product-description",
-            "category": "item",
-            "amount": 1.05,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "out-2",
-            "id": "最终产品-2-extended-product-description",
-            "category": "item",
-            "amount": 1.1,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "out-3",
-            "id": "最终产品-3-extended-product-description",
-            "category": "item",
-            "amount": 1.15,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "out-4",
-            "id": "最终产品-4-extended-product-description",
-            "category": "item",
-            "amount": 1.2,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "out-5",
-            "id": "最终产品-5-extended-product-description",
-            "category": "item",
-            "amount": 1.25,
-            "unit": [
-              {
-                "baseUnitId": "item",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "out-6",
-            "id": "最终产品-6-extended-product-description",
-            "category": "fluid",
-            "amount": 1.3,
-            "unit": [
-              {
-                "baseUnitId": "L",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "out-7",
-            "id": "最终产品-7-extended-product-description",
-            "category": "fluid",
-            "amount": 1.35,
-            "unit": [
-              {
-                "baseUnitId": "L",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "out-8",
-            "id": "最终产品-8-extended-product-description",
-            "category": "fluid",
-            "amount": 1.4,
-            "unit": [
-              {
-                "baseUnitId": "L",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "out-9",
-            "id": "最终产品-9-extended-product-description",
-            "category": "fluid",
-            "amount": 1.45,
-            "unit": [
-              {
-                "baseUnitId": "L",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "out-10",
-            "id": "最终产品-10-extended-product-description",
-            "category": "fluid",
-            "amount": 1.5,
-            "unit": [
-              {
-                "baseUnitId": "L",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "out-11",
-            "id": "最终产品-11-extended-product-description",
-            "category": "energy",
-            "amount": 1.55,
-            "unit": [
-              {
-                "baseUnitId": "J",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "out-12",
-            "id": "最终产品-12-extended-product-description",
-            "category": "energy",
-            "amount": 1.6,
-            "unit": [
-              {
-                "baseUnitId": "J",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          },
-          {
-            "portId": "out-13",
-            "id": "最终产品-13-extended-product-description",
-            "category": "energy",
-            "amount": 1.65,
-            "unit": [
-              {
-                "baseUnitId": "J",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired"
-          }
-        ],
-        "base_utility_inputs": [
-          {
-            "portId": "utility-in",
-            "id": "高温循环热源",
-            "category": "energy",
-            "amount": 2,
-            "unit": [
-              {
-                "baseUnitId": "J",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired",
-            "is_utility": true,
-            "utility_type": "heat"
-          }
-        ],
-        "base_utility_outputs": [
-          {
-            "portId": "utility-out",
-            "id": "余热回收",
-            "category": "energy",
-            "amount": 1,
-            "unit": [
-              {
-                "baseUnitId": "J",
-                "exponent": 1
-              }
-            ],
-            "routing_mode": "wired",
-            "is_utility": true,
-            "utility_type": "heat"
-          }
-        ],
-        "base_duration_seconds": 1,
+        "portIds": {
+          "inputs": [
+            "in-0",
+            "in-1",
+            "in-2",
+            "in-3",
+            "in-4",
+            "in-5",
+            "in-6",
+            "in-7",
+            "in-8",
+            "in-9",
+            "in-10",
+            "in-11",
+            "in-12",
+            "in-13",
+            "capacity"
+          ],
+          "outputs": [
+            "out-0",
+            "out-1",
+            "out-2",
+            "out-3",
+            "out-4",
+            "out-5",
+            "out-6",
+            "out-7",
+            "out-8",
+            "out-9",
+            "out-10",
+            "out-11",
+            "out-12",
+            "out-13"
+          ],
+          "utility_inputs": [
+            "utility-in"
+          ],
+          "utility_outputs": [
+            "utility-out"
+          ],
+          "fixed": {}
+        },
+        "recipe_type_configuration": {},
+        "recipe_type_utility_overrides": {},
         "active_modifiers": [
           {
             "instance_id": "time-a",
@@ -4781,7 +3804,6 @@
             }
           }
         ],
-        "hardware_specs": {},
         "mode": "auto"
       }
     }

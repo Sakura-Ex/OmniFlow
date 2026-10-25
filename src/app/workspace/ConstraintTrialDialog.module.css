@@ -1,0 +1,16 @@
+.dialog { width: min(820px, calc(100vw - 32px)); max-height: calc(100vh - 40px); overflow: auto; box-sizing: border-box; padding: 20px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); color: var(--text); }
+.dialog::backdrop { background: var(--overlay); }
+.dialog h2 { margin-top: 0; font-size: 18px; }
+.dialog p { font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.dialog label { display: grid; gap: 6px; margin: 12px 0; font-size: 13px; }
+.dialog input, .dialog select, .dialog button { min-width: 0; min-height: 34px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); padding: 5px 8px; }
+.dialog select { width: 100%; }
+.dialog button { cursor: pointer; }
+.dialog button:disabled { opacity: .5; cursor: default; }
+.dialog button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.dialog .toggle { display: flex; align-items: center; gap: 8px; }
+.dialog .toggle input { width: 16px; min-height: 16px; margin: 0; accent-color: var(--accent); }
+.dialog table { width: 100%; font-size: 12px; border-collapse: collapse; table-layout: fixed; }
+.dialog th, .dialog td { padding: 8px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; text-align: left; }
+.dialog th:first-child { width: 44%; }
+.dialog footer { position: sticky; bottom: -20px; padding: 12px 0; background: var(--panel); display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }

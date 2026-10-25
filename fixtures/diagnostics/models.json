@@ -5,7 +5,7 @@
       "schema_version": "omniflow.lp.v1",
       "request_id": "compiler-test",
       "document_revision": 1,
-      "compiler_fingerprint": "network-v1:2d92a378",
+      "compiler_fingerprint": "network-v1:45fa731b",
       "variables": [
         {
           "id": "operation:r",
@@ -83,7 +83,7 @@
       "schema_version": "omniflow.lp.v1",
       "request_id": "diagnostic-T03",
       "document_revision": 1,
-      "compiler_fingerprint": "network-v1:2d92a378:diagnostic",
+      "compiler_fingerprint": "network-v1:45fa731b:diagnostic",
       "variables": [
         {
           "id": "operation:r",
@@ -222,7 +222,7 @@
       "schema_version": "omniflow.lp.v1",
       "request_id": "compiler-test",
       "document_revision": 1,
-      "compiler_fingerprint": "network-v1:2b612729",
+      "compiler_fingerprint": "network-v1:482e5205",
       "variables": [
         {
           "id": "operation:r",
@@ -307,7 +307,7 @@
       "schema_version": "omniflow.lp.v1",
       "request_id": "diagnostic-T04",
       "document_revision": 1,
-      "compiler_fingerprint": "network-v1:2b612729:diagnostic",
+      "compiler_fingerprint": "network-v1:482e5205:diagnostic",
       "variables": [
         {
           "id": "operation:r",

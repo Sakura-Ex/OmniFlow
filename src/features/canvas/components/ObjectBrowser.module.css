@@ -1,5 +1,17 @@
 .browser { display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100%; color: var(--text); }
 .toolbar { display: flex; gap: 6px; align-items: center; padding: 12px 12px 0; }
+.filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 5px 6px; padding: 6px 12px 0; }
+.resourceFilter { grid-column: 1 / -1; min-width: 0; }
+.filters .search { height: 29px; padding: 4px 6px; }
+.clearFilters, .matchActions button { border: 1px solid var(--border); border-radius: 5px; background: var(--panel-soft); color: var(--text); font-size: 11px; cursor: pointer; padding: 4px 7px; }
+.clearFilters:disabled, .matchActions button:disabled { opacity: .4; cursor: default; }
+.filterHint { margin: 0; padding: 4px 12px; font-size: 10px; line-height: 1.4; color: var(--muted); }
+.organization { margin: 5px 12px; border: 1px solid var(--border); border-radius: 5px; font-size: 11px; }
+.organization > summary { padding: 5px 7px; cursor: pointer; color: var(--muted); }
+.organization .groupForm { padding: 0 7px 4px; }
+.organization .toolbar { padding: 0 7px 7px; }
+.matchActions { display: flex; gap: 6px; align-items: center; justify-content: space-between; padding: 2px 12px; }
+.matchActions span { color: var(--muted); font-size: 10px; }
 .search { min-width: 0; width: 100%; height: 32px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel-soft); color: var(--text); font-size: 12px; }
 .returnButton, .locate { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 28px; height: 28px; padding: 0; border: 0; border-radius: 5px; background: transparent; color: var(--muted); cursor: pointer; }
 .returnButton:disabled { opacity: .35; cursor: default; }
@@ -17,3 +29,14 @@
 .issue { display: inline-flex; flex: 0 0 14px; color: var(--warning); }
 .empty { padding: 12px; margin: 0; color: var(--muted); font-size: 12px; }
 .browser button:focus-visible, .search:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.groupForm { display: flex; flex-wrap: wrap; gap: 5px; padding: 8px 12px 0; }
+.groupForm input { flex: 1 1 100%; }
+.groupForm button, .groupActions button { padding: 4px 7px; border: 1px solid var(--border); border-radius: 5px; background: var(--panel-soft); color: var(--text); font-size: 11px; cursor: pointer; }
+.groupForm button:disabled { opacity: .4; cursor: default; }
+.groupHeader { display: flex; align-items: center; gap: 3px; margin-top: 8px; }
+.groupHeader button { display: flex; align-items: center; gap: 5px; padding: 5px; border: 0; border-radius: 4px; background: transparent; color: var(--text); cursor: pointer; }
+.groupHeader button:first-child { min-width: 0; flex: 1; text-align: left; }
+.groupHeader span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; }
+.groupActions { display: flex; gap: 5px; padding: 0 6px 4px; }
+.members { margin: 0; padding: 0 0 0 8px; list-style: none; }

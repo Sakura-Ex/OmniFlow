@@ -5,7 +5,11 @@ import { GtProbabilityOutputCardBody } from './modifiers/gregtech/gtProbabilityO
 
 /** Presentation components keyed by their calculation definition ID. */
 export const modifierUIRegistry: Readonly<Record<string, ModifierUI>> = {
-  gt_overclocker: { renderBody: OverclockerCardBody },
-  gt_parallel: { renderBody: ParallelCardBody },
-  gt_probability_output: { renderBody: GtProbabilityOutputCardBody },
+  gt_overclocker: { icon: 'gauge', renderBody: OverclockerCardBody },
+  gt_parallel: { icon: 'layers', renderBody: ParallelCardBody },
+  gt_probability_output: { icon: 'dice', renderBody: GtProbabilityOutputCardBody },
+  base_chassis_efficiency: { icon: 'settings' },
+  chance_output: { icon: 'percent' },
+  energy_multiplier: { icon: 'bolt' },
+  time_multiplier: { icon: 'clock' },
 }

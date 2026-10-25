@@ -47,6 +47,8 @@ export function useKeyboardShortcuts({
 }: UseKeyboardShortcutsParams) {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      // Native dialogs block pointer/focus access, but key events still reach window.
+      if (document.querySelector('dialog:modal') || (e.target instanceof Element && e.target.closest('dialog[open]'))) return
       if (e.defaultPrevented || (e.target instanceof HTMLElement && e.target.isContentEditable)) return
       if (
         e.target instanceof HTMLInputElement ||

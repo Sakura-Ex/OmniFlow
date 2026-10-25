@@ -1,3 +1,4 @@
+import { recipeTypeRegistry } from '@/data/recipeTypes'
 import type { RecipeNodeData } from '@/common/types/recipe'
 import type { Resource, ComputedNodePayload, NormalizedResource } from '@/common/types/resource'
 import type { UnitSnapshot } from '@/common/types/units'
@@ -5,6 +6,7 @@ import type { ModifierTrace } from '@/common/types/computation'
 import type { PipelineContext } from './modifier.types'
 import { ensureRecipeDataShape } from './modifier.normalize'
 import { getModifierById, modifierRegistry } from './modifier.registry'
+import { validateModifierSequence } from './modifier.validation'
 import { UnitSystem, positive, finite } from '@/common/units/UnitSystem'
 import { DEFAULT_UNIT_SNAPSHOT, defaultResourceUnit } from '@/common/units/defaults'
 import { portIdentity } from '@/common/utils/ports'
@@ -32,7 +34,8 @@ function freeze<T>(value: T): T {
 export function computationKey(data: RecipeNodeData, environment: UnitSnapshot): string {
   const { _computed, ...recipe } = data
   void _computed
-  return JSON.stringify([recipe, environment, Object.values(modifierRegistry).map((m) => [m.id, m.apiVersion, m.version])], (key, value) => key === 'displayUnit' ? undefined : value)
+  const definition = recipeTypeRegistry[data.recipe_type_id ?? '']
+  return JSON.stringify([recipe, environment, definition ? [definition.id, definition.version] : null, Object.values(modifierRegistry).map((m) => [m.id, m.apiVersion, m.version])], (key, value) => key === 'displayUnit' ? undefined : value)
 }
 
 /**
@@ -67,12 +70,11 @@ export function runModifierPipeline(rawData: RecipeNodeData, environment: UnitSn
     utilityOutputs: structuredClone(normalized.base_utility_outputs ?? []),
     durationSeconds: positive(normalized.base_duration_seconds ?? normalized.duration_seconds),
   }
-  let ctx: PipelineContext = { ...baseline, baseline, units, instanceId: '', actualParallel: 1, machineStopped: false, hardwareSpecs: structuredClone(normalized.hardware_specs ?? {}) }
+  let ctx: PipelineContext = { ...baseline, baseline, units, instanceId: '', actualParallel: 1, machineStopped: false, typeConfiguration: structuredClone(normalized.recipe_type_configuration ?? {}) }
   const reasons: string[] = []
   const trace: ModifierTrace[] = []
   const instances = normalized.active_modifiers ?? []
-  if (new Set(instances.map((i) => i.instance_id)).size !== instances.length) throw new Error('Duplicate modifier instance identity')
-  const positions = new Map(instances.map((inst, i) => [inst.definition_id, i]))
+  validateModifierSequence(instances)
   const ports = (context: PipelineContext) => [...context.recipeInputs, ...context.recipeOutputs, ...context.utilityInputs, ...context.utilityOutputs]
   const validate = (context: PipelineContext) => {
     positive(context.durationSeconds)
@@ -87,17 +89,8 @@ export function runModifierPipeline(rawData: RecipeNodeData, environment: UnitSn
     }
   }
   validate(ctx)
-  for (const [index, inst] of instances.entries()) {
-    const modifier = getModifierById(inst.definition_id)
-    if (!modifier || modifier.apiVersion !== 2 || !Number.isSafeInteger(modifier.version) || modifier.version < 1) throw new Error(`Unsupported modifier: ${inst.definition_id}`)
-    for (const dependency of modifier.requires ?? []) {
-      if (!positions.has(dependency)) throw new Error(`${modifier.id} requires ${dependency}`)
-    }
-    for (const dependency of [...modifier.after ?? [], ...modifier.requires ?? []]) {
-      if (!getModifierById(dependency)) throw new Error(`Unknown modifier dependency: ${dependency}`)
-      const position = positions.get(dependency)
-      if (position !== undefined && position >= index) throw new Error(`${modifier.id} must run after ${dependency}`)
-    }
+  for (const inst of instances) {
+    const modifier = getModifierById(inst.definition_id)!
     const before = ctx
     const beforeIds = ports(before).map(portIdentity)
     const effect = modifier.evaluate(freeze({ ...ctx, instanceId: inst.instance_id }), freeze(structuredClone(inst.uiState)))
@@ -118,7 +111,9 @@ export function runModifierPipeline(rawData: RecipeNodeData, environment: UnitSn
     trace.push({ instanceId: inst.instance_id, definitionId: modifier.id, version: modifier.version, durationBefore: before.durationSeconds, durationAfter: ctx.durationSeconds, addedPorts: afterIds.filter((id) => !beforeIds.includes(id)), removedPorts: beforeIds.filter((id) => !afterIds.includes(id)), reason })
   }
   const dur = positive(ctx.durationSeconds)
-  const toNormalized = (resources: readonly Resource[]): NormalizedResource[] => resources.map((res) => ({ ...res, amount: normalizeRate(res, dur, units), time_base: res.time_base ?? 'per_cycle', is_utility: Boolean(res.is_utility) }))
+  const toNormalized = (resources: readonly Resource[]): NormalizedResource[] => resources.map((res) => ({ ...res,
+    quantity_amount: finite(res.amount * units.registry.normalize(res.unit ?? defaultResourceUnit(res.category, res.id)).scale),
+    amount: normalizeRate(res, dur, units), time_base: res.time_base ?? 'per_cycle', is_utility: Boolean(res.is_utility) }))
   const recipe_inputs = toNormalized(ctx.recipeInputs)
   const recipe_outputs = toNormalized(ctx.recipeOutputs)
   const utility_inputs = toNormalized(ctx.utilityInputs)
@@ -132,7 +127,7 @@ export function runModifierPipeline(rawData: RecipeNodeData, environment: UnitSn
     eligibility: { eligible: !ctx.machineStopped, reasons },
     actual_parallel: ctx.actualParallel,
     bom_occupancy: [...ctx.recipeInputs, ...ctx.utilityInputs].filter((r) => r.consumable === false || r.probability === 0).map((resource) => ({ resource, basis: resource.scaling === 'per_parallel_slot' ? 'per_parallel_slot' : resource.scaling === 'per_installed_machine' ? 'per_installed_machine' : 'per_running_machine', amount: resource.amount })),
-    trace, cache_key: computationKey(rawData, environment),
+    trace, cache_key: computationKey(normalized, environment),
   }
 }
 

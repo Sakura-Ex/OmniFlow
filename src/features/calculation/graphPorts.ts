@@ -9,6 +9,8 @@ import { identifyPorts } from '@/common/utils/ports'
 import { UnitSystem } from '@/common/units/UnitSystem'
 import { defaultResourceUnit, DEFAULT_UNIT_SNAPSHOT } from '@/common/units/defaults'
 import { splitterPorts } from './splitter'
+import type { NetworkConfiguration } from './networkConfig'
+import { portKey } from './topology'
 
 /** A port address always includes direction and persistent identity. */
 export interface GraphPort {
@@ -25,8 +27,9 @@ export interface GraphPort {
  * @param nodes - Canvas nodes.
  * @param recipes - Authoritative recipes keyed by node identity.
  * @param environment - Serializable environment, definitions and prefixes.
+ * @param configuration - Optional mathematical semantics for current document ports.
  */
-export function graphPorts(nodes: Node[], recipes: Record<string, RecipeNodeData>, environment: UnitSnapshot = DEFAULT_UNIT_SNAPSHOT): GraphPort[] {
+export function graphPorts(nodes: Node[], recipes: Record<string, RecipeNodeData>, environment: UnitSnapshot = DEFAULT_UNIT_SNAPSHOT, configuration?: NetworkConfiguration): GraphPort[] {
   const ports = nodes.flatMap((node): GraphPort[] => {
     if (node.type === 'splitterNode') return splitterPorts(node.id, node.data)
     if (node.type === 'recipeNode') {
@@ -41,7 +44,9 @@ export function graphPorts(nodes: Node[], recipes: Record<string, RecipeNodeData
   const units = new UnitSystem(environment)
   const dimensions = new Map<string, string>()
   for (const p of ports) {
-    const rateUnit = units.rateQuantity(1, p.port.unit ?? defaultResourceUnit(p.port.category, p.port.id), 'rate_per_sec', 1).unit
+    const expression = p.port.unit ?? defaultResourceUnit(p.port.category, p.port.id)
+    const semantics = configuration?.ports[portKey(p.nodeId, p.portId)]?.semantics.kind ?? 'flow'
+    const rateUnit = semantics === 'flow' ? units.rateQuantity(1, expression, 'rate_per_sec', 1).unit : units.expression(expression)
     const rateDimensions = units.registry.normalize(rateUnit.expression).dimensions
     const signature = JSON.stringify(Object.entries(rateDimensions).filter(([, e]) => e).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0))
     if (dimensions.has(p.resourceId) && dimensions.get(p.resourceId) !== signature) throw new Error(`Incompatible units at ${p.nodeId}/${p.portId} for ${p.resourceId}`)
@@ -65,27 +70,4 @@ export function connectionIssue(connection: Connection | Edge, ports: GraphPort[
   if (source.resourceId !== target.resourceId) return `Incompatible resources: ${source.resourceId} / ${target.resourceId}`
   if (source.port.routing_mode === 'global' || target.port.routing_mode === 'global') return 'Global ports cannot have physical edges'
   return null
-}
-
-/**
- * Upgrade only uniquely resolved legacy handles; preserve ambiguous edges for repair.
- * @returns Migrated edges retaining unresolved handles and repair metadata.
- * @param edges - Canvas edges with persistent port handles.
- * @param ports - Independent ports to inspect.
- */
-export function migrateEdgePorts(edges: Edge[], ports: GraphPort[]): Edge[] {
-  return edges.map((edge) => {
-    const issues: string[] = []
-    const resolve = (nodeId: string, handle: string | null | undefined, direction: 'input' | 'output') => {
-      const candidates = ports.filter((p) => p.nodeId === nodeId && p.direction === direction)
-      if (candidates.some((p) => p.portId === handle)) return handle
-      const matches = candidates.filter((p) => p.resourceId === handle)
-      if (matches.length === 1) return matches[0].portId
-      issues.push(`${nodeId}/${handle}: ${matches.length ? 'ambiguous' : 'missing'} port`)
-      return handle
-    }
-    const sourceHandle = resolve(edge.source, edge.sourceHandle, 'output')
-    const targetHandle = resolve(edge.target, edge.targetHandle, 'input')
-    return { ...edge, sourceHandle, targetHandle, data: { ...edge.data, portIssue: issues.join('; ') || undefined, legacyHandles: issues.length ? { source: edge.sourceHandle, target: edge.targetHandle } : undefined } }
-  })
 }

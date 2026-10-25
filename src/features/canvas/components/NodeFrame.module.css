@@ -32,9 +32,17 @@
   border-bottom: 1px solid var(--border);
 }
 
+.titleGroup {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 6px;
+}
+
 .title {
   color: var(--node-accent, var(--text-strong));
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-width: 0;
   margin: 0;
   overflow: hidden;

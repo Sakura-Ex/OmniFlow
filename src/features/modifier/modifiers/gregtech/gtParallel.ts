@@ -1,5 +1,5 @@
 import { gtEuPerTick } from './gtUnits'
-import type { IMachineModifier, PipelineContext } from '../../modifier.types'
+import type { RecipeModifierDefinition, PipelineContext } from '../../modifier.types'
 import type { Resource } from '@/common/types/resource'
 import { computePowerPool, toGtHatches, toFiniteNumber } from './gtPower'
 
@@ -41,12 +41,12 @@ export function evaluateGtParallel(
  * Scales all resource inputs and outputs by the number of parallel operations the machine's
  * energy pool can sustain. When insufficient energy is available, the machine is stopped.
  */
-export const gtParallelModifier: IMachineModifier = {
+export const gtParallelModifier: RecipeModifierDefinition = {
   apiVersion: 2,
   version: 2,
   id: 'gt_parallel',
   name: 'GT Parallel',
-  compatible_archetypes: ['gt_electric'],
+  compatible_recipe_types: ['gt_electric'],
   ui_schema: [
     {
       key: 'parallelLimit',
@@ -58,7 +58,7 @@ export const gtParallelModifier: IMachineModifier = {
   ],
   evaluate: (ctx: PipelineContext, uiState: Record<string, unknown>) => {
     const baseEu = gtEuPerTick(ctx.baseline.utilityInputs, ctx.baseline.durationSeconds, ctx.units)
-    const result = evaluateGtParallel({ ...uiState, energyHatches: ctx.hardwareSpecs.energyHatches }, baseEu)
+    const result = evaluateGtParallel({ ...uiState, energyHatches: ctx.typeConfiguration.energyHatches }, baseEu)
 
     if (!result.canStart) {
       return { machineStopped: true, reason: '供电不足，请提高能源仓电压或数量。' }

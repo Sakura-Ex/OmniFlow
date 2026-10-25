@@ -1,17 +1,17 @@
-import type { IMachineModifier } from './modifier.types'
+import type { RecipeModifierDefinition } from './modifier.types'
 import { baseChassisEfficiencyModifier } from './modifiers/baseChassisEfficiency'
 import { chanceOutputModifier } from './modifiers/chanceOutput'
 import { gtOverclockerModifier } from './modifiers/gregtech/gtOverclocker'
 import { gtParallelModifier } from './modifiers/gregtech/gtParallel'
 import { gtProbabilityOutputModifier } from './modifiers/gregtech/gtProbabilityOutput'
-import { energyMultiplierModifier } from './modifiers/energyMultiplier'
+import { energyMultiplierModifier } from './modifiers/gregtech/energyMultiplier'
 import { timeMultiplierModifier } from './modifiers/timeMultiplier'
 
 /**
- * Central registry mapping modifier IDs to their {@link IMachineModifier} definitions.
+ * Central registry mapping modifier IDs to their {@link RecipeModifierDefinition} definitions.
  * All built-in modifiers are registered here at import time.
  */
-export const modifierRegistry: Record<string, IMachineModifier> = {
+export const modifierRegistry: Record<string, RecipeModifierDefinition> = {
   [baseChassisEfficiencyModifier.id]: baseChassisEfficiencyModifier,
   [chanceOutputModifier.id]: chanceOutputModifier,
   [gtOverclockerModifier.id]: gtOverclockerModifier,
@@ -24,9 +24,9 @@ export const modifierRegistry: Record<string, IMachineModifier> = {
 /**
  * Get all registered modifiers as an array.
  *
- * @returns An array of all {@link IMachineModifier} instances in the registry.
+ * @returns An array of all {@link RecipeModifierDefinition} instances in the registry.
  */
-export function listModifiers(): IMachineModifier[] {
+export function listModifiers(): RecipeModifierDefinition[] {
   return Object.values(modifierRegistry)
 }
 
@@ -34,8 +34,8 @@ export function listModifiers(): IMachineModifier[] {
  * Look up a modifier by its unique ID.
  *
  * @param modifierId - The unique identifier of the modifier to find.
- * @returns The matching {@link IMachineModifier} or `null` if not found.
+ * @returns The matching {@link RecipeModifierDefinition} or `null` if not found.
  */
-export function getModifierById(modifierId: string): IMachineModifier | null {
+export function getModifierById(modifierId: string): RecipeModifierDefinition | null {
   return modifierRegistry[modifierId] ?? null
 }

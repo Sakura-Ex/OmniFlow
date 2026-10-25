@@ -5,6 +5,17 @@ import type { ComputedNodePayload } from '@/common/types/resource'
 import type { CalculateResponse } from '@/common/types/api'
 import { buildResourceId } from '@/common/utils/resourceId'
 
+/** Normalize one final modifier-pipeline occupancy declaration without applying installation counts.
+ * @param entry - Final per-machine or already parallel-scaled occupancy declaration.
+ * @param units - Captured source unit environment.
+ * @returns Canonical material amount and dimensions shared by BOM and startup projection.
+ */
+export function canonicalOccupancyQuantity(entry: ComputedNodePayload['bom_occupancy'][number], units: UnitSystem) {
+  const resource = entry.resource
+  const normalized = units.registry.normalize(resource.unit ?? defaultResourceUnit(resource.category, resource.id))
+  return { canonicalAmount: finite(entry.amount * normalized.scale), dimensions: normalized.dimensions }
+}
+
 /**
  * Aggregate final-condition occupancy for the selected installation plan.
  * @param recipes - Final compiled recipe evidence, without recomputing modifiers.
@@ -24,11 +35,11 @@ export function computeCapexList(recipes: Record<string, ComputedNodePayload>, n
       const resource = entry.resource
       if (!resource.id) continue
       const key = buildResourceId(resource.category, resource.id)
-      const normalized = units.registry.normalize(resource.unit ?? defaultResourceUnit(resource.category, resource.id))
-      const signature = JSON.stringify(normalized.dimensions)
+      const quantity = canonicalOccupancyQuantity(entry, units)
+      const signature = JSON.stringify(quantity.dimensions)
       if (dimensions.has(key) && dimensions.get(key) !== signature) throw new Error('Incompatible occupancy units for ' + key)
       dimensions.set(key, signature)
-      const amount = finite(entry.amount * normalized.scale)
+      const amount = quantity.canonicalAmount
       if (resource.occupancy_basis === 'global') global[key] = Math.max(global[key] ?? 0, amount)
       else capex[key] = finite((capex[key] ?? 0) + amount * machines)
     }

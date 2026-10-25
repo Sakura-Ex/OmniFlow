@@ -228,3 +228,25 @@ it('retains compatible machine and endpoint tabs and falls back for incompatible
   expect(compatiblePropertySection('recipe', undefined)).toBe('boundaries')
   expect(compatiblePropertySection('recipe', 'splitterNode')).toBe('boundaries')
 })
+
+
+it('guards whole-group selection and locates every member without mutating the document', () => {
+  const canvas = useCanvasStore.getState()
+  canvas.setGroups([{ id: 'group', name: 'Area', nodeIds: ['a', 'b'] }])
+  const before = captureDocument(), beforeKey = modelKey()
+  const requests: (() => void)[] = []
+  const fitView = vi.fn(), setViewport = vi.fn()
+  const original = { x: 25, y: 30, zoom: 0.5 }
+  const flow = { current: { fitView, setViewport, getViewport: () => original } as unknown as ReactFlowInstance }
+  const workspace = useWorkspace({ nodes: canvas.nodes, edges: canvas.edges, flow, request: action => requests.push(action), activate: vi.fn() })
+  workspace.selectMany(['a', 'b'])
+  expect(useCanvasStore.getState().nodes.some(node => node.selected)).toBe(false)
+  requests.shift()!()
+  expect(useCanvasStore.getState().nodes.every(node => node.selected)).toBe(true)
+  workspace.locateMany(['a', 'b'])
+  expect(fitView.mock.calls[0][0].nodes.map((node: { id: string }) => node.id)).toEqual(['a', 'b'])
+  workspace.returnView()
+  expect(setViewport).toHaveBeenCalledWith(original)
+  expect(captureDocument()).toEqual(before)
+  expect(modelKey()).toBe(beforeKey)
+})

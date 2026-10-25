@@ -31,3 +31,5 @@
 .canvasOverlay { position: absolute; top: 16px; left: 16px; right: 16px; z-index: 40; display: grid; gap: 10px; pointer-events: none; }
 .canvasOverlay > * { pointer-events: auto; }
 .browserBody { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.browserBody[hidden] { display: none; }
+.batchChoice { display: grid; gap: 6px; padding: 12px 16px; font-size: 12px; color: var(--muted); }

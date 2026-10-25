@@ -7,6 +7,30 @@ const eslint = new ESLint({ cwd: root })
 
 describe('ESLint architecture boundaries', () => {
   it.each([
+    ['src/app/workspace/modifierActions.ts', '@/features/modifier/batchModifierAddition', false],
+    ['src/features/modifier/batchModifierAddition.ts', '@/app/workspace/modifierActions', true],
+    ['src/features/modifier/batchModifierAddition.ts', '@/features/recipe/recipe.store', true],
+  ])('keeps modifier domain and application composition separate for %s', async (filePath, specifier, forbidden) => {
+    const [result] = await eslint.lintText(`import '${specifier}'\n`, { filePath })
+    expect(result.messages.some(message => message.ruleId === 'boundaries/element-types')).toBe(forbidden)
+    expect(result.messages.some(message => message.fatal)).toBe(false)
+  })
+
+  it.each([
+    ['recipeSupply.ts', 'graphPorts', false],
+    ['recipeSupply.ts', 'topology', false],
+    ['instantiation.ts', 'graphPorts', false],
+    ['instantiation.ts', 'networkCompiler', true],
+    ['recipeProducers.ts', 'graphPorts', true],
+  ])('limits library connection dependencies for %s → %s', async (source, target, forbidden) => {
+    const [result] = await eslint.lintText(`import '@/features/calculation/${target}'\n`, {
+      filePath: `src/features/recipe-library/${source}`,
+    })
+    expect(result.messages.some(message => message.ruleId === 'boundaries/element-types')).toBe(forbidden)
+    expect(result.messages.some(message => message.fatal)).toBe(false)
+  })
+
+  it.each([
     '@/features/canvas/canvas.store',
     '../../features/canvas/canvas.store',
     '@/features/canvas/canvas.store.ts',

@@ -1,11 +1,14 @@
 import { captureDocument } from '../captureDocument'
 import { t } from '@/common/i18n'
-import { readCanvasDocument, type CanvasDocument } from '../canvasDocument'
+import { encodeCanvasDocument, readCanvasDocument, type PersistedCanvasDocument } from '../canvasDocument'
 import { replaceDocument } from '../replaceDocument'
-import { useCallback } from 'react'
+import { createBlankDocument } from '../createBlankDocument'
+import { createExampleDocument } from '../exampleDocuments'
+import { useCallback, useRef, useState } from 'react'
 import type { ChangeEvent, MutableRefObject } from 'react'
 import type { Edge, Node } from 'reactflow'
-import { useNodeDisplayStore } from '@/features/settings/nodeDisplay.store'
+import { documentKey } from '@/common/utils/saveBaseline'
+import { createLocalDocument, readLocalDocument, updateLocalDocument, markLocalDocumentOpened, type LocalDocumentRecord } from '../localDocuments'
 
 /** Parameters for the `useFileIO` hook. */
 type UseFileIOParams = {
@@ -17,10 +20,12 @@ type UseFileIOParams = {
   setEdges: (edges: Edge[]) => void
   commitEdit: (action: () => void) => void
   confirmReplace: () => boolean
-  onLoaded: (snapshot: CanvasDocument) => void
-  onSaved: (snapshot: CanvasDocument) => void
+  onLoaded: (snapshot: PersistedCanvasDocument) => void
+  onSaved: (snapshot: PersistedCanvasDocument) => void
   normalizeCanvasNode: (node: Node) => Node
   resetSystemStats: () => void
+  getDocumentIdentity: () => unknown
+  requestDocumentEdit: (action: () => void, cancel?: () => void) => void
 }
 
 /**
@@ -39,7 +44,9 @@ type UseFileIOParams = {
  * @param root0.onSaved - Acknowledge a successful save.
  * @param root0.normalizeCanvasNode - Callback that normalises a deserialised node.
  * @param root0.resetSystemStats - Resets system-level statistics after loading.
- * @returns An object with {@link handleSaveCanvas}, {@link handleLoadCanvas},
+ * @param root0.getDocumentIdentity - Read the stable identity of the current document session.
+ * @param root0.requestDocumentEdit - Resolve current editor drafts before accepting an asynchronous edit.
+ * @returns An object with {@link handleNewCanvas}, {@link handleLoadExample}, {@link handleSaveCanvas}, {@link handleLoadCanvas},
  *          {@link handleExportJson}, {@link handleImportClick} and
  *          {@link handleImportJson}.
  */
@@ -53,27 +60,88 @@ export function useFileIO({
   commitEdit, confirmReplace, onLoaded, onSaved,
   normalizeCanvasNode,
   resetSystemStats,
+  getDocumentIdentity, requestDocumentEdit,
 }: UseFileIOParams) {
   const serializeGraph = captureDocument
+  const importGeneration = useRef(0)
+  const savedDocument = useRef<LocalDocumentRecord | null>(null)
+  const saveBusy = useRef(false)
+  const saveGeneration = useRef(0)
+  const [activeDocumentName, setActiveDocumentName] = useState<string | null>(null)
 
   const loadGraph = useCallback((payload: unknown) => {
     const { document, warnings } = readCanvasDocument(payload)
-    if (!confirmReplace()) return
+    if (!confirmReplace()) return false
     commitEdit(() => {
       const normalizedNodes = replaceDocument(document, { setNodes, setEdges, normalizeCanvasNode, resetSystemStats })
       nodesRef.current = normalizedNodes
       edgesRef.current = document.ui.edges
       })
-    // Apply presentation only after model replacement succeeds; rollback remains model-owned.
-    useNodeDisplayStore.getState().restoreMode(document.ui.nodeDisplayMode)
     onLoaded(captureDocument())
+    savedDocument.current = null
+    setActiveDocumentName(null)
+    ++saveGeneration.current
     if (warnings.length) alert(warnings.join('\n'))
+    return true
 
   }, [edgesRef, nodesRef, normalizeCanvasNode, resetSystemStats, setEdges, setNodes, commitEdit, confirmReplace, onLoaded])
 
-  const handleSaveCanvas = useCallback(() => {
+  const handleNewCanvas = useCallback(() => {
+    try { return loadGraph(encodeCanvasDocument(createBlankDocument())) }
+    catch (error) {
+      console.error('new canvas failed', error)
+      alert(t('canvas.new_document_failed'))
+      return false
+    }
+  }, [loadGraph])
+
+  const handleLoadExample = useCallback((id: string): boolean => {
+    try { return loadGraph(encodeCanvasDocument(createExampleDocument(id))) }
+    catch (error) {
+      console.error('load example failed', error)
+      alert(t('canvas.example_load_failed'))
+      return false
+    }
+  }, [loadGraph])
+
+  const handleSaveAs = useCallback(async (name: string): Promise<void> => {
+    if (saveBusy.current) throw new Error(t('localDocument.saveBusy'))
+    const identity = getDocumentIdentity(), generation = ++saveGeneration.current
+    const snapshot = serializeGraph()
+    saveBusy.current = true
+    try {
+      const record = await createLocalDocument(name, snapshot)
+      if (identity !== getDocumentIdentity() || generation !== saveGeneration.current) throw new Error(t('localDocument.savedAfterSwitch'))
+      savedDocument.current = record
+      setActiveDocumentName(record.name)
+      onSaved(snapshot)
+    } finally { saveBusy.current = false }
+  }, [getDocumentIdentity, onSaved, serializeGraph])
+
+  const handleSaveCanvas = useCallback((): void | Promise<void> => {
+    if (saveBusy.current) { alert(t('localDocument.saveBusy')); return }
+    const target = savedDocument.current
+    if (target) {
+      const identity = getDocumentIdentity(), generation = ++saveGeneration.current
+      let snapshot: PersistedCanvasDocument
+      try { snapshot = serializeGraph(); readCanvasDocument(snapshot) }
+      catch (error) { alert(String(error)); return }
+      saveBusy.current = true
+      return updateLocalDocument(target.id, documentKey(target.document), snapshot).then(record => {
+        if (generation !== saveGeneration.current || savedDocument.current !== target) return
+        // A scenario/recovery can replace the editor session while retaining this target.
+        // Its dirty state must compare against what actually reached that same file.
+        savedDocument.current = record
+        setActiveDocumentName(record.name)
+        onSaved(snapshot)
+        if (identity !== getDocumentIdentity()) return
+        alert(t('canvas.canvas_saved_locally'))
+      }).catch(error => { alert(error instanceof Error ? error.message : String(error)) })
+        .finally(() => { saveBusy.current = false })
+    }
     try {
       const payload = serializeGraph()
+      readCanvasDocument(payload)
       localStorage.setItem(storageKey, JSON.stringify(payload))
       onSaved(payload)
       alert(t('canvas.canvas_saved_locally'))
@@ -81,25 +149,59 @@ export function useFileIO({
       console.error('save canvas failed', error)
       alert(t('canvas.save_failed_check_browser_storage_permissions'))
     }
-  }, [serializeGraph, storageKey, onSaved])
+  }, [serializeGraph, storageKey, onSaved, getDocumentIdentity])
 
   const handleLoadCanvas = useCallback(() => {
     try {
       const raw = localStorage.getItem(storageKey)
       if (!raw) {
         alert(t('canvas.no_saved_canvas_found'))
-        return
+        return false
       }
       const payload = JSON.parse(raw)
-      loadGraph(payload)
+      return loadGraph(payload)
     } catch (error) {
       console.error('load canvas failed', error)
       alert(t('canvas.load_failed_check_the_saved_data_format'))
+      return false
     }
   }, [loadGraph, storageKey])
 
+  const handleOpenLocalDocument = useCallback((id: string): Promise<boolean> => {
+    const identity = getDocumentIdentity(), generation = ++importGeneration.current
+    const verify = () => {
+      if (identity !== getDocumentIdentity() || generation !== importGeneration.current) throw new Error(t('localDocument.changed'))
+    }
+    return new Promise((resolve, reject) => {
+      const attempt = async () => {
+        try {
+          verify()
+          const record = await readLocalDocument(id)
+          verify()
+          if (!record) throw new Error(t('localDocument.notFound'))
+          let synchronous = true
+          requestDocumentEdit(() => {
+            if (!synchronous) { void attempt(); return }
+            try {
+              verify()
+              if (!loadGraph(record.document)) { resolve(false); return }
+              savedDocument.current = record
+              setActiveDocumentName(record.name)
+              // Recency metadata must not turn an already successful open into a failure.
+              void markLocalDocumentOpened(id).catch(error => console.error('update document recency failed', error))
+              resolve(true)
+            } catch (error) { reject(error) }
+          }, () => resolve(false))
+          synchronous = false
+        } catch (error) { reject(error) }
+      }
+      void attempt()
+    })
+  }, [getDocumentIdentity, loadGraph, requestDocumentEdit])
+
   const handleExportJson = useCallback(() => {
     const payload = serializeGraph()
+    readCanvasDocument(payload)
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
@@ -118,12 +220,24 @@ export function useFileIO({
   const handleImportJson = useCallback((event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
     if (!file) return
-
+    const identity = getDocumentIdentity()
+    const generation = ++importGeneration.current
+    const isCurrent = () => identity === getDocumentIdentity() && generation === importGeneration.current
     const reader = new FileReader()
     reader.onload = () => {
+      if (!isCurrent()) return
       try {
         const payload = JSON.parse(String(reader.result ?? ''))
-        loadGraph(payload)
+        // Reading may outlive a document switch or a newly opened editor draft.
+        // Recheck both before asking and when the guard eventually accepts.
+        requestDocumentEdit(() => {
+          if (!isCurrent()) return
+          try { loadGraph(payload) }
+          catch (error) {
+            console.error('import canvas failed', error)
+            alert(t('canvas.import_failed_check_the_json_file_format'))
+          }
+        })
       } catch (error) {
         console.error('import canvas failed', error)
         alert(t('canvas.import_failed_check_the_json_file_format'))
@@ -131,10 +245,15 @@ export function useFileIO({
     }
     reader.readAsText(file)
     event.target.value = ''
-  }, [loadGraph])
+  }, [loadGraph, getDocumentIdentity, requestDocumentEdit])
 
   return {
+    handleNewCanvas,
+    handleLoadExample,
     handleSaveCanvas,
+    handleSaveAs,
+    handleOpenLocalDocument,
+    activeDocumentName,
     handleLoadCanvas,
     handleExportJson,
     handleImportClick,

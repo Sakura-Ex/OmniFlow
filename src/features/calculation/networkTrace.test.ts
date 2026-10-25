@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest'
+import { traceNetwork } from './networkTrace'
+import type { PortNetworkTopology } from './networkTopology'
+
+/** Build confirmed physical relations for traversal contracts.
+ * @param pairs - Directed node connections.
+ * @returns Minimal confirmed topology.
+ */
+function graph(pairs: [string, string][]): PortNetworkTopology {
+  return { netByPort: new Map(), nets: [], issues: [], validEdges: pairs.map(([source, target]) => ({ id: `${source}-${target}`, source, target })) }
+}
+
+describe('network selection queries', () => {
+  const topology = graph([['a', 'b'], ['b', 'c'], ['c', 'b'], ['a', 'd'], ['d', 'e'], ['e', 'c'], ['x', 'a'], ['d', 'dead']])
+  it('limits direct queries to one layer and corresponding edges', () => {
+    expect(traceNetwork(topology, { mode: 'directDownstream', seeds: ['a'] })).toEqual({ nodeIds: ['a', 'b', 'd'], edgeIds: ['a-b', 'a-d'], hasPath: true })
+    expect(traceNetwork(topology, { mode: 'directUpstream', seeds: ['c'] }).nodeIds).toEqual(['b', 'c', 'e'])
+  })
+  it('unions multiple starts and terminates on cycles', () => {
+    expect(traceNetwork(topology, { mode: 'upstream', seeds: ['b', 'isolated'] }).nodeIds).toEqual(['a', 'b', 'c', 'd', 'e', 'isolated', 'x'])
+    expect(traceNetwork(topology, { mode: 'connected', seeds: ['c'] }).nodeIds).toEqual(['a', 'b', 'c', 'd', 'dead', 'e', 'x'])
+  })
+  it('includes every directed route and cycle region but excludes dead branches', () => {
+    expect(traceNetwork(topology, { mode: 'between', seeds: [], start: 'a', end: 'c' })).toEqual({ nodeIds: ['a', 'b', 'c', 'd', 'e'], edgeIds: ['a-b', 'a-d', 'b-c', 'c-b', 'd-e', 'e-c'], hasPath: true })
+    expect(traceNetwork(topology, { mode: 'between', seeds: [], start: 'c', end: 'a' }).hasPath).toBe(false)
+    expect(() => traceNetwork(topology, { mode: 'between', seeds: ['a', 'c'] })).toThrow('Both trace endpoints')
+  })
+  it('only expands exact global memberships when explicitly enabled', () => {
+    const global = graph([])
+    global.nets = [
+      { id: 'bus1', resourceId: 'item:ore', global: true, ports: [
+        { nodeId: 'producer', portId: 'p', direction: 'output', resourceId: 'item:ore', port: { category: 'item', id: 'ore', amount: 1 } },
+        { nodeId: 'consumer', portId: 'c', direction: 'input', resourceId: 'item:ore', port: { category: 'item', id: 'ore', amount: 1 } },
+      ] },
+      { id: 'bus2', resourceId: 'item:ore', global: true, ports: [
+        { nodeId: 'other', portId: 'o', direction: 'input', resourceId: 'item:ore', port: { category: 'item', id: 'ore', amount: 1 } },
+      ] },
+    ]
+    expect(traceNetwork(global, { mode: 'downstream', seeds: ['producer'] }).nodeIds).toEqual(['producer'])
+    expect(traceNetwork(global, { mode: 'downstream', seeds: ['producer'], includeGlobalBus: true }).nodeIds).toEqual(['consumer', 'producer'])
+    expect(traceNetwork(global, { mode: 'upstream', seeds: ['consumer'], includeGlobalBus: true }).nodeIds).toEqual(['consumer', 'producer'])
+    expect(traceNetwork(global, { mode: 'downstream', seeds: ['consumer'], includeGlobalBus: true }).nodeIds).toEqual(['consumer'])
+  })
+})

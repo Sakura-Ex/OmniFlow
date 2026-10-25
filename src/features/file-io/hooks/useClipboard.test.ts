@@ -1,12 +1,111 @@
 import { createSplitterData } from '@/features/calculation/splitter'
 import { readClipboardDocument } from '../clipboardDocument'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
+import { useSettingsStore } from '@/features/settings/settings.store'
+import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
+import { useRecipeStore } from '@/features/recipe/recipe.store'
+import { captureSnapshot, restoreSnapshot } from '@/features/canvas/hooks/useUndoRedo'
+import { createHistory } from '@/common/utils/history'
+import { captureDocument } from '../captureDocument'
+import { createBlankDocument } from '../createBlankDocument'
+import { encodeCanvasDocument, type ParsedCanvasDocument } from '../canvasDocument'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { Node } from 'reactflow'
-import { useClipboard } from './useClipboard'
+import { useClipboard as createClipboard } from './useClipboard'
+
+const documentIdentity = {}
+/** Provide an immediate guard for synchronous clipboard contract tests.
+ * @param parameters - Clipboard dependencies and optional application boundary.
+ * @returns Clipboard operations.
+ */
+type ClipboardTestParameters = Omit<Parameters<typeof createClipboard>[0], 'commitEdit' | 'getDocumentIdentity' | 'requestDocumentEdit'> & Partial<Pick<Parameters<typeof createClipboard>[0], 'commitEdit' | 'getDocumentIdentity' | 'requestDocumentEdit'>> & { takeSnapshot?: () => void }
+const useClipboard = ({ takeSnapshot, ...parameters }: ClipboardTestParameters) => createClipboard({ getDocumentIdentity: () => documentIdentity, requestDocumentEdit: action => action(), commitEdit: action => { takeSnapshot?.(); action() }, ...parameters })
 
 vi.mock('react', async (original) => ({ ...await original<typeof import('react')>(), useCallback: (callback: unknown) => callback, useRef: (current: unknown) => ({ current }) }))
-afterEach(() => vi.unstubAllGlobals())
+const initial = { canvas: useCanvasStore.getState(), recipes: useRecipeStore.getState(), registry: useGlobalResourceTable.getState(), settings: useSettingsStore.getState() }
+afterEach(() => {
+  useCanvasStore.setState(initial.canvas, true)
+  useRecipeStore.setState(initial.recipes, true)
+  useSettingsStore.setState(initial.settings, true)
+  useGlobalResourceTable.setState(initial.registry, true)
+  vi.unstubAllGlobals()
+})
+
+/** Use the real copy contract to prepare a valid delayed external read.
+ * @param requestDocumentEdit - Application draft-resolution boundary.
+ * @returns Operations, deferred reads and a document switch.
+ */
+async function deferredPaste(requestDocumentEdit: (action: () => void) => void = action => action()) {
+  let identity = {}
+  const reads: Array<(text: string) => void> = []
+  const writeText = vi.fn()
+  vi.stubGlobal('navigator', { clipboard: { writeText, readText: () => new Promise<string>(resolve => { reads.push(resolve) }) } })
+  const nodesRef = { current: [{ id: 'local', type: 'sourceNode', position: { x: 0, y: 0 }, selected: true, data: { ports: [{ portId: 'p', category: 'item', id: 'ore', amount: 1 }] } }] as Node[] }
+  const setNodes = vi.fn(), takeSnapshot = vi.fn()
+  const operations = createClipboard({ nodesRef, edgesRef: { current: [] }, setNodes, setEdges: vi.fn(), commitEdit: action => { takeSnapshot(); action() }, onDeleteSelected: vi.fn(), getDocumentIdentity: () => identity, requestDocumentEdit })
+  await operations.handleCopy()
+  return { ...operations, nodesRef, setNodes, takeSnapshot, reads, text: writeText.mock.calls[0][0] as string, switchDocument: () => { identity = {} } }
+}
+
+it('does not paste into a replacement document with identical model inputs', async () => {
+  const action = await deferredPaste()
+  const pending = action.handlePaste()
+  action.switchDocument()
+  action.reads[0](action.text)
+  await pending
+  expect(action.setNodes).not.toHaveBeenCalled()
+  expect(action.takeSnapshot).not.toHaveBeenCalled()
+})
+
+it.each([false, true])('waits for the application to resolve a new paste draft (accepted: %s)', async accepted => {
+  const guard = deferredDocumentEdit(), action = await deferredPaste(guard.request)
+  const pending = action.handlePaste()
+
+  action.reads[0](action.text)
+  await pending
+  expect(guard.request).toHaveBeenCalledOnce()
+  expect(action.takeSnapshot).not.toHaveBeenCalled()
+  if (accepted) guard.accept()
+  expect(action.takeSnapshot).toHaveBeenCalledTimes(accepted ? 1 : 0)
+})
+
+it('rechecks paste identity when a delayed guard action is accepted', async () => {
+  const guard = deferredDocumentEdit(), action = await deferredPaste(guard.request)
+  const pending = action.handlePaste()
+
+  action.reads[0](action.text)
+  await pending
+  action.switchDocument()
+  guard.accept()
+  expect(action.takeSnapshot).not.toHaveBeenCalled()
+})
+
+it('validates the receiving environment again after the application resolves a draft', async () => {
+  const previous = useSettingsStore.getState().units
+  vi.stubGlobal('alert', vi.fn())
+  try {
+    const guard = deferredDocumentEdit(), action = await deferredPaste(guard.request)
+    const pending = action.handlePaste()
+    action.reads[0](action.text)
+    await pending
+    useSettingsStore.getState().setTps(previous.ticksPerSecond + 1)
+    guard.accept()
+    expect(alert).toHaveBeenCalledWith(expect.stringContaining('TPS'))
+    expect(action.takeSnapshot).not.toHaveBeenCalled()
+    expect(action.setNodes).not.toHaveBeenCalled()
+  } finally { useSettingsStore.getState().setEnvironment(previous) }
+})
+
+it('ignores an older clipboard read after a newer paste completes', async () => {
+  const action = await deferredPaste()
+  const first = action.handlePaste(), second = action.handlePaste()
+  action.reads[1](action.text)
+  await second
+  action.reads[0](action.text)
+  await first
+  expect(action.takeSnapshot).toHaveBeenCalledOnce()
+  expect(action.nodesRef.current).toHaveLength(2)
+})
 
 it('cuts the copied selection before an asynchronous clipboard write can change selection', async () => {
   let finish!: () => void
@@ -61,7 +160,7 @@ it('copies solved splitter configuration without carrying transient throughput i
   const copied = JSON.parse(writeText.mock.calls[0][0])
   expect(copied.ui.nodes[0].data.port_throughputs).toBeUndefined()
   expect(copied.ui.nodes[0].data.actual_amounts).toBeUndefined()
-  expect(() => readClipboardDocument(copied, copied.environment)).not.toThrow()
+  expect(() => readClipboardDocument(copied, useSettingsStore.getState().units)).not.toThrow()
   expect(data.port_throughputs.old).toBe(10)
 })
 
@@ -113,4 +212,173 @@ it.each(['', 'plain text', JSON.stringify({ nodes: [{}], edges: [] })])('does no
   expect(setNodes).not.toHaveBeenCalled()
   expect(setEdges).not.toHaveBeenCalled()
   expect(takeSnapshot).not.toHaveBeenCalled()
+})
+
+
+it('duplicates selected group membership with independent identities and one undo checkpoint', () => {
+  const previous = useCanvasStore.getState()
+  try {
+    previous.resetCanvas()
+    const nodes: Node[] = ['a', 'b', 'c'].map(id => ({ id, type: 'sourceNode', selected: id !== 'c', position: { x: 0, y: 0 }, data: { ports: [{ portId: `port-${id}`, category: 'item', id: 'ore', amount: 1 }] } }))
+    useCanvasStore.getState().setNodes(nodes)
+    useCanvasStore.getState().setGroups([{ id: 'group', name: 'Area', nodeIds: ['a', 'b', 'c'] }])
+    const nodesRef = { current: nodes }, edgesRef = { current: [] }
+    const takeSnapshot = vi.fn()
+    const clipboard = useClipboard({ nodesRef, edgesRef, setNodes: useCanvasStore.getState().setNodes, setEdges: useCanvasStore.getState().setEdges, takeSnapshot, onDeleteSelected: vi.fn() })
+    clipboard.handleDuplicate()
+    const state = useCanvasStore.getState()
+    expect(takeSnapshot).toHaveBeenCalledOnce()
+    expect(state.nodes).toHaveLength(5)
+    expect(state.groups).toHaveLength(2)
+    expect(state.groups[0]).toEqual({ id: 'group', name: 'Area', nodeIds: ['a', 'b', 'c'] })
+    expect(state.groups[1].id).not.toBe('group')
+    expect(state.groups[1].nodeIds).toEqual(state.nodes.slice(3).map(node => node.id))
+  } finally { useCanvasStore.setState(previous, true) }
+})
+
+/** Hold a requested edit until the application resolves a draft.
+ * @returns A controlled application boundary and its acceptance action.
+ */
+function deferredDocumentEdit() {
+  let pending: (() => void) | undefined
+  return { request: vi.fn((action: () => void) => { pending = action }), accept: () => pending?.() }
+}
+
+/** Make a subgraph with relevant metadata and unrelated declarations in the same unit environment.
+ * @returns A complete validated-shape source document.
+ */
+function sourceDocument(): ParsedCanvasDocument {
+  const source = createBlankDocument()
+  source.registry.categories.custom = { id: 'custom', displayName: 'Custom resources', base_unit: '个', themeColor: '#123456', preferred_time_base: 'per_cycle' }
+  source.registry.categories.unused = { ...source.registry.categories.custom, id: 'unused' }
+  source.registry.overrides['custom:ore'] = { unit_override: '个' }
+  source.registry.overrides['unused:ore'] = { unit_override: 'EU' }
+  source.registry.entries['custom:ore'] = { fullId: 'custom:ore', displayName: 'Named ore' }
+  source.registry.entries['unused:ore'] = { fullId: 'unused:ore', displayName: 'Unused ore' }
+  source.ui.nodes = [{ id: 'source', type: 'sourceNode', selected: true, position: { x: 0, y: 0 }, data: { mode: 'infinite', ports: [{ portId: 'p', category: 'custom', id: 'ore', amount: 1, unit: [{ baseUnitId: 'item', exponent: 1 }] }] } }]
+  return source
+}
+
+/** Bind external clipboard input to the real document history, including rollback.
+ * @param source - Copied source declarations and nodes.
+ * @returns Operations, graph refs and the actual history controller.
+ */
+function createTransfer(source: ParsedCanvasDocument) {
+  useCanvasStore.getState().resetCanvas()
+  useRecipeStore.setState({ recipes: {} })
+  useSettingsStore.getState().setEnvironment(source.environment)
+  useGlobalResourceTable.getState().restore(createBlankDocument().registry)
+  vi.stubGlobal('navigator', { clipboard: { readText: async () => JSON.stringify(encodeCanvasDocument(source)) } })
+  vi.stubGlobal('alert', vi.fn())
+  const nodesRef = { current: [] as Node[] }, edgesRef = { current: [] as import('reactflow').Edge[] }
+  const history = createHistory({
+    capture: () => captureSnapshot(useCanvasStore.getState().nodes, useCanvasStore.getState().edges),
+    restore: snapshot => {
+      restoreSnapshot(snapshot)
+      useCanvasStore.getState().setNodes(snapshot.nodes)
+      useCanvasStore.getState().setEdges(snapshot.edges)
+      nodesRef.current = snapshot.nodes
+      edgesRef.current = snapshot.edges
+    },
+  })
+  const setEdges = vi.fn((edges: import('reactflow').Edge[]) => useCanvasStore.getState().setEdges(edges))
+  const commitEdit = vi.fn(history.commit)
+  const operations = createClipboard({ nodesRef, edgesRef, setNodes: nodes => useCanvasStore.getState().setNodes(nodes), setEdges, commitEdit,
+    onDeleteSelected: vi.fn(), getDocumentIdentity: () => documentIdentity, requestDocumentEdit: action => action() })
+  return { ...operations, nodesRef, edgesRef, history, commitEdit, setEdges }
+}
+
+it.each([2, 3, 4, 5, 6, 7, 8])('rejects unsupported clipboard document version %s without committing an edit', async version => {
+  const source = sourceDocument(), action = createTransfer(source)
+  const before = captureDocument()
+  vi.stubGlobal('navigator', { clipboard: { readText: async () => JSON.stringify({ ...encodeCanvasDocument(source), version }) } })
+  await action.handlePaste()
+  expect(alert).toHaveBeenCalled()
+  expect(action.commitEdit).not.toHaveBeenCalled()
+  expect(action.history.canUndo()).toBe(false)
+  expect(captureDocument()).toEqual(before)
+})
+
+it('pastes only relevant category, entry and unit overrides and restores them with one undo', async () => {
+  const source = sourceDocument(), action = createTransfer(source)
+  const before = captureDocument()
+  await action.handlePaste()
+  const registry = useGlobalResourceTable.getState()
+  expect(registry.categories.custom).toEqual(source.registry.categories.custom)
+  expect(registry.entries['custom:ore']).toEqual(source.registry.entries['custom:ore'])
+  expect(registry.overrides['custom:ore']).toEqual(source.registry.overrides['custom:ore'])
+  expect(registry.categories.unused).toBeUndefined()
+  expect(registry.entries['unused:ore']).toBeUndefined()
+  expect(registry.overrides['unused:ore']).toBeUndefined()
+  expect(action.commitEdit).toHaveBeenCalledOnce()
+  expect(action.nodesRef.current).toHaveLength(1)
+  action.history.undo()
+  expect(captureDocument()).toEqual(before)
+  expect(action.history.canUndo()).toBe(false)
+  action.history.redo()
+  expect(useGlobalResourceTable.getState().entries['custom:ore'].displayName).toBe('Named ore')
+  expect(useCanvasStore.getState().nodes).toHaveLength(1)
+})
+
+it.each(['category', 'override'] as const)('rejects a %s conflict before any write or history entry', async kind => {
+  const source = sourceDocument(), action = createTransfer(source)
+  const target = createBlankDocument().registry
+  if (kind === 'category') target.categories.custom = { ...source.registry.categories.custom, base_unit: 'mB' }
+  else target.overrides['custom:ore'] = { unit_override: 'EU' }
+  useGlobalResourceTable.getState().restore(target)
+  const before = captureDocument()
+  await action.handlePaste()
+  expect(alert).toHaveBeenCalledWith(expect.stringContaining('当前文档不同'))
+  expect(captureDocument()).toEqual(before)
+  expect(action.commitEdit).not.toHaveBeenCalled()
+  expect(action.history.canUndo()).toBe(false)
+  expect(action.history.canRedo()).toBe(false)
+})
+
+it('rolls back registry and graph together when a paste write fails', async () => {
+  const action = createTransfer(sourceDocument())
+  const before = captureDocument()
+  action.setEdges.mockImplementationOnce(() => { throw new Error('Failed graph write') })
+  await action.handlePaste()
+  expect(alert).toHaveBeenCalledWith('Failed graph write')
+  expect(captureDocument()).toEqual(before)
+  expect(action.nodesRef.current).toEqual([])
+  expect(action.history.canUndo()).toBe(false)
+})
+
+it('copies only related declarations and duplicates within a document without presentation conflicts', async () => {
+  const source = sourceDocument(), action = createTransfer(source)
+  useGlobalResourceTable.getState().restore(source.registry)
+  useCanvasStore.getState().setNodes(source.ui.nodes)
+  action.nodesRef.current = source.ui.nodes
+  const writeText = vi.fn()
+  vi.stubGlobal('navigator', { clipboard: { writeText } })
+  await action.handleCopy()
+  const copied = readClipboardDocument(JSON.parse(writeText.mock.calls[0][0]), source.environment)
+  expect(Object.keys(copied.registry.categories)).toEqual(['custom'])
+  expect(Object.keys(copied.registry.entries)).toEqual(['custom:ore'])
+  expect(Object.keys(copied.registry.overrides)).toEqual(['custom:ore'])
+  action.handleDuplicate()
+  expect(alert).not.toHaveBeenCalled()
+  expect(useCanvasStore.getState().nodes).toHaveLength(2)
+  expect(action.history.canUndo()).toBe(true)
+})
+
+it('carries declarations for recipe-type generated utility ports when copying a recipe', async () => {
+  const source = sourceDocument(), action = createTransfer(source)
+  const recipe = { recipe_id: 'electric', machine_name: 'Electric machine', system: 'gregtech', recipe_type_id: 'gt_electric', recipe_type_parameters: { eu_per_tick: 32 },
+    inputs: [], outputs: [], duration_seconds: 1, mode: 'auto' as const, metadata: {} }
+  source.registry.entries['energy:gt_eu'] = { fullId: 'energy:gt_eu', displayName: 'Named electric utility' }
+  useGlobalResourceTable.getState().restore(source.registry)
+  useRecipeStore.getState().setRecipe('electric', recipe)
+  const nodes = [{ id: 'electric', type: 'recipeNode', selected: true, position: { x: 0, y: 0 }, data: recipe }]
+  useCanvasStore.getState().setNodes(nodes)
+  action.nodesRef.current = nodes
+  const writeText = vi.fn()
+  vi.stubGlobal('navigator', { clipboard: { writeText } })
+  await action.handleCopy()
+  const copied = readClipboardDocument(JSON.parse(writeText.mock.calls[0][0]), source.environment)
+  expect(copied.registry.entries['energy:gt_eu'].displayName).toBe('Named electric utility')
+  expect(copied.registry.categories.energy).toEqual(source.registry.categories.energy)
+  expect(copied.registry.categories.custom).toBeUndefined()
 })

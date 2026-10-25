@@ -9,6 +9,8 @@ import { portKey } from './topology'
 import { installationInputs } from '../../../fixtures/compiler/installationCases'
 import solverResponses from '../../../fixtures/compiler/installation-responses.json'
 import { LPResponseSchema } from '@/common/types/lp'
+import { buildStartupChecklist } from './installation'
+import { DEFAULT_UNIT_SNAPSHOT } from '@/common/units/defaults'
 
 /**
  * Build consistent conservation and bound evidence for a known fixture vector.
@@ -49,7 +51,7 @@ describe('installation, operation and startup', () => {
     const model = compileNetwork(input), result = mapCalculationResult(model, response(model, [1.2, 1.2, 1.2]))
     expect(result.node_results!.r).toMatchObject({ operating_equivalent: 1.2, recommended_installed: 2, planned_installed: 2, existing_installed: 1, additional_installed: 1, utilization: 0.6 })
     expect(result.bom).toEqual({ 'item:catalyst': 2 })
-    expect(result.startup!.catalysts[0].amount).toBe(2)
+    expect(result.startup!.catalysts[0].canonicalAmount).toBe(2)
     expect(result.node_results!.r.port_throughputs!.out).toBe(1.2)
   })
   it('T24 excludes idle automatic occupancy but charges fixed installed occupancy', () => {
@@ -84,5 +86,54 @@ describe('installation, operation and startup', () => {
     input.recipes.r.inputs = [{ category: 'item', id: 'shared', portId: 'global', amount: 3, consumable: false, occupancy_basis: 'global' }]
     const payload = runModifierPipeline(input.recipes.r)
     expect(computeCapexList({ a: payload, b: payload }, { a: { planned_installed: 2 }, b: { planned_installed: 5 } })).toEqual({ 'item:shared': 3 })
+  })
+  it('projects each startup declaration in canonical units while retaining per-node startup and global BOM semantics', () => {
+    const input = compilerFixture()
+    input.environment = structuredClone(DEFAULT_UNIT_SNAPSHOT)
+    input.recipes.r.inputs.push(
+      { category: 'item', id: 'catalyst', portId: 'kg', amount: 2, consumable: false, unit: [{ baseUnitId: 'g', prefixId: 'k', exponent: 1 }] },
+      { category: 'item', id: 'catalyst', portId: 'grams', amount: 3, consumable: false, occupancy_basis: 'global', unit: [{ baseUnitId: 'g', exponent: 1 }] },
+    )
+    input.recipes.active = structuredClone(input.recipes.r)
+    input.recipes.idle = structuredClone(input.recipes.r)
+    input.nodes.push(...['active', 'idle'].map(id => ({ id, type: 'recipeNode', position: { x: 0, y: 0 }, data: {} })))
+    input.edges.push(...['active', 'idle'].flatMap(id => [
+      { id: `${id}-supply`, source: 's', sourceHandle: 's', target: id, targetHandle: 'in' },
+      { id: `${id}-delivery`, source: id, sourceHandle: 'out', target: 't', targetHandle: 't' },
+    ]))
+    const model = compileNetwork(input)
+    const results = { r: { operating_equivalent: 1.2, planned_installed: 2 }, active: { operating_equivalent: 1, planned_installed: 1 }, idle: { operating_equivalent: 0, planned_installed: 3 } }
+    const bom = computeCapexList(model.recipes, results, model.environment)
+    const checklist = buildStartupChecklist(model, results, model.recipeDefinitions)
+    expect(checklist.catalysts).toHaveLength(4)
+    expect(checklist.catalysts).toEqual(expect.arrayContaining([
+      { nodeId: 'r', resourceId: 'item:catalyst', canonicalAmount: 4000 },
+      { nodeId: 'r', resourceId: 'item:catalyst', canonicalAmount: 3 },
+      { nodeId: 'active', resourceId: 'item:catalyst', canonicalAmount: 2000 },
+      { nodeId: 'active', resourceId: 'item:catalyst', canonicalAmount: 3 },
+    ]))
+    // Fixed idle installations still contribute to BOM; startup is only for active nodes.
+    expect(bom).toEqual({ 'item:catalyst': 12003 })
+    expect(computeCapexList(model.recipes, results, model.environment)).toEqual(bom)
+  })
+  it('uses the captured unit scale and does not apply parallel slot scaling twice', () => {
+    const input = compilerFixture()
+    input.environment = structuredClone(DEFAULT_UNIT_SNAPSHOT)
+    input.environment.prefixes.find(prefix => prefix.id === 'k')!.scale = 250
+    Object.assign(input.recipes.r, { system: 'gregtech', recipe_type_id: 'gt_electric', recipe_type_parameters: { eu_per_tick: 32 }, metadata: {}, recipe_type_configuration: { energyHatches: [{ tier: 'HV', amps: 1 }] },
+      active_modifiers: [{ instance_id: 'parallel', definition_id: 'gt_parallel', uiState: { parallelLimit: 4 } }] })
+    input.recipes.r.inputs.push(
+      { category: 'item', id: 'tool', portId: 'tool', amount: 2, consumable: false, scaling: 'per_parallel_slot', unit: [{ baseUnitId: 'g', prefixId: 'k', exponent: 1 }] },
+      { category: 'item', id: 'chassis', portId: 'chassis', amount: 1, consumable: false, scaling: 'per_installed_machine' },
+    )
+    input.configuration!.ports[portKey('r', 'utility-gt_energy')] = { scopeId: 'document', busId: 'default', semantics: { kind: 'flow' }, boundary: { kind: 'source', capacity: null } }
+    const model = compileNetwork(input), results = { r: { operating_equivalent: 1, planned_installed: 3 } }
+    expect(model.recipes.r.actual_parallel).toBe(4)
+    expect(model.recipes.r.bom_occupancy.map(entry => entry.amount)).toEqual([8, 1])
+    expect(buildStartupChecklist(model, results, model.recipeDefinitions).catalysts).toEqual([
+      { nodeId: 'r', resourceId: 'item:tool', canonicalAmount: 6000 },
+      { nodeId: 'r', resourceId: 'item:chassis', canonicalAmount: 3 },
+    ])
+    expect(computeCapexList(model.recipes, results, model.environment)).toEqual({ 'item:tool': 6000, 'item:chassis': 3 })
   })
 })

@@ -6,7 +6,8 @@ import { compileNetwork } from '@/features/calculation/networkCompiler'
 import { cloneSubgraph } from '@/features/canvas/cloneSubgraph'
 import { captureSnapshot, restoreSnapshot } from '@/features/canvas/hooks/useUndoRedo'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
-import { readCanvasDocument } from './canvasDocument'
+import { encodeCanvasDocument, readCanvasDocument, validateCanvasDocument } from './canvasDocument'
+import { createBlankDocument } from './createBlankDocument'
 import { LPResponseSchema } from '@/common/types/lp'
 import { mapCalculationResult } from '@/features/calculation/calculationResult'
 import { portKey } from '@/features/calculation/topology'
@@ -36,7 +37,7 @@ describe('fixed allocation splitter document semantics', () => {
       expect(compileNetwork({ ...input, nodes: solved }).fingerprint).toBe(model.fingerprint)
       const copied = cloneSubgraph(solved, input.edges)
       expect(copied.nodes.find(node => node.type === 'splitterNode')!.data.port_throughputs).toBeUndefined()
-      const saved = { version: 5, pluginApiVersion: 2, environment: DEFAULT_UNIT_SNAPSHOT, networkConfiguration: input.configuration, ui: { nodes: solved.map(node => ({ ...node, data: stripCalculationResults(node.data) })), edges: input.edges }, domain: { recipes: {} } }
+      const saved = encodeCanvasDocument(validateCanvasDocument({ ...createBlankDocument(), environment: DEFAULT_UNIT_SNAPSHOT, networkConfiguration: input.configuration, ui: { nodes: solved.map(node => ({ ...node, data: stripCalculationResults(node.data) })), edges: input.edges, groups: [] }, domain: { recipes: {} } }).document)
       const restored = readCanvasDocument(JSON.parse(JSON.stringify(saved))).document
       expect(restored.ui.nodes.find(node => node.id === 'f')!.data.port_throughputs).toBeUndefined()
       expect(captureSnapshot(solved, input.edges).nodes.find(node => node.id === 'f')!.data.port_throughputs).toBeUndefined()
@@ -74,7 +75,8 @@ describe('fixed allocation splitter document semantics', () => {
   })
   it('roundtrips persistent ports and ratios through versioned save/import', () => {
     const input = splitterFixture()
-    const { document } = readCanvasDocument(JSON.parse(JSON.stringify({ version: 5, pluginApiVersion: 2, environment: DEFAULT_UNIT_SNAPSHOT, networkConfiguration: input.configuration, ui: { nodes: input.nodes, edges: input.edges }, domain: { recipes: {} } })))
+    const saved = encodeCanvasDocument(validateCanvasDocument({ ...createBlankDocument(), environment: DEFAULT_UNIT_SNAPSHOT, networkConfiguration: input.configuration, ui: { nodes: input.nodes, edges: input.edges, groups: [] }, domain: { recipes: {} } }).document)
+    const { document } = readCanvasDocument(JSON.parse(JSON.stringify(saved)))
     const splitter = document.ui.nodes.find(node => node.type === 'splitterNode')!
     expect(splitter.data.input.portId).toBe('in')
     expect(splitter.data.outputs.map((output: { ratio: number }) => output.ratio)).toEqual([0.4, 0.6])

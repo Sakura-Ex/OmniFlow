@@ -3,21 +3,22 @@ import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
 import { stripCalculationResults } from '@/common/utils/calculationState'
-import type { CanvasDocument } from './canvasDocument'
+import { encodeCanvasDocument, type PersistedCanvasDocument } from './canvasDocument'
 import { useNodeDisplayStore } from '@/features/settings/nodeDisplay.store'
 
 /** Capture only persisted document content, excluding selection, measurements and results.
  * @returns An independent save/export snapshot from authoritative stores.
  */
-export function captureDocument(): CanvasDocument {
+export function captureDocument(): PersistedCanvasDocument {
   const canvas = useCanvasStore.getState()
   const recipes = useRecipeStore.getState().dumpAll()
   const { categories, overrides, entries } = useGlobalResourceTable.getState()
-  return structuredClone({ version: 5, pluginApiVersion: 2,
+  return encodeCanvasDocument({
     networkConfiguration: canvas.networkConfiguration,
     environment: useSettingsStore.getState().units,
     registry: { categories, overrides, entries },
     ui: {
+      groups: canvas.groups,
       nodeDisplayMode: useNodeDisplayStore.getState().mode,
       nodes: canvas.nodes.map(node => {
         const { selected, dragging, width, height, positionAbsolute, ...editable } = node

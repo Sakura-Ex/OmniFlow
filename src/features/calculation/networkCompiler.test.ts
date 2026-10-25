@@ -7,8 +7,37 @@ import { remapNetworkConfiguration, NetworkConfigurationSchema } from './network
 import { portKey } from './topology'
 import { recipeInputSupply } from '../../../fixtures/compiler/inputSupplyCases'
 import { splitterFixture } from '../../../fixtures/compiler/splitterCases'
+import { UnitSystem } from '@/common/units/UnitSystem'
+import { inspectNetworkTopology } from './networkTopology'
 
 describe('strict final-port network compiler', () => {
+  it.each([1, 5, 20])('keeps capacity quantity independent of cycle duration and time-base conversion (%s seconds)', duration => {
+    const input = compilerFixture()
+    input.recipes.r.duration_seconds = duration
+    input.recipes.r.inputs.push({ portId: 'service', category: 'fluid', id: 'service', amount: 2000, unit: [{ baseUnitId: 'L', prefixId: 'milli', exponent: 1 }], time_base: 'rate_per_tick', consumable: false })
+    input.configuration!.ports[portKey('r', 'service')] = { scopeId: 'document', busId: 'default', semantics: { kind: 'capacity', available: 5 } }
+    const model = compileNetwork(input)
+    const port = model.ports.find(item => item.portId === 'service')!
+    expect(port.coefficient).toBe(2)
+    expect(new UnitSystem(model.environment).expression(port.unit).toString()).toBe('L')
+    expect(model.request.inequalities.entries).toContainEqual({ row: 0, col: 0, value: 2 })
+    expect(model.request.inequalities.rhs).toEqual([5])
+    expect(model.recipes.r.bom_occupancy).toEqual([])
+    expect(model.ports.find(item => item.portId === 'in')!.coefficient).toBeCloseTo(1 / duration)
+    expect(inspectNetworkTopology({ ...input, environment: model.environment, configuration: input.configuration! }).issues).toEqual([])
+  })
+
+  it('keeps capacity load unchanged when only a time modifier accelerates production', () => {
+    const input = compilerFixture()
+    input.recipes.r.inputs.push({ portId: 'service', category: 'item', id: 'service', amount: 2 })
+    input.configuration!.ports[portKey('r', 'service')] = { scopeId: 'document', busId: 'default', semantics: { kind: 'capacity', available: 5 } }
+    input.recipes.r.active_modifiers = [{ instance_id: 'speed', definition_id: 'time_multiplier', uiState: { multiplier: 0.25 } }]
+    const model = compileNetwork(input)
+    expect(model.ports.find(item => item.portId === 'service')!.coefficient).toBe(2)
+    expect(model.ports.find(item => item.portId === 'in')!.coefficient).toBe(4)
+    input.recipes.r.inputs.at(-1)!.probability = 0.5
+    expect(() => compileNetwork(input)).toThrow('deterministic amounts')
+  })
   it('keeps recipe consumption and explicit input supply as separate conserved variables without a wire', () => {
     const input = recipeInputSupply(compilerFixture, 2.5)
     const model = compileNetwork(input)

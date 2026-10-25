@@ -115,7 +115,7 @@ export function Combobox(props: ComboboxProps) {
       disabled={disabled}
       placeholder={placeholder}
       value={text}
-      onFocus={event => { setPortalHost(event.currentTarget.closest('[popover]')); focusValue.current = value; setOpen(true); setQuery(null); setActive(-1); event.currentTarget.select() }}
+      onFocus={event => { setPortalHost(event.currentTarget.closest('dialog, [popover]')); focusValue.current = value; setOpen(true); setQuery(null); setActive(-1); event.currentTarget.select() }}
       onClick={() => setOpen(true)}
       onChange={event => { const draft = event.target.value; setQuery(draft); setOpen(true); setActive(-1); if (allowCustom) onChange(draft) }}
       onBlur={() => { close(); onBlur?.() }}

@@ -1,3 +1,4 @@
+import { validateNodeGroups, type NodeGroup } from './nodeGroups'
 import { stripCalculationResults } from '@/common/utils/calculationState'
 import type { DiagnosticReport, ActiveLimit } from '@/features/calculation/diagnostics'
 import type { StartupChecklist } from '@/common/types/api'
@@ -30,6 +31,8 @@ function clearNodeResults(nodes: Node[]): Node[] {
 
 /** Root state and actions for the canvas Zustand store. */
 export type CanvasStore = {
+  groups: NodeGroup[]
+  setGroups: (groups: NodeGroup[]) => void
   lastCalculationResult: CalculateResponse | null
   resultEvidence: ResultEvidence | null
   captureResultEvidence: (model: CompiledNetwork) => ResultEvidence
@@ -126,6 +129,8 @@ export type CanvasStore = {
 
 /** Zustand store managing all canvas state, including nodes, edges, viewport, calculation results, and derived data. */
 export const useCanvasStore = create<CanvasStore>((set, get) => ({
+  groups: [],
+  setGroups: groups => set(state => ({ groups: validateNodeGroups(groups, state.nodes.map(node => node.id)), isDirty: true })),
   diagnosticReport: undefined, activeLimits: [], startup: undefined,
   setDiagnosticReport: (diagnosticReport) => set({ diagnosticReport }),
   setActiveLimits: (activeLimits) => set({ activeLimits }),
@@ -160,7 +165,7 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
     const ids = new Set(nodes.map(node => node.id))
     const ports = Object.fromEntries(Object.entries(state.networkConfiguration.ports).filter(([key]) => { try { return ids.has(JSON.parse(key)[0]) } catch { return true } }))
     const machines = Object.fromEntries(Object.entries(state.networkConfiguration.machines).filter(([id]) => ids.has(id)))
-    return { nodes: nodes.map(node => ({ ...node, data: { ...node.data, ...state.lastCalculationResult?.node_results?.[node.id] } })), networkConfiguration: { ...state.networkConfiguration, ports, machines } }
+    return { groups: state.groups.map(group => ({ ...group, nodeIds: group.nodeIds.filter(id => ids.has(id)) })), nodes: nodes.map(node => ({ ...node, data: { ...node.data, ...state.lastCalculationResult?.node_results?.[node.id] } })), networkConfiguration: { ...state.networkConfiguration, ports, machines } }
   }),
   setEdges: (edges) => set({ edges }),
   setSystemInputs: (v) => set({ systemInputs: v }),
@@ -173,13 +178,13 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
   setError: (v) => set({ error: v }),
   markDirty: () => set({ isDirty: true }),
   loadFromDB: (canvasId, projectId, nodes, edges, viewport, recipes = {}, configuration = emptyNetworkConfiguration()) => {
-    const graph = normalizeGraph(nodes, edges, recipes, true)
+    const graph = normalizeGraph(nodes, edges, recipes)
     useRecipeStore.setState({ recipes: {} })
     useRecipeStore.getState().loadAll(graph.recipes)
     get().resetCalculationState()
-    set({ canvasId, projectId, nodes: graph.nodes, edges: graph.edges, viewport, networkConfiguration: NetworkConfigurationSchema.parse(configuration), isDirty: false })
+    set({ groups: [], canvasId, projectId, nodes: graph.nodes, edges: graph.edges, viewport, networkConfiguration: NetworkConfigurationSchema.parse(configuration), isDirty: false })
   },
-  resetCanvas: () => set({ lastCalculationResult: null, resultEvidence: null, calculationStatus: 'idle', diagnosticReport: undefined, activeLimits: [], startup: undefined, networkConfiguration: emptyNetworkConfiguration(), nodes: [], edges: [], canvasId: null, projectId: null, isDirty: false, systemInputs: {}, systemOutputs: {}, lastSystemInputs: {}, lastSystemOutputs: {}, globalInputIds: [], globalOutputIds: [], capexList: {}, error: null }),
+  resetCanvas: () => set({ groups: [], lastCalculationResult: null, resultEvidence: null, calculationStatus: 'idle', diagnosticReport: undefined, activeLimits: [], startup: undefined, networkConfiguration: emptyNetworkConfiguration(), nodes: [], edges: [], canvasId: null, projectId: null, isDirty: false, systemInputs: {}, systemOutputs: {}, lastSystemInputs: {}, lastSystemOutputs: {}, globalInputIds: [], globalOutputIds: [], capexList: {}, error: null }),
 
   resetCalculationState: () => set((state) => ({
     lastCalculationResult: null, resultEvidence: null,
@@ -219,6 +224,7 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
       const removed = new Set(toRemove)
       const networkConfiguration = { ...state.networkConfiguration, machines: Object.fromEntries(Object.entries(state.networkConfiguration.machines).filter(([id]) => !removed.has(id))), ports: Object.fromEntries(Object.entries(state.networkConfiguration.ports).filter(([key]) => { try { return !removed.has(JSON.parse(key)[0]) } catch { return true } })) }
       return {
+        groups: state.groups.map(group => ({ ...group, nodeIds: group.nodeIds.filter(id => !removed.has(id)) })),
         networkConfiguration,
         nodes: state.nodes.filter((n) => !toRemove.includes(n.id)),
         edges: state.edges.filter(
@@ -237,6 +243,7 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
     useRecipeStore.setState({ recipes: {} })
     set({
       diagnosticReport: undefined, activeLimits: [], startup: undefined, networkConfiguration: emptyNetworkConfiguration(),
+      groups: [],
       nodes: [],
       edges: [],
       systemInputs: {},

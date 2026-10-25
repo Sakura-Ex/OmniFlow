@@ -1,5 +1,6 @@
 import { LPRequestSchema, LPResponseSchema, type LPRequest, type LPResponse } from '@/common/types/lp'
 import type { CompiledNetwork, ModelOrigin } from './networkCompiler'
+import { UnitSystem } from '@/common/units/UnitSystem'
 
 /** A hypothetical relaxation is evidence of a conflict, never an operating plan. */
 export interface DiagnosticIssue {
@@ -10,6 +11,9 @@ export interface DiagnosticIssue {
   netId?: string
   nodeIds: string[]
   portKeys: string[]
+  /** Labels captured from the diagnosed model, never inferred from a newer canvas. */
+  resourceId?: string
+  unitLabel?: string
 }
 /** Kept separate from normal results so diagnostic vectors cannot reach BOM or logistics. */
 export interface DiagnosticReport {
@@ -26,6 +30,9 @@ export interface ActiveLimit {
   nodeIds: string[]
   portKeys: string[]
   benefit: 'unknown'
+  kind?: ModelOrigin['kind']
+  resourceId?: string
+  unitLabel?: string
 }
 /** One bounded hypothetical deficit and its original domain evidence. */
 interface Relaxation {
@@ -54,6 +61,22 @@ const assumptions = [
  */
 function location(model: CompiledNetwork, origin: ModelOrigin) {
   return { nodeIds: [...new Set([...(origin.nodeId ? [origin.nodeId] : []), ...model.ports.filter(port => origin.portKeys.includes(port.key)).map(port => port.nodeId)])], portKeys: origin.portKeys }
+}
+
+/** Label a deficit in the same canonical unit as its constraint coefficients.
+ * @param model - Immutable compiled model used for this diagnostic run.
+ * @param origin - Original conservation or capacity row.
+ * @returns Resource identity and the compiled flow or capacity unit when evidence exists.
+ */
+function constraintLabels(model: CompiledNetwork, origin: ModelOrigin) {
+  if (origin.kind === 'operation') return {}
+  const net = model.nets.find(item => item.id === origin.netId)
+  const port = model.ports.find(item => net ? item.netId === net.id : origin.portKeys.includes(item.key))
+  const unit = origin.unit && origin.unit !== 'operating_equivalent' ? origin.unit : port?.unit
+  return {
+    resourceId: net?.resourceId ?? port?.resourceId,
+    unitLabel: unit ? new UnitSystem(model.environment).expression(unit).toString() : undefined,
+  }
 }
 
 /** Build a bounded elastic LP without relaxing unknown rows, ratios, state or variable bounds.
@@ -131,7 +154,7 @@ export async function runNetworkDiagnostics(model: CompiledNetwork, original: LP
     const issues = diagnostic.relaxations.flatMap(item => {
       const value = result.solution!.values[item.col]
       if (value <= 1e-7) return []
-      return [{ rowId: item.rowId, kind: item.kind, amount: value * item.scale, scale: item.scale, netId: item.origin.netId, ...location(model, item.origin) }]
+      return [{ rowId: item.rowId, kind: item.kind, amount: value * item.scale, scale: item.scale, netId: item.origin.netId, ...location(model, item.origin), ...constraintLabels(model, item.origin) }]
     })
     return report(result.status === 'success' ? 'explained' : 'incomplete', result.status === 'success' ? '以下是假设缺口的一种解释，原模型仍不可行。' : '诊断达到限制，缺口尚未证明最小；原模型仍不可行。', issues)
   } catch {
@@ -150,13 +173,13 @@ export function explainActiveLimits(model: CompiledNetwork, response: LPResponse
   const rows = evidence.row_residuals.flatMap(row => {
     const origin = model.provenance.rows[row.row_id]
     if (origin?.kind !== 'capacity' || row.slack === null) return []
-    return [{ id: row.row_id, slack: row.slack, atLimit: row.slack <= row.tolerance, ...location(model, origin), benefit: 'unknown' as const }]
+    return [{ id: row.row_id, kind: origin.kind, slack: row.slack, atLimit: row.slack <= row.tolerance, ...location(model, origin), ...constraintLabels(model, origin), benefit: 'unknown' as const }]
   })
   const bounds = evidence.bound_slacks.flatMap(bound => {
     const index = model.request.variables.findIndex(variable => variable.id === bound.variable_id)
     const origin = model.provenance.variables[index]
     if (!origin || bound.upper_slack === null || !['operation', 'source', 'splitter', 'delivery', 'spill'].includes(origin.kind)) return []
-    return [{ id: bound.variable_id, slack: bound.upper_slack, atLimit: bound.upper_slack <= bound.tolerance, ...location(model, origin), benefit: 'unknown' as const }]
+    return [{ id: bound.variable_id, kind: origin.kind, slack: bound.upper_slack, atLimit: bound.upper_slack <= bound.tolerance, ...location(model, origin), ...constraintLabels(model, origin), benefit: 'unknown' as const }]
   })
   return [...rows, ...bounds]
 }

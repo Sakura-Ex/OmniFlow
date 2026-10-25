@@ -1,5 +1,5 @@
 import { gtEuPerTick } from './gtUnits'
-import type { IMachineModifier, PipelineContext } from '../../modifier.types'
+import type { RecipeModifierDefinition, PipelineContext } from '../../modifier.types'
 import { GT_VOLTAGE_TIERS, computePowerPool, toGtHatches } from './gtPower'
 import { UnitSystem } from '@/common/units/UnitSystem'
 import { DEFAULT_UNIT_SNAPSHOT } from '@/common/units/defaults'
@@ -92,7 +92,7 @@ export function evaluateGtOverclock(
   )
   const maxTierIdx = tierIndex(highestTier)
 
-  if (recipeTierIdx > maxTierIdx || workingEuPerTick > totalEuPerTick) return noop(workingEuPerTick)
+  if (recipeTierIdx < 0 || recipeTierIdx > maxTierIdx || workingEuPerTick > totalEuPerTick) return noop(workingEuPerTick)
 
   const perfect = Boolean(uiState.perfectOverclock)
   const timeDivisor = perfect ? 4 : 2
@@ -123,13 +123,13 @@ export function evaluateGtOverclock(
  * it quadruples EU/t and reduces duration accordingly. When the machine cannot start,
  * `machineStopped` is set while final port evidence remains available.
  */
-export const gtOverclockerModifier: IMachineModifier = {
+export const gtOverclockerModifier: RecipeModifierDefinition = {
   apiVersion: 2,
   version: 2,
   id: 'gt_overclocker',
   after: ['gt_parallel'],
   name: 'GT Overclocker',
-  compatible_archetypes: ['gt_electric'],
+  compatible_recipe_types: ['gt_electric'],
   ui_schema: [
     {
       key: 'perfectOverclock',
@@ -144,7 +144,7 @@ export const gtOverclockerModifier: IMachineModifier = {
     if (baseEu <= 0) return {}
 
     const result = evaluateGtOverclock(
-      { ...uiState, energyHatches: ctx.hardwareSpecs.energyHatches },
+      { ...uiState, energyHatches: ctx.typeConfiguration.energyHatches },
       baseEu,
       workingEu,
       ctx.durationSeconds,

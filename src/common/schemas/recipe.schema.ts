@@ -27,7 +27,9 @@ export const RecipeNodeDataSchema = z.object({
   recipe_id: z.string(),
   machine_name: z.string(),
   system: z.string(),
-  archetype_id: z.string().optional(),
+  recipe_type_id: z.string(),
+  recipe_type_parameters: z.record(z.string(), z.unknown()).optional(),
+  recipe_type_utility_overrides: z.record(z.string(), ResourceSchema.partial()).optional(),
   duration_seconds: z.number().finite(),
   inputs: z.array(ResourceSchema),
   outputs: z.array(ResourceSchema),
@@ -41,20 +43,14 @@ export const RecipeNodeDataSchema = z.object({
     definition_id: z.string(),
     uiState: z.record(z.string(), z.unknown()),
   })).optional(),
-  modifier_states: z.record(z.string(), z.record(z.string(), z.unknown())).optional(),
-  hardware_specs: z.record(z.string(), z.unknown()).optional(),
+  recipe_type_configuration: z.record(z.string(), z.unknown()).optional(),
   mode: z.enum(['limit', 'auto']).optional(),
   manual_machines: z.number().finite().optional(),
   machines_exact: z.number().finite().optional(),
   machines_actual: z.number().finite().optional(),
   utilization: z.number().finite().optional(),
   is_implemented: z.boolean().optional(),
-  metadata: z.object({
-    eu_per_tick: z.number().finite().optional(),
-    rf_per_tick: z.number().finite().optional(),
-    base_voltage: z.string().optional(),
-    can_overclock: z.boolean().optional(),
-  }).passthrough(),
+  metadata: z.record(z.string(), z.unknown()),
 })
 
 /** Inferred TypeScript type for a recipe node's data payload. */

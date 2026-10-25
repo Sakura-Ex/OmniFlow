@@ -15,7 +15,7 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks())
 
 const recipe = (id: string): RecipeNodeData => ({
-  recipe_id: id, machine_name: id, system: 'custom', duration_seconds: 1,
+  recipe_id: id, machine_name: id, system: 'custom', recipe_type_id: 'custom_generic', recipe_type_parameters: {}, duration_seconds: 1,
   inputs: [{ portId: 'in', category: 'item', id: 'ore', amount: 1 }],
   outputs: [{ portId: 'out', category: 'item', id: 'plate', amount: 1 }], metadata: {},
 })

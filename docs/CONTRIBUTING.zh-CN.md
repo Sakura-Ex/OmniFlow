@@ -14,7 +14,7 @@
 ## 补充资料
 
 - [注释示例](DOCSTRING_GUIDELINES.md)
-- [技术设计 v2 提案](technical-design-v2-proposal.md)
+- [技术设计手册](technical-design-handbook.md)
 - [当前实现差距评估](v2-code-gap-assessment.md)
 
 设计提案描述目标行为，不代表代码已经实现。历史任务规格和完成情况记录不作为长期执行指令。

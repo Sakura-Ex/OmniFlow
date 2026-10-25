@@ -11,7 +11,7 @@ import { modifierRegistry } from '@/features/modifier/modifier.registry'
 
 /** Small complete graph reused as real cross-language solver input. */
 export function compilerFixture(): NetworkCompileInput {
-  const recipe: RecipeNodeData = { recipe_id: 'r', machine_name: 'test', system: 'vanilla', duration_seconds: 1, inputs: [{ portId: 'in', category: 'item', id: 'ore', amount: 1 }], outputs: [{ portId: 'out', category: 'item', id: 'plate', amount: 1 }], metadata: {} }
+  const recipe: RecipeNodeData = { recipe_id: 'r', machine_name: 'test', system: 'vanilla', recipe_type_id: 'custom_generic', recipe_type_parameters: {}, duration_seconds: 1, inputs: [{ portId: 'in', category: 'item', id: 'ore', amount: 1 }], outputs: [{ portId: 'out', category: 'item', id: 'plate', amount: 1 }], metadata: {} }
   const nodes: Node[] = [
     { id: 'r', type: 'recipeNode', position: { x: 0, y: 0 }, data: {} },
     { id: 's', type: 'sourceNode', position: { x: 0, y: 0 }, data: { ports: [{ portId: 's', category: 'item', id: 'ore', amount: 10 }] } },
@@ -51,6 +51,17 @@ export function compilerCases() {
     input.recipes.r.inputs.push({ portId: 'service', category: 'item', id: 'service', amount: 2 })
     input.configuration!.ports[portKey('r', 'service')] = { scopeId: 'document', busId: 'default', semantics: { kind: 'capacity', available: 5 } }
   }, 'success', [2.5, 2.5, 2.5])
+  add('T05-capacity-quantity-independent-of-cycle', input => {
+    input.recipes.r.duration_seconds = 10
+    input.recipes.r.inputs.push({ portId: 'service', category: 'fluid', id: 'service', amount: 2000, unit: [{ baseUnitId: 'L', prefixId: 'milli', exponent: 1 }], consumable: false, time_base: 'rate_per_tick' })
+    input.configuration!.ports[portKey('r', 'service')] = { scopeId: 'document', busId: 'default', semantics: { kind: 'capacity', available: 5 } }
+  }, 'success', [2.5, 0.25, 0.25])
+  add('T05-fixed-capacity-load-exceeds-available', input => {
+    input.recipes.r.duration_seconds = 10
+    input.recipes.r.inputs.push({ portId: 'service', category: 'item', id: 'service', amount: 2, scaling: 'per_installed_machine' })
+    input.configuration!.machines.r = { installed: 3, operatingUpper: null }
+    input.configuration!.ports[portKey('r', 'service')] = { scopeId: 'document', busId: 'default', semantics: { kind: 'capacity', available: 5 } }
+  }, 'infeasible', null)
   add('T17-fixed-infrastructure-load', input => {
     input.recipes.r.inputs.push({ portId: 'fixed', category: 'item', id: 'ore', amount: 2, scaling: 'per_installed_machine' })
     input.configuration!.machines.r = { installed: 2, operatingUpper: null }

@@ -1,0 +1,25 @@
+{
+  "format": "omniflow.recipe-library",
+  "schema_version": 1,
+  "source": { "id": "omniflow:examples", "name": "入门配方示例" },
+  "recipes": [
+    {
+      "id": "crush-ore",
+      "name": "矿石粉碎",
+      "tags": ["入门", "物品"],
+      "recipeType": { "id": "custom_generic" },
+      "duration_seconds": 2,
+      "inputs": [{ "resource": "item:example:ore", "amount": 1 }],
+      "outputs": [{ "resource": "item:example:dust", "amount": 2 }]
+    },
+    {
+      "id": "electric-smelting",
+      "name": "电力冶炼",
+      "tags": ["入门", "GT"],
+      "recipeType": { "id": "gt_electric", "parameters": { "eu_per_tick": 32 } },
+      "duration_seconds": 4,
+      "inputs": [{ "resource": "item:example:dust", "amount": 1 }],
+      "outputs": [{ "resource": "item:example:ingot", "amount": 1 }]
+    }
+  ]
+}

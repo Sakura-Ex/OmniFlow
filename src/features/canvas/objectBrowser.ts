@@ -6,6 +6,9 @@ import type { DiagnosticReport } from '@/features/calculation/diagnostics'
 import { connectionIssue, graphPorts, type GraphPort } from '@/features/calculation/graphPorts'
 import { buildResourceId, parseNormalizedKey } from '@/common/utils/resourceId'
 
+/** Machine operation evidence; non-machine rows do not have an operation status. */
+export type BrowserOperationStatus = 'running' | 'idle' | 'unknown'
+
 /** Flat presentation of a real canvas object, independent of selection and layout. */
 export interface BrowserObject {
   id: string
@@ -14,6 +17,7 @@ export interface BrowserObject {
   resourceIds: string[]
   searchText: string
   hasIssue: boolean
+  operationStatus: BrowserOperationStatus | null
 }
 
 /** Authoritative inputs needed to browse objects and attach located issue evidence. */
@@ -25,6 +29,8 @@ interface BrowserInput {
   entries: Record<string, { displayName?: string }>
   issues: NonNullable<CalculateResponse['errors']>
   diagnostics?: DiagnosticReport
+  acceptedResult?: CalculateResponse | null
+  calculationStatus?: 'idle' | 'running' | 'success' | 'feasible' | 'stale' | 'error'
 }
 
 /** Retain searchable resource identities even when a malformed recipe cannot be evaluated.
@@ -43,6 +49,10 @@ function resourceKey(value: unknown): string[] {
  * @returns One row per real node, in document order.
  */
 export function deriveBrowserObjects(input: BrowserInput): BrowserObject[] {
+  const result = input.acceptedResult
+  const current = (input.calculationStatus === 'success' || input.calculationStatus === 'feasible')
+    && (result?.status === 'success' || (result?.status === 'limit_reached' && result.has_verified_solution === true))
+    && result.has_verified_solution !== false
   const issueIds = new Set<string>()
   for (const issue of input.issues) {
     if (issue.node_id) issueIds.add(issue.node_id)
@@ -64,7 +74,7 @@ export function deriveBrowserObjects(input: BrowserInput): BrowserObject[] {
     const data = node.data as Record<string, unknown>
     const explicitName = type === 'recipeNode' && recipe?.machine_name ? recipe.machine_name : typeof data.label === 'string' ? data.label : ''
     const explicit = type === 'recipeNode' && recipe
-      ? [recipe.inputs, recipe.outputs, recipe.base_inputs, recipe.base_outputs].flatMap(ports => (ports ?? []).flatMap(resourceKey))
+      ? [recipe.inputs, recipe.outputs, recipe.base_inputs, recipe.base_outputs, recipe.base_utility_inputs, recipe.base_utility_outputs].flatMap(ports => (ports ?? []).flatMap(resourceKey))
       : type === 'splitterNode' ? resourceKey(data.input) : Array.isArray(data.ports) ? data.ports.flatMap(resourceKey) : []
     let final: string[] = []
     try {
@@ -76,7 +86,11 @@ export function deriveBrowserObjects(input: BrowserInput): BrowserObject[] {
     }
     const resourceIds = [...new Set([...explicit, ...final])]
     const name = explicitName || resourceIds.map(id => input.entries[id]?.displayName || parseNormalizedKey(id).id).join(' · ')
-    return { id: node.id, type, name, resourceIds, hasIssue: false,
+    const operation = current ? result.node_results?.[node.id]?.operating_equivalent : undefined
+    const operationStatus = type !== 'recipeNode' ? null
+      : typeof operation !== 'number' || !Number.isFinite(operation) || operation < 0 ? 'unknown'
+        : operation > 0 ? 'running' : 'idle'
+    return { id: node.id, type, name, resourceIds, hasIssue: false, operationStatus,
       searchText: [node.id, name, recipe?.recipe_id ?? '', ...resourceIds, ...resourceIds.map(id => input.entries[id]?.displayName ?? '')].join('\n').toLocaleLowerCase() }
   })
   const portIndex = new Map(allPorts.map(port => [JSON.stringify([port.nodeId, port.portId]), port]))
@@ -89,12 +103,28 @@ export function deriveBrowserObjects(input: BrowserInput): BrowserObject[] {
   return rows.map(row => ({ ...row, hasIssue: issueIds.has(row.id) }))
 }
 
-/** Match all query terms without removing objects from the graph or changing selection.
+/** View-only filters and stable ordering; document order breaks equal sort keys. */
+export interface BrowserFilterOptions {
+  kind?: 'all' | BrowserObject['type'] | 'issues'
+  sort?: 'document' | 'name' | 'type'
+  resourceId?: string
+  status?: 'all' | BrowserOperationStatus
+}
+
+/** Match all query terms without changing graph order or selection.
  * @param objects - Derived rows in document order.
  * @param query - User-entered name, identity or resource terms.
+ * @param options - Type/issues, exact resource and machine-operation filters plus ordering.
  * @returns Matching presentation rows only.
  */
-export function filterBrowserObjects(objects: BrowserObject[], query: string): BrowserObject[] {
+export function filterBrowserObjects(objects: BrowserObject[], query: string, options: BrowserFilterOptions = {}): BrowserObject[] {
   const terms = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean)
-  return terms.length ? objects.filter(object => terms.every(term => object.searchText.includes(term))) : objects
+  const visible = objects.filter(object =>
+    (!options.kind || options.kind === 'all' || (options.kind === 'issues' ? object.hasIssue : object.type === options.kind))
+    && (!options.resourceId || object.resourceIds.includes(options.resourceId))
+    && (!options.status || options.status === 'all' || object.operationStatus === options.status)
+    && terms.every(term => object.searchText.includes(term)))
+  if (options.sort === 'name') visible.sort((left, right) => left.name.localeCompare(right.name, undefined, { numeric: true }))
+  if (options.sort === 'type') visible.sort((left, right) => left.type.localeCompare(right.type))
+  return visible
 }

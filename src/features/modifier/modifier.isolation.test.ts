@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('react', () => { throw new Error('Calculation must not load React') })
+vi.mock('@/features/recipe/recipeTypes/recipeType.ui.registry', () => { throw new Error('Calculation must not load recipeType UI') })
 vi.mock('./modifier.ui.registry', () => { throw new Error('Calculation must not load modifier UI') })
 vi.mock('./modifiers/gregtech/gtOverclockerCard', () => { throw new Error('Calculation must not load cards') })
 vi.mock('./modifiers/gregtech/gtParallelCard', () => { throw new Error('Calculation must not load cards') })

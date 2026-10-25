@@ -2,6 +2,7 @@ import { UnitSystem } from '@/common/units/UnitSystem'
 import { legacyUnit } from '@/common/units/defaults'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { create } from 'zustand'
+import { resolveResourceUnit } from '@/common/utils/resourceUnit'
 import type { ResourceCategoryDef, ResourceEntry, ResolvedResourceProps, UnitOverride, GlobalResourceTableState } from '@/common/types/registry'
 import { DEFAULT_RESOURCE_CATEGORIES, DEFAULT_OVERRIDES } from './registry.defaults'
 import { DEFAULT_RESOURCE_CATEGORY } from '@/common/utils/resourceId'
@@ -174,11 +175,10 @@ export const useGlobalResourceTable = create<GlobalResourceTableState>((set, get
 
     const state = get()
     const category = state.categories[categoryId]
-    const override = state.overrides[fullId]
     const entry = state.entries[fullId]
 
     const result: ResolvedResourceProps = {
-      unit: override?.unit_override ?? category?.base_unit ?? '?',
+      unit: resolveResourceUnit(fullId, state),
       themeColor: category?.themeColor ?? 'gray',
       displayName: entry?.displayName ?? fullId,
       preferred_time_base: category?.preferred_time_base ?? 'rate_per_sec',

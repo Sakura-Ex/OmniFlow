@@ -1,3 +1,4 @@
+import { InspectNetworkButton } from '@/features/calculation/components/InspectNetworkButton'
 import { categoryDisplayName } from '@/common/i18n/resourceLabels'
 import { t, useTranslation } from '@/common/i18n'
 import { Icon } from '@/common/components/Icon'
@@ -55,7 +56,6 @@ type EndpointResourceRowProps = {
   units: UnitSystem
   expression: UnitExpression
   suffix: string
-  remember: (amount: number) => void
   target: boolean
   mode: NodeDisplayMode
   identity: ReactNode
@@ -70,7 +70,7 @@ type EndpointResourceRowProps = {
  */
 function EndpointResourceRow(props: EndpointResourceRowProps) {
   useTranslation()
-  const { nodeId, portId, name, boundary, editableFlow, actual, units, expression, suffix, remember, target } = props
+  const { nodeId, portId, name, boundary, editableFlow, actual, units, expression, suffix, target } = props
   const status = useCanvasStore(state => state.calculationStatus)
   const commit = useBoundaryCommit()
   const [draft, setDraft] = useState<string | null>(null)
@@ -100,7 +100,6 @@ function EndpointResourceRow(props: EndpointResourceRowProps) {
       const canonical = units.toRate(value, expression, 'rate_per_sec', 1)
       const next = changeEndpointBoundaryAmount(boundary, canonical)
       commit(nodeId, portId, next)
-      remember(canonical)
       setDraft(null)
       setInvalid(false)
     } catch { setInvalid(true) }
@@ -148,7 +147,6 @@ export function EndpointNode({ id, data, role }: { id: string; data: SourceNodeD
   const units = useMemo(() => new UnitSystem(environment), [environment])
   const supply = role === 'source'
   const ports = groupPortsByCategory(normalizeEndpointPorts(data))
-  const retainedAmounts = useRef<Record<string, number>>({})
   const modes = ports.map(port => boundaryMode(policies[portKey(id, portIdentity(port))]?.boundary))
   const hasNonFlow = ports.some(port => (policies[portKey(id, portIdentity(port))]?.semantics.kind ?? 'flow') !== 'flow')
   const sharedMode = hasNonFlow ? 'advanced' : !modes.length ? 'unset' : modes.every(mode => mode === modes[0]) ? modes[0] : 'mixed'
@@ -158,9 +156,7 @@ export function EndpointNode({ id, data, role }: { id: string; data: SourceNodeD
     for (const port of ports) {
       const portId = portIdentity(port)
       const previous = policies[portKey(id, portId)]?.boundary
-      const previousAmount = previous?.kind === 'source' ? previous.capacity : previous?.kind === 'delivery' && ['at_least', 'exact'].includes(previous.mode) ? previous.amount : null
-      if (previousAmount !== null && previousAmount !== undefined) retainedAmounts.current[portId] = previousAmount
-      const fallback = retainedAmounts.current[portId] ?? units.toRate(port.amount, port.unit ?? defaultResourceUnit(port.category, port.id), 'rate_per_sec', 1)
+      const fallback = units.toRate(port.amount, port.unit ?? defaultResourceUnit(port.category, port.id), 'rate_per_sec', 1)
       boundaries[portId] = changeEndpointBoundaryMode(previous, mode, fallback)
     }
     commitBatch(id, boundaries)
@@ -192,7 +188,7 @@ export function EndpointNode({ id, data, role }: { id: string; data: SourceNodeD
             <dt>{t('canvas.portIdentity')}</dt><dd>{portId}</dd>
             <dt>{t('canvas.routingIdentity')}</dt><dd>{port.routing_mode ?? 'wired'}{port.routing_mode === 'global' ? ` · ${policy?.scopeId ?? 'document'} / ${policy?.busId ?? 'default'}` : ''}</dd>
             <dt>{t('canvas.boundaryPolicy')}</dt><dd><PortPolicyBadge policy={policy} formatAmount={amount => `${formatOpExRate(units.fromRate(amount, expression, 'rate_per_sec'))} ${suffix}`} formatQuantity={amount => `${formatOpExRate(amount / units.registry.normalize(expression).scale)} ${units.expression(expression).toString()}`} /></dd>
-          </dl></section>
+          </dl><InspectNetworkButton nodeId={id} portId={portId} /></section>
         })}
       </NodeDetails>
     </>} />
@@ -207,7 +203,7 @@ export function EndpointNode({ id, data, role }: { id: string; data: SourceNodeD
       const boundary = configuration?.boundary
       return <Fragment key={portId}>
         {(index === 0 || startsCategory) && <NodeCategoryHeading label={categoryDisplayName(category.id, category.displayName)} color={category.themeColor} separated={startsCategory} className={styles.categoryHeading} />}
-        <EndpointResourceRow key={`${portId}:${boundaryMode(boundary)}`} nodeId={id} portId={portId} name={name} boundary={boundary} editableFlow={(configuration?.semantics.kind ?? 'flow') === 'flow'} actual={data.actual_amounts?.[portId]} units={units} expression={expression} suffix={suffix} remember={amount => { retainedAmounts.current[portId] = amount }} target={!supply} mode={displayMode} color={category.themeColor}
+        <EndpointResourceRow key={`${portId}:${boundaryMode(boundary)}`} nodeId={id} portId={portId} name={name} boundary={boundary} editableFlow={(configuration?.semantics.kind ?? 'flow') === 'flow'} actual={data.actual_amounts?.[portId]} units={units} expression={expression} suffix={suffix} target={!supply} mode={displayMode} color={category.themeColor}
           identity={<NodeResourceIdentity name={name} title={`${name} (${port.id})`}><PortSupplyStatus name={name} policy={configuration} formatAmount={amount => `${formatOpExRate(units.fromRate(amount, expression, 'rate_per_sec'))} ${suffix}`} /></NodeResourceIdentity>}
           policy={<PortPolicyBadge presentation={displayMode === 'detailed' ? 'detailed' : 'summary'} policy={configuration} formatAmount={amount => `${formatOpExRate(units.fromRate(amount, expression, 'rate_per_sec'))} ${suffix}`} formatQuantity={amount => `${formatOpExRate(amount / units.registry.normalize(expression).scale)} ${units.expression(expression).toString()}`} />}
           port={port.routing_mode === 'global' ? <GlobalPortIcon side={supply ? 'right' : 'left'} /> : <Handle id={portId} type={supply ? 'source' : 'target'} position={supply ? Position.Right : Position.Left} className={styles.handle} style={{ [supply ? 'right' : 'left']: '-5px' }} />} />

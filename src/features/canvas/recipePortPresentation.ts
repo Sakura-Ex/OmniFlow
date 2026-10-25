@@ -25,9 +25,9 @@ export function recipePortPresentation(port: NormalizedResource, payload: Comput
   const occupancy = payload.bom_occupancy.find(entry => portIdentity(entry.resource) === portIdentity(port))
   const coefficient = semantics.kind === 'flow'
     ? `${formatPortAmount(port.amount, category, port.time_base, payload.duration_seconds, units, expression)}${port.time_base !== 'per_cycle' && !units.isNativeRate(expression) ? (port.time_base === 'rate_per_tick' ? '/t' : '/s') : ''}`
-    : formatQuantity(port.amount)
+    : port.quantity_amount === undefined ? '—' : formatQuantity(port.quantity_amount)
   let amount = semantics.kind === 'state' ? t('recipeDisplay.state', { value: formatQuantity(semantics.actual) }) : `${t('canvas.perMachine')} ${coefficient}`
-  if (occupancy && semantics.kind !== 'state') {
+  if (occupancy && semantics.kind === 'flow') {
     const original = occupancy.resource.unit ?? defaultResourceUnit(port.category, port.id)
     const quantity = occupancy.amount * units.expression(original).conversionScale(units.expression(expression))
     amount = `${occupancy.resource.occupancy_basis === 'global' ? t('canvas.globalOccupancy') : t('canvas.machineOccupancy')} ${formatOpExRate(quantity)} ${units.expression(expression).toString()}`

@@ -51,7 +51,7 @@ export interface PipelineContext {
   /** Explicit eligibility state; port evidence remains available when stopped. */
   readonly machineStopped: boolean
   /** Machine hardware specifications (e.g. energy hatches, tier data). */
-  readonly hardwareSpecs: Readonly<Record<string, unknown>>
+  readonly typeConfiguration: Readonly<Record<string, unknown>>
   /** Snapshot of the context before any modifiers were applied (untransformed baseline). */
   readonly baseline: {
     readonly recipeInputs: readonly Readonly<Resource>[]
@@ -63,7 +63,7 @@ export interface PipelineContext {
 }
 
 /** Describes a single machine modifier plugin — its identity, serializable configuration, and evaluation logic. */
-export interface IMachineModifier {
+export interface RecipeModifierDefinition {
   /** Unique identifier for this modifier (e.g. `gt_overclocker`). */
   id: string
   apiVersion: 2
@@ -74,8 +74,8 @@ export interface IMachineModifier {
   name: string
   /** UI schema describing the controls shown in the modifier card. */
   ui_schema: ModifierUIConfig[]
-  /** Machine archetypes this modifier is compatible with. Empty / undefined means universally compatible. */
-  compatible_archetypes?: string[]
+  /** Machine recipeTypes this modifier is compatible with. Empty / undefined means universally compatible. */
+  compatible_recipe_types?: string[]
   /** Maximum number of times this modifier can be placed on a single machine node. */
   max_placements?: number
   /** Core evaluation function that transforms the pipeline context given the current UI state. */

@@ -54,6 +54,8 @@ describe('bounded structured infeasibility diagnostics', () => {
     expect(report.issues[0].amount).toBeCloseTo(models[index].expected.amount)
     expect(report.issues[0].nodeIds).toContain(index === 0 ? 's' : 'r')
     expect(report.issues[0].portKeys.length).toBeGreaterThan(0)
+    expect(report.issues[0].resourceId).toBe(index === 0 ? 'item:ore' : 'item:waste')
+    expect(report.issues[0].unitLabel).toBe('个/s')
     expect(report.assumptions.join(' ')).toContain('多个冲突')
     expect(original).toEqual(before)
     expect('solution' in report).toBe(false)
@@ -69,6 +71,32 @@ describe('bounded structured infeasibility diagnostics', () => {
     expect(diagnostic.request.objectives).toHaveLength(1)
     expect(diagnostic.request.variables.slice(model.request.variables.length).every(item => item.upper === 1e6)).toBe(true)
     expect(() => buildDiagnosticModel(model, 'none-allowed', 100, [])).toThrow()
+  })
+  it('captures unit symbols from the diagnosed environment rather than later mutable definitions', async () => {
+    const model = fixture()
+    model.environment = structuredClone(model.environment)
+    model.environment = { ...model.environment, definitions: model.environment.definitions.map(unit => unit.symbol === '个' ? { ...unit, symbol: 'piece' } : unit) }
+    const original = LPResponseSchema.parse(responses[0].original)
+    const diagnostic = LPResponseSchema.parse(responses[0].response)
+    const report = await runNetworkDiagnostics(model, original, {
+      deadline: performance.now() + 1000, requestId: diagnostic.request_id!, solve: async () => diagnostic, isCurrent: () => true,
+    })
+    expect(report.issues[0].unitLabel).toBe('piece/s')
+    model.environment = { ...model.environment, definitions: [] }
+    expect(report.issues[0].unitLabel).toBe('piece/s')
+  })
+  it('captures unit symbols from the diagnosed environment rather than later mutable definitions', async () => {
+    const model = fixture()
+    model.environment = structuredClone(model.environment)
+    model.environment = { ...model.environment, definitions: model.environment.definitions.map(unit => unit.symbol === '个' ? { ...unit, symbol: 'piece' } : unit) }
+    const original = LPResponseSchema.parse(responses[0].original)
+    const diagnostic = LPResponseSchema.parse(responses[0].response)
+    const report = await runNetworkDiagnostics(model, original, {
+      deadline: performance.now() + 1000, requestId: diagnostic.request_id!, solve: async () => diagnostic, isCurrent: () => true,
+    })
+    expect(report.issues[0].unitLabel).toBe('piece/s')
+    model.environment = { ...model.environment, definitions: [] }
+    expect(report.issues[0].unitLabel).toBe('piece/s')
   })
   it('relaxes only capacity inequalities and includes their explicit scale', () => {
     const model = fixture()
@@ -103,5 +131,26 @@ describe('bounded structured infeasibility diagnostics', () => {
     expect(limits.some(limit => limit.atLimit)).toBe(true)
     expect(limits.every(limit => limit.benefit === 'unknown')).toBe(true)
     expect(explainActiveLimits(model, LPResponseSchema.parse(responses[0].original))).toEqual([])
+  })
+  it('keeps machine, flow and capacity bounds in their original units', () => {
+    const input = compilerFixture()
+    input.configuration!.machines.r = { installed: null, operatingUpper: 3 }
+    input.recipes.r.inputs.push({ portId: 'service', category: 'item', id: 'service', amount: 2 })
+    input.configuration!.ports[portKey('r', 'service')] = { scopeId: 'document', busId: 'default', semantics: { kind: 'capacity', available: 5 } }
+    const model = compileNetwork(input)
+    const response = LPResponseSchema.parse(responses[0].response)
+    const evidence = response.solution!.feasibility
+    const capacityId = model.request.inequalities.row_ids[0]
+    evidence.row_residuals = [{ ...evidence.row_residuals[0], row_id: capacityId, kind: 'inequality', slack: 0 }]
+    evidence.bound_slacks = [
+      { ...evidence.bound_slacks[0], variable_id: 'operation:r', upper_slack: 0.5 },
+      { ...evidence.bound_slacks[0], variable_id: `source:${portKey('s', 's')}`, upper_slack: 7.5 },
+    ]
+    const limits = explainActiveLimits(model, response)
+    expect(limits.find(item => item.id === capacityId)).toMatchObject({ kind: 'capacity', resourceId: 'item:service', unitLabel: '个', atLimit: true })
+    const machine = limits.find(item => item.kind === 'operation')!
+    expect(machine).toMatchObject({ slack: 0.5, atLimit: false, benefit: 'unknown' })
+    expect(machine.resourceId).toBeUndefined()
+    expect(limits.find(item => item.kind === 'source')).toMatchObject({ resourceId: 'item:ore', unitLabel: '个/s', slack: 7.5 })
   })
 })

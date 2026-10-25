@@ -1,0 +1,48 @@
+import { readTraceInput } from './traceSelection'
+import { useCanvasStore } from '@/features/canvas/canvas.store'
+import { calculationDocumentKey } from '@/features/calculation/calculationSession'
+import { prepareConstraintTrialGroup, type ConstraintChange } from '@/features/calculation/constraintTrial'
+import type { NetworkCompileInput } from '@/features/calculation/networkCompiler'
+
+/** Capture a detached calculation baseline and its edit revision.
+ * @returns Independent domain inputs tied to the current document revision.
+ */
+export function captureTrialInput(): NetworkCompileInput {
+  return structuredClone({ ...readTraceInput(), requestId: 'trial-preview', documentRevision: useCanvasStore.getState().documentRevision })
+}
+
+/** Compare calculation inputs while preserving selection and viewport freedom.
+ * @param input - Trial's captured baseline.
+ * @returns Whether the current document still matches the baseline.
+ */
+export function isTrialInputCurrent(input: NetworkCompileInput): boolean {
+  const current = readTraceInput()
+  return input.documentRevision === useCanvasStore.getState().documentRevision &&
+    calculationDocumentKey(input.nodes, input.edges, input.recipes, input.configuration, input.environment) ===
+    calculationDocumentKey(current.nodes, current.edges, current.recipes, current.configuration, current.environment)
+}
+
+/** Apply reviewed parameter changes through the application's rollback-capable history transaction.
+ * @param input - Baseline whose identity must still match.
+ * @param changes - Reviewed bound changes to apply as one transaction.
+ * @param commit - Application document transaction, invoked only after validation.
+ * @returns Applied or stale; validation/transaction errors propagate without a partial candidate.
+ */
+export function applyConstraintTrial(input: NetworkCompileInput, changes: ConstraintChange[], commit: (action: () => void) => void): 'applied' | 'stale' {
+  if (!isTrialInputCurrent(input)) return 'stale'
+  const candidate = prepareConstraintTrialGroup(input, changes, 'trial-apply')
+  commit(() => {
+    if (!isTrialInputCurrent(input)) throw new Error('Trial baseline changed before commit')
+    const canvas = useCanvasStore.getState()
+    // Only one authoritative store write; keep current geometry, selection and unrelated presentation.
+    useCanvasStore.setState({
+      networkConfiguration: candidate.input.configuration!,
+      nodes: changes.some(change => change.kind === 'splitter') ? canvas.nodes.map(node => {
+        const change = changes.find(item => item.kind === 'splitter' && item.nodeId === node.id)
+        return change ? { ...node, data: { ...node.data, capacity: change.upper } } : node
+      }) : canvas.nodes,
+      isDirty: true,
+    })
+  })
+  return 'applied'
+}

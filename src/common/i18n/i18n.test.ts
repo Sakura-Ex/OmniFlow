@@ -2,11 +2,17 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { getLocale, setLocale, t } from './index'
 import type { UiTranslationKey } from './index'
 import { en, zhCN } from './messages'
-import { archetypeDisplayName, categoryDisplayName } from './resourceLabels'
+import { recipeTypeDisplayName, categoryDisplayName } from './resourceLabels'
 
 afterEach(() => setLocale('zh-CN'))
 
 describe('UI translation', () => {
+  it('names both production layout directions explicitly in each supported language', () => {
+    expect(t('action.arrangeLeftToRight', 'zh-CN')).toContain('从左到右')
+    expect(t('action.arrangeTopToBottom', 'zh-CN')).toContain('从上到下')
+    expect(t('action.arrangeLeftToRight', 'en')).toContain('left to right')
+    expect(t('action.arrangeTopToBottom', 'en')).toContain('top to bottom')
+  })
   it('provides matching, nonempty dictionary coverage', () => {
     expect(Object.keys(en).sort()).toEqual(Object.keys(zhCN).sort())
     for (const key of Object.keys(zhCN) as UiTranslationKey[]) {
@@ -45,7 +51,7 @@ describe('UI translation', () => {
     expect(categoryDisplayName('item', '物品')).toBe('Items')
     expect(categoryDisplayName('item', '我的物品')).toBe('我的物品')
     expect(categoryDisplayName('custom', '物品')).toBe('物品')
-    expect(archetypeDisplayName('custom_generic', '通用自定义范式')).toBe('Generic custom archetype')
-    expect(archetypeDisplayName('custom_generic', '我的机器')).toBe('我的机器')
+    expect(recipeTypeDisplayName('custom_generic', '通用自定义配方类型')).toBe('Generic custom recipe type')
+    expect(recipeTypeDisplayName('custom_generic', '我的机器')).toBe('我的机器')
   })
 })

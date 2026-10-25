@@ -13,7 +13,7 @@ import { useSettingsStore } from '@/features/settings/settings.store'
  */
 function recipe(): RecipeNodeData {
   const port = (portId: string) => ({ portId, category: 'item', id: 'resource', amount: 1, routing_mode: 'wired' as const })
-  return { recipe_id: 'r', machine_name: 'r', system: 'vanilla', duration_seconds: 1, inputs: [], outputs: [], base_inputs: [port('in')], base_outputs: [port('out')], metadata: {} }
+  return { recipe_id: 'r', machine_name: 'r', system: 'vanilla', recipe_type_id: 'custom_generic', recipe_type_parameters: {}, duration_seconds: 1, inputs: [], outputs: [], base_inputs: [port('in')], base_outputs: [port('out')], metadata: {} }
 }
 const edges = [{ id: 'in', source: 'source', sourceHandle: 's', target: 'r', targetHandle: 'in' }]
 describe('node editor document transactions', () => {

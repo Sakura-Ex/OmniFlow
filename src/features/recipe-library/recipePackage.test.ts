@@ -1,0 +1,104 @@
+import examplePackage from '../../../fixtures/recipes/basic-library.json?raw'
+import { describe, expect, it } from 'vitest'
+import { instantiateLibraryRecipe, parseRecipePackage } from './recipePackage'
+import { runModifierPipeline } from '@/features/modifier/modifier.pipeline'
+
+const recipe = () => ({ id: 'smelt', recipeType: { id: 'custom_generic' }, duration_seconds: 2, inputs: [{ resource: 'item:example:ore', amount: 1 }], outputs: [{ resource: 'item:example:ingot', amount: 1 }] })
+const pack = (recipes: unknown[] = [recipe()], patch: Record<string, unknown> = {}) => JSON.stringify({ format: 'omniflow.recipe-library', schema_version: 1, source: { id: 'example:recipes' }, recipes, ...patch })
+
+describe('recipe packages', () => {
+  it('loads the maintained ordinary/GT example with deterministic inferred units and type utilities', () => {
+    const text = examplePackage
+    const result = parseRecipePackage(text)
+    expect(result.issues).toEqual([])
+    expect(result.package?.recipes).toHaveLength(2)
+    expect(parseRecipePackage(text)).toEqual(result)
+    const gt = result.package!.recipes.find(entry => entry.recipe.recipe_type_id === 'gt_electric')!
+    expect(gt.recipe.base_utility_inputs?.[0]).toMatchObject({ category: 'energy', amount: 32, time_base: 'rate_per_tick' })
+    expect(result.package!.recipes[0].recipe.base_inputs?.[0].unit).toEqual([{ baseUnitId: 'item', exponent: 1 }])
+    expect(result.package!.source.version).toBeUndefined()
+  })
+
+  it('scopes every material, utility and modifier identity to a new node without changing the template', () => {
+    const result = parseRecipePackage(pack([{ ...recipe(), recipeType: { id: 'gt_electric', parameters: { eu_per_tick: 32 } } }]))
+    const entry = result.package!.recipes[0], original = structuredClone(entry)
+    const a = instantiateLibraryRecipe(entry, 'a'), b = instantiateLibraryRecipe(entry, 'b')
+    const ports = (value: typeof a) => [...value.base_inputs!, ...value.base_outputs!, ...value.base_utility_inputs!, ...value.base_utility_outputs!].map(port => port.portId)
+    expect(new Set([...ports(a), ...ports(b)]).size).toBe(ports(a).length + ports(b).length)
+    expect(a.active_modifiers?.[0].instance_id).not.toBe(b.active_modifiers?.[0].instance_id)
+    expect(a.base_utility_inputs?.[0]._uid).toBe('utility-gt_energy')
+    expect(instantiateLibraryRecipe(entry, 'a')).toEqual(a)
+    expect(entry).toEqual(original)
+  })
+
+  it('reports entry errors separately and retains valid entries for explicit exclusion', () => {
+    const result = parseRecipePackage(pack([recipe(), { ...recipe(), id: 'bad', duration_seconds: 0 }]))
+    expect(result.package?.recipes.map(entry => entry.id)).toEqual(['smelt'])
+    expect(result.issues).toEqual([expect.objectContaining({ recipeKey: '["example:recipes","bad"]', path: '/recipes/1/duration_seconds' })])
+  })
+
+  it.each([
+    ['unknown field', { ...recipe(), recipe_version: 1 }],
+    ['unsupported semantics', { ...recipe(), inputs: [{ resource: 'item:ore', amount: 1, semantics: 'capacity' }] }],
+    ['unsupported purpose', { ...recipe(), inputs: [{ resource: 'item:ore', amount: 1, purpose: 'material' }] }],
+    ['unknown type', { ...recipe(), recipeType: { id: 'missing' } }],
+    ['unknown type parameter', { ...recipe(), recipeType: { id: 'gt_electric', parameters: { voltage: 32 } } }],
+    ['negative power', { ...recipe(), recipeType: { id: 'gt_electric', parameters: { eu_per_tick: -1 } } }],
+    ['unknown category', { ...recipe(), inputs: [{ resource: 'missing:ore', amount: 1 }] }],
+    ['missing category', { ...recipe(), inputs: [{ resource: 'ore', amount: 1 }] }],
+    ['wrong unit', { ...recipe(), inputs: [{ resource: 'item:ore', amount: 1, unit: [{ baseUnitId: 'EU', exponent: 1 }] }] }],
+    ['unknown unit field', { ...recipe(), inputs: [{ resource: 'item:ore', amount: 1, unit: [{ baseUnitId: 'item', exponent: 1, ignored: 1 }] }] }],
+  ])('rejects %s without dropping its meaning', (_name, entry) => {
+    const result = parseRecipePackage(pack([entry]))
+    expect(result.issues.length).toBeGreaterThan(0)
+    expect(result.package?.recipes).toEqual([])
+  })
+
+  it('requires distinct local keys for repeated resources and preserves their identity after port reordering', () => {
+    const inputs = [{ resource: 'fluid:water', amount: 2 }, { resource: 'fluid:water', amount: 3 }]
+    expect(parseRecipePackage(pack([{ ...recipe(), inputs }])).issues.map(issue => issue.code)).toContain('PORT_KEY_REQUIRED')
+    const keyed = inputs.map((port, index) => ({ ...port, key: `usage-${index}` }))
+    const first = parseRecipePackage(pack([{ ...recipe(), inputs: keyed }])).package!.recipes[0]
+    const reordered = parseRecipePackage(pack([{ ...recipe(), inputs: [...keyed].reverse() }])).package!.recipes[0]
+    expect(first.recipe.base_inputs?.map(port => port.portId)).toEqual(reordered.recipe.base_inputs?.map(port => port.portId).reverse())
+    expect(parseRecipePackage(pack([{ ...recipe(), inputs: keyed.map(port => ({ ...port, key: 'same' })) }])).issues.map(issue => issue.code)).toContain('DUPLICATE_PORT_KEY')
+  })
+
+  it('rejects package identity duplication, missing dependencies, unknown protocol and executable type definitions', () => {
+    const duplicate = parseRecipePackage(pack([recipe(), recipe()]))
+    expect(duplicate.issues[0].code).toBe('DUPLICATE_RECIPE')
+    expect(duplicate.issues[0].recipeKey).toBeUndefined()
+    expect(duplicate.package).toBeUndefined()
+    expect(parseRecipePackage(pack(undefined, { dependencies: [{ id: 'absent', version: '1' }] })).issues[0].code).toBe('MISSING_DEPENDENCY')
+    expect(parseRecipePackage(pack(undefined, { schema_version: 2 })).package).toBeUndefined()
+    expect(parseRecipePackage(pack(undefined, { definitions: { recipeTypes: [{ id: 'new' }] } })).issues[0].code).toBe('UNSUPPORTED_RECIPE_TYPES')
+    expect(parseRecipePackage('{broken').issues[0].code).toBe('INVALID_JSON')
+  })
+
+  it('uses supplied TPS for per-tick ports and leaves per-cycle amounts tied to recipe duration', () => {
+    const result = parseRecipePackage(pack([{ ...recipe(), inputs: [{ resource: 'item:ore', amount: 2, time_base: 'rate_per_tick' }] }], { definitions: { ticksPerSecond: 40 } }))
+    expect(result.issues).toEqual([])
+    const payload = runModifierPipeline(result.package!.recipes[0].recipe, result.package!.environment)
+    expect(payload.recipe_inputs[0].amount).toBe(80)
+    expect(payload.recipe_outputs[0].amount).toBe(0.5)
+  })
+
+  it('resolves closed custom unit/resource definitions and preserves them for later instantiation', () => {
+    const definitions = { units: [{ id: 'widget', symbol: 'widget' }, { id: 'crate', symbol: 'crate', scale: 12, derived: [{ baseUnitId: 'widget', exponent: 1 }] }],
+      categories: [{ id: 'custom', displayName: 'Widgets', base_unit: 'widget', themeColor: '#123456', preferred_time_base: 'per_cycle' }],
+      resources: [{ id: 'custom:widgets', name: 'Widgets', unit: 'widget' }] }
+    const result = parseRecipePackage(pack([{ ...recipe(), inputs: [{ resource: 'custom:widgets', amount: 2, unit: [{ baseUnitId: 'crate', exponent: 1 }] }] }], { definitions }))
+    expect(result.issues).toEqual([])
+    expect(result.package?.registry.entries['custom:widgets'].displayName).toBe('Widgets')
+    expect(runModifierPipeline(result.package!.recipes[0].recipe, result.package!.environment).recipe_inputs[0].amount).toBe(12)
+    expect(parseRecipePackage(pack(undefined, { definitions: { units: [{ id: 'bad', symbol: 'bad', derived: [{ baseUnitId: 'missing', exponent: 1 }] }] } })).issues[0].code).toBe('INVALID_UNIT_ENVIRONMENT')
+    expect(parseRecipePackage(pack(undefined, { definitions: { units: [{ id: 'EU', symbol: 'Different' }] } })).issues[0].code).toBe('DEFINITION_CONFLICT')
+  })
+
+  it('enforces UTF-8 size, recipe, per-recipe and total port limits before expansion', () => {
+    expect(parseRecipePackage(pack(), { limits: { bytes: 10 } }).issues[0].code).toBe('LIMIT_EXCEEDED')
+    expect(parseRecipePackage(pack([recipe(), { ...recipe(), id: 'second' }]), { limits: { recipes: 1 } }).issues[0].code).toBe('LIMIT_EXCEEDED')
+    expect(parseRecipePackage(pack(), { limits: { portsPerRecipe: 1 } }).issues[0].code).toBe('LIMIT_EXCEEDED')
+    expect(parseRecipePackage(pack(), { limits: { totalPorts: 1 } }).issues[0].code).toBe('LIMIT_EXCEEDED')
+  })
+})

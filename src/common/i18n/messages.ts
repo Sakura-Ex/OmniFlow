@@ -1,4 +1,5 @@
 import { workspaceEn, workspaceZhCN } from './workspaceMessages'
+import { recipeLibraryEn, recipeLibraryZhCN } from './recipeLibraryMessages'
 import { summaryEn, summaryZhCN } from './summaryMessages'
 import { recipeDisplayEn, recipeDisplayZhCN } from './recipeDisplayMessages'
 import { settingsEn, settingsZhCN } from './settingsMessages'
@@ -10,6 +11,7 @@ import { domainEn, domainZhCN } from './domainMessages'
 
 /** UI messages only; resource display names use their own explicit/category/ID cascade. */
 export const zhCN = {
+  ...recipeLibraryZhCN,
   ...workspaceZhCN,
   ...nodeDisplayZhCN,
   ...settingsZhCN,
@@ -28,7 +30,10 @@ export const zhCN = {
   'action.selectConnectedLine': '选择整条产线',
   'action.selectBetweenNodes': '选择两节点间链路',
   'action.includeGlobalBus': '包含全局总线',
-  'action.arrangeSelection': '整理所选节点',
+  'action.arrangeLeftToRight': '整理所选节点：从左到右',
+  'action.arrangeTopToBottom': '整理所选节点：从上到下',
+  'action.arrangeGroupsLeftToRight': '按组从左到右整理',
+  'action.arrangeGroupsTopToBottom': '按组从上到下整理',
   'action.alignLeft': '左对齐',
   'action.alignCenter': '水平居中对齐',
   'action.alignRight': '右对齐',
@@ -113,6 +118,7 @@ export const zhCN = {
 export type UiTranslationKey = keyof typeof zhCN
 
 export const en: Record<UiTranslationKey, string> = {
+  ...recipeLibraryEn,
   ...workspaceEn,
   ...nodeDisplayEn,
   ...settingsEn,
@@ -131,7 +137,10 @@ export const en: Record<UiTranslationKey, string> = {
   'action.selectConnectedLine': 'Select connected production line',
   'action.selectBetweenNodes': 'Select paths between two nodes',
   'action.includeGlobalBus': 'Include global buses',
-  'action.arrangeSelection': 'Arrange selected nodes',
+  'action.arrangeLeftToRight': 'Arrange selection left to right',
+  'action.arrangeTopToBottom': 'Arrange selection top to bottom',
+  'action.arrangeGroupsLeftToRight': 'Arrange groups left to right',
+  'action.arrangeGroupsTopToBottom': 'Arrange groups top to bottom',
   'action.alignLeft': 'Align left',
   'action.alignCenter': 'Align horizontal centers',
   'action.alignRight': 'Align right',

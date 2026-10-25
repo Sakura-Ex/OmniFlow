@@ -5,7 +5,7 @@
       "schema_version": "omniflow.lp.v1",
       "request_id": "compiler-test",
       "document_revision": 1,
-      "compiler_fingerprint": "network-v1:2d92a378",
+      "compiler_fingerprint": "network-v1:45fa731b",
       "status": "infeasible",
       "solution": null,
       "objective_results": [
@@ -16,11 +16,11 @@
           "proven_optimal": false,
           "value": null,
           "normalized_value": null,
-          "normalization_scale": 1.0,
-          "abs_tolerance": 1e-08,
-          "rel_tolerance": 1e-09,
+          "normalization_scale": 1,
+          "abs_tolerance": 1e-8,
+          "rel_tolerance": 1e-9,
           "lock_upper": null,
-          "elapsed_ms": 0,
+          "elapsed_ms": 1.9115000031888485,
           "feasibility": null
         }
       ],
@@ -43,16 +43,16 @@
         "objective_layers": 1
       },
       "timings": {
-        "queue_ms": 0,
-        "solve_ms": 0,
-        "total_ms": 0
+        "queue_ms": 0.41910004802048206,
+        "solve_ms": 1.893899985589087,
+        "total_ms": 3.442400018684566
       }
     },
     "response": {
       "schema_version": "omniflow.lp.v1",
       "request_id": "diagnostic-T03",
       "document_revision": 1,
-      "compiler_fingerprint": "network-v1:2d92a378:diagnostic",
+      "compiler_fingerprint": "network-v1:45fa731b:diagnostic",
       "status": "success",
       "solution": {
         "variable_ids": [
@@ -63,96 +63,96 @@
           "diagnostic:flow:1:missing_outlet"
         ],
         "values": [
-          10.0,
-          5.0,
-          10.0,
-          5.0,
-          0.0
+          10,
+          5,
+          10,
+          5,
+          0
         ],
         "feasibility": {
           "passed": true,
-          "absolute_tolerance": 1e-07,
-          "relative_tolerance": 1e-09,
-          "max_violation": 0.0,
+          "absolute_tolerance": 1e-7,
+          "relative_tolerance": 1e-9,
+          "max_violation": 0,
           "row_residuals": [
             {
               "row_id": "flow:0",
               "kind": "equality",
-              "activity": 0.0,
-              "rhs": 0.0,
-              "residual": 0.0,
+              "activity": 0,
+              "rhs": 0,
+              "residual": 0,
               "slack": null,
-              "tolerance": 1.2e-07,
-              "violation": 0.0,
+              "tolerance": 1.2e-7,
+              "violation": 0,
               "passed": true
             },
             {
               "row_id": "flow:1",
               "kind": "equality",
-              "activity": 0.0,
-              "rhs": 0.0,
-              "residual": 0.0,
+              "activity": 0,
+              "rhs": 0,
+              "residual": 0,
               "slack": null,
-              "tolerance": 1.2e-07,
-              "violation": 0.0,
+              "tolerance": 1.2e-7,
+              "violation": 0,
               "passed": true
             },
             {
               "row_id": "diagnostic:normalized-deficit",
               "kind": "objective_lock",
-              "activity": 5.0,
-              "rhs": 5.0,
-              "residual": 0.0,
-              "slack": -0.0,
-              "tolerance": 1.05e-07,
-              "violation": 0.0,
+              "activity": 5,
+              "rhs": 5,
+              "residual": 0,
+              "slack": 0,
+              "tolerance": 1.05e-7,
+              "violation": 0,
               "passed": true
             }
           ],
           "bound_slacks": [
             {
               "variable_id": "operation:r",
-              "value": 10.0,
-              "lower_slack": 10.0,
+              "value": 10,
+              "lower_slack": 10,
               "upper_slack": null,
-              "tolerance": 1.0999999999999999e-07,
-              "violation": 0.0,
+              "tolerance": 1.0999999999999999e-7,
+              "violation": 0,
               "passed": true
             },
             {
               "variable_id": "source:[\"s\",\"s\"]",
-              "value": 5.0,
-              "lower_slack": 5.0,
-              "upper_slack": 0.0,
-              "tolerance": 1.05e-07,
-              "violation": 0.0,
+              "value": 5,
+              "lower_slack": 5,
+              "upper_slack": 0,
+              "tolerance": 1.05e-7,
+              "violation": 0,
               "passed": true
             },
             {
               "variable_id": "delivery:[\"t\",\"t\"]",
-              "value": 10.0,
-              "lower_slack": 0.0,
-              "upper_slack": 0.0,
-              "tolerance": 1.0999999999999999e-07,
-              "violation": 0.0,
+              "value": 10,
+              "lower_slack": 0,
+              "upper_slack": 0,
+              "tolerance": 1.0999999999999999e-7,
+              "violation": 0,
               "passed": true
             },
             {
               "variable_id": "diagnostic:flow:0:missing_supply",
-              "value": 5.0,
-              "lower_slack": 5.0,
-              "upper_slack": 999995.0,
+              "value": 5,
+              "lower_slack": 5,
+              "upper_slack": 999995,
               "tolerance": 0.0010001,
-              "violation": 0.0,
+              "violation": 0,
               "passed": true
             },
             {
               "variable_id": "diagnostic:flow:1:missing_outlet",
-              "value": 0.0,
-              "lower_slack": 0.0,
-              "upper_slack": 1000000.0,
+              "value": 0,
+              "lower_slack": 0,
+              "upper_slack": 1000000,
               "tolerance": 0.0010001,
-              "violation": 0.0,
+              "violation": 0,
               "passed": true
             }
           ]
@@ -164,86 +164,86 @@
           "priority": 0,
           "status": "optimal",
           "proven_optimal": true,
-          "value": 5.0,
-          "normalized_value": 5.0,
-          "normalization_scale": 1.0,
-          "abs_tolerance": 0.0,
-          "rel_tolerance": 0.0,
-          "lock_upper": 5.0,
-          "elapsed_ms": 0,
+          "value": 5,
+          "normalized_value": 5,
+          "normalization_scale": 1,
+          "abs_tolerance": 0,
+          "rel_tolerance": 0,
+          "lock_upper": 5,
+          "elapsed_ms": 2.6145000010728836,
           "feasibility": {
             "passed": true,
-            "absolute_tolerance": 1e-07,
-            "relative_tolerance": 1e-09,
-            "max_violation": 0.0,
+            "absolute_tolerance": 1e-7,
+            "relative_tolerance": 1e-9,
+            "max_violation": 0,
             "row_residuals": [
               {
                 "row_id": "flow:0",
                 "kind": "equality",
-                "activity": 0.0,
-                "rhs": 0.0,
-                "residual": 0.0,
+                "activity": 0,
+                "rhs": 0,
+                "residual": 0,
                 "slack": null,
-                "tolerance": 1.2e-07,
-                "violation": 0.0,
+                "tolerance": 1.2e-7,
+                "violation": 0,
                 "passed": true
               },
               {
                 "row_id": "flow:1",
                 "kind": "equality",
-                "activity": 0.0,
-                "rhs": 0.0,
-                "residual": 0.0,
+                "activity": 0,
+                "rhs": 0,
+                "residual": 0,
                 "slack": null,
-                "tolerance": 1.2e-07,
-                "violation": 0.0,
+                "tolerance": 1.2e-7,
+                "violation": 0,
                 "passed": true
               }
             ],
             "bound_slacks": [
               {
                 "variable_id": "operation:r",
-                "value": 10.0,
-                "lower_slack": 10.0,
+                "value": 10,
+                "lower_slack": 10,
                 "upper_slack": null,
-                "tolerance": 1.0999999999999999e-07,
-                "violation": 0.0,
+                "tolerance": 1.0999999999999999e-7,
+                "violation": 0,
                 "passed": true
               },
               {
                 "variable_id": "source:[\"s\",\"s\"]",
-                "value": 5.0,
-                "lower_slack": 5.0,
-                "upper_slack": 0.0,
-                "tolerance": 1.05e-07,
-                "violation": 0.0,
+                "value": 5,
+                "lower_slack": 5,
+                "upper_slack": 0,
+                "tolerance": 1.05e-7,
+                "violation": 0,
                 "passed": true
               },
               {
                 "variable_id": "delivery:[\"t\",\"t\"]",
-                "value": 10.0,
-                "lower_slack": 0.0,
-                "upper_slack": 0.0,
-                "tolerance": 1.0999999999999999e-07,
-                "violation": 0.0,
+                "value": 10,
+                "lower_slack": 0,
+                "upper_slack": 0,
+                "tolerance": 1.0999999999999999e-7,
+                "violation": 0,
                 "passed": true
               },
               {
                 "variable_id": "diagnostic:flow:0:missing_supply",
-                "value": 5.0,
-                "lower_slack": 5.0,
-                "upper_slack": 999995.0,
+                "value": 5,
+                "lower_slack": 5,
+                "upper_slack": 999995,
                 "tolerance": 0.0010001,
-                "violation": 0.0,
+                "violation": 0,
                 "passed": true
               },
               {
                 "variable_id": "diagnostic:flow:1:missing_outlet",
-                "value": 0.0,
-                "lower_slack": 0.0,
-                "upper_slack": 1000000.0,
+                "value": 0,
+                "lower_slack": 0,
+                "upper_slack": 1000000,
                 "tolerance": 0.0010001,
-                "violation": 0.0,
+                "violation": 0,
                 "passed": true
               }
             ]
@@ -260,9 +260,9 @@
         "objective_layers": 1
       },
       "timings": {
-        "queue_ms": 0,
-        "solve_ms": 0,
-        "total_ms": 0
+        "queue_ms": 0.40580000495538116,
+        "solve_ms": 2.330399991478771,
+        "total_ms": 4.395199997816235
       }
     }
   },
@@ -272,7 +272,7 @@
       "schema_version": "omniflow.lp.v1",
       "request_id": "compiler-test",
       "document_revision": 1,
-      "compiler_fingerprint": "network-v1:2b612729",
+      "compiler_fingerprint": "network-v1:482e5205",
       "status": "infeasible",
       "solution": null,
       "objective_results": [
@@ -283,11 +283,11 @@
           "proven_optimal": false,
           "value": null,
           "normalized_value": null,
-          "normalization_scale": 1.0,
-          "abs_tolerance": 1e-08,
-          "rel_tolerance": 1e-09,
+          "normalization_scale": 1,
+          "abs_tolerance": 1e-8,
+          "rel_tolerance": 1e-9,
           "lock_upper": null,
-          "elapsed_ms": 0,
+          "elapsed_ms": 1.8964000046253204,
           "feasibility": null
         }
       ],
@@ -310,16 +310,16 @@
         "objective_layers": 1
       },
       "timings": {
-        "queue_ms": 0,
-        "solve_ms": 0,
-        "total_ms": 0
+        "queue_ms": 0.3877999843098223,
+        "solve_ms": 1.879999996162951,
+        "total_ms": 3.263399994466454
       }
     },
     "response": {
       "schema_version": "omniflow.lp.v1",
       "request_id": "diagnostic-T04",
       "document_revision": 1,
-      "compiler_fingerprint": "network-v1:2b612729:diagnostic",
+      "compiler_fingerprint": "network-v1:482e5205:diagnostic",
       "status": "success",
       "solution": {
         "variable_ids": [
@@ -331,117 +331,117 @@
           "diagnostic:flow:2:missing_outlet"
         ],
         "values": [
-          10.0,
-          10.0,
-          10.0,
-          -0.0,
-          0.0,
-          10.0
+          10,
+          10,
+          10,
+          0,
+          0,
+          10
         ],
         "feasibility": {
           "passed": true,
-          "absolute_tolerance": 1e-07,
-          "relative_tolerance": 1e-09,
-          "max_violation": 0.0,
+          "absolute_tolerance": 1e-7,
+          "relative_tolerance": 1e-9,
+          "max_violation": 0,
           "row_residuals": [
             {
               "row_id": "flow:0",
               "kind": "equality",
-              "activity": 0.0,
-              "rhs": 0.0,
-              "residual": 0.0,
+              "activity": 0,
+              "rhs": 0,
+              "residual": 0,
               "slack": null,
-              "tolerance": 1.2e-07,
-              "violation": 0.0,
+              "tolerance": 1.2e-7,
+              "violation": 0,
               "passed": true
             },
             {
               "row_id": "flow:1",
               "kind": "equality",
-              "activity": 0.0,
-              "rhs": 0.0,
-              "residual": 0.0,
+              "activity": 0,
+              "rhs": 0,
+              "residual": 0,
               "slack": null,
-              "tolerance": 1.2e-07,
-              "violation": 0.0,
+              "tolerance": 1.2e-7,
+              "violation": 0,
               "passed": true
             },
             {
               "row_id": "flow:2",
               "kind": "equality",
-              "activity": 0.0,
-              "rhs": 0.0,
-              "residual": 0.0,
+              "activity": 0,
+              "rhs": 0,
+              "residual": 0,
               "slack": null,
-              "tolerance": 1.3999999999999998e-07,
-              "violation": 0.0,
+              "tolerance": 1.3999999999999998e-7,
+              "violation": 0,
               "passed": true
             },
             {
               "row_id": "diagnostic:normalized-deficit",
               "kind": "objective_lock",
-              "activity": 10.0,
-              "rhs": 10.0,
-              "residual": 0.0,
-              "slack": -0.0,
-              "tolerance": 1.0999999999999999e-07,
-              "violation": 0.0,
+              "activity": 10,
+              "rhs": 10,
+              "residual": 0,
+              "slack": 0,
+              "tolerance": 1.0999999999999999e-7,
+              "violation": 0,
               "passed": true
             }
           ],
           "bound_slacks": [
             {
               "variable_id": "operation:r",
-              "value": 10.0,
-              "lower_slack": 10.0,
+              "value": 10,
+              "lower_slack": 10,
               "upper_slack": null,
-              "tolerance": 1.0999999999999999e-07,
-              "violation": 0.0,
+              "tolerance": 1.0999999999999999e-7,
+              "violation": 0,
               "passed": true
             },
             {
               "variable_id": "source:[\"s\",\"s\"]",
-              "value": 10.0,
-              "lower_slack": 10.0,
-              "upper_slack": 0.0,
-              "tolerance": 1.0999999999999999e-07,
-              "violation": 0.0,
+              "value": 10,
+              "lower_slack": 10,
+              "upper_slack": 0,
+              "tolerance": 1.0999999999999999e-7,
+              "violation": 0,
               "passed": true
             },
             {
               "variable_id": "delivery:[\"t\",\"t\"]",
-              "value": 10.0,
-              "lower_slack": 0.0,
-              "upper_slack": 0.0,
-              "tolerance": 1.0999999999999999e-07,
-              "violation": 0.0,
+              "value": 10,
+              "lower_slack": 0,
+              "upper_slack": 0,
+              "tolerance": 1.0999999999999999e-7,
+              "violation": 0,
               "passed": true
             },
             {
               "variable_id": "diagnostic:flow:0:missing_supply",
-              "value": -0.0,
-              "lower_slack": -0.0,
-              "upper_slack": 1000000.0,
+              "value": 0,
+              "lower_slack": 0,
+              "upper_slack": 1000000,
               "tolerance": 0.0010001,
-              "violation": 0.0,
+              "violation": 0,
               "passed": true
             },
             {
               "variable_id": "diagnostic:flow:1:missing_outlet",
-              "value": 0.0,
-              "lower_slack": 0.0,
-              "upper_slack": 1000000.0,
+              "value": 0,
+              "lower_slack": 0,
+              "upper_slack": 1000000,
               "tolerance": 0.0010001,
-              "violation": 0.0,
+              "violation": 0,
               "passed": true
             },
             {
               "variable_id": "diagnostic:flow:2:missing_outlet",
-              "value": 10.0,
-              "lower_slack": 10.0,
-              "upper_slack": 999990.0,
+              "value": 10,
+              "lower_slack": 10,
+              "upper_slack": 999990,
               "tolerance": 0.0010001,
-              "violation": 0.0,
+              "violation": 0,
               "passed": true
             }
           ]
@@ -453,106 +453,106 @@
           "priority": 0,
           "status": "optimal",
           "proven_optimal": true,
-          "value": 10.0,
-          "normalized_value": 10.0,
-          "normalization_scale": 1.0,
-          "abs_tolerance": 0.0,
-          "rel_tolerance": 0.0,
-          "lock_upper": 10.0,
-          "elapsed_ms": 0,
+          "value": 10,
+          "normalized_value": 10,
+          "normalization_scale": 1,
+          "abs_tolerance": 0,
+          "rel_tolerance": 0,
+          "lock_upper": 10,
+          "elapsed_ms": 3.1790999928489327,
           "feasibility": {
             "passed": true,
-            "absolute_tolerance": 1e-07,
-            "relative_tolerance": 1e-09,
-            "max_violation": 0.0,
+            "absolute_tolerance": 1e-7,
+            "relative_tolerance": 1e-9,
+            "max_violation": 0,
             "row_residuals": [
               {
                 "row_id": "flow:0",
                 "kind": "equality",
-                "activity": 0.0,
-                "rhs": 0.0,
-                "residual": 0.0,
+                "activity": 0,
+                "rhs": 0,
+                "residual": 0,
                 "slack": null,
-                "tolerance": 1.2e-07,
-                "violation": 0.0,
+                "tolerance": 1.2e-7,
+                "violation": 0,
                 "passed": true
               },
               {
                 "row_id": "flow:1",
                 "kind": "equality",
-                "activity": 0.0,
-                "rhs": 0.0,
-                "residual": 0.0,
+                "activity": 0,
+                "rhs": 0,
+                "residual": 0,
                 "slack": null,
-                "tolerance": 1.2e-07,
-                "violation": 0.0,
+                "tolerance": 1.2e-7,
+                "violation": 0,
                 "passed": true
               },
               {
                 "row_id": "flow:2",
                 "kind": "equality",
-                "activity": 0.0,
-                "rhs": 0.0,
-                "residual": 0.0,
+                "activity": 0,
+                "rhs": 0,
+                "residual": 0,
                 "slack": null,
-                "tolerance": 1.3999999999999998e-07,
-                "violation": 0.0,
+                "tolerance": 1.3999999999999998e-7,
+                "violation": 0,
                 "passed": true
               }
             ],
             "bound_slacks": [
               {
                 "variable_id": "operation:r",
-                "value": 10.0,
-                "lower_slack": 10.0,
+                "value": 10,
+                "lower_slack": 10,
                 "upper_slack": null,
-                "tolerance": 1.0999999999999999e-07,
-                "violation": 0.0,
+                "tolerance": 1.0999999999999999e-7,
+                "violation": 0,
                 "passed": true
               },
               {
                 "variable_id": "source:[\"s\",\"s\"]",
-                "value": 10.0,
-                "lower_slack": 10.0,
-                "upper_slack": 0.0,
-                "tolerance": 1.0999999999999999e-07,
-                "violation": 0.0,
+                "value": 10,
+                "lower_slack": 10,
+                "upper_slack": 0,
+                "tolerance": 1.0999999999999999e-7,
+                "violation": 0,
                 "passed": true
               },
               {
                 "variable_id": "delivery:[\"t\",\"t\"]",
-                "value": 10.0,
-                "lower_slack": 0.0,
-                "upper_slack": 0.0,
-                "tolerance": 1.0999999999999999e-07,
-                "violation": 0.0,
+                "value": 10,
+                "lower_slack": 0,
+                "upper_slack": 0,
+                "tolerance": 1.0999999999999999e-7,
+                "violation": 0,
                 "passed": true
               },
               {
                 "variable_id": "diagnostic:flow:0:missing_supply",
-                "value": -0.0,
-                "lower_slack": -0.0,
-                "upper_slack": 1000000.0,
+                "value": 0,
+                "lower_slack": 0,
+                "upper_slack": 1000000,
                 "tolerance": 0.0010001,
-                "violation": 0.0,
+                "violation": 0,
                 "passed": true
               },
               {
                 "variable_id": "diagnostic:flow:1:missing_outlet",
-                "value": 0.0,
-                "lower_slack": 0.0,
-                "upper_slack": 1000000.0,
+                "value": 0,
+                "lower_slack": 0,
+                "upper_slack": 1000000,
                 "tolerance": 0.0010001,
-                "violation": 0.0,
+                "violation": 0,
                 "passed": true
               },
               {
                 "variable_id": "diagnostic:flow:2:missing_outlet",
-                "value": 10.0,
-                "lower_slack": 10.0,
-                "upper_slack": 999990.0,
+                "value": 10,
+                "lower_slack": 10,
+                "upper_slack": 999990,
                 "tolerance": 0.0010001,
-                "violation": 0.0,
+                "violation": 0,
                 "passed": true
               }
             ]
@@ -569,9 +569,9 @@
         "objective_layers": 1
       },
       "timings": {
-        "queue_ms": 0,
-        "solve_ms": 0,
-        "total_ms": 0
+        "queue_ms": 0.4395999712869525,
+        "solve_ms": 2.7676000026986003,
+        "total_ms": 5.155199964065105
       }
     }
   }

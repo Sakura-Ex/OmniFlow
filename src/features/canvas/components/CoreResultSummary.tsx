@@ -10,7 +10,7 @@ import { useGlobalResourceTable } from '@/features/resource-registry/registry.st
 import { deliverySummary, installationSummary } from '../resultSummary'
 import { documentResultEvidence } from '../resultEvidence'
 import { ResultResourceRow } from './ResultResourceRow'
-import { SystemHUD } from './SystemHUD'
+import { SystemHUD, type ResultListView } from './SystemHUD'
 import styles from './CoreResultSummary.module.css'
 
 /** Keep the core result visible while its independent detail panel is collapsed.
@@ -36,6 +36,7 @@ export function CoreResultSummary({ showDetails = true, onShowDetails }: { showD
   const retained = result !== null && status !== 'success' && status !== 'feasible'
   const labels = { idle: t('shell.idle'), running: t('shell.running'), success: t('shell.success'), feasible: t('shell.feasible'), stale: t('shell.stale'), error: t('shell.error') }
   const [expanded, setExpanded] = useState(false)
+  const [listView, setListView] = useState<ResultListView>({ resourceQuery: '', categoryId: '', resourceSort: 'name', machineQuery: '', machineSort: 'name' })
   const trigger = useRef<HTMLButtonElement>(null)
   const open = expanded && showDetails
   const close = () => { setExpanded(false); trigger.current?.focus({ preventScroll: true }) }
@@ -51,13 +52,13 @@ export function CoreResultSummary({ showDetails = true, onShowDetails }: { showD
       <span className={styles.label}>{t('summary.delivery')}{targets.length > 2 ? ` · ${targets.length}` : ''}</span>
       <div className={styles.preview}>{targets.length ? targets.slice(0, 2).map(target => <ResultResourceRow key={target.resourceId} resourceId={target.resourceId} amount={target.amount} evidence={evidence} />) : <span className={styles.empty}>{t('summary.noTargets')}</span>}</div>
     </div>
-    {open && <section className={styles.details} aria-label={t('summary.details')}>
+    <section hidden={!open} className={styles.details} aria-label={t('summary.details')}>
       <header><strong>{t('summary.details')}</strong><button className={styles.expand} onClick={close} aria-label={t('summary.close')}><Icon name="close" size={15} /></button></header>
       <div className={styles.detailScroll}>
         {retained && <p className={styles.retained}>{t('summary.retained')}</p>}
         {message && <p className={styles.message}>{translateDiagnostic(message)}</p>}
-        {result ? <SystemHUD result={result} evidence={evidence} /> : <p className={styles.empty}>{t(status === 'running' ? 'shell.runningHint' : status === 'error' ? 'shell.errorHint' : status === 'stale' ? 'shell.staleHint' : 'shell.idleHint')}</p>}
+        {result ? <SystemHUD result={result} evidence={evidence} view={listView} onViewChange={setListView} /> : <p className={styles.empty}>{t(status === 'running' ? 'shell.runningHint' : status === 'error' ? 'shell.errorHint' : status === 'stale' ? 'shell.staleHint' : 'shell.idleHint')}</p>}
       </div>
-    </section>}
+    </section>
   </aside>
 }

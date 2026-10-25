@@ -1,4 +1,5 @@
-import { categoryDisplayName, archetypeDisplayName } from '@/common/i18n/resourceLabels'
+import { getRecipeTypeTraitEditor } from '../recipeTypes/recipeType.ui.registry'
+import { categoryDisplayName, recipeTypeDisplayName } from '@/common/i18n/resourceLabels'
 import { modifierNameKeys } from '@/common/i18n/editorMessages'
 import { t, useTranslation } from '@/common/i18n'
 import { Icon } from '@/common/components/Icon'
@@ -31,10 +32,9 @@ import {
 import { CSS } from '@dnd-kit/utilities'
 import { listModifiers } from '@/features/modifier/modifier.registry'
 import { createDefaultModifierState } from '@/features/modifier/modifier.state'
+import { modifierPlacementIssue } from '@/features/modifier/modifier.validation'
 import { ModifierCardShell } from '@/features/recipe/components/ModifierCardShell'
-import { GT_VOLTAGE_TIERS, computePowerPool, normalizeGtHatches } from '@/features/modifier/modifiers/gregtech/gtPower'
-import type { GtEnergyHatch } from '@/features/modifier/modifiers/gregtech/gtPower'
-import { getMachineArchetype, machineArchetypes } from '@/data/archetypes'
+import { getRecipeTypeDefinition, recipeTypes, getUtilityDefForResource } from '@/data/recipeTypes'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
 import { ResourceDefinitionList } from '@/features/resource-registry/components/ResourceDefinitionList'
 import { RECIPE_INPUT_COLUMNS, RECIPE_OUTPUT_COLUMNS, UTILITY_COLUMNS } from '@/features/resource-registry/components/ResourceDefinitionRow.config'
@@ -51,7 +51,7 @@ type RecipeSettingsProps = {
   outputFields: UseFieldArrayReturn<RecipeFormData, 'base_outputs', 'id'>
   utilityInputFields: UseFieldArrayReturn<RecipeFormData, 'base_utility_inputs', 'id'>
   utilityOutputFields: UseFieldArrayReturn<RecipeFormData, 'base_utility_outputs', 'id'>
-  onArchetypeChange?: (nextId: string) => void
+  onRecipeTypeChange?: (nextId: string) => void
   previewDurationSeconds: number
   previewInputRates: Resource[]
   previewOutputRates: Resource[]
@@ -120,7 +120,7 @@ function SortableModifierCard({ id, children }: { id: string; children: React.Re
 
 /**
  * Main settings panel for the recipe editor.
- * Provides a three-column layout for configuring recipe inputs, machine core (archetype,
+ * Provides a three-column layout for configuring recipe inputs, machine core (recipeType,
  * duration, hardware specs, utility I/O, modifier slots with drag-and-drop reordering),
  * and recipe outputs. Integrates real-time preview of calculated rates and power consumption.
  *
@@ -129,7 +129,7 @@ function SortableModifierCard({ id, children }: { id: string; children: React.Re
  * @param props.outputFields - Field array controller for recipe base outputs
  * @param props.utilityInputFields - Field array controller for utility inputs
  * @param props.utilityOutputFields - Field array controller for utility outputs
- * @param props.onArchetypeChange - Optional callback invoked when the archetype selection changes
+ * @param props.onRecipeTypeChange - Optional callback invoked when the recipeType selection changes
  * @param props.previewDurationSeconds - Computed preview duration after modifiers
  * @param props.previewInputRates - Computed input resource rates for preview display
  * @param props.previewOutputRates - Computed output resource rates for preview display
@@ -142,7 +142,7 @@ export function RecipeSettings(props: RecipeSettingsProps) {
     outputFields,
     utilityInputFields,
     utilityOutputFields,
-    onArchetypeChange,
+    onRecipeTypeChange,
     previewDurationSeconds,
     previewInputRates,
     previewOutputRates,
@@ -151,8 +151,8 @@ export function RecipeSettings(props: RecipeSettingsProps) {
   const { watch, setValue, getValues } = useFormContext<RecipeFormData>()
 
   const modifiers = listModifiers()
-  const archetypeId = watch('archetype_id')
-  const archetype = getMachineArchetype(archetypeId)
+  const recipeTypeId = watch('recipe_type_id')
+  const recipeType = getRecipeTypeDefinition(recipeTypeId)
   const resourceIndex = useGlobalResourceTable((state) => state.entries)
   const registryCategories = useGlobalResourceTable((state) => state.categories)
 
@@ -163,7 +163,7 @@ export function RecipeSettings(props: RecipeSettingsProps) {
   const machineName = watch('machine_name')
   const baseDurationSeconds = watch('base_duration_seconds')
   const activeModifiers = watch('active_modifiers') as ActiveModifier[]
-  const hardwareSpecs = watch('hardware_specs') as Record<string, unknown> | undefined
+  const typeConfiguration = watch('recipe_type_configuration') as Record<string, unknown> | undefined
 
   const emptyResource = useCallback((): Resource => ({
     category: DEFAULT_RESOURCE_CATEGORY,
@@ -193,15 +193,11 @@ export function RecipeSettings(props: RecipeSettingsProps) {
   const availableModifiers = useMemo(
     () => modifiers.filter((modifier) => {
       const count = activeModifiers.filter((m) => m.definition_id === modifier.id).length
-      const maxP = modifier.max_placements ?? 1
-      if (count >= maxP) return false
-      const allowed = modifier.compatible_archetypes
-      if (!allowed || allowed.length === 0) return true
-      return allowed.includes(archetypeId)
+      return modifierPlacementIssue(recipeTypeId, modifier.id, count) === null
     }),
-    [modifiers, activeModifiers, archetypeId]
+    [modifiers, activeModifiers, recipeTypeId]
   )
-  const defaultModifierSet = useMemo(() => new Set(archetype.default_modifiers), [archetype.default_modifiers])
+  const defaultModifierSet = useMemo(() => new Set(recipeType.default_modifiers), [recipeType.default_modifiers])
 
   const handleUpdateInput = useCallback((index: number, patch: Partial<Resource>) => {
     const current = getValues('base_inputs')[index]
@@ -306,6 +302,12 @@ export function RecipeSettings(props: RecipeSettingsProps) {
     ...baseUtilityOutputs.map((r) => ({ ...r, is_utility_output: true })),
   ], [baseUtilityInputs, baseUtilityOutputs])
 
+  const isFixedUtility = (port: Resource) => Boolean(getUtilityDefForResource(port, recipeTypeId))
+  const isUtilityFieldLocked = (port: Resource, key: keyof Resource) => {
+    const definition = getUtilityDefForResource(port, recipeTypeId)
+    return Boolean(definition && !definition.editable_fields?.some(field => field === key))
+  }
+
   const handleToggleUtilityIO = useCallback((index: number) => {
     const inputValues = getValues('base_utility_inputs')
     if (index < inputValues.length) {
@@ -323,10 +325,8 @@ export function RecipeSettings(props: RecipeSettingsProps) {
 
   const addModifier = (modifierId: string) => {
     const currentActive = getValues('active_modifiers') as ActiveModifier[]
-    const modifier = modifiers.find((m) => m.id === modifierId)
-    const maxP = modifier?.max_placements ?? 1
     const count = currentActive.filter((m) => m.definition_id === modifierId).length
-    if (count >= maxP) return
+    if (modifierPlacementIssue(recipeTypeId, modifierId, count)) return
     const newInstance: ActiveModifier = {
       instance_id: generateId(),
       definition_id: modifierId,
@@ -376,9 +376,9 @@ export function RecipeSettings(props: RecipeSettingsProps) {
     ))
   }
 
-  const setHardwareSpecsValue = (key: string, value: unknown) => {
-    const currentSpecs = getValues('hardware_specs') ?? {}
-    setValue('hardware_specs', { ...currentSpecs, [key]: value })
+  const setTypeConfigurationValue = (key: string, value: unknown) => {
+    const currentSpecs = getValues('recipe_type_configuration') ?? {}
+    setValue('recipe_type_configuration', { ...currentSpecs, [key]: value })
   }
 
   const es = editorStyles
@@ -428,8 +428,8 @@ export function RecipeSettings(props: RecipeSettingsProps) {
           <h4>{t('canvas.machine_properties')}</h4>
 
           <label className={es['recipe-editor__field']}>
-            <span>{t('canvas.machine_archetype')}</span>
-            <Combobox value={archetypeId} aria-label={t('canvas.machine_archetype')} options={machineArchetypes.map(item => ({ value: item.id, label: archetypeDisplayName(item.id, item.name) }))} onChange={value => { if (onArchetypeChange) onArchetypeChange(value); else setValue('archetype_id', value) }} />
+            <span>{t('canvas.recipe_type')}</span>
+            <Combobox value={recipeTypeId} aria-label={t('canvas.recipe_type')} options={recipeTypes.map(item => ({ value: item.id, label: recipeTypeDisplayName(item.id, item.name) }))} onChange={value => { if (onRecipeTypeChange) onRecipeTypeChange(value); else setValue('recipe_type_id', value) }} />
           </label>
 
           <label className={es['recipe-editor__field']}>
@@ -456,78 +456,16 @@ export function RecipeSettings(props: RecipeSettingsProps) {
             </div>
           </label>
 
-          {archetype.traits && Object.keys(archetype.traits).length > 0 && (
+          {recipeType.traits && Object.keys(recipeType.traits).length > 0 && (
             <div className={es['recipe-settings__modifier-pool']}>
               <h5>{t('canvas.hardware_parameters')}</h5>
-              {Object.entries(archetype.traits).map(([traitKey, traitDef]) => {
-                if (traitKey === 'energyHatches') {
-                  const hatchRows = normalizeGtHatches({ energyHatches: hardwareSpecs?.energyHatches ?? traitDef.default })
-                  const { totalEuPerTick, highestTier } = computePowerPool(hatchRows)
-
-                  const updateHatchRows = (nextRows: GtEnergyHatch[]) => {
-                    setHardwareSpecsValue('energyHatches', nextRows)
-                  }
-
-                  return (
-                    <div key={traitKey}>
-                      <span className={es['recipe-settings__utility-label-text']}>{traitKey === 'energyHatches' ? t('canvas.energyHatches') : traitDef.label}</span>
-                      <div className={es['recipe-settings__hatch-table']} style={{ marginTop: 6 }}>
-                        {hatchRows.map((row, rowIndex) => (
-                          <div className={es['recipe-settings__hatch-row']} key={`hs-hatch-${rowIndex}`}>
-                            <Combobox
-                              aria-label={traitKey === 'energyHatches' ? t('canvas.energyHatches') : traitDef.label}
-                              value={row.tier}
-                              options={GT_VOLTAGE_TIERS.map(tier => ({ value: tier.id, label: `${tier.id} (${tier.euPerAmp} EU/A)` }))}
-                              onChange={value => {
-                                const nextRows = hatchRows.map((entry, idx) => (idx === rowIndex ? { ...entry, tier: value } : entry))
-                                updateHatchRows(nextRows)
-                              }}
-                            />
-                            <div className={es['recipe-editor__input-wrap']}>
-                              <input
-                                type="number"
-                                min={0}
-                                step={1}
-                                value={row.amps}
-                                onChange={(e) => {
-                                  const nextRows = hatchRows.map((entry, idx) => (idx === rowIndex ? { ...entry, amps: Number(e.target.value) || 0 } : entry))
-                                  updateHatchRows(nextRows)
-                                }}
-                              />
-                              <span className={es['recipe-editor__input-suffix']}>A</span>
-                            </div>
-                            <button
-                              className={`${es['recipe-editor__icon-action']} ${es['recipe-editor__icon-action--danger']}`}
-                              type="button"
-                              onClick={() => {
-                                const nextRows = hatchRows.filter((_, idx) => idx !== rowIndex)
-                                updateHatchRows(nextRows.length > 0 ? nextRows : [{ tier: 'LV', amps: 1 }])
-                              }}
-                              title={t('canvas.delete_energy_hatch')}
-                              aria-label={t('canvas.delete_energy_hatch')}
-                            >
-                              <Icon name="close" size={14} />
-                            </button>
-                          </div>
-                        ))}
-                        <button
-                          className={`${es['recipe-editor__btn']} ${es['recipe-editor__btn--ghost']}`}
-                          type="button"
-                          onClick={() => updateHatchRows(hatchRows.concat({ tier: 'LV', amps: 1 }))}
-                        >
-                          <Icon name="plus" size={14} />  {t('canvas.add_energy_hatch')}
-                        </button>
-                      </div>
-                      <div className={es['recipe-settings__multiblock-summary']} style={{ marginTop: 6 }}>
-                        <span><Icon name="bolt" size={14} />  {t('canvas.total_energy_pool')} {totalEuPerTick} EU/t {highestTier !== 'N/A' ? `(${highestTier})` : ''}</span>
-                      </div>
-                    </div>
-                  )
-                }
+              {Object.entries(recipeType.traits).map(([traitKey, traitDef]) => {
+                const TraitEditor = getRecipeTypeTraitEditor(recipeTypeId, traitKey)
+                if (TraitEditor) return <TraitEditor key={traitKey} value={typeConfiguration?.[traitKey] ?? traitDef.default} onChange={value => setTypeConfigurationValue(traitKey, value)} />
                 return (
                   <div className={es['recipe-settings__control']} key={traitKey}>
-                    <span>{traitKey === 'energyHatches' ? t('canvas.energyHatches') : traitDef.label}</span>
-                    <span style={{ color: 'var(--muted)', fontSize: 12 }}>{JSON.stringify(hardwareSpecs?.[traitKey] ?? traitDef.default)}</span>
+                    <span>{traitDef.label}</span>
+                    <span style={{ color: 'var(--muted)', fontSize: 12 }}>{JSON.stringify(typeConfiguration?.[traitKey] ?? traitDef.default)}</span>
                   </div>
                 )
               })}
@@ -548,7 +486,7 @@ export function RecipeSettings(props: RecipeSettingsProps) {
                 <ResourceDefinitionList<Resource & Record<string, unknown>>
               items={utilityItems}
               columns={UTILITY_COLUMNS}
-              emptyMessage={t('canvas.no_fixed_utilities_in_this_archetype')}
+              emptyMessage={t('canvas.no_fixed_utilities_in_this_recipe_type')}
               addLabel={t('canvas.add_utility')}
               onUpdateItem={handleUpdateUtilityMerged}
               onAddItem={handleAddUtilityInput}
@@ -557,14 +495,14 @@ export function RecipeSettings(props: RecipeSettingsProps) {
               onIoTToggleItem={handleToggleUtilityIO}
               rateMap={utilityRateMap}
               categoryOptions={categoryOptions}
-              getCanDelete={(i) => !(utilityItems[i]?._uid?.startsWith('utility-'))}
-              getAmountLocked={(i) => !(utilityItems[i]?.amount_mutable)}
-              getRoutingLocked={(i) => utilityItems[i]?.routing_locked ?? false}
-              getCategoryLocked={(i) => utilityItems[i]?._uid?.startsWith('utility-') ?? false}
-              getIdLocked={(i) => utilityItems[i]?._uid?.startsWith('utility-') ?? false}
-              getTimeBaseLocked={(i) => utilityItems[i]?._uid?.startsWith('utility-') ?? false}
-              getProbabilityLocked={(i) => utilityItems[i]?._uid?.startsWith('utility-') ?? false}
-              getIoToggleLocked={(i) => utilityItems[i]?._uid?.startsWith('utility-') ?? false}
+              getCanDelete={(i) => !isFixedUtility(utilityItems[i])}
+              getAmountLocked={(i) => isUtilityFieldLocked(utilityItems[i], 'amount')}
+              getRoutingLocked={(i) => isUtilityFieldLocked(utilityItems[i], 'routing_mode')}
+              getCategoryLocked={(i) => isUtilityFieldLocked(utilityItems[i], 'category')}
+              getIdLocked={(i) => isUtilityFieldLocked(utilityItems[i], 'id')}
+              getTimeBaseLocked={(i) => isUtilityFieldLocked(utilityItems[i], 'time_base')}
+              getProbabilityLocked={(i) => isUtilityFieldLocked(utilityItems[i], 'probability')}
+              getIoToggleLocked={(i) => isFixedUtility(utilityItems[i])}
                 />
               </details>
             </>}
@@ -578,7 +516,7 @@ export function RecipeSettings(props: RecipeSettingsProps) {
             ] as const).flatMap(([group, label]) => (watch(group) ?? []).map((port, index) => (
               <label className={layoutStyles.scalingField} key={port.portId ?? group + index}>
                 <span>{label} · {port.id || t('canvas.unnamed_resource')}</span>
-                <Combobox value={port.scaling ?? 'per_cycle'} aria-label={t('canvas.scaling_mode', { p0: label, p1: port.id || t('canvas.unnamed_resource') })} onChange={value => setValue(group, getValues(group).map((item, i) => i === index ? { ...item, scaling: value as Resource['scaling'] } : item), { shouldDirty: true })}
+                <Combobox disabled={isUtilityFieldLocked(port, 'scaling')} value={port.scaling ?? 'per_cycle'} aria-label={t('canvas.scaling_mode', { p0: label, p1: port.id || t('canvas.unnamed_resource') })} onChange={value => setValue(group, getValues(group).map((item, i) => i === index ? { ...item, scaling: value as Resource['scaling'] } : item), { shouldDirty: true })}
                   options={[{ value: 'per_cycle', label: t('canvas.per_recipe_cycle') }, { value: 'per_parallel_slot', label: t('canvas.per_parallel_slot') }, { value: 'per_running_machine', label: t('canvas.per_running_machine') }, { value: 'per_installed_machine', label: t('canvas.per_installed_machine_fixed_load') }]} />
               </label>
             )))}
@@ -638,7 +576,7 @@ export function RecipeSettings(props: RecipeSettingsProps) {
                       onChange={(key, value) => setModifierValue(m.instance_id, key, value)}
                       recipeInputs={baseInputs}
                       recipeOutputs={baseOutputs}
-                      hardwareSpecs={hardwareSpecs}
+                      typeConfiguration={typeConfiguration}
                     />
                   </SortableModifierCard>
                 )
@@ -665,7 +603,7 @@ export function RecipeSettings(props: RecipeSettingsProps) {
                       readOnly
                       recipeInputs={baseInputs}
                       recipeOutputs={baseOutputs}
-                      hardwareSpecs={hardwareSpecs}
+                      typeConfiguration={typeConfiguration}
                     />
                   </div>
                 )

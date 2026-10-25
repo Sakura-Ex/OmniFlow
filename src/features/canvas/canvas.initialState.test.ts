@@ -7,7 +7,7 @@ import { portKey } from '@/features/calculation/topology'
 
 describe('starter steel line', () => {
   it('compiles a complete, unconstrained-machine line with a ten-per-minute demand', () => {
-    const graph = normalizeGraph(initialNodes, initialEdges, {}, true)
+    const graph = normalizeGraph(initialNodes, initialEdges, {})
     const configuration = graph.nodes.reduce((config, node) => configureEndpointPorts(config, node, initialEnvironment), initialConfiguration)
     expect(graph.nodes).toHaveLength(8)
     expect(configuration.ports[portKey('target-1', 'endpoint:0')].boundary).toMatchObject({ kind: 'delivery', mode: 'at_least', amount: 10 / 60 })

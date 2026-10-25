@@ -7,4 +7,12 @@
   border-radius: 4px;
   pointer-events: all;
   white-space: nowrap;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.label:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
 }

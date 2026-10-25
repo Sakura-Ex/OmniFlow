@@ -63,7 +63,7 @@ describe('calculation lifecycle', () => {
     expect(calculationDocumentKey(nodes, edges, {}, configuration(), { ...DEFAULT_UNIT_SNAPSHOT, ticksPerSecond: 40 })).not.toBe(key)
   })
   it('retains physical identity after dragging or display-unit changes and invalidates input and target changes', () => {
-    const recipe = { recipe_id: 'r', machine_name: 'Machine', system: 'vanilla', duration_seconds: 1, inputs: [{ portId: 'in', category: 'item', id: 'ore', amount: 1 }], outputs: [], metadata: {} }
+    const recipe = { recipe_id: 'r', machine_name: 'Machine', system: 'vanilla', recipe_type_id: 'custom_generic', recipe_type_parameters: {}, duration_seconds: 1, inputs: [{ portId: 'in', category: 'item', id: 'ore', amount: 1 }], outputs: [], metadata: {} }
     const recipes = { r: recipe }
     const key = calculationDocumentKey(nodes, edges, recipes, configuration(), DEFAULT_UNIT_SNAPSHOT)
     expect(calculationDocumentKey(nodes, edges, { r: { ...recipe, is_implemented: true } }, configuration(), DEFAULT_UNIT_SNAPSHOT)).toBe(key)

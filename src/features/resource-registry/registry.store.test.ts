@@ -35,6 +35,20 @@ it('rejects unfinished identities before mutating registry or unit definitions',
   expect(useSettingsStore.getState().units).toEqual(environment)
 })
 
+it('resolves unit overrides before category defaults and keeps unknown resources explicit', () => {
+  const draft = snapshot()
+  draft.categories.item.base_unit = 'g'
+  draft.overrides['item:ore'] = { unit_override: 'kg' }
+  draft.overrides['unknown:ore'] = { unit_override: 'g' }
+  useGlobalResourceTable.getState().apply(draft)
+  const { resolve } = useGlobalResourceTable.getState()
+  expect(resolve('item:ore').unit).toBe('kg')
+  expect(resolve('item:dust').unit).toBe('g')
+  expect(resolve('dust').unit).toBe('g')
+  expect(resolve('unknown:ore').unit).toBe('g')
+  expect(resolve('unknown:dust').unit).toBe('?')
+})
+
 it('formats canonical recipe previews with explicit dimensions and preserves unknown values', () => {
   const units = new UnitSystem({ ...environment, definitions: [...environment.definitions, { id: 'bucket', symbol: 'bucket', derived: [{ baseUnitId: 'L', exponent: 1 }], scale: 10 }] })
   expect(formatPreviewRate(200, [{ baseUnitId: 'EU', exponent: 1 }], units)).toBe('200 EU/s')

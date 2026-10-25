@@ -5,7 +5,7 @@ import { useSettingsStore } from '@/features/settings/settings.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { generateId } from '@/common/utils/id'
-import { readCalculationResponse } from '../calculationClient'
+import { requestCalculation } from '../calculationTransport'
 import { compileNetwork } from '../networkCompiler'
 import { mapCalculationResult } from '../calculationResult'
 import { calculationDocumentKey, CalculationSession } from '../calculationSession'
@@ -46,9 +46,7 @@ export function useCalculation() {
     const started = performance.now()
     const deadline = started + 10000
     const requestId = generateId()
-    let activeRequestId = requestId
-    const backendUrl = import.meta.env.VITE_BACKEND_URL || `http://${window.location.hostname}:7998`
-    const pending = session.current.begin(() => { void fetch(`${backendUrl}/api/calculate/${encodeURIComponent(activeRequestId)}`, { method: 'DELETE' }).catch(() => undefined) })
+    const pending = session.current.begin()
     const canvas = useCanvasStore.getState()
     canvas.beginCalculation()
     const revision = useCanvasStore.getState().documentRevision
@@ -62,10 +60,7 @@ export function useCalculation() {
         const remaining = deadline - performance.now()
         if (remaining <= 0) throw new Error('请求总预算已用尽，尚未取得已验证方案。')
         const submitted = { ...request, solver_options: { time_limit_ms: Math.min(request.solver_options.time_limit_ms, remaining) } }
-        const signal = AbortSignal.any([pending.signal, AbortSignal.timeout(Math.ceil(remaining))])
-        activeRequestId = request.request_id
-        const response = await fetch(`${backendUrl}/api/calculate`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(submitted), signal })
-        return readCalculationResponse(response, request)
+        return requestCalculation(submitted, { signal: pending.signal, timeoutMs: remaining })
       }
       const result = await solve(model.request)
       if (!isCurrent()) return

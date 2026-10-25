@@ -14,6 +14,7 @@ import type { EditorFailure } from '@/app/editors/editorCommit'
 import type { PropertySection, useWorkspace } from './useWorkspace'
 import { PanelTabs } from './PanelTabs'
 import styles from './Workspace.module.css'
+import { BatchSelectionEditor } from './BatchSelectionEditor'
 
 const sectionLabels: Record<PropertySection, UiTranslationKey> = {
   boundaries: 'workspace.boundaries', recipe: 'workspace.recipe', resources: 'workspace.resources',
@@ -37,6 +38,8 @@ interface WorkspacePropertiesProps {
   onSaveEndpoint: ComponentProps<typeof EndpointEditor>['onSave']
   registerDraft: ComponentProps<typeof EditorDraftContext.Provider>['value']
   error: EditorFailure | null
+  getDocumentIdentity: () => unknown
+  requestEdit: (action: () => void) => void
 }
 
 /** Present one contextual editor or an explicit selection overview in the right sidebar.
@@ -63,8 +66,10 @@ export function WorkspaceProperties(props: WorkspacePropertiesProps) {
     const names = [...new Set(resources.map(resourceName).filter(Boolean))]
     return names.length ? names.join(' · ') : typeName(item)
   }
-  const selectedNodes = nodes.filter(item => item.selected)
-  const selectedEdges = edges.filter(item => item.selected)
+  // Keep the accepted editor mounted while ReactFlow's next selection awaits its guard.
+  const accepted = workspace.target.selection ? JSON.parse(workspace.target.selection) as [string[], string[]] : null
+  const selectedNodes = nodes.filter(item => accepted ? accepted[0].includes(item.id) : item.selected)
+  const selectedEdges = edges.filter(item => accepted ? accepted[1].includes(item.id) : item.selected)
   const edge = !node && selectedNodes.length === 0 && selectedEdges.length === 1 ? selectedEdges[0] : null
   const hasSelection = selectedNodes.length + selectedEdges.length > 0
   let title = t('workspace.properties')
@@ -103,7 +108,7 @@ export function WorkspaceProperties(props: WorkspacePropertiesProps) {
       const counts = new Map<string, number>()
       selectedNodes.forEach(item => { const label = typeName(item); counts.set(label, (counts.get(label) ?? 0) + 1) })
       if (selectedEdges.length) counts.set(t('workspace.edge'), selectedEdges.length)
-      content = <div className={styles.empty}><p>{t('workspace.selectedCount', { nodes: selectedNodes.length, edges: selectedEdges.length })}</p><dl className={styles.selectionOverview}>{[...counts].map(([label, count]) => <div key={label}><dt>{label}</dt><dd>{count}</dd></div>)}</dl><p>{t('workspace.noBatchEditing')}</p></div>
+      content = <><div className={styles.empty}><p>{t('workspace.selectedCount', { nodes: selectedNodes.length, edges: selectedEdges.length })}</p><dl className={styles.selectionOverview}>{[...counts].map(([label, count]) => <div key={label}><dt>{label}</dt><dd>{count}</dd></div>)}</dl></div><BatchSelectionEditor key={workspace.target.selection} selection={workspace.target.selection} getDocumentIdentity={props.getDocumentIdentity} request={props.requestEdit} /></>
     } else {
       content = <p className={styles.empty}>{t('workspace.selectObject')}</p>
     }

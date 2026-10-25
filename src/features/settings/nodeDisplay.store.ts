@@ -15,7 +15,7 @@ function readPreference(): NodeDisplayMode {
   }
 }
 
-/** Presentation state is intentionally excluded from model history and calculation identity. */
+/** Presentation is excluded from calculation identity and restored with document history without changing the saved preference. */
 interface NodeDisplayState {
   mode: NodeDisplayMode
   selectMode: (mode: NodeDisplayMode) => void

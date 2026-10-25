@@ -5,17 +5,18 @@ import type { UnitExpression, UnitSnapshot } from '@/common/types/units'
 import type { NetworkConfiguration } from '@/common/schemas/network.schema'
 import type { CompiledNetwork } from '@/features/calculation/networkCompiler'
 import { defaultResourceUnit } from '@/common/units/defaults'
+import { UnitSystem } from '@/common/units/UnitSystem'
 import { flattenRecipeResources } from '@/common/utils/recipeResources'
 import { buildResourceId } from '@/common/utils/resourceId'
 import { deliveryResources, type DeliveryResource } from './resultSummary'
 
 /** Display metadata owned by the accepted result, not by a mounted panel. */
 export type ResultEvidence = {
+  origin?: { requestId: string; documentRevision: number; compilerFingerprint: string }
   environment: UnitSnapshot
   recipes: Record<string, Pick<RecipeNodeData, 'machine_name' | 'system'>>
   resources: Record<string, { name?: string; unit?: UnitExpression; occupancyUnit?: UnitExpression; global: boolean }>
   targets: DeliveryResource[]
-  occupancyUnits: Record<string, UnitExpression[]>
   netKinds: Record<string, 'flow' | 'capacity' | 'state'>
 }
 
@@ -25,6 +26,7 @@ export type ResultEvidence = {
  * @returns Detached evidence retained with an accepted result.
  */
 export function compiledResultEvidence(model: CompiledNetwork, entries: Record<string, ResourceEntry>): ResultEvidence {
+  const units = new UnitSystem(model.environment)
   const resources: ResultEvidence['resources'] = {}
   const targetKeys = new Set(model.provenance.variables.filter(origin => origin.kind === 'delivery').flatMap(origin => origin.portKeys))
   const targets = new Map<string, DeliveryResource>()
@@ -39,10 +41,17 @@ export function compiledResultEvidence(model: CompiledNetwork, entries: Record<s
   }
   for (const recipe of Object.values(model.recipes)) for (const { resource } of recipe.bom_occupancy) {
     const id = buildResourceId(resource.category, resource.id)
-    resources[id] = { ...resources[id], name: entries[id]?.displayName, occupancyUnit: resource.displayUnit ?? resource.unit, global: resources[id]?.global ?? false }
+    const sourceUnit = resource.unit ?? defaultResourceUnit(resource.category, resource.id)
+    let occupancyUnit = sourceUnit
+    if (resource.displayUnit) {
+      try {
+        units.expression(sourceUnit).conversionScale(units.expression(resource.displayUnit))
+        occupancyUnit = resource.displayUnit
+      } catch { /* A throughput display unit cannot describe installed occupancy. */ }
+    }
+    resources[id] = { ...resources[id], name: entries[id]?.displayName, occupancyUnit, global: resources[id]?.global ?? false }
   }
-  const occupancyUnits = Object.fromEntries(Object.entries(model.recipes).map(([id, recipe]) => [id, recipe.bom_occupancy.map(({ resource }) => resource.unit ?? defaultResourceUnit(resource.category, resource.id))]))
-  return structuredClone({ environment: model.environment, recipes: Object.fromEntries(Object.entries(model.recipeDefinitions).map(([id, recipe]) => [id, { machine_name: recipe.machine_name, system: recipe.system }])), resources, targets: [...targets.values()], occupancyUnits, netKinds: Object.fromEntries(model.nets.map(net => [net.id, net.semantics])) })
+  return structuredClone({ origin: { requestId: model.request.request_id, documentRevision: model.request.document_revision, compilerFingerprint: model.request.compiler_fingerprint }, environment: model.environment, recipes: Object.fromEntries(Object.entries(model.recipeDefinitions).map(([id, recipe]) => [id, { machine_name: recipe.machine_name, system: recipe.system }])), resources, targets: [...targets.values()], netKinds: Object.fromEntries(model.nets.map(net => [net.id, net.semantics])) })
 }
 
 /** Capture current document labels for empty-state presentation and direct result producers.
@@ -62,5 +71,5 @@ export function documentResultEvidence(nodes: Node[], recipes: Record<string, Re
       resources[id] ??= { name: entries[id]?.displayName, unit: port.displayUnit ?? port.unit, global: port.routing_mode === 'global' }
     }
   }
-  return structuredClone({ environment, recipes: Object.fromEntries(Object.entries(recipes).map(([id, recipe]) => [id, { machine_name: recipe.machine_name, system: recipe.system }])), resources, targets: deliveryResources(nodes, recipes, configuration), occupancyUnits: {}, netKinds: {} })
+  return structuredClone({ environment, recipes: Object.fromEntries(Object.entries(recipes).map(([id, recipe]) => [id, { machine_name: recipe.machine_name, system: recipe.system }])), resources, targets: deliveryResources(nodes, recipes, configuration), netKinds: {} })
 }

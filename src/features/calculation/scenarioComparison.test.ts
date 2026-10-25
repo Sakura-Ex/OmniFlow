@@ -1,0 +1,133 @@
+import { expect, it, vi } from 'vitest'
+import { compilerFixture } from '../../../fixtures/compiler/cases'
+import responses from '../../../fixtures/diagnostics/responses.json'
+import { LPResponseSchema, type LPRequest } from '@/common/types/lp'
+import { compileNetwork } from './networkCompiler'
+import { compareScenarioObjectives, compareScenarioQuantities, compareScenarioInstallations, runScenarioComparison } from './scenarioComparison'
+
+const response = () => LPResponseSchema.parse(responses[0].response)
+const infeasible = (request: LPRequest) => LPResponseSchema.parse({ ...responses[0].original,
+  request_id: request.request_id, document_revision: request.document_revision, compiler_fingerprint: request.compiler_fingerprint, model_stats: null })
+
+it('evaluates each final vector with its own columns and compares stable objective identities', () => {
+  const model = compileNetwork(compilerFixture()), candidate = structuredClone(model)
+  const before = response(), after = response()
+  before.solution!.values = [5, 6, 7]
+  after.solution!.values = [9, 8, 7]
+  candidate.request.variables.reverse(); candidate.provenance.variables.reverse()
+  candidate.request.objectives.forEach(objective => objective.coefficients.forEach(term => { term.col = 2 - term.col }))
+  const result = compareScenarioObjectives({ model, response: before }, { model: candidate, response: after })
+  expect(result.map(item => item.delta)).toEqual([-2, 2])
+  expect(result.map(item => item.conclusion)).toEqual(['improved', 'worsened'])
+  after.status = 'limit_reached'
+  expect(compareScenarioObjectives({ model, response: before }, { model: candidate, response: after }).every(item => item.conclusion === 'unproven')).toBe(true)
+})
+
+it('withholds differences for changed objective weights, priorities, resources and unit environments', () => {
+  const model = compileNetwork(compilerFixture())
+  for (const mutate of [
+    (candidate: typeof model) => { candidate.request.objectives[0].coefficients[0].value *= 2 },
+    (candidate: typeof model) => { candidate.request.objectives[0].priority = 9 },
+    (candidate: typeof model) => { candidate.ports.find(port => port.nodeId === 't')!.resourceId = 'item:other' },
+    (candidate: typeof model) => { candidate.environment.ticksPerSecond = 60 },
+  ]) {
+    const candidate = structuredClone(model); mutate(candidate)
+    const result = compareScenarioObjectives({ model, response: response() }, { model: candidate, response: response() })
+    expect(result.every(item => item.conclusion === 'incomparable' && item.delta === null)).toBe(true)
+    expect(result.every(item => item.baseline !== null && item.candidate !== null)).toBe(true)
+  }
+})
+
+it('keeps missing solutions unknown and never treats them as zero', () => {
+  const model = compileNetwork(compilerFixture()), missing = LPResponseSchema.parse(responses[0].original)
+  const result = compareScenarioObjectives({ model, response: response() }, { model, response: missing })
+  expect(result.every(item => item.candidate === null && item.delta === null && item.conclusion === 'unproven')).toBe(true)
+})
+
+it('captures both inputs before dispatch, validates separate responses and preserves original inputs', async () => {
+  const baseline = compilerFixture(), candidate = compilerFixture(), original = structuredClone(baseline)
+  const expected = compileNetwork(candidate).fingerprint
+  const solve = vi.fn(async (request: LPRequest) => {
+    candidate.recipes.r.duration_seconds = 100
+    return infeasible(request)
+  })
+  const result = await runScenarioComparison({ baseline, candidate, requestPrefix: 'compare', budgetMs: 1000, isCurrent: () => true, solve })
+  expect(solve.mock.calls.map(([request]) => request.request_id)).toEqual(['compare:0', 'compare:1'])
+  expect(result.candidate?.model.fingerprint).toBe(expected)
+  expect(result.objectives.every(item => item.delta === null)).toBe(true)
+  expect(baseline).toEqual(original)
+})
+
+it('discards cancelled responses and bounds total time', async () => {
+  const input = compilerFixture()
+  const options = { baseline: input, candidate: input, requestPrefix: 'compare', budgetMs: 1000 }
+  let current = true
+  const solve = vi.fn(async (request: LPRequest) => { current = false; return infeasible(request) })
+  expect(await runScenarioComparison({ ...options, isCurrent: () => current, solve })).toEqual({ status: 'cancelled', objectives: [] })
+  expect(solve).toHaveBeenCalledTimes(1)
+  let clock = 0
+  const partial = await runScenarioComparison({ ...options, now: () => clock, isCurrent: () => true,
+    solve: async request => { if (request.request_id.endsWith(':1')) clock = 1001; return infeasible(request) } })
+  expect(partial.status).toBe('budget_exhausted')
+  expect(partial.baseline).toBeDefined(); expect(partial.candidate).toBeUndefined()
+})
+
+it('aligns numerical quantities by variable identity across column permutations without ranking', () => {
+  const model = compileNetwork(compilerFixture()), candidate = structuredClone(model)
+  const before = response(), after = response()
+  before.solution!.values = [2, 3, 4]
+  candidate.request.variables.reverse(); candidate.provenance.variables.reverse()
+  after.solution!.values = [4, 5, 2]
+  after.status = 'limit_reached'
+  const rows = compareScenarioQuantities({ model, response: before }, { model: candidate, response: after })
+  expect(rows.map(row => row.delta)).toEqual([0, 2, 0])
+  expect(rows.every(row => row.comparable)).toBe(true)
+  expect(rows[0].baseline).toMatchObject({ kind: 'operation', nodeId: 'r', value: 2 })
+  expect(rows[0].candidate).toMatchObject({ kind: 'operation', nodeId: 'r', value: 2 })
+})
+
+it('distinguishes absent quantities from present variables with an unknown solution', () => {
+  const model = compileNetwork(compilerFixture()), candidate = structuredClone(model)
+  const before = response(), after = response()
+  const oldId = candidate.request.variables[1].id
+  candidate.request.variables[1].id = 'new-source'
+  after.solution = null
+  const rows = compareScenarioQuantities({ model, response: before }, { model: candidate, response: after })
+  expect(rows.find(row => row.id === oldId)).toMatchObject({ candidate: null, comparable: false, delta: null })
+  expect(rows.find(row => row.id === 'new-source')).toMatchObject({ baseline: null, candidate: { value: null }, comparable: false, delta: null })
+  expect(rows.find(row => row.id === 'operation:r')).toMatchObject({ candidate: { value: null }, comparable: true, delta: null })
+})
+
+it('withholds quantity deltas for changed meanings and environments while retaining each side', () => {
+  const model = compileNetwork(compilerFixture())
+  for (const mutate of [
+    (candidate: typeof model) => { candidate.ports.forEach(port => { port.resourceId = 'item:other' }) },
+    (candidate: typeof model) => { candidate.ports.forEach(port => { port.unit = [{ baseUnitId: 'g', exponent: 1 }] }) },
+    (candidate: typeof model) => { candidate.ports.forEach(port => { port.semantics = 'capacity' }) },
+    (candidate: typeof model) => { candidate.environment.ticksPerSecond = 60 },
+  ]) {
+    const candidate = structuredClone(model); mutate(candidate)
+    const rows = compareScenarioQuantities({ model, response: response() }, { model: candidate, response: response() })
+    expect(rows.every(row => row.delta === null && !row.comparable)).toBe(true)
+    expect(rows.every(row => row.baseline?.value !== null && row.candidate?.value !== null)).toBe(true)
+  }
+})
+
+it('projects machine policies independently and preserves unknown inventory and absent machines', () => {
+  const model = compileNetwork(compilerFixture()), candidate = structuredClone(model)
+  const before = response(), after = response()
+  before.solution!.values[0] = 1.2
+  after.solution!.values[0] = 2.2
+  candidate.configuration.machines.r = { installed: 4, operatingUpper: null, existing: 1 }
+  const [row] = compareScenarioInstallations({ model, response: before }, { model: candidate, response: after })
+  expect(row).toMatchObject({ baselinePresent: true, candidatePresent: true, comparable: true,
+    baseline: { planned_installed: 2, existing_installed: null, additional_installed: null },
+    candidate: { planned_installed: 4, existing_installed: 1, additional_installed: 3 },
+    delta: { planned_installed: 2, existing_installed: null, additional_installed: null } })
+  after.solution = null
+  expect(compareScenarioInstallations({ model, response: before }, { model: candidate, response: after })[0])
+    .toMatchObject({ candidatePresent: true, candidate: null, delta: null })
+  candidate.request.variables.shift(); candidate.provenance.variables.shift()
+  expect(compareScenarioInstallations({ model, response: before }, { model: candidate, response: after })[0])
+    .toMatchObject({ candidatePresent: false, candidate: null, comparable: false, delta: null })
+})

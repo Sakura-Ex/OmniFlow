@@ -1,4 +1,5 @@
-import type { ReactNode, FC } from 'react'
+import type { ReactNode, FC, ComponentProps } from 'react'
+import type { Icon } from '@/common/components/Icon'
 import type { Resource } from '@/common/types/resource'
 
 /** Props passed to a modifier's custom card render-body component. */
@@ -24,10 +25,11 @@ export interface ModifierCardRenderProps {
   /** Recipe outputs available for context-aware UI rendering. */
   recipeOutputs?: Resource[]
   /** Machine hardware specifications for context-aware UI rendering. */
-  hardwareSpecs?: Record<string, unknown>
+  typeConfiguration?: Record<string, unknown>
 }
 
 /** Custom presentation for a modifier definition. */
 export interface ModifierUI {
-  renderBody: FC<ModifierCardRenderProps>
+  icon: ComponentProps<typeof Icon>['name']
+  renderBody?: FC<ModifierCardRenderProps>
 }

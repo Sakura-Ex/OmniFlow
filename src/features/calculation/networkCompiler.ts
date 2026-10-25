@@ -9,11 +9,13 @@ import { UnitSystem } from '@/common/units/UnitSystem'
 import { DEFAULT_UNIT_SNAPSHOT, defaultResourceUnit } from '@/common/units/defaults'
 import { identifyPorts, portIdentity } from '@/common/utils/ports'
 import { buildResourceId } from '@/common/utils/resourceId'
-import { connectionIssue, type GraphPort } from './graphPorts'
+import { type GraphPort } from './graphPorts'
+import { resolvePortNetworks } from './networkTopology'
 import { portKey } from './topology'
 import { NetworkConfigurationSchema, emptyNetworkConfiguration, type NetworkConfiguration } from './networkConfig'
 import { SplitterNodeDataSchema } from '@/common/schemas/splitter.schema'
 import { splitterPorts } from './splitter'
+import { resolveMachineLimits } from './machineLimits'
 
 /** Gross port expression survives cancellation in a conservation row. */
 export interface CompiledPort extends GraphPort {
@@ -134,12 +136,11 @@ export function compileNetwork(input: NetworkCompileInput): CompiledNetwork {
       if (!recipe) throw new Error(`Missing recipe: ${node.id}`)
       const payload = runModifierPipeline(recipe, environment)
       if (!payload.eligibility.eligible) throw new Error(`${node.id}: ${payload.eligibility.reasons.join('; ')}`)
+      payload.bom_occupancy = payload.bom_occupancy.filter(entry => (configuration.ports[portKey(node.id, portIdentity(entry.resource))]?.semantics.kind ?? 'flow') === 'flow')
       recipes[node.id] = payload
       const machine = configuration.machines[node.id]
-      const installed = machine ? machine.installed : recipe.mode === 'limit' ? recipe.manual_machines : null
-      if (recipe.mode === 'limit' && installed === undefined) throw new Error(`Fixed installation count required: ${node.id}`)
-      const upper = Math.min(machine?.operatingUpper ?? Infinity, installed ?? Infinity)
-      operation = addVariable(`operation:${node.id}`, 0, upper === Infinity ? null : upper, { kind: 'operation', nodeId: node.id, portKeys: payload.final_ports.map(({ port }) => portKey(node.id, portIdentity(port))) })
+      const limits = resolveMachineLimits(node.id, recipe, machine)
+      operation = addVariable(`operation:${node.id}`, 0, limits.effectiveUpper, { kind: 'operation', nodeId: node.id, portKeys: payload.final_ports.map(({ port }) => portKey(node.id, portIdentity(port))) })
       if (configuration.minimizeMachines) addObjective(operation, 1, configuration.minimizeMachines, node.id)
       graph = payload.final_ports.map(({ port, direction }) => ({ nodeId: node.id, portId: portIdentity(port), direction, resourceId: buildResourceId(port.category, port.id), port }))
     } else if (node.type === 'splitterNode') {
@@ -155,13 +156,17 @@ export function compileNetwork(input: NetworkCompileInput): CompiledNetwork {
       if (portIndex.has(key)) throw new Error(`Duplicate port identity: ${key}`)
       const policy = configuration.ports[key]
       const semantics = policy?.semantics.kind ?? 'flow'
-      const amount = node.type === 'recipeNode' || node.type === 'splitterNode' ? graphPort.port.amount : units.toRate(graphPort.port.amount, graphPort.port.unit ?? defaultResourceUnit(graphPort.port.category, graphPort.port.id), 'rate_per_sec', 1)
+      const quantity = node.type === 'recipeNode' ? graphPort.port.quantity_amount : graphPort.port.amount * units.registry.normalize(graphPort.port.unit ?? defaultResourceUnit(graphPort.port.category, graphPort.port.id)).scale
+      const amount = semantics === 'flow'
+        ? node.type === 'recipeNode' || node.type === 'splitterNode' ? graphPort.port.amount : units.toRate(graphPort.port.amount, graphPort.port.unit ?? defaultResourceUnit(graphPort.port.category, graphPort.port.id), 'rate_per_sec', 1)
+        : typeof quantity === 'number' ? quantity : NaN
+      if (semantics !== 'flow' && (graphPort.port.probability ?? 1) !== 1) throw new Error(`Non-flow quantities require deterministic amounts: ${key}`)
       if (!Number.isFinite(amount) || amount < 0 || !graphPort.port.id.trim()) throw new Error(`Invalid quantity/resource: ${key}`)
       const resourceUnit = graphPort.port.unit ?? defaultResourceUnit(graphPort.port.category, graphPort.port.id)
-      const unitKey = stable(resourceUnit)
+      const unitKey = stable([semantics, resourceUnit])
       let unit = rateUnitCache.get(unitKey)
       if (!unit) {
-        const rateDimensions = units.registry.normalize(units.rateQuantity(1, resourceUnit, 'rate_per_sec', 1).unit.expression).dimensions
+        const rateDimensions = units.registry.normalize(semantics === 'flow' ? units.rateQuantity(1, resourceUnit, 'rate_per_sec', 1).unit.expression : resourceUnit).dimensions
         unit = Object.entries(rateDimensions).map(([baseUnitId, exponent]) => ({ baseUnitId, exponent }))
         rateUnitCache.set(unitKey, unit)
       }
@@ -170,7 +175,7 @@ export function compileNetwork(input: NetworkCompileInput): CompiledNetwork {
       if (graphPort.port.scaling === 'per_installed_machine' && amount !== 0) {
         const recipe = input.recipes[node.id]
         const machine = configuration.machines[node.id]
-        const installed = machine ? machine.installed : recipe?.mode === 'limit' ? recipe.manual_machines : null
+        const installed = recipe ? resolveMachineLimits(node.id, recipe, machine).installed : machine?.installed ?? null
         if (installed === null || installed === undefined) throw new Error(`Fixed installation required for fixed load: ${key}`)
         port.constant = amount * installed
         port.variable = null
@@ -190,29 +195,12 @@ export function compileNetwork(input: NetworkCompileInput): CompiledNetwork {
   }
   for (const key of Object.keys(configuration.ports)) if (!portIndex.has(key)) throw new Error(`Configuration references missing port: ${key}`)
   for (const key of Object.keys(configuration.machines)) if (!recipes[key]) throw new Error(`Configuration references missing machine: ${key}`)
-  const parent = new Map(ports.map(port => [port.key, port.key]))
-  const find = (key: string): string => {
-    let root = key
-    while (parent.get(root) !== root) root = parent.get(root)!
-    let current = key
-    while (parent.get(current) !== root) {
-      const next = parent.get(current)!
-      parent.set(current, root)
-      current = next
-    }
-    return root
-  }
-  for (const edge of [...input.edges].sort((a, b) => a.id.localeCompare(b.id))) {
-    const issue = connectionIssue(edge, ports, portIndex)
-    if (issue) throw new Error(`Edge ${edge.id}: ${issue}`)
-    const a = find(portKey(edge.source, edge.sourceHandle!)), b = find(portKey(edge.target, edge.targetHandle!))
-    if (a !== b) parent.set(a < b ? b : a, a < b ? a : b)
-  }
+  const topology = resolvePortNetworks(ports, input.edges, configuration)
+  if (topology.issues.length) throw new Error(topology.issues[0].message)
   const nets = new Map<string, CompiledNet>()
   const dimensions = new Map<string, string>()
   for (const port of ports) {
-    const policy = configuration.ports[port.key]
-    port.netId = port.port.routing_mode === 'global' ? stable(['global', policy?.scopeId ?? 'document', port.resourceId, policy?.busId ?? 'default']) : stable(['wired', port.resourceId, find(port.key)])
+    port.netId = topology.netByPort.get(port.key)!
     const net = nets.get(port.netId) ?? { id: port.netId, resourceId: port.resourceId, ports: [], semantics: port.semantics }
     if (net.semantics !== port.semantics) throw new Error(`Mixed mathematical semantics: ${port.key}`)
     const signature = stable(port.unit)

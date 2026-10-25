@@ -6,7 +6,7 @@ import type { RecipeNodeData } from '@/common/types/recipe'
 
 it('creates independently identified endpoints for repeated resources with preserved input units', () => {
   const recipe: RecipeNodeData = {
-    recipe_id: 'r', machine_name: 'Mass', system: 'custom', duration_seconds: 1,
+    recipe_id: 'r', machine_name: 'Mass', system: 'custom', recipe_type_id: 'custom_generic', recipe_type_parameters: {}, duration_seconds: 1,
     inputs: ['process', 'cooling'].map((portId) => ({ portId, category: 'item', id: 'powder', amount: 1, unit: [{ baseUnitId: 'g', prefixId: 'k', exponent: 1 }] })),
     outputs: [], metadata: {},
   }
@@ -21,7 +21,7 @@ it('creates independently identified endpoints for repeated resources with prese
 })
 
 const recipe: RecipeNodeData = {
-  recipe_id: 'r', machine_name: 'Machine', system: 'custom', duration_seconds: 1,
+  recipe_id: 'r', machine_name: 'Machine', system: 'custom', recipe_type_id: 'custom_generic', recipe_type_parameters: {}, duration_seconds: 1,
   inputs: [{ portId: 'input', category: 'item', id: 'ore', amount: 2 }],
   outputs: [{ portId: 'output', category: 'item', id: 'product', amount: 1 }], metadata: {},
 }

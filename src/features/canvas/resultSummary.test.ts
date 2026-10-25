@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Node } from 'reactflow'
 import type { CalculateResponse } from '@/common/types/api'
 import { emptyNetworkConfiguration } from '@/common/schemas/network.schema'
-import { deliveryResources, deliverySummary, installationSummary, internalResultResources, resultQuantity, startupCanonicalAmount } from './resultSummary'
+import { deliveryResources, deliverySummary, installationSummary, internalResultResources, resultQuantity } from './resultSummary'
 import { documentResultEvidence, compiledResultEvidence } from './resultEvidence'
 import { DEFAULT_UNIT_SNAPSHOT } from '@/common/units/defaults'
 import { compileNetwork } from '@/features/calculation/networkCompiler'
@@ -45,17 +45,6 @@ describe('core result evidence', () => {
       { id: 'a', resourceId: 'item:waste', portKeys: [], source: 0, delivery: 0, spill: 3 },
       { id: 'b', resourceId: 'item:intermediate', portKeys: [], source: 0, delivery: 0, spill: 0 },
     ] })).toEqual(['item:intermediate'])
-  })
-
-  it('converts repeated startup declarations in their own source units', () => {
-    const evidence = documentResultEvidence([], {}, emptyNetworkConfiguration(), DEFAULT_UNIT_SNAPSHOT, {})
-    evidence.occupancyUnits.r = [[{ baseUnitId: 'g', prefixId: 'k', exponent: 1 }], [{ baseUnitId: 'g', exponent: 1 }]]
-    const result: CalculateResponse = { status: 'success', startup: { status: 'needs_confirmation', cycles: [], preheat: [], catalysts: [
-      { nodeId: 'r', resourceId: 'item:material', amount: 2 }, { nodeId: 'r', resourceId: 'item:material', amount: 3 },
-    ] } }
-    expect(startupCanonicalAmount(result, 0, evidence)).toBe(2000)
-    expect(startupCanonicalAmount(result, 1, evidence)).toBe(3)
-    expect(startupCanonicalAmount(result, 2, evidence)).toBeUndefined()
   })
 
   it('finds explicit deliveries, deduplicates resource identity and excludes spill and capacity', () => {

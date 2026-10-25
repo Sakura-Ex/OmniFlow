@@ -8,7 +8,7 @@ This file defines repository-wide working principles. Keep domain-specific requi
 
 - [Documentation index](docs/README.md): usage, architecture and contribution references.
 - [Interaction handbook](docs/interaction-design-handbook.md): workflows and interaction contracts.
-- [v2 design](docs/technical-design-v2-proposal.md) and [gap assessment](docs/v2-code-gap-assessment.md): calculation design and implementation limits.
+- [Technical design handbook](docs/technical-design-handbook.md) and [gap assessment](docs/v2-code-gap-assessment.md): calculation design and implementation limits.
 - [Testing](docs/testing.md): environment, commands and verification scope.
 - [Docstring guidelines](docs/DOCSTRING_GUIDELINES.md): documentation conventions.
 
@@ -22,6 +22,7 @@ Prioritize correctness, coherent design and long-term maintainability over minim
 - Compare local and structural solutions by correctness, clarity, maintenance cost and realistic extension needs. Prefer the structural solution when it removes the cause of recurring complexity; avoid abstractions justified only by hypothetical future features.
 - Explain substantial changes, tradeoffs, compatibility impacts and validation. Carry the chosen approach through implementation, caller migration, cleanup and documentation within the authorized scope. Ask when an unresolved product decision or expansion of scope requires user input, not merely because several files need to change.
 - Keep changes tied to the problem being solved. Avoid unrelated rewrites, but do not use minimal-diff or scope arguments to leave necessary architectural work unfinished.
+- Use independent sub-agent reviews periodically during development and before substantial feature delivery. Review responsibilities, authoritative state, shared rules, affected callers and meaningful integration coverage—not just working UI or passing tests. Resolve evidenced structural problems before proceeding; prefer coherent reuse over feature-specific shortcuts, without inventing abstractions for hypothetical needs.
 
 ## Architecture & Code Quality
 

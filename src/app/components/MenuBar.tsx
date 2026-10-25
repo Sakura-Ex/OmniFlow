@@ -5,10 +5,14 @@ import { useTranslation } from '@/common/i18n'
 import styles from './MenuBar.module.css'
 import { useNodeDisplayStore } from '@/features/settings/nodeDisplay.store'
 import { NODE_DISPLAY_MODES } from '@/common/types/nodeDisplay'
+import type { ManualLayoutAction } from '@/features/canvas/manualLayout'
+import type { ProductionLayoutDirection } from '@/features/canvas/productionLayout'
+import type { NetworkTraceMode } from '@/features/calculation/networkTrace'
 
 /** Optional capabilities stay visibly unavailable until a real handler is supplied. */
 export type MenuBarProps = {
   isDirty?: boolean
+  documentName?: string | null
   menuRef: RefObject<HTMLDivElement | null>
   openMenu: string | null
   setOpenMenu: (menu: string | null) => void
@@ -42,9 +46,24 @@ export type MenuBarProps = {
   onSaveAs?: () => void
   onOpenRecent?: () => void
   onOpenExample?: () => void
+  onManualLayout?: (action: ManualLayoutAction) => void
+  onProductionLayout?: (direction: ProductionLayoutDirection, byGroup?: boolean) => void
+  onTraceSelection?: (mode: NetworkTraceMode) => void
+  includeGlobalBus?: boolean
+  onToggleGlobalBus?: () => void
+  selectedNodeCount?: number
+  onGroupSelection?: () => void
+  onRenameGroup?: () => void
+  onUngroup?: () => void
+  hasSelectedGroup?: boolean
   handleInvertSelection?: () => void
   handleFocusSelection?: () => void
   handleZoom100?: () => void
+  onOpenScenarios?: () => void
+  onOpenRecovery?: () => void
+  onOpenParameterScan?: () => void
+  onOpenConstructionReport?: () => void
+  onOpenProblems?: () => void
   onReturnView?: () => void
   canReturnView?: boolean
   onToggleObjects?: () => void
@@ -54,6 +73,8 @@ export type MenuBarProps = {
   onToggleResults?: () => void
   onToggleEdgeLabels?: () => void
   onOpenShortcuts?: () => void
+  onOpenGuide?: () => void
+  onOpenAbout?: () => void
   showResults?: boolean
   showEdgeLabels?: boolean
   canUndo?: boolean
@@ -110,6 +131,8 @@ export function MenuBar(props: MenuBarProps) {
       null,
       { label: t('action.save'), icon: 'save', action: props.handleSaveCanvas },
       { label: t('action.saveAs'), icon: 'save', action: props.onSaveAs },
+      { label: t('scenario.title'), icon: 'folder', action: props.onOpenScenarios },
+      { label: t('recovery.title'), icon: 'clock', action: props.onOpenRecovery },
       null,
       { label: t('action.import'), icon: 'upload', action: props.handleImportClick },
       { label: t('action.export'), icon: 'download', action: props.handleExportJson },
@@ -138,31 +161,42 @@ export function MenuBar(props: MenuBarProps) {
       { label: t('action.clearSelection'), icon: 'clearSelection', action: props.handleClearSelection, shortcut: 'Esc', disabled: !hasSelection },
       { label: t('action.invertSelection'), icon: 'selectAll', action: props.handleInvertSelection, disabled: !hasCanvasContent },
       null,
-      { label: t('action.selectUpstream'), icon: 'undo' },
-      { label: t('action.selectDownstream'), icon: 'redo' },
-      { label: t('action.selectDirectUpstream'), icon: 'undo' },
-      { label: t('action.selectDirectDownstream'), icon: 'redo' },
-      { label: t('action.selectConnectedLine'), icon: 'link' },
-      { label: t('action.selectBetweenNodes'), icon: 'link' },
+      { label: t('action.selectUpstream'), icon: 'undo', action: props.onTraceSelection ? () => props.onTraceSelection!('upstream') : undefined, disabled: !hasSelectedNodes },
+      { label: t('action.selectDownstream'), icon: 'redo', action: props.onTraceSelection ? () => props.onTraceSelection!('downstream') : undefined, disabled: !hasSelectedNodes },
+      { label: t('action.selectDirectUpstream'), icon: 'undo', action: props.onTraceSelection ? () => props.onTraceSelection!('directUpstream') : undefined, disabled: !hasSelectedNodes },
+      { label: t('action.selectDirectDownstream'), icon: 'redo', action: props.onTraceSelection ? () => props.onTraceSelection!('directDownstream') : undefined, disabled: !hasSelectedNodes },
+      { label: t('action.selectConnectedLine'), icon: 'link', action: props.onTraceSelection ? () => props.onTraceSelection!('connected') : undefined, disabled: !hasSelectedNodes },
+      { label: t('action.selectBetweenNodes'), icon: 'link', action: props.onTraceSelection ? () => props.onTraceSelection!('between') : undefined, disabled: props.selectedNodeCount !== 2 },
       null,
-      { label: t('action.includeGlobalBus'), icon: 'link' },
+      { label: t('action.includeGlobalBus'), icon: 'link', action: props.onToggleGlobalBus, checked: props.includeGlobalBus },
     ],
     arrange: [
-      { label: t('action.arrangeSelection'), icon: 'wand' },
+      ...(['horizontal', 'vertical'] as const).map((direction, index): MenuAction => ({
+        label: t((['action.arrangeLeftToRight', 'action.arrangeTopToBottom'] as const)[index]), icon: 'wand',
+        action: props.onProductionLayout ? () => props.onProductionLayout!(direction) : undefined,
+        disabled: (props.selectedNodeCount ?? 0) < 2,
+      })),
+      ...(['horizontal', 'vertical'] as const).map((direction, index): MenuAction => ({
+        label: t((['action.arrangeGroupsLeftToRight', 'action.arrangeGroupsTopToBottom'] as const)[index]), icon: 'folder',
+        action: props.onProductionLayout ? () => props.onProductionLayout!(direction, true) : undefined,
+        disabled: (props.selectedNodeCount ?? 0) < 2,
+      })),
       null,
-      { label: t('action.alignLeft'), icon: 'selectAll' },
-      { label: t('action.alignCenter'), icon: 'selectAll' },
-      { label: t('action.alignRight'), icon: 'selectAll' },
-      { label: t('action.alignTop'), icon: 'selectAll' },
-      { label: t('action.alignMiddle'), icon: 'selectAll' },
-      { label: t('action.alignBottom'), icon: 'selectAll' },
+      ...(['left', 'center', 'right', 'top', 'middle', 'bottom'] as const).map((direction, index): MenuAction => ({
+        label: t((['action.alignLeft', 'action.alignCenter', 'action.alignRight', 'action.alignTop', 'action.alignMiddle', 'action.alignBottom'] as const)[index]),
+        icon: 'selectAll', action: props.onManualLayout ? () => props.onManualLayout!(direction) : undefined,
+        disabled: (props.selectedNodeCount ?? 0) < 2,
+      })),
       null,
-      { label: t('action.distributeHorizontally'), icon: 'selectAll' },
-      { label: t('action.distributeVertically'), icon: 'selectAll' },
+      ...(['horizontal', 'vertical'] as const).map((direction, index): MenuAction => ({
+        label: t((['action.distributeHorizontally', 'action.distributeVertically'] as const)[index]),
+        icon: 'selectAll', action: props.onManualLayout ? () => props.onManualLayout!(direction) : undefined,
+        disabled: (props.selectedNodeCount ?? 0) < 3,
+      })),
       null,
-      { label: t('action.groupSelection'), icon: 'folder' },
-      { label: t('action.renameGroup'), icon: 'folder' },
-      { label: t('action.ungroup'), icon: 'unlink' },
+      { label: t('action.groupSelection'), icon: 'folder', action: props.onGroupSelection, disabled: !hasSelectedNodes },
+      { label: t('action.renameGroup'), icon: 'folder', action: props.onRenameGroup, disabled: !props.hasSelectedGroup },
+      { label: t('action.ungroup'), icon: 'unlink', action: props.onUngroup, disabled: !props.hasSelectedGroup },
     ],
     add: [
       { label: t('action.recipe'), icon: 'plus', action: props.handleAddFurnace },
@@ -177,7 +211,9 @@ export function MenuBar(props: MenuBarProps) {
       { label: t('action.focusSelection'), icon: 'fitView', action: props.handleFocusSelection, disabled: !hasSelection },
       { label: t('action.returnView'), icon: 'undo', action: props.onReturnView, disabled: !props.canReturnView },
       { label: t('action.zoom100'), icon: 'fitView', action: props.handleZoom100 },
-      { label: t('action.locateProblemNodes'), icon: 'warning' },
+      { label: t('action.locateProblemNodes'), icon: 'warning', action: props.onOpenProblems },
+      { label: t('build.title'), icon: 'folder', action: props.onOpenConstructionReport },
+      { label: t('scan.title'), icon: 'settings', action: props.onOpenParameterScan, disabled: !hasCanvasContent },
       null,
       { label: t('action.results'), icon: 'check', action: props.onToggleResults, checked: props.showResults },
       { label: t('action.edgeLabels'), icon: 'link', action: props.onToggleEdgeLabels, checked: props.showEdgeLabels },
@@ -196,8 +232,8 @@ export function MenuBar(props: MenuBarProps) {
     settings: [],
     help: [
       { label: t('action.shortcuts'), icon: 'selectAll', action: props.onOpenShortcuts },
-      { label: t('action.guide'), icon: 'folder' },
-      { label: t('action.about'), icon: 'settings' },
+      { label: t('action.guide'), icon: 'folder', action: props.onOpenGuide },
+      { label: t('action.about'), icon: 'settings', action: props.onOpenAbout },
     ],
   }
   const focusItems = (id: string, last = false) => {
@@ -315,6 +351,7 @@ export function MenuBar(props: MenuBarProps) {
       <div className={styles.utilities} role="menubar" aria-label={t('menu.settings')}>
         {utilityMenuIds.map(renderMenu)}
       </div>
+      {props.documentName && <span className={styles.status} title={props.documentName}><span className={styles.statusText}>{props.documentName}</span></span>}
       {props.isDirty && <span className={styles.status} role="status">{t('shell.unsaved')}</span>}
     </div>
   )

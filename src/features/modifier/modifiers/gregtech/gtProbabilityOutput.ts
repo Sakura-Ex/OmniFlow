@@ -1,5 +1,5 @@
 import { gtEuPerTick } from './gtUnits'
-import type { IMachineModifier, PipelineContext } from '../../modifier.types'
+import type { RecipeModifierDefinition, PipelineContext } from '../../modifier.types'
 import type { Resource } from '@/common/types/resource'
 import { GT_VOLTAGE_TIERS, computePowerPool, toGtHatches } from './gtPower'
 
@@ -21,12 +21,12 @@ function tierIndex(tierId: string): number {
  * recipe's required tier and the machine's highest installed tier. Each tier of difference
  * applies a configurable per-resource probability boost.
  */
-export const gtProbabilityOutputModifier: IMachineModifier = {
+export const gtProbabilityOutputModifier: RecipeModifierDefinition = {
   apiVersion: 2,
   version: 2,
   id: 'gt_probability_output',
   name: 'GT Probability Output',
-  compatible_archetypes: ['gt_electric'],
+  compatible_recipe_types: ['gt_electric'],
   max_placements: 1,
   ui_schema: [],
   evaluate: (ctx: PipelineContext, uiState: Record<string, unknown>) => {
@@ -36,7 +36,7 @@ export const gtProbabilityOutputModifier: IMachineModifier = {
     const recipeTierEntry = GT_VOLTAGE_TIERS.find((t) => t.euPerAmp >= baseEu)
     const recipeTierIdx = recipeTierEntry ? tierIndex(recipeTierEntry.id) : -1
 
-    const hatches = toGtHatches(ctx.hardwareSpecs.energyHatches)
+    const hatches = toGtHatches(ctx.typeConfiguration.energyHatches)
     const { highestTier } = computePowerPool(hatches)
     const machineTierIdx = tierIndex(highestTier)
 

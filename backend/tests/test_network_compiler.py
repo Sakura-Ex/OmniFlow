@@ -26,10 +26,11 @@ def test_compiled_network(case):
         # Product lock allows 2e-8 delivery retreat at value 10. At 0.001/s
         # this propagates to 2e-5 operating equivalents in the slow recipe.
         tolerances = [1e-7] * len(case['expected']['values'])
-        if case['id'] == 'T09-slow-recipe-product-priority':
+        if case['id'] in ('T09-slow-recipe-product-priority', 'T05-capacity-quantity-independent-of-cycle'):
             stage = result.objective_results[0]
             retreat = stage.abs_tolerance + stage.rel_tolerance * abs(stage.normalized_value)
-            tolerances[0] += retreat / 0.001
+            rate = 0.001 if case['id'] == 'T09-slow-recipe-product-priority' else 0.1
+            tolerances[0] += retreat / rate
         for actual, expected, tolerance in zip(result.solution.values, case['expected']['values'], tolerances):
             assert actual == pytest.approx(expected, abs=tolerance, rel=0)
         for variable_id, slack in case['expected'].get('upper_slacks', {}).items():

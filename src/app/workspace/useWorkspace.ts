@@ -94,6 +94,9 @@ export function useWorkspace({ nodes, edges, flow, request, activate }: {
     if (!panels.properties || selection === target.selection) return
     const [ids, edgeIds] = JSON.parse(selection) as [string[], string[]]
     const id = ids.length === 1 && edgeIds.length === 0 ? ids[0] : null
+    // ReactFlow has already changed live selection. Keep the accepted editor's
+    // targets current while it saves/discards, including repeated pending events.
+    restoreSelection(target.selection)
     request(() => {
       // A later ReactFlow selection event must not replace an already pending navigation.
       restoreSelection(selection)
@@ -159,6 +162,21 @@ export function useWorkspace({ nodes, edges, flow, request, activate }: {
     setCanReturn(true)
     void instance.fitView({ nodes: [node], padding: 0.6, maxZoom: 1 })
   }
+  const selectMany = (ids: string[]) => request(() => {
+    const canvas = useCanvasStore.getState()
+    const selected = new Set(ids)
+    canvas.setNodes(canvas.nodes.map(node => ({ ...node, selected: selected.has(node.id) })))
+    canvas.setEdges(canvas.edges.map(edge => ({ ...edge, selected: false })))
+  })
+  const locateMany = (ids: string[], viewport?: Viewport) => {
+    const instance = flow.current
+    const members = useCanvasStore.getState().nodes.filter(node => ids.includes(node.id))
+    if (!instance || !members.length) return
+    previousView.current ??= instance.getViewport()
+    setCanReturn(true)
+    if (viewport) void instance.setViewport(viewport)
+    else void instance.fitView({ nodes: members, padding: 0.3, maxZoom: 1 })
+  }
   const returnView = () => {
     if (previousView.current) void flow.current?.setViewport(previousView.current)
     previousView.current = null
@@ -178,5 +196,5 @@ export function useWorkspace({ nodes, edges, flow, request, activate }: {
     activateRef.current(null, 'boundaries')
   }, [])
   return { ...panels, target, expanded, setExpanded, recipeWindow, setRecipeWindow, generation, openProperties, closeProperties, toggleObjects,
-    select: (id: string) => request(() => select(id)), locate, returnView, canReturn, reset }
+    select: (id: string) => request(() => select(id)), selectMany, locateMany, locate, returnView, canReturn, reset }
 }

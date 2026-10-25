@@ -1,0 +1,112 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { isValidElement, type ReactElement, type ReactNode } from 'react'
+import { useCanvasStore } from '@/features/canvas/canvas.store'
+import { useRecipeStore } from '@/features/recipe/recipe.store'
+import type { EditorDraft } from '@/common/components/EditorDraftContext'
+import { captureSnapshot, restoreSnapshot } from '@/features/canvas/hooks/useUndoRedo'
+import { createHistory } from '@/common/utils/history'
+import { BatchMachineLimitsEditor } from './BatchMachineLimitsEditor'
+
+const hooks = vi.hoisted(() => ({ slots: [] as unknown[], cursor: 0, draft: null as EditorDraft | null, commit: null as ((action: () => void) => void) | null }))
+vi.mock('react', async original => ({ ...await original<typeof import('react')>(),
+  useState: (initial: unknown) => { const index = hooks.cursor++; if (!(index in hooks.slots)) hooks.slots[index] = typeof initial === 'function' ? initial() : initial; return [hooks.slots[index], (value: unknown) => { hooks.slots[index] = typeof value === 'function' ? value(hooks.slots[index]) : value }] },
+  useMemo: (calculate: () => unknown) => calculate(),
+}))
+vi.mock('@/common/components/DocumentEditContext', () => ({ useDocumentEdit: () => hooks.commit }))
+vi.mock('@/common/components/EditorDraftContext', () => ({ useEditorDraft: (draft: EditorDraft) => { hooks.draft = draft } }))
+vi.mock('@/common/i18n', () => ({ useTranslation: () => ({ t: (key: string, values?: Record<string, unknown>) => key + (values ? JSON.stringify(values) : '') }) }))
+vi.mock('@/features/canvas/canvas.store', async original => {
+  const module = await original<typeof import('@/features/canvas/canvas.store')>()
+  return { ...module, useCanvasStore: Object.assign((select: (state: ReturnType<typeof module.useCanvasStore.getState>) => unknown) => select(module.useCanvasStore.getState()), module.useCanvasStore) }
+})
+vi.mock('@/features/recipe/recipe.store', async original => {
+  const module = await original<typeof import('@/features/recipe/recipe.store')>()
+  return { ...module, useRecipeStore: Object.assign((select: (state: ReturnType<typeof module.useRecipeStore.getState>) => unknown) => select(module.useRecipeStore.getState()), module.useRecipeStore) }
+})
+
+/** Visible values and events used by the existing form contract. */
+type ControlProps = { children?: ReactNode; onChange?: (value: unknown) => void; onSubmit?: (event: { preventDefault: () => void }) => void; onClick?: () => void; value?: string; role?: string; disabled?: boolean; 'aria-label'?: string }
+/** Flatten handler-bearing elements without executing child components.
+ * @param node - Batch editor tree.
+ * @returns Rendered controls.
+ */
+function elements(node: ReactNode): ReactElement<ControlProps>[] {
+  if (Array.isArray(node)) return node.flatMap(elements)
+  if (!isValidElement<ControlProps>(node)) return []
+  return [node, ...elements(node.props.children)]
+}
+const initial = { canvas: useCanvasStore.getState(), recipes: useRecipeStore.getState() }
+let identity: unknown, history: ReturnType<typeof createHistory<ReturnType<typeof captureSnapshot>>>
+const selection = JSON.stringify([['a', 'b', 's'], ['edge']])
+const getDocumentIdentity = () => identity
+const render = () => { hooks.cursor = 0; return elements(BatchMachineLimitsEditor({ selection, getDocumentIdentity })) }
+const mode = (value: string) => render().find(control => control.props['aria-label'] === 'batchMachine.upper')!.props.onChange!(value)
+const amount = (value: string) => render().find(control => control.props['aria-label'] === 'batchMachine.amount')!.props.onChange!({ target: { value } })
+const apply = () => render().find(control => control.type === 'form')!.props.onSubmit!({ preventDefault: vi.fn() })
+const applyButton = () => render().find(control => control.type === 'button' && String(control.props.children).startsWith('batchMachine.apply'))!
+beforeEach(() => {
+  hooks.slots = []; hooks.cursor = 0; hooks.draft = null; identity = {}
+  useCanvasStore.getState().resetCanvas(); useRecipeStore.setState({ recipes: {} })
+  const canvas = useCanvasStore.getState()
+  for (const id of ['a', 'b']) canvas.addRecipeNode(id, { recipe_type_id: 'custom_generic', recipe_type_parameters: {}, recipe_id: id, machine_name: `Machine ${id}`, system: 'custom', mode: 'auto', duration_seconds: 1, inputs: [], outputs: [], metadata: {} }, { id, type: 'recipeNode', selected: true, position: { x: 0, y: 0 }, data: {} })
+  canvas.addNode({ id: 's', type: 'sourceNode', selected: true, position: { x: 0, y: 0 }, data: { ports: [] } })
+  canvas.setEdges([{ id: 'edge', source: 'a', target: 'b', selected: true }])
+  canvas.setNetworkConfiguration({ version: 1, ports: {}, machines: { a: { installed: 4, operatingUpper: 2 }, b: { installed: null, operatingUpper: 2 } } })
+  history = createHistory({ capture: () => captureSnapshot(useCanvasStore.getState().nodes, useCanvasStore.getState().edges), restore: snapshot => {
+    const selectedNodes = new Set(useCanvasStore.getState().nodes.filter(node => node.selected).map(node => node.id)), selectedEdges = new Set(useCanvasStore.getState().edges.filter(edge => edge.selected).map(edge => edge.id))
+    restoreSnapshot(snapshot); canvas.setNodes(snapshot.nodes.map(node => ({ ...node, selected: selectedNodes.has(node.id) }))); canvas.setEdges(snapshot.edges.map(edge => ({ ...edge, selected: selectedEdges.has(edge.id) })))
+  } })
+  hooks.commit = vi.fn(history.commit)
+})
+afterEach(() => { useCanvasStore.setState(initial.canvas, true); useRecipeStore.setState(initial.recipes, true) })
+
+it('shows applicable names, skipped scope and current value without creating an initial draft', () => {
+  const controls = render(), all = JSON.stringify(controls.map(control => control.props.children).filter(value => typeof value === 'string'))
+  expect(all).toContain('Machine a'); expect(all).toContain('Machine b')
+  expect(all).toContain('batchMachine.skippedNodes'); expect(all).toContain('batchMachine.skippedEdges')
+  expect(controls.find(control => control.props['aria-label'] === 'batchMachine.amount')!.props.value).toBe('2')
+  expect(hooks.draft?.dirty).toBe(false)
+  expect(applyButton().props.disabled).toBe(true)
+})
+
+it('does not apply on field change; applies explicitly once and follows undo without stale success text', () => {
+  amount('3'); render()
+  expect(hooks.draft?.dirty).toBe(true)
+  expect(useCanvasStore.getState().networkConfiguration.machines.a.operatingUpper).toBe(2)
+  apply(); render()
+  expect(hooks.commit).toHaveBeenCalledOnce()
+  expect(hooks.draft?.dirty).toBe(false)
+  expect(render().some(control => control.props.role === 'status')).toBe(true)
+  history.undo()
+  expect(render().find(control => control.props['aria-label'] === 'batchMachine.amount')!.props.value).toBe('2')
+  expect(render().some(control => control.props.role === 'status')).toBe(false)
+})
+
+it('preserves dirty input on external policy or same-content document changes until explicit reload', () => {
+  amount('4'); render()
+  const canvas = useCanvasStore.getState()
+  canvas.setNetworkConfiguration({ ...canvas.networkConfiguration, machines: { ...canvas.networkConfiguration.machines, a: { installed: 4, operatingUpper: 5 } } })
+  expect(render().find(control => control.props['aria-label'] === 'batchMachine.amount')!.props.value).toBe('4')
+  expect(render().some(control => control.props.role === 'alert' && control.props.children === 'workspace.conflict')).toBe(true)
+  expect(applyButton().props.disabled).toBe(true)
+  identity = {}
+  expect(hooks.draft!.save()).toBe(false)
+  expect(hooks.commit).not.toHaveBeenCalled()
+  render().find(control => control.type === 'button' && control.props.children === 'workspace.reload')!.props.onClick!()
+  expect(render().some(control => control.props.role === 'alert')).toBe(false)
+  expect(hooks.draft?.dirty).toBe(false)
+})
+
+it('requires an explicit choice for mixed values and supports zero, unlimited and invalid input', () => {
+  const canvas = useCanvasStore.getState()
+  canvas.setNetworkConfiguration({ ...canvas.networkConfiguration, machines: { ...canvas.networkConfiguration.machines, b: { installed: null, operatingUpper: 1 } } })
+  expect(render().find(control => control.props['aria-label'] === 'batchMachine.upper')!.props.value).toBe('')
+  expect(applyButton().props.disabled).toBe(true)
+  mode('limited'); amount('-1'); render()
+  expect(hooks.draft!.save()).toBe(false)
+  expect(hooks.commit).not.toHaveBeenCalled()
+  amount('0'); apply()
+  expect(useCanvasStore.getState().networkConfiguration.machines.b.operatingUpper).toBe(0)
+  mode('unlimited'); apply()
+  expect(useCanvasStore.getState().networkConfiguration.machines.a.operatingUpper).toBeNull()
+})

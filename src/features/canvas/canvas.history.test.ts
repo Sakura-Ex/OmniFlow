@@ -1,7 +1,8 @@
 import { createHistory } from '@/common/utils/history'
-import { beforeEach, expect, it } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
 import type { Node } from 'reactflow'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
+import { useNodeDisplayStore } from '@/features/settings/nodeDisplay.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
 import { captureSnapshot, restoreSnapshot, captureNodes, restoreRecipes } from './hooks/useUndoRedo'
@@ -11,7 +12,7 @@ beforeEach(() => useRecipeStore.setState({ recipes: {} }))
 
 it('captures pre-edit authoritative ports and restores their identities for undo and redo', () => {
   useRecipeStore.getState().setRecipe('r', {
-    recipe_id: 'r', machine_name: 'Machine', system: 'custom', duration_seconds: 1,
+    recipe_id: 'r', machine_name: 'Machine', system: 'custom', recipe_type_id: 'custom_generic', recipe_type_parameters: {}, duration_seconds: 1,
     inputs: [
       { category: 'fluid', id: 'water', amount: 2, portId: 'process' },
       { category: 'fluid', id: 'water', amount: 3, portId: 'cooling' },
@@ -28,16 +29,16 @@ it('captures pre-edit authoritative ports and restores their identities for undo
   expect(before[0].data._computed).toBeUndefined()
 })
 
-it('migrates database graph handles using authoritative recipes and replaces the previous document', () => {
+it('loads database graph identities using authoritative recipes and replaces the previous document', () => {
   const recipe = {
-    recipe_id: 'r', machine_name: 'Machine', system: 'custom', duration_seconds: 1,
-    inputs: [{ category: 'item', id: 'ore', amount: 1 }], outputs: [], metadata: {},
+    recipe_id: 'r', machine_name: 'Machine', system: 'custom', recipe_type_id: 'custom_generic', recipe_type_parameters: {}, duration_seconds: 1,
+    inputs: [{ portId: 'ore-in', category: 'item', id: 'ore', amount: 1 }], outputs: [], metadata: {},
   }
   useRecipeStore.getState().setRecipe('previous', recipe)
   useCanvasStore.getState().loadFromDB('canvas', 'project', [
     { id: 'r', type: 'recipeNode', position: { x: 0, y: 0 }, data: { label: 'Display only' } },
-    { id: 's', type: 'sourceNode', position: { x: 0, y: 0 }, data: { ports: [{ category: 'item', id: 'ore', amount: 2 }] } },
-  ], [{ id: 'e', source: 's', target: 'r', sourceHandle: 'item:ore', targetHandle: 'item:ore' }],
+    { id: 's', type: 'sourceNode', position: { x: 0, y: 0 }, data: { ports: [{ portId: 'ore-out', category: 'item', id: 'ore', amount: 2 }] } },
+  ], [{ id: 'e', source: 's', target: 'r', sourceHandle: 'ore-out', targetHandle: 'ore-in' }],
   { x: 0, y: 0, zoom: 1 }, { r: recipe })
   const graph = useCanvasStore.getState()
   expect(Object.keys(useRecipeStore.getState().recipes)).toEqual(['r'])
@@ -58,7 +59,7 @@ it('undoes and redoes TPS, registry units and installed quantities through the r
     canvas.resetCanvas()
     useRecipeStore.setState({ recipes: {} })
     canvas.addRecipeNode('machine', {
-      recipe_id: 'machine', machine_name: 'Machine', system: 'custom', duration_seconds: 1,
+      recipe_id: 'machine', machine_name: 'Machine', system: 'custom', recipe_type_id: 'custom_generic', recipe_type_parameters: {}, duration_seconds: 1,
       inputs: [], outputs: [], metadata: {},
     }, { id: 'machine', type: 'recipeNode', position: { x: 0, y: 0 }, data: {} })
     const initial = captureSnapshot(useCanvasStore.getState().nodes, [])
@@ -92,5 +93,72 @@ it('undoes and redoes TPS, registry units and installed quantities through the r
     expect(useRecipeStore.getState().recipes.machine.machine_name).toBe('Machine')
     expect(useCanvasStore.getState().calculationStatus).toBe('stale')
     expect(history.canRedo()).toBe(false)
+  } finally { restore(original) }
+})
+
+it('restores display mode through presentation-only undo, redo and rollback without changing preference or calculation', () => {
+  const originalCanvas = useCanvasStore.getState(), originalMode = useNodeDisplayStore.getState().mode
+  const storage = { getItem: vi.fn(() => 'compact'), setItem: vi.fn() }
+  vi.stubGlobal('localStorage', storage)
+  try {
+    useCanvasStore.setState({ nodes: [], edges: [], calculationStatus: 'success' })
+    useNodeDisplayStore.getState().restoreMode('compact')
+    const capture = () => captureSnapshot(useCanvasStore.getState().nodes, useCanvasStore.getState().edges)
+    const history = createHistory({ capture, restore: restoreSnapshot })
+    const initial = capture()
+    history.commit(() => useNodeDisplayStore.getState().restoreMode('detailed'))
+    expect(history.canUndo()).toBe(true)
+    expect(initial.nodeDisplayMode).toBe('compact')
+    history.undo()
+    expect(useNodeDisplayStore.getState().mode).toBe('compact')
+    expect(useCanvasStore.getState().calculationStatus).toBe('success')
+    history.redo()
+    expect(useNodeDisplayStore.getState().mode).toBe('detailed')
+    expect(useCanvasStore.getState().calculationStatus).toBe('success')
+    const revision = history.getRevision()
+    expect(() => history.commit(() => {
+      useNodeDisplayStore.getState().restoreMode('standard')
+      throw new Error('application failed')
+    })).toThrow('application failed')
+    expect(useNodeDisplayStore.getState().mode).toBe('detailed')
+    expect(history.getRevision()).toBe(revision)
+    expect(useCanvasStore.getState().calculationStatus).toBe('success')
+    expect(storage.setItem).not.toHaveBeenCalled()
+  } finally {
+    useCanvasStore.setState(originalCanvas, true)
+    useNodeDisplayStore.getState().restoreMode(originalMode)
+    vi.unstubAllGlobals()
+  }
+})
+
+it('restores display mode with changed calculation inputs on undo, redo and failed document application', () => {
+  const canvas = useCanvasStore.getState(), original = captureSnapshot(canvas.nodes, canvas.edges)
+  const restore = (snapshot: ReturnType<typeof captureSnapshot>) => {
+    restoreSnapshot(snapshot)
+    useCanvasStore.getState().setNodes(snapshot.nodes)
+    useCanvasStore.getState().setEdges(snapshot.edges)
+  }
+  try {
+    const capture = () => captureSnapshot(useCanvasStore.getState().nodes, useCanvasStore.getState().edges)
+    const history = createHistory({ capture, restore })
+    const initial = capture(), nextMode = initial.nodeDisplayMode === 'detailed' ? 'standard' : 'detailed'
+    const nextTps = initial.environment.ticksPerSecond === 40 ? 60 : 40
+    history.commit(() => {
+      useSettingsStore.getState().setTps(nextTps)
+      useNodeDisplayStore.getState().restoreMode(nextMode)
+    })
+    history.undo()
+    expect(useSettingsStore.getState().units).toEqual(initial.environment)
+    expect(useNodeDisplayStore.getState().mode).toBe(initial.nodeDisplayMode)
+    history.redo()
+    expect(useSettingsStore.getState().tps).toBe(nextTps)
+    expect(useNodeDisplayStore.getState().mode).toBe(nextMode)
+    expect(() => history.commit(() => {
+      useSettingsStore.getState().setTps(initial.environment.ticksPerSecond)
+      useNodeDisplayStore.getState().restoreMode(initial.nodeDisplayMode)
+      throw new Error('application failed')
+    })).toThrow('application failed')
+    expect(useSettingsStore.getState().tps).toBe(nextTps)
+    expect(useNodeDisplayStore.getState().mode).toBe(nextMode)
   } finally { restore(original) }
 })

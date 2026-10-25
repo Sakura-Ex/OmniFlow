@@ -37,7 +37,7 @@ export function useCanvasState(initialNodes: Node[], initialEdges: Edge[], initi
   useLayoutEffect(() => {
     if (initRef.current) return
     if (initialEnvironment) useSettingsStore.getState().setEnvironment(initialEnvironment)
-    const graph = normalizeGraph(initialNodes, initialEdges, {}, true)
+    const graph = normalizeGraph(initialNodes, initialEdges, {})
     useRecipeStore.getState().loadAll(graph.recipes)
     setNodes(graph.nodes)
     setEdges(graph.edges)

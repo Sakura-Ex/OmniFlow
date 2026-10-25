@@ -1,0 +1,53 @@
+import type { Node } from 'reactflow'
+
+/** Supported outline alignments and equal-gap distributions. */
+export type ManualLayoutAction = 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom' | 'horizontal' | 'vertical'
+/** User-facing reasons for leaving the selection unchanged. */
+export type LayoutFailure = 'selection' | 'dimensions' | 'locked' | 'space'
+/** Complete arrangement or atomic refusal with no partial node update. */
+export type LayoutResult = { ok: true; nodes: Node[] } | { ok: false; reason: LayoutFailure }
+
+/** Arrange selected node outlines in canvas coordinates without changing graph data.
+ * @param nodes - Current measured canvas nodes; unselected nodes retain their identity.
+ * @param action - Alignment edge/center or equal-gap distribution axis.
+ * @returns Atomic position update, or a reason why the entire operation is unavailable.
+ */
+export function arrangeNodes(nodes: Node[], action: ManualLayoutAction): LayoutResult {
+  const selected = nodes.filter(node => node.selected)
+  const distribute = action === 'horizontal' || action === 'vertical'
+  if (selected.length < (distribute ? 3 : 2)) return { ok: false, reason: 'selection' }
+  if (selected.some(node => node.draggable === false || node.parentNode || node.parentId)) return { ok: false, reason: 'locked' }
+  if (selected.some(node => !Number.isFinite(node.width) || !Number.isFinite(node.height)
+    || node.width! <= 0 || node.height! <= 0 || !Number.isFinite(node.position.x) || !Number.isFinite(node.position.y))) {
+    return { ok: false, reason: 'dimensions' }
+  }
+  const axis = ['left', 'center', 'right', 'horizontal'].includes(action) ? 'x' : 'y'
+  const size = axis === 'x' ? 'width' : 'height'
+  const start = Math.min(...selected.map(node => node.position[axis]))
+  const end = Math.max(...selected.map(node => node.position[axis] + node[size]!))
+  if (!Number.isFinite(end)) return { ok: false, reason: 'dimensions' }
+  const positions = new Map<string, number>()
+  if (distribute) {
+    // Stable sorting preserves document order when two nodes start at the same coordinate.
+    const ordered = [...selected].sort((a, b) => a.position[axis] - b.position[axis])
+    const gap = (end - start - ordered.reduce((total, node) => total + node[size]!, 0)) / (ordered.length - 1)
+    if (!Number.isFinite(gap) || gap < 0) return { ok: false, reason: 'space' }
+    let cursor = start
+    for (const node of ordered) {
+      positions.set(node.id, cursor)
+      cursor += node[size]! + gap
+    }
+  } else {
+    for (const node of selected) {
+      const value = action === 'left' || action === 'top' ? start
+        : action === 'right' || action === 'bottom' ? end - node[size]!
+          : (start + end - node[size]!) / 2
+      positions.set(node.id, value)
+    }
+  }
+  if ([...positions.values()].some(value => !Number.isFinite(value))) return { ok: false, reason: 'space' }
+  return { ok: true, nodes: nodes.map(node => {
+    const value = positions.get(node.id)
+    return value === undefined || value === node.position[axis] ? node : { ...node, position: { ...node.position, [axis]: value } }
+  }) }
+}

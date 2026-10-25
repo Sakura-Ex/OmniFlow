@@ -13,8 +13,8 @@ export type CalculationNodeResult = {
 }
 /** Separate gross boundary totals on one conserved Net. */
 export type NetSummary = { id: string; resourceId: string; portKeys: string[]; source: number; delivery: number; spill: number }
-/** Startup evidence is separate from steady-state feasibility. */
-export type StartupChecklist = { status: 'needs_confirmation' | 'not_assessed'; catalysts: Array<{ nodeId: string; resourceId: string; amount: number }>; cycles: string[][]; preheat: Array<{ nodeId: string; requirement: string }> }
+/** Startup evidence is separate from steady-state feasibility; each declaration carries its canonical material quantity. */
+export type StartupChecklist = { status: 'needs_confirmation' | 'not_assessed'; catalysts: Array<{ nodeId: string; resourceId: string; canonicalAmount: number }>; cycles: string[][]; preheat: Array<{ nodeId: string; requirement: string }> }
 /** Internal view model; HTTP transport uses LPResponse exclusively. */
 export type CalculateResponse = {
   status: 'success' | 'invalid_model' | 'unbounded' | 'infeasible' | 'limit_reached' | 'solver_error'

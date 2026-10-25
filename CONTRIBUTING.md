@@ -14,7 +14,7 @@ Read [Repository Guidelines](AGENTS.md) for the shared implementation strategy, 
 ## Supporting References
 
 - [Docstring examples](docs/DOCSTRING_GUIDELINES.md)
-- [Technical design v2 proposal](docs/technical-design-v2-proposal.md)
+- [Technical design handbook](docs/technical-design-handbook.md)
 - [Current implementation gap assessment](docs/v2-code-gap-assessment.md)
 
 Design proposals describe intended behavior, not proof that a feature is implemented. Historical task specifications and completion reports are not standing instructions.

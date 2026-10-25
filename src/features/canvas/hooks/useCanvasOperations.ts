@@ -100,11 +100,13 @@ export function useCanvasOperations({
       recipe_id: `recipe_${id}`,
       machine_name: 'Generic Machine',
       system: 'gregtech',
+      recipe_type_id: 'gt_electric',
       inputs: [],
       outputs: [],
       duration_seconds: 5,
       mode: 'auto',
-      metadata: { eu_per_tick: 32, can_overclock: true },
+      recipe_type_parameters: { eu_per_tick: 32 },
+      metadata: {},
     }
     const newNode: Node<RecipeNodeData> = {
       id,
@@ -123,6 +125,8 @@ export function useCanvasOperations({
       recipe_id: `custom_${id}`,
       machine_name: 'Custom Machine',
       system: 'custom',
+      recipe_type_id: 'custom_generic',
+      recipe_type_parameters: {},
       inputs: [],
       outputs: [],
       duration_seconds: 1,

@@ -24,13 +24,13 @@ afterEach(() => {
 
 it('saves authoritative recipe data and isolates the snapshot from subsequent store edits', () => {
   useCanvasStore.getState().addRecipeNode('r', {
-    recipe_id: 'r', machine_name: 'Authoritative', system: 'custom', duration_seconds: 1,
+    recipe_id: 'r', machine_name: 'Authoritative', system: 'custom', recipe_type_id: 'custom_generic', duration_seconds: 1,
     inputs: [], outputs: [], metadata: {},
   }, { id: 'r', type: 'recipeNode', position: { x: 10, y: 20 }, data: { machine_name: 'Obsolete node copy', utilization: 0.5 } })
   const snapshot = captureDocument()
   expect(snapshot.domain.recipes.r.machine_name).toBe('Authoritative')
-  expect(snapshot.domain.recipes.r._computed).toBeUndefined()
-  expect(snapshot.ui.nodes[0].data).toEqual({ label: 'Authoritative' })
+  expect(snapshot.domain.recipes.r).not.toHaveProperty('_computed')
+  expect(snapshot.ui.nodes[0].data).toEqual({})
   useRecipeStore.getState().updateRecipe('r', { machine_name: 'Edited later' })
   useSettingsStore.getState().setTps(40)
   useCanvasStore.getState().setNodes([{ ...useCanvasStore.getState().nodes[0], position: { x: 90, y: 80 } }])
@@ -50,7 +50,8 @@ it('keeps selection, measured geometry and solver results out of saved identity'
     calculationStatus: 'success', documentRevision: 99, systemInputs: { ore: 10 }, isDirty: true,
   })
   expect(baseline.isDirty(captureDocument())).toBe(false)
-  expect(captureDocument().ui.nodes[0].data.ports[0].amount).toBe(2)
+  const saved = captureDocument().ui.nodes[0]
+  expect('ports' in saved.data && saved.data.ports[0].amount).toBe(2)
 })
 
 it('tracks document changes in environment, resource dictionary, planning policy and graph position', () => {

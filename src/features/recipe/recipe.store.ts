@@ -1,10 +1,11 @@
+import { captureRecipeTypeUtilityOverrides } from '@/features/modifier/recipeTypeUtilities'
 import { legacyUnit } from '@/common/units/defaults'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { create } from 'zustand'
 import type { RecipeNodeData } from '@/common/types/recipe'
 import type { ComputedNodePayload } from '@/common/types/resource'
 import { ensureRecipeDataShape, previewModifierPipeline, computationKey } from '@/features/modifier/modifier.pipeline'
-import { applyArchetypeToInputs } from '@/data/archetypes/index'
+import { changeRecipeType } from '@/features/modifier/recipeTypeTransition'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
 import { buildResourceId } from '@/common/utils/resourceId'
 import { flattenRecipeResources } from '@/common/utils/recipeResources'
@@ -19,8 +20,8 @@ export type RecipeStore = {
   updateRecipe: (nodeId: string, patch: Partial<RecipeNodeData>) => void
   /** Remove the recipe for a given node. */
   removeRecipe: (nodeId: string) => void
-  /** Switch the archetype of a recipe, re-applying archetype-driven inputs/outputs. */
-  switchArchetype: (nodeId: string, archetypeId: string) => void
+  /** Switch the recipeType of a recipe, re-applying recipeType-driven inputs/outputs. */
+  switchRecipeType: (nodeId: string, recipeTypeId: string) => void
   /** Retrieve the computed payload for a given node, or null if not found. */
   getPayload: (nodeId: string) => ComputedNodePayload | null
   /** Bulk-load recipes (shapes and computes each one). */
@@ -44,7 +45,7 @@ function shapeAndCompute(data: RecipeNodeData): RecipeNodeData {
   const cached = data._computed
   const displayPorts = new Map(flattenRecipeResources(shaped).map((p) => [p.portId, p.displayUnit]))
   const withDisplay = (port: ComputedNodePayload['recipe_inputs'][number]) => ({ ...port, displayUnit: displayPorts.get(port.portId) })
-  const computed = cached?.cache_key === computationKey(shaped, environment)
+  const computed = cached?.cache_key === computationKey(shaped, environment) && cached.final_ports.every(({ port }) => Number.isFinite(port.quantity_amount))
     ? { ...cached,
       recipe_inputs: cached.recipe_inputs.map(withDisplay), recipe_outputs: cached.recipe_outputs.map(withDisplay),
       utility_inputs: cached.utility_inputs.map(withDisplay), utility_outputs: cached.utility_outputs.map(withDisplay),
@@ -103,7 +104,7 @@ export const useRecipeStore = create<RecipeStore>((set, get) => ({
       const current = state.recipes[nodeId]
       if (!current) return state
       const merged = { ...current, ...patch }
-      const shaped = shapeAndCompute(merged)
+      const shaped = shapeAndCompute(patch.base_utility_inputs || patch.base_utility_outputs ? captureRecipeTypeUtilityOverrides(merged) : merged)
       ensureAllResourceEntries(shaped)
       return { recipes: { ...state.recipes, [nodeId]: shaped } }
     })
@@ -117,30 +118,11 @@ export const useRecipeStore = create<RecipeStore>((set, get) => ({
     })
   },
 
-  switchArchetype: (nodeId, archetypeId) => {
+  switchRecipeType: (nodeId, recipeTypeId) => {
     set((state) => {
       const current = state.recipes[nodeId]
       if (!current) return state
-      const currentInputs = current.base_inputs ?? []
-      const { materials, utilityInputs, utilityOutputs } = applyArchetypeToInputs(
-        currentInputs,
-        archetypeId,
-        current.metadata ?? {}
-      )
-      const merged = {
-        ...current,
-        archetype_id: archetypeId,
-        base_inputs: materials,
-        base_utility_inputs: [
-          ...utilityInputs,
-          ...(current.base_utility_inputs ?? []).filter((u) => !(u._uid?.startsWith('utility-'))),
-        ],
-        base_utility_outputs: [
-          ...utilityOutputs,
-          ...(current.base_utility_outputs ?? []).filter((u) => !(u._uid?.startsWith('utility-'))),
-        ],
-      }
-      const shaped = shapeAndCompute(merged)
+      const shaped = shapeAndCompute(changeRecipeType(current, recipeTypeId))
       ensureAllResourceEntries(shaped)
       return { recipes: { ...state.recipes, [nodeId]: shaped } }
     })

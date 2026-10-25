@@ -1,8 +1,8 @@
 import { modifierNameKeys, modifierControlKeys } from '@/common/i18n/editorMessages'
 import { useTranslation } from '@/common/i18n'
 import { Icon } from '@/common/components/Icon'
-import type { ReactNode, FC } from 'react'
-import type { IMachineModifier } from '@/features/modifier/modifier.types'
+import type { ReactNode, FC, ComponentProps } from 'react'
+import type { RecipeModifierDefinition } from '@/features/modifier/modifier.types'
 import type { ModifierCardRenderProps } from '@/features/modifier/modifier.ui.types'
 import { modifierUIRegistry } from '@/features/modifier/modifier.ui.registry'
 import type { Resource } from '@/common/types/resource'
@@ -11,7 +11,7 @@ import { Combobox } from '@/common/components/Combobox'
 
 /** Props for the `ModifierCardShell` component. */
 interface ModifierCardShellProps {
-  modifier: IMachineModifier
+  modifier: RecipeModifierDefinition
   state: Record<string, unknown>
   isFixedModifier: boolean
   onRemove: () => void
@@ -19,7 +19,7 @@ interface ModifierCardShellProps {
   readOnly?: boolean
   recipeInputs?: Resource[]
   recipeOutputs?: Resource[]
-  hardwareSpecs?: Record<string, unknown>
+  typeConfiguration?: Record<string, unknown>
 }
 
 /**
@@ -43,10 +43,10 @@ const Toggle: ModifierCardRenderProps['Toggle'] = ({ label, checked, onChange })
   </label>
 )
 
-const Select: ModifierCardRenderProps['Select'] = ({ label, value, options, onChange }) => (
+const Select: FC<ComponentProps<ModifierCardRenderProps['Select']> & { emptyLabel?: string }> = ({ label, value, options, onChange, emptyLabel }) => (
   <label className={styles.control}>
     <span>{label}</span>
-    <Combobox value={value} onChange={onChange} aria-label={label} options={options.map(option => ({ value: option, label: option }))} />
+    <Combobox value={value} onChange={onChange} aria-label={label} options={options.map(option => ({ value: option, label: option || emptyLabel || option }))} />
   </label>
 )
 
@@ -78,7 +78,7 @@ const Input: ModifierCardRenderProps['Input'] = ({ label, value, onChange, min, 
  * @param root0.readOnly - Whether the card is in read-only mode.
  * @param root0.recipeInputs - Recipe input resources for context.
  * @param root0.recipeOutputs - Recipe output resources for context.
- * @param root0.hardwareSpecs - Hardware specifications from the archetype.
+ * @param root0.typeConfiguration - Hardware specifications from the recipeType.
  * @returns Rendered JSX for the modifier card shell.
  */
 export function ModifierCardShell({
@@ -90,12 +90,12 @@ export function ModifierCardShell({
   readOnly,
   recipeInputs,
   recipeOutputs,
-  hardwareSpecs,
+  typeConfiguration,
 }: ModifierCardShellProps) {
   const { t } = useTranslation()
   const modifierNameKey = modifierNameKeys[modifier.id]
   const modifierName = modifierNameKey ? t(modifierNameKey) : modifier.name
-  const renderProps: ModifierCardRenderProps = { state, onChange, readOnly, Field, Toggle, Select, Slider, Input, recipeInputs, recipeOutputs, hardwareSpecs }
+  const renderProps: ModifierCardRenderProps = { state, onChange, readOnly, Field, Toggle, Select, Slider, Input, recipeInputs, recipeOutputs, typeConfiguration }
   const removeTitle = isFixedModifier ? t('editor.fixedModifier') : t('editor.removeModifier')
 
   const removeButton = !readOnly && (
@@ -116,7 +116,7 @@ export function ModifierCardShell({
     return (
       <div className={styles.modifierCard}>
         <div className={styles.modifierCardHeader}>
-          <h6>{modifierName}</h6>
+          <h6><Icon name={modifierUIRegistry[modifier.id]?.icon ?? 'wand'} />{modifierName}</h6>
           {removeButton}
         </div>
         <RenderBody {...renderProps} />
@@ -127,7 +127,7 @@ export function ModifierCardShell({
   return (
     <div className={styles.modifierCard}>
       <div className={styles.modifierCardHeader}>
-        <h6>{modifierName}</h6>
+        <h6><Icon name={modifierUIRegistry[modifier.id]?.icon ?? 'wand'} />{modifierName}</h6>
         {removeButton}
       </div>
       {modifier.ui_schema.map((control) => {
@@ -139,10 +139,11 @@ export function ModifierCardShell({
         }
         if (control.type === 'select') {
           const options = control.options ?? []
+          const emptyLabel = modifier.id === 'chance_output' && control.key === 'targetResourceId' ? t('editor.allOutputs') : undefined
           if (readOnly) {
-            return <Field key={control.key} label={label}><span className={styles.readOnlyValue}>{String(currentValue ?? '')}</span></Field>
+            return <Field key={control.key} label={label}><span className={styles.readOnlyValue}>{String(currentValue ?? '') || emptyLabel}</span></Field>
           }
-          return <Select key={control.key} label={label} value={String(currentValue ?? '')} options={options} onChange={(v) => onChange(control.key, v)} />
+          return <Select key={control.key} label={label} value={String(currentValue ?? '')} options={options} emptyLabel={emptyLabel} onChange={(v) => onChange(control.key, v)} />
         }
         if (control.type === 'slider') {
           if (readOnly) {

@@ -7,7 +7,7 @@ import type { CalculationNodeResult } from '@/common/types/api'
 const computeCapexList = (recipes: Record<string, RecipeNodeData>, results: Record<string, CalculationNodeResult>) => compiledCapex(Object.fromEntries(Object.entries(recipes).map(([id, recipe]) => [id, runModifierPipeline(recipe)])), results)
 
 const recipe: RecipeNodeData = {
-  recipe_id: 'recipe', machine_name: 'Machine', system: 'custom',
+  recipe_id: 'recipe', machine_name: 'Machine', system: 'custom', recipe_type_id: 'custom_generic', recipe_type_parameters: {},
   duration_seconds: 1, inputs: [], outputs: [], metadata: {},
   base_inputs: [
     { category: 'item', id: 'catalyst', amount: 1, consumable: false },

@@ -1,3 +1,7 @@
+import type { NodeGroup } from '../nodeGroups'
+import { useNodeDisplayStore } from '@/features/settings/nodeDisplay.store'
+import type { NodeDisplayMode } from '@/common/types/nodeDisplay'
+import { calculationDocumentKey } from '@/features/calculation/calculationSession'
 import { stripCalculationResults } from '@/common/utils/calculationState'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import type { NetworkConfiguration } from '@/common/schemas/network.schema'
@@ -14,6 +18,8 @@ import { deepClone, stripState } from '@/features/canvas/canvas.utils'
 
 /** A snapshot of node/edge state for undo/redo history. */
 type Snapshot = {
+  nodeDisplayMode: NodeDisplayMode
+  groups: NodeGroup[]
   nodes: Node[]
   edges: Edge[]
   networkConfiguration: NetworkConfiguration
@@ -87,7 +93,7 @@ export function restoreRecipes(nodes: Node[]): void {
  */
 export function captureSnapshot(nodes: Node[], edges: Edge[]): Snapshot {
   const { categories, overrides, entries } = useGlobalResourceTable.getState()
-  return { nodes: captureNodes(nodes), edges: stripState(deepClone(edges)) as Edge[],
+  return { nodeDisplayMode: useNodeDisplayStore.getState().mode, groups: structuredClone(useCanvasStore.getState().groups), nodes: captureNodes(nodes), edges: stripState(deepClone(edges)) as Edge[],
     networkConfiguration: structuredClone(useCanvasStore.getState().networkConfiguration),
     environment: structuredClone(useSettingsStore.getState().units),
     registry: structuredClone({ categories, overrides, entries }) }
@@ -97,8 +103,25 @@ export function captureSnapshot(nodes: Node[], edges: Edge[]): Snapshot {
  * @param snapshot - Complete historical document.
  */
 export function restoreSnapshot(snapshot: Snapshot): void {
-  useCanvasStore.getState().setNetworkConfiguration(structuredClone(snapshot.networkConfiguration))
-  useCanvasStore.getState().invalidateCalculation()
+  const canvas = useCanvasStore.getState()
+  const recipes = Object.fromEntries(snapshot.nodes.filter(node => node.type === 'recipeNode').map(node => [node.id, node.data]))
+  const sameCalculation = calculationDocumentKey(canvas.nodes, canvas.edges, useRecipeStore.getState().recipes, canvas.networkConfiguration, useSettingsStore.getState().units)
+    === calculationDocumentKey(snapshot.nodes, snapshot.edges, recipes, snapshot.networkConfiguration, snapshot.environment)
+  useNodeDisplayStore.getState().restoreMode(snapshot.nodeDisplayMode)
+  useCanvasStore.setState({ groups: structuredClone(snapshot.groups) })
+  if (sameCalculation) {
+    // Avoid emptying recipe identities during a presentation-only restoration:
+    // subscriptions would otherwise cancel a still-valid in-flight calculation.
+    if (JSON.stringify(useGlobalResourceTable.getState().entries) !== JSON.stringify(snapshot.registry.entries)
+      || JSON.stringify(useGlobalResourceTable.getState().categories) !== JSON.stringify(snapshot.registry.categories)
+      || JSON.stringify(useGlobalResourceTable.getState().overrides) !== JSON.stringify(snapshot.registry.overrides)) {
+      useGlobalResourceTable.getState().restore(structuredClone(snapshot.registry))
+    }
+    useRecipeStore.getState().loadAll(recipes)
+    return
+  }
+  canvas.setNetworkConfiguration(structuredClone(snapshot.networkConfiguration))
+  canvas.invalidateCalculation()
   useRecipeStore.setState({ recipes: {} })
   useGlobalResourceTable.getState().restore(structuredClone(snapshot.registry))
   useSettingsStore.getState().setEnvironment(snapshot.environment)

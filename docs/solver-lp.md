@@ -1,6 +1,6 @@
 # 稀疏 LP 契约与执行服务
 
-`backend/solver/` 只处理标准连续 LP，不识别节点、配方、Source、Target、资源或画布。当前正式 `/api/calculate` 与 `/api/debug` 已统一接入该模块及有界运行池；旧业务节点请求、Void 跳过、自动 Spill 和大 M 建模已移除。前端 `networkCompiler.ts` 生成数学模型及保留在客户端的领域来源映射。本文的 PR-05 验证数字只描述历史独立阶段，当前集成验收见文末。
+`backend/solver/` 只处理标准连续 LP，不识别节点、配方、资源或画布。`/api/calculate` 与 `/api/debug` 通过有界运行池调用该模块。本文定义数学服务的协议、数值校验和执行行为；前端编译及领域语义见[技术设计手册](technical-design-handbook.md)，实现限制见[实现差距](v2-code-gap-assessment.md)。
 
 ## 调用和契约
 
@@ -15,7 +15,7 @@ wire_data = response.model_dump(mode="json")
 也可以直接传未校验字典。Pydantic 对象也会重新校验，防止构造或修改后绕过检查。结构、数值、索引、身份、边界或资源限制错误返回 `invalid_model`，不调用优化器。
 
 - Python 契约：[`backend/solver/schema.py`](../backend/solver/schema.py)。
-- TypeScript 类型及 Zod 运行时校验：[`src/common/types/lp.ts`](../src/common/types/lp.ts)，独立于仍在使用的旧 `api.ts`。
+- TypeScript 类型及 Zod 运行时校验：[`src/common/types/lp.ts`](../src/common/types/lp.ts)；领域结果投影类型不属于 LP 协议。
 - 共享数学模型：[`fixtures/lp/models.json`](../fixtures/lp/models.json)，由 pytest 真实求解、由 Vitest 校验契约。
 - 六状态响应：[`fixtures/lp/responses.json`](../fixtures/lp/responses.json)。真实模型使用 SciPy，T21 超时和执行异常使用确定性替身，计时归零。运行 `python -m fixtures.lp.generate_responses` 可刷新。
 
@@ -57,13 +57,13 @@ g(x) <= z + abs_tolerance + rel_tolerance × |z|
 | invalid_model | 请求或服务器限制校验失败 | null |
 | solver_error | 执行异常、未知状态、非法向量或残差失败 | null |
 
-设计草案顶层 optimal 在本契约命名为 success，与应用现有终态用语一致；仅全部层 proven_optimal=true 时可返回。阶段状态仍为 optimal。新旧请求用版本区分，不可互换。
+顶层 `success` 仅在全部层 `proven_optimal=true` 且回代通过时返回；单层最优状态使用 `optimal`。
 
 后层若报不可行，但先前已经有满足全部当前锁的验证方案，则返回 solver_error/objective_lock_infeasible，不能声称原始模型不可行。任何层无界都会停止，不加隐含上界。
 
 超时阶段的候选值须通过全部原始约束及先前锁；无有效新解时保留先前解，返回前再次验证。未完成层 proven_optimal=false 或尚未执行，不能展示为全部最优。Pydantic 和 Zod 响应校验都拒绝非有限响应、错误状态附带解、成功阶段缺失、矛盾最优标记、错位变量证据或伪造汇总 passed。
 
-## 预算、资源与迁移
+## 预算与资源
 
 默认上限为 50,000 变量、100,000 总行、1,000,000 个提交矩阵及目标项、32 层、60,000 ms。重复项也计入提交规模。服务器 SolverLimits 可进一步降低限额，请求无权改写；Pydantic 还有固定 wire 上限。SolverLimits 的 max_threads 默认为 1，并显式传给 HiGHS 的 threads 选项；SciPy 提示该选项将原样转发，不仅依赖环境变量。
 
@@ -75,24 +75,11 @@ COO 直接转 CSR，目标锁通过稀疏 vstack 添加，无稠密矩阵中间�
 
 ## 验证
 
-仓库根目录、安装 backend/requirements-dev.txt 后运行：
+跨语言协议、求解状态、超时和运行池的测试入口与覆盖范围见[测试指南](testing.md)。共享回归数据位于 `fixtures/lp/`。
 
-```text
-python -m pytest backend/tests/test_sparse_solver.py -q
-node node_modules/vitest/vitest.mjs run src/common/types/lp.test.ts
-node node_modules/typescript/bin/tsc -b
-node node_modules/eslint/bin/eslint.js src/common/types/lp.ts src/common/types/lp.test.ts
-```
+## HTTP 与领域调用边界
 
-覆盖 T09 慢配方优先最大化、T16 真正无界、T21 第二层超时保留带锁残差证据的方案、T23 非法数值/索引/边界和小数变量；另有显示单位尺度与容差、重复项和精度抵消、矛盾零行、空模型、逐层回代、共享预算、执行异常及跨语言六状态契约。
-
-验证入口与覆盖边界统一见[测试指南](testing.md)。函数级正确性测试不替代浏览器或性能验收。
-
-## 当前 HTTP、诊断与发布边界
-
-- 前后端共同部署 `omniflow.lp.v1`。旧 `{nodes, edges}` 请求明确失败，不降级到旧数学语义。文件 v5、插件 API v2 和 LP v1 是独立版本，不可互换。
+- 前后端使用 `omniflow.lp.v1`。`{nodes, edges}` 不是合法 LP 请求。文件格式、插件 API 和 LP 协议独立校验版本，不能互换。
 - 两条 POST 路由返回同一完整 LPResponse。数学终态通常为 HTTP 200，invalid_model 为 422，solver_error 为 500；503/409 的运行池失败同样保持 LP envelope。JSON 解析错误不回显输入内容。
 - `/api/debug` 当前执行同一次求解并返回阶段/残差证据，不是独立矩阵构建器，也不是无求解成本的 inspect 接口。
-- 前端 `diagnostics.ts` 通过同一 LP wire 构造独立、有限的弹性诊断请求。只放松明确允许的资源守恒/容量行，不放松未知行、固定比例、状态或原变量边界；按每行明确尺度惩罚假设缺口，并显示假设及解释的非唯一性。
-- 诊断使用原计算剩余总预算、独立 request_id 和指纹；客户端继续应用原模型修订检查。诊断失败保持原 infeasible，诊断向量不进入物流/BOM。满载只报告余量/活动约束，没有验证边际收益时不宣称增容有用。
-- 同级多目标的聚合、来源映射、固定安装/BOM、启动检查、Net 语义由前端领域模块拥有。数学后端不解释 portId 或资源身份。
+- 同级目标聚合、领域诊断、来源映射、安装与 BOM、启动检查由前端领域模块负责，遵守[技术设计手册](technical-design-handbook.md)。后端不解释端口或资源身份。

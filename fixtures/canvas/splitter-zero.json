@@ -1,5 +1,48 @@
 {
-  "version": 5,
+  "version": "1.0.0",
+  "environment": {
+    "ticksPerSecond": 20,
+    "definitions": [
+      "s",
+      "g",
+      "m",
+      "L",
+      "J",
+      "EU",
+      "RF",
+      "HU",
+      "su",
+      "RPM",
+      "mB",
+      "item",
+      "tick",
+      "W"
+    ],
+    "prefixes": [
+      "k",
+      "milli",
+      "micro",
+      "mega"
+    ]
+  },
+  "registry": {
+    "categories": [
+      "item",
+      "fluid",
+      "energy",
+      "stress",
+      "heat"
+    ],
+    "overrides": {
+      "stress:create_su": {
+        "unit_override": "RPM"
+      },
+      "energy:thermal_rf": {
+        "unit_override": "RF"
+      }
+    },
+    "entries": {}
+  },
   "networkConfiguration": {
     "version": 1,
     "ports": {
@@ -35,156 +78,6 @@
     },
     "machines": {}
   },
-  "pluginApiVersion": 2,
-  "environment": {
-    "ticksPerSecond": 20,
-    "definitions": [
-      {
-        "id": "s",
-        "symbol": "s"
-      },
-      {
-        "id": "g",
-        "symbol": "g"
-      },
-      {
-        "id": "m",
-        "symbol": "m"
-      },
-      {
-        "id": "L",
-        "symbol": "L"
-      },
-      {
-        "id": "J",
-        "symbol": "J"
-      },
-      {
-        "id": "EU",
-        "symbol": "EU"
-      },
-      {
-        "id": "RF",
-        "symbol": "RF"
-      },
-      {
-        "id": "HU",
-        "symbol": "HU"
-      },
-      {
-        "id": "su",
-        "symbol": "su"
-      },
-      {
-        "id": "RPM",
-        "symbol": "RPM"
-      },
-      {
-        "id": "mB",
-        "symbol": "mB"
-      },
-      {
-        "id": "item",
-        "symbol": "个"
-      },
-      {
-        "id": "tick",
-        "symbol": "t",
-        "scale": 0.05,
-        "derived": [
-          {
-            "baseUnitId": "s",
-            "exponent": 1
-          }
-        ]
-      },
-      {
-        "id": "W",
-        "symbol": "W",
-        "nativeRate": true,
-        "derived": [
-          {
-            "baseUnitId": "J",
-            "exponent": 1
-          },
-          {
-            "baseUnitId": "s",
-            "exponent": -1
-          }
-        ]
-      }
-    ],
-    "prefixes": [
-      {
-        "id": "k",
-        "symbol": "k",
-        "scale": 1000
-      },
-      {
-        "id": "milli",
-        "symbol": "m",
-        "scale": 0.001
-      },
-      {
-        "id": "micro",
-        "symbol": "µ",
-        "scale": 0.000001
-      },
-      {
-        "id": "mega",
-        "symbol": "M",
-        "scale": 1000000
-      }
-    ]
-  },
-  "registry": {
-    "categories": {
-      "item": {
-        "id": "item",
-        "displayName": "物品",
-        "base_unit": "个",
-        "themeColor": "#e5e7eb",
-        "preferred_time_base": "per_cycle"
-      },
-      "fluid": {
-        "id": "fluid",
-        "displayName": "流体",
-        "base_unit": "mB",
-        "themeColor": "#4ddcff",
-        "preferred_time_base": "per_cycle"
-      },
-      "energy": {
-        "id": "energy",
-        "displayName": "能源",
-        "base_unit": "EU",
-        "themeColor": "#f59e0b",
-        "preferred_time_base": "rate_per_tick"
-      },
-      "stress": {
-        "id": "stress",
-        "displayName": "应力",
-        "base_unit": "su",
-        "themeColor": "#c084fc",
-        "preferred_time_base": "per_cycle"
-      },
-      "heat": {
-        "id": "heat",
-        "displayName": "热能",
-        "base_unit": "HU",
-        "themeColor": "#fb7185",
-        "preferred_time_base": "rate_per_tick"
-      }
-    },
-    "overrides": {
-      "stress:create_su": {
-        "unit_override": "RPM"
-      },
-      "energy:thermal_rf": {
-        "unit_override": "RF"
-      }
-    },
-    "entries": {}
-  },
   "ui": {
     "nodes": [
       {
@@ -195,10 +88,17 @@
           "y": 100
         },
         "data": {
+          "capacity": null,
           "input": {
             "category": "item",
             "id": "ore",
             "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
             "portId": "in"
           },
           "outputs": [
@@ -206,6 +106,12 @@
               "category": "item",
               "id": "ore",
               "amount": 1,
+              "unit": [
+                {
+                  "baseUnitId": "item",
+                  "exponent": 1
+                }
+              ],
               "portId": "a",
               "ratio": 1
             },
@@ -213,11 +119,16 @@
               "category": "item",
               "id": "ore",
               "amount": 1,
+              "unit": [
+                {
+                  "baseUnitId": "item",
+                  "exponent": 1
+                }
+              ],
               "portId": "b",
               "ratio": 0
             }
-          ],
-          "capacity": null
+          ]
         }
       },
       {
@@ -228,11 +139,18 @@
           "y": 100
         },
         "data": {
+          "mode": "infinite",
           "ports": [
             {
               "category": "item",
               "id": "ore",
               "amount": 1,
+              "unit": [
+                {
+                  "baseUnitId": "item",
+                  "exponent": 1
+                }
+              ],
               "portId": "s"
             }
           ]
@@ -246,11 +164,18 @@
           "y": 100
         },
         "data": {
+          "mode": "maximize",
           "ports": [
             {
               "category": "item",
               "id": "ore",
               "amount": 1,
+              "unit": [
+                {
+                  "baseUnitId": "item",
+                  "exponent": 1
+                }
+              ],
               "portId": "t"
             }
           ]
@@ -272,9 +197,11 @@
         "sourceHandle": "a",
         "targetHandle": "t"
       }
-    ]
+    ],
+    "groups": []
   },
   "domain": {
+    "definitions": {},
     "recipes": {}
   }
 }

@@ -91,6 +91,8 @@ export interface Resource {
  * and extra unknown keys have been stripped.
  */
 export interface NormalizedResource {
+  /** Canonical post-modifier quantity, before time/probability/consumption normalization. Runtime only. */
+  quantity_amount?: number
   /** Resource category (e.g. "item", "fluid"). */
   portId?: string
   unit?: UnitExpression
@@ -140,21 +142,27 @@ export interface ComputedNodePayload extends ComputationDetails {
 }
 
 /**
- * Defines a utility resource type that a machine archetype can produce or consume.
+ * Fields whose values a recipe type may allow an instance to configure.
  */
+export type UtilityEditableField = 'amount' | 'unit' | 'displayUnit' | 'time_base' | 'routing_mode' | 'scaling' | 'probability' | 'consumable' | 'occupancy_basis'
+
+/** Permitted differences from a fixed port; identity and direction stay type-owned. */
+export type UtilityOverrides = Partial<Pick<Resource, UtilityEditableField>>
+
+/** Fixed resource port declaration and its configurable surface. */
 export interface UtilityDef {
-  /** Explicit legacy metadata field used to seed a utility port. */
-  metadata_key?: string
+  /** Instance-editable fields; all other generated structure belongs to the type. */
+  editable_fields?: readonly UtilityEditableField[]
+  /** Explicit quantity scaling supplied by the type. */
+  scaling?: Resource['scaling']
+  /** Validated recipeType parameter used to derive the utility amount. */
+  parameter_key?: string
   /** discriminator for the utility (e.g. "energy", "steam"). */
   type: string
   /** Optional resource ID to map this utility to a known resource. */
   resource_id?: string
-  /** Whether the amount can be mutated by modifiers. */
-  amount_mutable: boolean
   /** Default routing mode for this utility. */
   routing_mode: RoutingMode
-  /** Whether the routing mode is locked. */
-  routing_locked: boolean
   /** Default time base for this utility's amounts. */
   time_base?: TimeBase
   /** Direction of flow: input or output. */
@@ -162,9 +170,11 @@ export interface UtilityDef {
 }
 
 /**
- * A single configurable trait on a machine archetype.
+ * A single configurable trait on a machine recipeType.
  */
-export interface ArchetypeTrait {
+export interface RecipeTypeTrait {
+  /** Validate type-owned configuration before modifiers consume it. */
+  parse: (value: unknown) => unknown
   /** Programmatic key used to identify the trait. */
   key: string
   /** Human-readable label shown in the UI. */
@@ -174,19 +184,23 @@ export interface ArchetypeTrait {
 }
 
 /**
- * Defines a machine archetype — a template for a machine that can run recipes.
+ * Defines a strict recipe contract, including configurable fields and required structure.
  */
-export interface MachineArchetype {
-  /** Unique identifier for the archetype. */
+export interface RecipeTypeDefinition {
+  /** Unique identifier for the recipeType. */
   id: string
+  /** Internal implementation revision used to invalidate derived caches. */
+  version: number
+  /** Validate recipe-specific extension data without importing UI. */
+  parseParameters: (parameters: Record<string, unknown>) => Record<string, unknown>
   /** Human-readable display name. */
   name: string
   /** Fixed utility definitions the machine always has (e.g. power input). */
   fixed_utilities: Record<string, UtilityDef>
-  /** Default modifier IDs applied to this archetype. */
+  /** Default modifier IDs applied to this recipeType. */
   default_modifiers: string[]
-  /** Optional custom traits for this archetype. */
-  traits?: Record<string, ArchetypeTrait>
+  /** Optional custom traits for this recipeType. */
+  traits?: Record<string, RecipeTypeTrait>
 }
 
 /**

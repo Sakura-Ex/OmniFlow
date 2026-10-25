@@ -1,7 +1,7 @@
 import type { CalculationNodeResult } from '@/common/types/api'
 import type { UnitExpression } from '@/common/types/units'
 import type { ValueOf } from '@/common/types/common'
-import type { Resource, ComputedNodePayload, RoutingMode } from '@/common/types/resource'
+import type { Resource, UtilityOverrides, ComputedNodePayload, RoutingMode } from '@/common/types/resource'
 
 /**
  * A recipe port is a type alias for {@link Resource}, representing an input or
@@ -157,8 +157,12 @@ export interface RecipeNodeData extends CalculationNodeResult {
   machine_name: string
   /** Machine system this recipe belongs to (e.g. "gregtech", "vanilla"). */
   system: MachineSystem
-  /** Optional archetype ID for the machine. */
-  archetype_id?: string
+  /** Optional recipeType ID for the machine. */
+  recipe_type_id?: string
+  /** Recipe parameters validated and interpreted by the selected recipeType. */
+  recipe_type_parameters?: Record<string, unknown>
+  /** Explicit edits to generated utilities, keyed by stable recipeType-local identity. */
+  recipe_type_utility_overrides?: Record<string, UtilityOverrides>
   /** Duration of one recipe cycle in seconds. */
   duration_seconds: number
   /** Computed payload from the solver (populated after calculation). */
@@ -179,10 +183,8 @@ export interface RecipeNodeData extends CalculationNodeResult {
   base_duration_seconds?: number
   /** Active modifiers currently applied to this node. */
   active_modifiers?: ActiveModifier[]
-  /** Arbitrary state data for each active modifier, keyed by modifier ID. */
-  modifier_states?: Record<string, Record<string, unknown>>
   /** Hardware specification overrides (e.g. voltage tier, speed tier). */
-  hardware_specs?: Record<string, unknown>
+  recipe_type_configuration?: Record<string, unknown>
   /** Operating mode of this recipe node. */
   mode?: RecipeNodeMode
   /** Number of machines set manually by the user (overrides auto-scaling). */
@@ -196,15 +198,5 @@ export interface RecipeNodeData extends CalculationNodeResult {
   /** Whether this node is implemented in the current solver. */
   is_implemented?: boolean
   /** Machine-specific metadata (energy, overclocking, etc.). */
-  metadata: {
-    /** Energy consumption in EU per tick (GregTech). */
-    eu_per_tick?: number
-    /** Energy consumption in RF per tick (Thermal). */
-    rf_per_tick?: number
-    /** Base voltage tier identifier. */
-    base_voltage?: string
-    /** Whether this machine supports overclocking. */
-    can_overclock?: boolean
-    [key: string]: unknown
-  }
+  metadata: Record<string, unknown>
 }

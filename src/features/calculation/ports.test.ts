@@ -12,7 +12,7 @@ import { modifierRegistry } from '@/features/modifier/modifier.registry'
 import { DEFAULT_UNIT_SNAPSHOT } from '@/common/units/defaults'
 
 const recipe: RecipeNodeData = {
-  recipe_id: 'r', machine_name: 'Dual water', system: 'custom', duration_seconds: 1,
+  recipe_id: 'r', machine_name: 'Dual water', system: 'custom', recipe_type_id: 'custom_generic', recipe_type_parameters: {}, duration_seconds: 1,
   inputs: [
     { category: 'fluid', id: 'water', portId: 'process', amount: 2 },
     { category: 'fluid', id: 'water', portId: 'cooling', amount: 3 },
@@ -73,14 +73,6 @@ describe('independent persistent port identities (T07/T08/T22)', () => {
     const incompatible = ports.map((p) => p.portId === 'process' ? { ...p, resourceId: 'fluid:oil' } : p)
     expect(connectionIssue(edges[0], incompatible)).toContain('Incompatible resources')
     expect(() => compile(nodes, [{ ...edges[0], targetHandle: 'deleted' }], graph.recipes)).toThrow('a-r')
-  })
-  it('migrates unique legacy handles and preserves ambiguous data for repair', () => {
-    const legacy = [{ ...edges[0], sourceHandle: 'fluid:water', targetHandle: 'fluid:water' }]
-    const graph = normalizeGraph(nodes, legacy, {}, true)
-    expect(graph.edges[0].sourceHandle).toBe('source-a')
-    expect(graph.edges[0].targetHandle).toBe('fluid:water')
-    expect(graph.edges[0].data.portIssue).toContain('ambiguous')
-    expect(graph.edges[0].data.legacyHandles).toEqual({ source: 'fluid:water', target: 'fluid:water' })
   })
   it('checks duplicate legacy UIDs instead of assuming they are unique port IDs', () => {
     const raw = { ...recipe, inputs: recipe.inputs.map((p) => ({ ...p, portId: undefined, _uid: 'duplicate' })) }

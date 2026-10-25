@@ -1,0 +1,139 @@
+import { describe, expect, it } from 'vitest'
+import { createExampleDocument } from './exampleDocuments'
+import { readCanvasDocument, validateCanvasDocument } from './canvasDocument'
+import { CANVAS_DOCUMENT_VERSION, decodeCanvasDocument, encodeCanvasDocument } from './compactDocument'
+import { compileNetwork } from '@/features/calculation/networkCompiler'
+import { normalizeGraph } from '@/features/canvas/graphDocument'
+import { instantiateLibraryRecipe, parseRecipePackage } from '@/features/recipe-library/recipePackage'
+import exampleJson from '../../../fixtures/recipes/basic-library.json?raw'
+import { initialNodes, initialEdges, initialConfiguration, initialEnvironment } from '@/features/canvas/canvas.initialState'
+import { configureEndpointPorts } from '@/features/calculation/endpointConfiguration'
+import { ensureRecipeDataShape } from '@/features/modifier/modifier.normalize'
+import { captureRecipeTypeUtilityOverrides } from '@/features/modifier/recipeTypeUtilities'
+import { runModifierPipeline } from '@/features/modifier/modifier.pipeline'
+
+describe('minimal document reconstruction', () => {
+  it.each([2, 3, 4, 5, 6, 7, 8, 9, '8', '1', '1.0', '1.0.1', '2.0.0', 'v1.0.0'])('strictly rejects unsupported file version %s', version => {
+    const current = encodeCanvasDocument(createExampleDocument('starter'))
+    expect(() => readCanvasDocument({ ...current, version })).toThrow()
+    expect(() => decodeCanvasDocument({ ...current, version })).toThrow()
+  })
+
+  it('reconstructs runtime quantity evidence without persisting derived values', () => {
+    const document = createExampleDocument('starter')
+    for (const recipe of Object.values(document.domain.recipes)) recipe._computed = runModifierPipeline(recipe, document.environment)
+    const saved = encodeCanvasDocument(document)
+    expect(JSON.stringify(saved)).not.toContain('quantity_amount')
+    const restored = readCanvasDocument(saved).document
+    const recipe = Object.values(restored.domain.recipes)[0]
+    expect(runModifierPipeline(recipe, restored.environment).final_ports.every(({ port }) => Number.isFinite(port.quantity_amount))).toBe(true)
+  })
+  it('retains explicit default utility overrides, zero settings and an empty optional modifier list', () => {
+    const document = createExampleDocument('starter')
+    const recipe = captureRecipeTypeUtilityOverrides(ensureRecipeDataShape({
+      recipe_id: 'cooling', machine_name: 'Cooling', system: 'custom', recipe_type_id: 'fluid_networked',
+      inputs: [], outputs: [{ category: 'item', id: 'product', amount: 1 }], duration_seconds: 2, metadata: {},
+      active_modifiers: [], mode: 'limit', manual_machines: 0, is_implemented: false,
+      recipe_type_utility_overrides: { 'utility-cooling_water': { amount: 0, routing_mode: 'global' } },
+    }))
+    document.domain.recipes = { cooling: recipe }
+    document.ui = { nodes: [{ id: 'cooling', type: 'recipeNode', position: { x: 0, y: 0 }, data: {} }], edges: [], groups: [] }
+    document.networkConfiguration = { version: 1, ports: {}, machines: {} }
+    const saved = encodeCanvasDocument(document)
+    expect(saved.domain.recipes.cooling.recipe_type_utility_overrides).toEqual({ 'utility-cooling_water': { amount: 0, routing_mode: 'global' } })
+    expect(saved.domain.recipes.cooling).toMatchObject({ active_modifiers: [], manual_machines: 0, is_implemented: false })
+    const restored = readCanvasDocument(JSON.parse(JSON.stringify(saved))).document
+    expect(restored.domain.recipes.cooling.recipe_type_utility_overrides).toEqual(saved.domain.recipes.cooling.recipe_type_utility_overrides)
+    expect(restored.domain.recipes.cooling.base_utility_inputs?.[0]).toMatchObject({ amount: 0, routing_mode: 'global' })
+    expect(encodeCanvasDocument(restored)).toEqual(saved)
+  })
+
+  it('preserves repeated-resource port identities, modifier order and each repeated configuration', () => {
+    const document = createExampleDocument('starter')
+    const recipe = ensureRecipeDataShape({
+      recipe_id: 'repeat', machine_name: 'Repeated ports', system: 'custom', recipe_type_id: 'custom_generic',
+      inputs: [{ portId: 'ore-a', category: 'item', id: 'ore', amount: 1 }, { portId: 'ore-b', category: 'item', id: 'ore', amount: 2 }],
+      outputs: [{ portId: 'product', category: 'item', id: 'product', amount: 3 }], duration_seconds: 2, metadata: {},
+      active_modifiers: [{ instance_id: 'time-a', definition_id: 'time_multiplier', uiState: { multiplier: 2 } },
+        { instance_id: 'time-b', definition_id: 'time_multiplier', uiState: { multiplier: 3 } }],
+    })
+    document.domain.recipes = { repeat: recipe }
+    document.ui = { nodes: [{ id: 'repeat', type: 'recipeNode', position: { x: 0, y: 0 }, data: {} }], edges: [], groups: [] }
+    document.networkConfiguration = { version: 1, ports: {}, machines: {} }
+    const restored = readCanvasDocument(JSON.parse(JSON.stringify(encodeCanvasDocument(document)))).document.domain.recipes.repeat
+    expect(restored.base_inputs?.map(port => [port.portId, port.amount])).toEqual([['ore-a', 1], ['ore-b', 2]])
+    expect(restored.active_modifiers).toEqual(recipe.active_modifiers)
+  })
+
+  it('rejects omitted fixed modifiers instead of silently changing type-owned behavior on load', () => {
+    const document = createExampleDocument('starter')
+    const saved = encodeCanvasDocument(document)
+    const gt = Object.values(saved.domain.recipes).find(instance => saved.domain.definitions[instance.definition].recipe_type_id === 'gt_electric')!
+    gt.active_modifiers = []
+    expect(() => readCanvasDocument(saved)).toThrow('Missing required modifier')
+  })
+  it('roundtrips a complete current document into stable compact JSON', () => {
+    const before = createExampleDocument('starter')
+    const saved = encodeCanvasDocument(before)
+    const after = readCanvasDocument(JSON.parse(JSON.stringify(saved))).document
+    expect(saved.version).toBe(CANVAS_DOCUMENT_VERSION)
+    expect(encodeCanvasDocument(after)).toEqual(saved)
+    expect(after.ui.edges).toEqual(before.ui.edges.map(edge => { const { data, ...rest } = edge; return { ...rest, ...(data && Object.keys(data).length > 0 && { data }) } }))
+  })
+
+  it('reconstructs the starter line with the same compiled mathematics', () => {
+    const base = createExampleDocument('starter')
+    const starter = normalizeGraph(initialNodes, initialEdges, {})
+    const configuration = starter.nodes.reduce((config, node) => configureEndpointPorts(config, node, initialEnvironment), initialConfiguration)
+    const before = validateCanvasDocument({ ...base, environment: initialEnvironment, networkConfiguration: configuration,
+      ui: { nodes: starter.nodes, edges: starter.edges, groups: [] }, domain: { recipes: starter.recipes } }).document
+    const after = readCanvasDocument(encodeCanvasDocument(before)).document
+    const compile = (document: typeof before) => {
+      const graph = normalizeGraph(document.ui.nodes, document.ui.edges, document.domain.recipes)
+      return compileNetwork({ ...graph, environment: document.environment, configuration: document.networkConfiguration, requestId: 'roundtrip', documentRevision: 1 })
+    }
+    expect(compile(after).request).toEqual(compile(before).request)
+  })
+
+  it('shares definitions while restoring independent material, fixed utility and modifier identities', () => {
+    const document = createExampleDocument('starter')
+    const item = parseRecipePackage(exampleJson).package!.recipes[1]
+    const a = instantiateLibraryRecipe(item, 'a'), b = instantiateLibraryRecipe(item, 'b')
+    document.ui.nodes = ['a', 'b'].map(id => ({ id, type: 'recipeNode', position: { x: 0, y: 0 }, data: {} }))
+    document.ui.edges = []
+    document.ui.groups = []
+    document.networkConfiguration = { version: 1, ports: {}, machines: {} }
+    document.domain.recipes = { a, b }
+    const saved = encodeCanvasDocument(document)
+    expect(Object.keys(saved.domain.definitions)).toHaveLength(1)
+    expect(saved.domain.recipes.a.definition).toBe(saved.domain.recipes.b.definition)
+    expect(Object.values(saved.domain.definitions)[0].utility_inputs).toEqual([])
+    const restored = readCanvasDocument(saved).document.domain.recipes
+    for (const id of ['a', 'b']) {
+      expect(restored[id].base_inputs?.map(port => port.portId)).toEqual(document.domain.recipes[id].base_inputs?.map(port => port.portId))
+      expect(restored[id].base_utility_inputs).toEqual(document.domain.recipes[id].base_utility_inputs)
+      expect(restored[id].active_modifiers).toEqual(document.domain.recipes[id].active_modifiers)
+    }
+    expect(restored.a.base_utility_inputs?.[0].portId).not.toBe(restored.b.base_utility_inputs?.[0].portId)
+    const malformed = structuredClone(saved)
+    malformed.domain.recipes.a.portIds.inputs = []
+    expect(() => readCanvasDocument(malformed)).toThrow('Port identity count mismatch')
+    delete malformed.domain.definitions[malformed.domain.recipes.b.definition]
+    expect(() => readCanvasDocument(malformed)).toThrow('Missing recipe definition')
+  })
+
+  it('retains unused custom declarations, removed built-ins, user labels and layout locks', () => {
+    const document = createExampleDocument('starter')
+    document.environment = { ...document.environment,
+      definitions: [...document.environment.definitions, { id: 'custom-unused', symbol: 'unused', scale: 1 }],
+      prefixes: document.environment.prefixes.filter(prefix => prefix.id !== 'mega') }
+    const endpoint = document.ui.nodes.find(node => node.type === 'sourceNode')!
+    endpoint.draggable = false
+    endpoint.data.label = 'Mine supply'
+    const saved = encodeCanvasDocument(document)
+    const restored = readCanvasDocument(saved).document
+    expect(restored.environment.definitions).toContainEqual({ id: 'custom-unused', symbol: 'unused', scale: 1 })
+    expect(restored.environment.prefixes.some(prefix => prefix.id === 'mega')).toBe(false)
+    expect(restored.ui.nodes.find(node => node.id === endpoint.id)).toMatchObject({ draggable: false, data: { label: 'Mine supply' } })
+  })
+})

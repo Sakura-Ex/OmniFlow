@@ -58,7 +58,7 @@ const messages = {
   'domain.missingPort': ['{value}：端口不存在', '{value}: missing port'],
   'domain.edgeIssue': ['连线 {value}：{detail}', 'Edge {value}: {detail}'],
   'domain.unknownModifier': ['未知修饰器：{value}', 'Unknown modifier: {value}'],
-  'domain.incompatibleModifier': ['修饰器与机器范式不兼容：{value}', 'Incompatible modifier: {value}'],
+  'domain.incompatibleModifier': ['修饰器与配方类型不兼容：{value}', 'Incompatible modifier: {value}'],
   'domain.modifierPlacements': ['修饰器放置次数过多：{value}', 'Too many modifier placements: {value}'],
   'domain.invalidResource': ['资源数量或概率无效', 'Invalid resource amount/probability'],
   'domain.duplicateModifier': ['修饰器实例标识重复', 'Duplicate modifier instance identity'],

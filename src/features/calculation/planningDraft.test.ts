@@ -11,7 +11,7 @@ const inputs = (): PlanningInputs => ({
     { id: 'source', type: 'sourceNode', position: { x: -20, y: 10 }, data: { ports: [{ portId: 'out', category: 'item', id: 'ore', amount: 3 }] } },
   ],
   edges: [{ id: 'wire', source: 'source', sourceHandle: 'out', target: 'machine', targetHandle: 'ore' }],
-  recipes: { machine: { recipe_id: 'recipe', machine_name: 'Machine', system: 'custom', duration_seconds: 2, inputs: [{ portId: 'ore', category: 'item', id: 'ore', amount: 1 }], outputs: [], metadata: {} } },
+  recipes: { machine: { recipe_id: 'recipe', machine_name: 'Machine', system: 'custom', recipe_type_id: 'custom_generic', recipe_type_parameters: {}, duration_seconds: 2, inputs: [{ portId: 'ore', category: 'item', id: 'ore', amount: 1 }], outputs: [], metadata: {} } },
   environment: structuredClone(DEFAULT_UNIT_SNAPSHOT),
   configuration: { version: 1, machines: { machine: { installed: null, operatingUpper: 4 } }, ports: {
     [machinePort]: { scopeId: 'document', busId: 'default', semantics: { kind: 'flow' } },

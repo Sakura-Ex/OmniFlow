@@ -19,6 +19,15 @@ export function sanitizeFloat(num: number, epsilon = 1e-6): number {
   return Math.abs(num - rounded) < epsilon ? rounded : num
 }
 
+/** Format comparison quantities without rounding small nonzero evidence to zero.
+ * @param locale - Explicit presentation locale selected by the caller.
+ * @returns A six-significant-digit formatter normalizing solver negative zero.
+ */
+export function createQuantityFormatter(locale: string): (value: number) => string {
+  const formatter = new Intl.NumberFormat(locale, { maximumSignificantDigits: 6 })
+  return value => formatter.format(value === 0 ? 0 : value)
+}
+
 /**
  * Format a number with space-separated thousands.
  * 

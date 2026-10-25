@@ -16,13 +16,17 @@ export function NodeFrame({ mode, className, children }: { mode: NodeDisplayMode
 /** Reserve stable space for a title and its independent controls and actions.
  * @param props - Header content owned by the node's domain component.
  * @param props.title - Full accessible title; visual overflow is abbreviated.
+ * @param props.titleAccessory - Compact information immediately after the title.
  * @param props.controls - Optional fixed-width control such as an endpoint mode picker.
  * @param props.actions - Node actions, including temporary details.
  * @returns Fixed-height header whose controls cannot squeeze or wrap the title.
  */
-export function NodeHeader({ title, controls, actions }: { title: string; controls?: ReactNode; actions: ReactNode }) {
+export function NodeHeader({ title, titleAccessory, controls, actions }: { title: string; titleAccessory?: ReactNode; controls?: ReactNode; actions: ReactNode }) {
   return <header className={styles.header}>
-    <h2 className={styles.title} title={title}>{title}</h2>
+    <div className={styles.titleGroup}>
+      <h2 className={styles.title} title={title}>{title}</h2>
+      {titleAccessory}
+    </div>
     {controls && <div className={`${styles.controls} nodrag nopan`}>{controls}</div>}
     <div className={`${styles.actions} nodrag nopan`}>{actions}</div>
   </header>

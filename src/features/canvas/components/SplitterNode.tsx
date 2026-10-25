@@ -1,3 +1,4 @@
+import { InspectNetworkButton } from '@/features/calculation/components/InspectNetworkButton'
 import { translateDiagnostic } from '@/common/i18n/translateDiagnostic'
 import { categoryDisplayName } from '@/common/i18n/resourceLabels'
 import { t, useTranslation } from '@/common/i18n'
@@ -92,7 +93,7 @@ export function SplitterNode({ id, data }: NodeProps<SplitterNodeData & { port_t
         <dt>{t('canvas.throughput_limit')}</dt><dd>{shown.capacity === null ? t('canvas.unlimited') : `${rate(shown.capacity)} ${suffix}`}</dd>
         <dt>{t('canvas.actual_flow')}</dt><dd>{rate(inputRate)} {suffix}</dd>
         {data.outputs.map((output, index) => <div key={output.portId}><dt>{t('canvas.branch')} {index + 1}</dt><dd>{Number((output.ratio * 100).toPrecision(12))}% · {rate(data.port_throughputs?.[output.portId])} {suffix}<br />{output.portId}</dd></div>)}
-      </dl></NodeDetails>
+      </dl><InspectNetworkButton nodeId={id} portId={shown.input.portId} />{data.outputs.map(output => <div key={output.portId}>{output.portId} <InspectNetworkButton nodeId={id} portId={output.portId} /></div>)}</NodeDetails>
       <button type="button" className={`${styles.iconButton} nodrag nopan`} aria-label={t('canvas.splitter_settings')} aria-expanded={advanced} title={t('canvas.resource_throughput_limit_and_branches')} onClick={() => { if (!dirty) { setDraft(stripCalculationResults(data)); setWeights(committedWeights) } setAdvanced(!advanced); setError('') }}><Icon name="settings" size={15} /></button>
     </>} />
     <NodeResourceLayout className={styles.flow}>

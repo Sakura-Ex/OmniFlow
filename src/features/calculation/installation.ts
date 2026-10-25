@@ -2,6 +2,28 @@ import type { CompiledNetwork } from './networkCompiler'
 import type { LPResponse } from '@/common/types/lp'
 import type { CalculationNodeResult, StartupChecklist } from '@/common/types/api'
 import type { RecipeNodeData } from '@/common/types/recipe'
+import { UnitSystem, finite } from '@/common/units/UnitSystem'
+import { canonicalOccupancyQuantity } from './capEx'
+
+/** Derive installation quantities from verified operating load and captured machine policy.
+ * @param value - Verified operating equivalents.
+ * @param column - Operation variable column.
+ * @param model - Original compiled model.
+ * @param response - Validated response with feasibility evidence.
+ * @returns Installation and utilization quantities shared by normal results and trials.
+ */
+export function projectMachineInstallation(value: number, column: number, model: CompiledNetwork, response: LPResponse): CalculationNodeResult {
+  const nodeId = model.provenance.variables[column].nodeId!
+  const recipe = model.recipeDefinitions[nodeId]
+  const policy = model.configuration.machines[nodeId]
+  const fixed = policy ? policy.installed : recipe?.mode === 'limit' ? recipe.manual_machines ?? null : null
+  const recommended = recommendInstalled(value, column, model, response)
+  const planned = fixed ?? recommended
+  const existing = policy?.existing ?? null
+  return { operating_equivalent: value, recommended_installed: recommended, fixed_installed: fixed, planned_installed: planned,
+    existing_installed: existing, additional_installed: existing === null ? null : Math.max(0, planned - existing),
+    utilization: value <= 0 || planned <= 0 ? null : value / planned }
+}
 
 /** Recommend integer installation only when verified capacity evidence permits snapping.
  * @param value - Verified operating equivalents.
@@ -49,7 +71,15 @@ export function buildStartupChecklist(model: CompiledNetwork, results: Record<st
     stack.pop(); onStack.delete(id)
   }
   for (const id of active) if (!visited.has(id)) visit(id)
-  const catalysts = Object.entries(model.recipes).flatMap(([nodeId, payload]) => active.has(nodeId) ? payload.bom_occupancy.map(entry => ({ nodeId, resourceId: `${entry.resource.category}:${entry.resource.id}`, amount: entry.amount * (entry.resource.occupancy_basis === 'global' ? 1 : results[nodeId]?.planned_installed ?? 0) })) : [])
+  const units = new UnitSystem(model.environment)
+  const catalysts = Object.entries(model.recipes).flatMap(([nodeId, payload]) => active.has(nodeId) ? payload.bom_occupancy.map(entry => {
+    const resource = entry.resource
+    // The compiled entry already includes per-slot modifier effects. Startup is
+    // kept per node/declaration, while BOM separately aggregates global needs.
+    const { canonicalAmount } = canonicalOccupancyQuantity(entry, units)
+    return { nodeId, resourceId: `${resource.category}:${resource.id}`,
+      canonicalAmount: finite(canonicalAmount * (resource.occupancy_basis === 'global' ? 1 : results[nodeId]?.planned_installed ?? 0)) }
+  }) : [])
   const preheat = Object.entries(recipes).flatMap(([nodeId, recipe]) => active.has(nodeId) && typeof recipe.metadata.startup_requirement === 'string' && recipe.metadata.startup_requirement.trim() ? [{ nodeId, requirement: recipe.metadata.startup_requirement }] : [])
   return { status: 'needs_confirmation', catalysts, cycles, preheat }
 }

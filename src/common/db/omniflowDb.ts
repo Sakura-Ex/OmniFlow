@@ -1,4 +1,5 @@
 import type { NetworkConfiguration } from '@/common/schemas/network.schema'
+import type { RecipeLibraryEntry, RecipeLibraryHead, RecipeLibraryImport } from '@/common/types/recipeLibrary'
 import type { UnitSnapshot } from '@/common/types/units'
 import Dexie, { type Table } from 'dexie'
 import type { Node, Edge } from 'reactflow'
@@ -106,11 +107,45 @@ interface ImportError {
   message: string
 }
 
+/** Named immutable document input; the file domain validates document contents on every read. */
+export interface SavedScenarioRecord {
+  id: string
+  name: string
+  createdAt: string
+  document: unknown
+}
+
+/** Recovery storage remains untrusted until the file domain validates its document. */
+export interface StoredDocumentRecoveryRecord {
+  id: string
+  createdAt: string
+  updatedAt: string
+  reason: 'automatic' | 'before_restore'
+  revision: number
+  document: unknown
+}
+
+/** Named local document; the file domain validates stored contents before use. */
+export interface StoredLocalDocumentRecord {
+  id: string
+  name: string
+  createdAt: string
+  updatedAt: string
+  openedAt: string | null
+  document: unknown
+}
+
 /**
  * Dexie database for the OmniFlow application.
  * Stores projects, canvases, project recipes, tags and import records.
  */
 class OmniFlowDB extends Dexie {
+  localDocuments!: Table<StoredLocalDocumentRecord, string>
+  documentRecovery!: Table<StoredDocumentRecoveryRecord, string>
+  savedScenarios!: Table<SavedScenarioRecord, string>
+  recipeLibraryEntries!: Table<RecipeLibraryEntry, string>
+  recipeLibraryHeads!: Table<RecipeLibraryHead, string>
+  recipeLibraryImports!: Table<RecipeLibraryImport, string>
   projects!: Table<Project, string>
   canvases!: Table<Canvas, string>
   projectRecipes!: Table<ProjectRecipe, string>
@@ -137,6 +172,15 @@ class OmniFlowDB extends Dexie {
       tags: '&id, projectId, [projectId+name]',
       importRecords: '&id, projectId, fileHash'
     })
+
+    this.version(2).stores({
+      recipeLibraryEntries: '&id, sourceId, recipeId, [sourceId+recipeId], createdAt',
+      recipeLibraryHeads: '&key, entryId',
+      recipeLibraryImports: '&id',
+    })
+    this.version(3).stores({ savedScenarios: '&id, name, createdAt' })
+    this.version(4).stores({ documentRecovery: '&id, reason, updatedAt, createdAt' })
+    this.version(5).stores({ localDocuments: '&id, name, updatedAt, openedAt' })
   }
 }
 

@@ -1,4 +1,12 @@
 .resultBody { color: var(--text-strong); font-size: 12px; }
+.listHeading { margin: 10px 0 8px; font-size: 13px; }
+.filters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.control { composes: control from '@/common/styles/primitives.module.css'; min-width: 0; border: 1px solid var(--border); border-radius: 5px; padding: 5px 7px; font-size: 11px; }
+.filters input { flex: 1 1 100%; }
+.filters select { flex: 1 1 100px; max-width: 100%; }
+.clearButton { composes: button from '@/common/styles/primitives.module.css'; padding: 5px 7px; font-size: 11px; }
+.count { color: var(--muted); margin-left: auto; font-size: 11px; white-space: nowrap; }
+.dimension { color: var(--muted); font-size: 11px; margin: 0; }
 .section { border-top: 1px solid var(--border); padding: 12px 0; }
 .section > summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; list-style: none; cursor: pointer; font-size: 13px; }
 .section > summary::-webkit-details-marker { display: none; }

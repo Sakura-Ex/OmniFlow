@@ -1,0 +1,17 @@
+.panel { position: absolute; z-index: 65; top: 76px; right: 16px; bottom: 16px; width: min(380px, calc(100% - 32px)); box-sizing: border-box; padding: 16px; overflow: auto; background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-lg); }
+.panel header, .memberHeader, .actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.panel h2 { margin: 0; font-size: 17px; }
+.panel header { position: sticky; top: -16px; z-index: 1; padding: 12px 0; background: var(--panel); }
+.panel dl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; font-size: 12px; line-height: 1.5; }
+.panel dt { color: var(--muted); }
+.panel dd { margin: 0; text-align: right; }
+.panel h3 { font-size: 15px; overflow-wrap: anywhere; }
+.panel p, .panel li { font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.panel button { min-height: 30px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); cursor: pointer; }
+.panel button:disabled { opacity: .5; cursor: default; }
+.hint { color: var(--muted); }
+.members { list-style: none; padding: 0; margin: 14px 0; }
+.members > li { padding: 10px; border: 1px solid var(--border); border-radius: 8px; margin: 8px 0; }
+.members > li[data-current='true'] { border-color: var(--accent); }
+.panel details { margin: 12px 0; }
+.panel summary { cursor: pointer; font-size: 13px; }

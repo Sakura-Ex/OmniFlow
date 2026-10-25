@@ -97,6 +97,12 @@ Calculate, inspect the result, adjust quantities or limits, and calculate again.
 
 **Save** writes one document slot in this browser's local storage; **Open** reads it. **Export** downloads JSON; **Import** validates and loads a JSON document. Export is the way to transfer or back up a line. Browser storage is not cloud sync and can be lost if browser data is cleared. Exporting does not clear the local-save “unsaved” indicator.
 
+The left sidebar's **Recipes** tab imports recipe packages into a local library shared across canvases. Preview validation and conflicts, save selected entries, then preview and add independent nodes as one undoable operation. Try the [example package](fixtures/recipes/basic-library.json). **Backup and restore** exports current and retained earlier library records; restore previews and merges them while preserving local records and leaving the canvas unchanged. Backups are limited to 50 MiB and 10,000 records. Damaged-database recovery is not implemented.
+
+An updated entry exposes **Retained history** for comparing and restoring earlier content. Restoring changes future library insertions; existing canvas nodes keep their saved recipes. If selected library content changes after a node preview, generate a fresh preview before insertion.
+
+An updated entry exposes **Retained history** for comparing and restoring earlier content. Restoring changes future library insertions; existing canvas nodes keep their saved recipes. If selected library content changes after a node preview, generate a fresh preview before insertion.
+
 ## Current status and limits
 
 The v2 calculation path, node editing, settings, Chinese/English interface and document import/export are implemented. Menu items marked unavailable are placeholders, not working commands. Current verification and remaining acceptance boundaries are in the [testing guide](docs/testing.md).
@@ -108,6 +114,10 @@ The v2 calculation path, node editing, settings, Chinese/English interface and d
 - **Local use is the deployment baseline.** The backend has no user authentication. Public or multi-user hosting requires additional deployment controls.
 
 Use **View → Node display → Compact / Standard / Detailed** to change the whole canvas. Compact is the first-use default; all modes retain resources, ports and editing controls. Details open without resizing nodes. The mode is saved with the document and does not invalidate calculations or enter model undo history. The core delivery/installation summary remains visible when detailed results are hidden. Further large-canvas interactions are tracked in the [interaction handbook](docs/interaction-design-handbook.md).
+
+Use **Select** to preview direct/all upstream or downstream nodes, or the connected production line. Select two nodes to choose explicit start and end points for a directed path query. Review members and visibility counts before replacing the node and edge selection. Positions and the viewport stay unchanged. **Include global buses** is off by default and can be enabled in the menu or the current preview.
+
+In a node's details, use **Inspect resource network** on a specific port to view current members, external boundaries, capacity/state conditions and group membership. Members and valid physical edges are temporarily highlighted without changing selection. Locate the network or individual members and return to the preceding view. No calculation is required.
 
 ## Development and contribution
 
@@ -134,7 +144,7 @@ On macOS/Linux, replace `.\.venv\Scripts\python.exe` with `.venv/bin/python`. CI
 
 - [Documentation index](docs/README.md): design, implementation status and historical evidence.
 - [Interaction handbook](docs/interaction-design-handbook.md): workflows and planned interactions.
-- [v2 technical design](docs/technical-design-v2-proposal.md) and [solver contract](docs/solver-lp.md): model assumptions and calculation architecture.
+- [technical design handbook](docs/technical-design-handbook.md) and [solver contract](docs/solver-lp.md): model assumptions and calculation architecture.
 - [Testing](docs/testing.md) and [CI](docs/ci.md): checks, results and verification limits.
 
 ## License

@@ -1,4 +1,4 @@
-import type { IMachineModifier, PipelineContext } from '../modifier.types'
+import type { RecipeModifierDefinition, PipelineContext } from '../modifier.types'
 
 /**
  * Time Multiplier modifier plugin.
@@ -6,7 +6,7 @@ import type { IMachineModifier, PipelineContext } from '../modifier.types'
  * Scales the recipe duration by a configurable multiplier without affecting resource amounts.
  * Can be placed an effectively unlimited number of times.
  */
-export const timeMultiplierModifier: IMachineModifier = {
+export const timeMultiplierModifier: RecipeModifierDefinition = {
   apiVersion: 2,
   version: 2,
   id: 'time_multiplier',
