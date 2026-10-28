@@ -12,6 +12,7 @@ import * as pipeline from '@/features/modifier/modifier.pipeline'
 import { compileNetwork } from './networkCompiler'
 import { remapNetworkConfiguration, NetworkConfigurationSchema } from './networkConfig'
 import { portKey } from '@/common/utils/portAddress'
+
 import { recipeInputSupply } from '../../../fixtures/compiler/inputSupplyCases'
 import { splitterFixture } from '../../../fixtures/compiler/splitterCases'
 import { UnitSystem } from '@/common/units/UnitSystem'
@@ -263,4 +264,22 @@ it.each(['wired', 'global'] as const)('rejects ambiguous endpoint categories in 
   source.data.ports![0]!.category = 'item_custom'
   if (routing_mode === 'wired') expect(() => compileNetwork(input)).toThrow('Incompatible resources')
   else expect(compileNetwork(input).nets.map(net => net.resourceId).sort()).toEqual(['item:custom:ore', 'item_custom:ore'])
+})
+
+it('retains node, port, resource and arithmetic cause for quantity conversion failure', () => {
+  const input = recirculationFixture([Number.MIN_VALUE])
+  input.recipes.r!.duration_seconds = 2
+  let failure: unknown
+  try { compileNetwork(input) } catch (error) { failure = error }
+  expect(failure).toMatchObject({ message: expect.stringContaining(portKey('r', 'feed-0')),
+    cause: { name: 'ResourceConversionError', portId: 'feed-0', resourceId: 'item:ore', cause: { message: 'Quantity division: underflow to zero' } },
+  })
+})
+
+it('does not reclassify an unrelated pipeline failure', () => {
+  const cause = new Error('unrelated plugin failure')
+  const compile = vi.spyOn(pipeline, 'runModifierPipeline').mockImplementationOnce(() => { throw cause })
+  let failure: unknown
+  try { compileNetwork(compilerFixture()) } catch (error) { failure = error } finally { compile.mockRestore() }
+  expect(failure).toBe(cause)
 })

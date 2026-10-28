@@ -6,7 +6,7 @@ import type { RecipeNodeData, EndpointPort } from '@/common/types/recipe'
 import type { ComputedNodePayload } from '@/common/types/resource'
 import type { UnitSnapshot, UnitExpression } from '@/common/types/units'
 import { LPRequestSchema, LP_SCHEMA_VERSION, type LPRequest } from '@/common/types/lp'
-import { runModifierPipeline } from '@/features/modifier/modifier.pipeline'
+import { ResourceConversionError, runModifierPipeline } from '@/features/modifier/modifier.pipeline'
 import { UnitSystem } from '@/common/units/UnitSystem'
 import { DEFAULT_UNIT_SNAPSHOT, defaultResourceUnit } from '@/common/units/defaults'
 import { identifyPorts, portIdentity } from '@/common/utils/ports'
@@ -137,7 +137,12 @@ export function compileNetwork(input: NetworkCompileInput): CompiledNetwork {
       case 'recipeNode': {
         const recipe = input.recipes[node.id]
         if (!recipe) throw new Error(`Missing recipe: ${node.id}`)
-        const payload = runModifierPipeline(recipe, environment)
+        let payload: ComputedNodePayload
+        try { payload = runModifierPipeline(recipe, environment) }
+        catch (error) {
+          if (error instanceof ResourceConversionError) throw new Error(`Port ${portKey(node.id, error.portId)}: ${JSON.stringify(error.message)}`, { cause: error })
+          throw error
+        }
         if (!payload.eligibility.eligible) throw new Error(`${node.id}: ${payload.eligibility.reasons.join('; ')}`)
         payload.bom_occupancy = payload.bom_occupancy.filter(entry => (configuration.ports[portKey(node.id, portIdentity(entry.resource))]?.semantics.kind ?? 'flow') === 'flow')
         recipes[node.id] = payload

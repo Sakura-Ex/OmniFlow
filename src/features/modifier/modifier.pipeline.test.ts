@@ -1,9 +1,9 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { RecipeNodeData } from '@/common/types/recipe'
 import type { Resource } from '@/common/types/resource'
 import { DEFAULT_UNIT_SNAPSHOT } from '@/common/units/defaults'
 import { modifierRegistry } from './modifier.registry'
-import { runModifierPipeline, flattenForBackend, computationKey } from './modifier.pipeline'
+import { runModifierPipeline, flattenForBackend, computationKey, previewModifierPipeline } from './modifier.pipeline'
 import { ensureRecipeDataShape } from './modifier.normalize'
 import { changeRecipeType } from './recipeTypeTransition'
 import { captureRecipeTypeUtilityOverrides } from './recipeTypeUtilities'
@@ -17,6 +17,47 @@ const recipe: RecipeNodeData = {
   inputs: [{ category: 'item', id: 'ore', amount: 2 }], outputs: [{ category: 'item', id: 'plate', amount: 1 }], metadata: {},
 }
 const gt: RecipeNodeData = { ...recipe, system: 'gregtech', recipe_type_id: 'gt_electric', recipe_type_parameters: { eu_per_tick: 32 }, metadata: {}, recipe_type_configuration: { energyHatches: [{ tier: 'HV', amps: 1 }] } }
+
+describe('resource conversion diagnostics', () => {
+  it('retains the exact original arithmetic exception as its cause', () => {
+    const original = UnitSystem.prototype.toRate
+    let originalFailure: unknown
+    const conversion = vi.spyOn(UnitSystem.prototype, 'toRate').mockImplementation(function (this: UnitSystem, ...args) {
+      try { return original.apply(this, args) }
+      catch (error) { originalFailure = error; throw error }
+    })
+    let failure: unknown
+    try { runModifierPipeline({ ...recipe, duration_seconds: 2, inputs: [{ category: 'item', id: 'ore', amount: Number.MIN_VALUE }] }) }
+    catch (error) { failure = error }
+    finally { conversion.mockRestore() }
+    expect(originalFailure).toBeInstanceOf(Error)
+    expect((failure as Error).cause).toBe(originalFailure)
+  })
+  const groups = ['inputs', 'outputs', 'base_utility_inputs', 'base_utility_outputs'] as const
+  const stages = [
+    { stage: 'baseline rate', amount: Number.MIN_VALUE, duration: 2, prefixId: undefined, failure: 'Quantity division: underflow to zero', modified: false },
+    { stage: 'modified rate', amount: Number.MIN_VALUE, duration: 1, prefixId: undefined, failure: 'Quantity division: underflow to zero', modified: true },
+    { stage: 'quantity overflow', amount: 1e308, duration: 1e308, prefixId: 'k', failure: 'Resource ore quantity: overflow', modified: false },
+    { stage: 'quantity underflow', amount: Number.MIN_VALUE, duration: 0.001, prefixId: 'milli', failure: 'Resource ore quantity: underflow', modified: false },
+  ]
+  it.each(groups.flatMap(group => stages.map(stage => ({ group, ...stage }))))('locates $group $stage and preserves invalid preview', ({ group, amount, duration, prefixId, failure, modified }) => {
+    const portId = `${group}-offending`
+    const source: RecipeNodeData = { ...recipe, inputs: [], outputs: [], duration_seconds: duration,
+      [group]: [
+        { category: 'item', id: 'ore', amount: 0, portId: `${group}-other` },
+        { category: 'item', id: 'ore', amount, portId, unit: [{ baseUnitId: 'item', prefixId, exponent: 1 }] },
+      ],
+      active_modifiers: modified ? [{ instance_id: 'slow', definition_id: 'time_multiplier', uiState: { multiplier: 2 } }] : [],
+    }
+    let failureError: unknown
+    try { runModifierPipeline(source) } catch (error) { failureError = error }
+    expect(failureError).toMatchObject({ name: 'ResourceConversionError', portId, resourceId: 'item:ore', cause: expect.any(Error) })
+    expect((failureError as Error).message).toContain(failure)
+    const preview = previewModifierPipeline(source, DEFAULT_UNIT_SNAPSHOT)
+    expect(preview.final_ports).toEqual([])
+    expect(preview.eligibility).toEqual({ eligible: false, reasons: [(failureError as Error).message] })
+  })
+})
 
 describe('built-in modifier arithmetic contracts', () => {
   it('retains public GT helper compatibility for absent energy and omitted time base', () => {

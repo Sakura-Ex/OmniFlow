@@ -4,6 +4,8 @@ import { act, createElement } from 'react'
 import type { LPRequest, LPResponse } from '@/common/types/lp'
 import { button, click, eventually, mount } from '../../../../tests/helpers/reactDom'
 import { compilerFixture } from '../../../../fixtures/compiler/cases'
+import { recirculationFixture } from '../../../../fixtures/compiler/numericalCases'
+import { portKey } from '@/common/utils/portAddress'
 import rejectionJson from '../../../../fixtures/lp/input-rejections.json?raw'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
@@ -12,6 +14,7 @@ import { requestCalculation } from '../calculationTransport'
 import { useCalculation } from './useCalculation'
 vi.mock('../calculationTransport', () => ({ requestCalculation: vi.fn() }))
 const canvas = useCanvasStore.getState(), recipes = useRecipeStore.getState(), settings = useSettingsStore.getState()
+
 /** The network adapter is the only substitute; compiler, acceptance tokens, stores and projection stay real. */
 function Controls() {
   const { handleCalculate, resetSystemStats, systemOutputs, error } = useCalculation()
@@ -93,4 +96,23 @@ it.each(JSON.parse(rejectionJson) as Array<{ id: string; http_status: number; re
   expect(useCanvasStore.getState().systemOutputs).toEqual({})
   expect(document.querySelector('output')?.textContent).toContain(fixture.response.diagnostics[0]?.message)
   expect(document.querySelector('output')?.textContent).not.toContain('solver_error')
+})
+it.each([
+  { nodeId: 'r', portId: 'feed-0', resourceId: 'ore', quantity: false },
+  { nodeId: 'node"\\special', portId: 'port["fake","port"]\\"', resourceId: 'ore["fake","resource"]\\"', quantity: false },
+  { nodeId: 'node"\\special', portId: 'port["fake","port"]\\"', resourceId: 'ore["fake","resource"]\\"', quantity: true },
+])('locates conversion failure through the real hook for $nodeId quantity=$quantity', async ({ nodeId, portId, resourceId, quantity }) => {
+  const input = recirculationFixture([Number.MIN_VALUE])
+  const recipe = input.recipes.r!
+  recipe.duration_seconds = quantity ? 0.001 : 2
+  recipe.inputs[0] = { ...recipe.inputs[0]!, portId, id: resourceId, ...(quantity ? { unit: [{ baseUnitId: 'item', prefixId: 'milli', exponent: 1 }] } : {}) }
+  input.nodes = input.nodes.map(node => node.id === 'r' ? { ...node, id: nodeId } : node)
+  useRecipeStore.setState({ recipes: { [nodeId]: recipe } })
+  useCanvasStore.setState({ nodes: input.nodes, edges: [], networkConfiguration: input.configuration! })
+  mount(createElement(Controls)); click(button('Calculate'))
+  await eventually(() => expect(useCanvasStore.getState().error).toContain('underflow to zero'))
+  const state = useCanvasStore.getState()
+  expect(requestCalculation).not.toHaveBeenCalled()
+  expect(state.calculationIssues).toEqual([{ node_id: nodeId, path: [portKey(nodeId, portId)], code: 'compile_error', message: expect.stringContaining('underflow to zero') }])
+  expect(document.querySelector('output')?.textContent).toContain('underflow to zero')
 })

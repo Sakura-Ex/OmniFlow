@@ -15,6 +15,35 @@ import { DEFAULT_UNIT_SNAPSHOT, defaultResourceUnit } from '@/common/units/defau
 import { portIdentity } from '@/common/utils/ports'
 export { ensureRecipeDataShape }
 
+/** Node-local conversion evidence, completed with node identity by the compiler. */
+export class ResourceConversionError extends Error {
+  readonly portId: string
+  readonly resourceId: string
+
+  /** Preserve the original failure and the shaped resource's stable identity.
+   * @param resource - Resource whose conversion failed.
+   * @param cause - Original conversion failure.
+   */
+  constructor(resource: Resource, cause: unknown) {
+    const portId = portIdentity(resource)
+    const resourceId = buildResourceId(resource.category, resource.id)
+    super(`Resource ${JSON.stringify(resourceId)} at port ${JSON.stringify(portId)}: ${String(cause)}`, { cause })
+    this.name = 'ResourceConversionError'
+    this.portId = portId
+    this.resourceId = resourceId
+  }
+}
+
+/** Attach resource identity only at the resource conversion boundary.
+ * @param resource - Shaped resource with persistent port identity.
+ * @param convert - Numeric/unit conversion to perform.
+ * @returns Converted value.
+ */
+function withResourceConversionContext<T>(resource: Resource, convert: () => T): T {
+  try { return convert() }
+  catch (cause) { throw new ResourceConversionError(resource, cause) }
+}
+
 /**
  * Freeze snapshots so plugins cannot change their input or shared configuration.
  * @returns The recursively frozen input value.
@@ -90,7 +119,7 @@ export function runModifierPipeline(rawData: RecipeNodeData, environment: UnitSn
       const id = portIdentity(port)
       if (seen.has(id)) throw new Error(`Duplicate final port: ${id}`)
       seen.add(id)
-      normalizeRate(port, context.durationSeconds, units)
+      withResourceConversionContext(port, () => normalizeRate(port, context.durationSeconds, units))
     }
   }
   validate(ctx)
@@ -118,9 +147,9 @@ export function runModifierPipeline(rawData: RecipeNodeData, environment: UnitSn
   const typeEligibility = recipeTypeRegistry[normalized.recipe_type_id!]?.evaluateEligibility?.(freeze(ctx))
   if (typeEligibility) reasons.push(...typeEligibility.reasons)
   const dur = positive(ctx.durationSeconds)
-  const toNormalized = (resources: readonly Resource[]): NormalizedResource[] => resources.map((res) => ({ ...res,
+  const toNormalized = (resources: readonly Resource[]): NormalizedResource[] => resources.map((res) => withResourceConversionContext(res, () => ({ ...res,
     quantity_amount: multiplyFinite(res.amount, units.registry.normalize(res.unit ?? defaultResourceUnit(res.category, res.id)).scale, `Resource ${res.id} quantity`),
-    amount: normalizeRate(res, dur, units), time_base: res.time_base ?? 'per_cycle', is_utility: Boolean(res.is_utility) }))
+    amount: normalizeRate(res, dur, units), time_base: res.time_base ?? 'per_cycle', is_utility: Boolean(res.is_utility) })))
   const recipe_inputs = toNormalized(ctx.recipeInputs)
   const recipe_outputs = toNormalized(ctx.recipeOutputs)
   const utility_inputs = toNormalized(ctx.utilityInputs)
