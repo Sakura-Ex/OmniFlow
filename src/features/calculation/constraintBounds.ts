@@ -1,4 +1,5 @@
 import { UnitSystem } from '@/common/units/UnitSystem'
+import type { GraphNodeOf } from '@/common/types/graphNode'
 import { SplitterNodeDataSchema } from '@/common/schemas/splitter.schema'
 import { stripCalculationResults } from '@/common/utils/calculationState'
 import { machinePolicyWithOperatingUpper, resolveMachineLimits } from './machineLimits'
@@ -66,8 +67,8 @@ export function replaceConstraintBound(baseline: NetworkCompileInput, original: 
   if (parameter.kind === 'operation') {
     input.configuration.machines[parameter.nodeId] = machinePolicyWithOperatingUpper(parameter.nodeId, input.recipes[parameter.nodeId], input.configuration.machines[parameter.nodeId], value)
   } else if (parameter.kind === 'splitter') {
-    const node = input.nodes.find(item => item.id === parameter.nodeId)
-    if (!node || node.type !== 'splitterNode') throw new Error(`Missing splitter: ${parameter.nodeId}`)
+    // describeConstraintBound validated this splitter before the synchronous clone.
+    const node = input.nodes.find((item): item is GraphNodeOf<'splitterNode'> => item.id === parameter.nodeId && item.type === 'splitterNode')!
     node.data = { ...node.data, capacity: value }
   } else if (parameter.kind === 'boundary') {
     const boundary = input.configuration.ports[parameter.portKey].boundary!
