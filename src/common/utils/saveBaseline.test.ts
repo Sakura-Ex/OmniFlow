@@ -1,6 +1,22 @@
 import { expect, it } from 'vitest'
 import { createSaveBaseline, documentKey } from './saveBaseline'
 
+it.each([
+  { Z: 1, a: 2, é: 3, e: 4, 'e\u0301': 5, '10': 6, '2': 7 },
+  JSON.parse('{"__proto__":{"toString":"retained"},"constructor":1,"a":null}') as unknown,
+  { z: { b: 0, a: false }, a: [null, { y: '', x: [1, 2] }] },
+])('preserves deterministic JSON identity across reversed object insertion order', value => {
+  const reverseObjects = (input: unknown): unknown => {
+    if (input === null || typeof input !== 'object') return input
+    if (Array.isArray(input)) return input.map(reverseObjects)
+    const entries: [string, unknown][] = Object.entries(input)
+    return Object.fromEntries(entries.reverse().map(([key, entry]) => [key, reverseObjects(entry)]))
+  }
+  const reversed = reverseObjects(value)
+  expect(documentKey(reversed)).toBe(documentKey(value))
+  expect(JSON.parse(documentKey(value))).toEqual(value)
+})
+
 it('compares nested object content independently of insertion order while preserving array order', () => {
   const document = { nodes: [{ id: 'a', data: { amount: 1, name: 'A' } }, { id: 'b' }], environment: { tps: 20 } }
   const reordered = { environment: { tps: 20 }, nodes: [{ data: { name: 'A', amount: 1 }, id: 'a' }, { id: 'b' }] }

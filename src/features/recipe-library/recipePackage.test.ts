@@ -1,5 +1,5 @@
 import examplePackage from '../../../fixtures/recipes/basic-library.json?raw'
-import { describe, expect, it } from 'vitest'
+import { assert, describe, expect, it } from 'vitest'
 import { instantiateLibraryRecipe, parseRecipePackage } from './recipePackage'
 import { runModifierPipeline } from '@/features/modifier/modifier.pipeline'
 import type { RecipeLibraryRegistry } from './recipePackage'
@@ -8,6 +8,27 @@ const recipe = () => ({ id: 'smelt', recipeType: { id: 'custom_generic' }, durat
 const pack = (recipes: unknown[] = [recipe()], patch: Record<string, unknown> = {}) => JSON.stringify({ format: 'omniflow.recipe-library', schema_version: 1, source: { id: 'example:recipes' }, recipes, ...patch })
 
 describe('recipe packages', () => {
+  it.each([undefined, 'item', '个', 'g'])('compares declared resource units with retained overrides: %s', unit => {
+    const initial = parseRecipePackage(pack()).package
+    assert.isDefined(initial)
+    const registry = structuredClone(initial.registry)
+    registry.overrides['item:example:ore'] = { unit_override: 'item' }
+    const before = structuredClone(registry)
+    const result = parseRecipePackage(pack(undefined, {
+      definitions: { resources: [{ id: 'item:example:ore', ...(unit === undefined ? {} : { unit }) }] },
+    }), { registry })
+    expect(registry).toEqual(before)
+    if (unit === 'g') {
+      expect(result.package).toBeUndefined()
+      expect(result.issues.map(issue => ({ code: issue.code, path: issue.path, message: issue.message }))).toEqual([
+        { code: 'DEFINITION_CONFLICT', path: '/definitions/resources/0/unit', message: 'Resource unit conflicts with available identity: item:example:ore' },
+      ])
+    } else {
+      expect(result.issues).toEqual([])
+      expect(result.package?.registry.overrides['item:example:ore']?.unit_override).toBe(unit ?? 'item')
+      expect(result.package?.recipes).toHaveLength(1)
+    }
+  })
   it('resolves omitted definition defaults exactly like explicit empty definitions', () => {
     const omitted = parseRecipePackage(pack())
     expect(omitted.issues).toEqual([])
@@ -128,7 +149,7 @@ it.each(['item:custom', 'item_custom'])('checks package category declarations ev
   const result = parseRecipePackage(pack([recipe()], { definitions: { categories: [{ id, displayName: 'Retained', base_unit: 'g', themeColor: 'red', preferred_time_base: 'per_cycle' }] } }))
   if (id.includes(':')) {
     expect(result.package).toBeUndefined()
-    expect(result.issues).toContainEqual(expect.objectContaining({ path: '/definitions/categories/0/id', message: expect.stringContaining(id) }))
+    expect(result.issues.some(issue => issue.path === '/definitions/categories/0/id' && issue.message.includes(id))).toBe(true)
   } else {
     expect(result.issues).toEqual([])
     expect(result.package!.recipes[0]!.recipe.inputs[0]!.id).toBe('example:ore')

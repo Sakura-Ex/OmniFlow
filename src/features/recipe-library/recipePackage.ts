@@ -1,5 +1,6 @@
 import { ResourceCategorySchema } from '@/common/schemas/resource.schema'
 import { validateResourceRegistryIdentity } from '@/common/utils/resourceId'
+import { documentKey } from '@/common/utils/saveBaseline'
 import { z } from 'zod'
 import type { RecipeNodeData } from '@/common/types/recipe'
 import type { Resource } from '@/common/types/resource'
@@ -68,7 +69,6 @@ const recipeSchema = z.object({
 }).strict()
 
 const pointer = (path: PropertyKey[]) => path.length ? '/' + path.map(part => String(part).replaceAll('~', '~0').replaceAll('/', '~1')).join('/') : ''
-const canonical = (value: unknown): string => JSON.stringify(value, (_key, item) => item && typeof item === 'object' && !Array.isArray(item) ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => a.localeCompare(b))) : item)
 const message = (error: unknown) => error instanceof Error ? error.message : String(error)
 
 /** Read a UTF-8 JSON package without writing application state.
@@ -124,7 +124,7 @@ export function parseRecipePackage(text: string, context: RecipePackageContext =
     additions.forEach((item, index) => {
       if (declared.has(item.id)) issue('DUPLICATE_DEFINITION', `${path}/${index}/id`, `Duplicate definition: ${item.id}`)
       declared.add(item.id)
-      if (merged.has(item.id) && canonical(merged.get(item.id)) !== canonical(item)) issue('DEFINITION_CONFLICT', `${path}/${index}`, `Definition conflicts with available identity: ${item.id}`)
+      if (merged.has(item.id) && documentKey(merged.get(item.id)) !== documentKey(item)) issue('DEFINITION_CONFLICT', `${path}/${index}`, `Definition conflicts with available identity: ${item.id}`)
       else merged.set(item.id, item)
     })
     return [...merged.values()]
@@ -160,7 +160,7 @@ export function parseRecipePackage(text: string, context: RecipePackageContext =
       try {
         unitSystem.expression(resolveUnit(resource.unit))
         const existingUnit = registry.overrides[resource.id]?.unit_override
-        if (existingUnit && canonical(resolveUnit(existingUnit)) !== canonical(resolveUnit(resource.unit))) issue('DEFINITION_CONFLICT', `${path}/unit`, `Resource unit conflicts with available identity: ${resource.id}`)
+        if (existingUnit && documentKey(resolveUnit(existingUnit)) !== documentKey(resolveUnit(resource.unit))) issue('DEFINITION_CONFLICT', `${path}/unit`, `Resource unit conflicts with available identity: ${resource.id}`)
         else registry.overrides[resource.id] = { unit_override: resource.unit }
       } catch (error) { issue('INVALID_RESOURCE_UNIT', `${path}/unit`, message(error)) }
     }
@@ -197,7 +197,7 @@ export function parseRecipePackage(text: string, context: RecipePackageContext =
           const time_base = unitSystem.isNativeRate(unit) ? 'rate_per_sec' : port.time_base ?? 'per_cycle'
           unitSystem.rateQuantity(port.amount, unit, time_base, entry.duration_seconds).to(unitSystem.rateQuantity(1, expected, 'per_cycle', entry.duration_seconds).unit)
           registry.entries[port.resource] ??= { fullId: port.resource }
-          return [{ category, id, amount: port.amount, unit, time_base, scaling: 'per_cycle', portId: JSON.stringify(['recipe-port', direction, key]) } as Resource]
+          return [{ category, id, amount: port.amount, unit, time_base, scaling: 'per_cycle', portId: JSON.stringify(['recipe-port', direction, key]) }]
         } catch (error) { issue('INVALID_PORT_UNIT', `${portPath}/unit`, message(error), recipeKey); return [] }
       })
     }

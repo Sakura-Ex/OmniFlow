@@ -3,8 +3,11 @@
  * @returns Canonical document identity.
  */
 export function documentKey(value: unknown): string {
-  return JSON.stringify(value, (_key, item) => item && typeof item === 'object' && !Array.isArray(item)
-    ? Object.fromEntries(Object.keys(item).sort().map(key => [key, item[key]])) : item)
+  return JSON.stringify(value, (_key: string, item: unknown): unknown => {
+    if (item === null || typeof item !== 'object' || Array.isArray(item)) return item
+    const entries: [string, unknown][] = Object.entries(item)
+    return Object.fromEntries(entries.sort(([left], [right]) => left < right ? -1 : 1))
+  })
 }
 
 /** Track the exact document that was saved, independently from calculation state.
