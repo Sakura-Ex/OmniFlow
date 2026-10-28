@@ -7,7 +7,7 @@
     "configHash": "05acd280a68af100dbc443245b1b633c365fb24f0abf15bae023129724b4fb7c",
     "fingerprintVersion": 2
   },
-  "total": 1297,
+  "total": 1092,
   "diagnostics": [
     {
       "fingerprint": "0071f053cdbf7d7985945be29bf956b98ab4c782284b977ec5d3e32946f71648",
@@ -224,21 +224,6 @@
       "count": 1
     },
     {
-      "fingerprint": "042893b1d89ee640cd661a1b6f39a01262b679df7bd5409b660ca4df62b93953",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/batchEndpointModes.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "value.nodes[1].data.ports = [{ ...port(), amount: NaN }]",
-      "scope": [
-        "Call:it('ignores invalid ports on endpoints of the other role while retaining the role selection baseline')",
-        "ArrowFunction:()"
-      ],
-      "span": "value.nodes[1]",
-      "count": 1
-    },
-    {
       "fingerprint": "0495408b1e787daf77afab6f0a82168bbfa9fdb59756f41dce7586a81f879c2f",
       "tool": "typescript",
       "code": 2532,
@@ -323,25 +308,6 @@
       "count": 1
     },
     {
-      "fingerprint": "05896882be35e0991778ba83eba21c9116c8a828a1763dc22d1d08c6a51661f7",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/calculation/calculationResult.ts",
-      "category": "Error",
-      "message": "'origin' is possibly 'undefined'.",
-      "context": "const net = nets.find(item => item.id === origin.netId)",
-      "scope": [
-        "FunctionDeclaration:mapCalculationResult",
-        "Call:response.solution?.values.forEach()",
-        "ArrowFunction:(value,index)",
-        "VariableDeclaration:net",
-        "Call:nets.find()",
-        "ArrowFunction:(item)"
-      ],
-      "span": "origin",
-      "count": 1
-    },
-    {
       "fingerprint": "069cf960d91a2c8f240de6f7358982a6bc18f1ab6adc161063af803aacf4edaf",
       "tool": "typescript",
       "code": 2532,
@@ -388,21 +354,6 @@
         "ArrowFunction:()"
       ],
       "span": "modifierPresentation(instance('time', 'time_multiplier', { multiplier: 0 })).settings[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "07da8c515daddbc7bfba0696cb3ea386d44be5b28898ccb9fd6b97195e15b3e9",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/installation.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "const nodeId = model.provenance.variables[column].nodeId!",
-      "scope": [
-        "FunctionDeclaration:projectMachineInstallation",
-        "VariableDeclaration:nodeId"
-      ],
-      "span": "model.provenance.variables[column]",
       "count": 1
     },
     {
@@ -518,23 +469,6 @@
       "count": 1
     },
     {
-      "fingerprint": "09e98cca012e2b8585d155f82746f794bc83db677b348e3e1bb1b0be25651a8d",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/calculation/calculationResult.ts",
-      "category": "Error",
-      "message": "'origin' is possibly 'undefined'.",
-      "context": "const kind = origin.kind as 'source' | 'delivery' | 'spill'",
-      "scope": [
-        "FunctionDeclaration:mapCalculationResult",
-        "Call:response.solution?.values.forEach()",
-        "ArrowFunction:(value,index)",
-        "VariableDeclaration:kind"
-      ],
-      "span": "origin",
-      "count": 1
-    },
-    {
       "fingerprint": "09f34382a9374cbd19ac2d0e19345f0134bc82494ed2456515b766f80305767d",
       "tool": "typescript",
       "code": 2322,
@@ -566,21 +500,6 @@
         "ArrowFunction:()"
       ],
       "span": "result.node_results!.r",
-      "count": 1
-    },
-    {
-      "fingerprint": "0ad79efacf4791cdb03726b9ba0ae844fd020c5208c420c050efdf10ba2d2221",
-      "tool": "typescript",
-      "code": 2345,
-      "file": "src/features/canvas/resultEvidence.ts",
-      "category": "Error",
-      "message": "Argument of type 'RecipeNodeData | undefined' is not assignable to parameter of type '{ base_inputs?: Resource[] | undefined; base_outputs?: Resource[] | undefined; base_utility_inputs?: Resource[] | undefined; base_utility_outputs?: Resource[] | undefined; }'.\n  Type 'undefined' is not assignable to type '{ base_inputs?: Resource[] | undefined; base_outputs?: Resource[] | undefined; base_utility_inputs?: Resource[] | undefined; base_utility_outputs?: Resource[] | undefined; }'.",
-      "context": "const ports = node.type === 'recipeNode' && recipes[node.id] ? flattenRecipeResources(recipes[node.id]) : node.data.ports ?? []",
-      "scope": [
-        "FunctionDeclaration:documentResultEvidence",
-        "VariableDeclaration:ports"
-      ],
-      "span": "recipes[node.id]",
       "count": 1
     },
     {
@@ -790,21 +709,6 @@
       "count": 1
     },
     {
-      "fingerprint": "0d5d6178c58ce734077915830f6bcbff85f86ee33649885238a2100aca94edb6",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/file-io/hooks/useFileIO.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(action.onLoaded.mock.calls[0][0]).toEqual(captureDocument())",
-      "scope": [
-        "Call:it('loads an example through a guarded transaction with fresh history while preserving the local save')",
-        "ArrowFunction:()"
-      ],
-      "span": "action.onLoaded.mock.calls[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "0d708fbb1d9491c8e0fb7bdfd28855d6fa072961a09dd22947f5cb27c562243b",
       "tool": "typescript",
       "code": 18048,
@@ -941,53 +845,6 @@
         "ArrowFunction:()"
       ],
       "span": "resourceResultList({ 'item:a': 1 }, brokenEnvironment, options()).groups[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "0f1aa184a27f0a88771bde48af141aa2bb3bb9a961e8b84c5cba6288450847d7",
-      "tool": "typescript",
-      "code": 2345,
-      "file": "src/features/calculation/ports.test.ts",
-      "category": "Error",
-      "message": "Argument of type 'Edge | undefined' is not assignable to parameter of type 'Edge | Connection'.\n  Type 'undefined' is not assignable to type 'Edge | Connection'.",
-      "context": "expect(connectionIssue(edges[0], ports)).toBeNull()",
-      "scope": [
-        "Call:describe('independent persistent port identities (T07/T08/T22)')",
-        "ArrowFunction:()",
-        "Call:it('checks resource identity after handle resolution, including deleted ports')",
-        "ArrowFunction:()"
-      ],
-      "span": "edges[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "0f6a4a569ac1dc00437eb03d0880caf0686d197346407ea63ab215a463fe7636",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/features/file-io/hooks/useFileIO.test.ts",
-      "category": "Error",
-      "message": "Type '{ data: { ports: { portId: string; category: string; id: string; amount: number; unit: { baseUnitId: string; exponent: number; }[]; displayUnit: { baseUnitId: string; exponent: number; }[]; }[]; }; id?: string | undefined; ... 25 more ...; [internalsSymbol]?: { z?: number; handleBounds?: NodeHandleBounds; isParent?:...' is not assignable to type 'Node'.\n  Types of property 'id' are incompatible.\n    Type 'string | undefined' is not assignable to type 'string'.\n      Type 'undefined' is not assignable to type 'string'.",
-      "context": "action.nodesRef.current = [oldNode]",
-      "scope": [
-        "Call:it('unmounts the old graph before replacing a document-specific unit environment')",
-        "ArrowFunction:()"
-      ],
-      "span": "oldNode",
-      "count": 1
-    },
-    {
-      "fingerprint": "0f87d9f4dbc3ddd55be2a51e8fe9abc8743b4c83609d3ddde513125eebfcb0ca",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/canvas/canvas.history.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(before[0].data._computed).toBeUndefined()",
-      "scope": [
-        "Call:it('captures pre-edit authoritative ports and restores their identities for undo and redo')",
-        "ArrowFunction:()"
-      ],
-      "span": "before[0]",
       "count": 1
     },
     {
@@ -1396,20 +1253,6 @@
       "count": 1
     },
     {
-      "fingerprint": "152efb0e38be1b7de0cf271e7fd36fad63a8e0571b6b94df3a7883e87ed57c5c",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "tests/browser/browser-benchmark.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "input.nodes[0].data.ports[0].id = 'material-0'",
-      "scope": [
-        "FunctionDeclaration:chainFixture"
-      ],
-      "span": "input.nodes[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "1530b852471b8538f62668ff983c2f6d44774f184c9668674a819ede2a8342d8",
       "tool": "typescript",
       "code": 2532,
@@ -1773,37 +1616,6 @@
       "count": 1
     },
     {
-      "fingerprint": "1a2b7813e8f25b64575ae97d4b77ec955e7daa4718ef8981b90a8bdb871a45aa",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/app/components/ProductHelpDialog.test.tsx",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "const cleanup = lifecycle.effects[0]()",
-      "scope": [
-        "Call:it('opens natively, handles Escape, and restores connected focus on cleanup')",
-        "ArrowFunction:()",
-        "VariableDeclaration:cleanup"
-      ],
-      "span": "lifecycle.effects[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "1a426e0ca30fb0a8d847f7bb8069349f34d90d1885a75043c65a0ce69b432181",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/file-io/hooks/useFileIO.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "first.ui.nodes[0].id = 'first'",
-      "scope": [
-        "Call:it('accepts only the latest import when file reads finish out of order')",
-        "ArrowFunction:()"
-      ],
-      "span": "first.ui.nodes[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "1accf6e9f8756b7c428aefc19244e61ded272013fdd328fa33bd0330f0f651c5",
       "tool": "typescript",
       "code": 2345,
@@ -1838,20 +1650,6 @@
       ],
       "span": "responses[0]",
       "count": 1
-    },
-    {
-      "fingerprint": "1b4e06282dd90ec7077a873fb01d67c5d2737fe2b75e6512330eb17b70962134",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/calculationClient.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "if ((variable.lower !== null && values[i] < variable.lower - tolerance) || (variable.upper !== null && values[i] > variable.upper + tolerance)) throw new Error(`Solution violates bound: ${variable.id}`)",
-      "scope": [
-        "FunctionDeclaration:readCalculationResponse"
-      ],
-      "span": "values[i]",
-      "count": 2
     },
     {
       "fingerprint": "1b88ae53c030ff5c4f0204d8b595040d2a27e8ee4827c06df5ee18b8d6a47551",
@@ -1905,23 +1703,6 @@
       "count": 1
     },
     {
-      "fingerprint": "1c2497d9468501eab036c0041b1f91c6c1205200905a6f900eaac12691fc08c3",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/app/workspace/RecipeSupplyDialog.test.tsx",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(render().some(control => control.props.children === planned.plan.nodes[0].id)).toBe(false)",
-      "scope": [
-        "Call:it('formats g, kg and native-rate ports using the preview environment without exposing generated identities')",
-        "ArrowFunction:()",
-        "Call:render().some()",
-        "ArrowFunction:(control)"
-      ],
-      "span": "planned.plan.nodes[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "1c419ec30f46058ba528826730dbf618405198b84436f60d362f0973f42751b1",
       "tool": "typescript",
       "code": 18048,
@@ -1934,38 +1715,6 @@
         "ArrowFunction:()"
       ],
       "span": "entry",
-      "count": 1
-    },
-    {
-      "fingerprint": "1c56136ed0e7c32f2b73f7e8b0407f40c4caa4545780f63587d26498fde8d07b",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/networkTopology.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "input.nodes[1].data.ports[0].routing_mode = 'global'",
-      "scope": [
-        "Call:describe('current-document network inspection')",
-        "ArrowFunction:()",
-        "Call:it('isolates global scope and bus identities and rejects physical global wires')",
-        "ArrowFunction:()"
-      ],
-      "span": "input.nodes[1]",
-      "count": 1
-    },
-    {
-      "fingerprint": "1ca47cfc71e261fc46f2e096d241a1d34fac5d9e389c877d58136d59686f1913",
-      "tool": "typescript",
-      "code": 2719,
-      "file": "src/features/file-io/scenarioSnapshots.test.ts",
-      "category": "Error",
-      "message": "Type '{ recipe_type_id: string; recipe_type_parameters: Record<string, unknown>; duration_seconds: number; inputs: { id: string; category: string; amount: number; unit?: { baseUnitId: string; exponent: number; prefixId?: string | undefined; }[] | undefined; ... 9 more ...; amount_mutable?: boolean | undefined; }[]; output...' is not assignable to type '{ recipe_type_id: string; recipe_type_parameters: Record<string, unknown>; duration_seconds: number; inputs: { id: string; category: string; amount: number; unit?: { baseUnitId: string; exponent: number; prefixId?: string | undefined; }[] | undefined; ... 9 more ...; amount_mutable?: boolean | undefined; }[]; output...'. Two different types with this name exist, but they are unrelated.\n  Type 'undefined' is not assignable to type '{ recipe_type_id: string; recipe_type_parameters: Record<string, unknown>; duration_seconds: number; inputs: { id: string; category: string; amount: number; unit?: { baseUnitId: string; exponent: number; prefixId?: string | undefined; }[] | undefined; ... 9 more ...; amount_mutable?: boolean | undefined; }[]; output...'.",
-      "context": "alias.document.domain.definitions['renamed-definition'] = alias.document.domain.definitions[previous]",
-      "scope": [
-        "Call:it('ignores definition alias changes and retains arbitrary extension input paths')",
-        "ArrowFunction:()"
-      ],
-      "span": "alias.document.domain.definitions['renamed-definition']",
       "count": 1
     },
     {
@@ -2127,22 +1876,6 @@
       "count": 1
     },
     {
-      "fingerprint": "1e4f4cd3e45a0f584108771f82c76c7535a3473c9aee8821e48fa565c9dafaf0",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/calculation/networkCompiler.ts",
-      "category": "Error",
-      "message": "'first' is possibly 'undefined'.",
-      "context": "if (members.some(member => member.priority !== first.priority || member.sign !== first.sign)) throw new Error(`Fixed-ratio group must share priority and objective direction: ${group}`)",
-      "scope": [
-        "FunctionDeclaration:compileNetwork",
-        "Call:members.some()",
-        "ArrowFunction:(member)"
-      ],
-      "span": "first",
-      "count": 2
-    },
-    {
       "fingerprint": "1ee1fa6b7ce34958ac2fb6147dfaeb79ea9769f82b582fdeeda4eec33d75f1f0",
       "tool": "typescript",
       "code": 18048,
@@ -2203,23 +1936,6 @@
         "ArrowFunction:()"
       ],
       "span": "recipe",
-      "count": 1
-    },
-    {
-      "fingerprint": "1ff82479d6f3e0339c5ceef21a982013513550063c742da8f37abd133b74e393",
-      "tool": "typescript",
-      "code": 2345,
-      "file": "src/features/calculation/ports.test.ts",
-      "category": "Error",
-      "message": "Argument of type 'Edge | undefined' is not assignable to parameter of type 'Edge | Connection'.\n  Type 'undefined' is not assignable to type 'Edge | Connection'.",
-      "context": "expect(connectionIssue(edges[0], incompatible)).toContain('Incompatible resources')",
-      "scope": [
-        "Call:describe('independent persistent port identities (T07/T08/T22)')",
-        "ArrowFunction:()",
-        "Call:it('checks resource identity after handle resolution, including deleted ports')",
-        "ArrowFunction:()"
-      ],
-      "span": "edges[0]",
       "count": 1
     },
     {
@@ -2363,21 +2079,6 @@
         "ArrowFunction:(direction)"
       ],
       "span": "b",
-      "count": 1
-    },
-    {
-      "fingerprint": "22a25638348e28d538bbf5bc8291859c083e3e60baf6e58dbb53ce6ad9835c21",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/file-io/hooks/useFileIO.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "record.document.ui.nodes[0].id = 'named-node'",
-      "scope": [
-        "Call:it('opens a named record through the existing replacement transaction and then saves to its identity')",
-        "ArrowFunction:()"
-      ],
-      "span": "record.document.ui.nodes[0]",
       "count": 1
     },
     {
@@ -2634,21 +2335,6 @@
       "count": 1
     },
     {
-      "fingerprint": "26b309d20403894e83df0c3fd3fc6e0a69b648781bf1c05a0664e5f7ad34f666",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/features/canvas/components/FitLoadedGraph.test.tsx",
-      "category": "Error",
-      "message": "Type 'Map<string, Node | undefined>' is not assignable to type 'NodeInternals'.\n  Type 'Node | undefined' is not assignable to type 'Node<any, string | undefined>'.\n    Type 'undefined' is not assignable to type 'Node<any, string | undefined>'.",
-      "context": "harness.state.nodeInternals = new Map([['new', nodes[0]]])",
-      "scope": [
-        "Call:it('waits for matching identities, positions and measurements then fits only once')",
-        "ArrowFunction:()"
-      ],
-      "span": "harness.state.nodeInternals",
-      "count": 1
-    },
-    {
       "fingerprint": "271405d7841773ec88b053d3bf685364939acb6d8da535086b8f19ab59a54350",
       "tool": "typescript",
       "code": 2532,
@@ -2661,38 +2347,6 @@
         "VariableDeclaration:throughput"
       ],
       "span": "response.solution.values[port.variable]",
-      "count": 1
-    },
-    {
-      "fingerprint": "27201869b45c8602c4c1cc1d1fcd43285968cf7d50ae668bf41c9bebe9014dd7",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/app/editors/editorCommit.test.ts",
-      "category": "Error",
-      "message": "'draft' is possibly 'undefined'.",
-      "context": "draft.base_inputs![0].routing_mode = 'global'",
-      "scope": [
-        "Call:describe('node editor document transactions')",
-        "ArrowFunction:()",
-        "Call:it('rolls back recipe and routing writes if a later mutation fails')",
-        "ArrowFunction:()"
-      ],
-      "span": "draft",
-      "count": 1
-    },
-    {
-      "fingerprint": "2721afa2147e681f1b394afdc5b1961a911beefc09de5e7af4a52835efc83dde",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/calculationTransport.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "const evidence = (id = 'queued/request') => LPResponseSchema.parse({ ...responses[0].original,",
-      "scope": [
-        "VariableDeclaration:evidence",
-        "ArrowFunction:(id = 'queued/request')"
-      ],
-      "span": "responses[0]",
       "count": 1
     },
     {
@@ -2915,21 +2569,6 @@
       "count": 1
     },
     {
-      "fingerprint": "2a67f96713377dbaff3b32f8ca7157f960e8554b3fd0788c3b37622e9b3b683c",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/app/workspace/trialDocument.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "fixture.nodes[0].data.capacity = 5",
-      "scope": [
-        "Call:it('restores both node-owned and policy-owned bounds after a joint commit or rollback')",
-        "ArrowFunction:()"
-      ],
-      "span": "fixture.nodes[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "2aa17e012c0fd6a4164c5ed5bc2afba5b5703230cc36f7a78df9b6b94898ae55",
       "tool": "typescript",
       "code": 2345,
@@ -3022,21 +2661,6 @@
         "ArrowFunction:()"
       ],
       "span": "parseRecipePackage(pack(undefined, { dependencies: [{ id: 'absent', version: '1' }] })).issues[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "2b8fe7414877cf6daaf5cd4e9b9b02d472e31d4c1566027b3be0fe7f3c870f84",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/file-io/hooks/useFileIO.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(action.nodesRef.current[0].id).toBe('loaded')",
-      "scope": [
-        "Call:it('loads through one transaction and establishes the loaded baseline with fresh history')",
-        "ArrowFunction:()"
-      ],
-      "span": "action.nodesRef.current[0]",
       "count": 1
     },
     {
@@ -3136,21 +2760,6 @@
       "count": 1
     },
     {
-      "fingerprint": "2ca23ac349aeb87c6a08c80cb970cd0118f3ca1fb8ff0394119c781f52290973",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/file-io/hooks/useClipboard.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(state.groups[1].nodeIds).toEqual(state.nodes.slice(3).map(node => node.id))",
-      "scope": [
-        "Call:it('duplicates selected group membership with independent identities and one undo checkpoint')",
-        "ArrowFunction:()"
-      ],
-      "span": "state.groups[1]",
-      "count": 1
-    },
-    {
       "fingerprint": "2cb37ea531ac1f19db38c4b561568e5c3827ee023bd5d50adbb1203dd3e30157",
       "tool": "typescript",
       "code": 2532,
@@ -3171,20 +2780,6 @@
       "count": 1
     },
     {
-      "fingerprint": "2cd19368d9c0f38c6d4f4287c8c23cbcde25bf2890fae7178d7f0e361cb2d59b",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/features/calculation/scenarioComparison.ts",
-      "category": "Error",
-      "message": "Type '{ id: string; baseline: { value: number | null; kind?: \"source\" | \"ratio\" | \"capacity\" | \"delivery\" | \"spill\" | \"operation\" | \"splitter\" | \"conservation\" | undefined; nodeId?: string | undefined; resourceId?: string | undefined; unit?: string | undefined; } | null; candidate: { ...; } | null; comparable: boolean; de...' is not assignable to type 'ScenarioQuantityComparison[]'.\n  Type '{ id: string; baseline: { value: number | null; kind?: \"source\" | \"ratio\" | \"capacity\" | \"delivery\" | \"spill\" | \"operation\" | \"splitter\" | \"conservation\" | undefined; nodeId?: string | undefined; resourceId?: string | undefined; unit?: string | undefined; } | null; candidate: { value: number | null; kind?: \"source\" ...' is not assignable to type 'ScenarioQuantityComparison'.\n    Types of property 'baseline' are incompatible.\n      Type '{ value: number | null; kind?: \"source\" | \"ratio\" | \"capacity\" | \"delivery\" | \"spill\" | \"operation\" | \"splitter\" | \"conservation\" | undefined; nodeId?: string | undefined; resourceId?: string | undefined; unit?: string | undefined; } | null' is not assignable to type 'ScenarioQuantityValue | null'.\n        Type '{ value: number | null; kind?: \"source\" | \"ratio\" | \"capacity\" | \"delivery\" | \"spill\" | \"operation\" | \"splitter\" | \"conservation\" | undefined; nodeId?: string | undefined; resourceId?: string | undefined; unit?: string | undefined; }' is not assignable to type 'ScenarioQuantityValue'.\n          Types of property 'kind' are incompatible.\n            Type '\"source\" | \"ratio\" | \"capacity\" | \"delivery\" | \"spill\" | \"operation\" | \"splitter\" | \"conservation\" | undefined' is not assignable to type '\"source\" | \"ratio\" | \"capacity\" | \"delivery\" | \"spill\" | \"operation\" | \"splitter\" | \"conservation\"'.\n              Type 'undefined' is not assignable to type '\"source\" | \"ratio\" | \"capacity\" | \"delivery\" | \"spill\" | \"operation\" | \"splitter\" | \"conservation\"'.",
-      "context": "return [...new Set([...before.keys(), ...after.keys()])].map(id => {",
-      "scope": [
-        "FunctionDeclaration:compareScenarioQuantities"
-      ],
-      "span": "return",
-      "count": 1
-    },
-    {
       "fingerprint": "2ce5c43fc5d33e3fdaeec46bf5d1cd8640e7351fd99ea2da18a71bacc7728b6e",
       "tool": "typescript",
       "code": 2532,
@@ -3202,21 +2797,6 @@
       "count": 1
     },
     {
-      "fingerprint": "2d0b7991e603deb7f72077af076a021acbd8a55f671b66c7854e25bceaa1667f",
-      "tool": "typescript",
-      "code": 2722,
-      "file": "src/features/file-io/hooks/useClipboard.test.ts",
-      "category": "Error",
-      "message": "Cannot invoke an object which is possibly 'undefined'.",
-      "context": "action.reads[0](action.text)",
-      "scope": [
-        "Call:it.each([false, true])('waits for the application to resolve a new paste draft (accepted: %s)')",
-        "ArrowFunction:(accepted)"
-      ],
-      "span": "action.reads[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "2d0c3709d585b687ea085456c13ce1bf53cf7d75817c9a9925544b656263b2a5",
       "tool": "typescript",
       "code": 18048,
@@ -3230,23 +2810,6 @@
       ],
       "span": "row",
       "count": 1
-    },
-    {
-      "fingerprint": "2d2ac4f98c742385a58eee6cfec41ac2484b70097cb934a3159046b419c618dd",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/calculationClient.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "const violation = kind === 'equalities' ? Math.abs(activity[i] - rows.rhs[i]) : Math.max(0, activity[i] - rows.rhs[i])",
-      "scope": [
-        "FunctionDeclaration:readCalculationResponse",
-        "Call:rows.row_ids.forEach()",
-        "ArrowFunction:(id,i)",
-        "VariableDeclaration:violation"
-      ],
-      "span": "activity[i]",
-      "count": 2
     },
     {
       "fingerprint": "2d2f2b51bb0c36c42db6326a1093bd3f4dde168bc44e1a5a61fb98c581bd2dba",
@@ -3311,23 +2874,6 @@
       "count": 1
     },
     {
-      "fingerprint": "2dc763a1912b7578316bc670d85cf05145736bbd460e75e030f08a637459484e",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/app/editors/editorCommit.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "draft.base_inputs![0].routing_mode = 'global'",
-      "scope": [
-        "Call:describe('node editor document transactions')",
-        "ArrowFunction:()",
-        "Call:it('rolls back recipe and routing writes if a later mutation fails')",
-        "ArrowFunction:()"
-      ],
-      "span": "draft.base_inputs![0]",
-      "count": 1
-    },
-    {
       "fingerprint": "2e56b9c4d6a323baca06e3c5ec68d75d386ae028b8c0eefb3710581376c95e49",
       "tool": "typescript",
       "code": 2532,
@@ -3376,23 +2922,6 @@
       "count": 2
     },
     {
-      "fingerprint": "2eaa02b2a0ac748b6fa5a4ce4cc02942f263c9faab5c07d42ec98e5a3a69143d",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/calculationClient.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "const violation = kind === 'equalities' ? Math.abs(activity[i] - rows.rhs[i]) : Math.max(0, activity[i] - rows.rhs[i])",
-      "scope": [
-        "FunctionDeclaration:readCalculationResponse",
-        "Call:rows.row_ids.forEach()",
-        "ArrowFunction:(id,i)",
-        "VariableDeclaration:violation"
-      ],
-      "span": "rows.rhs[i]",
-      "count": 2
-    },
-    {
       "fingerprint": "2f742b10961be85c11f5c332079f1fa91565852ba20a111e143f5c166c3dd1c9",
       "tool": "typescript",
       "code": 2532,
@@ -3410,21 +2939,6 @@
       "count": 1
     },
     {
-      "fingerprint": "2fb095244e55d7e3a31204ab1be65188d83f5f8c851dce7f09ed7f529dcf9e24",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/file-io/scenarioSnapshots.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "document.ui.nodes[0].data = { ...document.ui.nodes[0].data, utilization: 0.5, machines_actual: 99 }",
-      "scope": [
-        "Call:it('stores compact independent inputs and reconstructs the same calculation without stored results')",
-        "ArrowFunction:()"
-      ],
-      "span": "document.ui.nodes[0]",
-      "count": 2
-    },
-    {
       "fingerprint": "2fd4664ce9a4cf097d8c64e638f9d5e58eb34b550fc6b4ff1083aab58b02c936",
       "tool": "typescript",
       "code": 2532,
@@ -3438,22 +2952,6 @@
         "VariableDeclaration:response"
       ],
       "span": "responses[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "2fd6833c311881c3ea0cea8fe0fcf1c742b65b7946b0f46a6c98fc4b7de9bd45",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/app/workspace/ExampleDialog.test.tsx",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "const cleanup = hooks.effects[0]()",
-      "scope": [
-        "Call:it('uses native modal lifecycle, handles Escape without loading, and restores connected focus')",
-        "ArrowFunction:()",
-        "VariableDeclaration:cleanup"
-      ],
-      "span": "hooks.effects[0]",
       "count": 1
     },
     {
@@ -3538,21 +3036,6 @@
       "count": 1
     },
     {
-      "fingerprint": "304f2f0c1f7905a5a0da5e6c615f5927407c7b671d198b75499e5e48cbdba715",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/file-io/hooks/useFileIO.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(action.onLoaded.mock.calls[0][0]).toEqual(captureDocument())",
-      "scope": [
-        "Call:it('loads through one transaction and establishes the loaded baseline with fresh history')",
-        "ArrowFunction:()"
-      ],
-      "span": "action.onLoaded.mock.calls[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "309cba44f7bdeefcf6134c79fc48ec951f13a4b92cf4da2d96e26a9e475e4e91",
       "tool": "typescript",
       "code": 2322,
@@ -3631,23 +3114,6 @@
         "VariableDeclaration:catalog"
       ],
       "span": "entry",
-      "count": 1
-    },
-    {
-      "fingerprint": "3191fe0c8ba2ef1d33628b320e1bcf407ab84257ad38f02e8ad20ae76ffdd512",
-      "tool": "typescript",
-      "code": 2345,
-      "file": "src/app/editors/editorCommit.ts",
-      "category": "Error",
-      "message": "Argument of type 'RecipeNodeData | undefined' is not assignable to parameter of type 'SourceNodeData | TargetNodeData | RecipeNodeData'.\n  Type 'undefined' is not assignable to type 'SourceNodeData | TargetNodeData | RecipeNodeData'.",
-      "context": "const nextEdges = disconnectNewGlobalPorts(id, previous ? editableRoutingPorts('recipeNode', previous) : [], editableRoutingPorts('recipeNode', saved), canvas.edges)",
-      "scope": [
-        "FunctionDeclaration:commitRecipeEditor",
-        "Call:commit()",
-        "ArrowFunction:()",
-        "VariableDeclaration:nextEdges"
-      ],
-      "span": "saved",
       "count": 1
     },
     {
@@ -3790,25 +3256,6 @@
       "count": 1
     },
     {
-      "fingerprint": "33b7313de212c96eb4acf7aabb289fa939b6f31e143e6d6c8284c9461d94c9cd",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/features/calculation/ports.test.ts",
-      "category": "Error",
-      "message": "Type '{ targetHandle: string; } | { targetHandle: string; id: string; type?: string | undefined; source: string; target: string; sourceHandle?: string | null | undefined; style?: CSSProperties | undefined; ... 21 more ...; labelBgBorderRadius?: number | undefined; } | { ...; } | { ...; }' is not assignable to type 'Edge'.\n  Type '{ targetHandle: string; }' is not assignable to type 'Edge'.\n    Type '{ targetHandle: string; }' is not assignable to type 'BezierEdgeType<any>'.\n      Type '{ targetHandle: string; }' is missing the following properties from type '{ id: string; type?: string | undefined; source: string; target: string; sourceHandle?: string | null | undefined; targetHandle?: string | null | undefined; style?: CSSProperties | undefined; ... 15 more ...; reconnectable?: boolean | ... 1 more ... | undefined; }': id, source, target",
-      "context": "expect(() => compile(nodes, [{ ...edges[0], targetHandle: 'deleted' }], graph.recipes)).toThrow('a-r')",
-      "scope": [
-        "Call:describe('independent persistent port identities (T07/T08/T22)')",
-        "ArrowFunction:()",
-        "Call:it('checks resource identity after handle resolution, including deleted ports')",
-        "ArrowFunction:()",
-        "Call:expect()",
-        "ArrowFunction:()"
-      ],
-      "span": "{ ...edges[0], targetHandle: 'deleted' }",
-      "count": 1
-    },
-    {
       "fingerprint": "3437308aab369bd051de25e335aa96b35e08da72463357afeb11e6718053253a",
       "tool": "typescript",
       "code": 18048,
@@ -3822,22 +3269,6 @@
         "ArrowFunction:(input)"
       ],
       "span": "input.recipes.r",
-      "count": 1
-    },
-    {
-      "fingerprint": "355b38464e1bd5d58aeb1ea242c94946a14e5fce9b35e3d986e1c4d697510797",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/calculationClient.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "rows.entries.forEach(entry => { activity[entry.row] += entry.value * values[entry.col] })",
-      "scope": [
-        "FunctionDeclaration:readCalculationResponse",
-        "Call:rows.entries.forEach()",
-        "ArrowFunction:(entry)"
-      ],
-      "span": "values[entry.col]",
       "count": 1
     },
     {
@@ -3890,22 +3321,6 @@
         "ArrowFunction:()"
       ],
       "span": "ids[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "35bbe36a7677961c4e0cd96dc82dbe56474fc50a79a617372edbdcf1b0f298a9",
-      "tool": "typescript",
-      "code": 2722,
-      "file": "src/app/workspace/ExampleDialog.test.tsx",
-      "category": "Error",
-      "message": "Cannot invoke an object which is possibly 'undefined'.",
-      "context": "const cleanup = hooks.effects[0]()",
-      "scope": [
-        "Call:it('uses native modal lifecycle, handles Escape without loading, and restores connected focus')",
-        "ArrowFunction:()",
-        "VariableDeclaration:cleanup"
-      ],
-      "span": "hooks.effects[0]",
       "count": 1
     },
     {
@@ -3968,22 +3383,6 @@
         "ArrowFunction:()"
       ],
       "span": "value.recipes.b",
-      "count": 1
-    },
-    {
-      "fingerprint": "36984b86c6e4005135f78a3098957d24ba650a96449e9fdb6cdc9062b6a9151c",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "fixtures/compiler/splitterCases.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "input.nodes[0].data.outputs[1].ratio = 0",
-      "scope": [
-        "FunctionDeclaration:splitterCases",
-        "Call:add('T13-zero-branch-does-not-block')",
-        "ArrowFunction:(input)"
-      ],
-      "span": "input.nodes[0]",
       "count": 1
     },
     {
@@ -4144,21 +3543,6 @@
       "count": 1
     },
     {
-      "fingerprint": "38ea16553ebc25af499d84b74dd941cb7f90eba44340fe26275a7c47a3c816fa",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/parameterScan.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "splitter.nodes[0].data.capacity = 5",
-      "scope": [
-        "Call:it('produces the same candidate from scanning and expansion for every adjustable bound kind')",
-        "ArrowFunction:()"
-      ],
-      "span": "splitter.nodes[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "391611f16c32691692ea68e2b2cae471ff5c29f2442e1de5d6f4db5c9173e371",
       "tool": "typescript",
       "code": 18048,
@@ -4188,22 +3572,6 @@
         "PropertyAssignment:recipe"
       ],
       "span": "template",
-      "count": 1
-    },
-    {
-      "fingerprint": "398b57d0f1c737d20966155766dcf4bbaa3678c1fb835804bde81b93facc6529",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/app/workspace/ConstructionReportDialog.test.tsx",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "const ungrouped = JSON.parse(await blobs[1].text())",
-      "scope": [
-        "Call:it('combines group, query and inventory filters and distinguishes ungrouped from a literal null group ID')",
-        "ArrowFunction:()",
-        "VariableDeclaration:ungrouped"
-      ],
-      "span": "blobs[1]",
       "count": 1
     },
     {
@@ -4512,25 +3880,6 @@
       "count": 1
     },
     {
-      "fingerprint": "3e9a68b20c9c0694de4e8e8843fef91da2da77bf210b215ed07e29bd53ea2cd4",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/features/calculation/ports.test.ts",
-      "category": "Error",
-      "message": "Type '{ data: { inputs: { portId: string; unit?: UnitExpression; displayUnit?: UnitExpression; occupancy_basis?: \"per_machine\" | \"per_parallel_slot\" | \"global\"; ... 13 more ...; _uid?: string; }[]; ... 30 more ...; actual_amounts?: Record<string, number>; }; ... 26 more ...; [internalsSymbol]?: { z?: number; handleBounds?...' is not assignable to type 'Node'.\n  Types of property 'id' are incompatible.\n    Type 'string | undefined' is not assignable to type 'string'.\n      Type 'undefined' is not assignable to type 'string'.",
-      "context": "expect(() => normalizeGraph([{ ...nodes[0], data: { ...recipe, inputs: recipe.inputs.map((p) => ({ ...p, portId: 'same' })) } }], [])).toThrow('Duplicate portId')",
-      "scope": [
-        "Call:describe('independent persistent port identities (T07/T08/T22)')",
-        "ArrowFunction:()",
-        "Call:it('checks duplicate legacy UIDs instead of assuming they are unique port IDs')",
-        "ArrowFunction:()",
-        "Call:expect()",
-        "ArrowFunction:()"
-      ],
-      "span": "{ ...nodes[0], data: { ...recipe, inputs: recipe.inputs.map((p) => ({ ...p, portId: 'same' })) } }",
-      "count": 1
-    },
-    {
       "fingerprint": "3edce80ff1f4aa5079615d98b1c5b23336dc8d9c107952617f9be17a8c1fa1fd",
       "tool": "typescript",
       "code": 2532,
@@ -4596,23 +3945,6 @@
         "ArrowFunction:()"
       ],
       "span": "expanded.domain.recipes.r",
-      "count": 1
-    },
-    {
-      "fingerprint": "3fa752a9803e48451ad2bc7bb0e902887a760b28cc2fa6d3371733fc8f5b64e3",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/networkOverview.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "input.nodes[1].data.ports[0].unit = [{ baseUnitId: 'L', exponent: 1 }]",
-      "scope": [
-        "Call:describe('resource network overview')",
-        "ArrowFunction:()",
-        "Call:it('marks both disconnected networks when the same resource has incompatible dimensions')",
-        "ArrowFunction:()"
-      ],
-      "span": "input.nodes[1]",
       "count": 1
     },
     {
@@ -4835,23 +4167,6 @@
       "count": 1
     },
     {
-      "fingerprint": "42a9ed64f26036de201cd849a0669387355e56b92bafa526c3703cafac58d315",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/networkCompiler.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "input.nodes[1].data.ports[0].routing_mode = 'global'",
-      "scope": [
-        "Call:describe('strict final-port network compiler')",
-        "ArrowFunction:()",
-        "Call:it('isolates same-resource ports until explicitly connected and globals by scope/bus')",
-        "ArrowFunction:()"
-      ],
-      "span": "input.nodes[1]",
-      "count": 1
-    },
-    {
       "fingerprint": "42f981bf82219984e1abf160d60adff8c2943592230f71fa54c8cb93dd2b81dc",
       "tool": "typescript",
       "code": 2532,
@@ -4915,39 +4230,6 @@
       "count": 1
     },
     {
-      "fingerprint": "435567e6c29ff3ab03c9dc28d908e25ed6a97badfeb03bd717e0fa81035cfb6f",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/file-io/hooks/useFileIO.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "incoming.ui.nodes[0].id = 'imported'",
-      "scope": [
-        "Call:it.each([false, true])('waits for the application to resolve a new import draft (accepted: %s)')",
-        "ArrowFunction:(accepted)"
-      ],
-      "span": "incoming.ui.nodes[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "443aacd49202b2226101d6e2eabf2e712590de1b475aa4ed2a97d1a2a42d6c2a",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/features/calculation/ports.test.ts",
-      "category": "Error",
-      "message": "Type '{ data: { inputs: { portId: undefined; _uid: string; unit?: UnitExpression; displayUnit?: UnitExpression; occupancy_basis?: \"per_machine\" | \"per_parallel_slot\" | \"global\"; ... 12 more ...; amount_mutable?: boolean; }[]; ... 30 more ...; actual_amounts?: Record<string, number>; }; ... 26 more ...; [internalsSymbol]?:...' is not assignable to type 'Node'.\n  Types of property 'id' are incompatible.\n    Type 'string | undefined' is not assignable to type 'string'.\n      Type 'undefined' is not assignable to type 'string'.",
-      "context": "const graph = normalizeGraph([{ ...nodes[0], data: raw }], [])",
-      "scope": [
-        "Call:describe('independent persistent port identities (T07/T08/T22)')",
-        "ArrowFunction:()",
-        "Call:it('checks duplicate legacy UIDs instead of assuming they are unique port IDs')",
-        "ArrowFunction:()",
-        "VariableDeclaration:graph"
-      ],
-      "span": "{ ...nodes[0], data: raw }",
-      "count": 1
-    },
-    {
       "fingerprint": "445c7a160353dc96c068a6b170cd4e5c6a97828e58a1a80cde4c0ea175225c0f",
       "tool": "typescript",
       "code": 18048,
@@ -4991,36 +4273,6 @@
         "PropertyAssignment:value"
       ],
       "span": "targets[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "44fb5f3e1038e6347be20b8d15907a95fbec445c5a7400cb18085ecc4825896b",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/file-io/hooks/useFileIO.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "reads.readers[1].finish(second)",
-      "scope": [
-        "Call:it('accepts only the latest import when file reads finish out of order')",
-        "ArrowFunction:()"
-      ],
-      "span": "reads.readers[1]",
-      "count": 1
-    },
-    {
-      "fingerprint": "44ffa2f2a06a718399be07a4567e483eb7d2bba7fb7b6f5bfcad04b73fdfef63",
-      "tool": "typescript",
-      "code": 2345,
-      "file": "src/app/workspace/RecoverySnapshotsDialog.test.tsx",
-      "category": "Error",
-      "message": "Argument of type 'number | undefined' is not assignable to parameter of type 'number | bigint'.\n  Type 'undefined' is not assignable to type 'number | bigint'.",
-      "context": "expect(vi.mocked(saveDocumentRecovery).mock.invocationCallOrder[0]).toBeLessThan(onApply.mock.invocationCallOrder[0])",
-      "scope": [
-        "Call:it('previews stored counts and dates, backs up current committed inputs before applying exactly once')",
-        "ArrowFunction:()"
-      ],
-      "span": "onApply.mock.invocationCallOrder[0]",
       "count": 1
     },
     {
@@ -5091,21 +4343,6 @@
       "count": 1
     },
     {
-      "fingerprint": "460d1f2fbf1b1084f9bf5f59595e24fe8ce6c6147252f87ffb3df58c5e687d1d",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/file-io/hooks/useClipboard.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(state.groups[1].id).not.toBe('group')",
-      "scope": [
-        "Call:it('duplicates selected group membership with independent identities and one undo checkpoint')",
-        "ArrowFunction:()"
-      ],
-      "span": "state.groups[1]",
-      "count": 1
-    },
-    {
       "fingerprint": "461e20deaad371d3fdcea388d4f9cb35e6f41bc0ae7a3d20f6d26e5b8591bc46",
       "tool": "typescript",
       "code": 2532,
@@ -5167,21 +4404,6 @@
       "count": 1
     },
     {
-      "fingerprint": "46c01dbe2c4b82721eea53ea005d14c06feee0cb2f921c36adc10e7a9e7100dd",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/file-io/hooks/useFileIO.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "invalid.ui.nodes[0].id = ''",
-      "scope": [
-        "Call:it('rejects unknown and invalid examples before replacement without leaving partial data')",
-        "ArrowFunction:()"
-      ],
-      "span": "invalid.ui.nodes[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "46d1c845bd14120a081ec4f9fe5163217ad404fff9695072e490ef5926a6ac09",
       "tool": "typescript",
       "code": 18048,
@@ -5209,21 +4431,6 @@
         "ArrowFunction:()"
       ],
       "span": "before.recipe_inputs[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "47c5f6748763d574dda6a0e17583e531bb6084e12b8677bbc7f12b591e9cf20b",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/app/workspace/ExampleDialog.test.tsx",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "tree[0].props.ref!.current = modal",
-      "scope": [
-        "Call:it('uses native modal lifecycle, handles Escape without loading, and restores connected focus')",
-        "ArrowFunction:()"
-      ],
-      "span": "tree[0]",
       "count": 1
     },
     {
@@ -5393,21 +4600,6 @@
       "count": 1
     },
     {
-      "fingerprint": "48db658efa26257d0958e17e651bd4bbed75a3d05b7ea207fa88c7fa60753c9c",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/features/calculation/planningDraft.test.ts",
-      "category": "Error",
-      "message": "Type '{ selected: true; position: { x: number; y: number; }; width: number; data: { operating_equivalent: number; planned_installed: number; }; id?: string | undefined; type?: string | undefined; style?: CSSProperties; ... 20 more ...; [internalsSymbol]?: { z?: number; handleBounds?: NodeHandleBounds; isParent?: boolean; ...' is not assignable to type 'Node'.\n  Types of property 'id' are incompatible.\n    Type 'string | undefined' is not assignable to type 'string'.\n      Type 'undefined' is not assignable to type 'string'.",
-      "context": "current.nodes[0] = { ...current.nodes[0], selected: true, position: { x: 900, y: 800 }, width: 450, data: { operating_equivalent: 2, planned_installed: 2 } }",
-      "scope": [
-        "Call:it('ignores view changes and results but rejects edits to the focused recipe, policy, connections or environment')",
-        "ArrowFunction:()"
-      ],
-      "span": "current.nodes[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "48e89753c2c1002008459eacd67b4032836962e3bbf548eb8e5a4902012a912d",
       "tool": "typescript",
       "code": 2532,
@@ -5501,21 +4693,6 @@
         "BindingElement:input"
       ],
       "span": "input",
-      "count": 1
-    },
-    {
-      "fingerprint": "49f0e131cbefeaaf14db26a4cf26e586c189e2ef9fed6f53a22d46d0a368af93",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/autoFillEndpoints.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(result.edgesToAdd[0].sourceHandle).toBe(result.nodesToAdd[0].data.ports[0].portId)",
-      "scope": [
-        "Call:it('creates independently identified endpoints for repeated resources with preserved input units')",
-        "ArrowFunction:()"
-      ],
-      "span": "result.edgesToAdd[0]",
       "count": 1
     },
     {
@@ -5728,24 +4905,6 @@
       "count": 1
     },
     {
-      "fingerprint": "4c03bfce88f823df42ec2c041d1666a7026f58828f0f0812fb3783b8293bbe9e",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/features/calculation/ports.test.ts",
-      "category": "Error",
-      "message": "Type '{ data: { mode: string; ports: ({ category: string; id: string; portId: string; amount: number; unit: { baseUnitId: string; prefixId: string; exponent: number; }[]; } | { category: string; id: string; portId: string; amount: number; unit?: undefined; })[]; }; ... 26 more ...; [internalsSymbol]?: { z?: number; handle...' is not assignable to type 'Node'.\n  Types of property 'id' are incompatible.\n    Type 'string | undefined' is not assignable to type 'string'.\n      Type 'undefined' is not assignable to type 'string'.",
-      "context": "const result = compile([source], [], {})",
-      "scope": [
-        "Call:describe('independent persistent port identities (T07/T08/T22)')",
-        "ArrowFunction:()",
-        "Call:it('normalizes explicit endpoint capacities and preserves identities after reorder')",
-        "ArrowFunction:()",
-        "VariableDeclaration:result"
-      ],
-      "span": "source",
-      "count": 1
-    },
-    {
       "fingerprint": "4c14f9c611fa764051ff97ec4c79e3f149082d66ea3a3a17655a12d980a8c6d8",
       "tool": "typescript",
       "code": 2532,
@@ -5758,21 +4917,6 @@
         "ArrowFunction:()"
       ],
       "span": "first.environment.definitions[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "4c7b2c26a00dbd5dc8bb24b58105ffc04ba081c9e6022125c2045b0ed5b714c3",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/file-io/hooks/useClipboard.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "return { ...operations, nodesRef, setNodes, takeSnapshot, reads, text: writeText.mock.calls[0][0] as string, switchDocument: () => { identity = {} } }",
-      "scope": [
-        "FunctionDeclaration:deferredPaste",
-        "PropertyAssignment:text"
-      ],
-      "span": "writeText.mock.calls[0]",
       "count": 1
     },
     {
@@ -5851,23 +4995,6 @@
         "ArrowFunction:()"
       ],
       "span": "copied.nodes[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "4ddb15fff741544c8179b7cbf701f39e8bed0bab874da541363f1a693348f1a9",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/networkOverview.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "input.nodes[1].data.ports[0].routing_mode = 'global'",
-      "scope": [
-        "Call:describe('resource network overview')",
-        "ArrowFunction:()",
-        "Call:it('keeps identical resources in separate wired or scoped global networks')",
-        "ArrowFunction:()"
-      ],
-      "span": "input.nodes[1]",
       "count": 1
     },
     {
@@ -6015,20 +5142,6 @@
       "count": 1
     },
     {
-      "fingerprint": "505b96f6882ac7b2af20968723eabba5cdf629f0d8cf324aa6015f5a0ccf8a86",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "tests/browser/browser-benchmark.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "input.nodes[1].data.ports[0].id = `material-${size}`",
-      "scope": [
-        "FunctionDeclaration:chainFixture"
-      ],
-      "span": "input.nodes[1]",
-      "count": 1
-    },
-    {
       "fingerprint": "506de2c55bc14e5896b82922115d7b3db9bd06b48a5196b46316e24ee4fb914b",
       "tool": "typescript",
       "code": 2532,
@@ -6043,22 +5156,6 @@
         "ArrowFunction:()"
       ],
       "span": "first.domain.recipes['node-2']",
-      "count": 1
-    },
-    {
-      "fingerprint": "5082c83d9f6a3695e6b61c928d0961a4a76620de984b5d0d12f008d933ba4483",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/file-io/hooks/useClipboard.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "const copied = JSON.parse(writeText.mock.calls[0][0])",
-      "scope": [
-        "Call:it('copies solved splitter configuration without carrying transient throughput into the new document')",
-        "ArrowFunction:()",
-        "VariableDeclaration:copied"
-      ],
-      "span": "writeText.mock.calls[0]",
       "count": 1
     },
     {
@@ -6154,21 +5251,6 @@
         "ArrowFunction:()"
       ],
       "span": "nodes[1]",
-      "count": 1
-    },
-    {
-      "fingerprint": "514ef399011bd561556c0749aecdb69b6f68106cc279f5d4429c24a6ddeef67f",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/file-io/hooks/useFileIO.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(action.nodesRef.current[0].id).toBe('latest')",
-      "scope": [
-        "Call:it('invalidates an import awaiting a draft decision when another file is selected')",
-        "ArrowFunction:()"
-      ],
-      "span": "action.nodesRef.current[0]",
       "count": 1
     },
     {
@@ -6397,22 +5479,6 @@
       "count": 1
     },
     {
-      "fingerprint": "53be3525e1674f59f968e25853dc6e201ecbe33086fea5cb9c5c0cd393444ffc",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/app/workspace/ConstructionReportDialog.test.tsx",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "const csv = await blobs[1].text()",
-      "scope": [
-        "Call:it('exports the visible machine selection with document-wide occupancy and revokes download URLs')",
-        "ArrowFunction:()",
-        "VariableDeclaration:csv"
-      ],
-      "span": "blobs[1]",
-      "count": 1
-    },
-    {
       "fingerprint": "53d7ff859135c6acdd9f34bac3a3ff6f2308e29c73db2853dbdc3e8e8edfb191",
       "tool": "typescript",
       "code": 2532,
@@ -6425,22 +5491,6 @@
         "ArrowFunction:()"
       ],
       "span": "result.trials[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "53febe8010f7e4bc8f726ae95c29db99eaa2f722d1aa52046b526962bb6434cb",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/recipe-library/recipeSupply.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "const gt = previewRecipeImport(parseRecipePackage(exampleJson).package!, [], { entries: [], heads: [] }).rows[1].candidate",
-      "scope": [
-        "Call:it('uses final modifier-adjusted outputs and excludes global, zero-probability or ineligible sources')",
-        "ArrowFunction:()",
-        "VariableDeclaration:gt"
-      ],
-      "span": "previewRecipeImport(parseRecipePackage(exampleJson).package!, [], { entries: [], heads: [] }).rows[1]",
       "count": 1
     },
     {
@@ -6603,21 +5653,6 @@
       "count": 1
     },
     {
-      "fingerprint": "5577da42c08abe1a36f5248efa8b2d201cc033d58d69792112269a4314ebeecf",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/calculation/networkCompiler.ts",
-      "category": "Error",
-      "message": "'first' is possibly 'undefined'.",
-      "context": "equalities.entries.push({ row, col: first.col, value: 1 / first.ratio }, { row, col: member.col, value: -1 / member.ratio })",
-      "scope": [
-        "FunctionDeclaration:compileNetwork",
-        "PropertyAssignment:col"
-      ],
-      "span": "first",
-      "count": 1
-    },
-    {
       "fingerprint": "5588077904b406c39049e7bb5affda33289be5bd218d3f8cd4af902c802fe2e5",
       "tool": "typescript",
       "code": 2532,
@@ -6708,22 +5743,6 @@
       "count": 2
     },
     {
-      "fingerprint": "56307dafd1e4f171af8a47711f866db5c6ecf682431fc5558ad433398f624354",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/app/workspace/LocalDocumentsDialog.test.tsx",
-      "category": "Error",
-      "message": "Type 'LocalDocumentRecord | undefined' is not assignable to type 'LocalDocumentRecord'.\n  Type 'undefined' is not assignable to type 'LocalDocumentRecord'.",
-      "context": "vi.mocked(listLocalDocuments).mockResolvedValueOnce({ records: [records[1]], issues: [{ id: 'broken', message: 'bad format' }] })",
-      "scope": [
-        "Call:it('ignores old list reads and reports damaged records without dropping usable documents')",
-        "ArrowFunction:()",
-        "PropertyAssignment:records"
-      ],
-      "span": "records[1]",
-      "count": 1
-    },
-    {
       "fingerprint": "5653c17acd40a37848860d872cde52ea0b5534f2c1fb448d4cebd9c739276534",
       "tool": "typescript",
       "code": 2532,
@@ -6751,23 +5770,6 @@
         "ArrowFunction:()"
       ],
       "span": "first.registry.categories.item",
-      "count": 1
-    },
-    {
-      "fingerprint": "568e1b617ee87b1797d5f16bc253fe6f4d19053deb9273dd4e84cfc63d375839",
-      "tool": "typescript",
-      "code": 2345,
-      "file": "src/features/calculation/calculationClient.ts",
-      "category": "Error",
-      "message": "Argument of type 'number | undefined' is not assignable to parameter of type 'number'.\n  Type 'undefined' is not assignable to type 'number'.",
-      "context": "const tolerance = feasibility.absolute_tolerance + feasibility.relative_tolerance * Math.max(1, Math.abs(activity[i]), Math.abs(rows.rhs[i]))",
-      "scope": [
-        "FunctionDeclaration:readCalculationResponse",
-        "Call:rows.row_ids.forEach()",
-        "ArrowFunction:(id,i)",
-        "VariableDeclaration:tolerance"
-      ],
-      "span": "rows.rhs[i]",
       "count": 1
     },
     {
@@ -6834,23 +5836,6 @@
         "ArrowFunction:()"
       ],
       "span": "malformed.domain.recipes.b",
-      "count": 1
-    },
-    {
-      "fingerprint": "587b94147054ea12227b23705ef1f9d1f8845ef59b8d5ec96a52eb5364edfcea",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/calculationTransport.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(send.mock.calls[1][1]?.signal?.aborted).toBe(false)",
-      "scope": [
-        "Call:describe('calculation HTTP lifetime')",
-        "ArrowFunction:()",
-        "Call:it('cancels a queued request with its encoded identity and an independent signal')",
-        "ArrowFunction:()"
-      ],
-      "span": "send.mock.calls[1]",
       "count": 1
     },
     {
@@ -7159,22 +6144,6 @@
       "count": 1
     },
     {
-      "fingerprint": "5c6e6d31efc972ead778288e05c74d5eda56759a96afe81060ccee755fc5c314",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/calculation/calculationResult.ts",
-      "category": "Error",
-      "message": "'origin' is possibly 'undefined'.",
-      "context": "nodeResults[origin.nodeId] = projectMachineInstallation(value, index, model, response)",
-      "scope": [
-        "FunctionDeclaration:mapCalculationResult",
-        "Call:response.solution?.values.forEach()",
-        "ArrowFunction:(value,index)"
-      ],
-      "span": "origin",
-      "count": 1
-    },
-    {
       "fingerprint": "5cdebefa7df1b12996e12a32f2d71af0502bc421b496e57e237221eabb11db74",
       "tool": "typescript",
       "code": 18048,
@@ -7187,71 +6156,6 @@
         "ArrowFunction:()"
       ],
       "span": "value.registry.categories.item",
-      "count": 1
-    },
-    {
-      "fingerprint": "5d26c2a5af2de05b3df53e2c81b7b56276ead5fe777c0174455736793d8ff74a",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/app/workspace/ParameterScanDialog.test.tsx",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(vi.mocked(runParameterScan).mock.calls[0][0]).toMatchObject({ parameter: { kind: 'boundary', portKey: '[\"s\",\"s\"]' }, min: 0, max: 10, samples: 5, budgetMs: 10000 })",
-      "scope": [
-        "Call:it('validates finite ranges and sample counts before dispatch and passes an explicit independent parameter')",
-        "ArrowFunction:()"
-      ],
-      "span": "vi.mocked(runParameterScan).mock.calls[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "5d48ad8d52a44ec1879c00b17bbb18ccf0d01cb42f0c11dc6fcfba4990e57e66",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/calculationTransport.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(send.mock.calls[1][0]).toBe('http://solver.test/api/calculate/queued%2Frequest')",
-      "scope": [
-        "Call:describe('calculation HTTP lifetime')",
-        "ArrowFunction:()",
-        "Call:it('cancels a queued request with its encoded identity and an independent signal')",
-        "ArrowFunction:()"
-      ],
-      "span": "send.mock.calls[1]",
-      "count": 1
-    },
-    {
-      "fingerprint": "5d732ebd966e977c111f6c6762aec3daf0f643408fdbb7b76bb106e1342ca448",
-      "tool": "typescript",
-      "code": 2345,
-      "file": "src/App.tsx",
-      "category": "Error",
-      "message": "Argument of type 'RecipeNodeData | undefined' is not assignable to parameter of type 'RecipeNodeData'.\n  Type 'undefined' is not assignable to type 'RecipeNodeData'.",
-      "context": "if (section === 'recipe' && node.type === 'recipeNode') handleEditNode(node.id, useRecipeStore.getState().recipes[node.id])",
-      "scope": [
-        "FunctionDeclaration:App",
-        "VariableDeclaration:workspace",
-        "PropertyAssignment:activate",
-        "ArrowFunction:(id,section)"
-      ],
-      "span": "useRecipeStore.getState().recipes[node.id]",
-      "count": 1
-    },
-    {
-      "fingerprint": "5df2aa46800afb766b2271cbcf995967a4d2804d7220adaf97256894ee5e90fc",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/calculation/calculationResult.ts",
-      "category": "Error",
-      "message": "'origin' is possibly 'undefined'.",
-      "context": "if (!['source', 'delivery', 'spill'].includes(origin.kind)) return",
-      "scope": [
-        "FunctionDeclaration:mapCalculationResult",
-        "Call:response.solution?.values.forEach()",
-        "ArrowFunction:(value,index)"
-      ],
-      "span": "origin",
       "count": 1
     },
     {
@@ -7581,38 +6485,6 @@
       "count": 1
     },
     {
-      "fingerprint": "6301678416a89d15e81d45443433f0b30c4f974e7e29a327facc06a0554926e7",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/app/editors/editorCommit.test.ts",
-      "category": "Error",
-      "message": "'draft' is possibly 'undefined'.",
-      "context": "draft.base_inputs![0].routing_mode = 'global'",
-      "scope": [
-        "Call:describe('node editor document transactions')",
-        "ArrowFunction:()",
-        "Call:it('undoes recipe and disconnected wires together')",
-        "ArrowFunction:()"
-      ],
-      "span": "draft",
-      "count": 1
-    },
-    {
-      "fingerprint": "63e9bc330b9b596ce5ca0d79a73f8c559f70874fefb7fd86e1bc1d58d8a0c4b1",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/file-io/hooks/useFileIO.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "reads.readers[1].finish(incoming)",
-      "scope": [
-        "Call:it('invalidates an import awaiting a draft decision when another file is selected')",
-        "ArrowFunction:()"
-      ],
-      "span": "reads.readers[1]",
-      "count": 1
-    },
-    {
       "fingerprint": "64204c1b2a522d733e40066c33eb7ace82fa74c917048e4db8e1744646227e2c",
       "tool": "typescript",
       "code": 18048,
@@ -7656,23 +6528,6 @@
         "ArrowFunction:()"
       ],
       "span": "save.mock.calls[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "64e4b2b682ce68b1e0445643ca00503c91ec95a799c1d7adafc2159043aaf21b",
-      "tool": "typescript",
-      "code": 2345,
-      "file": "src/app/editors/editorCommit.test.ts",
-      "category": "Error",
-      "message": "Argument of type 'RecipeNodeData | undefined' is not assignable to parameter of type 'RecipeNodeData'.\n  Type 'undefined' is not assignable to type 'RecipeNodeData'.",
-      "context": "expect(commitRecipeEditor('r', draft, baseline, edits.commit, () => { throw new Error('write failed') })).toEqual({ ok: false, reason: 'invalid' })",
-      "scope": [
-        "Call:describe('node editor document transactions')",
-        "ArrowFunction:()",
-        "Call:it('rolls back recipe and routing writes if a later mutation fails')",
-        "ArrowFunction:()"
-      ],
-      "span": "draft",
       "count": 1
     },
     {
@@ -7800,24 +6655,6 @@
         "ArrowFunction:()"
       ],
       "span": "row",
-      "count": 1
-    },
-    {
-      "fingerprint": "6721a21f6c92ba2396a0730b2a4324003dc59356d7c38f022b7c6f3dd0ab00cc",
-      "tool": "typescript",
-      "code": 2345,
-      "file": "src/features/recipe-library/libraryBackup.ts",
-      "category": "Error",
-      "message": "Argument of type '{ recipe: RecipeNodeData | undefined; environment: UnitSnapshot; registry: { categories: Record<string, ResourceCategoryDef>; overrides: Record<string, UnitOverride>; entries: Record<string, ResourceEntry>; }; ... 7 more ...; sourceName?: string | undefined; }' is not assignable to parameter of type 'Pick<RecipeLibraryEntry, \"name\" | \"recipe\" | \"environment\" | \"registry\" | \"tags\">'.\n  Types of property 'recipe' are incompatible.\n    Type 'RecipeNodeData | undefined' is not assignable to type 'RecipeNodeData'.\n      Type 'undefined' is not assignable to type 'RecipeNodeData'.",
-      "context": "return { ...entry, contentKey: libraryEntryContentKey(entry) }",
-      "scope": [
-        "FunctionDeclaration:parseLibraryBackup",
-        "VariableDeclaration:entries",
-        "Call:parsed.entries.map()",
-        "ArrowFunction:({ content, ...metadata })",
-        "PropertyAssignment:contentKey"
-      ],
-      "span": "entry",
       "count": 1
     },
     {
@@ -8000,24 +6837,6 @@
       "count": 1
     },
     {
-      "fingerprint": "6aa8471743717a2e22efe9da1010407245022109889ca37f0e8a35602d53ff50",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/features/calculation/networkOverview.ts",
-      "category": "Error",
-      "message": "Type '{ key: string; nodeType: string; policy: { scopeId: string; busId: string; semantics: { kind: \"flow\"; } | { kind: \"capacity\"; available: number; } | { kind: \"state\"; actual: number; minimum?: number | undefined; maximum?: number | undefined; }; boundary?: { ...; } | ... 3 more ... | undefined; } | undefined; ... 4 m...' is not assignable to type 'NetworkMember[]'.\n  Type '{ key: string; nodeType: string; policy: { scopeId: string; busId: string; semantics: { kind: \"flow\"; } | { kind: \"capacity\"; available: number; } | { kind: \"state\"; actual: number; minimum?: number | undefined; maximum?: number | undefined; }; boundary?: { ...; } | ... 3 more ... | undefined; } | undefined; ... 4 m...' is not assignable to type 'NetworkMember'.\n    Types of property 'policy' are incompatible.\n      Type '{ scopeId: string; busId: string; semantics: { kind: \"flow\"; } | { kind: \"capacity\"; available: number; } | { kind: \"state\"; actual: number; minimum?: number | undefined; maximum?: number | undefined; }; boundary?: { ...; } | ... 3 more ... | undefined; } | undefined' is not assignable to type '{ scopeId: string; busId: string; semantics: { kind: \"flow\"; } | { kind: \"capacity\"; available: number; } | { kind: \"state\"; actual: number; minimum?: number | undefined; maximum?: number | undefined; }; boundary?: { ...; } | ... 3 more ... | undefined; }'.\n        Type 'undefined' is not assignable to type '{ scopeId: string; busId: string; semantics: { kind: \"flow\"; } | { kind: \"capacity\"; available: number; } | { kind: \"state\"; actual: number; minimum?: number | undefined; maximum?: number | undefined; }; boundary?: { ...; } | ... 3 more ... | undefined; }'.",
-      "context": "const members: NetworkMember[] = net.ports.map(port => {",
-      "scope": [
-        "FunctionDeclaration:inspectResourceNetworks",
-        "VariableDeclaration:networks",
-        "Call:topology.nets.map()",
-        "ArrowFunction:(net)",
-        "VariableDeclaration:members"
-      ],
-      "span": "members",
-      "count": 1
-    },
-    {
       "fingerprint": "6ac4feac8ba37326c8e46981a1d8015af74e9047cb669aa3a19a0b2b1cf73182",
       "tool": "typescript",
       "code": 2532,
@@ -8154,37 +6973,6 @@
       "count": 2
     },
     {
-      "fingerprint": "6cdd9acf49848f28aac8e6cbb0a2bad88d9128c859ab5d4cb42405931c9349fc",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/app/workspace/ParameterScanDialog.test.tsx",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "const options = vi.mocked(runParameterScan).mock.calls[0][0]",
-      "scope": [
-        "Call:it('aborts the active request and rejects its late result when the range changes')",
-        "ArrowFunction:()",
-        "VariableDeclaration:options"
-      ],
-      "span": "vi.mocked(runParameterScan).mock.calls[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "6d2e40cfa603ec4d650adb01deb5ee478c6ad352f9196d3b614053162fdfe91b",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/file-io/clipboardDocument.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(result.ui.nodes[0].data.ports[0].portId).toBe(document.ui.nodes[0].data.ports[0].portId)",
-      "scope": [
-        "Call:it('preserves persistent port identities through validated clipboard round trips')",
-        "ArrowFunction:()"
-      ],
-      "span": "document.ui.nodes[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "6d3872863b3c809f4f56d1b7f1e94971ff8d9791e98b81146e666577092be701",
       "tool": "typescript",
       "code": 2345,
@@ -8282,26 +7070,6 @@
       "count": 1
     },
     {
-      "fingerprint": "6dd62f90d70c7abdd4996e0d67f90e8779a941dd5a31d2a9d0737f32b22e4338",
-      "tool": "typescript",
-      "code": 2345,
-      "file": "src/features/resource-registry/registry.store.ts",
-      "category": "Error",
-      "message": "Argument of type '(state: GlobalResourceTableState) => { categories: { [x: string]: ResourceCategoryDef | { id?: string | undefined; displayName?: string | undefined; base_unit?: string | undefined; themeColor?: string | undefined; preferred_time_base?: TimeBase | undefined; }; }; }' is not assignable to parameter of type 'GlobalResourceTableState | Partial<GlobalResourceTableState> | ((state: GlobalResourceTableState) => GlobalResourceTableState | Partial<...>)'.\n  Type '(state: GlobalResourceTableState) => { categories: { [x: string]: ResourceCategoryDef | { id?: string | undefined; displayName?: string | undefined; base_unit?: string | undefined; themeColor?: string | undefined; preferred_time_base?: TimeBase | undefined; }; }; }' is not assignable to type '(state: GlobalResourceTableState) => GlobalResourceTableState | Partial<GlobalResourceTableState>'.\n    Type '{ categories: { [x: string]: ResourceCategoryDef | { id?: string | undefined; displayName?: string | undefined; base_unit?: string | undefined; themeColor?: string | undefined; preferred_time_base?: TimeBase | undefined; }; }; }' is not assignable to type 'GlobalResourceTableState | Partial<GlobalResourceTableState>'.\n      Type '{ categories: { [x: string]: ResourceCategoryDef | { id?: string | undefined; displayName?: string | undefined; base_unit?: string | undefined; themeColor?: string | undefined; preferred_time_base?: TimeBase | undefined; }; }; }' is not assignable to type 'Partial<GlobalResourceTableState>'.\n        Types of property 'categories' are incompatible.\n          Type '{ [x: string]: ResourceCategoryDef | { id?: string | undefined; displayName?: string | undefined; base_unit?: string | undefined; themeColor?: string | undefined; preferred_time_base?: TimeBase | undefined; }; }' is not assignable to type 'Record<string, ResourceCategoryDef>'.\n            'string' index signatures are incompatible.\n              Type 'ResourceCategoryDef | { id?: string | undefined; displayName?: string | undefined; base_unit?: string | undefined; themeColor?: string | undefined; preferred_time_base?: TimeBase | undefined; }' is not assignable to type 'ResourceCategoryDef'.\n                Type '{ id?: string | undefined; displayName?: string | undefined; base_unit?: string | undefined; themeColor?: string | undefined; preferred_time_base?: TimeBase | undefined; }' is not assignable to type 'ResourceCategoryDef'.\n                  Types of property 'id' are incompatible.\n                    Type 'string | undefined' is not assignable to type 'string'.\n                      Type 'undefined' is not assignable to type 'string'.",
-      "context": "return set((state) => {",
-      "scope": [
-        "VariableDeclaration:useGlobalResourceTable",
-        "Call:create()",
-        "ArrowFunction:(set,get)",
-        "PropertyAssignment:updateCategory",
-        "ArrowFunction:(id,patch)",
-        "Call:set()",
-        "ArrowFunction:(state)"
-      ],
-      "span": "(state) => {",
-      "count": 1
-    },
-    {
       "fingerprint": "6df264f1cd660a5ca1a2187f7982cadce244f0e6954b917bc567bf634932c25f",
       "tool": "typescript",
       "code": 2532,
@@ -8332,21 +7100,6 @@
         "ArrowFunction:(input)"
       ],
       "span": "input.recipes.r",
-      "count": 1
-    },
-    {
-      "fingerprint": "6e09b7bb2c1b7389197a7950b59d7ccc5b656501c45be6c01b1d24b7c59b4013",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/app/workspace/trialDocument.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(useCanvasStore.getState().nodes[0].data.capacity).toBe(15)",
-      "scope": [
-        "Call:it('restores both node-owned and policy-owned bounds after a joint commit or rollback')",
-        "ArrowFunction:()"
-      ],
-      "span": "useCanvasStore.getState().nodes[0]",
       "count": 1
     },
     {
@@ -8504,25 +7257,6 @@
         "PropertyAssignment:base_utility_inputs"
       ],
       "span": "{ ...port, portId: 'duplicate' }",
-      "count": 1
-    },
-    {
-      "fingerprint": "700ea81769cd3cd7988633db68e62005864fc5781e55bb4a4e6ecd87606e42de",
-      "tool": "typescript",
-      "code": 2345,
-      "file": "src/app/components/MenuBar.tsx",
-      "category": "Error",
-      "message": "Argument of type '\"action.alignLeft\" | \"action.alignCenter\" | \"action.alignRight\" | \"action.alignTop\" | \"action.alignMiddle\" | \"action.alignBottom\" | undefined' is not assignable to parameter of type '\"batchSelection.title\" | \"batchSelection.machine\" | \"batchSelection.endpoint\" | \"batchSelection.modifier\" | \"batchModifier.title\" | \"batchModifier.modifier\" | \"batchModifier.choose\" | ... 1289 more ... | \"calculation.retained\"'.\n  Type 'undefined' is not assignable to type '\"batchSelection.title\" | \"batchSelection.machine\" | \"batchSelection.endpoint\" | \"batchSelection.modifier\" | \"batchModifier.title\" | \"batchModifier.modifier\" | \"batchModifier.choose\" | ... 1289 more ... | \"calculation.retained\"'.",
-      "context": "label: t((['action.alignLeft', 'action.alignCenter', 'action.alignRight', 'action.alignTop', 'action.alignMiddle', 'action.alignBottom'] as const)[index]),",
-      "scope": [
-        "FunctionDeclaration:MenuBar",
-        "VariableDeclaration:menus",
-        "PropertyAssignment:arrange",
-        "Call:(['left', 'center', 'right', 'top', 'middle', 'bottom'] as const).map()",
-        "ArrowFunction:(direction,index)",
-        "PropertyAssignment:label"
-      ],
-      "span": "(['action.alignLeft', 'action.alignCenter', 'action.alignRight', 'action.alignTop', 'action.alignMiddle', 'action.alignBottom'] as const)[index]",
       "count": 1
     },
     {
@@ -8707,21 +7441,6 @@
       "count": 1
     },
     {
-      "fingerprint": "74cca980a750f4519e8139636e8c61584e0f3b19b713118bc982b19c4ff55f1d",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/app/workspace/ParameterScanDialog.test.tsx",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "const field = (index: number, value: string) => render().filter(item => item.type === 'input')[index].props.onChange!({ target: { value } })",
-      "scope": [
-        "VariableDeclaration:field",
-        "ArrowFunction:(index: number,value: string)"
-      ],
-      "span": "render().filter(item => item.type === 'input')[index]",
-      "count": 1
-    },
-    {
       "fingerprint": "74d3470fa9433eca42e24af222d075a0501030c36aa9dab01de87ee0b71f3fbf",
       "tool": "typescript",
       "code": 2532,
@@ -8766,36 +7485,6 @@
         "ArrowFunction:()"
       ],
       "span": "invalid.nodes[0].data.base_outputs![0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "75752a02c7ef2464e3470e7913a7d4ef77dc39d3c0d54f1aed9eeae80d55cd1a",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/planningDraft.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "current.nodes[1].data.ports[0].amount = 4",
-      "scope": [
-        "Call:it('rejects endpoint edits and missing objects instead of applying settings to stale identities')",
-        "ArrowFunction:()"
-      ],
-      "span": "current.nodes[1]",
-      "count": 1
-    },
-    {
-      "fingerprint": "75bf96eae4aaec025099ac027a8cc7c6c28d67337d1c6a86fb981aaaf3f2880b",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/file-io/clipboardDocument.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(result.ui.nodes[0].data.ports[0].portId).toBe(document.ui.nodes[0].data.ports[0].portId)",
-      "scope": [
-        "Call:it('preserves persistent port identities through validated clipboard round trips')",
-        "ArrowFunction:()"
-      ],
-      "span": "result.ui.nodes[0]",
       "count": 1
     },
     {
@@ -8844,22 +7533,6 @@
       "count": 1
     },
     {
-      "fingerprint": "769c7c5b28cc503d419829c8e7d4fff593e236f8bef4a06b8dbe56c693117c31",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "fixtures/compiler/cases.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "input.nodes[2].data.ports[0].id = 'ore'",
-      "scope": [
-        "FunctionDeclaration:compilerCases",
-        "Call:add('same-level-normalized-weight')",
-        "ArrowFunction:(input)"
-      ],
-      "span": "input.nodes[2]",
-      "count": 1
-    },
-    {
       "fingerprint": "76e8e7462102ed528f23498d16b7418bd452001c0095d535af6094a37b07d75c",
       "tool": "typescript",
       "code": 18048,
@@ -8887,22 +7560,6 @@
         "ArrowFunction:()"
       ],
       "span": "result.recipes.gt",
-      "count": 1
-    },
-    {
-      "fingerprint": "771dd92dcc596e7156c6f5779b4caf277a347f073fb05a20b2078c243c0e7700",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/calculationClient.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "if (ids.length !== request.variables.length || ids.some((id, i) => id !== request.variables[i].id)) throw new Error('Calculation response variable identities do not match')",
-      "scope": [
-        "FunctionDeclaration:readCalculationResponse",
-        "Call:ids.some()",
-        "ArrowFunction:(id,i)"
-      ],
-      "span": "request.variables[i]",
       "count": 1
     },
     {
@@ -8955,23 +7612,6 @@
       "count": 1
     },
     {
-      "fingerprint": "7790b4781931039f8ce88a771905942084a75933afdd01b60594d5b3be714660",
-      "tool": "typescript",
-      "code": 2345,
-      "file": "src/features/calculation/ports.test.ts",
-      "category": "Error",
-      "message": "Argument of type '{ targetHandle: string; } | { targetHandle: string; id: string; type?: string | undefined; source: string; target: string; sourceHandle?: string | null | undefined; style?: CSSProperties | undefined; ... 21 more ...; labelBgBorderRadius?: number | undefined; } | { ...; } | { ...; }' is not assignable to parameter of type 'Edge | Connection'.\n  Type '{ targetHandle: string; }' is not assignable to type 'Edge | Connection'.\n    Type '{ targetHandle: string; }' is missing the following properties from type 'Connection': source, target, sourceHandle",
-      "context": "expect(connectionIssue({ ...edges[0], targetHandle: 'deleted' }, ports)).toContain('Missing input')",
-      "scope": [
-        "Call:describe('independent persistent port identities (T07/T08/T22)')",
-        "ArrowFunction:()",
-        "Call:it('checks resource identity after handle resolution, including deleted ports')",
-        "ArrowFunction:()"
-      ],
-      "span": "{ ...edges[0], targetHandle: 'deleted' }",
-      "count": 1
-    },
-    {
       "fingerprint": "77b0ac293c3ebad2c2c0a10f1769f9f97cb6ff2e7e7ce17e1431acbb930c0a00",
       "tool": "typescript",
       "code": 2532,
@@ -9015,21 +7655,6 @@
         "FunctionDeclaration:fixture"
       ],
       "span": "input.recipes.r",
-      "count": 1
-    },
-    {
-      "fingerprint": "78131c1b1ace361d3ea0880fac8ba9294eed4796fcfb660c583bb896ef1a9c1e",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/file-io/hooks/useClipboard.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(copied.registry.entries['energy:gt_eu'].displayName).toBe('Named electric utility')",
-      "scope": [
-        "Call:it('carries declarations for recipe-type generated utility ports when copying a recipe')",
-        "ArrowFunction:()"
-      ],
-      "span": "copied.registry.entries['energy:gt_eu']",
       "count": 1
     },
     {
@@ -9093,21 +7718,6 @@
       "count": 1
     },
     {
-      "fingerprint": "79049d43868eae03bbee9f1a03ea776bec5ae4195260bd76b829398817f9defc",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/file-io/hooks/useFileIO.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "reads.readers[0].finish(incoming)",
-      "scope": [
-        "Call:it.each([false, true])('waits for the application to resolve a new import draft (accepted: %s)')",
-        "ArrowFunction:(accepted)"
-      ],
-      "span": "reads.readers[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "7965a34bedc42c7afeff99f6c5b5add2e8fc5f2d0c0948208a3f3228242d9872",
       "tool": "typescript",
       "code": 2532,
@@ -9166,21 +7776,6 @@
         "FunctionDeclaration:inputSupplyCases"
       ],
       "span": "unlimited.configuration!.ports[portKey('t', 't')]",
-      "count": 1
-    },
-    {
-      "fingerprint": "7a54d80cd99f5c787c312ba7749b289e597336121801109f74dc06bb16a1addf",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/file-io/hooks/useFileIO.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(action.nodesRef.current[0].id).toBe('named-node')",
-      "scope": [
-        "Call:it('opens a named record through the existing replacement transaction and then saves to its identity')",
-        "ArrowFunction:()"
-      ],
-      "span": "action.nodesRef.current[0]",
       "count": 1
     },
     {
@@ -9301,52 +7896,6 @@
       "count": 1
     },
     {
-      "fingerprint": "7c4cdf07c6af89e22b454633b87970c4e7600a1a0fba2247aaa0e82c26837cee",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/file-io/hooks/useFileIO.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "latest.document.ui.nodes[0].id = 'latest-saved-node'",
-      "scope": [
-        "Call:it('rereads a source after delayed draft authorization and refuses a changed document identity')",
-        "ArrowFunction:()"
-      ],
-      "span": "latest.document.ui.nodes[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "7ca0d5e763c78c3dc689e5ae698ab6de7a22dc94c2b30a415941bde63c71ee90",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/canvas/edgePresentation.test.ts",
-      "category": "Error",
-      "message": "'source' is possibly 'undefined'.",
-      "context": "source.data.ports.push({ ...source.data.ports[0] })",
-      "scope": [
-        "Call:it('never guesses a resource from a surviving endpoint, resource-like handle, wrong direction or duplicate port')",
-        "ArrowFunction:()"
-      ],
-      "span": "source",
-      "count": 2
-    },
-    {
-      "fingerprint": "7cc1db782e48cbe9860cb3b9dd5d4a9c991e29a0c694a542b9eb5b2f482bd797",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/app/workspace/ConstructionReportDialog.test.tsx",
-      "category": "Error",
-      "message": "Type '{ id: string; name: string; nodeIds: string[]; } | undefined' is not assignable to type '{ id: string; name: string; nodeIds: string[]; }'.\n  Type 'undefined' is not assignable to type '{ id: string; name: string; nodeIds: string[]; }'.",
-      "context": "useCanvasStore.setState({ groups: [{ ...groups[0], name: 'Renamed' }, groups[1]] })",
-      "scope": [
-        "Call:it('shows exact group identities, follows live rename and membership moves, and keeps result quantities unchanged')",
-        "ArrowFunction:()",
-        "PropertyAssignment:groups"
-      ],
-      "span": "groups[1]",
-      "count": 1
-    },
-    {
       "fingerprint": "7cc2c3036e4afa5d78b5e1ef10f58f801d897f1d3ae4467e60809f04aa1e2284",
       "tool": "typescript",
       "code": 2532,
@@ -9393,25 +7942,6 @@
         "ArrowFunction:()"
       ],
       "span": "current.nodes[1]",
-      "count": 1
-    },
-    {
-      "fingerprint": "7d20781200ca894cfa62abcda908efc80903b8da6b66c3ebdafa5106123dac13",
-      "tool": "typescript",
-      "code": 2345,
-      "file": "src/app/components/MenuBar.tsx",
-      "category": "Error",
-      "message": "Argument of type '\"action.arrangeLeftToRight\" | \"action.arrangeTopToBottom\" | undefined' is not assignable to parameter of type '\"batchSelection.title\" | \"batchSelection.machine\" | \"batchSelection.endpoint\" | \"batchSelection.modifier\" | \"batchModifier.title\" | \"batchModifier.modifier\" | \"batchModifier.choose\" | ... 1289 more ... | \"calculation.retained\"'.\n  Type 'undefined' is not assignable to type '\"batchSelection.title\" | \"batchSelection.machine\" | \"batchSelection.endpoint\" | \"batchSelection.modifier\" | \"batchModifier.title\" | \"batchModifier.modifier\" | \"batchModifier.choose\" | ... 1289 more ... | \"calculation.retained\"'.",
-      "context": "label: t((['action.arrangeLeftToRight', 'action.arrangeTopToBottom'] as const)[index]), icon: 'wand',",
-      "scope": [
-        "FunctionDeclaration:MenuBar",
-        "VariableDeclaration:menus",
-        "PropertyAssignment:arrange",
-        "Call:(['horizontal', 'vertical'] as const).map()",
-        "ArrowFunction:(direction,index)",
-        "PropertyAssignment:label"
-      ],
-      "span": "(['action.arrangeLeftToRight', 'action.arrangeTopToBottom'] as const)[index]",
       "count": 1
     },
     {
@@ -9481,21 +8011,6 @@
       "count": 1
     },
     {
-      "fingerprint": "7ddbed6549dee50e8be4826e769248f6f57b860a8fea9182dbe34e94268ba7d4",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/recipe-library/recipeSupply.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "const entry = () => previewRecipeImport(parseRecipePackage(exampleJson).package!, [], { entries: [], heads: [] }).rows[0].candidate",
-      "scope": [
-        "VariableDeclaration:entry",
-        "ArrowFunction:()"
-      ],
-      "span": "previewRecipeImport(parseRecipePackage(exampleJson).package!, [], { entries: [], heads: [] }).rows[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "7e115f38cc98aa8af2d3a847c68907861c17f269efe43fd9e395ee2a9460477d",
       "tool": "typescript",
       "code": 2532,
@@ -9540,22 +8055,6 @@
       ],
       "span": "useCanvasStore.getState().networkConfiguration.machines.b",
       "count": 1
-    },
-    {
-      "fingerprint": "7e97a0f70f722e2c0cda8af665f801608a2037c9e539b28b7f47c94d12eaf9f5",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/calculationClient.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "if (expected.length && (result.objective_results.length !== expected.length || result.objective_results.some((stage, i) => stage.objective_id !== expected[i].id || stage.priority !== expected[i].priority))) throw new Error('Calculation response objective identities do not match')",
-      "scope": [
-        "FunctionDeclaration:readCalculationResponse",
-        "Call:result.objective_results.some()",
-        "ArrowFunction:(stage,i)"
-      ],
-      "span": "expected[i]",
-      "count": 2
     },
     {
       "fingerprint": "7ec8fd4ef089e8451fb5246c15b78dd8a2e0344f522158fc99bd7f305837b713",
@@ -9703,21 +8202,6 @@
       "count": 1
     },
     {
-      "fingerprint": "814feaca168d66aab36a9670f856425d14f6e1f77c3bd8573385050d49b5a010",
-      "tool": "typescript",
-      "code": 2722,
-      "file": "src/features/file-io/hooks/useClipboard.test.ts",
-      "category": "Error",
-      "message": "Cannot invoke an object which is possibly 'undefined'.",
-      "context": "action.reads[0](action.text)",
-      "scope": [
-        "Call:it('validates the receiving environment again after the application resolves a draft')",
-        "ArrowFunction:()"
-      ],
-      "span": "action.reads[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "8181e037cb54040733f6afe4877554645ade5674d5a2be5f42115d2b44533db6",
       "tool": "typescript",
       "code": 18048,
@@ -9753,23 +8237,6 @@
       "count": 1
     },
     {
-      "fingerprint": "8231b48ec038950396a1303958cf85f38852890fae9a48798db8b368820f53d1",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/networkOverview.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "input.nodes[0].data.capacity = 8",
-      "scope": [
-        "Call:describe('resource network overview')",
-        "ArrowFunction:()",
-        "Call:it('shows shared splitter capacity and all branch ratios on each affected network')",
-        "ArrowFunction:()"
-      ],
-      "span": "input.nodes[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "82417a241e268875989968220c9d5b27806fe9b71141a10371c89b67fa500e88",
       "tool": "typescript",
       "code": 2532,
@@ -9801,22 +8268,6 @@
         "ArrowFunction:()"
       ],
       "span": "document.domain.recipes[id]",
-      "count": 1
-    },
-    {
-      "fingerprint": "826fff1ac7f0844ece9130c0a7800ba43a773be06410f108a696f1fc30edc64d",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/app/workspace/ConstructionReportDialog.test.tsx",
-      "category": "Error",
-      "message": "Type '{ name: string; id?: string | undefined; nodeIds?: string[] | undefined; }' is not assignable to type '{ id: string; name: string; nodeIds: string[]; }'.\n  Types of property 'id' are incompatible.\n    Type 'string | undefined' is not assignable to type 'string'.\n      Type 'undefined' is not assignable to type 'string'.",
-      "context": "useCanvasStore.setState({ groups: [{ ...groups[0], name: 'Renamed' }, groups[1]] })",
-      "scope": [
-        "Call:it('shows exact group identities, follows live rename and membership moves, and keeps result quantities unchanged')",
-        "ArrowFunction:()",
-        "PropertyAssignment:groups"
-      ],
-      "span": "{ ...groups[0], name: 'Renamed' }",
       "count": 1
     },
     {
@@ -9970,37 +8421,6 @@
       "count": 1
     },
     {
-      "fingerprint": "8521246cef671b22394245be2343adafb00611b28c92d3337555799d97fc9670",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/batchEndpointModes.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "(next: EndpointModeBatchInput) => { next.nodes[0].data.ports[0].amount = 8 },",
-      "scope": [
-        "Call:it('rejects changed selected resource inputs, policies, selection or units before creating updates')",
-        "ArrowFunction:()",
-        "ArrowFunction:(next: EndpointModeBatchInput)"
-      ],
-      "span": "next.nodes[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "853a2953b34317063427c3f83a30d853bf2f243958afc979332da6e3e8e5d0ae",
-      "tool": "typescript",
-      "code": 2345,
-      "file": "src/features/calculation/calculationClient.ts",
-      "category": "Error",
-      "message": "Argument of type 'number | undefined' is not assignable to parameter of type 'number'.\n  Type 'undefined' is not assignable to type 'number'.",
-      "context": "const tolerance = feasibility.absolute_tolerance + feasibility.relative_tolerance * Math.max(1, Math.abs(values[i]), Math.abs(variable.lower ?? 0), Math.abs(variable.upper ?? 0))",
-      "scope": [
-        "FunctionDeclaration:readCalculationResponse",
-        "VariableDeclaration:tolerance"
-      ],
-      "span": "values[i]",
-      "count": 1
-    },
-    {
       "fingerprint": "858817a1ba353d14b6c40d0e1c2f0adfa17f674dd3ad1d9c140ca9b86bd73eff",
       "tool": "typescript",
       "code": 2532,
@@ -10034,21 +8454,6 @@
       "count": 1
     },
     {
-      "fingerprint": "85a254fe869c2dcb9643b67270f053585c1025182da2b9e41f7b139097642057",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/features/file-io/hooks/useClipboard.test.ts",
-      "category": "Error",
-      "message": "Type '{ id: string; position?: XYPosition | undefined; data?: any; type?: string | undefined; style?: CSSProperties; className?: string; sourcePosition?: Position; ... 20 more ...; [internalsSymbol]?: { z?: number; handleBounds?: NodeHandleBounds; isParent?: boolean; }; }' is not assignable to type 'Node'.\n  Types of property 'position' are incompatible.\n    Type 'XYPosition | undefined' is not assignable to type 'XYPosition'.\n      Type 'undefined' is not assignable to type 'XYPosition'.",
-      "context": "nodesRef.current = [{ ...nodesRef.current[0], id: 'later-selection' }]",
-      "scope": [
-        "Call:it('cuts the copied selection before an asynchronous clipboard write can change selection')",
-        "ArrowFunction:()"
-      ],
-      "span": "{ ...nodesRef.current[0], id: 'later-selection' }",
-      "count": 1
-    },
-    {
       "fingerprint": "85c03d253e843074331b33ca768015e9365add42518f29044329bfec87c87a97",
       "tool": "typescript",
       "code": 2322,
@@ -10061,21 +8466,6 @@
         "ArrowFunction:()"
       ],
       "span": "entry",
-      "count": 1
-    },
-    {
-      "fingerprint": "8627bc2081a0f11bf8d1f29adac3e772df9519954ee0425c9c46ba5952248bfd",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/canvas/canvas.history.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(graph.edges[0].sourceHandle).toBe(graph.nodes[1].data.ports[0].portId)",
-      "scope": [
-        "Call:it('loads database graph identities using authoritative recipes and replaces the previous document')",
-        "ArrowFunction:()"
-      ],
-      "span": "graph.nodes[1]",
       "count": 1
     },
     {
@@ -10092,22 +8482,6 @@
         "VariableDeclaration:updated"
       ],
       "span": "entry",
-      "count": 1
-    },
-    {
-      "fingerprint": "866f9a44f36f5c3c96f7c22bcd409b75e149edc557314680e8fcb3602b5d0d83",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/app/workspace/ConstructionReportDialog.test.tsx",
-      "category": "Error",
-      "message": "Type '{ nodeIds: never[]; id?: string | undefined; name?: string | undefined; }' is not assignable to type '{ id: string; name: string; nodeIds: string[]; }'.\n  Types of property 'id' are incompatible.\n    Type 'string | undefined' is not assignable to type 'string'.\n      Type 'undefined' is not assignable to type 'string'.",
-      "context": "useCanvasStore.setState({ groups: [{ ...groups[0], nodeIds: [] }, { ...groups[1], nodeIds: ['b', 'a'] }] })",
-      "scope": [
-        "Call:it('shows exact group identities, follows live rename and membership moves, and keeps result quantities unchanged')",
-        "ArrowFunction:()",
-        "PropertyAssignment:groups"
-      ],
-      "span": "{ ...groups[0], nodeIds: [] }",
       "count": 1
     },
     {
@@ -10162,21 +8536,6 @@
         "ArrowFunction:()"
       ],
       "span": "useRecipeStore.getState().recipes.r.base_inputs![0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "86e82085249b1673d0943ee1d4eb4b4ce54096359ed26c474ee279a174fd2f54",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/features/file-io/hooks/useFileIO.test.ts",
-      "category": "Error",
-      "message": "Type '{ position: { x: number; y: number; }; id?: string | undefined; data?: any; type?: string | undefined; style?: CSSProperties; className?: string; sourcePosition?: Position; ... 20 more ...; [internalsSymbol]?: { z?: number; handleBounds?: NodeHandleBounds; isParent?: boolean; }; }' is not assignable to type 'Node'.\n  Types of property 'id' are incompatible.\n    Type 'string | undefined' is not assignable to type 'string'.\n      Type 'undefined' is not assignable to type 'string'.",
-      "context": "useCanvasStore.getState().setNodes([{ ...action.nodesRef.current[0], position: { x: 10, y: 0 } }])",
-      "scope": [
-        "Call:it('acknowledges only a successfully stored snapshot and keeps failed saves dirty')",
-        "ArrowFunction:()"
-      ],
-      "span": "{ ...action.nodesRef.current[0], position: { x: 10, y: 0 } }",
       "count": 1
     },
     {
@@ -10294,21 +8653,6 @@
         "VariableDeclaration:boundary"
       ],
       "span": "copied.ports[portKey('copy-t', 't')]",
-      "count": 1
-    },
-    {
-      "fingerprint": "89bbc4e7dcca34f88f227afb57b85c851d4973a4174c82ea0bd8f16ce08db31c",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/app/workspace/ExampleDialog.test.tsx",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "tree[0].props.onCancel!({ preventDefault })",
-      "scope": [
-        "Call:it('uses native modal lifecycle, handles Escape without loading, and restores connected focus')",
-        "ArrowFunction:()"
-      ],
-      "span": "tree[0]",
       "count": 1
     },
     {
@@ -10476,23 +8820,6 @@
       "count": 1
     },
     {
-      "fingerprint": "8cba97c13fb3d9230d54ac29eb90596791730e561e2350e63b6d17604cf1610f",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/app/editors/editorCommit.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(useCanvasStore.getState().nodes[0].data.ports[0]).toEqual({ ...port, amount: 6 })",
-      "scope": [
-        "Call:describe('node editor document transactions')",
-        "ArrowFunction:()",
-        "Call:it('preserves endpoint identity and explicit units across repeated resource saves')",
-        "ArrowFunction:()"
-      ],
-      "span": "useCanvasStore.getState().nodes[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "8d34eac699dbee408f1d723bf346a6dd8bd48287b491f38a4954ab0cc7064732",
       "tool": "typescript",
       "code": 2532,
@@ -10637,21 +8964,6 @@
       "count": 1
     },
     {
-      "fingerprint": "8dad39d3a7e435e3eb6d193ccd471d167ef1d5567ca7ee6be3f89c2a9a01219c",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/features/canvas/components/FitLoadedGraph.test.tsx",
-      "category": "Error",
-      "message": "Type 'Map<string, { width: number; height: number; id?: string | undefined; position?: XYPosition | undefined; data?: any; type?: string | undefined; style?: CSSProperties | undefined; ... 20 more ...; [internalsSymbol]?: { ...; } | undefined; }>' is not assignable to type 'NodeInternals'.\n  Type '{ width: number; height: number; id?: string | undefined; position?: XYPosition | undefined; data?: any; type?: string | undefined; style?: CSSProperties; ... 20 more ...; [internalsSymbol]?: { z?: number; handleBounds?: NodeHandleBounds; isParent?: boolean; }; }' is not assignable to type 'Node<any, string | undefined>'.\n    Types of property 'id' are incompatible.\n      Type 'string | undefined' is not assignable to type 'string'.\n        Type 'undefined' is not assignable to type 'string'.",
-      "context": "harness.state.nodeInternals = new Map([['new', { ...nodes[0], width: 200, height: 150 }]])",
-      "scope": [
-        "Call:it('waits for matching identities, positions and measurements then fits only once')",
-        "ArrowFunction:()"
-      ],
-      "span": "harness.state.nodeInternals",
-      "count": 1
-    },
-    {
       "fingerprint": "8df34349137b2d7c8c87ddef925edab7045f2c89a0b1a8b7a56cfeaa47cb5624",
       "tool": "typescript",
       "code": 18048,
@@ -10664,25 +8976,6 @@
         "ArrowFunction:()"
       ],
       "span": "current.configuration.machines.machine",
-      "count": 1
-    },
-    {
-      "fingerprint": "8e622f9a8fc5268538b3331be358638c698de7d642e9fc1ae94d3da0810eaa79",
-      "tool": "typescript",
-      "code": 2345,
-      "file": "src/features/file-io/compactDocument.ts",
-      "category": "Error",
-      "message": "Argument of type 'Resource | undefined' is not assignable to parameter of type 'Resource'.\n  Type 'undefined' is not assignable to type 'Resource'.",
-      "context": "return { ...base, data: { capacity: node.data.capacity, input: { ...encodePort(ports[0], document), portId: ports[0].portId }, outputs: ports.slice(1).map((port, index) => ({ ...encodePort(port, document), portId: port.portId, ratio: node.data.outputs[index].ratio })) } }",
-      "scope": [
-        "FunctionDeclaration:encodeCanvasDocument",
-        "VariableDeclaration:nodes",
-        "Call:document.ui.nodes.map()",
-        "ArrowFunction:(node)",
-        "PropertyAssignment:data",
-        "PropertyAssignment:input"
-      ],
-      "span": "ports[0]",
       "count": 1
     },
     {
@@ -10800,21 +9093,6 @@
       "count": 1
     },
     {
-      "fingerprint": "91202becb9c85e2d394bd4d1f7ce1debea8cca633245c46e8209a7292d1c0cda",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/file-io/hooks/useFileIO.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(action.onSaved.mock.calls[0][0]).toEqual(JSON.parse(action.storage.setItem.mock.calls[1][1]))",
-      "scope": [
-        "Call:it('acknowledges only a successfully stored snapshot and keeps failed saves dirty')",
-        "ArrowFunction:()"
-      ],
-      "span": "action.storage.setItem.mock.calls[1]",
-      "count": 1
-    },
-    {
       "fingerprint": "9122fed54a5de9dbc78ca4c96f295aa8d751df0171ca566253961f63af821fc1",
       "tool": "typescript",
       "code": 2345,
@@ -10849,24 +9127,6 @@
       "count": 1
     },
     {
-      "fingerprint": "91d586b6df27ce69790783de3dacb89768b8d0e6a4fa41960184f2ec63b9fcd1",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/file-io/splitterDocument.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "const data = splitterFixture().nodes[0].data",
-      "scope": [
-        "Call:describe('fixed allocation splitter document semantics')",
-        "ArrowFunction:()",
-        "Call:it('rejects negative, non-finite and incorrect ratio sums, and normalizes roundoff')",
-        "ArrowFunction:()",
-        "VariableDeclaration:data"
-      ],
-      "span": "splitterFixture().nodes[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "91f75f0feeb98109843c2af293eb14ed4a575b5dd5b9f02bcf14170747345c1f",
       "tool": "typescript",
       "code": 18048,
@@ -10881,57 +9141,6 @@
         "ArrowFunction:()"
       ],
       "span": "input.recipes.r",
-      "count": 1
-    },
-    {
-      "fingerprint": "91fcc29952ffafe6fbb867a8a60af312010602eaf98d2725c986adafa277ece3",
-      "tool": "typescript",
-      "code": 2722,
-      "file": "src/app/components/ProductHelpDialog.test.tsx",
-      "category": "Error",
-      "message": "Cannot invoke an object which is possibly 'undefined'.",
-      "context": "const cleanup = lifecycle.effects[0]()",
-      "scope": [
-        "Call:it('opens natively, handles Escape, and restores connected focus on cleanup')",
-        "ArrowFunction:()",
-        "VariableDeclaration:cleanup"
-      ],
-      "span": "lifecycle.effects[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "92068e721372e81510dbdcd7b5549c4b5e56e6b44c431aaa60faa818575f0734",
-      "tool": "typescript",
-      "code": 2345,
-      "file": "src/features/calculation/calculationClient.ts",
-      "category": "Error",
-      "message": "Argument of type 'number | undefined' is not assignable to parameter of type 'number'.\n  Type 'undefined' is not assignable to type 'number'.",
-      "context": "const tolerance = feasibility.absolute_tolerance + feasibility.relative_tolerance * Math.max(1, Math.abs(activity[i]), Math.abs(rows.rhs[i]))",
-      "scope": [
-        "FunctionDeclaration:readCalculationResponse",
-        "Call:rows.row_ids.forEach()",
-        "ArrowFunction:(id,i)",
-        "VariableDeclaration:tolerance"
-      ],
-      "span": "activity[i]",
-      "count": 1
-    },
-    {
-      "fingerprint": "9215c422e365b1f116723f9d93a8995e53f71b52483ed69b6acdca2b597b1e7c",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/features/calculation/ports.test.ts",
-      "category": "Error",
-      "message": "Type '{ data: { inputs: { category: string; id: string; amount: number; time_base: string; }[]; recipe_id: string; machine_name: string; system: MachineSystem; recipe_type_id?: string; ... 26 more ...; actual_amounts?: Record<string, number>; }; ... 26 more ...; [internalsSymbol]?: { z?: number; handleBounds?: NodeHandleB...' is not assignable to type 'Node'.\n  Types of property 'id' are incompatible.\n    Type 'string | undefined' is not assignable to type 'string'.\n      Type 'undefined' is not assignable to type 'string'.",
-      "context": "const graph = normalizeGraph([{ ...nodes[0], data: { ...recipe, inputs: [{ category: 'energy', id: 'gt_eu', amount: 32, time_base: 'rate_per_tick' }] } }], [])",
-      "scope": [
-        "Call:describe('independent persistent port identities (T07/T08/T22)')",
-        "ArrowFunction:()",
-        "Call:it('recompiles with explicit TPS and ignores stale preview caches')",
-        "ArrowFunction:()",
-        "VariableDeclaration:graph"
-      ],
-      "span": "{ ...nodes[0], data: { ...recipe, inputs: [{ category: 'energy', id: 'gt_eu', amount: 32, time_base: 'rate_per_tick' }] } }",
       "count": 1
     },
     {
@@ -10962,23 +9171,6 @@
         "ArrowFunction:()"
       ],
       "span": "baseline.request.objectives[1].coefficients[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "92a5a5a541ebdd2c1a79b40e54830628da73abf5a354542ab5fcb2dff6fe9976",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/app/editors/editorCommit.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "draft.base_inputs![0].routing_mode = 'global'",
-      "scope": [
-        "Call:describe('node editor document transactions')",
-        "ArrowFunction:()",
-        "Call:it('undoes recipe and disconnected wires together')",
-        "ArrowFunction:()"
-      ],
-      "span": "draft.base_inputs![0]",
       "count": 1
     },
     {
@@ -11106,22 +9298,6 @@
       "count": 1
     },
     {
-      "fingerprint": "94491822f95f0ad70d99b7ca9e5f2551c779b0e280db1120221b4387d4babae0",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/app/workspace/ParameterScanDialog.test.tsx",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "const options = vi.mocked(runParameterScan).mock.calls[0][0]",
-      "scope": [
-        "Call:it('cancels active evidence on semantic input changes and prevents another dispatch from that captured baseline')",
-        "ArrowFunction:()",
-        "VariableDeclaration:options"
-      ],
-      "span": "vi.mocked(runParameterScan).mock.calls[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "94562ba1ee6c5c30d6779d73740dfc622cf582ed5f5d458a2cef6d52d4322e23",
       "tool": "typescript",
       "code": 2532,
@@ -11154,38 +9330,6 @@
       "count": 1
     },
     {
-      "fingerprint": "960ae837aed2093693142ab8b8d0c434e59c83a608e6f94fa9b48fc1fdf607cc",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/app/editors/editorCommit.test.ts",
-      "category": "Error",
-      "message": "'draft' is possibly 'undefined'.",
-      "context": "draft.machine_name = 'not committed'",
-      "scope": [
-        "Call:describe('node editor document transactions')",
-        "ArrowFunction:()",
-        "Call:it('rolls back recipe and routing writes if a later mutation fails')",
-        "ArrowFunction:()"
-      ],
-      "span": "draft",
-      "count": 1
-    },
-    {
-      "fingerprint": "960ba0a20cf39ef706028aef25e56d66aef30d04832ebde37e236636e3546187",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/autoFillEndpoints.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(result.edgesToAdd[0].sourceHandle).toBe(result.nodesToAdd[0].data.ports[0].portId)",
-      "scope": [
-        "Call:it('creates independently identified endpoints for repeated resources with preserved input units')",
-        "ArrowFunction:()"
-      ],
-      "span": "result.nodesToAdd[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "9621125b2d3dd9ff1520c96fa20755b8f18d6339322af91ac2418882d4d9b51c",
       "tool": "typescript",
       "code": 2532,
@@ -11200,21 +9344,6 @@
         "ArrowFunction:(change)"
       ],
       "span": "current.nodes[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "9669aaf30c09fe3ac95628eb49e6e22acc4d35eb4db467165c8357f2db570e19",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/app/workspace/RecipeSupplyDialog.test.tsx",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(onInstantiate.mock.calls[0][0].edges).toHaveLength(1)",
-      "scope": [
-        "Call:it('filters exact resource candidates, previews without writes and delegates one connected plan on explicit apply')",
-        "ArrowFunction:()"
-      ],
-      "span": "onInstantiate.mock.calls[0]",
       "count": 1
     },
     {
@@ -11313,42 +9442,6 @@
         "ArrowFunction:()"
       ],
       "span": "input.recipes.r",
-      "count": 1
-    },
-    {
-      "fingerprint": "97d96756dc10b0958e99aa0afd367944589761be38d09aba412bc33719964ae0",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/ports.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(copied.edges[0].sourceHandle).toBe(copied.nodes[1].data.ports[0].portId)",
-      "scope": [
-        "Call:describe('independent persistent port identities (T07/T08/T22)')",
-        "ArrowFunction:()",
-        "Call:it('rebuilds copied identities and remaps internal edges without dragging in outside nodes')",
-        "ArrowFunction:()"
-      ],
-      "span": "copied.nodes[1]",
-      "count": 1
-    },
-    {
-      "fingerprint": "97dc68aca5b42ed11b9d14a6f0c7f89f9f4d6d28094af90ffdeaa57dc5f49305",
-      "tool": "typescript",
-      "code": 2345,
-      "file": "src/app/components/MenuBar.tsx",
-      "category": "Error",
-      "message": "Argument of type '\"action.distributeHorizontally\" | \"action.distributeVertically\" | undefined' is not assignable to parameter of type '\"batchSelection.title\" | \"batchSelection.machine\" | \"batchSelection.endpoint\" | \"batchSelection.modifier\" | \"batchModifier.title\" | \"batchModifier.modifier\" | \"batchModifier.choose\" | ... 1289 more ... | \"calculation.retained\"'.\n  Type 'undefined' is not assignable to type '\"batchSelection.title\" | \"batchSelection.machine\" | \"batchSelection.endpoint\" | \"batchSelection.modifier\" | \"batchModifier.title\" | \"batchModifier.modifier\" | \"batchModifier.choose\" | ... 1289 more ... | \"calculation.retained\"'.",
-      "context": "label: t((['action.distributeHorizontally', 'action.distributeVertically'] as const)[index]),",
-      "scope": [
-        "FunctionDeclaration:MenuBar",
-        "VariableDeclaration:menus",
-        "PropertyAssignment:arrange",
-        "Call:(['horizontal', 'vertical'] as const).map()",
-        "ArrowFunction:(direction,index)",
-        "PropertyAssignment:label"
-      ],
-      "span": "(['action.distributeHorizontally', 'action.distributeVertically'] as const)[index]",
       "count": 1
     },
     {
@@ -11592,36 +9685,6 @@
         "ArrowFunction:()"
       ],
       "span": "useRecipeStore.getState().recipes.r",
-      "count": 1
-    },
-    {
-      "fingerprint": "9af8c24a3e55d74cf9e8d6885f5be52bfe424fabb61a2abd7c9c1d0e673145a3",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/features/file-io/hooks/useFileIO.test.ts",
-      "category": "Error",
-      "message": "Type '{ data: { ports: { portId: string; category: string; id: string; amount: number; unit: { baseUnitId: string; exponent: number; }[]; displayUnit: { baseUnitId: string; exponent: number; }[]; }[]; }; id?: string | undefined; ... 25 more ...; [internalsSymbol]?: { z?: number; handleBounds?: NodeHandleBounds; isParent?:...' is not assignable to type 'Node'.\n  Types of property 'id' are incompatible.\n    Type 'string | undefined' is not assignable to type 'string'.\n      Type 'undefined' is not assignable to type 'string'.",
-      "context": "useCanvasStore.getState().setNodes([oldNode])",
-      "scope": [
-        "Call:it('unmounts the old graph before replacing a document-specific unit environment')",
-        "ArrowFunction:()"
-      ],
-      "span": "oldNode",
-      "count": 1
-    },
-    {
-      "fingerprint": "9b016dc33c21602ff0ff62cc16961783f2fd4716a84eea15c23f50918ec3ea2d",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/calculation/networkCompiler.ts",
-      "category": "Error",
-      "message": "'first' is possibly 'undefined'.",
-      "context": "rowOrigins[id] = { kind: 'ratio', portKeys: [first.key, member.key] }",
-      "scope": [
-        "FunctionDeclaration:compileNetwork",
-        "PropertyAssignment:portKeys"
-      ],
-      "span": "first",
       "count": 1
     },
     {
@@ -12011,22 +10074,6 @@
       "count": 1
     },
     {
-      "fingerprint": "9f37001b3a13e01ff3072757bed3b9feaa869357a94b9814d632c0a4a82d8b1a",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/file-io/hooks/useClipboard.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "const copied = readClipboardDocument(JSON.parse(writeText.mock.calls[0][0]), source.environment)",
-      "scope": [
-        "Call:it('carries declarations for recipe-type generated utility ports when copying a recipe')",
-        "ArrowFunction:()",
-        "VariableDeclaration:copied"
-      ],
-      "span": "writeText.mock.calls[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "9fca69da4aff256324d15be7fc499f771ecde5767578232115bd787bef8daf25",
       "tool": "typescript",
       "code": 18048,
@@ -12040,23 +10087,6 @@
       ],
       "span": "b",
       "count": 2
-    },
-    {
-      "fingerprint": "9ff4aa8b7af96bf4a12262e24947b9fb6115d0490de0cae91f6487cf2da4bd3b",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/features/calculation/calculationResult.test.ts",
-      "category": "Error",
-      "message": "Type '{ id: string; type: string; position: { x: number; y: number; }; data: { mode: string; ports: { category: string; id: string; portId: string; amount: number; }[]; }; } | undefined' is not assignable to type 'Node'.\n  Type 'undefined' is not assignable to type 'Node'.",
-      "context": "useCanvasStore.getState().setNodes([nodes[0]])",
-      "scope": [
-        "Call:describe('compiled result presentation')",
-        "ArrowFunction:()",
-        "Call:it('cleans removed node configuration and clears all policies on reset')",
-        "ArrowFunction:()"
-      ],
-      "span": "nodes[0]",
-      "count": 1
     },
     {
       "fingerprint": "a0208c74e59b9cc672cbab7bb44aef77587684022f6dda058890e249dfc6fefb",
@@ -12213,36 +10243,6 @@
         "ArrowFunction:(direction)"
       ],
       "span": "definition",
-      "count": 1
-    },
-    {
-      "fingerprint": "a232b886469c25dd5d8cfee4a20bd0881566ed2f73dd343a21a1fe42231868f4",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/parameterScan.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(point.input.nodes[0].data.outputs).toEqual(input.nodes[0].data.outputs)",
-      "scope": [
-        "Call:it('changes splitter throughput without changing allocation ratios or target definitions')",
-        "ArrowFunction:()"
-      ],
-      "span": "input.nodes[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "a31dd8cf3d253f12f4e906b6b7cd5c12997c448f1c523a7a3e43be84e443fbea",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/features/canvas/components/FitLoadedGraph.test.tsx",
-      "category": "Error",
-      "message": "Type 'Map<string, { id: string; width: number; height: number; position?: XYPosition | undefined; data?: any; type?: string | undefined; style?: CSSProperties | undefined; ... 20 more ...; [internalsSymbol]?: { ...; } | undefined; }>' is not assignable to type 'NodeInternals'.\n  Type '{ id: string; width: number; height: number; position?: XYPosition | undefined; data?: any; type?: string | undefined; style?: CSSProperties; className?: string; ... 19 more ...; [internalsSymbol]?: { z?: number; handleBounds?: NodeHandleBounds; isParent?: boolean; }; }' is not assignable to type 'Node<any, string | undefined>'.\n    Types of property 'position' are incompatible.\n      Type 'XYPosition | undefined' is not assignable to type 'XYPosition'.\n        Type 'undefined' is not assignable to type 'XYPosition'.",
-      "context": "harness.state.nodeInternals = new Map([['old', { ...nodes[0], id: 'old', width: 200, height: 150 }]])",
-      "scope": [
-        "Call:it('waits for matching identities, positions and measurements then fits only once')",
-        "ArrowFunction:()"
-      ],
-      "span": "harness.state.nodeInternals",
       "count": 1
     },
     {
@@ -12515,38 +10515,6 @@
       "count": 1
     },
     {
-      "fingerprint": "a6bdfa7d8e63862b53ad5f1134071aa06e31f21c8da9a91775746767390c9fb8",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/app/workspace/ConstructionReportDialog.test.tsx",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "const exported = JSON.parse(await blobs[0].text())",
-      "scope": [
-        "Call:it('exports the visible machine selection with document-wide occupancy and revokes download URLs')",
-        "ArrowFunction:()",
-        "VariableDeclaration:exported"
-      ],
-      "span": "blobs[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "a6d9dcd78dca46797b33f9d4dc495ac53d059d9858e90d377bae233c64c97489",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/file-io/hooks/useClipboard.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "const external = JSON.parse(writeText.mock.calls[0][0])",
-      "scope": [
-        "Call:it('reads a newer system clipboard document ahead of an existing internal copy')",
-        "ArrowFunction:()",
-        "VariableDeclaration:external"
-      ],
-      "span": "writeText.mock.calls[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "a713015d62450941aa29e5f308177d61a09e7b0ae1d616b446f68b6c65965bc1",
       "tool": "typescript",
       "code": 2532,
@@ -12579,20 +10547,6 @@
       ],
       "span": "first.domain.recipes['node-2'].base_inputs![0]",
       "count": 1
-    },
-    {
-      "fingerprint": "a7890263c62d76ad75f005d287fee5babe2eeb6bdf20a70b5a98cc22deca26bd",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/recipe-library/RecipeLibraryPanel.tsx",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "<LibraryRecipeComparison current={historyPreview.rows[0].existing!} incoming={historyPreview.rows[0].candidate}/>",
-      "scope": [
-        "FunctionDeclaration:RecipeLibraryPanel"
-      ],
-      "span": "historyPreview.rows[0]",
-      "count": 2
     },
     {
       "fingerprint": "a7c91d2bace6ae71300d637a10a4e8d5213662a793ee2e5e6b959610743c3b91",
@@ -12676,23 +10630,6 @@
       "count": 1
     },
     {
-      "fingerprint": "a982b93a9d87874f392a7daa3e4b32c402400a224790b4a99651161c1a944541",
-      "tool": "typescript",
-      "code": 2345,
-      "file": "src/app/editors/editorCommit.test.ts",
-      "category": "Error",
-      "message": "Argument of type 'RecipeNodeData | undefined' is not assignable to parameter of type 'RecipeNodeData'.\n  Type 'undefined' is not assignable to type 'RecipeNodeData'.",
-      "context": "expect(commitRecipeEditor('r', draft, baseline, edits.commit, setNodes)).toEqual({ ok: true })",
-      "scope": [
-        "Call:describe('node editor document transactions')",
-        "ArrowFunction:()",
-        "Call:it('undoes recipe and disconnected wires together')",
-        "ArrowFunction:()"
-      ],
-      "span": "draft",
-      "count": 1
-    },
-    {
       "fingerprint": "a9a13a25420e1964087334ea921bc1da5b33b8b6796695073957eb28e97b00b9",
       "tool": "typescript",
       "code": 18048,
@@ -12756,72 +10693,6 @@
         "VariableDeclaration:b"
       ],
       "span": "entry",
-      "count": 1
-    },
-    {
-      "fingerprint": "aa335963adb0461884c182ea0af6edf45a6d0b1d390077c29fd4f21bc72b21bd",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/autoFillEndpoints.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(result.nodesToAdd[0].data.ports[0].amount).toBe(0.5)",
-      "scope": [
-        "Call:it('creates independently identified endpoints for repeated resources with preserved input units')",
-        "ArrowFunction:()"
-      ],
-      "span": "result.nodesToAdd[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "aa34a45eae35472cdbb9b5cb826306c4543fd0509d82740c1e2d8531b1f85b9a",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/features/recipe-library/libraryBackup.ts",
-      "category": "Error",
-      "message": "Type '{ contentKey: string; recipe: RecipeNodeData | undefined; environment: UnitSnapshot; registry: { categories: Record<string, ResourceCategoryDef>; overrides: Record<string, UnitOverride>; entries: Record<string, ResourceEntry>; }; ... 7 more ...; sourceName?: string | undefined; }' is not assignable to type 'RecipeLibraryEntry'.\n  Types of property 'recipe' are incompatible.\n    Type 'RecipeNodeData | undefined' is not assignable to type 'RecipeNodeData'.\n      Type 'undefined' is not assignable to type 'RecipeNodeData'.",
-      "context": "return { ...entry, contentKey: libraryEntryContentKey(entry) }",
-      "scope": [
-        "FunctionDeclaration:parseLibraryBackup",
-        "VariableDeclaration:entries",
-        "Call:parsed.entries.map()",
-        "ArrowFunction:({ content, ...metadata })"
-      ],
-      "span": "return",
-      "count": 1
-    },
-    {
-      "fingerprint": "aa45e6b03d3b2696679f72e5be57d622de383ca8ce661c9f6432428c2516a4a0",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/file-io/hooks/useClipboard.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(useGlobalResourceTable.getState().entries['custom:ore'].displayName).toBe('Named ore')",
-      "scope": [
-        "Call:it('pastes only relevant category, entry and unit overrides and restores them with one undo')",
-        "ArrowFunction:()"
-      ],
-      "span": "useGlobalResourceTable.getState().entries['custom:ore']",
-      "count": 1
-    },
-    {
-      "fingerprint": "aa54a74e69a535d71bbd7ab339e276bc79492fe11adc5c7a9bcb66e715773193",
-      "tool": "typescript",
-      "code": 2345,
-      "file": "src/app/components/MenuBar.tsx",
-      "category": "Error",
-      "message": "Argument of type '\"action.arrangeGroupsLeftToRight\" | \"action.arrangeGroupsTopToBottom\" | undefined' is not assignable to parameter of type '\"batchSelection.title\" | \"batchSelection.machine\" | \"batchSelection.endpoint\" | \"batchSelection.modifier\" | \"batchModifier.title\" | \"batchModifier.modifier\" | \"batchModifier.choose\" | ... 1289 more ... | \"calculation.retained\"'.\n  Type 'undefined' is not assignable to type '\"batchSelection.title\" | \"batchSelection.machine\" | \"batchSelection.endpoint\" | \"batchSelection.modifier\" | \"batchModifier.title\" | \"batchModifier.modifier\" | \"batchModifier.choose\" | ... 1289 more ... | \"calculation.retained\"'.",
-      "context": "label: t((['action.arrangeGroupsLeftToRight', 'action.arrangeGroupsTopToBottom'] as const)[index]), icon: 'folder',",
-      "scope": [
-        "FunctionDeclaration:MenuBar",
-        "VariableDeclaration:menus",
-        "PropertyAssignment:arrange",
-        "Call:(['horizontal', 'vertical'] as const).map()",
-        "ArrowFunction:(direction,index)",
-        "PropertyAssignment:label"
-      ],
-      "span": "(['action.arrangeGroupsLeftToRight', 'action.arrangeGroupsTopToBottom'] as const)[index]",
       "count": 1
     },
     {
@@ -12941,22 +10812,6 @@
       "count": 1
     },
     {
-      "fingerprint": "acb55bc2dc6d91310bb44b251b01566c3e1870a31275e5341382178aeb5a373f",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/app/workspace/ConstructionReportDialog.test.tsx",
-      "category": "Error",
-      "message": "Type '{ nodeIds: string[]; id?: string | undefined; name?: string | undefined; }' is not assignable to type '{ id: string; name: string; nodeIds: string[]; }'.\n  Types of property 'id' are incompatible.\n    Type 'string | undefined' is not assignable to type 'string'.\n      Type 'undefined' is not assignable to type 'string'.",
-      "context": "useCanvasStore.setState({ groups: [{ ...groups[0], nodeIds: [] }, { ...groups[1], nodeIds: ['b', 'a'] }] })",
-      "scope": [
-        "Call:it('shows exact group identities, follows live rename and membership moves, and keeps result quantities unchanged')",
-        "ArrowFunction:()",
-        "PropertyAssignment:groups"
-      ],
-      "span": "{ ...groups[1], nodeIds: ['b', 'a'] }",
-      "count": 1
-    },
-    {
       "fingerprint": "ad0049ec8839edf372d92c8259e0a33efd4bd47b258eff22645f0b79e7a13d9b",
       "tool": "typescript",
       "code": 18048,
@@ -12969,24 +10824,6 @@
         "ArrowFunction:(direction)"
       ],
       "span": "a",
-      "count": 1
-    },
-    {
-      "fingerprint": "ad22df0c45000950c45e60bcb8984b14a777d69a3b0de06c4675a41fbb9b87cb",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/features/calculation/ports.test.ts",
-      "category": "Error",
-      "message": "Type '{ data: { active_modifiers: { definition_id: string; instance_id: string; uiState: {}; }[]; recipe_id: string; machine_name: string; system: MachineSystem; recipe_type_id?: string; ... 26 more ...; actual_amounts?: Record<string, number>; }; ... 26 more ...; [internalsSymbol]?: { z?: number; handleBounds?: NodeHandl...' is not assignable to type 'Node'.\n  Types of property 'id' are incompatible.\n    Type 'string | undefined' is not assignable to type 'string'.\n      Type 'undefined' is not assignable to type 'string'.",
-      "context": "const graph = normalizeGraph([{ ...nodes[0], data: dynamic }, ...nodes.slice(1)], [])",
-      "scope": [
-        "Call:describe('independent persistent port identities (T07/T08/T22)')",
-        "ArrowFunction:()",
-        "Call:it('routes dynamic final ports and rejects edges to removed ports (T11)')",
-        "ArrowFunction:()",
-        "VariableDeclaration:graph"
-      ],
-      "span": "{ ...nodes[0], data: dynamic }",
       "count": 1
     },
     {
@@ -13257,83 +11094,6 @@
         "ArrowFunction:()"
       ],
       "span": "entry.recipe.active_modifiers[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "b26486dc274f1cb2325e731abef3f8a0cc0490667469091e1d1ab499517fe096",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/app/workspace/ConstructionReportDialog.test.tsx",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "const moved = JSON.parse(await blobs[1].text())",
-      "scope": [
-        "Call:it('shows exact group identities, follows live rename and membership moves, and keeps result quantities unchanged')",
-        "ArrowFunction:()",
-        "VariableDeclaration:moved"
-      ],
-      "span": "blobs[1]",
-      "count": 1
-    },
-    {
-      "fingerprint": "b26c5c1c2ea7523bd647afb17a4db339bdf3af7470ac2372a1f37b7da7e13944",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "fixtures/compiler/splitterCases.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "input.nodes[0].data.outputs[0].ratio = 1",
-      "scope": [
-        "FunctionDeclaration:splitterCases",
-        "Call:add('T13-zero-branch-does-not-block')",
-        "ArrowFunction:(input)"
-      ],
-      "span": "input.nodes[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "b2761f2416dba250a5e2cc68f45bae78d2cca478ddb72409490ad765c41bad5f",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/file-io/hooks/useFileIO.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "reads.readers[0].finish(captureDocument())",
-      "scope": [
-        "Call:it('rechecks import identity after waiting for the draft decision')",
-        "ArrowFunction:()"
-      ],
-      "span": "reads.readers[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "b28773de7c824b3309a9d37652fb0f8e6088654f09060a1f4ac5b7e217fce380",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/autoFillEndpoints.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(result.nodesToAdd[0].data.ports[0].unit).toEqual([{ baseUnitId: 'g', prefixId: 'k', exponent: 1 }])",
-      "scope": [
-        "Call:it('creates independently identified endpoints for repeated resources with preserved input units')",
-        "ArrowFunction:()"
-      ],
-      "span": "result.nodesToAdd[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "b2b53c2cb3bc5326d13e7208f35409d9517279d5735fe574c5c3048d512ab6e3",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/calculationClient.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "const response = () => LPResponseSchema.parse(responses[0].response)",
-      "scope": [
-        "VariableDeclaration:response",
-        "ArrowFunction:()"
-      ],
-      "span": "responses[0]",
       "count": 1
     },
     {
@@ -13726,21 +11486,6 @@
       "count": 1
     },
     {
-      "fingerprint": "b7b6ead2054ff4d4fff3faa2b9ad21ac6097288901745aa5c3c6cc2ea8d12fef",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/parameterScan.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "input.nodes[0].data.capacity = 8",
-      "scope": [
-        "Call:it('changes splitter throughput without changing allocation ratios or target definitions')",
-        "ArrowFunction:()"
-      ],
-      "span": "input.nodes[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "b7c2618df9f8e27c8471f23712807b9d232dd7e905fa5ca4657160d37e236dd7",
       "tool": "typescript",
       "code": 18048,
@@ -13803,21 +11548,6 @@
       "count": 1
     },
     {
-      "fingerprint": "b82a95b2c7355ff44571813e53413900af5f5c5437c176064bbac78b24a6e780",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/calculation/networkCompiler.ts",
-      "category": "Error",
-      "message": "'first' is possibly 'undefined'.",
-      "context": "equalities.entries.push({ row, col: first.col, value: 1 / first.ratio }, { row, col: member.col, value: -1 / member.ratio })",
-      "scope": [
-        "FunctionDeclaration:compileNetwork",
-        "PropertyAssignment:value"
-      ],
-      "span": "first",
-      "count": 1
-    },
-    {
       "fingerprint": "b896b2dc770b7faba3a2f6f098d873efffbbf1fecffcbbb32aa114330613559c",
       "tool": "typescript",
       "code": 2532,
@@ -13867,21 +11597,6 @@
         "ArrowFunction:(total,entry)"
       ],
       "span": "response.solution!.values[entry.col]",
-      "count": 1
-    },
-    {
-      "fingerprint": "b95303fe046628bd85e19ee9d295e8d8b84dee1f471e7fd7ffc1d5a9c8b31358",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/file-io/hooks/useFileIO.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "reads.readers[0].finish(first)",
-      "scope": [
-        "Call:it('accepts only the latest import when file reads finish out of order')",
-        "ArrowFunction:()"
-      ],
-      "span": "reads.readers[0]",
       "count": 1
     },
     {
@@ -14187,42 +11902,6 @@
       "count": 1
     },
     {
-      "fingerprint": "bcbf2cc0ccf2132cae5fe31241ae7151016402be4797f28a60a3e893574100b6",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/file-io/networkCopy.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "const address = JSON.stringify([copied.nodes[0].id, copied.nodes[0].data.ports[0].portId])",
-      "scope": [
-        "Call:it('copies endpoint assumptions to new identities without retaining references to the original graph')",
-        "ArrowFunction:()",
-        "VariableDeclaration:address"
-      ],
-      "span": "copied.nodes[0]",
-      "count": 2
-    },
-    {
-      "fingerprint": "bd1fdcc33c667d675d3afbafac601d0b3353a2e3b6668c0e711095a7d991e5b5",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/file-io/compactDocument.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "return { ...base, data: { capacity: node.data.capacity, input: { ...encodePort(ports[0], document), portId: ports[0].portId }, outputs: ports.slice(1).map((port, index) => ({ ...encodePort(port, document), portId: port.portId, ratio: node.data.outputs[index].ratio })) } }",
-      "scope": [
-        "FunctionDeclaration:encodeCanvasDocument",
-        "VariableDeclaration:nodes",
-        "Call:document.ui.nodes.map()",
-        "ArrowFunction:(node)",
-        "PropertyAssignment:data",
-        "PropertyAssignment:input",
-        "PropertyAssignment:portId"
-      ],
-      "span": "ports[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "bd7d4e2abad7fa742e77a56bb8610e0bc0646154d9ce8e6699d3a46fd394b203",
       "tool": "typescript",
       "code": 2322,
@@ -14235,21 +11914,6 @@
         "ArrowFunction:(direction)"
       ],
       "span": "{ ...nodes[0], draggable: false }",
-      "count": 1
-    },
-    {
-      "fingerprint": "bd8842d04637b79dc559798c72986eba2462abe401bbca3055c7921da264dd29",
-      "tool": "typescript",
-      "code": 2345,
-      "file": "src/app/workspace/LocalDocumentsDialog.test.tsx",
-      "category": "Error",
-      "message": "Argument of type '{ openedAt: null; document?: { version: \"1.0.0\"; environment: { ticksPerSecond: number; definitions: (string | { symbol: string; id: string; derived?: { baseUnitId: string; exponent: number; prefixId?: string | undefined; }[] | undefined; scale?: number | undefined; offset?: number | undefined; nativeRate?: boolean ...' is not assignable to parameter of type 'LocalDocumentRecord'.\n  Types of property 'document' are incompatible.\n    Type '{ version: \"1.0.0\"; environment: { ticksPerSecond: number; definitions: (string | { symbol: string; id: string; derived?: { baseUnitId: string; exponent: number; prefixId?: string | undefined; }[] | undefined; scale?: number | undefined; offset?: number | undefined; nativeRate?: boolean | undefined; })[]; prefixes: ...' is not assignable to type '{ version: \"1.0.0\"; environment: { ticksPerSecond: number; definitions: (string | { symbol: string; id: string; derived?: { baseUnitId: string; exponent: number; prefixId?: string | undefined; }[] | undefined; scale?: number | undefined; offset?: number | undefined; nativeRate?: boolean | undefined; })[]; prefixes: ...'. Two different types with this name exist, but they are unrelated.\n      Type 'undefined' is not assignable to type '{ version: \"1.0.0\"; environment: { ticksPerSecond: number; definitions: (string | { symbol: string; id: string; derived?: { baseUnitId: string; exponent: number; prefixId?: string | undefined; }[] | undefined; scale?: number | undefined; offset?: number | undefined; nativeRate?: boolean | undefined; })[]; prefixes: ...'.",
-      "context": "vi.mocked(hideLocalDocumentFromRecent).mockReset().mockResolvedValue({ ...records[0], openedAt: null })",
-      "scope": [
-        "Call:beforeEach()",
-        "ArrowFunction:()"
-      ],
-      "span": "{ ...records[0], openedAt: null }",
       "count": 1
     },
     {
@@ -14299,23 +11963,6 @@
         "ArrowFunction:()"
       ],
       "span": "graph.recipes.r",
-      "count": 1
-    },
-    {
-      "fingerprint": "bdd94aaa1de00fddd5d70b974b83c22d2b9952d62eb8866dd0a9a9e1f5df32f9",
-      "tool": "typescript",
-      "code": 2345,
-      "file": "src/features/calculation/constraintTrialChoices.ts",
-      "category": "Error",
-      "message": "Argument of type 'number | undefined' is not assignable to parameter of type 'number'.\n  Type 'undefined' is not assignable to type 'number'.",
-      "context": "quantities: response.solution ? projectMachineInstallation(response.solution.values[column], column, model, response) : null,",
-      "scope": [
-        "FunctionDeclaration:constraintTrialInstallation",
-        "Call:model.provenance.variables.flatMap()",
-        "ArrowFunction:(origin,column)",
-        "PropertyAssignment:quantities"
-      ],
-      "span": "response.solution.values[column]",
       "count": 1
     },
     {
@@ -14466,38 +12113,6 @@
         "PropertyAssignment:portKey"
       ],
       "span": "portKey",
-      "count": 1
-    },
-    {
-      "fingerprint": "befe1368d05d51e0bbdc1157b53af470c66cd9d45c384ed00c1f9ee25c4d60a8",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/file-io/hooks/useClipboard.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(nodesRef.current[1].data.label).toBe('Internal copy')",
-      "scope": [
-        "Call:it.each(['denied', 'missing-api'] as const)('falls back to the internal copy when system clipboard reading is %s')",
-        "ArrowFunction:(mode)"
-      ],
-      "span": "nodesRef.current[1]",
-      "count": 1
-    },
-    {
-      "fingerprint": "bf5fbea0c4a472da050517ff23dcef5f1888159846fe7eb9f2faf2ab030fdb43",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/ports.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(copied.edges[0].sourceHandle).toBe(copied.nodes[1].data.ports[0].portId)",
-      "scope": [
-        "Call:describe('independent persistent port identities (T07/T08/T22)')",
-        "ArrowFunction:()",
-        "Call:it('rebuilds copied identities and remaps internal edges without dragging in outside nodes')",
-        "ArrowFunction:()"
-      ],
-      "span": "copied.edges[0]",
       "count": 1
     },
     {
@@ -14676,22 +12291,6 @@
       "count": 1
     },
     {
-      "fingerprint": "c20c11836939b57e5151d26386dbf2562b34e0a910de992cdab2f69167b9b86e",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/file-io/hooks/useClipboard.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "const copied = readClipboardDocument(JSON.parse(writeText.mock.calls[0][0]), source.environment)",
-      "scope": [
-        "Call:it('copies only related declarations and duplicates within a document without presentation conflicts')",
-        "ArrowFunction:()",
-        "VariableDeclaration:copied"
-      ],
-      "span": "writeText.mock.calls[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "c23d1692eb43c120f0c3fe84c6a1aff4089c3cf17902a531d62adc0ed4ae4003",
       "tool": "typescript",
       "code": 2532,
@@ -14719,21 +12318,6 @@
         "ArrowFunction:()"
       ],
       "span": "source.recipe.base_outputs![0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "c2a91601987cfd6c36739e41c09eaf629d36f18e2e234bcf72cc567b491979f6",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/calculationClient.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "const request = () => LPRequestSchema.parse(models[0].request)",
-      "scope": [
-        "VariableDeclaration:request",
-        "ArrowFunction:()"
-      ],
-      "span": "models[0]",
       "count": 1
     },
     {
@@ -14910,38 +12494,6 @@
       "count": 1
     },
     {
-      "fingerprint": "c4cec7d1d64eef4b9247188fb68f8930e87527ac2747f3caeb982fa05a44e226",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/app/editors/editorCommit.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(useCanvasStore.getState().nodes[0].data.ports[0].amount).toBe(1)",
-      "scope": [
-        "Call:describe('node editor document transactions')",
-        "ArrowFunction:()",
-        "Call:it('preserves independent boundary changes when saving endpoint resource edits')",
-        "ArrowFunction:()"
-      ],
-      "span": "useCanvasStore.getState().nodes[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "c4e759ffb3e580155d310b06f0517c3879fac6c4c6825348ce679fe1c078efc7",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/features/canvas/components/FitLoadedGraph.test.tsx",
-      "category": "Error",
-      "message": "Type 'Map<string, { position: { x: number; y: number; }; width: number; height: number; id?: string | undefined; data?: any; type?: string | undefined; style?: CSSProperties | undefined; ... 20 more ...; [internalsSymbol]?: { ...; } | undefined; }>' is not assignable to type 'NodeInternals'.\n  Type '{ position: { x: number; y: number; }; width: number; height: number; id?: string | undefined; data?: any; type?: string | undefined; style?: CSSProperties; className?: string; ... 19 more ...; [internalsSymbol]?: { z?: number; handleBounds?: NodeHandleBounds; isParent?: boolean; }; }' is not assignable to type 'Node<any, string | undefined>'.\n    Types of property 'id' are incompatible.\n      Type 'string | undefined' is not assignable to type 'string'.\n        Type 'undefined' is not assignable to type 'string'.",
-      "context": "harness.state.nodeInternals = new Map([['new', { ...nodes[0], position: { x: 0, y: 0 }, width: 200, height: 150 }]])",
-      "scope": [
-        "Call:it('waits for matching identities, positions and measurements then fits only once')",
-        "ArrowFunction:()"
-      ],
-      "span": "harness.state.nodeInternals",
-      "count": 1
-    },
-    {
       "fingerprint": "c531d7f68235f606ebb8410ea36920831396cfc54e682702e6c87cdceaab35bd",
       "tool": "typescript",
       "code": 18048,
@@ -14993,21 +12545,6 @@
       "count": 1
     },
     {
-      "fingerprint": "c55ac9c1d60a284a35c33facb77c8f3a2fa022a63b52d515d96d5f00ffa5c795",
-      "tool": "typescript",
-      "code": 2722,
-      "file": "src/features/file-io/hooks/useClipboard.test.ts",
-      "category": "Error",
-      "message": "Cannot invoke an object which is possibly 'undefined'.",
-      "context": "action.reads[0](action.text)",
-      "scope": [
-        "Call:it('does not paste into a replacement document with identical model inputs')",
-        "ArrowFunction:()"
-      ],
-      "span": "action.reads[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "c58bb1b3e4908b56a4cd1f4c8d54bb630643f7f6435145ad08df38cff543009d",
       "tool": "typescript",
       "code": 2532,
@@ -15023,21 +12560,6 @@
       "count": 1
     },
     {
-      "fingerprint": "c5b67c3853a3cd2cc79d18f0b68580b9ee55499521b98f03579cfca58095ad9f",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/features/file-io/hooks/useClipboard.test.ts",
-      "category": "Error",
-      "message": "Type '{ base_unit: string; id?: string | undefined; displayName?: string | undefined; themeColor?: string | undefined; preferred_time_base?: TimeBase | undefined; }' is not assignable to type 'ResourceCategoryDef'.\n  Types of property 'id' are incompatible.\n    Type 'string | undefined' is not assignable to type 'string'.\n      Type 'undefined' is not assignable to type 'string'.",
-      "context": "if (kind === 'category') target.categories.custom = { ...source.registry.categories.custom, base_unit: 'mB' }",
-      "scope": [
-        "Call:it.each(['category', 'override'] as const)('rejects a %s conflict before any write or history entry')",
-        "ArrowFunction:(kind)"
-      ],
-      "span": "target.categories.custom",
-      "count": 1
-    },
-    {
       "fingerprint": "c5d501276bf26755f0fd7020b46a3351226aaf17aa9739a0c64fc6ba0c9a528a",
       "tool": "typescript",
       "code": 2532,
@@ -15050,21 +12572,6 @@
         "ArrowFunction:(request: LPRequest)"
       ],
       "span": "responses[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "c5f02782cbdb0ea679528e4326100691bcebf9f7cdb27bff1d80ea3104854d1e",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/file-io/hooks/useFileIO.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(action.nodesRef.current[0].id).toBe('second')",
-      "scope": [
-        "Call:it('accepts only the latest import when file reads finish out of order')",
-        "ArrowFunction:()"
-      ],
-      "span": "action.nodesRef.current[0]",
       "count": 1
     },
     {
@@ -15273,38 +12780,6 @@
       "count": 1
     },
     {
-      "fingerprint": "c983269fb30f438e493086d59ec5fa9b23312afd19e08cb722a9f5635416a7c3",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/features/file-io/hooks/useFileIO.test.ts",
-      "category": "Error",
-      "message": "Type '{ position: { x: number; y: number; }; id?: string | undefined; data?: any; type?: string | undefined; style?: CSSProperties; className?: string; sourcePosition?: Position; ... 20 more ...; [internalsSymbol]?: { z?: number; handleBounds?: NodeHandleBounds; isParent?: boolean; }; }' is not assignable to type 'Node'.\n  Types of property 'id' are incompatible.\n    Type 'string | undefined' is not assignable to type 'string'.\n      Type 'undefined' is not assignable to type 'string'.",
-      "context": "useCanvasStore.getState().setNodes([{ ...originalNodes[0], position: { x: 10, y: 20 } }])",
-      "scope": [
-        "Call:it('requires leave confirmation when a retained scenario matches the old baseline but a pending save wrote different content')",
-        "ArrowFunction:()"
-      ],
-      "span": "{ ...originalNodes[0], position: { x: 10, y: 20 } }",
-      "count": 1
-    },
-    {
-      "fingerprint": "c9879c980ce601901d809af9d33328e3c6d9cb40ca0c15faf1375adf9516042f",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/file-io/splitterDocument.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "input.nodes[0].data.outputs[0].ratio = 0.25",
-      "scope": [
-        "Call:describe('fixed allocation splitter document semantics')",
-        "ArrowFunction:()",
-        "Call:it('restores splitter data and connections through undo and redo snapshots')",
-        "ArrowFunction:()"
-      ],
-      "span": "input.nodes[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "c98cd8cec14c3d75de1c7179b5c42820ebf09bd6aa2a1d9024087b850688a1ff",
       "tool": "typescript",
       "code": 18048,
@@ -15349,23 +12824,6 @@
         "ArrowFunction:()"
       ],
       "span": "source.recipe.active_modifiers[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "c9ad409f47c8e97b950d6d6d0fc332aea2f6d97d0e7d77370a21af1c73924523",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/calculationClient.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "result.solution!.feasibility.bound_slacks[0].variable_id = 'other'",
-      "scope": [
-        "Call:describe('versioned LP response acceptance')",
-        "ArrowFunction:()",
-        "Call:it('rejects variable vectors from a different model')",
-        "ArrowFunction:()"
-      ],
-      "span": "result.solution!.feasibility.bound_slacks[0]",
       "count": 1
     },
     {
@@ -15661,21 +13119,6 @@
       "count": 1
     },
     {
-      "fingerprint": "cd02c7bd551625d9c77c37319f33b4f0a20fe51f89e62705930a22e16d67d83e",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/features/canvas/components/FitLoadedGraph.test.tsx",
-      "category": "Error",
-      "message": "Type 'Map<string, { id: string; width: number; height: number; position?: XYPosition | undefined; data?: any; type?: string | undefined; style?: CSSProperties | undefined; ... 20 more ...; [internalsSymbol]?: { ...; } | undefined; }>' is not assignable to type 'NodeInternals'.\n  Type '{ id: string; width: number; height: number; position?: XYPosition | undefined; data?: any; type?: string | undefined; style?: CSSProperties; className?: string; ... 19 more ...; [internalsSymbol]?: { z?: number; handleBounds?: NodeHandleBounds; isParent?: boolean; }; }' is not assignable to type 'Node<any, string | undefined>'.\n    Types of property 'position' are incompatible.\n      Type 'XYPosition | undefined' is not assignable to type 'XYPosition'.\n        Type 'undefined' is not assignable to type 'XYPosition'.",
-      "context": "harness.state.nodeInternals = new Map([['old', { ...nodes[0], id: 'old', width: 200, height: 150 }]])",
-      "scope": [
-        "Call:it('waits for stale extra nodes to disappear and completes an empty loaded graph without fitting')",
-        "ArrowFunction:()"
-      ],
-      "span": "harness.state.nodeInternals",
-      "count": 1
-    },
-    {
       "fingerprint": "cd4e2a24671a990f7af55bc487b15e1fb325755f92b8160cc228058b97259676",
       "tool": "typescript",
       "code": 2322,
@@ -15689,21 +13132,6 @@
         "PropertyAssignment:groups"
       ],
       "span": "groups[1]",
-      "count": 1
-    },
-    {
-      "fingerprint": "cd944ff8014aeacbb34f2852dda1d45ef13b42346f887adf44d711f562b36e6a",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/features/file-io/hooks/useFileIO.test.ts",
-      "category": "Error",
-      "message": "Type '{ position: { x: number; y: number; }; id?: string | undefined; data?: any; type?: string | undefined; style?: CSSProperties; className?: string; sourcePosition?: Position; ... 20 more ...; [internalsSymbol]?: { z?: number; handleBounds?: NodeHandleBounds; isParent?: boolean; }; }' is not assignable to type 'Node'.\n  Types of property 'id' are incompatible.\n    Type 'string | undefined' is not assignable to type 'string'.\n      Type 'undefined' is not assignable to type 'string'.",
-      "context": "useCanvasStore.getState().setNodes([{ ...useCanvasStore.getState().nodes[0], position: { x: 30, y: 40 } }])",
-      "scope": [
-        "Call:it('binds Save As to an independent document and updates that target without writing the original slot')",
-        "ArrowFunction:()"
-      ],
-      "span": "{ ...useCanvasStore.getState().nodes[0], position: { x: 30, y: 40 } }",
       "count": 1
     },
     {
@@ -15771,21 +13199,6 @@
         "VariableDeclaration:missing"
       ],
       "span": "responses[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "cebcdd62e70deba50df5e4f3efc62b7e84cc73c112c99bab04790ae54f072601",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/file-io/hooks/useFileIO.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(action.onSaved.mock.calls[0][0]).toEqual(JSON.parse(action.storage.setItem.mock.calls[1][1]))",
-      "scope": [
-        "Call:it('acknowledges only a successfully stored snapshot and keeps failed saves dirty')",
-        "ArrowFunction:()"
-      ],
-      "span": "action.onSaved.mock.calls[0]",
       "count": 1
     },
     {
@@ -16056,21 +13469,6 @@
       "count": 1
     },
     {
-      "fingerprint": "d11254961e494a32002f585773e8ce391c8c936c37d4503b1afc37145d6564e1",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/app/workspace/RecipeSupplyDialog.test.tsx",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "planned.plan.nodes[0].id = 'generated-node-id-that-should-not-be-visible'",
-      "scope": [
-        "Call:it('formats g, kg and native-rate ports using the preview environment without exposing generated identities')",
-        "ArrowFunction:()"
-      ],
-      "span": "planned.plan.nodes[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "d1510efcfb6e1b53d86f76320d1b868e9d28084ccebd114e28a7e5f35afc1755",
       "tool": "typescript",
       "code": 18048,
@@ -16164,21 +13562,6 @@
       "count": 1
     },
     {
-      "fingerprint": "d31be30d5b99a7d056484f5d22ddacbd2a44ef22f766978be97e14128a5c445f",
-      "tool": "typescript",
-      "code": 2722,
-      "file": "src/features/file-io/hooks/useClipboard.test.ts",
-      "category": "Error",
-      "message": "Cannot invoke an object which is possibly 'undefined'.",
-      "context": "action.reads[0](action.text)",
-      "scope": [
-        "Call:it('ignores an older clipboard read after a newer paste completes')",
-        "ArrowFunction:()"
-      ],
-      "span": "action.reads[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "d3401c4f46cc9655dd383bf9bc883591c856a2f656152ad60e96ae96f60f289c",
       "tool": "typescript",
       "code": 2532,
@@ -16196,22 +13579,6 @@
       "count": 1
     },
     {
-      "fingerprint": "d35ed61884080ec1d8382d7ef54730a5d4610bb83ad7dcc00895d933f87046fb",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "fixtures/compiler/splitterCases.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "add('T13-fractional-capacity', input => { input.nodes[0].data.capacity = 2.5 }, [2.5, 2.5, 1, 1.5])",
-      "scope": [
-        "FunctionDeclaration:splitterCases",
-        "Call:add('T13-fractional-capacity')",
-        "ArrowFunction:(input)"
-      ],
-      "span": "input.nodes[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "d36f80b388f9fbc0f25ec0abcf3f94f7c2eef77ade556ba0b212d820e803f41d",
       "tool": "typescript",
       "code": 2532,
@@ -16224,23 +13591,6 @@
         "ArrowFunction:()"
       ],
       "span": "failed.nodes[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "d3a62e82cdce5d493225447c7b92612275ac57fa386941f942c6e6e1e62a8944",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/features/calculation/diagnostics.test.ts",
-      "category": "Error",
-      "message": "Type '{ variable_id: string; upper_slack: number; value?: number | undefined; tolerance?: number | undefined; violation?: number | undefined; passed?: boolean | undefined; lower_slack?: number | null | undefined; }' is not assignable to type '{ value: number; tolerance: number; violation: number; passed: boolean; variable_id: string; lower_slack: number | null; upper_slack: number | null; }'.\n  Types of property 'value' are incompatible.\n    Type 'number | undefined' is not assignable to type 'number'.\n      Type 'undefined' is not assignable to type 'number'.",
-      "context": "{ ...evidence.bound_slacks[0], variable_id: 'operation:r', upper_slack: 0.5 },",
-      "scope": [
-        "Call:describe('bounded structured infeasibility diagnostics')",
-        "ArrowFunction:()",
-        "Call:it('keeps machine, flow and capacity bounds in their original units')",
-        "ArrowFunction:()"
-      ],
-      "span": "{ ...evidence.bound_slacks[0], variable_id: 'operation:r', upper_slack: 0.5 }",
       "count": 1
     },
     {
@@ -16286,27 +13636,6 @@
         "ArrowFunction:(value,expected)"
       ],
       "span": "objects[1]",
-      "count": 1
-    },
-    {
-      "fingerprint": "d488c99202b20178556afce54e331efefbe0047b1427fa39038ea29a026bf354",
-      "tool": "typescript",
-      "code": 2345,
-      "file": "src/features/file-io/hooks/useClipboard.ts",
-      "category": "Error",
-      "message": "Argument of type 'RecipeNodeData | undefined' is not assignable to parameter of type 'object'.\n  Type 'undefined' is not assignable to type 'object'.",
-      "context": "return { ...node, data: stripCalculationResults(recipes[node.id]) }",
-      "scope": [
-        "FunctionDeclaration:useClipboard",
-        "VariableDeclaration:buildCopyPayload",
-        "Call:useCallback()",
-        "ArrowFunction:()",
-        "VariableDeclaration:enrichedNodes",
-        "Call:selectedNodes.map()",
-        "ArrowFunction:(node)",
-        "PropertyAssignment:data"
-      ],
-      "span": "recipes[node.id]",
       "count": 1
     },
     {
@@ -16439,21 +13768,6 @@
       "count": 1
     },
     {
-      "fingerprint": "d73c7c3e06a93003ee2895aa84f43fe3ffd70c7b00d8fc1f7fe1f34fb6ef9446",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/file-io/hooks/useFileIO.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "reads.readers[0].finish(incoming)",
-      "scope": [
-        "Call:it('invalidates an import awaiting a draft decision when another file is selected')",
-        "ArrowFunction:()"
-      ],
-      "span": "reads.readers[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "d75aee9da85de3da6c83f2188ee385674a4c7ed2f296fef21532ed07f9e0d246",
       "tool": "typescript",
       "code": 2532,
@@ -16499,22 +13813,6 @@
       ],
       "span": "result.edgesToAdd[0]",
       "count": 1
-    },
-    {
-      "fingerprint": "d8517dee6738b883930b62b9aa945b0e3ef52f77b5c84d53896ff352525146c5",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/calculation/calculationResult.ts",
-      "category": "Error",
-      "message": "'origin' is possibly 'undefined'.",
-      "context": "if (origin.kind === 'operation' && origin.nodeId) {",
-      "scope": [
-        "FunctionDeclaration:mapCalculationResult",
-        "Call:response.solution?.values.forEach()",
-        "ArrowFunction:(value,index)"
-      ],
-      "span": "origin",
-      "count": 2
     },
     {
       "fingerprint": "d8844e455b11dcc4270d3aa726eca0ee2548b9c8e54f47ac1138669c2692a837",
@@ -16582,21 +13880,6 @@
       "count": 1
     },
     {
-      "fingerprint": "d99302b47242039f80a5941a4880352de8d44ed8451915a26d2dcc1e8288d680",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/canvas/canvas.history.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(graph.edges[0].sourceHandle).toBe(graph.nodes[1].data.ports[0].portId)",
-      "scope": [
-        "Call:it('loads database graph identities using authoritative recipes and replaces the previous document')",
-        "ArrowFunction:()"
-      ],
-      "span": "graph.edges[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "da2c47201e0ae558790d648b4ad18f7c2a08ca39b073a04a2ad798725a4d31de",
       "tool": "typescript",
       "code": 2532,
@@ -16626,22 +13909,6 @@
         "ArrowFunction:()"
       ],
       "span": "document.domain.recipes['node-2']",
-      "count": 1
-    },
-    {
-      "fingerprint": "da6296b4570800f930c63a9fd78d72a08e0ed84427b8081fde6bc54a48b70df0",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/calculation/calculationResult.ts",
-      "category": "Error",
-      "message": "'origin' is possibly 'undefined'.",
-      "context": "for (const key of origin.portKeys) {",
-      "scope": [
-        "FunctionDeclaration:mapCalculationResult",
-        "Call:response.solution?.values.forEach()",
-        "ArrowFunction:(value,index)"
-      ],
-      "span": "origin",
       "count": 1
     },
     {
@@ -16801,23 +14068,6 @@
       "count": 1
     },
     {
-      "fingerprint": "dc7df3a61f17aea475c1789cad4c072bdb9004cabf11e1294aa715a102ee5a85",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/file-io/splitterDocument.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "input.nodes[0].data.outputs[1].ratio = 0.75",
-      "scope": [
-        "Call:describe('fixed allocation splitter document semantics')",
-        "ArrowFunction:()",
-        "Call:it('restores splitter data and connections through undo and redo snapshots')",
-        "ArrowFunction:()"
-      ],
-      "span": "input.nodes[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "dcb5304687ff8feb85ec627950fec01cc522f6e51ea413933da84a53505cb166",
       "tool": "typescript",
       "code": 2532,
@@ -16943,39 +14193,6 @@
       "count": 1
     },
     {
-      "fingerprint": "de0be97b9fe2846455b98a36d242b4603d56b28d7fafa81cb63a0ffb5b50235c",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/features/calculation/ports.test.ts",
-      "category": "Error",
-      "message": "Type '{ data: { ports: ({ category: string; id: string; portId: string; amount: number; unit: { baseUnitId: string; prefixId: string; exponent: number; }[]; } | { category: string; id: string; portId: string; amount: number; unit?: undefined; })[]; mode: string; }; ... 26 more ...; [internalsSymbol]?: { z?: number; handle...' is not assignable to type 'Node'.\n  Types of property 'id' are incompatible.\n    Type 'string | undefined' is not assignable to type 'string'.\n      Type 'undefined' is not assignable to type 'string'.",
-      "context": "const reversed = compile([{ ...source, data: { ...source.data, ports: [...source.data.ports].reverse() } }], [], {})",
-      "scope": [
-        "Call:describe('independent persistent port identities (T07/T08/T22)')",
-        "ArrowFunction:()",
-        "Call:it('normalizes explicit endpoint capacities and preserves identities after reorder')",
-        "ArrowFunction:()",
-        "VariableDeclaration:reversed"
-      ],
-      "span": "{ ...source, data: { ...source.data, ports: [...source.data.ports].reverse() } }",
-      "count": 1
-    },
-    {
-      "fingerprint": "de10aca543b2abbb0a9ccee290a2f4415fe82d22312bd24457f034ee87152f3e",
-      "tool": "typescript",
-      "code": 2722,
-      "file": "src/features/file-io/hooks/useClipboard.test.ts",
-      "category": "Error",
-      "message": "Cannot invoke an object which is possibly 'undefined'.",
-      "context": "action.reads[0](action.text)",
-      "scope": [
-        "Call:it('rechecks paste identity when a delayed guard action is accepted')",
-        "ArrowFunction:()"
-      ],
-      "span": "action.reads[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "de1ac66b847f3d8e18374a7b4535a294b610467144c512cb35f5af55170680ec",
       "tool": "typescript",
       "code": 2532,
@@ -17048,21 +14265,6 @@
         "ArrowFunction:()"
       ],
       "span": "first.environment.definitions[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "deb6da72fa904ef26e474f46e4bb03a4ae4147ffd6acaed23e7525bd4dfbfc37",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/parameterScan.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(point.input.nodes[0].data.outputs).toEqual(input.nodes[0].data.outputs)",
-      "scope": [
-        "Call:it('changes splitter throughput without changing allocation ratios or target definitions')",
-        "ArrowFunction:()"
-      ],
-      "span": "point.input.nodes[0]",
       "count": 1
     },
     {
@@ -17174,23 +14376,6 @@
       "count": 1
     },
     {
-      "fingerprint": "df7d4cbbb0f3b196ba79892d80804faf1afa8c854129136e13b96afd7f7770c7",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/features/calculation/diagnostics.test.ts",
-      "category": "Error",
-      "message": "Type '{ variable_id: string; upper_slack: number; value?: number | undefined; tolerance?: number | undefined; violation?: number | undefined; passed?: boolean | undefined; lower_slack?: number | null | undefined; }' is not assignable to type '{ value: number; tolerance: number; violation: number; passed: boolean; variable_id: string; lower_slack: number | null; upper_slack: number | null; }'.\n  Types of property 'value' are incompatible.\n    Type 'number | undefined' is not assignable to type 'number'.\n      Type 'undefined' is not assignable to type 'number'.",
-      "context": "{ ...evidence.bound_slacks[0], variable_id: `source:${portKey('s', 's')}`, upper_slack: 7.5 },",
-      "scope": [
-        "Call:describe('bounded structured infeasibility diagnostics')",
-        "ArrowFunction:()",
-        "Call:it('keeps machine, flow and capacity bounds in their original units')",
-        "ArrowFunction:()"
-      ],
-      "span": "{ ...evidence.bound_slacks[0], variable_id: `source:${portKey('s', 's')}`, upper_slack: 7.5 }",
-      "count": 1
-    },
-    {
       "fingerprint": "dfb584d122c535f8e8dd06a84a25e23cb982ecd620d776d35fb241348702280d",
       "tool": "typescript",
       "code": 2532,
@@ -17221,23 +14406,6 @@
         "VariableDeclaration:state"
       ],
       "span": "payload.recipe_inputs[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "dfda95bb368a701dc77ae51fedd70b7a05d4c3ed2ec3d22344133a735ca677f2",
-      "tool": "typescript",
-      "code": 2345,
-      "file": "src/features/file-io/canvasDocument.test.ts",
-      "category": "Error",
-      "message": "Argument of type 'Node | undefined' is not assignable to parameter of type 'Node'.\n  Type 'undefined' is not assignable to type 'Node'.",
-      "context": "expanded.ui.nodes.push(structuredClone(expanded.ui.nodes[0]))",
-      "scope": [
-        "Call:describe('current document validation')",
-        "ArrowFunction:()",
-        "Call:it('rejects duplicate graph identities, nonfinite amounts and unknown units')",
-        "ArrowFunction:()"
-      ],
-      "span": "structuredClone(expanded.ui.nodes[0])",
       "count": 1
     },
     {
@@ -17372,21 +14540,6 @@
       "count": 1
     },
     {
-      "fingerprint": "e2557a9c34ea7ee8e3ed2a89c4a2b38e764dc5ddc5024e70ab77dd5e91e7d588",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/canvas/edgePresentation.test.ts",
-      "category": "Error",
-      "message": "'source' is possibly 'undefined'.",
-      "context": "source.data.ports[0].routing_mode = 'global'",
-      "scope": [
-        "Call:it('marks global connections unresolved and resolves actual splitter branch directions')",
-        "ArrowFunction:()"
-      ],
-      "span": "source",
-      "count": 1
-    },
-    {
       "fingerprint": "e2b56e5f23b94e3118631324735c5dbaf83cee02b3140329b2c70ec50f02d3dc",
       "tool": "typescript",
       "code": 2322,
@@ -17430,21 +14583,6 @@
         "ArrowFunction:()"
       ],
       "span": "preview.targets[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "e305ec488e02f36ca2039c772ccb482affb1d51729810c5f6e44630019f36785",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/file-io/hooks/useFileIO.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "incoming.ui.nodes[0].id = 'loaded'",
-      "scope": [
-        "VariableDeclaration:setup",
-        "ArrowFunction:(requestDocumentEdit: (action: () => void, cancel?: () => void) => void = action => action())"
-      ],
-      "span": "incoming.ui.nodes[0]",
       "count": 1
     },
     {
@@ -17640,22 +14778,6 @@
       "count": 2
     },
     {
-      "fingerprint": "e5e91a028f1a5e9c41b677da02e907f23ddf574379eb38d56ae195b0e6f01583",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/app/workspace/ConstructionReportDialog.test.tsx",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "const first = JSON.parse(await blobs[0].text())",
-      "scope": [
-        "Call:it('shows exact group identities, follows live rename and membership moves, and keeps result quantities unchanged')",
-        "ArrowFunction:()",
-        "VariableDeclaration:first"
-      ],
-      "span": "blobs[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "e609f5bc803da97c4967b657ee889c35715f9899ef18d6b94ba9259a6e2c9c3a",
       "tool": "typescript",
       "code": 2532,
@@ -17723,21 +14845,6 @@
       "count": 5
     },
     {
-      "fingerprint": "e75cdd69fa9d89f82b352ae9c58a8e9d810ab8df962b0605fc6394c290fc8193",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/file-io/hooks/useFileIO.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "reads.readers[0].finish(incoming)",
-      "scope": [
-        "Call:it('ignores a completed file read after replacing the document even with identical inputs')",
-        "ArrowFunction:()"
-      ],
-      "span": "reads.readers[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "e7828951c259f68b4c6fddc1eb25c2fed87ba8615f00a91a806c2e77a71b005a",
       "tool": "typescript",
       "code": 18048,
@@ -17779,23 +14886,6 @@
         "ArrowFunction:()"
       ],
       "span": "buttons[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "e7dca94203ec6e3259698bc855bdb3b7f76ed6fbae5ea37b5ba12d66de6ec301",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/app/editors/editorCommit.test.ts",
-      "category": "Error",
-      "message": "'draft' is possibly 'undefined'.",
-      "context": "draft.machine_name = 'edited'",
-      "scope": [
-        "Call:describe('node editor document transactions')",
-        "ArrowFunction:()",
-        "Call:it('undoes recipe and disconnected wires together')",
-        "ArrowFunction:()"
-      ],
-      "span": "draft",
       "count": 1
     },
     {
@@ -17925,21 +15015,6 @@
         "ArrowFunction:(candidate: typeof model)"
       ],
       "span": "candidate.request.objectives[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "e88f38d3a7bb3fe0542b4eb1b2290dcaeb19920f579db757b76a86c38e424f47",
-      "tool": "typescript",
-      "code": 2722,
-      "file": "src/features/file-io/hooks/useClipboard.test.ts",
-      "category": "Error",
-      "message": "Cannot invoke an object which is possibly 'undefined'.",
-      "context": "action.reads[1](action.text)",
-      "scope": [
-        "Call:it('ignores an older clipboard read after a newer paste completes')",
-        "ArrowFunction:()"
-      ],
-      "span": "action.reads[1]",
       "count": 1
     },
     {
@@ -18213,21 +15288,6 @@
       "count": 1
     },
     {
-      "fingerprint": "eacf8939df5445896b075becb4686382830e6e70cc6e8ebe94d4d3ea3c6881e4",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/file-io/hooks/useFileIO.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "second.ui.nodes[0].id = 'second'",
-      "scope": [
-        "Call:it('accepts only the latest import when file reads finish out of order')",
-        "ArrowFunction:()"
-      ],
-      "span": "second.ui.nodes[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "eae9e48ec2de63cf1e0b6b6a54fca913fd3d6fc9b9c2e2a5410000e57adc2595",
       "tool": "typescript",
       "code": 2532,
@@ -18320,22 +15380,6 @@
         "FunctionDeclaration:arrangeProduction"
       ],
       "span": "index",
-      "count": 1
-    },
-    {
-      "fingerprint": "ed526c9a652f6c6210521f92133134c6052a16efd0d15441f001e21dc902e7a3",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/calculationClient.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "rows.entries.forEach(entry => { activity[entry.row] += entry.value * values[entry.col] })",
-      "scope": [
-        "FunctionDeclaration:readCalculationResponse",
-        "Call:rows.entries.forEach()",
-        "ArrowFunction:(entry)"
-      ],
-      "span": "activity[entry.row]",
       "count": 1
     },
     {
@@ -18465,21 +15509,6 @@
         "ArrowFunction:()"
       ],
       "span": "failed.nodes[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "eed93ac682039a7b8bf826b4f73218d93bcac617668e2584972b6d2d18c5f0a4",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/features/file-io/hooks/useFileIO.test.ts",
-      "category": "Error",
-      "message": "Type '{ position: { x: number; y: number; }; id?: string | undefined; data?: any; type?: string | undefined; style?: CSSProperties; className?: string; sourcePosition?: Position; ... 20 more ...; [internalsSymbol]?: { z?: number; handleBounds?: NodeHandleBounds; isParent?: boolean; }; }' is not assignable to type 'Node'.\n  Types of property 'id' are incompatible.\n    Type 'string | undefined' is not assignable to type 'string'.\n      Type 'undefined' is not assignable to type 'string'.",
-      "context": "useCanvasStore.getState().setNodes([{ ...useCanvasStore.getState().nodes[0], position: { x: 10, y: 20 } }])",
-      "scope": [
-        "Call:it('advances the exact saved baseline after a session-only replacement while keeping newer inputs dirty')",
-        "ArrowFunction:()"
-      ],
-      "span": "{ ...useCanvasStore.getState().nodes[0], position: { x: 10, y: 20 } }",
       "count": 1
     },
     {
@@ -18684,23 +15713,6 @@
       "count": 1
     },
     {
-      "fingerprint": "f05573b806f25d6b094da2958ac35560bb8e5e98d435d5b471a9096dd86992c4",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/calculationTransport.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(send.mock.calls[1][1]?.method).toBe('DELETE')",
-      "scope": [
-        "Call:describe('calculation HTTP lifetime')",
-        "ArrowFunction:()",
-        "Call:it('cancels a queued request with its encoded identity and an independent signal')",
-        "ArrowFunction:()"
-      ],
-      "span": "send.mock.calls[1]",
-      "count": 1
-    },
-    {
       "fingerprint": "f075a119a3682c3fe2980501cf24b0ac83c7d0709241ccac2f59444ba8426d81",
       "tool": "typescript",
       "code": 2532,
@@ -18713,21 +15725,6 @@
         "ArrowFunction:()"
       ],
       "span": "source[1]",
-      "count": 1
-    },
-    {
-      "fingerprint": "f098e5b865dc6ace9fa6ab8c5565ac4cad2eb4ef6f124a0e7ca7a1c01c732325",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/features/file-io/captureDocument.test.ts",
-      "category": "Error",
-      "message": "Type '{ position: { x: number; y: number; }; id?: string | undefined; data?: any; type?: string | undefined; style?: CSSProperties; className?: string; sourcePosition?: Position; ... 20 more ...; [internalsSymbol]?: { z?: number; handleBounds?: NodeHandleBounds; isParent?: boolean; }; }' is not assignable to type 'Node'.\n  Types of property 'id' are incompatible.\n    Type 'string | undefined' is not assignable to type 'string'.\n      Type 'undefined' is not assignable to type 'string'.",
-      "context": "useCanvasStore.getState().setNodes([{ ...useCanvasStore.getState().nodes[0], position: { x: 90, y: 80 } }])",
-      "scope": [
-        "Call:it('saves authoritative recipe data and isolates the snapshot from subsequent store edits')",
-        "ArrowFunction:()"
-      ],
-      "span": "{ ...useCanvasStore.getState().nodes[0], position: { x: 90, y: 80 } }",
       "count": 1
     },
     {
@@ -19105,21 +16102,6 @@
       "count": 1
     },
     {
-      "fingerprint": "f3ac8cd229474d2682a27a3cd060f6c3313342c419b04f050cb0b97988848f36",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/app/workspace/ScenarioDialog.test.tsx",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "render().filter(item => item.type === 'select')[1].props.onChange!({ target: { value: snapshot.id } })",
-      "scope": [
-        "Call:it('cancels applying a selected snapshot through the same return-to-draft path')",
-        "ArrowFunction:()"
-      ],
-      "span": "render().filter(item => item.type === 'select')[1]",
-      "count": 1
-    },
-    {
       "fingerprint": "f47e82f922a840b812ef79b71e57e30cb6185d0079109cef6d5febfe2f88fbce",
       "tool": "typescript",
       "code": 18048,
@@ -19214,21 +16196,6 @@
       "count": 1
     },
     {
-      "fingerprint": "f71c2b8e20f18c1ba89b245b40052bebee77ffd83e8d530118b6c0fdbc539971",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/file-io/hooks/useFileIO.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "incoming.ui.nodes[0].id = 'latest'",
-      "scope": [
-        "Call:it('invalidates an import awaiting a draft decision when another file is selected')",
-        "ArrowFunction:()"
-      ],
-      "span": "incoming.ui.nodes[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "f73f489ac05c391934cfdb12cd832c647799459ff93fd63b52567f4aee458020",
       "tool": "typescript",
       "code": 18048,
@@ -19258,21 +16225,6 @@
         "ArrowFunction:()"
       ],
       "span": "useGlobalResourceTable.getState().categories['history-custom']",
-      "count": 1
-    },
-    {
-      "fingerprint": "f7f3978c142f11febd2ac2d2df632db5280f686e8fcccd4d932e4933255ecbdf",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/features/file-io/captureDocument.test.ts",
-      "category": "Error",
-      "message": "Type '{ position: { x: number; y: number; }; id?: string | undefined; data?: any; type?: string | undefined; style?: CSSProperties; className?: string; sourcePosition?: Position; ... 20 more ...; [internalsSymbol]?: { z?: number; handleBounds?: NodeHandleBounds; isParent?: boolean; }; }' is not assignable to type 'Node'.\n  Types of property 'id' are incompatible.\n    Type 'string | undefined' is not assignable to type 'string'.\n      Type 'undefined' is not assignable to type 'string'.",
-      "context": "useCanvasStore.getState().setNodes([{ ...useCanvasStore.getState().nodes[0], position: { x: 1, y: 0 } }])",
-      "scope": [
-        "Call:it('tracks document changes in environment, resource dictionary, planning policy and graph position')",
-        "ArrowFunction:()"
-      ],
-      "span": "{ ...useCanvasStore.getState().nodes[0], position: { x: 1, y: 0 } }",
       "count": 1
     },
     {
@@ -19324,21 +16276,6 @@
         "ArrowFunction:()"
       ],
       "span": "next.rows[1]",
-      "count": 1
-    },
-    {
-      "fingerprint": "f89a873bc61c9d2be7a36c944459a2eefea0f8034113ea2716d63e351e8d177a",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/file-io/hooks/useFileIO.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(action.nodesRef.current[0].id).toBe('latest-saved-node')",
-      "scope": [
-        "Call:it('rereads a source after delayed draft authorization and refuses a changed document identity')",
-        "ArrowFunction:()"
-      ],
-      "span": "action.nodesRef.current[0]",
       "count": 1
     },
     {
@@ -19441,21 +16378,6 @@
       "count": 1
     },
     {
-      "fingerprint": "f99f566de188f92079bbc9c0e8b0f02285977f12adc5f130901c73213b38da74",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/app/workspace/ConstructionReportDialog.test.tsx",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(JSON.parse(await blobs[0].text()).machines.map((machine: { nodeId: string }) => machine.nodeId)).toEqual(['a'])",
-      "scope": [
-        "Call:it('combines group, query and inventory filters and distinguishes ungrouped from a literal null group ID')",
-        "ArrowFunction:()"
-      ],
-      "span": "blobs[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "f9ced40945d9834bf1d14f5a2dce1bf4413ebedbd621b245d10646d15d861461",
       "tool": "typescript",
       "code": 2532,
@@ -19468,21 +16390,6 @@
         "ArrowFunction:()"
       ],
       "span": "useCanvasStore.getState().groups[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "fa00c09a1bcad3372e8ce73b12924369cbd671619f64452db140d25002cffded",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/app/workspace/RecipeSupplyDialog.test.tsx",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "planned.plan.nodes[0].data.outputs = [",
-      "scope": [
-        "Call:it('formats g, kg and native-rate ports using the preview environment without exposing generated identities')",
-        "ArrowFunction:()"
-      ],
-      "span": "planned.plan.nodes[0]",
       "count": 1
     },
     {
@@ -19575,22 +16482,6 @@
         "ArrowFunction:(i)"
       ],
       "span": "utilityItems[i]",
-      "count": 1
-    },
-    {
-      "fingerprint": "fb189ef923d2513318fbbfcd81c35ada2efdad6762ea9cca6c236c565c94bc73",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/app/workspace/ConstructionReportDialog.test.tsx",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "const exported = JSON.parse(await blobs[0].text())",
-      "scope": [
-        "Call:it('rejects old export handlers after group changes before another render')",
-        "ArrowFunction:()",
-        "VariableDeclaration:exported"
-      ],
-      "span": "blobs[0]",
       "count": 1
     },
     {
