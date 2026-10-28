@@ -7,7 +7,7 @@
     "configHash": "05acd280a68af100dbc443245b1b633c365fb24f0abf15bae023129724b4fb7c",
     "fingerprintVersion": 2
   },
-  "total": 1084,
+  "total": 1078,
   "diagnostics": [
     {
       "fingerprint": "0071f053cdbf7d7985945be29bf956b98ab4c782284b977ec5d3e32946f71648",
@@ -369,23 +369,6 @@
         "ArrowFunction:()"
       ],
       "span": "base.utility_inputs[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "08d219ec2e32c2c41cbc0bc09ca0f867cfc04f9fbf9a92199b41a5e3f91496d1",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/recipe-library/libraryBackup.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "backup.entries[0].sourceId = 'backup:other'",
-      "scope": [
-        "Call:describe('library backup and recovery')",
-        "ArrowFunction:()",
-        "Call:it('remaps conflicting record IDs while preserving source references')",
-        "ArrowFunction:()"
-      ],
-      "span": "backup.entries[0]",
       "count": 1
     },
     {
@@ -950,25 +933,6 @@
         "ArrowFunction:(direction)"
       ],
       "span": "result.nodes[2]",
-      "count": 1
-    },
-    {
-      "fingerprint": "11371806c2cb39ed0a18d549738109431b74b34b1de888f8c058e235144b787d",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/recipe-library/libraryBackup.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "backup.heads.find(head => head.entryId === backup.entries[0].id)!.key = JSON.stringify(['backup:other', backup.entries[0].recipeId])",
-      "scope": [
-        "Call:describe('library backup and recovery')",
-        "ArrowFunction:()",
-        "Call:it('remaps conflicting record IDs while preserving source references')",
-        "ArrowFunction:()",
-        "Call:backup.heads.find()",
-        "ArrowFunction:(head)"
-      ],
-      "span": "backup.entries[0]",
       "count": 1
     },
     {
@@ -1731,23 +1695,6 @@
         "ArrowFunction:()"
       ],
       "span": "result.nodes[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "1d6a09a11d44ee092053006770d8d85ff56b0dc148dd1b5877467e3e30a51a55",
-      "tool": "typescript",
-      "code": 2769,
-      "file": "src/features/recipe-library/libraryBackup.test.ts",
-      "category": "Error",
-      "message": "No overload matches this call.\n  Overload 1 of 4, '(key: string): PromiseExtended<RecipeLibraryEntry | undefined>', gave the following error.\n    Argument of type 'string | undefined' is not assignable to parameter of type 'string'.\n      Type 'undefined' is not assignable to type 'string'.\n  Overload 2 of 4, '(equalityCriterias: { [key: string]: any; }): PromiseExtended<RecipeLibraryEntry | undefined>', gave the following error.\n    Argument of type 'string | undefined' is not assignable to parameter of type '{ [key: string]: any; }'.\n      Type 'undefined' is not assignable to type '{ [key: string]: any; }'.",
-      "context": "expect((await db.recipeLibraryEntries.get(originalIds[0]))?.recipe.duration_seconds).toBe(2)",
-      "scope": [
-        "Call:describe('library backup and recovery')",
-        "ArrowFunction:()",
-        "Call:it('exports all history without derived fields and restores independently into an empty library')",
-        "ArrowFunction:()"
-      ],
-      "span": "originalIds[0]",
       "count": 1
     },
     {
@@ -10455,23 +10402,6 @@
       "count": 1
     },
     {
-      "fingerprint": "a713015d62450941aa29e5f308177d61a09e7b0ae1d616b446f68b6c65965bc1",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/recipe-library/libraryBackup.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "backup.heads.find(head => head.entryId === backup.entries[0].id)!.key = JSON.stringify(['backup:other', backup.entries[0].recipeId])",
-      "scope": [
-        "Call:describe('library backup and recovery')",
-        "ArrowFunction:()",
-        "Call:it('remaps conflicting record IDs while preserving source references')",
-        "ArrowFunction:()"
-      ],
-      "span": "backup.entries[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "a72fc1429dc49b212af4e52a7d554e70c7d3ebdc353aa03b1f6c6505f0325b84",
       "tool": "typescript",
       "code": 2532,
@@ -13961,23 +13891,6 @@
       "count": 1
     },
     {
-      "fingerprint": "dbbda81dcb99f1ee50e535ac94a92dee1f33219c076d3dfc977346bca7e3cd40",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/recipe-library/libraryBackup.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(plan.additions[0].id).not.toBe(backup.entries[0].id)",
-      "scope": [
-        "Call:describe('library backup and recovery')",
-        "ArrowFunction:()",
-        "Call:it('remaps conflicting record IDs while preserving source references')",
-        "ArrowFunction:()"
-      ],
-      "span": "plan.additions[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "dbe162eca3b7c4c183e3f1242e5dbd35d7e99c0e423669eda3736bbf449c3e73",
       "tool": "typescript",
       "code": 2532,
@@ -16233,23 +16146,6 @@
         "ArrowFunction:()"
       ],
       "span": "perfect.settings[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "f919ad990e2527e542771393d692e482165537db1944376c3444c71ac45bf284",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/recipe-library/libraryBackup.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(plan.additions[0].id).not.toBe(backup.entries[0].id)",
-      "scope": [
-        "Call:describe('library backup and recovery')",
-        "ArrowFunction:()",
-        "Call:it('remaps conflicting record IDs while preserving source references')",
-        "ArrowFunction:()"
-      ],
-      "span": "backup.entries[0]",
       "count": 1
     },
     {

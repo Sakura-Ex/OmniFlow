@@ -1,10 +1,28 @@
 import 'fake-indexeddb/auto'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import sample from '../../../fixtures/recipes/basic-library.json?raw'
+import type sampleFixture from '../../../fixtures/recipes/basic-library.json'
+import type { z } from 'zod'
 import { db } from '@/common/db/omniflowDb'
 import { parseRecipePackage } from './recipePackage'
 import { commitRecipeImport, currentLibraryEntries, previewRecipeImport, readRecipeLibrary } from './library'
 import { commitLibraryRestore, exportRecipeLibrary, parseLibraryBackup, previewLibraryRestore } from './libraryBackup'
+import type { libraryEntryMetadataSchema, libraryRecipeContentSchema } from './libraryRecipeContent'
+
+/** Portable exporter output, before backup parsing reconstructs library records. */
+type PortableLibraryBackup = {
+  format: 'omniflow.recipe-library-backup'
+  schema_version: 1
+  entries: (z.infer<typeof libraryEntryMetadataSchema> & { content: z.infer<typeof libraryRecipeContentSchema> })[]
+  heads: { key: string; entryId: string }[]
+}
+
+// exportRecipeLibrary validates the complete wire document before returning JSON.
+// Keep its portable shape: parseLibraryBackup reconstructs entries and drops content.
+const exportedBackup = (snapshot: Parameters<typeof exportRecipeLibrary>[0]): PortableLibraryBackup =>
+  JSON.parse(exportRecipeLibrary(snapshot)) as PortableLibraryBackup
+// The maintained JSON fixture is also imported as a type, so edits retain its shape.
+const samplePackage = () => JSON.parse(sample) as typeof sampleFixture
 
 const accept = { 'crush-ore': 'accept', 'electric-smelting': 'accept' } as const
 const clear = async () => {
@@ -21,15 +39,28 @@ describe('library backup and recovery', () => {
   it.each(['empty-output', 'zero-input', 'zero-output'] as const)('rejects nonproductive template content in a backup: %s', async mutation => {
     await importSample()
     const before = await readRecipeLibrary()
-    const backup = JSON.parse(exportRecipeLibrary(before))
-    const domain = backup.entries.find((entry: { recipeId: string }) => entry.recipeId === 'crush-ore').content.domain
+    const backup = exportedBackup(before)
+    const entry = backup.entries.find(entry => entry.recipeId === 'crush-ore')
+    assert.isDefined(entry)
+    const domain = entry.content.domain
     const definition = domain.definitions.d0
+    assert.isDefined(definition)
     if (mutation === 'empty-output') {
       definition.outputs = []
-      domain.recipes.template.portIds.outputs = []
+      const template = domain.recipes.template
+      assert.isDefined(template)
+      template.portIds.outputs = []
     }
-    if (mutation === 'zero-input') definition.inputs[0].amount = 0
-    if (mutation === 'zero-output') definition.outputs[0].amount = 0
+    if (mutation === 'zero-input') {
+      const [input] = definition.inputs
+      assert.isDefined(input)
+      input.amount = 0
+    }
+    if (mutation === 'zero-output') {
+      const [output] = definition.outputs
+      assert.isDefined(output)
+      output.amount = 0
+    }
     expect(() => parseLibraryBackup(JSON.stringify(backup))).toThrow()
     expect(await readRecipeLibrary()).toEqual(before)
   })
@@ -86,9 +117,12 @@ describe('library backup and recovery', () => {
   })
 
   it('exports all history without derived fields and restores independently into an empty library', async () => {
-    const originalIds = await importSample()
-    const changed = JSON.parse(sample)
-    changed.recipes[0].duration_seconds = 9
+    const [originalId] = await importSample()
+    assert.isDefined(originalId)
+    const changed = samplePackage()
+    const recipe = changed.recipes.find(recipe => recipe.id === 'crush-ore')
+    assert.isDefined(recipe)
+    recipe.duration_seconds = 9
     await importSample(JSON.stringify(changed))
     const source = await readRecipeLibrary()
     const text = exportRecipeLibrary(source)
@@ -102,7 +136,7 @@ describe('library backup and recovery', () => {
     const decisions = Object.fromEntries(plan.rows.map(row => [row.key, 'accept' as const]))
     expect(await commitLibraryRestore(plan, decisions)).toHaveLength(3)
     expect(exportRecipeLibrary(await readRecipeLibrary())).toBe(text)
-    expect((await db.recipeLibraryEntries.get(originalIds[0]))?.recipe.duration_seconds).toBe(2)
+    expect((await db.recipeLibraryEntries.get(originalId))?.recipe.duration_seconds).toBe(2)
     expect(currentLibraryEntries(await readRecipeLibrary()).find(entry => entry.recipeId === 'crush-ore')?.recipe.duration_seconds).toBe(9)
     expect(await commitLibraryRestore(plan, decisions)).toHaveLength(3)
   })
@@ -110,10 +144,12 @@ describe('library backup and recovery', () => {
   it('preserves local-only entries and requires a choice when the backup active content differs', async () => {
     await importSample()
     const backup = parseLibraryBackup(exportRecipeLibrary(await readRecipeLibrary()))
-    const changed = JSON.parse(sample)
-    changed.recipes[0].duration_seconds = 9
+    const changed = samplePackage()
+    const recipe = changed.recipes.find(recipe => recipe.id === 'crush-ore')
+    assert.isDefined(recipe)
+    recipe.duration_seconds = 9
     await importSample(JSON.stringify(changed))
-    const another = JSON.parse(sample)
+    const another = samplePackage()
     another.source.id = 'other:recipes'
     await importSample(JSON.stringify(another))
     const before = await readRecipeLibrary()
@@ -134,31 +170,56 @@ describe('library backup and recovery', () => {
     await importSample()
     const local = await readRecipeLibrary()
     const backup = parseLibraryBackup(exportRecipeLibrary(local))
-    backup.entries[0].sourceId = 'backup:other'
-    backup.heads.find(head => head.entryId === backup.entries[0].id)!.key = JSON.stringify(['backup:other', backup.entries[0].recipeId])
+    const [entry] = backup.entries
+    assert.isDefined(entry)
+    entry.sourceId = 'backup:other'
+    const head = backup.heads.find(head => head.entryId === entry.id)
+    assert.isDefined(head)
+    head.key = JSON.stringify(['backup:other', entry.recipeId])
     const plan = previewLibraryRestore(backup, local)
     expect(plan.additions).toHaveLength(1)
-    expect(plan.additions[0].id).not.toBe(backup.entries[0].id)
+    expect(plan.additions[0]?.id).not.toBe(entry.id)
     await commitLibraryRestore(plan, Object.fromEntries(plan.rows.map(row => [row.key, 'accept' as const])))
     expect(currentLibraryEntries(await readRecipeLibrary())).toHaveLength(3)
   })
 
   it('rejects malformed identities, unknown fields, invalid units and missing fixed identities', async () => {
     await importSample()
-    const backup = JSON.parse(exportRecipeLibrary(await readRecipeLibrary()))
-    const bad = (edit: (value: typeof backup) => void) => {
-      const value = structuredClone(backup); edit(value)
+    const backup = exportedBackup(await readRecipeLibrary())
+    const bad = (edit: (value: typeof backup, entry: PortableLibraryBackup['entries'][number], head: PortableLibraryBackup['heads'][number]) => void) => {
+      const value = structuredClone(backup)
+      const [entry] = value.entries
+      const [head] = value.heads
+      assert.isDefined(entry)
+      assert.isDefined(head)
+      edit(value, entry, head)
       expect(() => parseLibraryBackup(JSON.stringify(value))).toThrow()
     }
-    bad(value => { value.schema_version = 2 })
-    bad(value => { value.extra = true })
-    bad(value => { value.entries.push(value.entries[0]) })
-    bad(value => { value.heads[0].entryId = 'missing' })
-    bad(value => { value.heads[0].key = 'wrong-source' })
-    bad(value => { value.entries[0].content.environment.definitions = ['unknown-unit'] })
-    bad(value => { value.entries[0].content.domain.definitions.d0.duration_seconds = 0 })
-    bad(value => { value.entries[0].content.domain.definitions.d0.inputs[0].amount = -1 })
-    bad(value => { value.entries.find((entry: { recipeId: string }) => entry.recipeId === 'electric-smelting').content.domain.recipes.template.portIds.fixed = {} })
+    bad(value => { Object.assign(value, { schema_version: 2 }) })
+    bad(value => { Object.assign(value, { extra: true }) })
+    bad((value, entry) => { value.entries.push(entry) })
+    bad((_value, _entry, head) => { head.entryId = 'missing' })
+    bad((_value, _entry, head) => { head.key = 'wrong-source' })
+    bad((_value, entry) => { Object.assign(entry.content.environment, { definitions: ['unknown-unit'] }) })
+    bad((_value, entry) => {
+      const definition = entry.content.domain.definitions.d0
+      assert.isDefined(definition)
+      definition.duration_seconds = 0
+    })
+    bad((_value, entry) => {
+      const definition = entry.content.domain.definitions.d0
+      assert.isDefined(definition)
+      const [input] = definition.inputs
+      assert.isDefined(input)
+      input.amount = -1
+    })
+    bad(value => {
+      const entry = value.entries.find(entry => entry.recipeId === 'electric-smelting')
+      assert.isDefined(entry)
+      const template = entry.content.domain.recipes.template
+      assert.isDefined(template)
+      template.portIds.fixed = {}
+    })
     expect(await db.recipeLibraryEntries.count()).toBe(2)
   })
 
@@ -184,10 +245,11 @@ it.each(['item:custom', 'item_custom'])('validates unused category declarations 
   const parsed = parseRecipePackage(sample).package!
   const snapshot = { entries: previewRecipeImport(parsed, [], await readRecipeLibrary()).rows.map(row => row.candidate), heads: [] as { key: string; entryId: string }[] }
   snapshot.heads = snapshot.entries.map(entry => ({ key: JSON.stringify([entry.sourceId, entry.recipeId]), entryId: entry.id }))
-  const text = exportRecipeLibrary(snapshot)
   const declaration = { id: category, displayName: 'Retained', base_unit: 'g', themeColor: 'red', preferred_time_base: 'per_cycle' as const }
-  const backup = JSON.parse(text)
-  backup.entries[0].content.registry.categories.push(declaration)
+  const backup = exportedBackup(snapshot)
+  const [entry] = backup.entries
+  assert.isDefined(entry)
+  entry.content.registry.categories.push(declaration)
   snapshot.entries[0]!.registry.categories[category] = declaration
   if (category.includes(':')) {
     expect(() => parseLibraryBackup(JSON.stringify(backup))).toThrow(/category/)
@@ -277,8 +339,8 @@ it('uses actual occupied storage keys and rejects malformed numeric record ident
   await db.recipeLibraryEntries.add(broken as never)
   const read = await readRecipeLibrary()
   expect(read.issues).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'entry', key: '42' })]))
-  expect(read.storage!.entryIds).toEqual(expect.arrayContaining(healthy.entries.map(entry => entry.id)))
-  expect(read.storage!.entryIds).not.toContain('42')
+  expect(read.storage.entryIds).toEqual(expect.arrayContaining(healthy.entries.map(entry => entry.id)))
+  expect(read.storage.entryIds).not.toContain('42')
   const backup = parseLibraryBackup(exportRecipeLibrary(healthy))
   const plan = previewLibraryRestore(backup, read)
   await commitLibraryRestore(plan, Object.fromEntries(plan.rows.map(row => [row.key, 'accept' as const])))
