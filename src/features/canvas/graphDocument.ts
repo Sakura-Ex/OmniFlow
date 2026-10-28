@@ -18,8 +18,8 @@ export function normalizeGraph(nodes: Node[], edges: Edge[], recipes: Record<str
     if (normalized.type === 'recipeNode') {
       const recipe = normalized.data
       assertRecipeNodeData(recipe)
-      recipe.inputs = recipe.base_inputs ?? recipe.inputs
-      recipe.outputs = recipe.base_outputs ?? recipe.outputs
+      recipe.inputs = recipe.base_inputs
+      recipe.outputs = recipe.base_outputs
       nextRecipes[node.id] = recipe
     }
     return normalized

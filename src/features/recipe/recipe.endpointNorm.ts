@@ -62,7 +62,7 @@ export function normalizeEndpointPorts(
  */
 export function normalizeEndpointData<T extends SourceNodeData | TargetNodeData>(
   data: T
-): T {
+) {
   if (!Array.isArray(data.ports) || data.ports.length === 0) {
     const ports = normalizeEndpointPorts(data)
     return {

@@ -83,7 +83,13 @@ export function toResource(port: Partial<RecipePort> | Partial<Resource>): Resou
  * @param input - The raw recipe node data, using the current recipe contract.
  * @returns A fully-normalized {@link RecipeNodeData} ready for the modifier pipeline.
  */
-export function ensureRecipeDataShape(input: RecipeNodeData): RecipeNodeData {
+export function ensureRecipeDataShape(input: RecipeNodeData): RecipeNodeData & {
+  base_inputs: Resource[]
+  base_outputs: Resource[]
+  base_utility_inputs: Resource[]
+  base_utility_outputs: Resource[]
+  active_modifiers: ActiveModifier[]
+} {
   const definition = getRecipeTypeDefinition(input.recipe_type_id)
   const data = { ...input, recipe_type_parameters: definition.parseParameters(input.recipe_type_parameters ?? {}) }
   const baseInputsRaw = (data.base_inputs ?? data.inputs) ?? []

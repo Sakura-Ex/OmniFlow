@@ -109,6 +109,27 @@ describe('independent persistent port identities (T07/T08/T22)', () => {
     expect(fixtureValue(copied.edges[0]).sourceHandle).toBe(fixtureValue(endpointNode(copied.nodes[1]).data.ports[0]).portId)
     expect(copied.edges[0].target).toBe(copied.nodes[0].id)
   })
+  it('normalizes legacy omissions while copying without changing the input', () => {
+    const legacy: Node[] = [
+      { id: 'legacy', type: 'recipeNode', position: { x: 1, y: 2 }, data: { ...recipe, inputs: [{ category: 'fluid', id: 'water', amount: 2, portId: 'in' }], outputs: [] } },
+      { id: 'source', type: 'sourceNode', position: { x: 0, y: 0 }, data: { mode: 'infinite' } },
+    ]
+    const wiring: Edge[] = [{ id: 'internal', source: 'legacy', sourceHandle: 'dynamic:dyn:water', target: 'legacy', targetHandle: 'in' }, { id: 'external', source: 'outside', target: 'legacy' }]
+    legacy[0] = { ...recipeNode(legacy[0]), data: { ...recipeNode(legacy[0]).data, active_modifiers: [{ definition_id: 'dynamic', instance_id: 'dyn', uiState: {} }] } }
+    modifierRegistry.dynamic = { id: 'dynamic', name: 'Dynamic', apiVersion: 2, version: 1, ui_schema: [], evaluate: () => ({}) }
+    const before = structuredClone({ legacy, wiring })
+    const copied = cloneSubgraph(legacy, wiring)
+    const copiedRecipe = fixtureValue(copied.recipes[fixtureValue(copied.nodeIds.legacy)])
+    const copiedInstance = fixtureValue(copiedRecipe.active_modifiers?.[0])
+    const copiedInput = fixtureValue(copiedRecipe.base_inputs?.[0])
+    expect(copiedInput.portId).not.toBe('in')
+    expect(copiedRecipe.base_outputs).toEqual([])
+    expect(endpointNode(copied.nodes[1]).data.ports).toHaveLength(1)
+    expect(copied.edges).toHaveLength(1)
+    expect(copied.edges[0]).toMatchObject({ source: copied.nodeIds.legacy, target: copied.nodeIds.legacy, sourceHandle: `dynamic:${copiedInstance.instance_id}:water`, targetHandle: copiedInput.portId })
+    expect(copiedInstance.instance_id).not.toBe('dyn')
+    expect({ legacy, wiring }).toEqual(before)
+  })
   it('routes dynamic final ports and rejects edges to removed ports (T11)', () => {
     modifierRegistry.dynamic = { id: 'dynamic', name: 'Dynamic', apiVersion: 2, version: 1, ui_schema: [], evaluate: (ctx) => ({ recipeOutputs: [{ category: 'fluid', id: 'water', portId: `dynamic:${ctx.instanceId}:water`, amount: 7 }] }) }
     const dynamic = { ...recipe, active_modifiers: [{ definition_id: 'dynamic', instance_id: 'dyn', uiState: {} }] }
