@@ -20,7 +20,7 @@ for (const key of keys) for (const catalog of [domainZhCN, domainEn]) {
   for (const match of template.matchAll(/\{([a-zA-Z]+)\}/g)) {
     expression += escapePattern(template.slice(cursor, match.index)) + '(.+?)'
     names.push(match[1])
-    cursor = match.index! + match[0].length
+    cursor = match.index + match[0].length
   }
   if (!names.length) exact.set(template, key)
   else patterns.push({ key, names, pattern: new RegExp('^' + expression + escapePattern(template.slice(cursor)) + '$') })
@@ -57,9 +57,17 @@ function translate(message: string, language: Locale, depth: number): string {
   if (message.trimStart().startsWith('[')) {
     try {
       const issues: unknown = JSON.parse(message)
-      if (Array.isArray(issues) && issues.length && issues.every(issue => issue && typeof issue === 'object' && typeof issue.message === 'string' && Array.isArray(issue.path))) {
-        const localized = issues.map(issue => ({ ...issue, message: translate(issue.message, language, depth + 1) }))
-        return localized.some((issue, index) => issue.message !== issues[index].message) ? JSON.stringify(localized, null, 2) : message
+      if (Array.isArray(issues) && issues.length && issues.every((issue: unknown): issue is { message: string; path: unknown[] } =>
+        issue !== null && typeof issue === 'object'
+        && 'message' in issue && typeof issue.message === 'string'
+        && 'path' in issue && Array.isArray(issue.path))) {
+        let changed = false
+        const localized = issues.map(issue => {
+          const translated = translate(issue.message, language, depth + 1)
+          if (translated !== issue.message) changed = true
+          return { ...issue, message: translated }
+        })
+        return changed ? JSON.stringify(localized, null, 2) : message
       }
     } catch {
       // A port address or arbitrary backend detail is not a validation issue list.
