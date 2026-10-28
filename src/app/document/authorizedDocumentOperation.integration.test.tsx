@@ -42,7 +42,7 @@ function Harness({ recovery = false }: { recovery?: boolean }) {
     }),
   })
   useLayoutEffect(() => { guard = currentGuard; commit = currentCommit; io = currentIO })
-  return recovery ? <RecoverySnapshotsDialog request={currentGuard.request} operationSignal={currentGuard.getSignal()} getDocumentIdentity={() => identity} onApply={applied} onClose={closed} /> : null
+  return <><input type="file" aria-label="Import document" ref={fileInputRef} onChange={currentIO.handleImportJson} />{recovery ? <RecoverySnapshotsDialog request={currentGuard.request} operationSignal={currentGuard.getSignal()} getDocumentIdentity={() => identity} onApply={applied} onClose={closed} /> : null}</>
 }
 function draft(save: () => boolean | Promise<boolean> = () => false) {
   const editor = { dirty: true, discard: () => { editor.dirty = false }, save }
@@ -91,6 +91,33 @@ it('rejects a competing local open without replacing the first guard owner', asy
   expect(await io.handleOpenLocalDocument(operation.record.id)).toBe(false)
   expect(guard.getSnapshot().asking).toBe(true)
   await act(async () => { guard.cancel(); await operation.result })
+  expect(operation.outcome()).toBe(false)
+})
+it.each(['local', 'file'] as const)('allows the admitted local open to finish after a competing %s open is rejected', async competitor => {
+  const operation = await pendingOpen()
+  const other = structuredClone(operation.record.document)
+  other.environment.ticksPerSecond = 41
+  if (competitor === 'local') {
+    const record = await createLocalDocument('competing source', other)
+    expect(await io.handleOpenLocalDocument(record.id)).toBe(false)
+  } else {
+    const read = FileReader.prototype.readAsText
+    let finished!: () => void
+    const loaded = new Promise<void>(resolve => { finished = resolve })
+    const observe = vi.spyOn(FileReader.prototype, 'readAsText').mockImplementation(function (this: FileReader, file) {
+      this.addEventListener('loadend', finished, { once: true })
+      read.call(this, file)
+    })
+    try {
+      const input = required<HTMLInputElement>('input[type="file"]')
+      Object.defineProperty(input, 'files', { value: [new File([JSON.stringify(other)], 'competing.json')] })
+      await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); await loaded })
+    } finally { observe.mockRestore() }
+  }
+  expect(guard.getSnapshot().asking).toBe(true)
+  await act(async () => { guard.discard(); await operation.result })
+  expect(operation.outcome()).toBe(true)
+  expect(captureDocument()).toEqual(operation.record.document)
 })
 it('rolls back a real local replacement transaction and permits retry', async () => {
   mount(<Harness />)

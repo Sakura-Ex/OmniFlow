@@ -181,9 +181,11 @@ export function useFileIO({
   }, [loadGraph, storageKey])
 
   const handleOpenLocalDocument = useCallback((id: string, signal?: AbortSignal): Promise<boolean> => {
-    const identity = getDocumentIdentity(), generation = ++importGeneration.current
+    const identity = getDocumentIdentity()
+    // The guard owns admission; only a committed document switch invalidates an
+    // admitted local open. A rejected file/local request must not supersede it.
     const verify = () => {
-      if (identity !== getDocumentIdentity() || generation !== importGeneration.current) throw new Error(t('localDocument.changed'))
+      if (identity !== getDocumentIdentity()) throw new Error(t('localDocument.changed'))
     }
     return runDocumentOperation<boolean>({
       signal: signal ? AbortSignal.any([signal, operationLifetime.current.signal]) : operationLifetime.current.signal,
