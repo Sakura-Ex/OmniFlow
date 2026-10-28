@@ -74,6 +74,7 @@ const headSchema = z.object({ key: z.string(), entryId: z.string().min(1) }).str
 type StoredRow = { key: unknown; value: unknown }
 
 /** Capture actual primary keys along with raw values inside the caller's transaction.
+ * IndexedDB owns inline id/key consistency; raw keys also locate malformed rows.
  * @returns Both raw tables in primary-key order.
  */
 async function readRawLibrary() {
@@ -131,7 +132,6 @@ export async function readRecipeLibrary(): Promise<InspectedRecipeLibrarySnapsho
     if (metadata.success) sourceKeys.add(sourceKey(metadata.data.sourceId, metadata.data.recipeId))
     try {
       const entry = validateLibraryEntry(row.value, true)
-      if (entry.id !== row.key) throw new Error('库记录身份与存储键不一致。')
       entries.push(entry)
       sourceKeys.add(sourceKey(entry.sourceId, entry.recipeId))
     } catch (cause) { issues.push({ kind: 'entry', key: String(row.key), message: detail(cause) }) }
@@ -140,7 +140,7 @@ export async function readRecipeLibrary(): Promise<InspectedRecipeLibrarySnapsho
   for (const row of raw.heads) {
     try {
       const head = headSchema.parse(row.value), entry = byId.get(head.entryId)
-      if (head.key !== row.key || !entry || head.key !== sourceKey(entry.sourceId, entry.recipeId)) throw new Error('当前引用缺失、损坏或与配方来源不一致。')
+      if (!entry || head.key !== sourceKey(entry.sourceId, entry.recipeId)) throw new Error('当前引用缺失、损坏或与配方来源不一致。')
       heads.push(head)
     } catch (cause) { issues.push({ kind: 'head', key: String(row.key), message: detail(cause) }) }
   }
