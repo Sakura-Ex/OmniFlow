@@ -35,7 +35,7 @@ async function main() {
   const protectedPaths = [
     'scripts/validation/type-diagnostic-baseline.json',
     'scripts/validation/type-diagnostic-ratchet.mjs',
-    'scripts/quality-gate.mjs', 'eslint.config.js', 'tsconfig.audit.json',
+    'scripts/quality-gate.mjs', 'scripts/validation/changed-file-check.mjs', 'eslint.config.js', 'eslint.audit.config.js', 'tsconfig.audit.json',
     'tests/config/eslint-boundaries.test.ts', 'tests/config/type-diagnostic-ratchet.test.ts',
     'package.json', '.github/workflows/ci.yml',
   ]
@@ -55,7 +55,7 @@ async function main() {
   const ratchetArgs = ['scripts/validation/type-diagnostic-ratchet.mjs', 'check', '--base', options.base,
     '--report', path.join(output, 'ratchet.json')]
   if (options.hash) ratchetArgs.push('--expected-baseline-sha256', options.hash)
-  const isolatedTests = ['tests/config/type-diagnostic-ratchet.test.ts', 'tests/config/quality-gate.test.ts',
+  const isolatedTests = ['tests/config/type-diagnostic-ratchet.test.ts', 'tests/config/quality-gate.test.ts', 'tests/config/changed-file-check.test.ts',
     // The launcher harness runs in isolated child processes. Require its assertions
     // only on Windows, since the suite deliberately skips unsupported platforms.
     ...(process.platform === 'win32' ? ['tests/config/start-launcher.test.ts'] : []),
@@ -64,6 +64,7 @@ async function main() {
     { id: 'type-ratchet', args: ratchetArgs },
     { id: 'source-lint', args: ['node_modules/eslint/bin/eslint.js', '.', '--cache', '--cache-strategy', 'content',
       '--cache-location', path.join(root, 'artifacts/quality/eslint-cache.json')] },
+    { id: 'changed-type-lint', args: ['scripts/validation/changed-file-check.mjs', '--scope', 'frontend', '--base', options.base] },
     { id: 'infrastructure-tests', report: 'infrastructure-tests.json', requiredTests: isolatedTests,
       args: ['node_modules/vitest/vitest.mjs', 'run', ...isolatedTests,
         '--reporter=default', '--reporter=json', `--outputFile=${path.join(output, 'infrastructure-tests.json')}`] },
@@ -95,8 +96,8 @@ async function main() {
 
   // Infrastructure tests use isolated repositories or child-process harnesses. Boundary tests
   // create real source fixtures, so those run only after repository scans end.
-  const results = await Promise.all(steps.slice(0, 3).map(runStep))
-  results.push(await runStep(steps[3]))
+  const results = await Promise.all(steps.slice(0, -1).map(runStep))
+  results.push(await runStep(steps.at(-1)))
   for (const step of steps.filter(item => item.report)) {
     const tests = results.find(item => item.id === step.id)
     try {
@@ -119,7 +120,7 @@ async function main() {
     schemaVersion: 1, createdAt: new Date().toISOString(), head, base: options.base,
     status: results.every(step => step.status === 'pass') && changedDuringRun.length === 0 ? 'pass' : 'fail',
     durationMs, fastTargetMs: 10000, fastTargetMet: durationMs < 10000,
-    scope: 'Actual source lint, strict TypeScript diagnostic ratchet, maintained guardrail tests and explicitly selected related tests; not the full product suite.',
+    scope: 'Actual source lint, changed-file type-aware lint, strict TypeScript diagnostic ratchet, maintained guardrail tests and explicitly selected related tests; not the full product suite.',
     inputs, changedDuringRun, steps: results,
   }
   await writeFile(path.join(output, 'summary.json'), JSON.stringify(report, null, 2) + '\n')

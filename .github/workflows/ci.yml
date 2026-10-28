@@ -26,7 +26,7 @@ jobs:
           cache-dependency-path: backend/requirements*.txt
       - run: python -m pip install -r backend/requirements-dev.txt
       - run: npm ci
-      - name: Diagnostic ratchet and guardrail contracts
+      - name: Diagnostic ratchet, changed-file lint and guardrail contracts
         env:
           QUALITY_BASE_REF: ${{ github.event.pull_request.base.sha || (github.event.before != '0000000000000000000000000000000000000000' && github.event.before) || 'HEAD^' }}
         run: npm run quality:check
@@ -73,6 +73,10 @@ jobs:
       - run: python -m pip install -r backend/requirements-dev.txt
       - name: Python lint
         run: python -m ruff check backend
+      - name: Changed Python files type check
+        env:
+          QUALITY_BASE_REF: ${{ github.event.pull_request.base.sha || (github.event.before != '0000000000000000000000000000000000000000' && github.event.before) || 'HEAD^' }}
+        run: node scripts/validation/changed-file-check.mjs --scope backend
       - name: Backend full coverage and incremental coverage gate
         env:
           COVERAGE_BASE_REF: ${{ github.event.pull_request.base.sha || (github.event.before != '0000000000000000000000000000000000000000' && github.event.before) || 'HEAD^' }}
