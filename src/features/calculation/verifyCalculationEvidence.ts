@@ -166,10 +166,11 @@ export function verifyCalculationEvidence(request: LPRequest, response: LPRespon
   const locks: CheckRow[] = []
   stages.forEach((stage, i) => {
     const spec = expected[i]
+    const normalizationScale = spec?.normalization_scale ?? 1
     const context = 'Calculation response objective identities or parameters do not match'
     equal(stage.objective_id, spec?.id ?? null, context)
     equal(stage.priority, spec?.priority ?? null, context)
-    equal(stage.normalization_scale, spec?.normalization_scale ?? 1, context)
+    equal(stage.normalization_scale, normalizationScale, context)
     equal(stage.abs_tolerance, spec?.abs_tolerance ?? 0, context)
     equal(stage.rel_tolerance, spec?.rel_tolerance ?? 0, context)
     if (i < stages.length - 1 && stage.status !== 'optimal') throw new Error('Calculation response has an invalid stage prefix')
@@ -180,7 +181,7 @@ export function verifyCalculationEvidence(request: LPRequest, response: LPRespon
     }
     const values = verifyVector(request, stage.feasibility, rows, locks)
     const raw = canonical(spec?.coefficients ?? [])
-    const normalized = raw.map(entry => ({ col: entry.col, value: divideFinite(entry.value, spec?.normalization_scale ?? 1) }))
+    const normalized = raw.map(entry => ({ col: entry.col, value: divideFinite(entry.value, normalizationScale) }))
     const value = dot(raw, values)
     const normalizedValue = dot(normalized, values)
     equal(stage.value, value, 'Calculation objective value does not match')
