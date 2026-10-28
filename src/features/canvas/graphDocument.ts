@@ -14,7 +14,8 @@ import { normalizeCanvasNode } from './canvas.validators'
 export function normalizeGraph(nodes: Node[], edges: Edge[], recipes: Record<string, RecipeNodeData> = {}) {
   const nextRecipes: Record<string, RecipeNodeData> = {}
   const nextNodes = nodes.map((node) => {
-    const normalized = normalizeCanvasNode(node.type === 'recipeNode' ? { ...node, data: recipes[node.id] ?? node.data } : node)
+    const recipe = Object.hasOwn(recipes, node.id) ? recipes[node.id] : undefined
+    const normalized = normalizeCanvasNode(node.type === 'recipeNode' ? { ...node, data: recipe ?? node.data } : node)
     if (normalized.type === 'recipeNode') {
       const recipe = normalized.data
       assertRecipeNodeData(recipe)

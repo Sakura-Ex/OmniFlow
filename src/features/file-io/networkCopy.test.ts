@@ -1,8 +1,10 @@
 import { fixtureValue } from '../../../fixtures/assertions'
+import { compilerFixture } from '../../../fixtures/compiler/cases'
 import { endpointNode } from '../../../fixtures/graphNodes'
 import { expect, it } from 'vitest'
 import type { GraphNode as Node } from '@/common/types/graphNode'
 import { cloneSubgraph } from '@/features/canvas/cloneSubgraph'
+import { normalizeGraph } from '@/features/canvas/graphDocument'
 import { remapNetworkConfiguration } from '@/features/calculation/networkConfig'
 import type { NetworkConfiguration } from '@/common/schemas/network.schema'
 import { portKey } from '@/common/utils/portAddress'
@@ -31,7 +33,7 @@ it('preserves saved JSON addresses with special identities through file, compile
   document.ui.nodes = [{ id: nodeId, type: 'sourceNode' as const, position: { x: 0, y: 0 }, data: { ports: [{ portId, category: 'item', id: 'ore', amount: 1 }] } }]
   const policy = { scopeId: 'document', busId: 'default', semantics: { kind: 'flow' as const }, boundary: { kind: 'source' as const, capacity: 7 } }
   document.networkConfiguration.ports = { [historicalAddress]: policy }
-  const saved = JSON.parse(JSON.stringify(encodeCanvasDocument(document)))
+  const saved: unknown = JSON.parse(JSON.stringify(encodeCanvasDocument(document)))
   const restored = readCanvasDocument(saved).document
   expect(Object.keys(restored.networkConfiguration.ports)).toEqual([historicalAddress])
   expect(portKey(nodeId, portId)).toBe(historicalAddress)
@@ -46,4 +48,34 @@ it('preserves saved JSON addresses with special identities through file, compile
   expect(remapped.ports[historicalAddress]).toBeUndefined()
   expect(restored.networkConfiguration.ports).toEqual({ [historicalAddress]: policy })
   expect(encodeCanvasDocument(restored)).toEqual(saved)
+})
+
+it.each(['constructor', 'toString', 'hasOwnProperty'])('copies only explicitly selected machine policies when an id is %s', machineId => {
+  const input = compilerFixture()
+  const document = createBlankDocument()
+  document.ui.nodes = input.nodes.map(node => node.id === 'r' ? { ...node, id: machineId } : node)
+  document.ui.edges = input.edges.map(edge => ({
+    ...edge,
+    source: edge.source === 'r' ? machineId : edge.source,
+    target: edge.target === 'r' ? machineId : edge.target,
+  }))
+  document.domain.recipes = { [machineId]: fixtureValue(input.recipes.r) }
+  document.networkConfiguration = fixtureValue(input.configuration)
+  const policy = { installed: 3, operatingUpper: null }
+  document.networkConfiguration.machines = { [machineId]: policy }
+  const saved: unknown = JSON.parse(JSON.stringify(encodeCanvasDocument(document)))
+  const restored = readCanvasDocument(saved).document
+  // Prove these identities reach copying through the persisted, compilable format.
+  compileNetwork({ ...input, nodes: restored.ui.nodes, edges: restored.ui.edges, recipes: restored.domain.recipes, environment: restored.environment, configuration: restored.networkConfiguration })
+  const graph = normalizeGraph(restored.ui.nodes, restored.ui.edges, restored.domain.recipes)
+  const source = graph.nodes.filter(node => node.id === 's')
+  const clonedSource = cloneSubgraph(source, [])
+  expect(remapNetworkConfiguration(restored.networkConfiguration, clonedSource.nodeIds, clonedSource.portAddresses).machines).toEqual({})
+  // Copy-payload filtering uses identity mappings before paste generates fresh IDs.
+  expect(remapNetworkConfiguration(restored.networkConfiguration, { s: 's' }, {}).machines).toEqual({})
+  const machine = graph.nodes.filter(node => node.id === machineId)
+  const clonedMachine = cloneSubgraph(machine, [])
+  const copiedId = fixtureValue(clonedMachine.nodes[0]).id
+  expect(remapNetworkConfiguration(restored.networkConfiguration, clonedMachine.nodeIds, clonedMachine.portAddresses).machines).toEqual({ [copiedId]: policy })
+  expect(restored.networkConfiguration.machines).toEqual({ [machineId]: policy })
 })

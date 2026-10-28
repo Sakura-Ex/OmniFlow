@@ -18,16 +18,21 @@ export function remapNetworkConfiguration(configuration: NetworkConfiguration, n
   for (const [group, members] of groups) {
     if (members.some(address => address in portAddresses) && members.some(address => !(address in portAddresses))) throw new Error(`Copy all fixed-ratio group members together: ${group}`)
   }
-  const copiedPorts = Object.entries(configuration.ports).filter(([address]) => address in portAddresses).map(([address, policy]) => {
+  const copiedPorts = Object.entries(configuration.ports).flatMap(([address, policy]) => {
+    const copiedAddress = portAddresses[address]
+    if (copiedAddress === undefined) return []
     const copied = structuredClone(policy)
     const boundary = copied.boundary
     const objective = boundary?.kind === 'delivery' ? boundary.objective : boundary && boundary.kind !== 'forbid_spill' ? boundary.cost : undefined
     if (objective?.ratioGroup) objective.ratioGroup = JSON.stringify(['copy', objective.ratioGroup, groups.get(objective.ratioGroup)!.map(member => portAddresses[member]).sort()])
-    return [portAddresses[address], copied]
+    return [[copiedAddress, copied] as const]
   })
+  const copiedMachines = Object.entries(nodeIds)
+    .filter(([id]) => Object.hasOwn(configuration.machines, id))
+    .map(([id, copiedId]) => [copiedId, structuredClone(configuration.machines[id])] as const)
   return NetworkConfigurationSchema.parse({
     ...configuration,
     ports: Object.fromEntries(copiedPorts),
-    machines: Object.fromEntries(Object.entries(configuration.machines).filter(([id]) => id in nodeIds).map(([id, policy]) => [nodeIds[id] ?? id, structuredClone(policy)])),
+    machines: Object.fromEntries(copiedMachines),
   })
 }
