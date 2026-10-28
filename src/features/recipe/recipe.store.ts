@@ -14,8 +14,8 @@ import { flattenRecipeResources } from '@/common/utils/recipeResources'
 export type RecipeStore = {
   /** All recipes indexed by their node ID. */
   recipes: Record<string, RecipeNodeData>
-  /** Replace the recipe for a given node with new data (shapes and computes it). */
-  setRecipe: (nodeId: string, data: RecipeNodeData) => void
+  /** Replace a recipe and return its authoritative shaped and computed value. */
+  setRecipe: (nodeId: string, data: RecipeNodeData) => RecipeNodeData
   /** Merge a partial patch into an existing recipe (shapes and computes it). */
   updateRecipe: (nodeId: string, patch: Partial<RecipeNodeData>) => void
   /** Remove the recipe for a given node. */
@@ -97,6 +97,8 @@ export const useRecipeStore = create<RecipeStore>((set, get) => ({
       ensureAllResourceEntries(shaped)
       return { recipes: { ...state.recipes, [nodeId]: shaped } }
     })
+    // The synchronous write installs this key; subscribers do not remove recipes.
+    return get().recipes[nodeId]!
   },
 
   updateRecipe: (nodeId, patch) => {

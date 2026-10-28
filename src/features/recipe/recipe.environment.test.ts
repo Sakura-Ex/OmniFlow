@@ -14,6 +14,18 @@ beforeEach(() => {
   useSettingsStore.getState().setEnvironment(DEFAULT_UNIT_SNAPSHOT)
 })
 
+it('returns the stored normalized recipe without mutating the submitted draft', () => {
+  const draft = { recipe_id: 'saved', machine_name: 'Machine', system: 'custom', recipe_type_id: 'custom_generic', recipe_type_parameters: {}, duration_seconds: 2,
+    inputs: [{ category: 'item', id: 'ore', amount: 4 }], outputs: [], metadata: {} }
+  const before = structuredClone(draft)
+  const saved = useRecipeStore.getState().setRecipe('saved', draft)
+  expect(saved).toBe(useRecipeStore.getState().recipes.saved)
+  expect(saved).not.toBe(draft)
+  expect(saved.base_inputs).toEqual([expect.objectContaining({ portId: expect.any(String), unit: [{ baseUnitId: 'item', exponent: 1 }] })])
+  expect(saved._computed?.recipe_inputs).toEqual([expect.objectContaining({ amount: 2 })])
+  expect(draft).toEqual(before)
+})
+
 it('adds a modifier to a real GT store snapshot without changing its authoritative ports', () => {
   const store = useRecipeStore.getState()
   store.setRecipe('gt', { recipe_id: 'gt', machine_name: 'GT machine', system: 'gregtech', recipe_type_id: 'gt_electric', recipe_type_parameters: { eu_per_tick: 32 },

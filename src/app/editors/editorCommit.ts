@@ -58,8 +58,7 @@ export function commitRecipeEditor(id: string, data: RecipeNodeData, baseline: s
     if (!validation.success) return { ok: false, reason: 'invalid', cause: validation.error }
     commit(() => {
       const previous = useRecipeStore.getState().recipes[id]
-      useRecipeStore.getState().setRecipe(id, stripCalculationResults(data))
-      const saved = useRecipeStore.getState().recipes[id]
+      const saved = useRecipeStore.getState().setRecipe(id, stripCalculationResults(data))
       const canvas = useCanvasStore.getState()
       const nextEdges = disconnectNewGlobalPorts(id, previous ? editableRoutingPorts('recipeNode', previous) : [], editableRoutingPorts('recipeNode', saved), canvas.edges)
       if (nextEdges !== canvas.edges) canvas.setEdges(nextEdges)

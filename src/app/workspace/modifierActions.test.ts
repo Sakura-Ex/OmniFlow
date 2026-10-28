@@ -56,7 +56,7 @@ it('rejects changed selection, recipe content and document identity before any m
 
 it('rolls back earlier recipes and history when a later write fails', () => {
   const before = capture(), reviewed = preview(), original = useRecipeStore.getState().setRecipe
-  const write = vi.fn((id: string, value: RecipeNodeData) => { if (id === 'b') throw new Error('write failed'); original(id, value) })
+  const write = vi.fn((id: string, value: RecipeNodeData) => { if (id === 'b') throw new Error('write failed'); return original(id, value) })
   useRecipeStore.setState({ setRecipe: write })
   expect(commitModifierAddition(reviewed, context())).toMatchObject({ ok: false, reason: 'invalid', message: 'write failed' })
   expect(capture()).toEqual(before)

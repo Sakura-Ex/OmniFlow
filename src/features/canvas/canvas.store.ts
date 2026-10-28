@@ -217,9 +217,7 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
   },
 
   addRecipeNode: (id, nodeData, newNode) => {
-    useRecipeStore.getState().setRecipe(id, nodeData)
-    const recipe = useRecipeStore.getState().recipes[id]
-    if (!recipe) throw new Error(`Missing recipe: ${id}`)
+    const recipe = useRecipeStore.getState().setRecipe(id, nodeData)
     set((state) => ({ nodes: [...state.nodes, { ...newNode, data: recipe }] }))
   },
 

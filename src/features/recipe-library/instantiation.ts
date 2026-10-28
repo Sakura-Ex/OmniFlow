@@ -144,11 +144,7 @@ export function applyRecipeInstantiation(plan: RecipeInstantiationPlan): void {
   }
   useSettingsStore.getState().setEnvironment(structuredClone(plan.environment))
   useGlobalResourceTable.getState().restore(structuredClone(plan.registry))
-  for (const node of nodes) useRecipeStore.getState().setRecipe(node.id, node.data)
-  canvas.setNodes([...canvas.nodes.map(node => ({ ...node, selected: false })), ...nodes.map(node => {
-    const recipe = useRecipeStore.getState().recipes[node.id]
-    if (!recipe) throw new Error(`Missing recipe: ${node.id}`)
-    return { ...node, data: recipe }
-  })])
+  const insertedNodes = nodes.map(node => ({ ...node, data: useRecipeStore.getState().setRecipe(node.id, node.data) }))
+  canvas.setNodes([...canvas.nodes.map(node => ({ ...node, selected: false })), ...insertedNodes])
   canvas.setEdges([...canvas.edges.map(edge => ({ ...edge, selected: false })), ...edges])
 }
