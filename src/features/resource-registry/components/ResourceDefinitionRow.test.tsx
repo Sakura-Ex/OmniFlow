@@ -81,7 +81,7 @@ it.each([
 
 it.each(['overrides', 'usedResources'] as const)('shows the real category for equal-name registry %s', tab => {
   useGlobalResourceTable.setState({
-    categories: { ...initialRegistry.categories, fluid: { ...initialRegistry.categories.fluid!, displayName: 'Process fluids' } },
+    categories: { ...initialRegistry.categories, fluid: { id: 'fluid', displayName: 'Process fluids', base_unit: 'mB', themeColor: '#4ddcff', preferred_time_base: 'per_cycle' } },
     overrides: { 'fluid:fluid': { unit_override: 'mB' } },
     entries: { 'fluid:fluid': { fullId: 'fluid:fluid' } },
   })

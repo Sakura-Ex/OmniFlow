@@ -7,7 +7,7 @@ import styles from './ResourceDefinitionRow.module.css'
 
 
 /** Props for the `ResourceDefinitionList` component. */
-type ResourceDefinitionListProps<T extends Record<string, unknown> & { _uid?: string }> = {
+type ResourceDefinitionListProps<T extends Record<string, unknown> & { _uid?: string; portId?: string }> = {
   items: T[]
   columns: ColumnDef[]
 
@@ -66,7 +66,7 @@ type ResourceDefinitionListProps<T extends Record<string, unknown> & { _uid?: st
  * @param root0.getIoToggleLocked
  * @returns Rendered JSX for the resource definition list.
  */
-export function ResourceDefinitionList<T extends Record<string, unknown> & { _uid?: string }>({
+export function ResourceDefinitionList<T extends Record<string, unknown> & { _uid?: string; portId?: string }>({
   items,
   columns,
   emptyMessage,
@@ -114,14 +114,14 @@ export function ResourceDefinitionList<T extends Record<string, unknown> & { _ui
 
       {items.map((item, index) => {
         const rowProps: ResourceDefinitionRowProps = {
-          item: item as ResourceDefinitionRowProps['item'],
+          item,
           index,
           columns,
           onUpdate: (i, patch) => onUpdateItem(i, patch as Partial<T>),
           onRemove: onRemoveItem,
           onToggleRouting: onToggleRoutingItem,
           onIoTToggle: onIoTToggleItem,
-          previewRate: rateMap?.get(String(item.portId ?? '')),
+          previewRate: rateMap?.get(item.portId ?? ''),
           suggestions,
           categoryOptions,
           probabilityLabel,

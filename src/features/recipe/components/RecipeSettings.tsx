@@ -156,13 +156,13 @@ export function RecipeSettings(props: RecipeSettingsProps) {
   const resourceIndex = useGlobalResourceTable((state) => state.entries)
   const registryCategories = useGlobalResourceTable((state) => state.categories)
 
-  const baseInputs = watch('base_inputs') as Resource[]
-  const baseOutputs = watch('base_outputs') as Resource[]
-  const baseUtilityInputs = watch('base_utility_inputs') as Resource[]
-  const baseUtilityOutputs = watch('base_utility_outputs') as Resource[]
+  const baseInputs = watch('base_inputs')
+  const baseOutputs = watch('base_outputs')
+  const baseUtilityInputs = watch('base_utility_inputs')
+  const baseUtilityOutputs = watch('base_utility_outputs')
   const machineName = watch('machine_name')
   const baseDurationSeconds = watch('base_duration_seconds')
-  const activeModifiers = watch('active_modifiers') as ActiveModifier[]
+  const activeModifiers = watch('active_modifiers')
   const typeConfiguration = watch('recipe_type_configuration') as Record<string, unknown> | undefined
 
   const emptyResource = useCallback((): Resource => ({
@@ -324,7 +324,7 @@ export function RecipeSettings(props: RecipeSettingsProps) {
   }, [utilityInputFields, utilityOutputFields, getValues])
 
   const addModifier = (modifierId: string) => {
-    const currentActive = getValues('active_modifiers') as ActiveModifier[]
+    const currentActive = getValues('active_modifiers')
     const count = currentActive.filter((m) => m.definition_id === modifierId).length
     if (modifierPlacementIssue(recipeTypeId, modifierId, count)) return
     const newInstance: ActiveModifier = {
@@ -337,12 +337,12 @@ export function RecipeSettings(props: RecipeSettingsProps) {
   }
 
   const removeModifier = (instanceId: string) => {
-    const currentActive = getValues('active_modifiers') as ActiveModifier[]
+    const currentActive = getValues('active_modifiers')
     setValue('active_modifiers', currentActive.filter((m) => m.instance_id !== instanceId))
   }
 
   const moveModifier = (fromIndex: number, toIndex: number) => {
-    const currentActive = getValues('active_modifiers') as ActiveModifier[]
+    const currentActive = getValues('active_modifiers')
     setValue('active_modifiers', arrayMove(currentActive, fromIndex, toIndex))
   }
 
@@ -360,7 +360,7 @@ export function RecipeSettings(props: RecipeSettingsProps) {
     const { active, over } = event
     setActiveDragId(null)
     if (!over || active.id === over.id) return
-    const currentActive = getValues('active_modifiers') as ActiveModifier[]
+    const currentActive = getValues('active_modifiers')
     const oldIndex = currentActive.findIndex((m) => m.instance_id === active.id)
     const newIndex = currentActive.findIndex((m) => m.instance_id === over.id)
     if (oldIndex === -1 || newIndex === -1) return
@@ -368,7 +368,7 @@ export function RecipeSettings(props: RecipeSettingsProps) {
   }
 
   const setModifierValue = (instanceId: string, key: string, value: unknown) => {
-    const currentActive = getValues('active_modifiers') as ActiveModifier[]
+    const currentActive = getValues('active_modifiers')
     setValue('active_modifiers', currentActive.map((m) =>
       m.instance_id === instanceId
         ? { ...m, uiState: { ...m.uiState, [key]: value } }

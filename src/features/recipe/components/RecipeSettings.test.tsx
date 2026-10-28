@@ -62,7 +62,7 @@ it.each([
     }
   }
   checkPermissions()
-  await act(async () => required<HTMLButtonElement>('button').click())
+  await act<void>(() => required<HTMLButtonElement>('button').click())
   expect(Array.from(document.querySelectorAll<HTMLInputElement>('[data-column="id"] input')).map(input => input.value)).toEqual(['custom', id])
   checkPermissions()
 })
@@ -75,11 +75,11 @@ it('moves fixed modifiers through native buttons without changing instance state
   expect(up.disabled).toBe(true)
   expect(down.type).toBe('button')
   expect(Array.from(document.querySelectorAll('button')).find(item => item.getAttribute('aria-label') === t('editor.fixedModifier'))?.disabled).toBe(true)
-  await act(async () => down.click())
+  await act<void>(() => down.click())
   expect(current).toEqual([initial[1], initial[0]])
   expect(down.disabled).toBe(true)
   expect(up.disabled).toBe(false)
-  await act(async () => up.click())
+  await act<void>(() => up.click())
   expect(current).toEqual(initial)
   expect(document.querySelector('[class*=dragPreview]')).toBeNull()
 })
@@ -88,7 +88,7 @@ it('retains pointer sorting through the same handle and form update', async () =
   mount(<Harness />)
   const handle = required<HTMLElement>('[class*=modifier-drag-handle]')
   const pointer = async (target: EventTarget, type: string, y: number) => {
-    await act(async () => {
+    await act<void>(() => {
       target.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, isPrimary: true, button: 0, clientX: 10, clientY: y }))
     })
   }
