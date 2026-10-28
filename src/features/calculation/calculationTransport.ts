@@ -22,6 +22,9 @@ export async function requestCalculation(request: LPRequest, options: {
   const backend = options.backendUrl ?? (import.meta.env.VITE_BACKEND_URL || `http://${window.location.hostname}:7998`)
   const send = options.fetch ?? fetch
   const body = JSON.stringify(request)
+  // Bind verification and cancellation to the wire snapshot, even if the caller
+  // changes its model while headers or the response body are still arriving.
+  const submittedRequest = JSON.parse(body) as LPRequest
   const controller = new AbortController()
   let submitted = false, cancelled = false
   const cancelQueued = () => {
@@ -29,7 +32,7 @@ export async function requestCalculation(request: LPRequest, options: {
     cancelled = true
     // Never reuse the aborted POST signal: queued work must still be removable.
     void (async () => {
-      try { await send(`${backend}/api/calculate?request_id=${encodeURIComponent(request.request_id)}`, { method: 'DELETE', signal: AbortSignal.timeout(2000) }) }
+      try { await send(`${backend}/api/calculate?request_id=${encodeURIComponent(submittedRequest.request_id)}`, { method: 'DELETE', signal: AbortSignal.timeout(2000) }) }
       catch { /* Best effort; dispatched native work remains solver-budget bounded. */ }
     })()
   }
@@ -38,12 +41,12 @@ export async function requestCalculation(request: LPRequest, options: {
   const timer = setTimeout(() => {
     controller.abort(new DOMException('Calculation request timed out', 'TimeoutError'))
     cancelQueued()
-  }, Math.ceil(options.timeoutMs ?? request.solver_options.time_limit_ms))
+  }, Math.ceil(options.timeoutMs ?? submittedRequest.solver_options.time_limit_ms))
   try {
     options.signal.throwIfAborted()
     submitted = true
     const response = await send(`${backend}/api/calculate`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal: controller.signal })
-    const evidence = await readCalculationResponse(response, request)
+    const evidence = await readCalculationResponse(response, submittedRequest)
     controller.signal.throwIfAborted()
     return evidence
   } catch (failure) {

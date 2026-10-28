@@ -16,6 +16,53 @@ const pendingFetch = () => vi.fn<typeof fetch>((_url, init) => init?.method === 
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
 
 describe('calculation HTTP lifetime', () => {
+  it.each(['headers', 'body'] as const)('binds evidence to submitted values while awaiting %s', async phase => {
+    const model = LPRequestSchema.parse(fixtureValue(models[0]).request)
+    const result = LPResponseSchema.parse(fixtureValue(responses[0]).response)
+    const original = structuredClone(model)
+    let deliver!: () => void
+    const ready = new Promise<Response>(resolve => {
+      if (phase === 'headers') deliver = () => resolve(Response.json(result))
+      else resolve(new Response(new ReadableStream({ start(stream) {
+        deliver = () => { stream.enqueue(new TextEncoder().encode(JSON.stringify(result))); stream.close() }
+      } })))
+    })
+    const send = vi.fn<typeof fetch>().mockReturnValue(ready)
+    const outcome = requestCalculation(model, { backendUrl, signal: new AbortController().signal, fetch: send })
+    await Promise.resolve()
+    model.request_id = 'changed-after-send'
+    fixtureValue(model.variables[0]).lower = 1
+    fixtureValue(fixtureValue(model.objectives[0]).coefficients[0]).value = 2
+    deliver()
+    // JSON transport canonicalizes -0 to 0; compare the complete wire values.
+    expect(JSON.stringify(await outcome)).toBe(JSON.stringify(result))
+    expect(fixtureValue(send.mock.calls[0])[1]?.body).toBe(JSON.stringify(original))
+  })
+
+  it('rejects evidence that matches a later bound but not the submitted bound', async () => {
+    const model = LPRequestSchema.parse(fixtureValue(models[0]).request)
+    fixtureValue(model.variables[0]).lower = 1
+    const original = structuredClone(model)
+    const result = LPResponseSchema.parse(fixtureValue(responses[0]).response)
+    let deliver!: (response: Response) => void
+    const ready = new Promise<Response>(resolve => { deliver = resolve })
+    const send = vi.fn<typeof fetch>().mockReturnValueOnce(ready).mockResolvedValue(Response.json({ cancelled: false }))
+    const outcome = requestCalculation(model, { backendUrl, signal: new AbortController().signal, fetch: send })
+    fixtureValue(model.variables[0]).lower = 0
+    deliver(Response.json(result))
+    await expect(outcome).rejects.toThrow('bound or evidence')
+    expect(fixtureValue(send.mock.calls[0])[1]?.body).toBe(JSON.stringify(original))
+  })
+
+  it('cancels the submitted identity after the caller changes its request', async () => {
+    const model = request(), controller = new AbortController(), send = pendingFetch()
+    const outcome = requestCalculation(model, { backendUrl, signal: controller.signal, fetch: send })
+    model.request_id = 'another-run'
+    controller.abort()
+    await expect(outcome).rejects.toMatchObject({ name: 'AbortError' })
+    expect(fixtureValue(send.mock.calls[1])[0]).toBe(`${backendUrl}/api/calculate?request_id=queued%2Frequest`)
+  })
+
   it.each([
     ['queued/request', 'queued%2Frequest'],
     [' space / 空格 ', '%20space%20%2F%20%E7%A9%BA%E6%A0%BC%20'],
