@@ -1,62 +1,87 @@
-import { beforeEach, expect, it, vi } from 'vitest'
+// @vitest-environment jsdom
+import { expect, it, vi } from 'vitest'
+import { act } from 'react'
+import { change, key, mount, required } from '../../../tests/helpers/reactDom'
 import { BatchSelectionEditor } from './BatchSelectionEditor'
-import { BatchMachineLimitsEditor } from './BatchMachineLimitsEditor'
-import { BatchEndpointModesEditor } from './BatchEndpointModesEditor'
-import { BatchModifiersEditor } from './BatchModifiersEditor'
 import { createEditorGuard } from './editorGuard'
 
-const hooks = vi.hoisted(() => ({ operation: 'machine' }))
-vi.mock('react', async original => ({ ...await original<typeof import('react')>(),
-  useState: () => [hooks.operation, (value: string) => { hooks.operation = value }],
-}))
 vi.mock('@/common/i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
-beforeEach(() => { hooks.operation = 'machine' })
+// Child forms own draft validation; these views expose the chosen editor and
+// accepted selection while the real chooser, combobox and guard handle navigation.
+vi.mock('./BatchMachineLimitsEditor', () => ({
+  BatchMachineLimitsEditor: ({ selection }: { selection: string }) => <output data-editor="machine">{selection}</output>,
+}))
+vi.mock('./BatchEndpointModesEditor', () => ({
+  BatchEndpointModesEditor: ({ selection }: { selection: string }) => <output data-editor="endpoint">{selection}</output>,
+}))
+vi.mock('./BatchModifiersEditor', () => ({
+  BatchModifiersEditor: ({ selection }: { selection: string }) => <output data-editor="modifier">{selection}</output>,
+}))
+const selection = '[["a","b"],[]]'
 
-it('arbitrates the existing draft before entering modifier editing and cancelling its exit', () => {
+/** Select an operation through the real combobox and React event handlers.
+ * @param operation - Requested batch operation.
+ */
+function choose(operation: 'machine' | 'endpoint' | 'modifier') {
+  const input = required<HTMLInputElement>('input[role="combobox"]')
+  change(input, `batchSelection.${operation}`)
+  key(input, 'ArrowDown')
+  key(input, 'Enter')
+}
+
+/** Navigation leaves exactly one editor with the accepted selection.
+ * @param operation - Editor expected after draft arbitration.
+ */
+function expectEditor(operation: string) {
+  expect(document.querySelectorAll('[data-editor]')).toHaveLength(1)
+  const editor = required('[data-editor]')
+  expect(editor.getAttribute('data-editor')).toBe(operation)
+  expect(editor.textContent).toBe(selection)
+}
+
+it('arbitrates the existing draft before entering modifier editing and cancelling its exit', async () => {
   const guard = createEditorGuard(), discard = vi.fn()
   guard.register({ dirty: true, save: () => true, discard })
-  const props = { selection: '[["a","b"],[]]', getDocumentIdentity: () => 'document', request: guard.request }
-  BatchSelectionEditor(props).props.children[0].props.children[1].props.onChange('modifier')
-  expect(hooks.operation).toBe('machine')
-  guard.discard()
+  mount(<BatchSelectionEditor selection={selection} getDocumentIdentity={() => 'document'} request={guard.request} />)
+  choose('modifier')
+  expectEditor('machine')
+  await act<void>(() => guard.discard())
   expect(discard).toHaveBeenCalledOnce()
-  expect(BatchSelectionEditor(props).props.children[1].type).toBe(BatchModifiersEditor)
+  expectEditor('modifier')
   guard.register({ dirty: true, save: () => false, discard: vi.fn() })
-  BatchSelectionEditor(props).props.children[0].props.children[1].props.onChange('endpoint')
-  guard.cancel()
-  expect(BatchSelectionEditor(props).props.children[1].type).toBe(BatchModifiersEditor)
+  choose('endpoint')
+  await act<void>(() => guard.cancel())
+  expectEditor('modifier')
 })
 
-it('retains exactly one batch editor when operation switching is cancelled', () => {
+it('retains exactly one batch editor when operation switching is cancelled', async () => {
   const guard = createEditorGuard()
   guard.register({ dirty: true, save: () => true, discard: vi.fn() })
-  const props = { selection: '[["a","b"],[]]', getDocumentIdentity: () => 'document', request: guard.request }
-  const tree = BatchSelectionEditor(props)
-  expect(tree.props.children[1].type).toBe(BatchMachineLimitsEditor)
-  tree.props.children[0].props.children[1].props.onChange('endpoint')
+  mount(<BatchSelectionEditor selection={selection} getDocumentIdentity={() => 'document'} request={guard.request} />)
+  expectEditor('machine')
+  choose('endpoint')
   expect(guard.getSnapshot().asking).toBe(true)
-  expect(BatchSelectionEditor(props).props.children[1].type).toBe(BatchMachineLimitsEditor)
-  guard.cancel()
-  expect(BatchSelectionEditor(props).props.children[1].type).toBe(BatchMachineLimitsEditor)
+  expectEditor('machine')
+  await act<void>(() => guard.cancel())
+  expectEditor('machine')
 })
 
 it('switches only after the old draft was saved, preserving its accepted selection', async () => {
   const guard = createEditorGuard(), save = vi.fn(() => true)
   guard.register({ dirty: true, save, discard: vi.fn() })
-  const props = { selection: '[["a","b"],[]]', getDocumentIdentity: () => 'document', request: guard.request }
-  BatchSelectionEditor(props).props.children[0].props.children[1].props.onChange('endpoint')
-  await guard.save()
+  mount(<BatchSelectionEditor selection={selection} getDocumentIdentity={() => 'document'} request={guard.request} />)
+  choose('endpoint')
+  expectEditor('machine')
+  await act(() => guard.save())
   expect(save).toHaveBeenCalledOnce()
-  const editor = BatchSelectionEditor(props).props.children[1]
-  expect(editor.type).toBe(BatchEndpointModesEditor)
-  expect(editor.props.selection).toBe(props.selection)
+  expectEditor('endpoint')
 })
 
 it('keeps the old batch editor when draft validation fails', async () => {
   const guard = createEditorGuard()
   guard.register({ dirty: true, save: () => false, discard: vi.fn() })
-  const props = { selection: '[["a","b"],[]]', getDocumentIdentity: () => 'document', request: guard.request }
-  BatchSelectionEditor(props).props.children[0].props.children[1].props.onChange('endpoint')
-  await guard.save()
-  expect(BatchSelectionEditor(props).props.children[1].type).toBe(BatchMachineLimitsEditor)
+  mount(<BatchSelectionEditor selection={selection} getDocumentIdentity={() => 'document'} request={guard.request} />)
+  choose('endpoint')
+  await act(() => guard.save())
+  expectEditor('machine')
 })
