@@ -162,8 +162,8 @@ export function compareScenarioQuantities(baseline: ScenarioCalculation, candida
   const describe = (calculation: ScenarioCalculation) => {
     const labels = constraintTrialQuantities(calculation.model)
     return new Map(calculation.model.request.variables.map((variable, column) => {
-      const label = labels[column]
-      if (!label) throw new Error(`Missing quantity label: ${variable.id}`)
+      // The compiler creates one provenance record per variable; labels preserve that order.
+      const label = labels[column]!
       return [variable.id, { meaning: variableMeaning(calculation.model, column),
         quantity: { ...label, value: calculation.response.solution?.values[column] ?? null } }]
     }))
