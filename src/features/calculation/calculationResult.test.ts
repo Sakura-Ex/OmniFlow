@@ -8,7 +8,7 @@ import { compileNetwork } from './networkCompiler'
 import { emptyNetworkConfiguration } from './networkConfig'
 import { configureEndpointPorts } from './endpointConfiguration'
 import { mapCalculationResult } from './calculationResult'
-import { CalculationSession, calculationDocumentKey } from './calculationSession'
+import { CalculationSession, calculationDocumentKey, sameCalculationInputs, type CalculationInputs } from './calculationSession'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 
@@ -92,3 +92,29 @@ describe('calculation lifecycle', () => {
     expect(calculationDocumentKey(nodes, [{ ...edges[0], targetHandle: 'other' }], recipes, configuration(), DEFAULT_UNIT_SNAPSHOT)).not.toBe(key)
   })
 })
+
+
+it.each(['add node', 'remove node', 'reorder nodes', 'add edge', 'remove edge', 'reorder edges', 'runtime only'] as const)(
+  'compares calculation inputs after %s', change => {
+    const otherEdge = { ...fixtureValue(edges[0]), id: 'other', source: 't', target: 's' }
+    const previous: CalculationInputs = [nodes, [fixtureValue(edges[0]), otherEdge], {}, configuration(), DEFAULT_UNIT_SNAPSHOT]
+    const next: CalculationInputs = [...previous]
+    if (change === 'add node') next[0] = [...nodes, { ...fixtureValue(nodes[0]), id: 'extra' }]
+    if (change === 'remove node') next[0] = nodes.slice(0, 1)
+    if (change === 'reorder nodes') next[0] = [...nodes].reverse()
+    if (change === 'add edge') next[1] = [...previous[1], { ...otherEdge, id: 'third' }]
+    if (change === 'remove edge') next[1] = previous[1].slice(0, 1)
+    if (change === 'reorder edges') next[1] = [...previous[1]].reverse()
+    if (change === 'runtime only') {
+      next[0] = nodes.map(node => {
+        const changed: GraphNode = structuredClone(node)
+        changed.selected = true
+        changed.data.actual_amounts = { out: 10 }
+        return changed
+      })
+      next[1] = previous[1].map(edge => ({ ...edge, selected: true }))
+    }
+    expect(sameCalculationInputs(previous, next)).toBe(change === 'runtime only')
+    expect(calculationDocumentKey(...next) === calculationDocumentKey(...previous)).toBe(change === 'runtime only')
+  },
+)

@@ -57,15 +57,16 @@ export function sameCalculationInputs(previous: CalculationInputs, next: Calcula
   if (configuration !== previous[3] || environment !== previous[4]) return false
   const equalProjection = (a: unknown, b: unknown) => JSON.stringify(a, calculationField) === JSON.stringify(b, calculationField)
   if (nodes !== previous[0] && (nodes.length !== previous[0].length || !nodes.every((node, index) => {
-    const old = previous[0][index]
+    // Equal-length store arrays are dense, so each position has an old node.
+    const old = previous[0][index]!
     if (node === old) return true
-    if (!old) return false
     const a = calculationNode(node), b = calculationNode(old)
     return shallow(a, b) || equalProjection(a, b)
   }))) return false
   if (edges !== previous[1] && (edges.length !== previous[1].length || !edges.every((edge, index) => {
-    const old = previous[1][index]
-    return edge === old || !!old && equalProjection(calculationEdge(edge), calculationEdge(old))
+    // Equal-length store arrays are dense, so each position has an old edge.
+    const old = previous[1][index]!
+    return edge === old || equalProjection(calculationEdge(edge), calculationEdge(old))
   }))) return false
   if (recipes !== previous[2] && (Object.keys(recipes).length !== Object.keys(previous[2]).length || !Object.entries(recipes).every(([id, recipe]) => {
     const old = previous[2][id]

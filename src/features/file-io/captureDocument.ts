@@ -55,15 +55,16 @@ export function createDocumentCapture() {
     const prior = previous
     const same = prior && Object.entries(next).every(([key, value]) => {
       if (key === 'nodes') return next.nodes === prior.nodes || next.nodes.length === prior.nodes.length && next.nodes.every((node, index) => {
-        const old = prior.nodes[index]
+        // Equal-length store arrays are dense, so each position has an old node.
+        const old = prior.nodes[index]!
         if (node === old) return true
-        if (!old) return false
         const a = editableNode(node), b = editableNode(old)
         return shallow(a.data, b.data) && shallow({ ...a, data: undefined }, { ...b, data: undefined })
       })
       if (key === 'edges') return next.edges === prior.edges || next.edges.length === prior.edges.length && next.edges.every((edge, index) => {
-        const old = prior.edges[index]
-        return edge === old || !!old && shallow(editableEdge(edge), editableEdge(old))
+        // Equal-length store arrays are dense, so each position has an old edge.
+        const old = prior.edges[index]!
+        return edge === old || shallow(editableEdge(edge), editableEdge(old))
       })
       return value === prior[key as keyof typeof prior]
     })

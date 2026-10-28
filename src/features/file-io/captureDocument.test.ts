@@ -5,7 +5,7 @@ import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
-import { captureDocument } from './captureDocument'
+import { captureDocument, createDocumentCapture } from './captureDocument'
 
 const canvasInitial = useCanvasStore.getState()
 const recipeInitial = useRecipeStore.getState()
@@ -71,3 +71,29 @@ it('tracks document changes in environment, resource dictionary, planning policy
   useCanvasStore.getState().setNodes([{ ...fixtureValue(useCanvasStore.getState().nodes[0]), position: { x: 1, y: 0 } }])
   expect(baseline.isDirty(captureDocument())).toBe(true)
 })
+
+
+it.each(['add node', 'remove node', 'reorder nodes', 'add edge', 'remove edge', 'reorder edges', 'runtime only'] as const)(
+  'refreshes document capture after %s', change => {
+    const nodes = [
+      { id: 's', type: 'sourceNode' as const, position: { x: 0, y: 0 }, data: { ports: [] } },
+      { id: 't', type: 'targetNode' as const, position: { x: 1, y: 0 }, data: { ports: [] } },
+    ]
+    const edges = [{ id: 'a', source: 's', target: 't' }, { id: 'b', source: 't', target: 's' }]
+    useCanvasStore.setState({ nodes, edges })
+    const capture = createDocumentCapture(), previous = capture()
+    if (change === 'add node') useCanvasStore.setState({ nodes: [...nodes, { ...fixtureValue(nodes[0]), id: 'extra' }] })
+    if (change === 'remove node') useCanvasStore.setState({ nodes: nodes.slice(0, 1) })
+    if (change === 'reorder nodes') useCanvasStore.setState({ nodes: [...nodes].reverse() })
+    if (change === 'add edge') useCanvasStore.setState({ edges: [...edges, { ...fixtureValue(edges[0]), id: 'extra' }] })
+    if (change === 'remove edge') useCanvasStore.setState({ edges: edges.slice(0, 1) })
+    if (change === 'reorder edges') useCanvasStore.setState({ edges: [...edges].reverse() })
+    if (change === 'runtime only') useCanvasStore.setState({
+      nodes: nodes.map(node => ({ ...node, selected: true, data: { ...node.data, actual_amounts: { p: 10 } } })),
+      edges: edges.map(edge => ({ ...edge, selected: true })),
+    })
+    const next = capture()
+    expect(next === previous).toBe(change === 'runtime only')
+    expect(next.key === previous.key).toBe(change === 'runtime only')
+  },
+)
