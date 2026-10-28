@@ -1,4 +1,4 @@
-import { projectMachineInstallation, buildStartupChecklist } from './installation'
+import { createMachineInstallationProjector, buildStartupChecklist } from './installation'
 import { computeCapexList } from './capEx'
 import type { LPResponse } from '@/common/types/lp'
 import type { CalculateResponse, CalculationNodeResult, NetSummary } from '@/common/types/api'
@@ -14,10 +14,12 @@ export function mapCalculationResult(model: CompiledNetwork, response: LPRespons
   const nodeResults: Record<string, CalculationNodeResult> = {}
   const inputs: Record<string, number> = {}, outputs: Record<string, number> = {}, spills: Record<string, number> = {}
   const nets: NetSummary[] = model.nets.map(net => ({ id: net.id, resourceId: net.resourceId, portKeys: net.ports, source: 0, delivery: 0, spill: 0 }))
+  const projectInstallation = response.solution ? createMachineInstallationProjector(model, response) : null
   response.solution?.values.forEach((value, index) => {
-    const origin = model.provenance.variables[index]
+    // Response validation binds vector length and order to the compiled variables.
+    const origin = model.provenance.variables[index]!
     if (origin.kind === 'operation' && origin.nodeId) {
-      nodeResults[origin.nodeId] = projectMachineInstallation(value, index, model, response)
+      nodeResults[origin.nodeId] = projectInstallation!(value, index)
     }
     if (!['source', 'delivery', 'spill'].includes(origin.kind)) return
     const net = nets.find(item => item.id === origin.netId)

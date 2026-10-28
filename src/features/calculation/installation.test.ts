@@ -11,12 +11,14 @@ import solverResponses from '../../../fixtures/compiler/installation-responses.j
 import { LPResponseSchema } from '@/common/types/lp'
 import { buildStartupChecklist } from './installation'
 import { DEFAULT_UNIT_SNAPSHOT } from '@/common/units/defaults'
+import { constraintTrialInstallation } from './constraintTrialChoices'
+import { fixtureValue } from '../../../fixtures/assertions'
 
 /**
- * Build consistent conservation and bound evidence for a known fixture vector.
+ * Build synthetic evidence for isolated projection tests, not response validation.
  * @param model - Compiled mathematical model.
  * @param values - Exact fixture vector.
- * @returns Verified feasible response without claiming completed optimization.
+ * @returns Partial response fixture; callers may vary evidence to probe snapping.
  */
 function response(model: CompiledNetwork, values: number[]): LPResponse {
   return { status: 'limit_reached', solution: { variable_ids: model.request.variables.map(variable => variable.id), values, feasibility: { passed: true, absolute_tolerance: 1e-7, relative_tolerance: 1e-9, max_violation: 0,
@@ -26,6 +28,112 @@ function response(model: CompiledNetwork, values: number[]): LPResponse {
 }
 
 describe('installation, operation and startup', () => {
+  const projections = {
+    normal: (model: CompiledNetwork, solved: LPResponse) => Object.values(mapCalculationResult(model, solved).node_results!).filter(row => row.recommended_installed !== undefined),
+    trial: (model: CompiledNetwork, solved: LPResponse) => constraintTrialInstallation(model, solved).map(row => row.quantities!),
+  }
+
+  describe.each(Object.entries(projections))('%s installation projection', (_, project) => {
+    it('retains legacy installation when no explicit machine policy exists', () => {
+      const input = compilerFixture()
+      const recipe = fixtureValue(input.recipes.r)
+      recipe.mode = 'limit'
+      recipe.manual_machines = 3
+      const model = compileNetwork(input)
+      expect(model.configuration.machines.r).toBeUndefined()
+      const solved = response(model, [1.2, 1.2, 1.2])
+      expect(project(model, solved)[0]).toMatchObject({
+        recommended_installed: 2,
+        fixed_installed: 3,
+        planned_installed: 3,
+      })
+    })
+
+    it.each([
+      { name: 'bound tolerance boundary', boundScale: 1, equalityScale: 1, inequalityScale: 1, expected: 1 },
+      { name: 'bound tolerance exceeded', boundScale: 0.5, equalityScale: 1, inequalityScale: 1, expected: 2 },
+      { name: 'scaled equality exceeded', boundScale: 1, equalityScale: 0.5, inequalityScale: 1, expected: 2 },
+      { name: 'scaled inequality exceeded', boundScale: 1, equalityScale: 1, inequalityScale: 0.5, expected: 2 },
+    ])('preserves $name with reordered residual identities', ({ boundScale, equalityScale, inequalityScale, expected }) => {
+      const model = compileNetwork(compilerFixture())
+      const value = 1.0000001, delta = value - 1
+      // This coefficient rounds multiplication down: dividing tolerance by it
+      // instead would reject the inclusive boundary despite identical inputs.
+      const coefficient = 5 / 997
+      expect((coefficient * delta) / coefficient).toBeLessThan(delta)
+      model.request.equalities = { row_ids: ['eq'], rhs: [0], entries: [{ row: 0, col: 0, value: -coefficient }] }
+      model.request.inequalities = { row_ids: ['ineq'], rhs: [0], entries: [{ row: 0, col: 0, value: 4096 }] }
+      const solved = response(model, [value, value, value])
+      fixtureValue(solved.solution!.feasibility.bound_slacks[0]).tolerance = delta * boundScale
+      const row = fixtureValue(solved.solution!.feasibility.row_residuals[0])
+      solved.solution!.feasibility.row_residuals = [
+        { ...row, row_id: 'objective-lock', tolerance: 0 },
+        { ...row, row_id: 'ineq', kind: 'inequality', tolerance: 4096 * delta * inequalityScale },
+        { ...row, row_id: 'eq', tolerance: coefficient * delta * equalityScale },
+      ]
+      expect(fixtureValue(project(model, solved)[0]).recommended_installed).toBe(expected)
+      const otherResponse = structuredClone(solved)
+      fixtureValue(otherResponse.solution!.feasibility.bound_slacks[0]).tolerance = 0
+      expect(fixtureValue(project(model, otherResponse)[0]).recommended_installed).toBe(2)
+    })
+
+    it('keeps missing incident evidence unsafe, and handles unconnected, idle and negative loads', () => {
+      const model = compileNetwork(compilerFixture())
+      const solved = response(model, [1, 1, 1])
+      solved.solution!.feasibility.row_residuals = []
+      // For a near integer, missing evidence must not turn into zero tolerance.
+      solved.solution!.values[0] = 1.00000001
+      expect(fixtureValue(project(model, solved)[0]).recommended_installed).toBe(2)
+      model.request.equalities.entries = []
+      expect(fixtureValue(project(model, solved)[0]).recommended_installed).toBe(1)
+      for (const value of [0, -1]) {
+        solved.solution!.values[0] = value
+        expect(project(model, solved)[0]).toMatchObject({ recommended_installed: 0, utilization: null })
+      }
+    })
+
+    it('reads sparse columns and residual identities at linear growth across all machines in each mapping', () => {
+      for (const count of [12, 24]) {
+        const input = compilerFixture(), template = structuredClone(input)
+        input.nodes = []; input.edges = []; input.recipes = {}; input.configuration!.ports = {}
+        for (let i = 0; i < count; i++) {
+          const suffix = `-${i}`
+          input.nodes.push(...structuredClone(template.nodes).map(node => ({ ...node, id: node.id + suffix })))
+          input.edges.push(...template.edges.map(edge => ({ ...edge, id: edge.id + suffix, source: edge.source + suffix, target: edge.target + suffix })))
+          input.recipes[`r${suffix}`] = structuredClone(fixtureValue(template.recipes.r))
+          for (const [key, config] of Object.entries(template.configuration!.ports)) {
+            const [node, port] = JSON.parse(key)
+            input.configuration!.ports[JSON.stringify([node + suffix, port])] = structuredClone(config)
+          }
+        }
+        const model = compileNetwork(input)
+        const solved = response(model, model.request.variables.map(() => 1))
+        let columns = 0, identities = 0
+        for (const kind of ['equalities', 'inequalities'] as const) for (const entry of model.request[kind].entries) {
+          const col = entry.col
+          Object.defineProperty(entry, 'col', { get() { columns++; return col } })
+        }
+        for (const row of solved.solution!.feasibility.row_residuals) {
+          const id = row.row_id
+          Object.defineProperty(row, 'row_id', { get() { identities++; return id } })
+        }
+        expect(project(model, solved).map(row => row.recommended_installed)).toEqual(Array(count).fill(1))
+        const nonzeros = model.request.equalities.entries.length + model.request.inequalities.entries.length
+        expect(columns).toBeLessThanOrEqual(2 * nonzeros)
+        expect(identities).toBeLessThanOrEqual(2 * solved.solution!.feasibility.row_residuals.length)
+      }
+    })
+  })
+
+  it('does not inspect installation indexes when either mapping has no solution', () => {
+    const model = compileNetwork(compilerFixture())
+    Object.defineProperty(model.request.equalities, 'entries', { get() { throw new Error('Unexpected index preparation') } })
+    const absent: LPResponse = { ...response(model, []), solution: null }
+    expect(mapCalculationResult(model, absent).has_verified_solution).toBe(false)
+    expect(mapCalculationResult(model, absent).node_results).toEqual({})
+    expect(constraintTrialInstallation(model, absent)).toEqual([{ nodeId: 'r', quantities: null }])
+  })
+
   it.each<[string, string, string]>([['a', 'b', 'c'], ['z', 'x', 'y']])('matches independent graph closure after renaming %s/%s/%s and reversing enumeration', (...ids) => {
     for (let mask = 0; mask < 512; mask++) {
       const links = ids.flatMap((a, i) => ids.flatMap((b, j) => mask & (1 << (i * 3 + j)) ? [[a, b]] : []))

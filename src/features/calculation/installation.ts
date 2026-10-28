@@ -6,45 +6,49 @@ import type { CalculationNodeResult, StartupChecklist } from '@/common/types/api
 import type { RecipeNodeData } from '@/common/types/recipe'
 import { UnitSystem, finite } from '@/common/units/UnitSystem'
 import { canonicalOccupancyQuantity } from './capEx'
+import { resolveMachineLimits } from './machineLimits'
 
-/** Derive installation quantities from verified operating load and captured machine policy.
- * @param value - Verified operating equivalents.
- * @param column - Operation variable column.
- * @param model - Original compiled model.
- * @param response - Validated response with feasibility evidence.
- * @returns Installation and utilization quantities shared by normal results and trials.
+/** Prepare installation projection once for one captured model and verified solution.
+ * @param model - Original compiled model and captured machine policy.
+ * @param response - Validated response with unique feasibility row identities.
+ * @returns Project operating equivalents and an operation column into installation quantities.
  */
-export function projectMachineInstallation(value: number, column: number, model: CompiledNetwork, response: LPResponse): CalculationNodeResult {
-  const nodeId = model.provenance.variables[column].nodeId!
-  const recipe = model.recipeDefinitions[nodeId]
-  const policy = model.configuration.machines[nodeId]
-  const fixed = policy ? policy.installed : recipe?.mode === 'limit' ? recipe.manual_machines ?? null : null
-  const recommended = recommendInstalled(value, column, model, response)
-  const planned = fixed ?? recommended
-  const existing = policy?.existing ?? null
-  return { operating_equivalent: value, recommended_installed: recommended, fixed_installed: fixed, planned_installed: planned,
-    existing_installed: existing, additional_installed: existing === null ? null : Math.max(0, planned - existing),
-    utilization: value <= 0 || planned <= 0 ? null : value / planned }
-}
-
-/** Recommend integer installation only when verified capacity evidence permits snapping.
- * @param value - Verified operating equivalents.
- * @param column - Operation variable column.
- * @param model - Original compiled mathematical model.
- * @param response - Verified solution and residual evidence.
- * @returns Integer installation recommendation within numerical evidence.
- */
-function recommendInstalled(value: number, column: number, model: CompiledNetwork, response: LPResponse): number {
-  if (value <= 0) return 0
-  const nearest = Math.round(value)
-  const delta = Math.abs(value - nearest)
+export function createMachineInstallationProjector(model: CompiledNetwork, response: LPResponse): (value: number, column: number) => CalculationNodeResult {
   const evidence = response.solution!.feasibility
-  const bound = evidence.bound_slacks[column]
-  const safe = delta <= (bound?.tolerance ?? 0) && (['equalities', 'inequalities'] as const).every(kind => model.request[kind].entries.filter(entry => entry.col === column).every(entry => {
-    const row = evidence.row_residuals.find(item => item.row_id === model.request[kind].row_ids[entry.row])
-    return row !== undefined && Math.abs(entry.value) * delta <= row.tolerance
-  }))
-  return Math.max(0, safe ? nearest : Math.ceil(value))
+  const residuals = new Map(evidence.row_residuals.map(row => [row.row_id, row]))
+  const incidentEntries = new Map<number, Array<{ rowId: string; value: number }>>()
+  for (const kind of ['equalities', 'inequalities'] as const) {
+    const matrix = model.request[kind]
+    for (const entry of matrix.entries) {
+      const column = entry.col
+      const entries = incidentEntries.get(column) ?? []
+      entries.push({ rowId: matrix.row_ids[entry.row]!, value: entry.value })
+      incidentEntries.set(column, entries)
+    }
+  }
+  return (value, column) => {
+    const nodeId = model.provenance.variables[column]!.nodeId!
+    const limits = resolveMachineLimits(nodeId, model.recipeDefinitions[nodeId]!, model.configuration.machines[nodeId])
+    const fixed = limits.installed
+    let recommended = 0
+    if (value > 0) {
+      const nearest = Math.round(value)
+      const delta = Math.abs(value - nearest)
+      const bound = evidence.bound_slacks[column]
+      const safe = delta <= (bound?.tolerance ?? 0) && (incidentEntries.get(column) ?? []).every(entry => {
+        const row = residuals.get(entry.rowId)
+        // Keep multiplication and the inclusive comparison: division changes
+        // floating-point decisions at the verified tolerance boundary.
+        return row !== undefined && Math.abs(entry.value) * delta <= row.tolerance
+      })
+      recommended = Math.max(0, safe ? nearest : Math.ceil(value))
+    }
+    const planned = fixed ?? recommended
+    const existing = limits.existing ?? null
+    return { operating_equivalent: value, recommended_installed: recommended, fixed_installed: fixed, planned_installed: planned,
+      existing_installed: existing, additional_installed: existing === null ? null : Math.max(0, planned - existing),
+      utilization: value <= 0 || planned <= 0 ? null : value / planned }
+  }
 }
 
 /** Inspect active material cycles without claiming dynamic startup feasibility.

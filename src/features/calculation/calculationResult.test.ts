@@ -22,7 +22,7 @@ const configuration = () => nodes.reduce((config, node) => configureEndpointPort
 describe('compiled result presentation', () => {
   it('keeps 10/s input and delivery gross totals and endpoint identities on one Net', () => {
     const model = compileNetwork({ nodes, edges, recipes: {}, configuration: configuration(), requestId: 'test', documentRevision: 1 })
-    const response = { status: 'limit_reached', solution: { values: [10, 10] }, diagnostics: [] } as unknown as LPResponse
+    const response = { status: 'limit_reached', solution: { values: [10, 10], feasibility: { bound_slacks: [], row_residuals: [] } }, diagnostics: [] } as unknown as LPResponse
     const mapped = mapCalculationResult(model, response)
     expect(mapped.system_inputs).toEqual({ 'item:water': 10 })
     expect(mapped.system_outputs).toEqual({ 'item:water': 10 })

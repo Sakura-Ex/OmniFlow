@@ -3,7 +3,7 @@ import type { CompiledNetwork, NetworkCompileInput } from './networkCompiler'
 import { compileNetwork } from './networkCompiler'
 import type { ConstraintChange } from './constraintTrial'
 import type { LPResponse } from '@/common/types/lp'
-import { projectMachineInstallation } from './installation'
+import { createMachineInstallationProjector } from './installation'
 
 /** Project each trial's installation evidence without writing normal calculation results.
  * @param model - Exact model for this response, including fixed and existing installation.
@@ -11,9 +11,11 @@ import { projectMachineInstallation } from './installation'
  * @returns Machine records; missing solutions retain unknown quantities rather than zero.
  */
 export function constraintTrialInstallation(model: CompiledNetwork, response: LPResponse) {
+  const projectInstallation = response.solution ? createMachineInstallationProjector(model, response) : null
   return model.provenance.variables.flatMap((origin, column) => origin.kind === 'operation' && origin.nodeId ? [{
     nodeId: origin.nodeId,
-    quantities: response.solution ? projectMachineInstallation(response.solution.values[column], column, model, response) : null,
+    // Validated solutions have exactly one value per compiled variable, in order.
+    quantities: response.solution ? projectInstallation!(response.solution.values[column]!, column) : null,
   }] : [])
 }
 
