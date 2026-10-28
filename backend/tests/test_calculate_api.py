@@ -147,5 +147,8 @@ def test_graph_instance_identity_not_template_identity(client, production_graph)
 def test_empty_model_and_health(client, production_graph):
     """A valid empty feasibility problem and responsiveness endpoint remain supported."""
     production_graph.update(variables=[], equalities={"row_ids": [], "rhs": [], "entries": []})
-    assert client.post("/api/calculate", json=production_graph).json()["status"] == "success"
+    result = client.post("/api/calculate", json=production_graph).json()
+    assert result["status"] == "success"
+    assert result["solution"]["variable_ids"] == []
+    assert result["solution"]["values"] == []
     assert client.get("/api/health").status_code == 200

@@ -280,6 +280,7 @@ def test_t21_second_layer_terminal_preserves_verified_evidence(monkeypatch, stat
                    for item in result.diagnostics)
         return
     assert result.status == second.status == "limit_reached"
+    assert result.solution.variable_ids == [variable["id"] for variable in request["variables"]]
     assert result.solution.values == [20000, 1]
     assert result.solution.feasibility.passed
     assert any(row.kind == "objective_lock" for row in result.solution.feasibility.row_residuals)
@@ -294,8 +295,10 @@ def test_t21_second_layer_terminal_preserves_verified_evidence(monkeypatch, stat
 def test_timeout_can_return_new_verified_incumbent(monkeypatch):
     """A first-stage time limit may expose an actual verified feasible incumbent."""
     monkeypatch.setattr(service, "linprog", Mock(return_value=SimpleNamespace(status=1, success=False, x=[10000, 0.5])))
-    result = solve_lp(request_fixture())
+    request = request_fixture()
+    result = solve_lp(request)
     assert result.status == "limit_reached"
+    assert result.solution.variable_ids == [variable["id"] for variable in request["variables"]]
     assert result.solution.values == [10000, 0.5]
     assert result.objective_results[0].normalized_value == -0.5
     assert result.objective_results[0].lock_upper is None

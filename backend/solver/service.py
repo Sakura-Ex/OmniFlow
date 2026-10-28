@@ -323,7 +323,7 @@ def solve_lp(payload: LPRequest | Mapping[str, Any], *, limits: SolverLimits | N
         solution = None
         if retained is not None and status in ("success", "limit_reached"):
             solution = Solution(
-                variable_ids=[variable.id for variable in request.variables],
+                variable_ids=[bound.variable_id for bound in retained[1].bound_slacks],
                 values=retained[0].tolist(), feasibility=retained[1],
             )
         return LPResponse(
