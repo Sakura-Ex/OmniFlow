@@ -1,8 +1,10 @@
 import { snapshotRecipe } from '../../../fixtures/graphNodes'
+import { fixtureValue } from '../../../fixtures/assertions'
 import { initialNodes, initialEdges, initialEnvironment, initialConfiguration } from './canvas.initialState'
 import { normalizeGraph } from './graphDocument'
 import { beforeEach, expect, it } from 'vitest'
-import { assignGroupMembers, cloneNodeGroups } from './nodeGroups'
+import { assignGroupMembers, cloneNodeGroups, validateNodeGroups } from './nodeGroups'
+import { cloneSubgraph } from './cloneSubgraph'
 import { useCanvasStore } from './canvas.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { captureSnapshot, restoreSnapshot } from './hooks/useUndoRedo'
@@ -26,9 +28,30 @@ it('moves membership in stable order and clones only copied members with new gro
   expect(moved.map(group => group.nodeIds)).toEqual([['a', 'b', 'c'], []])
   expect(assignGroupMembers(moved, ['b'], null)[0].nodeIds).toEqual(['a', 'c'])
   const copied = cloneNodeGroups(groups, { b: 'new-b' })
-  expect(copied).toEqual([{ id: expect.any(String), name: 'Area', nodeIds: ['new-b'] }])
+  expect(copied).toEqual([{ id: copied[0]?.id, name: 'Area', nodeIds: ['new-b'] }])
+  expect(copied[0]?.id).toEqual(expect.any(String))
   expect(copied[0].id).not.toBe('g1')
   expect(groups[0].nodeIds).toEqual(['a', 'b'])
+})
+
+it.each(['constructor', 'toString', 'hasOwnProperty'])('clones only selected group members when a node identity is %s', special => {
+  const nodes = ['a', special, 'b'].map(id => ({ id, type: 'sourceNode' as const, position: { x: 0, y: 0 },
+    data: { ports: [{ portId: 'port', id: 'ore', category: 'item', amount: 1 }] } }))
+  const groups = validateNodeGroups([{ id: 'area', name: 'Area', nodeIds: ['b', special, 'a'] }], nodes.map(node => node.id))
+  const before = structuredClone(groups)
+  const copied = cloneSubgraph(nodes.filter(node => node.id !== special), [])
+  const partial = cloneNodeGroups(groups, copied.nodeIds)
+  expect(partial).toHaveLength(1)
+  expect(partial[0]?.nodeIds).toEqual([fixtureValue(copied.nodeIds.b), fixtureValue(copied.nodeIds.a)])
+  expect(partial[0]?.name).toBe('Area')
+  expect(partial[0]?.id).not.toBe('area')
+  const onlySpecial = validateNodeGroups([{ id: 'outside', name: 'Outside', nodeIds: [special] }], nodes.map(node => node.id))
+  expect(cloneNodeGroups(onlySpecial, copied.nodeIds)).toEqual([])
+  const selectedSpecial = cloneSubgraph(nodes.filter(node => node.id === special), [])
+  const selectedGroups = cloneNodeGroups(onlySpecial, selectedSpecial.nodeIds)
+  expect(selectedGroups).toHaveLength(1)
+  expect(selectedGroups[0]?.nodeIds).toEqual([fixtureValue(selectedSpecial.nodeIds[special])])
+  expect(groups).toEqual(before)
 })
 
 it('removes deleted membership, retains empty groups and resets groups with the document', () => {

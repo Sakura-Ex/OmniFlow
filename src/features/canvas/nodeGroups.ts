@@ -51,8 +51,12 @@ export function assignGroupMembers(groups: NodeGroup[], ids: string[], target: s
  * @returns Independent groups for the copied subgraph.
  */
 export function cloneNodeGroups(groups: NodeGroup[], nodeIds: Record<string, string>): NodeGroup[] {
+  const selected = new Map(Object.entries(nodeIds))
   return groups.flatMap(group => {
-    const members = group.nodeIds.flatMap(id => nodeIds[id] ? [nodeIds[id]] : [])
+    const members = group.nodeIds.flatMap(id => {
+      const copiedId = selected.get(id)
+      return copiedId === undefined ? [] : [copiedId]
+    })
     return members.length ? [{ id: generateId(), name: group.name, nodeIds: members }] : []
   })
 }
