@@ -4,7 +4,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { version } from '../../../package.json'
 import { ProductHelpDialog } from './ProductHelpDialog'
-import { button, click, modal, mount, required } from '../../../tests/helpers/reactDom'
+import { ShortcutHelp } from './ShortcutHelp'
+import { click, modal, mount, required } from '../../../tests/helpers/reactDom'
 
 vi.mock('@/common/i18n', () => ({ useTranslation: () => ({ t: (key: string, params?: { version: string }) => params ? `${key}: ${params.version}` : key.endsWith('.body') ? `${key}\nStep two\nStep three` : key }) }))
 
@@ -18,6 +19,10 @@ beforeEach(() => {
 })
 
 afterEach(() => vi.restoreAllMocks())
+
+const helpPages = ['guide', 'about', 'shortcuts'] as const
+const helpDialog = (page: typeof helpPages[number], onClose: () => void) => page === 'shortcuts'
+  ? <ShortcutHelp onClose={onClose} /> : <ProductHelpDialog page={page} onClose={onClose} />
 
 it('contains all eight guide sections with associated headings and bodies', () => {
   const html = renderToStaticMarkup(<ProductHelpDialog page="guide" onClose={vi.fn()} />)
@@ -41,9 +46,9 @@ it('shows the actual package version and verified external project link', () => 
   expect(html).not.toContain('<section')
 })
 
-it('opens through the dialog shim, dispatches cancel and closes on real unmount', () => {
+it.each(helpPages)('%s opens through the dialog shim, dispatches cancel and closes on real unmount', page => {
   const onClose = vi.fn()
-  const view = mount(<ProductHelpDialog page="guide" onClose={onClose} />)
+  const view = mount(helpDialog(page, onClose))
   const dialog = required<HTMLDialogElement>('dialog')
   expect(modal.show).toHaveBeenCalledExactlyOnceWith(dialog)
   expect(dialog.open).toBe(true)
@@ -57,18 +62,18 @@ it('opens through the dialog shim, dispatches cancel and closes on real unmount'
   expect(dialog.open).toBe(false)
 })
 
-it('dismisses through the rendered close button', () => {
+it.each(helpPages)('%s dismisses through the rendered close button', page => {
   const onClose = vi.fn()
-  mount(<ProductHelpDialog page="about" onClose={onClose} />)
-  click(button('common.close'))
+  mount(helpDialog(page, onClose))
+  click(required<HTMLButtonElement>('dialog button'))
   expect(onClose).toHaveBeenCalledOnce()
 })
 
-it('restores the connected focus origin on cleanup', () => {
+it.each(helpPages)('%s restores the connected focus origin on cleanup', page => {
   const origin = document.body.appendChild(document.createElement('button'))
   origin.focus()
   const focus = vi.spyOn(origin, 'focus')
-  const view = mount(<ProductHelpDialog page="guide" onClose={vi.fn()} />)
+  const view = mount(helpDialog(page, vi.fn()))
   const closeButton = required<HTMLButtonElement>('dialog button')
   closeButton.focus()
   expect(document.activeElement).toBe(closeButton)

@@ -23,11 +23,14 @@ export function ShortcutHelp({ onClose }: { onClose: () => void }) {
     ['action.clearSelection', 'Escape'], ['action.delete', 'Delete / Backspace'],
   ]
   useEffect(() => {
-    const element = dialog.current
+    const element = dialog.current, focus = document.activeElement
     element?.showModal()
-    return () => element?.close()
+    return () => {
+      element?.close()
+      if (focus instanceof HTMLElement && focus.isConnected) focus.focus({ preventScroll: true })
+    }
   }, [])
-  return <dialog ref={dialog} className={styles.dialog} aria-labelledby="shortcut-help-title" onCancel={onClose}>
+  return <dialog ref={dialog} className={styles.dialog} aria-labelledby="shortcut-help-title" onCancel={event => { event.preventDefault(); onClose() }}>
     <header><h2 id="shortcut-help-title">{t('action.shortcuts')}</h2><button type="button" autoFocus onClick={onClose} aria-label={t('common.close')}><Icon name="close" /></button></header>
     <p>{t('help.shortcutsHint')}</p>
     <dl>{labels.map(([key, chord]) => <div key={key}><dt>{t(key)}</dt><dd><kbd>{chord}</kbd></dd></div>)}</dl>
