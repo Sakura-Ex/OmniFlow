@@ -1,11 +1,12 @@
 import { z } from 'zod'
 import { generateId } from '@/common/utils/id'
+import { NodeIdentitySchema } from '@/common/schemas/nodeIdentity.schema'
 
 /** User-owned single-level node organization, in display order. */
 export const NodeGroupSchema = z.object({
   id: z.string().trim().min(1),
   name: z.string().trim().min(1),
-  nodeIds: z.array(z.string().min(1)),
+  nodeIds: z.array(NodeIdentitySchema),
 }).strict()
 /** A named ordered set of node identities. */
 export type NodeGroup = z.infer<typeof NodeGroupSchema>

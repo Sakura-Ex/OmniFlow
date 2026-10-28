@@ -28,6 +28,18 @@ describe('current document validation', () => {
     expect(() => validateCanvasDocument({ ...expanded, environment: { ...expanded.environment, ticksPerSecond: 0 } })).toThrow()
   })
 
+  it('normalizes optional base port arrays from declared recipe inputs without mutating the source', () => {
+    const expanded = createExampleDocument('simple')
+    const recipe = fixtureValue(expanded.domain.recipes['node-2'])
+    for (const field of ['base_inputs', 'base_outputs', 'base_utility_inputs', 'base_utility_outputs'] as const) delete recipe[field]
+    const before = structuredClone(expanded)
+    const result = validateCanvasDocument(expanded).document
+    const normalized = fixtureValue(result.domain.recipes['node-2'])
+    expect(normalized.base_inputs).toEqual(recipe.inputs)
+    expect(normalized.base_outputs).toEqual(recipe.outputs)
+    expect(expanded).toEqual(before)
+  })
+
   it('rejects a recipe view without its authoritative domain record even when view data remains', () => {
     const expanded = document()
     const view = expanded.ui.nodes.find(node => node.type === 'recipeNode')!
@@ -83,7 +95,7 @@ describe('current document validation', () => {
     expanded.ui.nodes.push(structuredClone(fixtureValue(expanded.ui.nodes[0])))
     expect(() => validateCanvasDocument(expanded)).toThrow('Duplicate graph identity')
     expanded.ui.nodes.pop()
-    expanded.ui.edges.push(structuredClone(expanded.ui.edges[0]))
+    expanded.ui.edges.push(structuredClone(fixtureValue(expanded.ui.edges[0])))
     expect(() => validateCanvasDocument(expanded)).toThrow('Duplicate graph identity')
     expanded.ui.edges.pop()
     const source = expanded.ui.nodes.find(node => node.type === 'sourceNode')!

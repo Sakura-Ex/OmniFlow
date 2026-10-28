@@ -1,13 +1,15 @@
 import { z } from 'zod'
+import { identityRecord, NodeIdentitySchema } from './nodeIdentity.schema'
 
 const nonnegative = z.number().finite().nonnegative()
 const identifier = z.string().trim().min(1)
 const portAddress = z.string().refine(value => {
   try {
     const address: unknown = JSON.parse(value)
-    return Array.isArray(address) && address.length === 2 && address.every(part => typeof part === 'string' && part.trim().length > 0)
+    return Array.isArray(address) && address.length === 2 && NodeIdentitySchema.safeParse(address[0]).success
+      && typeof address[1] === 'string' && address[1].trim().length > 0
   } catch { return false }
-}, 'Port address must be a JSON pair of nonblank node and port identities')
+}, 'Port address must be a JSON pair of a supported node identity and a nonblank port identity')
 const objective = z.object({
   priority: nonnegative.refine(Number.isInteger, 'Expected an integer'),
   weight: z.number().finite().positive(),
@@ -37,7 +39,7 @@ export const NetworkConfigurationSchema = z.object({
     ]).default({ kind: 'flow' }),
     boundary: BoundarySchema.optional(),
   }).strict()),
-  machines: z.record(identifier, z.object({ installed: nonnegative.refine(Number.isInteger, 'Expected an integer').nullable(), existing: nonnegative.refine(Number.isInteger, 'Expected an integer').optional(), operatingUpper: nonnegative.nullable() }).strict()),
+  machines: identityRecord(identifier, z.object({ installed: nonnegative.refine(Number.isInteger, 'Expected an integer').nullable(), existing: nonnegative.refine(Number.isInteger, 'Expected an integer').optional(), operatingUpper: nonnegative.nullable() }).strict()),
   minimizeMachines: z.object({ priority: nonnegative.refine(Number.isInteger, 'Expected an integer'), weight: z.number().finite().positive(), scale: z.number().finite().positive() }).strict().optional(),
 }).strict()
 

@@ -1,4 +1,4 @@
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, assert, expect, it } from 'vitest'
 import { readFile, writeFile, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -11,6 +11,21 @@ import { readCanvasDocument } from '@/features/file-io/canvasDocument'
 const execute = promisify(execFile)
 const directories: string[] = []
 const main = () => structuredClone(fixture) as MainV2Document
+
+it.each(['node', 'orphan-recipe'] as const)('rejects reserved %s identities before legacy conversion can discard them', location => {
+  const input = main()
+  if (location === 'node') {
+    const [node] = input.ui.nodes
+    assert.isDefined(node)
+    node.id = '__proto__'
+  } else {
+    const [recipe] = Object.values(input.domain.recipes)
+    assert.isDefined(recipe)
+    input.domain.recipes = { ...input.domain.recipes, ['__proto__']: recipe }
+  }
+  const json: unknown = JSON.parse(JSON.stringify(input))
+  expect(() => convertMainV2(json)).toThrow('Unsupported identity: __proto__')
+})
 afterEach(async () => {
   const temporaryRoot = path.resolve(tmpdir())
   for (const directory of directories.splice(0)) {
@@ -58,7 +73,7 @@ it('preserves supported fixed utility edits and explicitly identifies unresolved
   const { document, warnings } = convertMainV2(original)
   const parsed = readCanvasDocument(document).document
   expect(parsed.domain.recipes['node-1'].recipe_type_utility_overrides?.['utility-gt_energy']).toMatchObject({ amount: 16 })
-  expect(parsed.ui.edges[0].data.portIssue).toContain('ambiguous')
+  expect(parsed.ui.edges[0].data?.portIssue).toContain('ambiguous')
   expect(warnings.some(warning => warning.includes('requires manual repair'))).toBe(true)
 })
 

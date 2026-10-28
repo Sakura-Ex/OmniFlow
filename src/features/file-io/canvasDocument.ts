@@ -2,6 +2,7 @@ import { buildResourceId, validateResourceRegistryIdentity } from '@/common/util
 import { NodeGroupSchema, validateNodeGroups, type NodeGroup } from '@/features/canvas/nodeGroups'
 import { stripCalculationResults } from '@/common/utils/calculationState'
 import { NetworkConfigurationSchema, type NetworkConfiguration } from '@/common/schemas/network.schema'
+import { identityRecord, NodeIdentitySchema } from '@/common/schemas/nodeIdentity.schema'
 import { SplitterNodeDataSchema } from '@/common/schemas/splitter.schema'
 import { SourceNodeDataSchema, TargetNodeDataSchema } from '@/common/schemas/graphNode.schema'
 import { z } from 'zod'
@@ -30,19 +31,19 @@ export interface ParsedCanvasDocument {
     overrides: Record<string, UnitOverride>
     entries: Record<string, ResourceEntry>
   }
-  ui: { nodes: Node[]; edges: Edge[]; nodeDisplayMode?: NodeDisplayMode; groups: NodeGroup[] }
+  ui: { nodes: Node[]; edges: Edge<{ portIssue?: string }>[]; nodeDisplayMode?: NodeDisplayMode; groups: NodeGroup[] }
   domain: { recipes: Record<string, RecipeNodeData> }
 }
 
 const IdentitySchema = z.string().refine((id) => id.trim().length > 0, 'Identity must not be blank')
-const NodeSchema = z.object({ id: IdentitySchema, type: z.enum(['recipeNode', 'sourceNode', 'targetNode', 'splitterNode']), position: z.object({ x: z.number().finite(), y: z.number().finite() }), data: z.record(z.string(), z.unknown()) }).passthrough()
-const EdgeSchema = z.object({ id: IdentitySchema, source: IdentitySchema, target: IdentitySchema, sourceHandle: z.string().nullable().optional(), targetHandle: z.string().nullable().optional() }).passthrough()
+const NodeSchema = z.object({ id: NodeIdentitySchema, type: z.enum(['recipeNode', 'sourceNode', 'targetNode', 'splitterNode']), position: z.object({ x: z.number().finite(), y: z.number().finite() }), data: z.record(z.string(), z.unknown()), parentNode: NodeIdentitySchema.optional() }).passthrough()
+const EdgeSchema = z.object({ id: IdentitySchema, source: NodeIdentitySchema, target: NodeIdentitySchema, sourceHandle: z.string().nullable().optional(), targetHandle: z.string().nullable().optional(), data: z.object({ portIssue: z.string().optional() }).passthrough().optional() }).passthrough()
 const DocumentSchema = z.object({
   networkConfiguration: NetworkConfigurationSchema,
   environment: UnitSnapshotSchema,
   registry: ExpandedRegistrySchema,
   ui: z.object({ nodes: z.array(NodeSchema), edges: z.array(EdgeSchema), nodeDisplayMode: z.enum(NODE_DISPLAY_MODES).optional(), groups: z.array(NodeGroupSchema) }),
-  domain: z.object({ recipes: z.record(z.string(), RecipeNodeDataSchema) }),
+  domain: z.object({ recipes: identityRecord(z.string(), RecipeNodeDataSchema) }),
 }).strict().superRefine((document, context) => {
   for (const group of ['nodes', 'edges'] as const) {
     const seen = new Set<string>()
@@ -82,7 +83,7 @@ export function validateCanvasDocument(input: unknown): { document: ParsedCanvas
     if (!recipe.recipe_type_id) throw new Error('Missing recipe type reference')
     recipes[id] = { ...recipe }
     for (const group of ['inputs', 'outputs', 'base_inputs', 'base_outputs', 'base_utility_inputs', 'base_utility_outputs'] as const) {
-      if (recipes[id][group]) recipes[id][group] = recipes[id][group]!.map(validatePort)
+      if (recipes[id][group]) recipes[id][group] = recipes[id][group].map(validatePort)
     }
   }
   const nodes = parsed.ui.nodes.map((node): Node => {
@@ -114,8 +115,9 @@ export function validateCanvasDocument(input: unknown): { document: ParsedCanvas
     // Endpoint ports have already passed the required array parse above.
     else if (node.type !== 'recipeNode') for (const port of node.data.ports!) validateUnits(port)
   }
-  const graph = normalizeGraph(nodes, parsed.ui.edges as Edge[], recipes)
-  const issues = graph.edges.filter((edge) => edge.data?.portIssue)
-  if (issues.length) warnings.push(...issues.map((edge) => `连线 ${edge.id} 待修复：${edge.data.portIssue}`))
+  const graph = normalizeGraph(nodes, parsed.ui.edges, recipes)
+  for (const edge of parsed.ui.edges) {
+    if (edge.data?.portIssue) warnings.push(`连线 ${edge.id} 待修复：${edge.data.portIssue}`)
+  }
   return { document: { networkConfiguration: parsed.networkConfiguration, environment: units.snapshot, registry, ui: { groups, nodes: graph.nodes, edges: graph.edges, nodeDisplayMode: parsed.ui.nodeDisplayMode }, domain: { recipes: graph.recipes } }, warnings }
 }

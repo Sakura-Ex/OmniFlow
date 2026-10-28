@@ -7,7 +7,7 @@
     "configHash": "05acd280a68af100dbc443245b1b633c365fb24f0abf15bae023129724b4fb7c",
     "fingerprintVersion": 2
   },
-  "total": 1078,
+  "total": 1075,
   "diagnostics": [
     {
       "fingerprint": "0071f053cdbf7d7985945be29bf956b98ab4c782284b977ec5d3e32946f71648",
@@ -6624,22 +6624,6 @@
       "count": 1
     },
     {
-      "fingerprint": "68b9f2fde8c496daf09a8007f19acc104ca4b680728ba5c4b2fbf5707fb1b4c2",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/file-io/scenarioSnapshots.test.ts",
-      "category": "Error",
-      "message": "'original' is possibly 'undefined'.",
-      "context": "expect(differences).toContainEqual({ category: 'edges', id: original.id, kind: 'removed' })",
-      "scope": [
-        "Call:it('distinguishes removed and added connections and policy changes')",
-        "ArrowFunction:()",
-        "PropertyAssignment:id"
-      ],
-      "span": "original",
-      "count": 1
-    },
-    {
       "fingerprint": "68fa69c4fc0df50271312d360d31c3f35944b63af93d492bba9b5d6a1b641b46",
       "tool": "typescript",
       "code": 2532,
@@ -7479,23 +7463,6 @@
         "ArrowFunction:()"
       ],
       "span": "limit",
-      "count": 1
-    },
-    {
-      "fingerprint": "77705697ce9eba8cd8dc00a8bad496bad4abeb095a246aec9e9bcb1b2ffdd95b",
-      "tool": "typescript",
-      "code": 2345,
-      "file": "src/features/file-io/canvasDocument.test.ts",
-      "category": "Error",
-      "message": "Argument of type 'Edge | undefined' is not assignable to parameter of type 'Edge'.\n  Type 'undefined' is not assignable to type 'Edge'.",
-      "context": "expanded.ui.edges.push(structuredClone(expanded.ui.edges[0]))",
-      "scope": [
-        "Call:describe('current document validation')",
-        "ArrowFunction:()",
-        "Call:it('rejects duplicate graph identities, nonfinite amounts and unknown units')",
-        "ArrowFunction:()"
-      ],
-      "span": "structuredClone(expanded.ui.edges[0])",
       "count": 1
     },
     {
@@ -9988,21 +9955,6 @@
         "ArrowFunction:()"
       ],
       "span": "preview.outputs[1]",
-      "count": 1
-    },
-    {
-      "fingerprint": "a051a30c6522915fca50af7e3cddbbe16df0024fa04f82e798c2fb1f103cdee3",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/features/file-io/scenarioSnapshots.test.ts",
-      "category": "Error",
-      "message": "Type '{ id: string; } | { id: string; type?: string | undefined; source: string; target: string; sourceHandle?: string | null | undefined; targetHandle?: string | null | undefined; style?: CSSProperties | undefined; ... 21 more ...; labelBgBorderRadius?: number | undefined; } | { ...; } | { ...; }' is not assignable to type 'Edge'.\n  Type '{ id: string; }' is not assignable to type 'Edge'.\n    Type '{ id: string; }' is not assignable to type 'BezierEdgeType<any>'.\n      Type '{ id: string; }' is missing the following properties from type '{ id: string; type?: string | undefined; source: string; target: string; sourceHandle?: string | null | undefined; targetHandle?: string | null | undefined; style?: CSSProperties | undefined; ... 15 more ...; reconnectable?: boolean | ... 1 more ... | undefined; }': source, target",
-      "context": "document.ui.edges[0] = { ...original, id: 'replacement-edge' }",
-      "scope": [
-        "Call:it('distinguishes removed and added connections and policy changes')",
-        "ArrowFunction:()"
-      ],
-      "span": "document.ui.edges[0]",
       "count": 1
     },
     {

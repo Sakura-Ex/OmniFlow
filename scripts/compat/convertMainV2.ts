@@ -5,6 +5,7 @@ import type { Resource, UtilityOverrides } from '@/common/types/resource'
 import { DEFAULT_UNIT_SNAPSHOT, defaultResourceUnit } from '@/common/units/defaults'
 import { UnitSystem } from '@/common/units/UnitSystem'
 import { emptyNetworkConfiguration } from '@/common/schemas/network.schema'
+import { identityRecord, NodeIdentitySchema } from '@/common/schemas/nodeIdentity.schema'
 import { stripCalculationResults } from '@/common/utils/calculationState'
 import { DEFAULT_RESOURCE_CATEGORIES, DEFAULT_OVERRIDES } from '@/features/resource-registry/registry.defaults'
 import { deriveRecipeTypeUtilities, getRecipeTypeDefinition } from '@/data/recipeTypes'
@@ -26,9 +27,9 @@ const recipe = z.object({ recipe_id: z.string(), machine_name: z.string(), syste
   mode: z.enum(['auto', 'limit']).optional(), manual_machines: z.number().finite().nonnegative().optional(), is_implemented: z.boolean().optional(),
   metadata: z.record(z.string(), z.unknown()), machines_exact: z.number().optional(), machines_actual: z.number().optional(), utilization: z.number().optional(),
 }).strict()
-const node = z.object({ id: z.string().min(1), type: z.enum(['recipeNode', 'sourceNode', 'targetNode']), position: z.object({ x: z.number().finite(), y: z.number().finite() }), data: z.record(z.string(), z.unknown()) }).passthrough()
-const edge = z.object({ id: z.string().min(1), source: z.string().min(1), target: z.string().min(1), sourceHandle: z.string().nullable().optional(), targetHandle: z.string().nullable().optional() }).passthrough()
-const mainDocument = z.object({ version: z.literal(2), ui: z.object({ nodes: z.array(node), edges: z.array(edge) }).strict(), domain: z.object({ recipes: z.record(z.string(), recipe) }).strict() }).strict()
+const node = z.object({ id: NodeIdentitySchema, type: z.enum(['recipeNode', 'sourceNode', 'targetNode']), position: z.object({ x: z.number().finite(), y: z.number().finite() }), data: z.record(z.string(), z.unknown()), parentNode: NodeIdentitySchema.optional() }).passthrough()
+const edge = z.object({ id: z.string().min(1), source: NodeIdentitySchema, target: NodeIdentitySchema, sourceHandle: z.string().nullable().optional(), targetHandle: z.string().nullable().optional() }).passthrough()
+const mainDocument = z.object({ version: z.literal(2), ui: z.object({ nodes: z.array(node), edges: z.array(edge) }).strict(), domain: z.object({ recipes: identityRecord(z.string(), recipe) }).strict() }).strict()
 type MainRecipe = z.infer<typeof recipe>
 /** Exact compatibility input accepted by this removable tool, outside the application contract. */
 export type MainV2Document = z.infer<typeof mainDocument>

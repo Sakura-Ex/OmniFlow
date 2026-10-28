@@ -6,6 +6,7 @@ import type { Resource } from '@/common/types/resource'
 import { ResourceSchema, ResourceCategorySchema } from '@/common/schemas/resource.schema'
 import { UnitSnapshotSchema } from '@/common/schemas/units.schema'
 import { NetworkConfigurationSchema } from '@/common/schemas/network.schema'
+import { identityRecord, NodeIdentitySchema } from '@/common/schemas/nodeIdentity.schema'
 import { NODE_DISPLAY_MODES } from '@/common/types/nodeDisplay'
 import { defaultResourceUnit, legacyUnit } from '@/common/units/defaults'
 import { UnitSystem } from '@/common/units/UnitSystem'
@@ -50,8 +51,8 @@ const recipeInstance = z.object({
   mode: z.enum(['auto', 'limit']), manual_machines: z.number().finite().optional(), is_implemented: z.boolean().optional(),
 }).strict()
 const nodeBase = {
-  id: identity, position: z.object({ x: z.number().finite(), y: z.number().finite() }).strict(),
-  draggable: z.boolean().optional(), hidden: z.boolean().optional(), parentNode: z.string().optional(),
+  id: NodeIdentitySchema, position: z.object({ x: z.number().finite(), y: z.number().finite() }).strict(),
+  draggable: z.boolean().optional(), hidden: z.boolean().optional(), parentNode: NodeIdentitySchema.optional(),
   extent: z.union([z.literal('parent'), z.tuple([z.tuple([z.number().finite(), z.number().finite()]), z.tuple([z.number().finite(), z.number().finite()])])]).optional(),
   expandParent: z.boolean().optional(), zIndex: z.number().finite().optional(),
   selectable: z.boolean().optional(), connectable: z.boolean().optional(), deletable: z.boolean().optional(),
@@ -65,7 +66,7 @@ const node = z.discriminatedUnion('type', [
   z.object({ ...nodeBase, type: z.literal('splitterNode'), data: z.object({ input: persistedPort, outputs: z.array(persistedPort.extend({ ratio: z.number().finite().nonnegative() })), capacity: z.number().finite().nonnegative().nullable() }).strict() }).strict(),
 ])
 const edge = z.object({
-  id: identity, source: identity, target: identity,
+  id: identity, source: NodeIdentitySchema, target: NodeIdentitySchema,
   sourceHandle: z.string().nullable().optional(), targetHandle: z.string().nullable().optional(),
   type: z.string().optional(), animated: z.boolean().optional(), hidden: z.boolean().optional(), className: z.string().optional(),
   markerStart: z.union([z.string(), z.record(z.string(), z.unknown())]).optional(), markerEnd: z.union([z.string(), z.record(z.string(), z.unknown())]).optional(),
@@ -91,7 +92,7 @@ export const PersistedDocumentSchema = z.object({
   }).strict(),
   networkConfiguration: NetworkConfigurationSchema,
   ui: z.object({ nodes: z.array(node), edges: z.array(edge), groups: z.array(NodeGroupSchema), nodeDisplayMode: z.enum(NODE_DISPLAY_MODES).optional() }).strict(),
-  domain: z.object({ definitions: z.record(z.string(), recipeDefinition), recipes: z.record(z.string(), recipeInstance) }).strict(),
+  domain: z.object({ definitions: identityRecord(z.string(), recipeDefinition), recipes: identityRecord(z.string(), recipeInstance) }).strict(),
 }).strict()
 
 /** Compact JSON contract, distinct from fully expanded runtime documents. */
@@ -139,8 +140,12 @@ function encodeBuiltins<T extends { id: string }>(values: readonly T[], defaults
 function decodeBuiltins<T extends { id: string }>(values: readonly (string | T)[], defaults: readonly T[]): T[] {
   const seen = new Set<string>()
   return values.map(value => {
-    const resolved = typeof value === 'string' ? defaults.find(base => base.id === value) : value
-    if (!resolved) throw new Error(`Unknown built-in definition: ${value}`)
+    let resolved: T
+    if (typeof value === 'string') {
+      const builtin = defaults.find(base => base.id === value)
+      if (!builtin) throw new Error(`Unknown built-in definition: ${value}`)
+      resolved = builtin
+    } else resolved = value
     if (seen.has(resolved.id)) throw new Error(`Duplicate definition: ${resolved.id}`)
     seen.add(resolved.id)
     return structuredClone(resolved)
@@ -162,6 +167,7 @@ export function encodeCanvasDocument(document: ParsedCanvasDocument): PersistedC
   const recipes: Record<string, Instance> = {}
   const keys = new Map<string, string>()
   for (const node of document.ui.nodes) {
+    NodeIdentitySchema.parse(node.id)
     if (node.type !== 'recipeNode') continue
     const raw = document.domain.recipes[node.id]
     if (!raw) continue // A replacement temporarily unmounts/clears different stores separately.

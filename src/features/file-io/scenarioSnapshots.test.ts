@@ -104,7 +104,9 @@ it.each([
   const before = await records.toArray()
   const result = await listScenarioSnapshots()
   expect(result.snapshots).toEqual([snapshot])
-  expect(result.issues).toEqual([{ id: 'damaged', message: expect.any(String) }])
+  expect(result.issues).toHaveLength(1)
+  expect(result.issues[0]?.id).toBe('damaged')
+  expect(result.issues[0]?.message).toEqual(expect.any(String))
   expect(result.issues[0]?.message.length).toBeGreaterThan(0)
   expect(await records.toArray()).toEqual(before)
 })
@@ -169,7 +171,7 @@ it('compares saved inputs independently of snapshot metadata and isolates layout
 it('distinguishes removed and added connections and policy changes', () => {
   const { document } = readCanvasDocument(costDocument)
   const baseline = createScenarioSnapshot('Baseline', document)
-  const original = document.ui.edges[0]
+  const original = fixtureValue(document.ui.edges[0])
   document.ui.edges[0] = { ...original, id: 'replacement-edge' }
   document.networkConfiguration.machines['r'] = { installed: null, operatingUpper: 20 }
   const differences = compareScenarioConditions(baseline, createScenarioSnapshot('Changed', document))
