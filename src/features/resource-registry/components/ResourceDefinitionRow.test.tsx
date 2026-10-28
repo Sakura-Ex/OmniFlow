@@ -3,8 +3,9 @@ import React, { useState } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, expect, it, vi } from 'vitest'
 import { ResourceDefinitionRow } from './ResourceDefinitionRow'
+import { ResourceDefinitionList } from './ResourceDefinitionList'
 import { RECIPE_INPUT_COLUMNS } from './ResourceDefinitionRow.config'
-import { button, click, key, mount, required } from '../../../../tests/helpers/reactDom'
+import { button, change, click, key, mount, required } from '../../../../tests/helpers/reactDom'
 import { t } from '@/common/i18n'
 import { ResourceRegistryPanel } from './ResourceRegistryPanel'
 import { useGlobalResourceTable } from '../registry.store'
@@ -19,6 +20,43 @@ it.each(['item:custom', 'item'])('renders editable category text %s without thro
   expect(html).toContain(category)
   expect(html).toContain('custom:ore')
   expect(item.category).toBe(category)
+})
+
+it('renders labels and suffixes from each resource while edits retain current row indices', () => {
+  const items = [
+    { _uid: 'ore', id: 'ore', category: 'item', amount: 1, label: 'Ore supply', suffix: 'kg' },
+    { _uid: 'water', id: 'water', category: 'fluid', amount: 2, label: 'Cooling water', suffix: 'L' },
+  ]
+  const onUpdate = vi.fn(), onRemove = vi.fn(), onRouting = vi.fn(), onIoToggle = vi.fn()
+  const list = (resources: typeof items) => <ResourceDefinitionList items={resources}
+    columns={[{ id: 'label' }, { id: 'amount' }, { id: 'routing' }, { id: 'io_toggle' }, { id: 'delete' }]}
+    getRowLabel={item => item.label} getUnitSuffix={item => item.suffix}
+    onUpdateItem={onUpdate} onRemoveItem={onRemove} onToggleRoutingItem={onRouting} onIoTToggleItem={onIoToggle} onAddItem={() => {}} />
+  const view = mount(list(items))
+  const checkRows = (resources: typeof items) => {
+    const rows = Array.from(document.querySelectorAll('[data-column="label"]')).map(cell => cell.parentElement)
+    expect(rows.map(row => row?.querySelector('[data-column="label"]')?.textContent)).toEqual(resources.map(item => item.label))
+    expect(rows.map(row => row?.querySelector('[data-column="amount"]')?.textContent)).toEqual(resources.map(item => item.suffix))
+  }
+  checkRows(items)
+  const reversed = [...items].reverse()
+  view.render(list(reversed))
+  checkRows(reversed)
+  const first = required<HTMLElement>('[data-column="label"]').parentElement
+  if (!first) throw new Error('Missing resource row')
+  const control = (column: string) => {
+    const element = first.querySelector<HTMLElement>(`[data-column="${column}"] input, [data-column="${column}"] button`)
+    if (!element) throw new Error(`Missing ${column} control`)
+    return element
+  }
+  click(control('routing'))
+  click(control('io_toggle'))
+  click(control('delete'))
+  change(required<HTMLInputElement>('[data-column="amount"] input'), '3')
+  expect(onUpdate).toHaveBeenCalledWith(0, { amount: 3 })
+  expect(onRouting).toHaveBeenCalledWith(0)
+  expect(onIoToggle).toHaveBeenCalledWith(0)
+  expect(onRemove).toHaveBeenCalledWith(0)
 })
 
 it.each([

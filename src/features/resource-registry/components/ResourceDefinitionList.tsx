@@ -25,16 +25,16 @@ type ResourceDefinitionListProps<T extends Record<string, unknown> & { _uid?: st
   categoryOptions?: { id: string; displayName: string }[]
   probabilityLabel?: string
 
-  getRoutingLocked?: (index: number) => boolean
-  getAmountLocked?: (index: number) => boolean
-  getCanDelete?: (index: number) => boolean
-  getRowLabel?: (index: number) => string
-  getUnitSuffix?: (index: number) => string
-  getCategoryLocked?: (index: number) => boolean
-  getIdLocked?: (index: number) => boolean
-  getTimeBaseLocked?: (index: number) => boolean
-  getProbabilityLocked?: (index: number) => boolean
-  getIoToggleLocked?: (index: number) => boolean
+  getRoutingLocked?: (item: T) => boolean
+  getAmountLocked?: (item: T) => boolean
+  getCanDelete?: (item: T) => boolean
+  getRowLabel?: (item: T) => string
+  getUnitSuffix?: (item: T) => string
+  getCategoryLocked?: (item: T) => boolean
+  getIdLocked?: (item: T) => boolean
+  getTimeBaseLocked?: (item: T) => boolean
+  getProbabilityLocked?: (item: T) => boolean
+  getIoToggleLocked?: (item: T) => boolean
 }
 
 /**
@@ -125,16 +125,16 @@ export function ResourceDefinitionList<T extends Record<string, unknown> & { _ui
           suggestions,
           categoryOptions,
           probabilityLabel,
-          routingLocked: getRoutingLocked?.(index),
-          amountLocked: getAmountLocked?.(index),
-          canDelete: getCanDelete?.(index) ?? true,
-          rowLabel: getRowLabel?.(index),
-          unitSuffix: getUnitSuffix?.(index),
-          categoryLocked: getCategoryLocked?.(index),
-          idLocked: getIdLocked?.(index),
-          timeBaseLocked: getTimeBaseLocked?.(index),
-          probabilityLocked: getProbabilityLocked?.(index),
-          ioToggleLocked: getIoToggleLocked?.(index),
+          routingLocked: getRoutingLocked?.(item),
+          amountLocked: getAmountLocked?.(item),
+          canDelete: getCanDelete?.(item) ?? true,
+          rowLabel: getRowLabel?.(item),
+          unitSuffix: getUnitSuffix?.(item),
+          categoryLocked: getCategoryLocked?.(item),
+          idLocked: getIdLocked?.(item),
+          timeBaseLocked: getTimeBaseLocked?.(item),
+          probabilityLocked: getProbabilityLocked?.(item),
+          ioToggleLocked: getIoToggleLocked?.(item),
         }
 
         return <ResourceDefinitionRow key={item._uid ?? `row-${index}`} {...rowProps} />

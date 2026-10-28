@@ -101,7 +101,7 @@ export function EndpointEditor({ node, onClose, onSave }: Props) {
             suggestions={resourceSuggestions}
             categoryOptions={categoryOptions}
             getCanDelete={() => ports.length > 1}
-            getRoutingLocked={(i) => ports[i]?.routing_locked ?? false}
+            getRoutingLocked={(port) => port.routing_locked ?? false}
           />
         </div>
 

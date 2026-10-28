@@ -5,6 +5,7 @@ import { FormProvider, useFieldArray, useForm } from 'react-hook-form'
 import { mount, required } from '../../../../tests/helpers/reactDom'
 import { setLocale, t } from '@/common/i18n'
 import type { ActiveModifier } from '@/common/types/recipe'
+import type { Resource } from '@/common/types/resource'
 import type { RecipeFormData } from './RecipeEditor'
 import { RecipeSettings } from './RecipeSettings'
 
@@ -13,10 +14,10 @@ const initial: ActiveModifier[] = [
   { instance_id: 'time', definition_id: 'time_multiplier', uiState: { multiplier: 2.5 } },
 ]
 let current: ActiveModifier[]
-function Harness() {
+function Harness({ utilities = [], recipeTypeId = 'gt_electric' }: { utilities?: Resource[]; recipeTypeId?: string }) {
   const form = useForm<RecipeFormData>({ defaultValues: {
-    machine_name: 'Keyboard recipe', base_duration_seconds: 1, recipe_type_id: 'gt_electric',
-    base_inputs: [], base_outputs: [], base_utility_inputs: [], base_utility_outputs: [],
+    machine_name: 'Keyboard recipe', base_duration_seconds: 1, recipe_type_id: recipeTypeId,
+    base_inputs: [], base_outputs: [], base_utility_inputs: utilities, base_utility_outputs: [],
     recipe_type_parameters: {}, recipe_type_configuration: {}, active_modifiers: initial,
   } })
   current = form.watch('active_modifiers')
@@ -24,7 +25,7 @@ function Harness() {
   const outputFields = useFieldArray({ control: form.control, name: 'base_outputs' })
   const utilityInputFields = useFieldArray({ control: form.control, name: 'base_utility_inputs' })
   const utilityOutputFields = useFieldArray({ control: form.control, name: 'base_utility_outputs' })
-  return <FormProvider {...form}><RecipeSettings {...{ inputFields, outputFields, utilityInputFields, utilityOutputFields }} previewDurationSeconds={1} previewInputRates={[]} previewOutputRates={[]} /></FormProvider>
+  return <FormProvider {...form}><button onClick={() => utilityInputFields.move(0, 1)}>Reorder utilities</button><RecipeSettings {...{ inputFields, outputFields, utilityInputFields, utilityOutputFields }} previewDurationSeconds={1} previewInputRates={[]} previewOutputRates={[]} /></FormProvider>
 }
 
 beforeEach(() => {
@@ -38,6 +39,33 @@ beforeEach(() => {
   })
 })
 afterEach(() => { vi.restoreAllMocks(); setLocale('zh-CN') })
+
+it.each([
+  { recipeTypeId: 'gt_electric', uid: 'utility-gt_energy', category: 'energy', id: 'gt_eu', routingLocked: true, timeBaseLocked: false },
+  { recipeTypeId: 'fluid_networked', uid: 'utility-cooling_water', category: 'fluid', id: 'water', routingLocked: false, timeBaseLocked: true },
+])('keeps $recipeTypeId utility permissions attached to resources after reordering', async ({ recipeTypeId, uid, category, id, routingLocked, timeBaseLocked }) => {
+  mount(<Harness recipeTypeId={recipeTypeId} utilities={[
+    { _uid: uid, category, id, amount: 4, is_utility: true },
+    { _uid: 'custom-utility', category: 'item', id: 'custom', amount: 2, is_utility: true },
+  ]} />)
+  const expectedFixed = { category: true, id: true, amount: false, time_base: timeBaseLocked, probability: true, routing: routingLocked, delete: true, io_toggle: true }
+  const checkPermissions = () => {
+    for (const resourceId of [id, 'custom']) {
+      const input = Array.from(document.querySelectorAll<HTMLInputElement>('[data-column="id"] input')).find(element => element.value === resourceId)
+      expect(input).toBeDefined()
+      const row = input!.closest('[data-column="id"]')!.parentElement!
+      for (const [column, locked] of Object.entries(expectedFixed)) {
+        const control = row.querySelector<HTMLInputElement | HTMLButtonElement>(`[data-column="${column}"] input, [data-column="${column}"] button`)
+        expect(control, `${resourceId} ${column}`).not.toBeNull()
+        expect(control!.disabled, `${resourceId} ${column}`).toBe(resourceId === id && locked)
+      }
+    }
+  }
+  checkPermissions()
+  await act(async () => required<HTMLButtonElement>('button').click())
+  expect(Array.from(document.querySelectorAll<HTMLInputElement>('[data-column="id"] input')).map(input => input.value)).toEqual(['custom', id])
+  checkPermissions()
+})
 
 it('moves fixed modifiers through native buttons without changing instance state', async () => {
   mount(<Harness />)

@@ -495,14 +495,14 @@ export function RecipeSettings(props: RecipeSettingsProps) {
               onIoTToggleItem={handleToggleUtilityIO}
               rateMap={utilityRateMap}
               categoryOptions={categoryOptions}
-              getCanDelete={(i) => !isFixedUtility(utilityItems[i])}
-              getAmountLocked={(i) => isUtilityFieldLocked(utilityItems[i], 'amount')}
-              getRoutingLocked={(i) => isUtilityFieldLocked(utilityItems[i], 'routing_mode')}
-              getCategoryLocked={(i) => isUtilityFieldLocked(utilityItems[i], 'category')}
-              getIdLocked={(i) => isUtilityFieldLocked(utilityItems[i], 'id')}
-              getTimeBaseLocked={(i) => isUtilityFieldLocked(utilityItems[i], 'time_base')}
-              getProbabilityLocked={(i) => isUtilityFieldLocked(utilityItems[i], 'probability')}
-              getIoToggleLocked={(i) => isFixedUtility(utilityItems[i])}
+              getCanDelete={(item) => !isFixedUtility(item)}
+              getAmountLocked={(item) => isUtilityFieldLocked(item, 'amount')}
+              getRoutingLocked={(item) => isUtilityFieldLocked(item, 'routing_mode')}
+              getCategoryLocked={(item) => isUtilityFieldLocked(item, 'category')}
+              getIdLocked={(item) => isUtilityFieldLocked(item, 'id')}
+              getTimeBaseLocked={(item) => isUtilityFieldLocked(item, 'time_base')}
+              getProbabilityLocked={(item) => isUtilityFieldLocked(item, 'probability')}
+              getIoToggleLocked={isFixedUtility}
                 />
               </details>
             </>}

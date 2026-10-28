@@ -7,7 +7,7 @@
     "configHash": "05acd280a68af100dbc443245b1b633c365fb24f0abf15bae023129724b4fb7c",
     "fingerprintVersion": 2
   },
-  "total": 1092,
+  "total": 1084,
   "diagnostics": [
     {
       "fingerprint": "0071f053cdbf7d7985945be29bf956b98ab4c782284b977ec5d3e32946f71648",
@@ -437,21 +437,6 @@
       "count": 1
     },
     {
-      "fingerprint": "096cbeb09e36355c2ea4cd4b35ea5dde1fbd18142dc425db2493ae19ed8ddf9e",
-      "tool": "typescript",
-      "code": 2345,
-      "file": "src/features/recipe/components/RecipeSettings.tsx",
-      "category": "Error",
-      "message": "Argument of type '{ is_utility_output: boolean; portId?: string | undefined; unit?: UnitExpression | undefined; displayUnit?: UnitExpression | undefined; occupancy_basis?: \"per_parallel_slot\" | ... 2 more ... | undefined; ... 12 more ...; _uid?: string | undefined; } | undefined' is not assignable to parameter of type 'Resource'.\n  Type 'undefined' is not assignable to type 'Resource'.",
-      "context": "getIoToggleLocked={(i) => isFixedUtility(utilityItems[i])}",
-      "scope": [
-        "FunctionDeclaration:RecipeSettings",
-        "ArrowFunction:(i)"
-      ],
-      "span": "utilityItems[i]",
-      "count": 1
-    },
-    {
       "fingerprint": "098b9dabd9bc6857cefdffd6f54a3653d5f6fb72a2a2484b60e6e37a15d9ae15",
       "tool": "typescript",
       "code": 18048,
@@ -614,21 +599,6 @@
       "count": 1
     },
     {
-      "fingerprint": "0c48d9ae68bebe7da27bba88768a75b5420e384980fb367cd1220bd944562cd5",
-      "tool": "typescript",
-      "code": 2345,
-      "file": "src/features/recipe/components/RecipeSettings.tsx",
-      "category": "Error",
-      "message": "Argument of type '{ is_utility_output: boolean; portId?: string | undefined; unit?: UnitExpression | undefined; displayUnit?: UnitExpression | undefined; occupancy_basis?: \"per_parallel_slot\" | ... 2 more ... | undefined; ... 12 more ...; _uid?: string | undefined; } | undefined' is not assignable to parameter of type 'Resource'.\n  Type 'undefined' is not assignable to type 'Resource'.",
-      "context": "getProbabilityLocked={(i) => isUtilityFieldLocked(utilityItems[i], 'probability')}",
-      "scope": [
-        "FunctionDeclaration:RecipeSettings",
-        "ArrowFunction:(i)"
-      ],
-      "span": "utilityItems[i]",
-      "count": 1
-    },
-    {
       "fingerprint": "0c7dc0de4d75ad5db81889032cbff408201f5d9afc9153c29e49c553c7390a65",
       "tool": "typescript",
       "code": 2532,
@@ -751,21 +721,6 @@
         "ArrowFunction:()"
       ],
       "span": "recipes.gt",
-      "count": 1
-    },
-    {
-      "fingerprint": "0e0cebb3f40edb3b66e5cfe2e37b521d37815cb0dc8f88cb89413e7139759ad4",
-      "tool": "typescript",
-      "code": 2345,
-      "file": "src/features/recipe/components/RecipeSettings.tsx",
-      "category": "Error",
-      "message": "Argument of type '{ is_utility_output: boolean; portId?: string | undefined; unit?: UnitExpression | undefined; displayUnit?: UnitExpression | undefined; occupancy_basis?: \"per_parallel_slot\" | ... 2 more ... | undefined; ... 12 more ...; _uid?: string | undefined; } | undefined' is not assignable to parameter of type 'Resource'.\n  Type 'undefined' is not assignable to type 'Resource'.",
-      "context": "getCanDelete={(i) => !isFixedUtility(utilityItems[i])}",
-      "scope": [
-        "FunctionDeclaration:RecipeSettings",
-        "ArrowFunction:(i)"
-      ],
-      "span": "utilityItems[i]",
       "count": 1
     },
     {
@@ -3114,21 +3069,6 @@
         "VariableDeclaration:catalog"
       ],
       "span": "entry",
-      "count": 1
-    },
-    {
-      "fingerprint": "31ffcb6cd3fae09adfaca2963c507ff668efba248e74b75d60afc0b4b5e07b9f",
-      "tool": "typescript",
-      "code": 2345,
-      "file": "src/features/recipe/components/RecipeSettings.tsx",
-      "category": "Error",
-      "message": "Argument of type '{ is_utility_output: boolean; portId?: string | undefined; unit?: UnitExpression | undefined; displayUnit?: UnitExpression | undefined; occupancy_basis?: \"per_parallel_slot\" | ... 2 more ... | undefined; ... 12 more ...; _uid?: string | undefined; } | undefined' is not assignable to parameter of type 'Resource'.\n  Type 'undefined' is not assignable to type 'Resource'.",
-      "context": "getIdLocked={(i) => isUtilityFieldLocked(utilityItems[i], 'id')}",
-      "scope": [
-        "FunctionDeclaration:RecipeSettings",
-        "ArrowFunction:(i)"
-      ],
-      "span": "utilityItems[i]",
       "count": 1
     },
     {
@@ -10842,21 +10782,6 @@
       "count": 1
     },
     {
-      "fingerprint": "ae644d48817b0dbdc1e44976524170f4e8b46cd4ed695bd507e4a9cb64f135e9",
-      "tool": "typescript",
-      "code": 2345,
-      "file": "src/features/recipe/components/RecipeSettings.tsx",
-      "category": "Error",
-      "message": "Argument of type '{ is_utility_output: boolean; portId?: string | undefined; unit?: UnitExpression | undefined; displayUnit?: UnitExpression | undefined; occupancy_basis?: \"per_parallel_slot\" | ... 2 more ... | undefined; ... 12 more ...; _uid?: string | undefined; } | undefined' is not assignable to parameter of type 'Resource'.\n  Type 'undefined' is not assignable to type 'Resource'.",
-      "context": "getCategoryLocked={(i) => isUtilityFieldLocked(utilityItems[i], 'category')}",
-      "scope": [
-        "FunctionDeclaration:RecipeSettings",
-        "ArrowFunction:(i)"
-      ],
-      "span": "utilityItems[i]",
-      "count": 1
-    },
-    {
       "fingerprint": "aee095d76be68b50bfef9df18f738bba687a8ac68f93d464be32b6e51eaaf68d",
       "tool": "typescript",
       "code": 2769,
@@ -15258,21 +15183,6 @@
       "count": 2
     },
     {
-      "fingerprint": "ea750854e26767ede5f7f0fe7b08b5411abe08855d3a85600fa01bf8fa357892",
-      "tool": "typescript",
-      "code": 2345,
-      "file": "src/features/recipe/components/RecipeSettings.tsx",
-      "category": "Error",
-      "message": "Argument of type '{ is_utility_output: boolean; portId?: string | undefined; unit?: UnitExpression | undefined; displayUnit?: UnitExpression | undefined; occupancy_basis?: \"per_parallel_slot\" | ... 2 more ... | undefined; ... 12 more ...; _uid?: string | undefined; } | undefined' is not assignable to parameter of type 'Resource'.\n  Type 'undefined' is not assignable to type 'Resource'.",
-      "context": "getRoutingLocked={(i) => isUtilityFieldLocked(utilityItems[i], 'routing_mode')}",
-      "scope": [
-        "FunctionDeclaration:RecipeSettings",
-        "ArrowFunction:(i)"
-      ],
-      "span": "utilityItems[i]",
-      "count": 1
-    },
-    {
       "fingerprint": "eaa4d87d1812344d2dbb4508693f43bda0abb39c7a189f368dbd936b5319fcee",
       "tool": "typescript",
       "code": 2532,
@@ -16470,21 +16380,6 @@
       "count": 1
     },
     {
-      "fingerprint": "fadad9eda01d6263e5075104b7b0218705f3c2ab4387e46aac8722d29ff9154b",
-      "tool": "typescript",
-      "code": 2345,
-      "file": "src/features/recipe/components/RecipeSettings.tsx",
-      "category": "Error",
-      "message": "Argument of type '{ is_utility_output: boolean; portId?: string | undefined; unit?: UnitExpression | undefined; displayUnit?: UnitExpression | undefined; occupancy_basis?: \"per_parallel_slot\" | ... 2 more ... | undefined; ... 12 more ...; _uid?: string | undefined; } | undefined' is not assignable to parameter of type 'Resource'.\n  Type 'undefined' is not assignable to type 'Resource'.",
-      "context": "getTimeBaseLocked={(i) => isUtilityFieldLocked(utilityItems[i], 'time_base')}",
-      "scope": [
-        "FunctionDeclaration:RecipeSettings",
-        "ArrowFunction:(i)"
-      ],
-      "span": "utilityItems[i]",
-      "count": 1
-    },
-    {
       "fingerprint": "fb52234e08a81af588f13a9e57d7bd34615edbe1dbe2d84a3e47d3ab181d7944",
       "tool": "typescript",
       "code": 2532,
@@ -16578,21 +16473,6 @@
         "ArrowFunction:()"
       ],
       "span": "result.package!.recipes[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "fcb142b7c1389f19cfd5e913c2c172419efd0f7af5f16a253eb4930cbf8bcd4e",
-      "tool": "typescript",
-      "code": 2345,
-      "file": "src/features/recipe/components/RecipeSettings.tsx",
-      "category": "Error",
-      "message": "Argument of type '{ is_utility_output: boolean; portId?: string | undefined; unit?: UnitExpression | undefined; displayUnit?: UnitExpression | undefined; occupancy_basis?: \"per_parallel_slot\" | ... 2 more ... | undefined; ... 12 more ...; _uid?: string | undefined; } | undefined' is not assignable to parameter of type 'Resource'.\n  Type 'undefined' is not assignable to type 'Resource'.",
-      "context": "getAmountLocked={(i) => isUtilityFieldLocked(utilityItems[i], 'amount')}",
-      "scope": [
-        "FunctionDeclaration:RecipeSettings",
-        "ArrowFunction:(i)"
-      ],
-      "span": "utilityItems[i]",
       "count": 1
     },
     {
