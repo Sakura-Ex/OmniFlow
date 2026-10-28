@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useTranslation } from '@/common/i18n'
+import { translateDiagnostic } from '@/common/i18n/translateDiagnostic'
 import { Icon } from '@/common/components/Icon'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
@@ -72,7 +73,7 @@ export function NetworkOverviewPanel({ inspection, onLocate, onReturn, canReturn
       </li>)}</ul></details>
     </>}
     {Boolean(overview?.issues.length) && <details><summary>{t('trace.issues', { count: overview!.issues.length })}</summary>
-      <p>{t('trace.incomplete')}</p><ul>{overview!.issues.map((issue, index) => <li key={index}>{issue.nodeId || issue.edgeId || issue.portKey}: {issue.message}</li>)}</ul>
+      <p>{t('trace.incomplete')}</p><ul>{overview!.issues.map((issue, index) => <li key={index}>{issue.nodeId || issue.edgeId || issue.portKey}: {translateDiagnostic(issue.message)}</li>)}</ul>
     </details>}
   </aside>
 }

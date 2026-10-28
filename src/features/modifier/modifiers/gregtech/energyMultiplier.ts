@@ -1,3 +1,4 @@
+import { multiplyFinite } from '@/common/numeric/finiteArithmetic'
 import type { RecipeModifierDefinition, PipelineContext } from '../../modifier.types'
 
 /**
@@ -28,7 +29,7 @@ export const energyMultiplierModifier: RecipeModifierDefinition = {
     return {
       utilityInputs: ctx.utilityInputs.map((r) =>
         r.utility_type === 'energy:gt_eu'
-          ? { ...r, amount: r.amount * multiplier }
+          ? { ...r, amount: multiplyFinite(r.amount, multiplier, `Energy ${r.id} amount`) }
           : { ...r }
       ),
     }

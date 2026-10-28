@@ -1,3 +1,4 @@
+import { assertResourceCategory, buildResourceId } from '@/common/utils/resourceId'
 import { useTranslation } from '@/common/i18n'
 import { useDocumentEdit } from '@/common/components/DocumentEditContext'
 import { useDraftState } from '@/common/components/DraftStateContext'
@@ -135,6 +136,7 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
   const commitCategoryId = (tempKey: string) => {
     const newId = newCatIds[tempKey]?.trim()
     if (!newId || newId === tempKey) return
+    try { assertResourceCategory(newId) } catch (error) { setError(String(error)); return }
     if (Object.hasOwn(draft.categories, newId)) { setError(t('editor.categoryExists')); return }
     setError('')
     const def = draft.categories[tempKey]
@@ -178,7 +180,8 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
   const commitOverrideKey = (tempKey: string) => {
     const edit = ovEdits[tempKey]
     if (!edit || !edit.cat.trim() || !edit.asset.trim()) return
-    const newKey = `${edit.cat.trim()}:${edit.asset.trim()}`
+    try { assertResourceCategory(edit.cat.trim()) } catch (error) { setError(String(error)); return }
+    const newKey = buildResourceId(edit.cat.trim(), edit.asset.trim())
     if (newKey === tempKey) return
     if (Object.hasOwn(draft.overrides, newKey)) { setError(t('editor.overrideExists')); return }
     setError('')

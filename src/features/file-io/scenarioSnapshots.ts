@@ -1,3 +1,4 @@
+import { UtcDateTimeSchema } from '@/common/schemas/dateTime.schema'
 import { z } from 'zod'
 import { db } from '@/common/db/omniflowDb'
 import { generateId } from '@/common/utils/id'
@@ -8,7 +9,7 @@ import type { NetworkCompileInput } from '@/features/calculation/networkCompiler
 const metadata = z.object({
   id: z.string().trim().min(1),
   name: z.string().trim().min(1).max(200),
-  createdAt: z.string().datetime(),
+  createdAt: UtcDateTimeSchema,
   document: z.unknown(),
 }).strict()
 
@@ -145,12 +146,24 @@ export async function saveScenarioSnapshot(snapshot: ScenarioSnapshot): Promise<
  * @returns Valid snapshots and per-record failures; no records are modified or removed.
  */
 export async function listScenarioSnapshots(): Promise<{ snapshots: ScenarioSnapshot[]; issues: Array<{ id: string; message: string }> }> {
-  const records = await db.savedScenarios.orderBy('createdAt').reverse().toArray()
+  // Secondary indexes omit missing/non-indexable values, including damaged dates.
+  // Enumerate retained records before validating so recovery can report every issue.
+  const records = await db.savedScenarios.toArray()
   const snapshots: ScenarioSnapshot[] = [], issues: Array<{ id: string; message: string }> = []
   for (const record of records) {
     try { snapshots.push(readScenarioSnapshot(record)) }
     catch (error) { issues.push({ id: record.id, message: String(error) }) }
   }
+  snapshots.sort((left, right) => {
+    // The schema accepts minute precision and arbitrary fractional seconds in UTC.
+    // Compare padded components rather than rounding through Date's milliseconds.
+    const [leftTime = '', leftFraction = ''] = left.createdAt.slice(0, -1).split('.')
+    const [rightTime = '', rightFraction = ''] = right.createdAt.slice(0, -1).split('.')
+    const seconds = rightTime.padEnd(19, ':00').localeCompare(leftTime.padEnd(19, ':00'))
+    const width = Math.max(leftFraction.length, rightFraction.length)
+    return seconds || rightFraction.padEnd(width, '0').localeCompare(leftFraction.padEnd(width, '0'))
+      || right.id.localeCompare(left.id)
+  })
   return { snapshots, issues }
 }
 

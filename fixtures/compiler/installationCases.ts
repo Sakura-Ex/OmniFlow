@@ -1,5 +1,6 @@
+import { endpointNode } from '../graphNodes'
 import { compileNetwork, type NetworkCompileInput } from '@/features/calculation/networkCompiler'
-import { portKey } from '@/features/calculation/topology'
+import { portKey } from '@/common/utils/portAddress'
 
 /**
  * Build real operating vectors for installation and dispatch acceptance cases.
@@ -23,7 +24,7 @@ export function installationInputs(base: () => NetworkCompileInput) {
   delete dispatch.configuration!.ports[portKey('s', 's')]
   dispatch.recipes.r.inputs = []
   dispatch.recipes.r.outputs = [{ portId: 'out', category: 'energy', id: 'power', amount: 1, time_base: 'rate_per_sec', unit: [{ baseUnitId: 'EU', exponent: 1 }] }]
-  dispatch.nodes.find(node => node.id === 't')!.data.ports = [{ portId: 't', category: 'energy', id: 'power', amount: 60, unit: [{ baseUnitId: 'EU', exponent: 1 }] }]
+  endpointNode(dispatch.nodes.find(node => node.id === 't')!).data.ports = [{ portId: 't', category: 'energy', id: 'power', amount: 60, unit: [{ baseUnitId: 'EU', exponent: 1 }] }]
   dispatch.configuration!.machines.r = { installed: 100, operatingUpper: null }
   dispatch.configuration!.ports[portKey('t', 't')].boundary = { kind: 'delivery', mode: 'exact', amount: 60, capacity: null }
   return [

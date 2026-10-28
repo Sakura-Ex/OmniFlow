@@ -1,5 +1,5 @@
 import type { Edge, Node } from 'reactflow'
-import { portKey } from './topology'
+import { portKey } from '@/common/utils/portAddress'
 
 /** Located evidence may name nodes, specific ports, or broken physical edges. */
 export interface ProblemLocation {

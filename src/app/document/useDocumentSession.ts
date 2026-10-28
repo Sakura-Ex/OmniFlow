@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { t } from '@/common/i18n'
-import { createSaveBaseline } from '@/common/utils/saveBaseline'
-import { captureDocument } from '@/features/file-io/captureDocument'
+import { documentKey } from '@/common/utils/saveBaseline'
+import { createDocumentCapture } from '@/features/file-io/captureDocument'
 import type { PersistedCanvasDocument } from '@/features/file-io/canvasDocument'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
@@ -21,30 +21,31 @@ export function useDocumentSession() {
   // Whole-document edits invalidate pending work but remain edits of this recovery session.
   const invalidateDocumentIdentity = useCallback(() => { identity.current = Symbol('document') }, [])
   const markOpened = useCallback(() => { invalidateDocumentIdentity(); recovery.current?.replace() }, [invalidateDocumentIdentity])
-  const [baseline] = useState(() => createSaveBaseline(captureDocument()))
+  const [capture] = useState(createDocumentCapture)
+  const baseline = useRef(capture().key)
   const update = useCallback(() => {
-    const document = captureDocument()
-    const dirty = baseline.isDirty(document)
-    recovery.current?.observe(document)
+    const captured = capture()
+    const dirty = baseline.current !== captured.key
+    recovery.current?.observe(captured)
     if (useCanvasStore.getState().isDirty !== dirty) useCanvasStore.setState({ isDirty: dirty })
-  }, [baseline])
+  }, [capture])
   useEffect(() => {
     // Initial graph seeding precedes this effect; it is not a user's unsaved edit.
-    baseline.markSaved(captureDocument())
-    recovery.current = createRecoveryWriter(captureDocument, setRecoveryError)
+    baseline.current = capture(true).key
+    recovery.current = createRecoveryWriter(() => capture(true), setRecoveryError)
     update()
     const dispose = [useCanvasStore.subscribe(update), useRecipeStore.subscribe(update),
       useSettingsStore.subscribe(update), useGlobalResourceTable.subscribe(update), useNodeDisplayStore.subscribe(update)]
     const leave = (event: BeforeUnloadEvent) => {
-      if (!baseline.isDirty(captureDocument())) return
+      if (baseline.current === capture(true).key) return
       event.preventDefault()
       event.returnValue = ''
     }
     window.addEventListener('beforeunload', leave)
     return () => { recovery.current?.dispose(); recovery.current = null; invalidateDocumentIdentity(); dispose.forEach(stop => stop()); window.removeEventListener('beforeunload', leave) }
-  }, [baseline, update, invalidateDocumentIdentity])
-  const markSaved = useCallback((snapshot: PersistedCanvasDocument) => { baseline.markSaved(snapshot); update() }, [baseline, update])
-  const confirmReplace = useCallback(() => !baseline.isDirty(captureDocument()) || window.confirm(t('shell.discardDocument')), [baseline])
+  }, [capture, update, invalidateDocumentIdentity])
+  const markSaved = useCallback((snapshot: PersistedCanvasDocument) => { baseline.current = documentKey(snapshot); update() }, [update])
+  const confirmReplace = useCallback(() => baseline.current === capture(true).key || window.confirm(t('shell.discardDocument')), [capture])
   const retryRecovery = useCallback(() => recovery.current?.retry(), [])
   return { markSaved, confirmReplace, getDocumentIdentity, markOpened, invalidateDocumentIdentity, recoveryError, retryRecovery }
 }

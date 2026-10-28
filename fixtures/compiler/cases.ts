@@ -1,21 +1,24 @@
+import { fixtureValue } from '../assertions'
+import { endpointNode } from '../graphNodes'
 import { inputSupplyCases } from './inputSupplyCases'
 import { installationCases } from './installationCases'
 import { splitterCases } from './splitterCases'
 import { compileNetwork } from '@/features/calculation/networkCompiler'
-import type { Node, Edge } from 'reactflow'
+import type { Edge } from 'reactflow'
+import type { GraphNode as Node } from '@/common/types/graphNode'
 import type { RecipeNodeData } from '@/common/types/recipe'
 import type { NetworkCompileInput } from '@/features/calculation/networkCompiler'
 import { emptyNetworkConfiguration } from '@/features/calculation/networkConfig'
-import { portKey } from '@/features/calculation/topology'
+import { portKey } from '@/common/utils/portAddress'
 import { modifierRegistry } from '@/features/modifier/modifier.registry'
 
 /** Small complete graph reused as real cross-language solver input. */
 export function compilerFixture(): NetworkCompileInput {
   const recipe: RecipeNodeData = { recipe_id: 'r', machine_name: 'test', system: 'vanilla', recipe_type_id: 'custom_generic', recipe_type_parameters: {}, duration_seconds: 1, inputs: [{ portId: 'in', category: 'item', id: 'ore', amount: 1 }], outputs: [{ portId: 'out', category: 'item', id: 'plate', amount: 1 }], metadata: {} }
   const nodes: Node[] = [
-    { id: 'r', type: 'recipeNode', position: { x: 0, y: 0 }, data: {} },
-    { id: 's', type: 'sourceNode', position: { x: 0, y: 0 }, data: { ports: [{ portId: 's', category: 'item', id: 'ore', amount: 10 }] } },
-    { id: 't', type: 'targetNode', position: { x: 0, y: 0 }, data: { ports: [{ portId: 't', category: 'item', id: 'plate', amount: 10 }] } },
+    { id: 'r', type: 'recipeNode' as const, position: { x: 0, y: 0 }, data: {} },
+    { id: 's', type: 'sourceNode' as const, position: { x: 0, y: 0 }, data: { ports: [{ portId: 's', category: 'item', id: 'ore', amount: 10 }] } },
+    { id: 't', type: 'targetNode' as const, position: { x: 0, y: 0 }, data: { ports: [{ portId: 't', category: 'item', id: 'plate', amount: 10 }] } },
   ]
   const edges: Edge[] = [{ id: 'a', source: 's', target: 'r', sourceHandle: 's', targetHandle: 'in' }, { id: 'b', source: 'r', target: 't', sourceHandle: 'out', targetHandle: 't' }]
   const configuration = emptyNetworkConfiguration()
@@ -95,14 +98,14 @@ export function compilerCases() {
   }, 'success', [0, 0, 6])
   add('same-level-normalized-weight', input => {
     input.recipes.r.outputs[0] = { portId: 'out', category: 'item', id: 'ore', amount: 0 }
-    input.nodes[2].data.ports[0].id = 'ore'
+    fixtureValue(endpointNode(input.nodes[2]).data.ports[0]).id = 'ore'
     input.edges[1] = { id: 'b', source: 's', target: 't', sourceHandle: 's', targetHandle: 't' }
-    input.nodes.push({ id: 'u', type: 'targetNode', position: { x: 0, y: 0 }, data: { ports: [{ portId: 'u', category: 'item', id: 'ore', amount: 1 }] } })
+    input.nodes.push({ id: 'u', type: 'targetNode' as const, position: { x: 0, y: 0 }, data: { ports: [{ portId: 'u', category: 'item', id: 'ore', amount: 1 }] } })
     input.edges.push({ id: 'c', source: 's', target: 'u', sourceHandle: 's', targetHandle: 'u' })
     input.configuration!.ports[portKey('u', 'u')] = { scopeId: 'document', busId: 'default', semantics: { kind: 'flow' }, boundary: { kind: 'delivery', mode: 'maximize', amount: 0, capacity: null, objective: { priority: 0, weight: 2, scale: 1 } } }
   }, 'success', [0, 10, 0, 10])
   add('same-level-fixed-ratio', input => {
-    input.nodes.push({ id: 'u', type: 'targetNode', position: { x: 0, y: 0 }, data: { ports: [{ portId: 'u', category: 'item', id: 'plate', amount: 1 }] } })
+    input.nodes.push({ id: 'u', type: 'targetNode' as const, position: { x: 0, y: 0 }, data: { ports: [{ portId: 'u', category: 'item', id: 'plate', amount: 1 }] } })
     input.edges.push({ id: 'c', source: 'r', target: 'u', sourceHandle: 'out', targetHandle: 'u' })
     input.configuration!.ports[portKey('t', 't')].boundary = { kind: 'delivery', mode: 'maximize', amount: 0, capacity: null, objective: { priority: 0, weight: 1, scale: 1, ratioGroup: 'products', ratio: 1 } }
     input.configuration!.ports[portKey('u', 'u')] = { scopeId: 'document', busId: 'default', semantics: { kind: 'flow' }, boundary: { kind: 'delivery', mode: 'maximize', amount: 0, capacity: null, objective: { priority: 0, weight: 1, scale: 1, ratioGroup: 'products', ratio: 3 } } }
@@ -126,8 +129,8 @@ export function compilerCases() {
   const dualWater = (input: NetworkCompileInput, coolingAmount: number, firstCapacity: number) => {
     input.recipes.r.inputs[0] = { ...input.recipes.r.inputs[0], category: 'fluid', id: 'water', amount: 2 }
     input.recipes.r.inputs.push({ portId: 'cooling', category: 'fluid', id: 'water', amount: coolingAmount })
-    input.nodes.find(node => node.id === 's')!.data.ports[0] = { portId: 's', category: 'fluid', id: 'water', amount: 1 }
-    input.nodes.push({ id: 's2', type: 'sourceNode', position: { x: 0, y: 0 }, data: { ports: [{ portId: 's2', category: 'fluid', id: 'water', amount: 1 }] } })
+    endpointNode(input.nodes.find(node => node.id === 's')!).data.ports[0] = { portId: 's', category: 'fluid', id: 'water', amount: 1 }
+    input.nodes.push({ id: 's2', type: 'sourceNode' as const, position: { x: 0, y: 0 }, data: { ports: [{ portId: 's2', category: 'fluid', id: 'water', amount: 1 }] } })
     input.edges.push({ id: 'cooling', source: 's2', target: 'r', sourceHandle: 's2', targetHandle: 'cooling' })
     input.configuration!.ports[portKey('s', 's')].boundary = { kind: 'source', capacity: firstCapacity }
     input.configuration!.ports[portKey('s2', 's2')] = { scopeId: 'document', busId: 'default', semantics: { kind: 'flow' }, boundary: { kind: 'source', capacity: 100 } }

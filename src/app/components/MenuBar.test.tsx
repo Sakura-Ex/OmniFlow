@@ -1,12 +1,38 @@
-import { expect, it, vi } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import { isValidElement, type ReactElement, type ReactNode } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { MenuBar, type MenuBarProps } from './MenuBar'
+import { ShortcutHelp } from './ShortcutHelp'
 
 vi.mock('react', async original => ({ ...await original<typeof import('react')>(), useRef: (current: unknown) => ({ current }) }))
 vi.mock('@/common/i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 vi.mock('@/features/settings/nodeDisplay.store', async original => {
   const module = await original<typeof import('@/features/settings/nodeDisplay.store')>()
   return { ...module, useNodeDisplayStore: Object.assign((select: (state: ReturnType<typeof module.useNodeDisplayStore.getState>) => unknown) => select(module.useNodeDisplayStore.getState()), module.useNodeDisplayStore) }
+})
+
+afterEach(() => vi.unstubAllGlobals())
+
+it.each([['Win32', 'Ctrl'], ['MacIntel', '⌘']])('uses consistent shortcut labels on %s', (platform, modifier) => {
+  vi.stubGlobal('navigator', { platform })
+  const menu = productionCommands(0, undefined, { openMenu: 'edit' })
+  const help = renderToStaticMarkup(<ShortcutHelp onClose={vi.fn()} />).replace(/\s*\+\s*/g, '+')
+  for (const [action, chord] of [['undo', `${modifier}+Z`], ['copy', `${modifier}+C`], ['cut', `${modifier}+X`], ['paste', `${modifier}+V`], ['duplicate', `${modifier}+D`]]) {
+    const command = menu.controls.find(control => control.type === 'button' && text(control).startsWith(`action.${action}`))!
+    expect(text(command)).toBe(`action.${action}${chord}`)
+    expect(help).toContain(`<kbd>${chord}</kbd>`)
+  }
+  const select = productionCommands(0, undefined, { openMenu: 'select' })
+  expect(select.controls.some(control => control.type === 'button' && text(control) === `action.selectAll${modifier}+A`)).toBe(true)
+  expect(help).toContain(`<kbd>${modifier}+A</kbd>`)
+  expect(help).toContain(`<kbd>${modifier}+Shift+Z / ${modifier}+Y</kbd>`)
+})
+
+it.each([['Win32', 'Ctrl'], ['MacIntel', '⌘']])('labels both redo alternatives with a modifier on %s', (platform, modifier) => {
+  vi.stubGlobal('navigator', { platform })
+  const menu = productionCommands(0, undefined, { openMenu: 'edit' })
+  const redo = menu.controls.find(control => control.type === 'button' && text(control).startsWith('action.redo'))!
+  expect(text(redo)).toBe(`action.redo${modifier}+Shift+Z / ${modifier}+Y`)
 })
 
 /** Menu interaction state exposed by the actual rendered buttons. */

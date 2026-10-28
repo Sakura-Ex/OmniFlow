@@ -29,7 +29,7 @@ export async function requestCalculation(request: LPRequest, options: {
     cancelled = true
     // Never reuse the aborted POST signal: queued work must still be removable.
     void (async () => {
-      try { await send(`${backend}/api/calculate/${encodeURIComponent(request.request_id)}`, { method: 'DELETE', signal: AbortSignal.timeout(2000) }) }
+      try { await send(`${backend}/api/calculate?request_id=${encodeURIComponent(request.request_id)}`, { method: 'DELETE', signal: AbortSignal.timeout(2000) }) }
       catch { /* Best effort; dispatched native work remains solver-budget bounded. */ }
     })()
   }

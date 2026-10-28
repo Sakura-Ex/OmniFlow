@@ -1,32 +1,35 @@
-import { gtEuPerTick } from './gtUnits'
+import { multiplyFinite, divideFinite } from '@/common/numeric/finiteArithmetic'
+import { gtEuPerTick } from '@/data/recipeTypes/gtUnits'
 import type { RecipeModifierDefinition, PipelineContext } from '../../modifier.types'
 import type { Resource } from '@/common/types/resource'
-import { computePowerPool, toGtHatches, toFiniteNumber } from './gtPower'
+import { computePowerPool, toGtHatches, toFiniteNumber } from '@/data/recipeTypes/gtPower'
 
 /**
  * Evaluate how many parallel operations are possible given the machine's energy pool.
  *
  * The actual parallel count is the minimum of `floor(totalEuPerTick / baseEuPerTick)` and the
  * user-configured `parallelLimit`. Returns `canStart: false` when the machine lacks sufficient
- * energy or the calculated parallel count is zero.
+ * energy or the calculated parallel count is zero. Native zero-demand recipes use the user limit.
  *
  * @param uiState - The parallel modifier UI state, expected to contain `energyHatches` and `parallelLimit`.
  * @param baseEuPerTick - The recipe's baseline EU-per-tick consumption for a single operation.
  * @returns An object indicating whether the machine can start, the actual parallel count, total EU/t, and the highest voltage tier.
  */
-export function evaluateGtParallel(
+function evaluateGtParallel(
   uiState: Record<string, unknown>,
   baseEuPerTick: number
 ): { canStart: boolean; actualParallel: number; totalEuPerTick: number; highestTier: string } {
   const hatches = toGtHatches(uiState.energyHatches)
   const { totalEuPerTick, highestTier } = computePowerPool(hatches)
 
-  if (baseEuPerTick <= 0 || totalEuPerTick <= 0) {
+  const parallelLimit = Math.max(1, Math.min(1048576, Math.floor(toFiniteNumber(uiState.parallelLimit, 4))))
+  // Zero-demand recipes use the explicit user limit instead of a power-derived bound.
+  if (baseEuPerTick === 0) return { canStart: true, actualParallel: parallelLimit, totalEuPerTick, highestTier }
+  if (baseEuPerTick < 0 || totalEuPerTick <= 0) {
     return { canStart: false, actualParallel: 0, totalEuPerTick, highestTier }
   }
 
-  const parallelLimit = Math.max(1, Math.min(1048576, Math.floor(toFiniteNumber(uiState.parallelLimit, 4))))
-  const actualParallel = Math.min(Math.floor(totalEuPerTick / baseEuPerTick), parallelLimit)
+  const actualParallel = Math.min(Math.floor(divideFinite(totalEuPerTick, baseEuPerTick, 'Parallel power ratio')), parallelLimit)
 
   if (actualParallel <= 0) {
     return { canStart: false, actualParallel: 0, totalEuPerTick, highestTier }
@@ -39,11 +42,11 @@ export function evaluateGtParallel(
  * GT Parallel modifier plugin.
  *
  * Scales all resource inputs and outputs by the number of parallel operations the machine's
- * energy pool can sustain. When insufficient energy is available, the machine is stopped.
+ * energy pool can sustain. Insufficient power skips this step; the recipe type checks final eligibility.
  */
 export const gtParallelModifier: RecipeModifierDefinition = {
   apiVersion: 2,
-  version: 2,
+  version: 3,
   id: 'gt_parallel',
   name: 'GT Parallel',
   compatible_recipe_types: ['gt_electric'],
@@ -61,14 +64,14 @@ export const gtParallelModifier: RecipeModifierDefinition = {
     const result = evaluateGtParallel({ ...uiState, energyHatches: ctx.typeConfiguration.energyHatches }, baseEu)
 
     if (!result.canStart) {
-      return { machineStopped: true, reason: '供电不足，请提高能源仓电压或数量。' }
+      return { reason: '供电不足，请提高能源仓电压或数量。' }
     }
 
     if (result.actualParallel <= 1) return { actualParallel: 1 }
 
     const p = result.actualParallel
     const mul = (r: Resource) =>
-      r.scaling === 'per_running_machine' || r.scaling === 'per_installed_machine' || (r.consumable === false && r.occupancy_basis !== 'per_parallel_slot' && r.scaling !== 'per_parallel_slot') ? { ...r } : { ...r, amount: r.amount * p }
+      r.scaling === 'per_running_machine' || r.scaling === 'per_installed_machine' || (r.consumable === false && r.occupancy_basis !== 'per_parallel_slot' && r.scaling !== 'per_parallel_slot') ? { ...r } : { ...r, amount: multiplyFinite(r.amount, p, `Parallel ${r.id} amount`) }
 
     return {
       actualParallel: p,

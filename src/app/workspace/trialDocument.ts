@@ -39,7 +39,7 @@ export function applyConstraintTrial(input: NetworkCompileInput, changes: Constr
       networkConfiguration: candidate.input.configuration!,
       nodes: changes.some(change => change.kind === 'splitter') ? canvas.nodes.map(node => {
         const change = changes.find(item => item.kind === 'splitter' && item.nodeId === node.id)
-        return change ? { ...node, data: { ...node.data, capacity: change.upper } } : node
+        return change && node.type === 'splitterNode' ? { ...node, data: { ...node.data, capacity: change.upper } } : node
       }) : canvas.nodes,
       isDirty: true,
     })

@@ -3,6 +3,7 @@ import type { ComponentProps, KeyboardEvent, RefObject } from 'react'
 import { Icon } from '@/common/components/Icon'
 import { useTranslation } from '@/common/i18n'
 import styles from './MenuBar.module.css'
+import { shortcutLabel as shortcut } from './shortcutLabel'
 import { useNodeDisplayStore } from '@/features/settings/nodeDisplay.store'
 import { NODE_DISPLAY_MODES } from '@/common/types/nodeDisplay'
 import type { ManualLayoutAction } from '@/features/canvas/manualLayout'
@@ -23,7 +24,7 @@ export type MenuBarProps = {
   handleImportClick: () => void
   undo: () => void
   redo: () => void
-  handleCopy: () => Promise<void>
+  handleCopy: () => Promise<unknown>
   handleCut: () => Promise<void>
   handlePaste: () => Promise<void>
   handleDuplicate: () => void
@@ -121,8 +122,6 @@ export function MenuBar(props: MenuBarProps) {
     hasSelection = true, hasSelectedNodes = true, hasSelectedEdges = true,
     hasSelectedRecipes = true, hasCanvasContent = true,
   } = props
-  const shortcutModifier = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'
-  const shortcut = (key: string) => `${shortcutModifier}+${key}`
   const menus: Record<typeof menuIds[number], (MenuAction | null)[]> = {
     file: [
       { label: t('action.new'), icon: 'plus', action: props.onNewCanvas },
@@ -145,7 +144,7 @@ export function MenuBar(props: MenuBarProps) {
       { label: t('action.redo'), icon: 'redo', action: props.redo, shortcut: shortcut('Shift+Z / Y'), disabled: props.canRedo === false },
       null,
       { label: t('action.cut'), icon: 'cut', action: props.handleCut, shortcut: shortcut('X'), disabled: !hasSelectedNodes },
-      { label: t('action.copy'), icon: 'copy', action: props.handleCopy, shortcut: shortcut('C'), disabled: !hasSelectedNodes },
+      { label: t('action.copy'), icon: 'copy', action: async () => { await props.handleCopy() }, shortcut: shortcut('C'), disabled: !hasSelectedNodes },
       { label: t('action.paste'), icon: 'paste', action: props.handlePaste, shortcut: shortcut('V') },
       { label: t('action.duplicate'), icon: 'duplicate', action: props.handleDuplicate, shortcut: shortcut('D'), disabled: !hasSelectedNodes },
       null,
@@ -171,25 +170,25 @@ export function MenuBar(props: MenuBarProps) {
       { label: t('action.includeGlobalBus'), icon: 'link', action: props.onToggleGlobalBus, checked: props.includeGlobalBus },
     ],
     arrange: [
-      ...(['horizontal', 'vertical'] as const).map((direction, index): MenuAction => ({
-        label: t((['action.arrangeLeftToRight', 'action.arrangeTopToBottom'] as const)[index]), icon: 'wand',
+      ...([['horizontal', 'action.arrangeLeftToRight'], ['vertical', 'action.arrangeTopToBottom']] as const).map(([direction, label]): MenuAction => ({
+        label: t(label), icon: 'wand',
         action: props.onProductionLayout ? () => props.onProductionLayout!(direction) : undefined,
         disabled: (props.selectedNodeCount ?? 0) < 2,
       })),
-      ...(['horizontal', 'vertical'] as const).map((direction, index): MenuAction => ({
-        label: t((['action.arrangeGroupsLeftToRight', 'action.arrangeGroupsTopToBottom'] as const)[index]), icon: 'folder',
+      ...([['horizontal', 'action.arrangeGroupsLeftToRight'], ['vertical', 'action.arrangeGroupsTopToBottom']] as const).map(([direction, label]): MenuAction => ({
+        label: t(label), icon: 'folder',
         action: props.onProductionLayout ? () => props.onProductionLayout!(direction, true) : undefined,
         disabled: (props.selectedNodeCount ?? 0) < 2,
       })),
       null,
-      ...(['left', 'center', 'right', 'top', 'middle', 'bottom'] as const).map((direction, index): MenuAction => ({
-        label: t((['action.alignLeft', 'action.alignCenter', 'action.alignRight', 'action.alignTop', 'action.alignMiddle', 'action.alignBottom'] as const)[index]),
+      ...([['left', 'action.alignLeft'], ['center', 'action.alignCenter'], ['right', 'action.alignRight'], ['top', 'action.alignTop'], ['middle', 'action.alignMiddle'], ['bottom', 'action.alignBottom']] as const).map(([direction, label]): MenuAction => ({
+        label: t(label),
         icon: 'selectAll', action: props.onManualLayout ? () => props.onManualLayout!(direction) : undefined,
         disabled: (props.selectedNodeCount ?? 0) < 2,
       })),
       null,
-      ...(['horizontal', 'vertical'] as const).map((direction, index): MenuAction => ({
-        label: t((['action.distributeHorizontally', 'action.distributeVertically'] as const)[index]),
+      ...([['horizontal', 'action.distributeHorizontally'], ['vertical', 'action.distributeVertically']] as const).map(([direction, label]): MenuAction => ({
+        label: t(label),
         icon: 'selectAll', action: props.onManualLayout ? () => props.onManualLayout!(direction) : undefined,
         disabled: (props.selectedNodeCount ?? 0) < 3,
       })),

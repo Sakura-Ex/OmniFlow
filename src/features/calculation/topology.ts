@@ -1,19 +1,14 @@
-import type { Edge, Node } from 'reactflow'
+import { portKey } from '@/common/utils/portAddress'
+import type { Edge } from 'reactflow'
+import type { GraphNode as Node } from '@/common/types/graphNode'
 import type { RecipeNodeData } from '@/common/types/recipe'
 import type { UnitSnapshot } from '@/common/types/units'
 import { buildNetName, buildGlobalName, buildVoidName } from '@/common/utils/resourceId'
 import { DEFAULT_UNIT_SNAPSHOT } from '@/common/units/defaults'
 import { graphPorts, connectionIssue, type GraphPort } from './graphPorts'
 
-/**
- * Persistent node/port address; JSON avoids delimiter collisions.
- * @returns Unambiguous serialized node/port address.
- * @param nodeId - Persistent node identity.
- * @param portId - Persistent port identity within the node.
- */
-export const portKey = (nodeId: string, portId: string): string => JSON.stringify([nodeId, portId])
 /** Net lookup is keyed by port identity, never resource identity. */
-export type NetLookupTable = Map<string, string>
+type NetLookupTable = Map<string, string>
 /** Final topology retains gross ports as provenance. */
 export interface TopologicalNets {
   lookup: NetLookupTable

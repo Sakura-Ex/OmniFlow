@@ -9,7 +9,7 @@ const portAddress = z.string().refine(value => {
   } catch { return false }
 }, 'Port address must be a JSON pair of nonblank node and port identities')
 const objective = z.object({
-  priority: z.number().int().nonnegative(),
+  priority: nonnegative.refine(Number.isInteger, 'Expected an integer'),
   weight: z.number().finite().positive(),
   scale: z.number().finite().positive(),
   ratioGroup: identifier.optional(),
@@ -37,8 +37,8 @@ export const NetworkConfigurationSchema = z.object({
     ]).default({ kind: 'flow' }),
     boundary: BoundarySchema.optional(),
   }).strict()),
-  machines: z.record(identifier, z.object({ installed: nonnegative.int().nullable(), existing: nonnegative.int().optional(), operatingUpper: nonnegative.nullable() }).strict()),
-  minimizeMachines: z.object({ priority: z.number().int().nonnegative(), weight: z.number().finite().positive(), scale: z.number().finite().positive() }).strict().optional(),
+  machines: z.record(identifier, z.object({ installed: nonnegative.refine(Number.isInteger, 'Expected an integer').nullable(), existing: nonnegative.refine(Number.isInteger, 'Expected an integer').optional(), operatingUpper: nonnegative.nullable() }).strict()),
+  minimizeMachines: z.object({ priority: nonnegative.refine(Number.isInteger, 'Expected an integer'), weight: z.number().finite().positive(), scale: z.number().finite().positive() }).strict().optional(),
 }).strict()
 
 /** Validated boundary policy. */

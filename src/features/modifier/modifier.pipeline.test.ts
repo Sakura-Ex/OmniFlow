@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import type { RecipeNodeData } from '@/common/types/recipe'
+import type { Resource } from '@/common/types/resource'
 import { DEFAULT_UNIT_SNAPSHOT } from '@/common/units/defaults'
 import { modifierRegistry } from './modifier.registry'
 import { runModifierPipeline, flattenForBackend, computationKey } from './modifier.pipeline'
@@ -7,6 +8,8 @@ import { ensureRecipeDataShape } from './modifier.normalize'
 import { changeRecipeType } from './recipeTypeTransition'
 import { captureRecipeTypeUtilityOverrides } from './recipeTypeUtilities'
 import { recipeTypeRegistry } from '@/data/recipeTypes'
+import { gtEuPerTick } from '@/data/recipeTypes/gtUnits'
+import { UnitSystem } from '@/common/units/UnitSystem'
 import type { RecipeModifierDefinition } from './modifier.types'
 
 const recipe: RecipeNodeData = {
@@ -15,7 +18,208 @@ const recipe: RecipeNodeData = {
 }
 const gt: RecipeNodeData = { ...recipe, system: 'gregtech', recipe_type_id: 'gt_electric', recipe_type_parameters: { eu_per_tick: 32 }, metadata: {}, recipe_type_configuration: { energyHatches: [{ tier: 'HV', amps: 1 }] } }
 
+describe('built-in modifier arithmetic contracts', () => {
+  it('retains public GT helper compatibility for absent energy and omitted time base', () => {
+    const units = new UnitSystem({ ...DEFAULT_UNIT_SNAPSHOT, ticksPerSecond: 40 })
+    expect(gtEuPerTick([], 4, units)).toBe(0)
+    expect(gtEuPerTick([{ category: 'fluid', id: 'steam', amount: 7 }], 4, units)).toBe(0)
+    // This helper accepts unshaped ports; generated pipeline ports always declare a time base.
+    expect(gtEuPerTick([{ category: 'energy', id: 'gt_eu', utility_type: 'energy:gt_eu', amount: 0.032,
+      unit: [{ baseUnitId: 'EU', prefixId: 'k', exponent: 1 }],
+    }], 4, units)).toBe(32)
+  })
+
+  it.each([
+    { definition_id: 'energy_multiplier', uiState: { multiplier: 2 }, tier: 'LV', duration: 4, euRate: 1280 },
+    { definition_id: 'gt_overclocker', uiState: {}, tier: 'HV', duration: 1, euRate: 10240 },
+  ])('$definition_id preserves custom utility input while changing GT power', ({ definition_id, uiState, tier, duration, euRate }) => {
+    const result = runModifierPipeline({ ...gt,
+      recipe_type_configuration: { energyHatches: [{ tier, amps: 1 }] },
+      base_utility_inputs: [{ category: 'fluid', id: 'steam', amount: 7, time_base: 'rate_per_sec',
+        portId: 'custom-steam-port', _uid: 'custom-steam', utility_type: 'fluid:steam', is_utility: true }],
+      active_modifiers: [{ instance_id: 'step', definition_id, uiState }],
+    })
+    expect(result.utility_inputs.find(port => port.id === 'steam')).toMatchObject({
+      category: 'fluid', id: 'steam', portId: 'custom-steam-port', _uid: 'custom-steam',
+      utility_type: 'fluid:steam', amount: 7, quantity_amount: 7,
+    })
+    expect(result.utility_inputs.find(port => port.id === 'gt_eu')?.amount).toBe(euRate)
+    expect(result.duration_seconds).toBe(duration)
+  })
+
+  it('rejects chassis quantity underflow through the real pipeline while preserving true zero', () => {
+    const source: RecipeNodeData = { ...recipe,
+      inputs: [{ category: 'item', id: 'ore', amount: Number.MIN_VALUE, time_base: 'rate_per_sec' }],
+      active_modifiers: [{ instance_id: 'chassis', definition_id: 'base_chassis_efficiency', uiState: { efficiency: 0.01 } }],
+    }
+    expect(() => runModifierPipeline(source)).toThrow('Chassis ore amount: underflow')
+    expect(runModifierPipeline({ ...source, inputs: [{ ...source.inputs[0]!, amount: 0 }] }).recipe_inputs[0]!.amount).toBe(0)
+  })
+
+  it.each([[0.5], [3], [2, 3]])('compounds chassis multipliers %j across quantities and duration', (...multipliers) => {
+    const source: RecipeNodeData = { ...recipe,
+      inputs: [{ category: 'item', id: 'ore', amount: 8, probability: 0.5 }],
+      outputs: [{ category: 'item', id: 'plate', amount: 12 }],
+      base_utility_inputs: [{ category: 'energy', id: 'gt_eu', amount: 0.002, time_base: 'rate_per_tick', unit: [{ baseUnitId: 'EU', prefixId: 'k', exponent: 1 }] }],
+      base_utility_outputs: [{ category: 'fluid', id: 'water', amount: 6, time_base: 'rate_per_sec' }],
+    }
+    const baseline = runModifierPipeline(source)
+    const result = runModifierPipeline({ ...source, active_modifiers: multipliers.map((efficiency, index) => ({ instance_id: `chassis-${index}`, definition_id: 'base_chassis_efficiency', uiState: { efficiency } })) })
+    const factor = multipliers.reduce((product, value) => product * value, 1)
+    expect(result.duration_seconds).toBe(4 * factor)
+    expect(result.recipe_inputs[0]!.quantity_amount).toBe(8 * factor)
+    expect(result.recipe_inputs[0]!.amount).toBe(8 * 0.5 / 4)
+    expect(result.recipe_outputs[0]!.quantity_amount).toBe(12 * factor)
+    expect(result.recipe_outputs[0]!.amount).toBe(12 / 4)
+    expect(result.utility_inputs[0]!.quantity_amount).toBeCloseTo(2 * factor)
+    expect(result.utility_inputs[0]!.amount).toBeCloseTo(2 * 20 * factor)
+    expect(result.utility_outputs[0]!.amount).toBe(6 * factor)
+    expect(result.utility_outputs[0]!.quantity_amount).toBe(6 * factor)
+    expect(result.final_ports.map(({ port }) => port.portId)).toEqual(baseline.final_ports.map(({ port }) => port.portId))
+    expect(result.recipe_inputs[0]!.probability).toBe(0.5)
+    expect(result.utility_inputs[0]!.unit).toEqual(source.base_utility_inputs![0]!.unit)
+    expect(source.inputs[0]!.amount).toBe(8)
+  })
+
+  it.each([
+    { tier: 'LV', tierDifference: 0 },
+    { tier: 'MV', tierDifference: 1 },
+    { tier: 'HV', tierDifference: 2 },
+  ])('boosts only configured probabilistic outputs at $tier and caps chance at one', ({ tier, tierDifference }) => {
+    const source: RecipeNodeData = { ...gt,
+      recipe_type_configuration: { energyHatches: [{ tier, amps: 1 }] },
+      inputs: [{ category: 'item', id: 'dust', amount: 8, probability: 0.2 }],
+      outputs: [
+        { category: 'item', id: 'dust', amount: 8, probability: 0.2 },
+        { category: 'item', id: 'capped', amount: 4, probability: 0.9 },
+        { category: 'item', id: 'zero', amount: 4, probability: 0 },
+        { category: 'item', id: 'certain', amount: 4, probability: 1 },
+        { category: 'item', id: 'implicit', amount: 4 },
+        { category: 'item', id: 'unconfigured', amount: 4, probability: 0.3 },
+        { category: 'fluid', id: 'dust', amount: 4, probability: 0.4 },
+      ],
+      base_utility_outputs: [{ category: 'fluid', id: 'steam', amount: 12, probability: 0.1, time_base: 'rate_per_sec' }],
+    }
+    const baseline = runModifierPipeline(source)
+    const result = runModifierPipeline({ ...source, active_modifiers: [{ instance_id: 'boost', definition_id: 'gt_probability_output', uiState: {
+      'boost:item:dust': 0.15, 'boost:item:capped': 0.2, 'boost:item:zero': 0.5,
+      'boost:item:certain': 0.5, 'boost:item:implicit': 0.5, 'boost:fluid:steam': 0.2,
+    } }] })
+    const dustChance = 0.2 + 0.15 * tierDifference
+    expect(result.recipe_outputs[0]!.probability).toBeCloseTo(dustChance)
+    expect(result.recipe_outputs[0]!.amount).toBeCloseTo(8 * dustChance / result.duration_seconds)
+    expect(result.recipe_outputs[1]!.probability).toBe(tierDifference === 0 ? 0.9 : 1)
+    expect(result.recipe_outputs[1]!.amount).toBeCloseTo(4 * (tierDifference === 0 ? 0.9 : 1) / result.duration_seconds)
+    expect(result.recipe_outputs.slice(2)).toEqual(baseline.recipe_outputs.slice(2))
+    expect(result.utility_outputs[0]!.probability).toBeCloseTo(0.1 + 0.2 * tierDifference)
+    expect(result.utility_outputs[0]!.amount).toBeCloseTo(12 * (0.1 + 0.2 * tierDifference))
+    expect(result.recipe_inputs).toEqual(baseline.recipe_inputs)
+    expect(result.utility_inputs).toEqual(baseline.utility_inputs)
+    expect(result.duration_seconds).toBe(baseline.duration_seconds)
+    expect(result.recipe_outputs.map(port => port.quantity_amount)).toEqual(baseline.recipe_outputs.map(port => port.quantity_amount))
+  })
+
+  it.each([
+    { amount: 32, time_base: 'rate_per_tick' as const },
+    { amount: 1280, time_base: 'rate_per_sec' as const },
+    { amount: 5120, time_base: 'per_cycle' as const },
+    { amount: 0.032, time_base: 'rate_per_tick' as const, unit: [{ baseUnitId: 'EU', prefixId: 'k', exponent: 1 }] },
+  ])('uses baseline voltage for probability after overclocking with equivalent $time_base energy', declaration => {
+    const result = runModifierPipeline({ ...gt,
+      recipe_type_utility_overrides: { 'utility-gt_energy': declaration },
+      outputs: [{ category: 'item', id: 'plate', amount: 8, probability: 0.2 }],
+      active_modifiers: [
+        { instance_id: 'oc', definition_id: 'gt_overclocker', uiState: {} },
+        { instance_id: 'boost', definition_id: 'gt_probability_output', uiState: { 'boost:item:plate': 0.15 } },
+      ],
+    }, { ...DEFAULT_UNIT_SNAPSHOT, ticksPerSecond: 40 })
+    // LV recipe to HV hardware spans two tiers even after the earlier overclock step.
+    expect(result.recipe_outputs[0]!.probability).toBe(0.5)
+    expect(result.duration_seconds).toBe(1)
+    expect(result.recipe_outputs[0]!.amount).toBe(8 * 0.5 / 1)
+    expect(result.utility_inputs[0]!.amount).toBe(32 * 4 ** 2 * 40)
+  })
+})
+
+describe('final GT operating eligibility', () => {
+  const oc = { instance_id: 'oc', definition_id: 'gt_overclocker', uiState: {} }
+  const parallel = { instance_id: 'p', definition_id: 'gt_parallel', uiState: { parallelLimit: 4 } }
+  const energy = (multiplier: number, instance_id = 'e') => ({ instance_id, definition_id: 'energy_multiplier', uiState: { multiplier } })
+
+  it('skips parallel scaling and rejects operation when the hatch pool is empty', () => {
+    const result = runModifierPipeline({ ...gt, recipe_type_configuration: { energyHatches: [] }, active_modifiers: [parallel] })
+    expect(result.eligibility.eligible).toBe(false)
+    expect(result.actual_parallel).toBe(1)
+    expect(result.duration_seconds).toBe(4)
+    expect(result.recipe_inputs[0]?.amount).toBe(0.5)
+    expect(result.recipe_outputs[0]?.amount).toBe(0.25)
+    expect(result.utility_inputs[0]?.amount).toBe(640)
+    expect(result.trace.find(step => step.instanceId === 'p')?.reason).toContain('供电不足')
+  })
+
+  it.each([
+    { amount: 32, time_base: 'rate_per_tick' as const },
+    { amount: 640, time_base: 'rate_per_sec' as const },
+    { amount: 2560, time_base: 'per_cycle' as const },
+    { amount: 0.032, time_base: 'rate_per_tick' as const, unit: [{ baseUnitId: 'EU', prefixId: 'k', exponent: 1 }] },
+  ])('checks equivalent physical power for $time_base', override => {
+    const result = runModifierPipeline({ ...gt, recipe_type_configuration: { energyHatches: [{ tier: 'LV', amps: 1 }] }, recipe_type_utility_overrides: { 'utility-gt_energy': override }, active_modifiers: [oc, energy(2)] })
+    expect(result.eligibility.eligible).toBe(false)
+    expect(result.utility_inputs[0]?.amount).toBe(1280)
+  })
+
+  it('keeps independent stops after physical supply recovers', () => {
+    modifierRegistry.extra = modifier('extra', { evaluate: () => ({ machineStopped: true, reason: 'Independent stop' }) })
+    const result = runModifierPipeline({ ...gt, recipe_type_configuration: { energyHatches: [{ tier: 'LV', amps: 1 }] }, active_modifiers: [energy(2), oc, { instance_id: 'stop', definition_id: 'extra', uiState: {} }, energy(0.5, 'save')] })
+    expect(result.eligibility).toEqual({ eligible: false, reasons: ['Independent stop'] })
+    expect(result.utility_inputs[0]?.amount).toBe(640)
+  })
+
+  it('enforces type eligibility without default GT modifiers', () => {
+    const definition = recipeTypeRegistry.gt_electric
+    if (!definition) throw new Error('Missing GT definition')
+    const defaults = definition.default_modifiers
+    try {
+      definition.default_modifiers = []
+      const result = runModifierPipeline({ ...gt, recipe_type_configuration: { energyHatches: [{ tier: 'LV', amps: 1 }] }, active_modifiers: [energy(2)] })
+      expect(result.eligibility.eligible).toBe(false)
+      expect(result.trace.map(step => step.definitionId)).toEqual(['energy_multiplier'])
+    } finally { definition.default_modifiers = defaults }
+  })
+
+  it.each([
+    { name: 'late increase', base: 32, tier: 'LV', amps: 1, steps: [oc, energy(2)], rate: 1280, eligible: false, count: 1 },
+    { name: 'recovery after skipped OC', base: 32, tier: 'LV', amps: 1, steps: [energy(2), oc, energy(0.5, 'save')], rate: 640, eligible: true, count: 1 },
+    { name: 'parallel late increase', base: 32, tier: 'MV', amps: 1, steps: [parallel, oc, energy(2)], rate: 5120, eligible: false, count: 4 },
+    { name: 'parallel savings do not rerun OC', base: 32, tier: 'MV', amps: 1, steps: [parallel, oc, energy(0.5)], rate: 1280, eligible: true, count: 4 },
+    { name: 'baseline voltage despite savings', base: 128, tier: 'LV', amps: 8, steps: [oc, energy(0.125)], rate: 320, eligible: false, count: 1 },
+    { name: 'native zero uses explicit parallel limit', base: 0, tier: 'LV', amps: 1, steps: [parallel, oc], rate: 0, eligible: true, count: 4 },
+  ])('$name', ({ base, tier, amps, steps, rate, eligible, count }) => {
+    const result = runModifierPipeline({ ...gt, recipe_type_parameters: { eu_per_tick: base }, recipe_type_configuration: { energyHatches: [{ tier, amps }] }, active_modifiers: steps })
+    expect(result.eligibility.eligible).toBe(eligible)
+    expect(result.utility_inputs[0]?.amount).toBe(rate)
+    expect(result.actual_parallel).toBe(count)
+    expect(result.duration_seconds).toBe(4)
+    expect(result.recipe_outputs[0]?.amount).toBe(count / 4)
+    if (eligible) expect(result.eligibility.reasons).toEqual([])
+    if (steps[0]?.instance_id === 'e') expect(result.trace.find(step => step.instanceId === 'oc')?.reason).toContain('供电不足')
+  })
+})
+
 describe('recipeType parameter and utility ownership', () => {
+  it.each(['energy', undefined])('preserves generated identity with compatible extra category metadata %s', category => {
+    const override: Partial<Resource> = { category, amount: 32 }
+    const source: RecipeNodeData = { ...gt, recipe_type_utility_overrides: { 'utility-gt_energy': override } }
+    const result = runModifierPipeline(source)
+    expect(result.utility_inputs[0]).toMatchObject({ category: 'energy', id: 'gt_eu', _uid: 'utility-gt_energy' })
+  })
+
+  it('rejects a colon in the original utility override category before shaping', () => {
+    const override: Partial<Resource> = { category: 'energy:custom', amount: 32 }
+    const source: RecipeNodeData = { ...gt, recipe_type_utility_overrides: { 'utility-gt_energy': override } }
+    expect(() => runModifierPipeline(source))
+      .toThrow('Invalid category identity at recipe.recipe_type_utility_overrides["utility-gt_energy"].category')
+  })
   it.each([
     { id: 'other' }, { category: 'item' }, { routing_mode: 'wired' },
     { is_utility: false }, { utility_type: 'fluid:water' }, { scaling: 'per_installed_machine' },
@@ -47,6 +251,7 @@ describe('recipeType parameter and utility ownership', () => {
     expect(generic.recipe_inputs[0].amount).toBe(640)
     expect(generic.utility_inputs).toEqual([])
     expect(generic.trace).toEqual([])
+    expect(generic.eligibility).toEqual({ eligible: true, reasons: [] })
     expect(() => runModifierPipeline({ ...recipe, active_modifiers: [{ instance_id: 'oc', definition_id: 'gt_overclocker', uiState: {} }] })).toThrow('Incompatible')
   })
 
@@ -241,4 +446,12 @@ it.each([false, true])('preserves equivalent energy declarations through perfect
 
 it.each(['', '   '])('rejects blank final resource identity %j', (id) => {
   expect(() => runModifierPipeline({ ...recipe, outputs: [{ category: 'item', id, amount: 1 }] })).toThrow('must not be blank')
+})
+
+it('rejects probability underflow at normalization and modifier boundaries while preserving true zero', () => {
+  const tiny = { ...recipe, outputs: [{ category: 'item', id: 'tiny', amount: 1e-200, probability: 1e-200 }] }
+  expect(() => runModifierPipeline(tiny)).toThrow(/probability: underflow/)
+  expect(runModifierPipeline({ ...tiny, outputs: [{ ...tiny.outputs[0]!, probability: 0 }] }).recipe_outputs[0]!.amount).toBe(0)
+  const chance = { ...recipe, outputs: [{ category: 'item', id: 'tiny', amount: 1e-200 }], active_modifiers: [{ instance_id: 'chance', definition_id: 'chance_output', uiState: { probability: 1e-200 } }] }
+  expect(() => runModifierPipeline(chance)).toThrow(/Chance tiny amount: underflow/)
 })

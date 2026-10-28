@@ -1,5 +1,7 @@
+import { multiplyFinite, divideFinite, sumFinite } from '@/common/numeric/finiteArithmetic'
 import { stripCalculationResults } from '@/common/utils/calculationState'
-import type { Node, Edge } from 'reactflow'
+import type { Edge } from 'reactflow'
+import { type GraphNode as Node } from '@/common/types/graphNode'
 import type { RecipeNodeData, EndpointPort } from '@/common/types/recipe'
 import type { ComputedNodePayload } from '@/common/types/resource'
 import type { UnitSnapshot, UnitExpression } from '@/common/types/units'
@@ -11,14 +13,14 @@ import { identifyPorts, portIdentity } from '@/common/utils/ports'
 import { buildResourceId } from '@/common/utils/resourceId'
 import { type GraphPort } from './graphPorts'
 import { resolvePortNetworks } from './networkTopology'
-import { portKey } from './topology'
+import { portKey } from '@/common/utils/portAddress'
 import { NetworkConfigurationSchema, emptyNetworkConfiguration, type NetworkConfiguration } from './networkConfig'
 import { SplitterNodeDataSchema } from '@/common/schemas/splitter.schema'
 import { splitterPorts } from './splitter'
 import { resolveMachineLimits } from './machineLimits'
 
 /** Gross port expression survives cancellation in a conservation row. */
-export interface CompiledPort extends GraphPort {
+interface CompiledPort extends GraphPort {
   key: string
   netId: string
   coefficient: number
@@ -28,7 +30,7 @@ export interface CompiledPort extends GraphPort {
   unit: UnitExpression
 }
 /** Deterministic shared pool, isolated by topology or explicit global scope. */
-export interface CompiledNet {
+interface CompiledNet {
   id: string
   resourceId: string
   ports: string[]
@@ -120,7 +122,7 @@ export function compileNetwork(input: NetworkCompileInput): CompiledNetwork {
   }
   const addObjective = (col: number, sign: number, policy: { priority: number; weight: number; scale: number; ratioGroup?: string; ratio?: number }, key: string) => {
     const layer = layers.get(policy.priority) ?? { id: `priority:${policy.priority}`, priority: policy.priority, coefficients: [], normalization_scale: 1, abs_tolerance: 1e-8, rel_tolerance: 1e-9 }
-    layer.coefficients.push({ col, value: sign * policy.weight / policy.scale })
+    layer.coefficients.push({ col, value: divideFinite(sign * policy.weight, policy.scale, `Objective ${key}`) })
     layers.set(policy.priority, layer)
     if (policy.ratioGroup) {
       const group = ratios.get(policy.ratioGroup) ?? []
@@ -131,32 +133,40 @@ export function compileNetwork(input: NetworkCompileInput): CompiledNetwork {
   for (const node of nodes) {
     let graph: GraphPort[]
     let operation: number | null = null
-    if (node.type === 'recipeNode') {
-      const recipe = input.recipes[node.id]
-      if (!recipe) throw new Error(`Missing recipe: ${node.id}`)
-      const payload = runModifierPipeline(recipe, environment)
-      if (!payload.eligibility.eligible) throw new Error(`${node.id}: ${payload.eligibility.reasons.join('; ')}`)
-      payload.bom_occupancy = payload.bom_occupancy.filter(entry => (configuration.ports[portKey(node.id, portIdentity(entry.resource))]?.semantics.kind ?? 'flow') === 'flow')
-      recipes[node.id] = payload
-      const machine = configuration.machines[node.id]
-      const limits = resolveMachineLimits(node.id, recipe, machine)
-      operation = addVariable(`operation:${node.id}`, 0, limits.effectiveUpper, { kind: 'operation', nodeId: node.id, portKeys: payload.final_ports.map(({ port }) => portKey(node.id, portIdentity(port))) })
-      if (configuration.minimizeMachines) addObjective(operation, 1, configuration.minimizeMachines, node.id)
-      graph = payload.final_ports.map(({ port, direction }) => ({ nodeId: node.id, portId: portIdentity(port), direction, resourceId: buildResourceId(port.category, port.id), port }))
-    } else if (node.type === 'splitterNode') {
-      const data = SplitterNodeDataSchema.parse(stripCalculationResults(node.data))
-      graph = splitterPorts(node.id, data)
-      operation = addVariable(`splitter:${node.id}`, 0, data.capacity, { kind: 'splitter', nodeId: node.id, portKeys: graph.map(port => portKey(node.id, port.portId)) })
-    } else if (node.type === 'sourceNode' || node.type === 'targetNode') {
-      graph = identifyPorts<EndpointPort>(node.data.ports ?? [], 'endpoint').map(port => ({ nodeId: node.id, portId: portIdentity(port), direction: node.type === 'sourceNode' ? 'output' : 'input', resourceId: buildResourceId(port.category, port.id), port }))
-      if (!graph.length) throw new Error(`Endpoint ${node.id} has no ports`)
-    } else throw new Error(`Unsupported node type: ${node.type}`)
+    switch (node.type) {
+      case 'recipeNode': {
+        const recipe = input.recipes[node.id]
+        if (!recipe) throw new Error(`Missing recipe: ${node.id}`)
+        const payload = runModifierPipeline(recipe, environment)
+        if (!payload.eligibility.eligible) throw new Error(`${node.id}: ${payload.eligibility.reasons.join('; ')}`)
+        payload.bom_occupancy = payload.bom_occupancy.filter(entry => (configuration.ports[portKey(node.id, portIdentity(entry.resource))]?.semantics.kind ?? 'flow') === 'flow')
+        recipes[node.id] = payload
+        const machine = configuration.machines[node.id]
+        const limits = resolveMachineLimits(node.id, recipe, machine)
+        operation = addVariable(`operation:${node.id}`, 0, limits.effectiveUpper, { kind: 'operation', nodeId: node.id, portKeys: payload.final_ports.map(({ port }) => portKey(node.id, portIdentity(port))) })
+        if (configuration.minimizeMachines) addObjective(operation, 1, configuration.minimizeMachines, node.id)
+        graph = payload.final_ports.map(({ port, direction }) => ({ nodeId: node.id, portId: portIdentity(port), direction, resourceId: buildResourceId(port.category, port.id), port }))
+        break
+      }
+      case 'splitterNode': {
+        const data = SplitterNodeDataSchema.parse(stripCalculationResults(node.data))
+        graph = splitterPorts(node.id, data)
+        operation = addVariable(`splitter:${node.id}`, 0, data.capacity, { kind: 'splitter', nodeId: node.id, portKeys: graph.map(port => portKey(node.id, port.portId)) })
+        break
+      }
+      case 'sourceNode':
+      case 'targetNode': {
+        graph = identifyPorts<EndpointPort>(node.data.ports ?? [], 'endpoint').map(port => ({ nodeId: node.id, portId: portIdentity(port), direction: node.type === 'sourceNode' ? 'output' : 'input', resourceId: buildResourceId(port.category, port.id), port }))
+        if (!graph.length) throw new Error(`Endpoint ${node.id} has no ports`)
+        break
+      }
+    }
     for (const graphPort of graph) {
       const key = portKey(node.id, graphPort.portId)
       if (portIndex.has(key)) throw new Error(`Duplicate port identity: ${key}`)
       const policy = configuration.ports[key]
       const semantics = policy?.semantics.kind ?? 'flow'
-      const quantity = node.type === 'recipeNode' ? graphPort.port.quantity_amount : graphPort.port.amount * units.registry.normalize(graphPort.port.unit ?? defaultResourceUnit(graphPort.port.category, graphPort.port.id)).scale
+      const quantity = node.type === 'recipeNode' ? graphPort.port.quantity_amount : multiplyFinite(graphPort.port.amount, units.registry.normalize(graphPort.port.unit ?? defaultResourceUnit(graphPort.port.category, graphPort.port.id)).scale, `Port ${key} quantity`)
       const amount = semantics === 'flow'
         ? node.type === 'recipeNode' || node.type === 'splitterNode' ? graphPort.port.amount : units.toRate(graphPort.port.amount, graphPort.port.unit ?? defaultResourceUnit(graphPort.port.category, graphPort.port.id), 'rate_per_sec', 1)
         : typeof quantity === 'number' ? quantity : NaN
@@ -177,7 +187,7 @@ export function compileNetwork(input: NetworkCompileInput): CompiledNetwork {
         const machine = configuration.machines[node.id]
         const installed = recipe ? resolveMachineLimits(node.id, recipe, machine).installed : machine?.installed ?? null
         if (installed === null || installed === undefined) throw new Error(`Fixed installation required for fixed load: ${key}`)
-        port.constant = amount * installed
+        port.constant = multiplyFinite(amount, installed, `Port ${key} installed load`)
         port.variable = null
       }
       if (semantics === 'state') {
@@ -224,11 +234,15 @@ export function compileNetwork(input: NetworkCompileInput): CompiledNetwork {
       if (members.some(port => configuration.ports[port.key]?.boundary)) throw new Error(`State ports cannot have flow boundaries: ${net.id}`)
       continue
     }
-    const coefficients = new Map<number, number>()
-    let constant = 0
+    const coefficients = new Map<number, number[]>()
+    const constants: number[] = []
     let available: number | undefined
     let hasProducer = false
-    const add = (col: number, value: number) => coefficients.set(col, (coefficients.get(col) ?? 0) + value)
+    const add = (col: number, value: number) => {
+      const terms = coefficients.get(col) ?? []
+      terms.push(value)
+      coefficients.set(col, terms)
+    }
     for (const port of members) {
       const policy = configuration.ports[port.key]
       if (policy?.semantics.kind === 'capacity') {
@@ -240,7 +254,7 @@ export function compileNetwork(input: NetworkCompileInput): CompiledNetwork {
       if (port.variable !== null || port.constant !== 0) {
         const sign = port.direction === 'output' ? 1 : -1
         if (port.variable !== null) add(port.variable, sign * port.coefficient)
-        constant += sign * port.constant
+        constants.push(sign * port.constant)
         if (port.direction === 'output' && port.coefficient > 0) hasProducer = true
       }
       const nodeType = nodesById.get(port.nodeId)!.type
@@ -269,19 +283,22 @@ export function compileNetwork(input: NetworkCompileInput): CompiledNetwork {
     const row = rows.row_ids.length
     const id = `${net.semantics}:${row}`
     rows.row_ids.push(id)
-    rows.rhs.push((net.semantics === 'capacity' ? (available ?? 0) + constant : -constant) || 0)
-    for (const [col, value] of coefficients) if (value !== 0) rows.entries.push({ row, col, value: net.semantics === 'capacity' ? -value : value })
+    rows.rhs.push(sumFinite(net.semantics === 'capacity' ? [available ?? 0, ...constants] : constants.map(value => -value), `Net ${net.id} rhs`))
+    for (const [col, terms] of coefficients) {
+      const value = sumFinite(terms, `Net ${net.id} column ${col}`)
+      if (value !== 0) rows.entries.push({ row, col, value: net.semantics === 'capacity' ? -value : value })
+    }
     rowOrigins[id] = { kind: net.semantics === 'capacity' ? 'capacity' : 'conservation', netId: net.id, portKeys: net.ports }
     if (members.some(port => configuration.ports[port.key]?.boundary?.kind === 'forbid_spill') && members.some(port => configuration.ports[port.key]?.boundary?.kind === 'spill')) throw new Error(`Conflicting spill policies on shared Net: ${net.id}`)
   }
   for (const [group, members] of ratios) {
-    const first = members[0]
+    const first = members[0]!
     if (members.length < 2) throw new Error(`Fixed-ratio group requires at least two members: ${group}`)
     if (members.some(member => member.priority !== first.priority || member.sign !== first.sign)) throw new Error(`Fixed-ratio group must share priority and objective direction: ${group}`)
     for (const member of members.slice(1)) {
       const row = equalities.row_ids.length, id = `ratio:${row}`
       equalities.row_ids.push(id); equalities.rhs.push(0)
-      equalities.entries.push({ row, col: first.col, value: 1 / first.ratio }, { row, col: member.col, value: -1 / member.ratio })
+      equalities.entries.push({ row, col: first.col, value: divideFinite(1, first.ratio, `Ratio ${group}`) }, { row, col: member.col, value: divideFinite(-1, member.ratio, `Ratio ${group}`) })
       rowOrigins[id] = { kind: 'ratio', portKeys: [first.key, member.key] }
     }
   }

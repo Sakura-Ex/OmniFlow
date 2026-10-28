@@ -1,6 +1,7 @@
-import type { Edge, Node } from 'reactflow'
+import { buildResourceId } from '@/common/utils/resourceId'
+import type { Edge } from 'reactflow'
+import type { RecipeGraphNode } from '@/common/types/graphNode'
 import type { RecipeLibraryEntry } from '@/common/types/recipeLibrary'
-import type { RecipeNodeData } from '@/common/types/recipe'
 import type { UnitSnapshot } from '@/common/types/units'
 import { UnitSystem } from '@/common/units/UnitSystem'
 import { generateId } from '@/common/utils/id'
@@ -21,7 +22,7 @@ export interface RecipeInstantiationPlan {
   id: string
   baseline: string
   libraryReferences: { key: string; entryId: string }[]
-  nodes: Node<RecipeNodeData>[]
+  nodes: RecipeGraphNode[]
   edges: Edge[]
   environment: UnitSnapshot
   registry: RecipeLibraryEntry['registry']
@@ -83,12 +84,12 @@ export function previewRecipeInstantiation(entries: RecipeLibraryEntry[], positi
   const startX = Math.max(position.x, ...canvas.nodes.map(node => node.position.x + (node.width ?? 480) + 100))
   let rowY = position.y, rowHeight = 0
   const globalResources = new Set<string>()
-  const nodes = entries.map((entry, index): Node<RecipeNodeData> => {
+  const nodes = entries.map((entry, index): RecipeGraphNode => {
     const id = generateId()
     const recipe = instantiateLibraryRecipe({ id: entry.recipeId, name: entry.name, tags: entry.tags, recipe: entry.recipe }, id)
     const payload = previewModifierPipeline(recipe, environment)
     const ports = [...payload.recipe_inputs, ...payload.recipe_outputs, ...payload.utility_inputs, ...payload.utility_outputs]
-    for (const port of ports) if (port.routing_mode === 'global') globalResources.add(`${port.category}:${port.id}`)
+    for (const port of ports) if (port.routing_mode === 'global') globalResources.add(buildResourceId(port.category, port.id))
     const height = 320 + ports.length * 72
     if (index % 2 === 0 && index > 0) { rowY += rowHeight + 100; rowHeight = 0 }
     rowHeight = Math.max(rowHeight, height)
@@ -144,6 +145,10 @@ export function applyRecipeInstantiation(plan: RecipeInstantiationPlan): void {
   useSettingsStore.getState().setEnvironment(structuredClone(plan.environment))
   useGlobalResourceTable.getState().restore(structuredClone(plan.registry))
   for (const node of nodes) useRecipeStore.getState().setRecipe(node.id, node.data)
-  canvas.setNodes([...canvas.nodes.map(node => ({ ...node, selected: false })), ...nodes.map(node => ({ ...node, data: useRecipeStore.getState().recipes[node.id] }))])
+  canvas.setNodes([...canvas.nodes.map(node => ({ ...node, selected: false })), ...nodes.map(node => {
+    const recipe = useRecipeStore.getState().recipes[node.id]
+    if (!recipe) throw new Error(`Missing recipe: ${node.id}`)
+    return { ...node, data: recipe }
+  })])
   canvas.setEdges([...canvas.edges.map(edge => ({ ...edge, selected: false })), ...edges])
 }

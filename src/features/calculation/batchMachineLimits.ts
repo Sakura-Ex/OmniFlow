@@ -1,4 +1,5 @@
-import type { Edge, Node } from 'reactflow'
+import type { Edge } from 'reactflow'
+import type { GraphNode as Node } from '@/common/types/graphNode'
 import type { RecipeNodeData } from '@/common/types/recipe'
 import { NetworkConfigurationSchema, type NetworkConfiguration } from '@/common/schemas/network.schema'
 import { documentKey } from '@/common/utils/saveBaseline'

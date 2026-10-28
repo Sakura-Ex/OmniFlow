@@ -14,7 +14,7 @@
  * sanitizeFloat(2.5) // returns 2.5
  * ```
  */
-export function sanitizeFloat(num: number, epsilon = 1e-6): number {
+function sanitizeFloat(num: number, epsilon = 1e-6): number {
   const rounded = Math.round(num)
   return Math.abs(num - rounded) < epsilon ? rounded : num
 }
@@ -117,24 +117,4 @@ export function formatOpExRate(num: number): string {
  */
 export function formatProbability(num: number): string {
   return formatWithSpaceSeparator(num * 100, 1) + ' %'
-}
-
-/**
- * Format time scale modifier value.
- * 
- * Displays time scale multipliers with 4 decimal places for precision.
- * Used for showing recipe duration modifiers.
- * 
- * @param num - Time scale value to format
- * @returns Formatted string with 4 decimal places
- * 
- * @example
- * ```typescript
- * formatTimeScale(1.0) // "1"
- * formatTimeScale(0.5) // "0.5"
- * formatTimeScale(1.3333) // "1.3333"
- * ```
- */
-export function formatTimeScale(num: number): string {
-  return formatWithSpaceSeparator(num, 4)
 }

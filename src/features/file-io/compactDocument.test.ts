@@ -13,6 +13,30 @@ import { captureRecipeTypeUtilityOverrides } from '@/features/modifier/recipeTyp
 import { runModifierPipeline } from '@/features/modifier/modifier.pipeline'
 
 describe('minimal document reconstruction', () => {
+  it('preserves splitter identities and branch ratios while rejecting missing or repeated persisted identities', () => {
+    const document = createExampleDocument('starter')
+    const data = {
+      input: { portId: 'feed', category: 'item', id: 'ore', amount: 1 },
+      outputs: [
+        { portId: 'small', category: 'item', id: 'ore', amount: 1, ratio: 0.25 },
+        { portId: 'large', category: 'item', id: 'ore', amount: 1, ratio: 0.75 },
+      ], capacity: null,
+    }
+    document.ui = { nodes: [{ id: 'split', type: 'splitterNode', position: { x: 0, y: 0 }, data }], edges: [], groups: [] }
+    document.domain.recipes = {}
+    document.networkConfiguration = { version: 1, ports: {}, machines: {} }
+    const saved = encodeCanvasDocument(document)
+    expect(saved.ui.nodes).toMatchObject([{ data: { input: { portId: 'feed' }, outputs: [{ portId: 'small', ratio: 0.25 }, { portId: 'large', ratio: 0.75 }] } }])
+    expect(encodeCanvasDocument(readCanvasDocument(saved).document)).toEqual(saved)
+    const missingIdentity = structuredClone(saved)
+    for (const node of missingIdentity.ui.nodes) {
+      if (node.type === 'splitterNode') Reflect.deleteProperty(node.data.input, 'portId')
+    }
+    expect(() => readCanvasDocument(missingIdentity)).toThrow()
+    for (const output of data.outputs) output.portId = 'feed'
+    expect(() => encodeCanvasDocument(document)).toThrow('Duplicate portId: feed')
+  })
+
   it.each([2, 3, 4, 5, 6, 7, 8, 9, '8', '1', '1.0', '1.0.1', '2.0.0', 'v1.0.0'])('strictly rejects unsupported file version %s', version => {
     const current = encodeCanvasDocument(createExampleDocument('starter'))
     expect(() => readCanvasDocument({ ...current, version })).toThrow()
@@ -136,4 +160,51 @@ describe('minimal document reconstruction', () => {
     expect(restored.environment.prefixes.some(prefix => prefix.id === 'mega')).toBe(false)
     expect(restored.ui.nodes.find(node => node.id === endpoint.id)).toMatchObject({ draggable: false, data: { label: 'Mine supply' } })
   })
+})
+
+it.each(['item:custom', 'item_custom'])('validates full file registry including unused declarations: %s', category => {
+  const document = createExampleDocument('starter')
+  const saved = encodeCanvasDocument(document)
+  const declaration = { ...document.registry.categories.item!, id: category }
+  saved.registry.categories.push(declaration)
+  document.registry.categories[category] = declaration
+  const original = structuredClone(saved)
+  if (category.includes(':')) {
+    expect(() => readCanvasDocument(JSON.parse(JSON.stringify(saved)))).toThrow(/category/)
+    expect(() => encodeCanvasDocument(document)).toThrow(/registry.categories/)
+  } else {
+    expect(readCanvasDocument(saved).document.registry.categories[category]).toEqual(declaration)
+    expect(encodeCanvasDocument(document).registry.categories).toContainEqual(declaration)
+  }
+  expect(saved).toEqual(original)
+})
+
+it.each(['inputs', 'outputs', 'base_inputs', 'base_outputs', 'base_utility_inputs', 'base_utility_outputs'] as const)('rejects ambiguous %s before encoding or normalizing away source fields', group => {
+  const document = createExampleDocument('starter')
+  const recipe = Object.values(document.domain.recipes)[0]!
+  recipe[group] = [{ portId: 'bad', category: 'item:custom', id: 'ore', amount: 1 }]
+  expect(() => encodeCanvasDocument(document)).toThrow(/category/)
+  expect(() => runModifierPipeline(recipe, document.environment)).toThrow(/category/)
+  expect(recipe[group]![0]!.category).toBe('item:custom')
+})
+
+it.each(['sourceNode', 'targetNode', 'splitterNode'] as const)('validates %s category fields on JSON read and export while preserving namespace IDs', type => {
+  const document = createExampleDocument('starter')
+  const port = { portId: 'input', category: 'item', id: 'custom:ore', amount: 1 }
+  document.domain.recipes = {}
+  document.networkConfiguration = { version: 1, ports: {}, machines: {} }
+  document.ui = { nodes: [type === 'splitterNode'
+    ? { id: 'node', type, position: { x: 0, y: 0 }, data: { input: port, outputs: [{ ...port, portId: 'output', ratio: 1 }], capacity: null } }
+    : type === 'sourceNode' ? { id: 'node', type, position: { x: 0, y: 0 }, data: { ports: [port], mode: 'infinite' } }
+      : { id: 'node', type, position: { x: 0, y: 0 }, data: { ports: [port], mode: 'maximize' } }], edges: [], groups: [] }
+  const saved = encodeCanvasDocument(document)
+  expect(encodeCanvasDocument(readCanvasDocument(JSON.parse(JSON.stringify(saved))).document)).toEqual(saved)
+  const node = saved.ui.nodes[0]!
+  if (node.type === 'splitterNode') {
+    node.data.input.category = 'item:custom'
+    node.data.outputs[0]!.category = 'item:custom'
+  } else if (node.type !== 'recipeNode') node.data.ports[0]!.category = 'item:custom'
+  expect(() => readCanvasDocument(JSON.parse(JSON.stringify(saved)))).toThrow(/category/)
+  port.category = 'item:custom'
+  expect(() => encodeCanvasDocument(document)).toThrow(/category/)
 })

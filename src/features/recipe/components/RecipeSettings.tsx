@@ -43,9 +43,7 @@ import editorStyles from './RecipeSettings.module.css'
 import layoutStyles from '@/features/recipe/components/RecipeEditor.module.css'
 import { Combobox } from '@/common/components/Combobox'
 
-/**
- *
- */
+/** Connect editable form arrays to the calculated duration and port-rate previews. */
 type RecipeSettingsProps = {
   inputFields: UseFieldArrayReturn<RecipeFormData, 'base_inputs', 'id'>
   outputFields: UseFieldArrayReturn<RecipeFormData, 'base_outputs', 'id'>
@@ -60,7 +58,7 @@ type RecipeSettingsProps = {
 /**
  * Format a duration value into a human-readable string.
  * @param value - The duration in seconds.
- * @returns A formatted duration string (e.g. `"5.00s"`) or `"Instant"` for non-positive values.
+ * @returns Seconds with an `s` suffix, or a localized invalid-duration label for non-finite or non-positive values.
  */
 function formatDuration(value: number): string {
   if (!Number.isFinite(value) || value <= 0) return t('canvas.invalid_duration')
@@ -68,9 +66,9 @@ function formatDuration(value: number): string {
 }
 
 /**
- * Build a map of resource key to total amount from a resource array.
- * @param rates - Array of resources with `category`, `id`, and `amount`.
- * @returns A map of `"category:id"` to total amount.
+ * Sum preview rates by port so separate ports for the same resource stay distinct.
+ * @param rates - Preview resources; entries without a resource ID are skipped.
+ * @returns Amounts keyed by port ID, using an empty key when the port ID is absent.
  */
 function buildRateMap(rates: Resource[]): Map<string, number> {
   const map = new Map<string, number>()
@@ -86,13 +84,15 @@ function buildRateMap(rates: Resource[]): Map<string, number> {
  * A sortable wrapper for a modifier card, enabling drag-and-drop reordering.
  * @param root0 - Component props.
  * @param root0.id - The unique sortable identifier.
+ * @param root0.name - Modifier name used in the drag handle's accessible label.
  * @param root0.children - The card content to render.
  * @returns Rendered JSX for the sortable modifier card wrapper.
  */
-function SortableModifierCard({ id, children }: { id: string; children: React.ReactNode }) {
+function SortableModifierCard({ id, name, children }: { id: string; name: string; children: React.ReactNode }) {
   useTranslation()
   const {
     setNodeRef,
+    setActivatorNodeRef,
     transform,
     transition,
     isDragging,
@@ -109,10 +109,10 @@ function SortableModifierCard({ id, children }: { id: string; children: React.Re
   }
 
   return (
-    <div ref={setNodeRef} style={style} {...attributes}>
-      <span className={editorStyles['recipe-settings__modifier-drag-handle']} {...listeners}>
+    <div ref={setNodeRef} style={style}>
+      <button type="button" ref={setActivatorNodeRef} className={editorStyles['recipe-settings__modifier-drag-handle']} {...attributes} {...listeners} aria-label={t('editor.reorderModifier', { name })}>
         <Icon name="more" size={16} />
-      </span>
+      </button>
       {children}
     </div>
   )
@@ -553,9 +553,9 @@ export function RecipeSettings(props: RecipeSettingsProps) {
             {activeModifiers.length === 0 && !modifierPopoverOpen && <p className={es['recipe-editor__empty']}>{t('canvas.no_modifiers_installed')}</p>}
           </div>
 
-          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
+          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragStart={handleDragStart} onDragEnd={handleDragEnd} onDragCancel={() => setActiveDragId(null)}>
             <SortableContext items={activeModifiers.map((m) => m.instance_id)} strategy={verticalListSortingStrategy}>
-              {activeModifiers.map((m) => {
+              {activeModifiers.map((m, index) => {
                 const rawModifier = modifiers.find((mod) => mod.id === m.definition_id)
                 if (!rawModifier) return null
                 const modifier = rawModifier
@@ -567,7 +567,11 @@ export function RecipeSettings(props: RecipeSettingsProps) {
                 }
 
                 return (
-                  <SortableModifierCard key={m.instance_id} id={m.instance_id}>
+                  <SortableModifierCard key={m.instance_id} id={m.instance_id} name={modifierNameKeys[modifier.id] ? t(modifierNameKeys[modifier.id]!) : modifier.name}>
+                    <div className={editorStyles['recipe-settings__modifier-order']}>
+                      <button type="button" disabled={index === 0} onClick={() => moveModifier(index, index - 1)} aria-label={t('editor.moveModifierUp', { name: modifierNameKeys[modifier.id] ? t(modifierNameKeys[modifier.id]!) : modifier.name })}>{t('editor.moveUp')}</button>
+                      <button type="button" disabled={index === activeModifiers.length - 1} onClick={() => moveModifier(index, index + 1)} aria-label={t('editor.moveModifierDown', { name: modifierNameKeys[modifier.id] ? t(modifierNameKeys[modifier.id]!) : modifier.name })}>{t('editor.moveDown')}</button>
+                    </div>
                     <ModifierCardShell
                       modifier={modifier}
                       state={state}

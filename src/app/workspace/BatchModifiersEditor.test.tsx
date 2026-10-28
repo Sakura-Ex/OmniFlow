@@ -53,7 +53,11 @@ const button = () => render().find(control => control.type === 'button' && Strin
 beforeEach(() => {
   hooks.slots = []; hooks.cursor = 0; hooks.draft = null; identity = {}
   useCanvasStore.getState().resetCanvas(); useRecipeStore.setState({ recipes: {} })
-  useCanvasStore.getState().setNodes(['a', 'b', 'generic', 'source'].map(id => ({ id, type: id === 'source' ? 'sourceNode' : 'recipeNode', selected: true, position: { x: 0, y: 0 }, data: { label: id, ports: [] } })))
+  useCanvasStore.getState().setNodes(['a', 'b', 'generic', 'source'].map(id => {
+    const view = { id, selected: true, position: { x: 0, y: 0 } }
+    if (id === 'source') return { ...view, type: 'sourceNode', data: { label: id, ports: [] } }
+    return { ...view, type: 'recipeNode', data: { label: id } }
+  }))
   for (const id of ['a', 'b', 'generic']) useRecipeStore.getState().setRecipe(id, {
     recipe_type_id: id === 'generic' ? 'custom_generic' : 'gt_electric', recipe_type_parameters: {}, recipe_id: id, machine_name: id, system: 'custom', mode: 'auto', duration_seconds: 2, inputs: [],
     outputs: [{ portId: 'shared', category: 'item', id: 'shared', amount: 1, probability: id === 'a' ? 1 : 0.2 }, { portId: id, category: 'item', id, amount: 1, probability: 0.3 }], metadata: {},

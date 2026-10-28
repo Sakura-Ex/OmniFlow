@@ -4,7 +4,6 @@ import json
 import os
 from pathlib import Path
 from threading import Event, Thread
-import time
 
 import uvicorn
 from backend.benchmarks.run import peak_memory

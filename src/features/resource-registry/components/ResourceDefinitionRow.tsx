@@ -1,3 +1,4 @@
+import { buildResourceId, isResourceCategory } from '@/common/utils/resourceId'
 import { useTranslation } from '@/common/i18n'
 import { categoryDisplayName } from '@/common/i18n/resourceLabels'
 import { Icon } from '@/common/components/Icon'
@@ -120,8 +121,11 @@ export function ResourceDefinitionRow({
   const { t } = useTranslation()
   const categoryDefinitions = useGlobalResourceTable((s) => s.categories)
   const unitOverrides = useGlobalResourceTable((s) => s.overrides)
-  const declaredLabel = unitOverrides[`${item.category}:${item.id}`]?.unit_override ?? categoryDefinitions[item.category ?? 'item']?.base_unit
-  const expression = item.unit ?? (declaredLabel ? legacyUnit(declaredLabel) : defaultResourceUnit(item.category ?? 'item', item.id ?? ''))
+  // Draft category text stays editable; invalid identities must not resolve another resource's units.
+  const category = item.category ?? 'item'
+  const validCategory = isResourceCategory(category)
+  const declaredLabel = validCategory ? unitOverrides[buildResourceId(category, item.id ?? '')]?.unit_override ?? categoryDefinitions[category]?.base_unit : undefined
+  const expression = item.unit ?? (declaredLabel ? legacyUnit(declaredLabel) : validCategory ? defaultResourceUnit(category, item.id ?? '') : [])
   const environment = useSettingsStore(state => state.units)
   const rateText = formatPreviewRate(previewRate, item.displayUnit ?? expression, new UnitSystem(environment))
   const gridTemplate = columns.map((c) => c.width ?? 'auto').join(' ')
@@ -142,6 +146,7 @@ export function ResourceDefinitionRow({
               }} />
 
           case 'unit':
+            if (!validCategory) return <span key={col.id} role="alert">Category must not contain ':'</span>
             return <UnitExpressionEditor key={col.id} expression={expression} amount={item.amount ?? 0} displayExpression={item.displayUnit} onDisplayChange={(displayUnit) => onUpdate(index, { displayUnit })} onChange={(unit, amount) => onUpdate(index, { unit, amount })} />
 
           case 'amount':

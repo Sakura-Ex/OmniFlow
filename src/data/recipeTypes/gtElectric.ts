@@ -1,3 +1,5 @@
+import { computePowerPool, toGtHatches } from './gtPower'
+import { gtEuPerTick } from './gtUnits'
 import { GT_VOLTAGE_TIERS } from './gtVoltage'
 import type { RecipeTypeDefinition } from '@/common/types/resource'
 import { z } from 'zod'
@@ -8,7 +10,18 @@ const parameters = z.object({
 
 export const gtElectricRecipeType: RecipeTypeDefinition = {
   id: 'gt_electric',
-  version: 1,
+  version: 2,
+  evaluateEligibility: ({ baseline, utilityInputs, durationSeconds, units, typeConfiguration }) => {
+    const baseEu = gtEuPerTick(baseline.utilityInputs, baseline.durationSeconds, units)
+    const finalEu = gtEuPerTick(utilityInputs, durationSeconds, units)
+    const { totalEuPerTick, highestTier } = computePowerPool(toGtHatches(typeConfiguration.energyHatches))
+    const recipeTier = GT_VOLTAGE_TIERS.findIndex(tier => tier.euPerAmp >= baseEu)
+    const machineTier = GT_VOLTAGE_TIERS.findIndex(tier => tier.id === highestTier)
+    // Savings can recover total power, but do not change baseline voltage qualification.
+    const voltageFits = baseEu === 0 || (recipeTier >= 0 && recipeTier <= machineTier)
+    const eligible = voltageFits && finalEu <= totalEuPerTick
+    return { eligible, reasons: eligible ? [] : ['供电不足，请提高能源仓电压或数量。'] }
+  },
   parseParameters: input => parameters.parse(input),
   name: '格雷电力配方类型',
   fixed_utilities: {
@@ -29,7 +42,7 @@ export const gtElectricRecipeType: RecipeTypeDefinition = {
       key: 'energyHatches',
       parse: value => z.array(z.object({
         tier: z.string().refine(id => GT_VOLTAGE_TIERS.some(tier => tier.id === id), 'Unknown voltage tier'),
-        amps: z.number().finite().int().positive(),
+        amps: z.number().finite().positive().refine(Number.isInteger, 'Expected an integer'),
       }).strict()).parse(value),
       label: '能源仓配置',
       default: [{ tier: 'LV', amps: 1 }],

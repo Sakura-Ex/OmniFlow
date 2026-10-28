@@ -1,3 +1,5 @@
+import { fixtureValue } from '../../../fixtures/assertions'
+import { recipeNode } from '../../../fixtures/graphNodes'
 import 'fake-indexeddb/auto'
 import { beforeEach, expect, it, vi } from 'vitest'
 import Dexie from 'dexie'
@@ -34,7 +36,8 @@ it('stores compact independent inputs and reconstructs the same calculation with
   const { document } = readCanvasDocument(costDocument)
   const expected = compileNetwork({ nodes: document.ui.nodes, edges: document.ui.edges, recipes: document.domain.recipes,
     configuration: document.networkConfiguration, environment: document.environment, requestId: 'before', documentRevision: 0 })
-  document.ui.nodes[0].data = { ...document.ui.nodes[0].data, utilization: 0.5, machines_actual: 99 }
+  const recipeView = recipeNode(document.ui.nodes[0])
+  recipeView.data = { ...recipeView.data, utilization: 0.5, machines_actual: 99 }
   const snapshot = createScenarioSnapshot('  Baseline  ', document)
   expect(snapshot.name).toBe('Baseline')
   expect(snapshot.document.version).toBe(CANVAS_DOCUMENT_VERSION)
@@ -85,6 +88,44 @@ it('isolates damaged records without deleting them or blocking valid snapshots',
   expect(() => readScenarioSnapshot({ ...snapshot, createdAt: 'invalid' })).toThrow()
 })
 
+it.each([
+  { label: 'missing date', metadata: { name: 'Damaged' } },
+  { label: 'null date', metadata: { name: 'Damaged', createdAt: null } },
+  { label: 'boolean date', metadata: { name: 'Damaged', createdAt: false } },
+  { label: 'object date', metadata: { name: 'Damaged', createdAt: {} } },
+  { label: 'invalid date string', metadata: { name: 'Damaged', createdAt: 'not-a-date' } },
+  { label: 'invalid name', metadata: { name: null, createdAt: '2026-01-01T00:00:00.000Z' } },
+])('reports $label even when the secondary date index omits the record', async ({ metadata }) => {
+  const snapshot = createScenarioSnapshot('Healthy', readCanvasDocument(costDocument).document)
+  const damaged = { id: 'damaged', ...metadata, document: snapshot.document }
+  // A persisted record is untrusted even when current writers use stricter types.
+  const records = db.table<{ id: string; name: unknown; createdAt?: unknown; document: unknown }, string>('savedScenarios')
+  await records.bulkAdd([snapshot, damaged])
+  const before = await records.toArray()
+  const result = await listScenarioSnapshots()
+  expect(result.snapshots).toEqual([snapshot])
+  expect(result.issues).toEqual([{ id: 'damaged', message: expect.any(String) }])
+  expect(result.issues[0]?.message.length).toBeGreaterThan(0)
+  expect(await records.toArray()).toEqual(before)
+})
+
+it.each([
+  ['2026-01-01T00:00:00.000Z', '2026-02-01T00:00:00.000Z', '2026-03-01T00:00:00.000Z'],
+  ['2026-01-01T00:00:00Z', '2026-01-01T00:00:00.0001Z', '2026-01-01T00:00:00.1Z'],
+  ['2026-01-01T00:00Z', '2026-01-01T00:00:00.0001Z', '2026-01-01T00:00:01Z'],
+])('orders validated snapshots newest first across date precisions (%s, %s, %s)', async (oldest, middle, newest) => {
+  const document = createScenarioSnapshot('Template', readCanvasDocument(costDocument).document).document
+  const snapshots = [
+    { id: 'middle', name: 'Middle', createdAt: middle, document },
+    { id: 'oldest', name: 'Oldest', createdAt: oldest, document },
+    { id: 'newest', name: 'Newest', createdAt: newest, document },
+  ]
+  await db.savedScenarios.bulkAdd(snapshots)
+  const result = await listScenarioSnapshots()
+  expect(result.snapshots.map(snapshot => snapshot.id)).toEqual(['newest', 'middle', 'oldest'])
+  expect(result.issues).toEqual([])
+})
+
 it('propagates write failures without altering document state or retained snapshots', async () => {
   const current = captureDocument(), first = createScenarioSnapshot('First', readCanvasDocument(costDocument).document)
   await saveScenarioSnapshot(first)
@@ -93,6 +134,19 @@ it('propagates write failures without altering document state or retained snapsh
   write.mockRestore()
   expect((await listScenarioSnapshots()).snapshots).toEqual([first])
   expect(captureDocument()).toEqual(current)
+})
+
+it('breaks equal creation-time ties by descending identity regardless of timestamp precision', async () => {
+  const document = createScenarioSnapshot('Template', readCanvasDocument(costDocument).document).document
+  const snapshots = [
+    { id: 'a', name: 'Seconds', createdAt: '2026-01-01T00:00:00Z', document },
+    { id: 'z', name: 'Minutes', createdAt: '2026-01-01T00:00Z', document },
+    { id: 'm', name: 'Fraction', createdAt: '2026-01-01T00:00:00.0000Z', document },
+  ]
+  await db.savedScenarios.bulkAdd(snapshots)
+  const result = await listScenarioSnapshots()
+  expect(result.issues).toEqual([])
+  expect(result.snapshots).toEqual([snapshots[1], snapshots[2], snapshots[0]])
 })
 
 it('compares saved inputs independently of snapshot metadata and isolates layout changes', () => {
@@ -160,7 +214,7 @@ it('compares recipe source fields once without generated payloads or shared-defi
 it('ignores definition alias changes and retains arbitrary extension input paths', () => {
   const baseline = createScenarioSnapshot('Before', readCanvasDocument(costDocument).document), alias = structuredClone(baseline)
   const instance = alias.document.domain.recipes.r, previous = instance.definition
-  alias.document.domain.definitions['renamed-definition'] = alias.document.domain.definitions[previous]
+  alias.document.domain.definitions['renamed-definition'] = fixtureValue(alias.document.domain.definitions[previous])
   delete alias.document.domain.definitions[previous]
   instance.definition = 'renamed-definition'
   expect(compareScenarioConditionDetails(baseline, alias)).toEqual([])

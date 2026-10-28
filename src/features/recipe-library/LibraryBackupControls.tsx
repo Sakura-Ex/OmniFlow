@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from '@/common/i18n'
 import { readRecipeLibrary } from './library'
-import { commitLibraryRestore, exportRecipeLibrary, LIBRARY_BACKUP_LIMITS, parseLibraryBackup, previewLibraryRestore, type LibraryRestoreDecision, type LibraryRestorePreview } from './libraryBackup'
+import { commitLibraryRestore, exportRecipeLibrary, LIBRARY_BACKUP_LIMITS, parseLibraryBackup, previewLibraryExport, previewLibraryRestore, type LibraryRestoreDecision, type LibraryRestorePreview } from './libraryBackup'
 import styles from './RecipeLibraryPanel.module.css'
 import { LibraryRecipeComparison } from './LibraryRecipeComparison'
 
@@ -19,6 +19,7 @@ export function LibraryBackupControls({ onRestored, onBusyChange }: { onRestored
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
+  const [partialExport, setPartialExport] = useState<{ content: string; review: ReturnType<typeof previewLibraryExport> }>()
   const lifetime = useRef({ active: false, busy: false })
   const notifyBusy = useRef(onBusyChange)
   useEffect(() => { notifyBusy.current = onBusyChange }, [onBusyChange])
@@ -39,6 +40,15 @@ export function LibraryBackupControls({ onRestored, onBusyChange }: { onRestored
     finally { if (state.active) { state.busy = false; setBusy(false); notifyBusy.current?.(false) } }
   }
   const changeText = (value: string) => { setText(value); setPreview(undefined); setStatus(''); setError('') }
+  const download = (content: string) => {
+    const url = URL.createObjectURL(new Blob([content], { type: 'application/json' }))
+    const link = document.createElement('a')
+    try {
+      link.href = url; link.download = `omniflow-library-${Date.now()}.json`
+      document.body.appendChild(link); link.click()
+      setStatus(t('library.backupDownloaded')); setPartialExport(undefined)
+    } finally { link.remove(); URL.revokeObjectURL(url) }
+  }
   return <details>
     <summary>{t('library.backup')}</summary>
     <p>{t('library.backupHint')}</p>
@@ -46,16 +56,20 @@ export function LibraryBackupControls({ onRestored, onBusyChange }: { onRestored
     {status && <p role="status">{status}</p>}
     <fieldset disabled={busy}>
       <button type="button" onClick={() => void run(async () => {
-        const content = exportRecipeLibrary(await readRecipeLibrary())
+        setPartialExport(undefined)
+        const review = previewLibraryExport(await readRecipeLibrary())
+        const content = exportRecipeLibrary(review.snapshot)
         if (!lifetime.current.active) return
-        const url = URL.createObjectURL(new Blob([content], { type: 'application/json' }))
-        const link = document.createElement('a')
-        try {
-          link.href = url; link.download = `omniflow-library-${Date.now()}.json`
-          document.body.appendChild(link); link.click()
-          setStatus(t('library.backupDownloaded'))
-        } finally { link.remove(); URL.revokeObjectURL(url) }
+        if (review.excluded.length || review.orphanIds.length) setPartialExport({ content, review })
+        else download(content)
       })}>{t('library.exportBackup')}</button>
+      {partialExport && <div role="alert">
+        <p>{t('library.partialBackup', { count: partialExport.review.snapshot.entries.length })}</p>
+        <ul>{partialExport.review.excluded.map((issue, index) => <li key={index}><code>{issue.key}</code>: {issue.message}</li>)}</ul>
+        {partialExport.review.orphanIds.length > 0 && <p>{t('library.orphansExcluded')}: {partialExport.review.orphanIds.join(', ')}</p>}
+        <button type="button" onClick={() => void run(async () => { download(partialExport.content) })}>{t('library.downloadHealthy')}</button>
+        <button type="button" onClick={() => setPartialExport(undefined)}>{t('library.cancelPreview')}</button>
+      </div>}
       <label>{t('library.backupFile')}<input type="file" accept=".json,application/json" onChange={event => {
         const file = event.target.files?.[0]; event.target.value = ''
         if (file) void run(async () => {
@@ -71,7 +85,7 @@ export function LibraryBackupControls({ onRestored, onBusyChange }: { onRestored
         const plan = previewLibraryRestore(incoming, await readRecipeLibrary())
         if (!lifetime.current.active) return
         setPreview(plan)
-        setDecisions(Object.fromEntries(plan.rows.filter(row => row.status !== 'conflict').map(row => [row.key, 'accept'])))
+        setDecisions(Object.fromEntries(plan.rows.filter(row => row.status === 'new' || row.status === 'reuse').map(row => [row.key, 'accept'])))
       })}>{t('library.previewRestore')}</button>
       {preview && <div>
         <p>{t('library.restoreSummary', { total: preview.entryIds.length, added: preview.additions.length, current: preview.rows.length })}</p>
@@ -79,7 +93,8 @@ export function LibraryBackupControls({ onRestored, onBusyChange }: { onRestored
           <strong>{row.incoming.name}</strong>
           <span>{t('library.source', { source: row.incoming.sourceName ?? row.incoming.sourceId })}</span>
           <span>{t(`library.${row.status}`)}</span>
-          {row.status === 'conflict' && row.existing && <LibraryRecipeComparison current={row.existing} incoming={row.incoming}/>}
+          {row.status === 'repair' && <p>{t('library.repairHint')}</p>}
+          {(row.status === 'conflict' || row.status === 'repair') && <LibraryRecipeComparison current={row.existing} incoming={row.incoming}/>}
           <select aria-label={row.incoming.name} value={decisions[row.key] ?? ''} onChange={event => setDecisions({ ...decisions, [row.key]: event.target.value as LibraryRestoreDecision })}>
             <option value="" disabled>—</option>
             <option value="accept">{t('library.useBackup')}</option>

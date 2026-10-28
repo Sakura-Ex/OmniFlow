@@ -1,10 +1,11 @@
+import { divideFinite, sumFinite } from '@/common/numeric/finiteArithmetic'
 import { z } from 'zod'
 
 /** Independent LP contract; the graph-based calculation API is replaced in PR-07. */
-export const LP_SCHEMA_VERSION = 'omniflow.lp.v1' as const
+export const LP_SCHEMA_VERSION = 'omniflow.lp.v2' as const
 
 /** Server defaults are also enforced by backend/solver/schema.py and service.py. */
-export const LP_LIMITS = {
+const LP_LIMITS = {
   variables: 50_000,
   rows: 100_000,
   nonzeros: 1_000_000,
@@ -56,20 +57,21 @@ export const LPRequestSchema = z.object({
     })
   }
   const sums = (terms: Array<{ key: string; value: number }>, path: Array<string | number>) => {
-    const groups = new Map<string, { sum: number; correction: number }>()
+    const groups = new Map<string, number[]>()
     terms.forEach(({ key, value }) => {
-      const previous = groups.get(key) ?? { sum: 0, correction: 0 }
-      const sum = previous.sum + value
-      const correction = previous.correction + (Math.abs(previous.sum) >= Math.abs(value)
-        ? (previous.sum - sum) + value : (value - sum) + previous.sum)
-      groups.set(key, { sum, correction })
+      const values = groups.get(key) ?? []
+      values.push(value)
+      groups.set(key, values)
     })
-    return [...groups.values()].map(({ sum, correction }) => {
-      const result = sum + correction
-      if (!Number.isFinite(result)) issue('Duplicate coefficients must sum to a finite value', path)
-      return result
+    return [...groups.values()].map(values => {
+      try { return sumFinite(values, 'Duplicate coefficients') }
+      catch (error) {
+        issue(error instanceof Error ? error.message : String(error), path)
+        return 0
+      }
     })
   }
+
   unique(request.variables.map(item => item.id), ['variables'])
   unique([...request.equalities.row_ids, ...request.inequalities.row_ids], ['row_ids'])
   unique(request.objectives.map(item => item.id), ['objectives'])
@@ -98,8 +100,11 @@ export const LPRequestSchema = z.object({
       if (value.col >= columns) issue('Objective coefficient index is out of range', ['objectives', i, 'coefficients', j])
     })
     const coefficients = sums(item.coefficients.map(value => ({ key: String(value.col), value: value.value })), ['objectives', i, 'coefficients'])
-    if (coefficients.some(value => value !== 0 && (!Number.isFinite(value / item.normalization_scale) || value / item.normalization_scale === 0))) {
-      issue('Objective normalization must preserve finite nonzero coefficients', ['objectives', i, 'normalization_scale'])
+    for (const value of coefficients) {
+      try { divideFinite(value, item.normalization_scale, 'Objective normalization') }
+      catch (error) {
+        issue(error instanceof Error ? error.message : String(error), ['objectives', i, 'normalization_scale'])
+      }
     }
   })
   if (request.equalities.row_ids.length + request.inequalities.row_ids.length > LP_LIMITS.rows) {
@@ -112,7 +117,7 @@ export const LPRequestSchema = z.object({
 export type LPRequest = z.infer<typeof LPRequestSchema>
 
 /** Stable terminal outcomes; success means all layers have proven optima. */
-export const LPStatusSchema = z.enum([
+const LPStatusSchema = z.enum([
   'success', 'infeasible', 'unbounded', 'limit_reached', 'invalid_model', 'solver_error',
 ])
 
@@ -219,11 +224,5 @@ export const LPResponseSchema = z.object({
   }
 })
 
-/** Versioned response reserved for the future compiled-LP calculation entry point. */
+/** Versioned solver response consumed by the compiled-LP calculation client. */
 export type LPResponse = z.infer<typeof LPResponseSchema>
-
-/** Explicit per-layer objective; callers aggregate objectives sharing one priority. */
-export type LPObjective = LPRequest['objectives'][number]
-
-/** Full feasibility evidence with original row IDs and objective-lock IDs. */
-export type LPFeasibilityEvidence = LPResponse['objective_results'][number]['feasibility']

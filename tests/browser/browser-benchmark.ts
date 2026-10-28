@@ -1,6 +1,8 @@
+import { fixtureValue } from '../../fixtures/assertions'
+import { endpointNode } from '../../fixtures/graphNodes'
 import { compilerFixture } from '../../fixtures/compiler/cases'
 import { compileNetwork } from '../../src/features/calculation/networkCompiler'
-import { portKey } from '../../src/features/calculation/topology'
+import { portKey } from '@/common/utils/portAddress'
 import type { NetworkCompileInput } from '../../src/features/calculation/networkCompiler'
 import type { ProfilerOnRenderCallback } from 'react'
 import { useNodeDisplayStore } from '../../src/features/settings/nodeDisplay.store'
@@ -52,11 +54,11 @@ export function chainFixture(size: number): NetworkCompileInput {
   input.nodes = input.nodes.filter(node => node.id !== 'r')
   input.edges = []
   input.recipes = {}
-  input.nodes[0].data.ports[0].id = 'material-0'
-  input.nodes[1].data.ports[0].id = `material-${size}`
+  fixtureValue(endpointNode(input.nodes[0]).data.ports[0]).id = 'material-0'
+  fixtureValue(endpointNode(input.nodes[1]).data.ports[0]).id = `material-${size}`
   for (let index = 0; index < size; index++) {
     const id = `r${index}`
-    input.nodes.push({ id, type: 'recipeNode', position: { x: index * 320, y: 200 }, data: {} })
+    input.nodes.push({ id, type: 'recipeNode' as const, position: { x: index * 320, y: 200 }, data: {} })
     input.recipes[id] = { ...structuredClone(recipe), recipe_id: id, inputs: [{ ...recipe.inputs[0], id: `material-${index}` }], outputs: [{ ...recipe.outputs[0], id: `material-${index + 1}` }] }
     input.edges.push({ id: `e${index}`, source: index ? `r${index - 1}` : 's', sourceHandle: index ? 'out' : 's', target: id, targetHandle: 'in' })
   }

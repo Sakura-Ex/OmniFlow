@@ -1,6 +1,8 @@
+import { fixtureValue } from '../../../fixtures/assertions'
+import { endpointNode } from '../../../fixtures/graphNodes'
 import { describe, expect, it } from 'vitest'
 import { emptyNetworkConfiguration, type Boundary, type NetworkPortConfiguration } from './networkConfig'
-import { portKey } from './topology'
+import { portKey } from '@/common/utils/portAddress'
 import { computeAutoFillEndpoints } from './autoFillEndpoints'
 import type { RecipeNodeData } from '@/common/types/recipe'
 
@@ -15,9 +17,9 @@ it('creates independently identified endpoints for repeated resources with prese
   expect(result.nodesToAdd).toHaveLength(2)
   expect(result.edgesToAdd.map((edge) => edge.targetHandle)).toEqual(['process', 'cooling'])
   expect(new Set(result.edgesToAdd.map((edge) => edge.sourceHandle)).size).toBe(2)
-  expect(result.nodesToAdd[0].data.ports[0].unit).toEqual([{ baseUnitId: 'g', prefixId: 'k', exponent: 1 }])
-  expect(result.nodesToAdd[0].data.ports[0].amount).toBe(0.5)
-  expect(result.edgesToAdd[0].sourceHandle).toBe(result.nodesToAdd[0].data.ports[0].portId)
+  expect(fixtureValue(endpointNode(result.nodesToAdd[0]).data.ports[0]).unit).toEqual([{ baseUnitId: 'g', prefixId: 'k', exponent: 1 }])
+  expect(fixtureValue(endpointNode(result.nodesToAdd[0]).data.ports[0]).amount).toBe(0.5)
+  expect(fixtureValue(result.edgesToAdd[0]).sourceHandle).toBe(fixtureValue(endpointNode(result.nodesToAdd[0]).data.ports[0]).portId)
 })
 
 const recipe: RecipeNodeData = {

@@ -1,3 +1,5 @@
+import { mapGraphNodeData } from '@/common/utils/graphNode'
+import type { GraphNodeOf } from '@/common/types/graphNode'
 import { validateNodeGroups, type NodeGroup } from './nodeGroups'
 import { stripCalculationResults } from '@/common/utils/calculationState'
 import type { DiagnosticReport, ActiveLimit } from '@/features/calculation/diagnostics'
@@ -6,9 +8,10 @@ import { configureEndpointPorts } from '@/features/calculation/endpointConfigura
 import { emptyNetworkConfiguration, NetworkConfigurationSchema, type NetworkConfiguration } from '@/common/schemas/network.schema'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { normalizeGraph } from './graphDocument'
-import { normalizeCanvasNode } from './canvas.validators'
+import { normalizeCanvasNode, parseCanvasNode } from './canvas.validators'
 import { create } from 'zustand'
-import type { Edge, Node } from 'reactflow'
+import type { Edge } from 'reactflow'
+import type { GraphNode as Node } from '@/common/types/graphNode'
 import type { RecipeNodeData } from '@/common/types/recipe'
 import type { CalculateResponse, NetSummary } from '@/common/types/api'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
@@ -23,10 +26,7 @@ import type { CompiledNetwork } from '@/features/calculation/networkCompiler'
  * @returns Nodes without values from a previous calculation.
  */
 function clearNodeResults(nodes: Node[]): Node[] {
-  return nodes.map((node) => {
-    const data = stripCalculationResults(node.data)
-    return { ...node, data }
-  })
+  return nodes.map(node => mapGraphNodeData(node, stripCalculationResults))
 }
 
 /** Root state and actions for the canvas Zustand store. */
@@ -113,7 +113,7 @@ export type CanvasStore = {
   /** Append a single node to the canvas. */
   addNode: (node: Node) => void
   /** Add a recipe node and register its recipe data in the recipe store. */
-  addRecipeNode: (id: string, nodeData: RecipeNodeData, newNode: Node) => void
+  addRecipeNode: (id: string, nodeData: RecipeNodeData, newNode: GraphNodeOf<'recipeNode'>) => void
   /** Delete all currently selected nodes and their connected edges. */
   deleteSelected: (scope?: 'all' | 'nodes') => void
   /** Delete all currently selected edges without removing nodes. */
@@ -163,9 +163,17 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
 
   setNodes: (nodes) => set(state => {
     const ids = new Set(nodes.map(node => node.id))
+    // Selection and measurement updates retain membership and all policy owners.
+    const membershipChanged = state.nodes.length !== nodes.length || state.nodes.some(node => !ids.has(node.id))
+    const projectedNodes = nodes.map(node => {
+      const result = state.lastCalculationResult?.node_results?.[node.id]
+      if (!result || Object.entries(result).every(([key, value]) => (node.data as Record<string, unknown>)[key] === value)) return node
+      return mapGraphNodeData(node, data => ({ ...data, ...result }))
+    })
+    if (!membershipChanged) return { nodes: projectedNodes }
     const ports = Object.fromEntries(Object.entries(state.networkConfiguration.ports).filter(([key]) => { try { return ids.has(JSON.parse(key)[0]) } catch { return true } }))
     const machines = Object.fromEntries(Object.entries(state.networkConfiguration.machines).filter(([id]) => ids.has(id)))
-    return { groups: state.groups.map(group => ({ ...group, nodeIds: group.nodeIds.filter(id => ids.has(id)) })), nodes: nodes.map(node => ({ ...node, data: { ...node.data, ...state.lastCalculationResult?.node_results?.[node.id] } })), networkConfiguration: { ...state.networkConfiguration, ports, machines } }
+    return { groups: state.groups.map(group => ({ ...group, nodeIds: group.nodeIds.filter(id => ids.has(id)) })), nodes: projectedNodes, networkConfiguration: { ...state.networkConfiguration, ports, machines } }
   }),
   setEdges: (edges) => set({ edges }),
   setSystemInputs: (v) => set({ systemInputs: v }),
@@ -210,7 +218,9 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
 
   addRecipeNode: (id, nodeData, newNode) => {
     useRecipeStore.getState().setRecipe(id, nodeData)
-    set((state) => ({ nodes: [...state.nodes, { ...newNode, data: useRecipeStore.getState().recipes[id] }] }))
+    const recipe = useRecipeStore.getState().recipes[id]
+    if (!recipe) throw new Error(`Missing recipe: ${id}`)
+    set((state) => ({ nodes: [...state.nodes, { ...newNode, data: recipe }] }))
   },
 
   deleteSelected: (scope = 'all') => {
@@ -262,21 +272,22 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
       const currentNode = state.nodes.find((n) => n.id === nodeId)
       if (!currentNode) return state
 
-      const currentData = (currentNode.data ?? {}) as Record<string, unknown>
-      const merged = { ...currentData, ...nextData }
-      const mergedData = currentNode.type === 'recipeNode' ? merged : normalizeCanvasNode({ ...currentNode, data: merged }).data
+      const currentData = currentNode.data
+      const authoritative = currentNode.type === 'recipeNode' ? useRecipeStore.getState().recipes[nodeId] : currentData
+      if (!authoritative) throw new Error(`Missing recipe: ${nodeId}`)
+      const merged = { ...authoritative, ...nextData }
+      const edited = normalizeCanvasNode(parseCanvasNode({ ...currentNode, data: stripCalculationResults(merged) }))
+      const mergedData = edited.data
 
       if (currentNode.type === 'recipeNode') {
         useRecipeStore.getState().updateRecipe(nodeId, nextData)
       }
 
-      const dataChanged = Object.keys(mergedData).some(
-        (key) => currentData[key] !== mergedData[key]
-      )
+      const dataChanged = Object.entries(mergedData).some(([key, value]) => Object.entries(currentData).find(([name]) => name === key)?.[1] !== value)
       if (!dataChanged) return state
 
       const nextNodes = state.nodes.map((node) =>
-        node.id === nodeId ? { ...node, data: { ...mergedData, ...state.lastCalculationResult?.node_results?.[nodeId] } } : node
+        node.id === nodeId ? mapGraphNodeData(edited, data => ({ ...data, ...state.lastCalculationResult?.node_results?.[nodeId] })) : node
       )
 
       const nextEdges = state.edges
@@ -301,17 +312,7 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
     }
 
     set((state) => {
-      const nextNodes = state.nodes.map((node) => {
-        let nextData = stripCalculationResults(node.data as Record<string, unknown>)
-        const nodeResult = nodeResults[node.id]
-
-        if (nodeResult) {
-          nextData = { ...nextData, ...nodeResult }
-        }
-
-        if (nextData === node.data) return node
-        return { ...node, data: nextData }
-      })
+      const nextNodes = state.nodes.map(node => mapGraphNodeData(node, data => ({ ...stripCalculationResults(data), ...nodeResults[node.id] })))
 
       const capexMap = result.bom ?? {}
 

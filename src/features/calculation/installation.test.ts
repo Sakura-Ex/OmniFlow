@@ -5,7 +5,7 @@ import { compileNetwork, type CompiledNetwork } from './networkCompiler'
 import { mapCalculationResult } from './calculationResult'
 import { computeCapexList } from './capEx'
 import { runModifierPipeline } from '@/features/modifier/modifier.pipeline'
-import { portKey } from './topology'
+import { portKey } from '@/common/utils/portAddress'
 import { installationInputs } from '../../../fixtures/compiler/installationCases'
 import solverResponses from '../../../fixtures/compiler/installation-responses.json'
 import { LPResponseSchema } from '@/common/types/lp'
@@ -26,6 +26,35 @@ function response(model: CompiledNetwork, values: number[]): LPResponse {
 }
 
 describe('installation, operation and startup', () => {
+  it.each<[string, string, string]>([['a', 'b', 'c'], ['z', 'x', 'y']])('matches independent graph closure after renaming %s/%s/%s and reversing enumeration', (...ids) => {
+    for (let mask = 0; mask < 512; mask++) {
+      const links = ids.flatMap((a, i) => ids.flatMap((b, j) => mask & (1 << (i * 3 + j)) ? [[a, b]] : []))
+      const reach = ids.map(a => ids.map(b => links.some(([s, t]) => s === a && t === b)))
+      for (let k = 0; k < 3; k++) for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) reach[i]![j] ||= reach[i]![k]! && reach[k]![j]!
+      const expected: string[][] = []
+      for (let i = 0; i < 3; i++) if (reach[i]![i] && !expected.flat().includes(ids[i]!)) expected.push(ids.filter((_, j) => reach[i]![j] && reach[j]![i]))
+      for (const ordered of [ids, [...ids].reverse()]) {
+        const model = {
+          environment: DEFAULT_UNIT_SNAPSHOT, recipes: {},
+          provenance: { variables: ordered.map(nodeId => ({ kind: 'operation', nodeId })) },
+          nets: links.map((_, i) => ({ id: String(i), semantics: 'flow' })),
+          ports: links.flatMap(([source, target], i) => [
+            { nodeId: source, netId: String(i), coefficient: 1, direction: 'output' },
+            { nodeId: target, netId: String(i), coefficient: 1, direction: 'input' },
+          ]),
+        } as unknown as CompiledNetwork
+        const canonical = (components: string[][]) => components.map(members => [...members].sort()).sort((a, b) => (a[0] ?? '') < (b[0] ?? '') ? -1 : (a[0] ?? '') > (b[0] ?? '') ? 1 : 0)
+        expect(buildStartupChecklist(model, Object.fromEntries(ids.map(id => [id, { operating_equivalent: 1 }])), {}).cycles, `graph ${mask}`).toEqual(canonical(expected))
+        // With the third node idle, only direct self-loops or the two opposite
+        // edges can form a cycle; paths through that idle node are excluded.
+        const has = (source: string, target: string) => links.some(([s, t]) => s === source && t === target)
+        const activePair = has(ids[0], ids[1]) && has(ids[1], ids[0])
+          ? [[ids[0], ids[1]]] : ids.slice(0, 2).filter(id => has(id, id)).map(id => [id])
+        expect(buildStartupChecklist(model, Object.fromEntries(ids.map((id, i) => [id, { operating_equivalent: i === 2 ? 0 : 1, planned_installed: 1 }])), {}).cycles).toEqual(canonical(activePair))
+        expect(buildStartupChecklist(model, Object.fromEntries(ids.map(id => [id, { operating_equivalent: 0, planned_installed: 1 }])), {}).cycles).toEqual([])
+      }
+    }
+  })
   it.each(installationInputs(compilerFixture))('projects actual solver evidence for $id', ({ id, input }) => {
     const model = compileNetwork(input)
     const solved = LPResponseSchema.parse(solverResponses.find(item => item.id === id)!.response)
@@ -96,7 +125,7 @@ describe('installation, operation and startup', () => {
     )
     input.recipes.active = structuredClone(input.recipes.r)
     input.recipes.idle = structuredClone(input.recipes.r)
-    input.nodes.push(...['active', 'idle'].map(id => ({ id, type: 'recipeNode', position: { x: 0, y: 0 }, data: {} })))
+    input.nodes.push(...['active', 'idle'].map(id => ({ id, type: 'recipeNode' as const, position: { x: 0, y: 0 }, data: {} })))
     input.edges.push(...['active', 'idle'].flatMap(id => [
       { id: `${id}-supply`, source: 's', sourceHandle: 's', target: id, targetHandle: 'in' },
       { id: `${id}-delivery`, source: id, sourceHandle: 'out', target: 't', targetHandle: 't' },

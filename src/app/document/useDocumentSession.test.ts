@@ -1,3 +1,4 @@
+import { runAuthorizedDocumentOperation } from './authorizedDocumentOperation'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
@@ -233,7 +234,7 @@ it.each(['save', 'discard', 'cancel', 'failed'] as const)('protects the file-sav
     normalizeCanvasNode, resetSystemStats: useCanvasStore.getState().invalidateCalculation,
     commitEdit: action => action(), confirmReplace: session.confirmReplace,
     onLoaded: vi.fn(), onSaved: session.markSaved,
-    getDocumentIdentity: session.getDocumentIdentity, requestDocumentEdit: guard.request,
+    getDocumentIdentity: session.getDocumentIdentity, requestDocumentEdit: guard.request, runDocumentOperation: operation => runAuthorizedDocumentOperation(guard.request, operation),
   })
   const discard = vi.fn()
   guard.register({ dirty: true, discard, save: () => {

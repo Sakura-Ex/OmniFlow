@@ -1,7 +1,7 @@
 import { useTranslation } from '@/common/i18n'
 import { Icon } from '@/common/components/Icon'
 import { formatSimpleRate } from '@/common/utils/rateFormat'
-import { parseNormalizedKey } from '@/common/utils/resourceId'
+import { parseResourceId } from '@/common/utils/resourceId'
 import type { CalculateResponse } from '@/common/types/api'
 import type { ResultEvidence } from '../resultEvidence'
 import { internalResultResources, resultQuantity } from '../resultSummary'
@@ -30,7 +30,7 @@ export function SystemHUD({ result, evidence, view, onViewChange }: { result: Ca
   const { t, locale } = useTranslation()
   const internal = internalResultResources(result)
   const machines = machineResultList(result, evidence, { query: view.machineQuery, sort: view.machineSort, locale })
-  const categoryIds = [...new Set([result.system_outputs, result.system_inputs, result.system_spills, result.bom].flatMap(values => Object.keys(values ?? {})).map(id => parseNormalizedKey(id).category))].sort()
+  const categoryIds = [...new Set([result.system_outputs, result.system_inputs, result.system_spills, result.bom].flatMap(values => Object.keys(values ?? {})).map(id => parseResourceId(id).category))].sort()
   if (view.categoryId && !categoryIds.includes(view.categoryId)) categoryIds.push(view.categoryId)
   const update = (patch: Partial<ResultListView>) => onViewChange({ ...view, ...patch })
   const resourceSections = ([
@@ -75,15 +75,15 @@ export function SystemHUD({ result, evidence, view, onViewChange }: { result: Ca
     </details>
     </section>
     <details className={styles.section}><summary>{t('shell.networks')}<Icon name="chevronRight" size={14} /></summary>{(result.net_summaries ?? []).map((net, index) => <section className={styles.net} key={net.id}>
-      <strong>{t('shell.network')} {index + 1} · {evidence.resources[net.resourceId]?.name || parseNormalizedKey(net.resourceId).id}</strong>
+      <strong>{t('shell.network')} {index + 1} · {evidence.resources[net.resourceId]?.name || parseResourceId(net.resourceId).id}</strong>
       {(evidence.netKinds[net.id] ?? 'flow') === 'flow' ? <dl>{([['shell.external', net.source], ['shell.delivered', net.delivery], ['shell.spill', net.spill]] as const).map(([key, amount]) => { const quantity = resultQuantity(net.resourceId, amount, evidence); return <div key={key}><dt>{t(key)}</dt><dd>{quantity.value} {quantity.unit}</dd></div> })}</dl> : <p className={styles.hint}>{t(evidence.netKinds[net.id] === 'capacity' ? 'canvas.capacity_and_operating_state' : 'canvas.fixed_operating_state')}</p>}
       <details><summary>{t('shell.netIdentity')}</summary><code>{net.id}</code></details>
     </section>)}</details>
     <details className={styles.section}><summary>{t('shell.startup')} · {t('shell.pending')}<Icon name="chevronRight" size={14} /></summary><p className={styles.hint}>{t('shell.startupHint')}</p>{result.startup ? <>
       <p>{t('shell.catalysts')}</p>{result.startup.catalysts.length ? result.startup.catalysts.map((item, index) => <div key={`${item.nodeId}:${index}`}><small>{evidence.recipes[item.nodeId]?.machine_name ?? item.nodeId}</small><ResultResourceRow resourceId={item.resourceId} amount={item.canonicalAmount} evidence={evidence} kind="occupancy" /></div>) : <p>{t('shell.notDeclared')}</p>}
-      <p>{t('shell.cycles')}{result.startup.cycles.map(cycle => cycle.map(id => evidence.recipes[id]?.machine_name ?? id).join(' → ')).join('；') || t('shell.noCycles')}</p>
+      <p>{t('shell.cycles')}{result.startup.cycles.map(cycle => cycle.map(id => evidence.recipes[id]?.machine_name ?? id).join(', ')).join('；') || t('shell.noCycles')}</p>
       {result.startup.preheat.map(item => <p key={item.nodeId}>{evidence.recipes[item.nodeId]?.machine_name ?? item.nodeId}：{item.requirement}</p>)}
     </> : <p>{t('shell.noStartup')}</p>}</details>
-    <details className={styles.section}><summary>{t('shell.internal')}<Icon name="chevronRight" size={14} /></summary>{internal.length ? <ul className={styles.internal}>{internal.map(id => <li key={id} title={id}>{evidence.resources[id]?.name || parseNormalizedKey(id).id}</li>)}</ul> : <p className={styles.empty}>{t('summary.noInternal')}</p>}</details>
+    <details className={styles.section}><summary>{t('shell.internal')}<Icon name="chevronRight" size={14} /></summary>{internal.length ? <ul className={styles.internal}>{internal.map(id => <li key={id} title={id}>{evidence.resources[id]?.name || parseResourceId(id).id}</li>)}</ul> : <p className={styles.empty}>{t('summary.noInternal')}</p>}</details>
   </div>
 }

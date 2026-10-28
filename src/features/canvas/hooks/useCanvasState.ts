@@ -1,3 +1,4 @@
+import { applyGraphNodeChanges } from '../flowNodeAdapter'
 import { configureEndpointPorts } from '@/features/calculation/endpointConfiguration'
 import { emptyNetworkConfiguration, type NetworkConfiguration } from '@/common/schemas/network.schema'
 import { useSettingsStore } from '@/features/settings/settings.store'
@@ -5,7 +6,8 @@ import type { UnitSnapshot } from '@/common/types/units'
 import { normalizeGraph } from '@/features/canvas/graphDocument'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useLayoutEffect, useRef, useCallback } from 'react'
-import { applyNodeChanges, applyEdgeChanges, type Edge, type Node, type NodeChange, type EdgeChange } from 'reactflow'
+import { applyEdgeChanges, type Edge, type NodeChange, type EdgeChange } from 'reactflow'
+import type { GraphNode as Node } from '@/common/types/graphNode'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 
 /**
@@ -48,7 +50,7 @@ export function useCanvasState(initialNodes: Node[], initialEdges: Edge[], initi
   }, [initialNodes, initialEdges, initialConfiguration, initialEnvironment, setNodes, setEdges])
 
   const onNodesChange = useCallback((changes: NodeChange[]) => {
-    setNodes(applyNodeChanges(changes, nodesRef.current))
+    setNodes(applyGraphNodeChanges(changes, nodesRef.current))
   }, [setNodes])
 
   const onEdgesChange = useCallback((changes: EdgeChange[]) => {

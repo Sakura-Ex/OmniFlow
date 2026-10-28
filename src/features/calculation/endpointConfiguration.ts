@@ -1,11 +1,11 @@
-import type { Node } from 'reactflow'
+import type { GraphNode as Node } from '@/common/types/graphNode'
 import type { NetworkConfiguration } from './networkConfig'
 import { identifyPorts } from '@/common/utils/ports'
 import type { EndpointPort } from '@/common/types/recipe'
 import { UnitSystem } from '@/common/units/UnitSystem'
 import type { UnitSnapshot } from '@/common/types/units'
 import { defaultResourceUnit } from '@/common/units/defaults'
-import { portKey } from './topology'
+import { portKey } from '@/common/utils/portAddress'
 
 /**
  * New endpoint ports get explicit policies; existing user policies are preserved.

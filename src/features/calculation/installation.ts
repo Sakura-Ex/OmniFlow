@@ -1,3 +1,5 @@
+import { buildResourceId } from '@/common/utils/resourceId'
+import { stronglyConnectedComponents } from '@/common/utils/stronglyConnectedComponents'
 import type { CompiledNetwork } from './networkCompiler'
 import type { LPResponse } from '@/common/types/lp'
 import type { CalculationNodeResult, StartupChecklist } from '@/common/types/api'
@@ -32,7 +34,7 @@ export function projectMachineInstallation(value: number, column: number, model:
  * @param response - Verified solution and residual evidence.
  * @returns Integer installation recommendation within numerical evidence.
  */
-export function recommendInstalled(value: number, column: number, model: CompiledNetwork, response: LPResponse): number {
+function recommendInstalled(value: number, column: number, model: CompiledNetwork, response: LPResponse): number {
   if (value <= 0) return 0
   const nearest = Math.round(value)
   const delta = Math.abs(value - nearest)
@@ -58,26 +60,17 @@ export function buildStartupChecklist(model: CompiledNetwork, results: Record<st
     const ports = model.ports.filter(port => port.netId === net.id && active.has(port.nodeId) && port.coefficient > 0)
     for (const producer of ports.filter(port => port.direction === 'output')) for (const consumer of ports.filter(port => port.direction === 'input')) adjacency.get(producer.nodeId)!.add(consumer.nodeId)
   }
-  const cycles: string[][] = [], visited = new Set<string>(), stack: string[] = [], onStack = new Set<string>()
-  const visit = (id: string) => {
-    visited.add(id); stack.push(id); onStack.add(id)
-    for (const target of adjacency.get(id) ?? []) {
-      if (!visited.has(target)) visit(target)
-      else if (onStack.has(target)) {
-        const cycle = stack.slice(stack.indexOf(target)).sort()
-        if (!cycles.some(previous => JSON.stringify(previous) === JSON.stringify(cycle))) cycles.push(cycle)
-      }
-    }
-    stack.pop(); onStack.delete(id)
-  }
-  for (const id of active) if (!visited.has(id)) visit(id)
+  const cycles = stronglyConnectedComponents(adjacency)
+    .filter(members => members.length > 1 || adjacency.get(members[0])!.has(members[0]))
+    .map(members => members.sort())
+    .sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)
   const units = new UnitSystem(model.environment)
   const catalysts = Object.entries(model.recipes).flatMap(([nodeId, payload]) => active.has(nodeId) ? payload.bom_occupancy.map(entry => {
     const resource = entry.resource
     // The compiled entry already includes per-slot modifier effects. Startup is
     // kept per node/declaration, while BOM separately aggregates global needs.
     const { canonicalAmount } = canonicalOccupancyQuantity(entry, units)
-    return { nodeId, resourceId: `${resource.category}:${resource.id}`,
+    return { nodeId, resourceId: buildResourceId(resource.category, resource.id),
       canonicalAmount: finite(canonicalAmount * (resource.occupancy_basis === 'global' ? 1 : results[nodeId]?.planned_installed ?? 0)) }
   }) : [])
   const preheat = Object.entries(recipes).flatMap(([nodeId, recipe]) => active.has(nodeId) && typeof recipe.metadata.startup_requirement === 'string' && recipe.metadata.startup_requirement.trim() ? [{ nodeId, requirement: recipe.metadata.startup_requirement }] : [])

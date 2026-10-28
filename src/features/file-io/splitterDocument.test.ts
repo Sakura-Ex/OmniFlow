@@ -1,3 +1,5 @@
+import { fixtureValue } from '../../../fixtures/assertions'
+import { splitterNode } from '../../../fixtures/graphNodes'
 import { describe, expect, it } from 'vitest'
 import { splitterFixture } from '../../../fixtures/compiler/splitterCases'
 import { SplitterNodeDataSchema } from '@/common/schemas/splitter.schema'
@@ -10,7 +12,7 @@ import { encodeCanvasDocument, readCanvasDocument, validateCanvasDocument } from
 import { createBlankDocument } from './createBlankDocument'
 import { LPResponseSchema } from '@/common/types/lp'
 import { mapCalculationResult } from '@/features/calculation/calculationResult'
-import { portKey } from '@/features/calculation/topology'
+import { portKey } from '@/common/utils/portAddress'
 import { stripCalculationResults } from '@/common/utils/calculationState'
 import solverResponses from '../../../fixtures/compiler/installation-responses.json'
 
@@ -48,7 +50,7 @@ describe('fixed allocation splitter document semantics', () => {
     }
   })
   it('rejects negative, non-finite and incorrect ratio sums, and normalizes roundoff', () => {
-    const data = splitterFixture().nodes[0].data
+    const data = splitterNode(splitterFixture().nodes[0]).data
     for (const ratio of [-0.1, NaN, Infinity, 0.7]) {
       expect(SplitterNodeDataSchema.safeParse({ ...data, outputs: [{ ...data.outputs[0], ratio }, data.outputs[1]] }).success).toBe(false)
     }
@@ -66,11 +68,11 @@ describe('fixed allocation splitter document semantics', () => {
   it('retains ratios while cloning every port identity and internal edge', () => {
     const input = splitterFixture()
     const copied = cloneSubgraph(input.nodes, input.edges)
-    const splitter = copied.nodes.find(node => node.type === 'splitterNode')!
-    expect(splitter.data.outputs.map((output: { ratio: number }) => output.ratio)).toEqual([0.4, 0.6])
-    expect(splitter.data.input.portId).not.toBe('in')
-    expect(splitter.data.outputs.map((output: { portId: string }) => output.portId)).not.toContain('a')
-    expect(copied.edges.find(edge => edge.source === splitter.id)?.sourceHandle).toBe(splitter.data.outputs[0].portId)
+    const splitter = splitterNode(copied.nodes.find(node => node.type === 'splitterNode'))
+    expect(splitterNode(splitter).data.outputs.map((output: { ratio: number }) => output.ratio)).toEqual([0.4, 0.6])
+    expect(splitterNode(splitter).data.input.portId).not.toBe('in')
+    expect(splitterNode(splitter).data.outputs.map((output: { portId: string }) => output.portId)).not.toContain('a')
+    expect(copied.edges.find(edge => edge.source === splitter.id)?.sourceHandle).toBe(fixtureValue(splitterNode(splitter).data.outputs[0]).portId)
     expect(Object.keys(copied.portAddresses)).toHaveLength(6)
   })
   it('roundtrips persistent ports and ratios through versioned save/import', () => {
@@ -90,17 +92,17 @@ describe('fixed allocation splitter document semantics', () => {
     try {
       useCanvasStore.getState().setNetworkConfiguration(input.configuration!)
       const before = captureSnapshot(input.nodes, input.edges)
-      input.nodes[0].data.outputs[0].ratio = 0.25
-      input.nodes[0].data.outputs[1].ratio = 0.75
+      fixtureValue(splitterNode(input.nodes[0]).data.outputs[0]).ratio = 0.25
+      fixtureValue(splitterNode(input.nodes[0]).data.outputs[1]).ratio = 0.75
       const after = captureSnapshot(input.nodes, input.edges)
       restoreSnapshot(before)
       useCanvasStore.getState().setNodes(before.nodes)
       useCanvasStore.getState().setEdges(before.edges)
-      expect(useCanvasStore.getState().nodes.find(node => node.id === 'f')!.data.outputs[0].ratio).toBe(0.4)
+      expect(fixtureValue(splitterNode(useCanvasStore.getState().nodes.find(node => node.id === 'f')!).data.outputs[0]).ratio).toBe(0.4)
       restoreSnapshot(after)
       useCanvasStore.getState().setNodes(after.nodes)
       useCanvasStore.getState().setEdges(after.edges)
-      expect(useCanvasStore.getState().nodes.find(node => node.id === 'f')!.data.outputs[0].ratio).toBe(0.25)
+      expect(fixtureValue(splitterNode(useCanvasStore.getState().nodes.find(node => node.id === 'f')!).data.outputs[0]).ratio).toBe(0.25)
       expect(useCanvasStore.getState().edges).toHaveLength(3)
     } finally { restoreSnapshot(original); useCanvasStore.getState().setNodes(original.nodes); useCanvasStore.getState().setEdges(original.edges) }
   })

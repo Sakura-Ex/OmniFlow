@@ -1,5 +1,5 @@
 import { BoundarySchema, NetworkConfigurationSchema, type Boundary, type NetworkConfiguration } from './networkConfig'
-import { portKey } from './topology'
+import { portKey } from '@/common/utils/portAddress'
 
 /** Everyday endpoint controls, independent of legacy node.mode. */
 export type EndpointMode = 'unlimited' | 'limited' | 'demand' | 'exact' | 'maximize' | 'spill' | 'export'

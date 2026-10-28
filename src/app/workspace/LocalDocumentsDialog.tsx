@@ -20,12 +20,13 @@ type LocalDocument = Awaited<ReturnType<typeof listLocalDocuments>>['records'][n
 export function LocalDocumentsDialog({ mode, onSaveAs, onOpen, onOpenSavedSlot, onClose }: {
   mode: LocalDocumentsMode
   onSaveAs: (name: string) => Promise<void>
-  onOpen: (id: string) => Promise<boolean>
+  onOpen: (id: string, signal?: AbortSignal) => Promise<boolean>
   onOpenSavedSlot?: () => boolean
   onClose: () => void
 }) {
   const { t, locale } = useTranslation()
   const dialog = useRef<HTMLDialogElement>(null)
+  const opening = useRef(new AbortController())
   const lifetime = useRef({ active: false, busy: false, operation: 0, read: 0 })
   const [name, setName] = useState('')
   const [records, setRecords] = useState<LocalDocument[]>([])
@@ -45,10 +46,12 @@ export function LocalDocumentsDialog({ mode, onSaveAs, onOpen, onOpenSavedSlot, 
   useEffect(() => {
     const state = lifetime.current, element = dialog.current, focus = document.activeElement
     state.active = true
+    opening.current = new AbortController()
     element?.showModal()
     if (mode !== 'saveAs') void readRecords()
     return () => {
       state.active = false; ++state.read; ++state.operation
+      opening.current.abort()
       element?.close()
       if (focus instanceof HTMLElement && focus.isConnected) focus.focus({ preventScroll: true })
     }
@@ -110,7 +113,7 @@ export function LocalDocumentsDialog({ mode, onSaveAs, onOpen, onOpenSavedSlot, 
       }}>{t('localDocument.save')}</button> : <button disabled={!selected || busy || loading} onClick={() => {
         if (!selected) return
         const id = selected.id
-        void run(async current => { const opened = await onOpen(id); if (current() && opened) onClose() })
+        void run(async current => { const opened = await onOpen(id, opening.current.signal); if (current() && opened) onClose() })
       }}>{t('localDocument.openSelected')}</button>}
     </footer>
   </dialog>

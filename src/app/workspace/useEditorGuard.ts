@@ -19,11 +19,18 @@ export function useEditorGuard() {
     if (!state.returnFocus) return
     // Run after the modal's cleanup restores its trigger so the invalid editor wins focus.
     const frame = requestAnimationFrame(() => {
-      const panel = document.querySelector('[data-workspace-properties]')
-      const invalid = panel?.querySelector<HTMLElement>('[aria-invalid="true"], input:invalid, [role="alert"]')
-      const previous = lastEditorFocus.current?.isConnected ? lastEditorFocus.current : null
-      const target = (state.failed ? invalid : null) ?? previous ?? panel?.querySelector<HTMLElement>('input, button')
-      if (target) { if (!target.matches('input, button, select, textarea, [tabindex]')) target.tabIndex = -1; target.focus({ preventScroll: true }) }
+      const panel = document.querySelector<HTMLElement>('[data-workspace-properties]:not([hidden])')
+      if (!panel) return
+      const invalid = state.failed ? Array.from(panel.querySelectorAll<HTMLElement>('[aria-invalid="true"], input:invalid, [role="alert"]')) : []
+      const fields = Array.from(panel.querySelectorAll<HTMLElement>('[data-workspace-initial-focus], input:not([type="hidden"]):not([role="combobox"]), textarea, select'))
+      // Docking keeps the window controls mounted inside a hidden header. A
+      // connected remembered control may therefore no longer accept focus.
+      for (const target of [...invalid, lastEditorFocus.current, ...fields, panel]) {
+        if (!target?.isConnected || !panel.contains(target) || target.closest('[hidden], [inert]') || target.matches(':disabled, input[type="hidden"]')) continue
+        if (!target.matches('input, button, select, textarea, [tabindex]')) target.tabIndex = -1
+        target.focus({ preventScroll: true })
+        if (document.activeElement === target) break
+      }
     })
     return () => cancelAnimationFrame(frame)
   }, [state.failed, state.returnFocus])
@@ -34,7 +41,7 @@ export function useEditorGuard() {
       event.returnValue = ''
     }
     window.addEventListener('beforeunload', leave)
-    return () => window.removeEventListener('beforeunload', leave)
+    return () => { window.removeEventListener('beforeunload', leave); controller.reset('disposed') }
   }, [controller])
   return { ...controller, ...state }
 }

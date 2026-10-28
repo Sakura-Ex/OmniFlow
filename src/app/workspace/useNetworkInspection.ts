@@ -3,7 +3,7 @@ import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { inspectResourceNetworks } from '@/features/calculation/networkOverview'
-import { portKey } from '@/features/calculation/topology'
+import { portKey } from '@/common/utils/portAddress'
 
 /** Derive inspection and highlights from the current document while the panel is open.
  * @returns A port-addressed inspector with synchronous current-network membership.

@@ -1,26 +1,6 @@
+import type { RecipeNodeData } from '@/common/types/recipe'
 import { z } from 'zod'
 import { ResourceSchema } from './resource.schema'
-
-export const ProjectRecipeSchema = z.object({
-  id: z.string(),
-  projectId: z.string(),
-  recipeId: z.string(),
-  machineName: z.string(),
-  system: z.string(),
-  archetypeId: z.string(),
-  durationSeconds: z.number().finite(),
-  inputs: z.array(ResourceSchema),
-  outputs: z.array(ResourceSchema),
-  sourceLibraryId: z.string().nullable(),
-  metadata: z.record(z.string(), z.unknown()),
-  source: z.enum(['import', 'manual']),
-  importRecordId: z.string().optional(),
-  createdAt: z.string(),
-  updatedAt: z.string(),
-})
-
-/** Inferred TypeScript type for a project-scoped recipe. */
-export type ProjectRecipeSchemaType = z.infer<typeof ProjectRecipeSchema>
 
 /** Zod schema for the data payload of a recipe node on the flow canvas, including modifiers and machine settings. */
 export const RecipeNodeDataSchema = z.object({
@@ -53,5 +33,18 @@ export const RecipeNodeDataSchema = z.object({
   metadata: z.record(z.string(), z.unknown()),
 })
 
-/** Inferred TypeScript type for a recipe node's data payload. */
-export type RecipeNodeDataSchemaType = z.infer<typeof RecipeNodeDataSchema>
+/** Validate a complete internal projection without rewriting its order or optional extension fields.
+ * @param input - Reconstructed recipe data requiring validation.
+ */
+export function assertRecipeNodeData(input: unknown): asserts input is RecipeNodeData {
+  RecipeNodeDataSchema.parse(input)
+}
+
+/** Return a checked reconstruction input while retaining its exact property order.
+ * @param input - Reconstructed recipe data requiring validation.
+ * @returns The validated original recipe object.
+ */
+export function requireRecipeNodeData(input: unknown): RecipeNodeData {
+  assertRecipeNodeData(input)
+  return input
+}

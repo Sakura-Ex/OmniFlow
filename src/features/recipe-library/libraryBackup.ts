@@ -2,19 +2,13 @@ import { z } from 'zod'
 import { db } from '@/common/db/omniflowDb'
 import type { RecipeLibraryEntry } from '@/common/types/recipeLibrary'
 import { generateId } from '@/common/utils/id'
-import { readCanvasDocument } from '@/features/file-io/canvasDocument'
-import { CANVAS_DOCUMENT_VERSION, PersistedDocumentSchema } from '@/features/file-io/compactDocument'
-import { canonicalLibraryContent, libraryEntryContentKey, type RecipeLibrarySnapshot } from './library'
-import { encodeLibraryRecipeContent } from './libraryRecipeContent'
+import { assertLibraryBaseline, canonicalLibraryContent, libraryEntryContentKey, librarySnapshotBaseline, orphanedLibraryEntries, validateLibraryEntry, type RecipeLibrarySnapshot, type InspectedRecipeLibrarySnapshot } from './library'
+import { decodeLibraryRecipeContent, encodeLibraryRecipeContent, libraryEntryMetadataSchema, libraryRecipeContentSchema } from './libraryRecipeContent'
 
 /** Bound backup parsing before reconstructing templates and running dependency checks. */
 export const LIBRARY_BACKUP_LIMITS = { bytes: 50 * 1024 * 1024, entries: 10000 } as const
 const identity = z.string().min(1).max(512).refine(value => value.trim() === value)
-const contentSchema = PersistedDocumentSchema.pick({ environment: true, registry: true, domain: true })
-const entrySchema = z.object({
-  id: identity, sourceId: identity, sourceVersion: identity.optional(), sourceName: z.string().optional(),
-  recipeId: identity, name: z.string(), tags: z.array(z.string()), createdAt: z.string().datetime(), content: contentSchema,
-}).strict()
+const entrySchema = libraryEntryMetadataSchema.extend({ content: libraryRecipeContentSchema }).strict()
 const backupSchema = z.object({
   format: z.literal('omniflow.recipe-library-backup'), schema_version: z.literal(1),
   entries: z.array(entrySchema).max(LIBRARY_BACKUP_LIMITS.entries),
@@ -22,11 +16,11 @@ const backupSchema = z.object({
 }).strict()
 
 /** One source recipe whose active content is reviewed before a merge. */
-export interface LibraryRestoreRow {
+interface LibraryRestoreRow {
   key: string
   incoming: RecipeLibraryEntry
   existing?: RecipeLibraryEntry
-  status: 'new' | 'reuse' | 'conflict'
+  status: 'new' | 'reuse' | 'conflict' | 'repair'
 }
 /** Detached restore merge, retaining local records and every backed-up historical entry. */
 export interface LibraryRestorePreview {
@@ -40,11 +34,6 @@ export interface LibraryRestorePreview {
 export type LibraryRestoreDecision = 'accept' | 'keep'
 
 const keyOf = (entry: RecipeLibraryEntry) => JSON.stringify([entry.sourceId, entry.recipeId])
-const snapshotKey = (snapshot: RecipeLibrarySnapshot) => canonicalLibraryContent({
-  entries: [...snapshot.entries].sort((a, b) => a.id.localeCompare(b.id)).map(entry => ({ ...entry, contentKey: libraryEntryContentKey(entry) })),
-  heads: [...snapshot.heads].sort((a, b) => a.key.localeCompare(b.key)),
-})
-
 /** Verify every head points to exactly one record of its stated source recipe.
  * @param snapshot - Complete backup or local catalog.
  */
@@ -79,6 +68,17 @@ export function exportRecipeLibrary(snapshot: RecipeLibrarySnapshot): string {
   return text
 }
 
+/** Select only complete healthy source histories for an explicitly reviewed partial backup.
+ * @param snapshot - Inspected local catalog.
+ * @returns Portable subset and exact omissions; no local data or active choice is changed.
+ */
+export function previewLibraryExport(snapshot: InspectedRecipeLibrarySnapshot) {
+  const orphanIds = new Set(orphanedLibraryEntries(snapshot).map(entry => entry.id))
+  const entries = snapshot.entries.filter(entry => !orphanIds.has(entry.id))
+  const excluded = snapshot.issues.filter(issue => issue.kind === 'entry' || issue.kind === 'head')
+  return { snapshot: { entries, heads: snapshot.heads }, excluded, orphanIds: [...orphanIds] }
+}
+
 /** Validate an entire backup before allowing any restore preview or write.
  * @param text - Untrusted UTF-8 JSON, retained in the UI on failure.
  * @returns Reconstructed templates with recomputed comparison keys.
@@ -87,18 +87,7 @@ export function parseLibraryBackup(text: string): RecipeLibrarySnapshot {
   if (new TextEncoder().encode(text).byteLength > LIBRARY_BACKUP_LIMITS.bytes) throw new Error('配方库备份超过 50 MiB 限制。')
   const parsed = backupSchema.parse(JSON.parse(text))
   const entries = parsed.entries.map(({ content, ...metadata }): RecipeLibraryEntry => {
-    // The canvas codec also supports unfinished editor drafts. Library templates
-    // obey the stronger package contract, checked before normalization can fill defaults.
-    for (const definition of Object.values(content.domain.definitions)) {
-      if (definition.duration_seconds <= 0) throw new Error(`${metadata.name}: 配方周期必须大于零。`)
-      if (!definition.outputs.length) throw new Error(`${metadata.name}: 配方至少需要一个产出。`)
-      if ([...definition.inputs, ...definition.outputs].some(port => port.amount <= 0)) throw new Error(`${metadata.name}: 基础投入产出数量必须大于零。`)
-    }
-    const document = readCanvasDocument({ version: CANVAS_DOCUMENT_VERSION, ...content,
-      networkConfiguration: { version: 1, ports: {}, machines: {} },
-      ui: { nodes: [{ id: 'template', type: 'recipeNode', position: { x: 0, y: 0 }, data: {} }], edges: [], groups: [] },
-    }).document
-    const entry = { ...metadata, recipe: document.domain.recipes.template, environment: document.environment, registry: document.registry }
+    const entry = { ...metadata, ...decodeLibraryRecipeContent(content) }
     return { ...entry, contentKey: libraryEntryContentKey(entry) }
   })
   const snapshot = { entries, heads: parsed.heads }
@@ -111,10 +100,10 @@ export function parseLibraryBackup(text: string): RecipeLibrarySnapshot {
  * @param current - Consistent current library snapshot.
  * @returns All additions and explicit choices for active source content.
  */
-export function previewLibraryRestore(incoming: RecipeLibrarySnapshot, current: RecipeLibrarySnapshot): LibraryRestorePreview {
-  validateReferences(incoming); validateReferences(current)
+export function previewLibraryRestore(incoming: RecipeLibrarySnapshot, current: InspectedRecipeLibrarySnapshot): LibraryRestorePreview {
+  validateReferences(incoming)
   const available = [...current.entries]
-  const ids = new Set(available.map(entry => entry.id))
+  const ids = new Set(current.storage.entryIds)
   const mapping = new Map<string, RecipeLibraryEntry>()
   const additions: RecipeLibraryEntry[] = []
   for (const entry of incoming.entries) {
@@ -128,26 +117,39 @@ export function previewLibraryRestore(incoming: RecipeLibrarySnapshot, current: 
     mapping.set(entry.id, resolved)
   }
   const heads = new Map(current.heads.map(head => [head.key, head.entryId]))
-  return { id: generateId(), baseline: snapshotKey(current), additions,
+  return { id: generateId(), baseline: librarySnapshotBaseline(current), additions,
     entryIds: [...new Set([...mapping.values()].map(entry => entry.id))],
     rows: incoming.heads.map(head => {
       const incoming = mapping.get(head.entryId)!
       const existing = current.entries.find(entry => entry.id === heads.get(head.key))
-      return { key: head.key, incoming, existing, status: !existing ? 'new' : existing.contentKey === incoming.contentKey ? 'reuse' : 'conflict' }
+      return { key: head.key, incoming, existing, status: !existing ? current.storage.sourceKeys.includes(head.key) ? 'repair' : 'new' : existing.contentKey === incoming.contentKey ? 'reuse' : 'conflict' }
     }),
   }
 }
 
 /** Merge reviewed backup content atomically, preserving local-only and prior records.
- * @param preview - Detached validated restore plan.
- * @param decisions - Active-content choice for every backed-up source recipe.
+ * @param inputPreview - Detached validated restore plan.
+ * @param inputDecisions - Active-content choice for every backed-up source recipe.
  * @returns Restored record IDs, reused on an identical retry.
  */
-export async function commitLibraryRestore(preview: LibraryRestorePreview, decisions: Record<string, LibraryRestoreDecision>): Promise<string[]> {
+export async function commitLibraryRestore(inputPreview: LibraryRestorePreview, inputDecisions: Record<string, LibraryRestoreDecision>): Promise<string[]> {
+  // Capture before validation and asynchronous storage so acknowledgement and writes use one plan.
+  const { preview, decisions } = structuredClone({ preview: inputPreview, decisions: inputDecisions })
+  preview.additions = preview.additions.map(entry => validateLibraryEntry(entry))
+  const additions = new Map(preview.additions.map(entry => [entry.id, entry]))
+  const keys = new Set<string>(), ids = new Set(preview.entryIds)
+  if (additions.size !== preview.additions.length || ids.size !== preview.entryIds.length) throw new Error('恢复计划包含重复身份，请重新预览。')
   for (const row of preview.rows) {
+    row.incoming = validateLibraryEntry(row.incoming)
+    if (row.existing) row.existing = validateLibraryEntry(row.existing)
+    if (keys.has(row.key) || row.key !== keyOf(row.incoming) || (row.existing && row.key !== keyOf(row.existing)) || !ids.has(row.incoming.id)) throw new Error('恢复引用不一致，请重新预览。')
+    keys.add(row.key)
+    const addition = additions.get(row.incoming.id)
+    if (addition && canonicalLibraryContent(addition) !== canonicalLibraryContent(row.incoming)) throw new Error('恢复内容引用不一致，请重新预览。')
     if (decisions[row.key] !== 'accept' && decisions[row.key] !== 'keep') throw new Error(`请决定如何恢复配方 ${row.incoming.name}。`)
     if (decisions[row.key] === 'keep' && !row.existing) throw new Error(`配方 ${row.incoming.name} 没有本机内容可保留。`)
   }
+  for (const entry of preview.additions) if (!ids.has(entry.id) || !keys.has(keyOf(entry))) throw new Error('恢复历史引用不一致，请重新预览。')
   const planKey = canonicalLibraryContent({ kind: 'library-restore', preview, decisions })
   return db.transaction('rw', db.recipeLibraryEntries, db.recipeLibraryHeads, db.recipeLibraryImports, async () => {
     const previous = await db.recipeLibraryImports.get(preview.id)
@@ -155,8 +157,20 @@ export async function commitLibraryRestore(preview: LibraryRestorePreview, decis
       if (previous.planKey !== planKey) throw new Error('该预览已提交，选择改变后需要重新预览。')
       return previous.entryIds
     }
-    const current = { entries: await db.recipeLibraryEntries.toArray(), heads: await db.recipeLibraryHeads.toArray() }
-    if (snapshotKey(current) !== preview.baseline) throw new Error('配方库已改变，请重新预览后再恢复。')
+    const current = await assertLibraryBaseline(preview.baseline)
+    const available = new Map(current.entries.map(entry => [entry.id, entry]))
+    const heads = new Map(current.heads.map(head => [head.key, head.entryId]))
+    for (const entry of preview.additions) {
+      if (available.has(entry.id)) throw new Error('恢复记录身份冲突，请重新预览。')
+      available.set(entry.id, entry)
+    }
+    for (const id of preview.entryIds) if (!available.has(id) || !keys.has(keyOf(available.get(id)!))) throw new Error('恢复历史引用不一致，请重新预览。')
+    for (const row of preview.rows) {
+      const incomingMatches = canonicalLibraryContent(available.get(row.incoming.id)) === canonicalLibraryContent(row.incoming)
+      const existingMatches = !row.existing || canonicalLibraryContent(available.get(row.existing.id)) === canonicalLibraryContent(row.existing)
+      if (!incomingMatches || !existingMatches) throw new Error('恢复引用内容不一致，请重新预览。')
+      if (heads.get(row.key) !== row.existing?.id) throw new Error('恢复当前引用不一致，请重新预览。')
+    }
     await db.recipeLibraryEntries.bulkAdd(preview.additions)
     for (const row of preview.rows) await db.recipeLibraryHeads.put({ key: row.key, entryId: decisions[row.key] === 'keep' ? row.existing!.id : row.incoming.id })
     await db.recipeLibraryImports.add({ id: preview.id, planKey, entryIds: preview.entryIds, importedAt: new Date().toISOString() })

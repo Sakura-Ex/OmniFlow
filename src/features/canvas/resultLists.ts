@@ -1,12 +1,12 @@
 import type { CalculateResponse, CalculationNodeResult } from '@/common/types/api'
 import { defaultResourceUnit } from '@/common/units/defaults'
 import { UnitSystem } from '@/common/units/UnitSystem'
-import { parseNormalizedKey } from '@/common/utils/resourceId'
+import { parseResourceId } from '@/common/utils/resourceId'
 import type { ResultEvidence } from './resultEvidence'
 import { resultQuantity } from './resultSummary'
 
 /** Resource values remain canonical evidence, independent of their display units. */
-export interface ResultResourceListRow { resourceId: string; name: string; amount: number }
+interface ResultResourceListRow { resourceId: string; name: string; amount: number }
 /** A quantity-sorted group contains only comparable dimensions; null denotes unavailable evidence. */
 export interface ResultResourceListGroup { dimensionKey: string | null; unit: string | null; rows: ResultResourceListRow[] }
 /** View-only controls shared by supply, delivery, disposal and occupancy lists. */
@@ -29,8 +29,8 @@ export function resourceResultList(values: Record<string, number> | undefined, e
   const terms = options.query.trim().toLocaleLowerCase(options.locale).split(/\s+/).filter(Boolean)
   const source = Object.entries(values ?? {})
   const rows = source.map(([resourceId, amount]) => ({ resourceId, amount,
-    name: evidence.resources[resourceId]?.name || parseNormalizedKey(resourceId).id,
-  })).filter(row => (!options.categoryId || parseNormalizedKey(row.resourceId).category === options.categoryId)
+    name: evidence.resources[resourceId]?.name || parseResourceId(resourceId).id,
+  })).filter(row => (!options.categoryId || parseResourceId(row.resourceId).category === options.categoryId)
     && terms.every(term => `${row.name}\n${row.resourceId}`.toLocaleLowerCase(options.locale).includes(term)))
     .sort((a, b) => collator.compare(a.name, b.name) || collator.compare(a.resourceId, b.resourceId) || (a.resourceId < b.resourceId ? -1 : a.resourceId > b.resourceId ? 1 : 0))
   if (options.sort === 'name') return { total: source.length, matched: rows.length, groups: rows.length ? [{ dimensionKey: null, unit: null, rows }] : [] }
@@ -44,7 +44,7 @@ export function resourceResultList(values: Record<string, number> | undefined, e
   for (const row of rows) {
     try {
       if (!units || !Number.isFinite(row.amount) || row.amount < 0) throw new Error('Unknown quantity')
-      const { category, id } = parseNormalizedKey(row.resourceId)
+      const { category, id } = parseResourceId(row.resourceId)
       const metadata = evidence.resources[row.resourceId]
       const expression = (options.kind === 'flow' ? metadata?.unit : metadata?.occupancyUnit) ?? defaultResourceUnit(category, id)
       const unit = options.kind === 'flow' ? units.rateQuantity(1, expression, 'rate_per_sec', 1).unit : units.expression(expression)

@@ -1,3 +1,4 @@
+import { gtElectricRecipeType } from '@/data/recipeTypes/gtElectric'
 import type { SourceNodeData } from '@/common/types/recipe'
 import { normalizeEndpointData, normalizeEndpointPorts } from './recipe.endpointNorm'
 import { graphPorts } from '@/features/calculation/graphPorts'
@@ -18,7 +19,7 @@ it('adds a modifier to a real GT store snapshot without changing its authoritati
   store.setRecipe('gt', { recipe_id: 'gt', machine_name: 'GT machine', system: 'gregtech', recipe_type_id: 'gt_electric', recipe_type_parameters: { eu_per_tick: 32 },
     duration_seconds: 4, inputs: [{ category: 'item', id: 'ore', amount: 2 }], outputs: [{ category: 'item', id: 'plate', amount: 1 }], metadata: {} })
   const recipes = store.dumpAll()
-  const input = { nodes: [{ id: 'gt', type: 'recipeNode', selected: true, position: { x: 0, y: 0 }, data: {} }], edges: [], recipes, environment: useSettingsStore.getState().units }
+  const input = { nodes: [{ id: 'gt', type: 'recipeNode' as const, selected: true, position: { x: 0, y: 0 }, data: {} }], edges: [], recipes, environment: useSettingsStore.getState().units }
   const preview = captureModifierAdditionBatch(input, { modifierId: 'gt_parallel', state: { parallelLimit: '4' }, position: 'start' })
   const result = prepareModifierAdditionBatch(preview, input)
   if (!result.ok) throw new Error(result.message)
@@ -98,6 +99,20 @@ it('captures a custom category’s declared unit on endpoint creation', () => {
   useGlobalResourceTable.getState().addCategory({ id: 'mass', displayName: 'Mass', base_unit: 'g', themeColor: '#fff', preferred_time_base: 'rate_per_sec' })
   const data = normalizeEndpointData<SourceNodeData>({ ports: [{ category: 'mass', id: 'powder', amount: 0.25 }] })
   expect(data.ports?.[0].unit).toEqual([{ baseUnitId: 'g', exponent: 1 }])
-  const ports = graphPorts([{ id: 'source', type: 'sourceNode', position: { x: 0, y: 0 }, data }], {}, useSettingsStore.getState().units)
+  const ports = graphPorts([{ id: 'source', type: 'sourceNode' as const, position: { x: 0, y: 0 }, data }], {}, useSettingsStore.getState().units)
   expect(ports[0].port.amount).toBe(0.25)
+})
+
+it('retains ambiguous endpoint draft text without resolving a colliding resource unit', () => {
+  const ports = normalizeEndpointPorts({ ports: [{ category: 'item:custom', id: 'ore', amount: 1 }] })
+  expect(ports[0]).toMatchObject({ category: 'item:custom', id: 'ore' })
+  expect(ports[0]!.unit).toBeUndefined()
+})
+
+it('preserves persisted integer hatch amperage range and rejects fractional amperage', () => {
+  const parse = gtElectricRecipeType.traits?.energyHatches?.parse
+  if (!parse) throw new Error('Expected energy hatch validation')
+  const hatches = [{ tier: 'LV', amps: Number.MAX_SAFE_INTEGER + 1 }]
+  expect(parse(hatches)).toEqual(hatches)
+  expect(() => parse([{ tier: 'LV', amps: 1.5 }])).toThrow()
 })

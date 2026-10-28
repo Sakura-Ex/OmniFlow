@@ -10,6 +10,7 @@ $ProgressPreference = 'SilentlyContinue'
 $projectRoot = Split-Path $PSScriptRoot -Parent
 $ownedProcesses = @()
 $previousBackendUrl = $env:VITE_BACKEND_URL
+$previousAllowedOrigins = $env:OMNIFLOW_ALLOWED_ORIGINS
 $exitCode = 0
 
 function Assert-PortAvailable([int]$Port) {
@@ -124,14 +125,30 @@ for line in Path('backend/requirements.txt').read_text().splitlines():
     $backendError = Join-Path $logDirectory 'backend-error.log'
     $frontendError = Join-Path $logDirectory 'frontend-error.log'
 
+    # Explicit policy remains authoritative, including an empty deny-all list.
+    if ($null -eq $previousAllowedOrigins) { $env:OMNIFLOW_ALLOWED_ORIGINS = $frontendUrl }
     $backend = Start-Process -FilePath $pythonPath -ArgumentList @('-m', 'uvicorn', 'backend.main:app', '--host', '127.0.0.1', '--port', "$BackendPort") -WorkingDirectory $projectRoot -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $logDirectory 'backend.log') -RedirectStandardError $backendError
     $ownedProcesses += $backend
+    $env:OMNIFLOW_ALLOWED_ORIGINS = $previousAllowedOrigins
     Wait-Service $backend "$backendUrl/openapi.json" 'OmniFlow Backend' $backendError
+
+    # Ask the backend policy itself; do not duplicate its allowlist parser here.
+    try {
+      $preflight = Invoke-WebRequest -Uri "$backendUrl/api/calculate" -Method Options -Headers @{
+        Origin = $frontendUrl
+        'Access-Control-Request-Method' = 'POST'
+        'Access-Control-Request-Headers' = 'content-type'
+      } -UseBasicParsing -TimeoutSec 5
+      if ($preflight.Headers['Access-Control-Allow-Origin'] -cne $frontendUrl) { throw 'Origin not allowed.' }
+    } catch {
+      throw "Backend browser access check failed for $frontendUrl. Check OMNIFLOW_ALLOWED_ORIGINS and the backend log: $backendError. $($_.Exception.Message)"
+    }
 
     # This child-process override keeps the local pair connected without editing .env files.
     $env:VITE_BACKEND_URL = $backendUrl
     $frontend = Start-Process -FilePath $nodePath -ArgumentList @(('"' + $vitePath + '"'), '--host', '127.0.0.1', '--port', "$FrontendPort", '--strictPort') -WorkingDirectory $projectRoot -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $logDirectory 'frontend.log') -RedirectStandardError $frontendError
     $ownedProcesses += $frontend
+    $env:VITE_BACKEND_URL = $previousBackendUrl
     Wait-Service $frontend $frontendUrl '<title>OmniFlow</title>' $frontendError
 
     Write-Host "Ready: $frontendUrl" -ForegroundColor Green
@@ -144,12 +161,22 @@ for line in Path('backend/requirements.txt').read_text().splitlines():
   Write-Host "Startup failed: $($_.Exception.Message)" -ForegroundColor Red
   $exitCode = 1
 } finally {
-  foreach ($ownedProcess in $ownedProcesses) {
-    $ownedProcess.Refresh()
-    if (!$ownedProcess.HasExited) { Stop-Process -Id $ownedProcess.Id -ErrorAction SilentlyContinue }
-    $ownedProcess.Dispose()
+  try {
+    foreach ($ownedProcess in $ownedProcesses) {
+      try {
+        $ownedProcess.Refresh()
+        if (!$ownedProcess.HasExited) { Stop-Process -Id $ownedProcess.Id -ErrorAction SilentlyContinue }
+      } catch {
+        Write-Warning "Could not stop process $($ownedProcess.Id): $($_.Exception.Message)"
+        $exitCode = 1
+      } finally {
+        $ownedProcess.Dispose()
+      }
+    }
+  } finally {
+    $env:VITE_BACKEND_URL = $previousBackendUrl
+    $env:OMNIFLOW_ALLOWED_ORIGINS = $previousAllowedOrigins
+    Pop-Location
   }
-  $env:VITE_BACKEND_URL = $previousBackendUrl
-  Pop-Location
 }
 exit $exitCode

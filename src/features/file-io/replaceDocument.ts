@@ -1,5 +1,6 @@
 import { flushSync } from 'react-dom'
-import type { Node, Edge } from 'reactflow'
+import type { Edge } from 'reactflow'
+import type { GraphNode as Node } from '@/common/types/graphNode'
 import { readCanvasDocument, type ParsedCanvasDocument, type PersistedCanvasDocument } from './canvasDocument'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'

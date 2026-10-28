@@ -7,7 +7,7 @@ import { prepareEndpointModeBatch, type EndpointModeBatchInput, type EndpointMod
  * @param selection - Accepted selection identity; omitted for actual commit checks.
  * @returns Explicit domain inputs without changing stores.
  */
-export function readEndpointModeBatchInput(selection?: string): EndpointModeBatchInput {
+function readEndpointModeBatchInput(selection?: string): EndpointModeBatchInput {
   const canvas = useCanvasStore.getState(), registry = useGlobalResourceTable.getState()
   const selected = selection ? JSON.parse(selection) as [string[], string[]] : null
   return {

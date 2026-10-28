@@ -2,7 +2,7 @@ import { t, useTranslation } from '@/common/i18n'
 import { useEditorDraft } from '@/common/components/EditorDraftContext'
 import { documentKey } from '@/common/utils/saveBaseline'
 import { useState, useMemo } from 'react'
-import type { SourceNodeData, TargetNodeData, EndpointPort } from '@/common/types/recipe'
+import type { EndpointPort , EndpointPortPatch } from '@/common/types/recipe'
 import type { EndpointEditorTarget } from '@/features/canvas/contexts/EndpointEditorContext'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
 import { emptyEndpointPort, normalizeEndpointPorts } from '@/features/recipe/recipe.endpointNorm'
@@ -18,7 +18,7 @@ import styles from './EndpointEditor.module.css'
 type Props = {
   node: EndpointEditorTarget | null
   onClose: () => void
-  onSave: (id: string, data: Partial<SourceNodeData & TargetNodeData>) => { ok: boolean } | void
+  onSave: (id: string, data: EndpointPortPatch) => { ok: boolean } | void
 }
 
 /**

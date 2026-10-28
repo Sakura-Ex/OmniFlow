@@ -3,7 +3,7 @@ import type { CompiledNetwork, ModelOrigin } from './networkCompiler'
 import { UnitSystem } from '@/common/units/UnitSystem'
 
 /** A hypothetical relaxation is evidence of a conflict, never an operating plan. */
-export interface DiagnosticIssue {
+interface DiagnosticIssue {
   rowId: string
   kind: 'missing_supply' | 'missing_outlet' | 'capacity_shortfall'
   amount: number

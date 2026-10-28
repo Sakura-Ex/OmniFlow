@@ -35,8 +35,8 @@ it('shows registered names with exact connection identity, hides labels only, an
   const port = { category: 'item', id: 'ore', amount: 1 }
   useCanvasStore.setState({
     nodes: [
-      { id: 's', type: 'sourceNode', position: { x: 0, y: 0 }, data: { label: 'Mine', ports: [{ ...port, portId: 'out' }] } },
-      { id: 't', type: 'targetNode', position: { x: 300, y: 0 }, data: { label: 'Delivery', ports: [{ ...port, portId: 'in' }] } },
+      { id: 's', type: 'sourceNode' as const, position: { x: 0, y: 0 }, data: { label: 'Mine', ports: [{ ...port, portId: 'out' }] } },
+      { id: 't', type: 'targetNode' as const, position: { x: 300, y: 0 }, data: { label: 'Delivery', ports: [{ ...port, portId: 'in' }] } },
     ], edges: [{ id: 'edge', source: 's', target: 't', sourceHandle: 'out', targetHandle: 'in' }],
   })
   useGlobalResourceTable.setState({ entries: { ...registry.entries, 'item:ore': { fullId: 'item:ore', displayName: 'Iron ore' } } })
@@ -52,7 +52,7 @@ it('shows registered names with exact connection identity, hides labels only, an
   expect(hidden).toContain('<path')
   expect(hidden).not.toContain('Iron ore')
   useEdgeDisplayStore.setState({ showLabels: true })
-  useCanvasStore.setState({ nodes: useCanvasStore.getState().nodes.map(node => node.id === 't' ? { ...node, data: { ...node.data, ports: [{ ...port, id: 'plate', portId: 'in' }] } } : node) })
+  useCanvasStore.setState({ nodes: useCanvasStore.getState().nodes.map(node => node.type === 'targetNode' && node.id === 't' ? { ...node, data: { ...node.data, ports: [{ ...port, id: 'plate', portId: 'in' }] } } : node) })
   expect(render()).toContain('>资源未知</div>')
   expect(render()).toContain('两端资源身份不一致')
 })

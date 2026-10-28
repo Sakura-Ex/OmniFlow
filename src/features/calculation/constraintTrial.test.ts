@@ -1,10 +1,11 @@
+import { splitterNode } from '../../../fixtures/graphNodes'
 import { expect, it, vi } from 'vitest'
 import { compilerFixture } from '../../../fixtures/compiler/cases'
 import { splitterFixture } from '../../../fixtures/compiler/splitterCases'
 import { compareTrialObjectives, constraintTrialGroups, prepareCapacityAnalysis, prepareCostAnalysis, prepareConstraintTrial, prepareConstraintTrialGroup, runConstraintTrials } from './constraintTrial'
 import { costAnalysisTargets } from './constraintTrialChoices'
 import { compileNetwork } from './networkCompiler'
-import { portKey } from './topology'
+import { portKey } from '@/common/utils/portAddress'
 import { LPResponseSchema, type LPRequest } from '@/common/types/lp'
 import responses from '../../../fixtures/diagnostics/responses.json'
 
@@ -110,9 +111,9 @@ it('keeps fixed installation and splitter ratios when trialing their operating b
   expect(machine.input.configuration!.machines.r).toEqual({ installed: 2, existing: 1, operatingUpper: 3 })
   expect(machine.model.request.variables[0].upper).toBe(2)
   const split = splitterFixture()
-  split.nodes.find(node => node.id === 'f')!.data.capacity = 5
+  splitterNode(split.nodes.find(node => node.id === 'f')!).data.capacity = 5
   const trial = prepareConstraintTrial(split, { kind: 'splitter', nodeId: 'f', upper: 10 }, 'split')
-  expect(trial.input.nodes.find(node => node.id === 'f')!.data.outputs).toEqual(split.nodes.find(node => node.id === 'f')!.data.outputs)
+  expect(splitterNode(trial.input.nodes.find(node => node.id === 'f')!).data.outputs).toEqual(splitterNode(split.nodes.find(node => node.id === 'f')!).data.outputs)
   expect(trial.model.request.equalities).toEqual(compileNetwork(split).request.equalities)
 })
 

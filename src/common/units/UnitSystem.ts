@@ -1,3 +1,4 @@
+import { multiplyFinite, divideFinite, powIntegerFinite, sumFinite } from '@/common/numeric/finiteArithmetic'
 import type { UnitDefinition, UnitExpression, PrefixDefinition, UnitSnapshot } from '@/common/types/units'
 
 /**
@@ -71,7 +72,7 @@ export class UnitRegistry {
       const expanded = def.derived
         ? this.normalize(def.derived, [...ancestors, def.id])
         : { scale: 1, dimensions: { [def.id]: 1 } }
-      scale = positive(scale * ((def.scale ?? 1) * (prefix?.scale ?? 1) * expanded.scale) ** factor.exponent)
+      scale = multiplyFinite(scale, powIntegerFinite(multiplyFinite(multiplyFinite(def.scale ?? 1, prefix?.scale ?? 1, `Unit ${def.id} prefix`), expanded.scale, `Unit ${def.id} scale`), factor.exponent, `Unit ${def.id} power`), `Unit ${def.id} product`)
       for (const [id, exponent] of Object.entries(expanded.dimensions)) {
         dimensions[id] = (dimensions[id] ?? 0) + exponent * factor.exponent
         if (!Number.isSafeInteger(dimensions[id])) throw new Error('Unit power overflow')
@@ -147,7 +148,7 @@ export class Unit {
     const a = this.registry.normalize(this.expression)
     const b = this.registry.normalize(other.expression)
     if (JSON.stringify(a.dimensions) !== JSON.stringify(b.dimensions)) throw new Error('Incompatible units')
-    return positive(a.scale / b.scale)
+    return divideFinite(a.scale, b.scale, 'Unit conversion scale')
   }
 
   /** Format structured factors without interpreting symbols.
@@ -163,7 +164,7 @@ export class Unit {
   }
 }
 
-/** Finite quantity; conversion and arithmetic preserve full numerical precision. */
+/** Finite quantity; each binary operation uses ordinary binary64 rounding. */
 export class Quantity {
   readonly value: number
   readonly unit: Unit
@@ -182,39 +183,39 @@ export class Quantity {
    * @returns New immutable quantity.
    */
   static of(value: number, unit: Unit): Quantity { return new Quantity(value, unit) }
-  /** Convert the value without rounding.
+  /** Convert with binary64 rounding and explicit range checks.
    * @param unit - Compatible target unit.
    * @returns Converted quantity.
    */
-  to(unit: Unit): Quantity { return Quantity.of(finite(this.value * this.unit.conversionScale(unit)), unit) }
+  to(unit: Unit): Quantity { return Quantity.of(multiplyFinite(this.value, this.unit.conversionScale(unit), 'Quantity conversion'), unit) }
   /** Add quantities after compatible conversion.
    * @param other - Quantity to add.
    * @returns Sum in this quantity’s unit.
    */
-  add(other: Quantity): Quantity { return Quantity.of(this.value + other.to(this.unit).value, this.unit) }
+  add(other: Quantity): Quantity { return Quantity.of(sumFinite([this.value, other.to(this.unit).value], 'Quantity addition'), this.unit) }
   /** Subtract quantities after compatible conversion.
    * @param other - Quantity to subtract.
    * @returns Difference in this quantity’s unit.
    */
-  subtract(other: Quantity): Quantity { return Quantity.of(this.value - other.to(this.unit).value, this.unit) }
+  subtract(other: Quantity): Quantity { return Quantity.of(sumFinite([this.value, -other.to(this.unit).value], 'Quantity subtraction'), this.unit) }
   /** Multiply numeric values and unit factors.
    * @param other - Quantity to multiply by.
    * @returns Product quantity.
    */
-  multiply(other: Quantity): Quantity { return Quantity.of(this.value * other.value, this.unit.multiply(other.unit)) }
+  multiply(other: Quantity): Quantity { return Quantity.of(multiplyFinite(this.value, other.value, 'Quantity multiplication'), this.unit.multiply(other.unit)) }
   /** Divide numeric values and unit factors, rejecting zero.
    * @param other - Nonzero denominator quantity.
    * @returns Quotient quantity.
    */
   divide(other: Quantity): Quantity {
     if (other.value === 0) throw new Error('Division by zero')
-    return Quantity.of(this.value / other.value, this.unit.divide(other.unit))
+    return Quantity.of(divideFinite(this.value, other.value, 'Quantity division'), this.unit.divide(other.unit))
   }
   /** Raise value and unit to an integer power.
    * @param exponent - Integer power.
    * @returns Powered quantity.
    */
-  pow(exponent: number): Quantity { return Quantity.of(this.value ** exponent, this.unit.pow(exponent)) }
+  pow(exponent: number): Quantity { return Quantity.of(powIntegerFinite(this.value, exponent, 'Quantity power'), this.unit.pow(exponent)) }
 }
 
 /** One explicit environment owns tick conversion and unit algebra. */
@@ -233,7 +234,7 @@ export class UnitSystem {
     if (second?.derived || second?.offset || (second?.scale ?? 1) !== 1) throw new Error('Second must be the canonical time atom')
     const tick = snapshot.definitions.find((d) => d.id === 'tick')
     if (tick?.offset) throw new Error('Tick must be a linear environment time unit')
-    this.registry = new UnitRegistry(snapshot.definitions.map((d) => d.id === 'tick' ? { ...d, scale: 1 / snapshot.ticksPerSecond, derived: [{ baseUnitId: 's', exponent: 1 }] } : d), snapshot.prefixes)
+    this.registry = new UnitRegistry(snapshot.definitions.map((d) => d.id === 'tick' ? { ...d, scale: divideFinite(1, snapshot.ticksPerSecond, 'Tick scale'), derived: [{ baseUnitId: 's', exponent: 1 }] } : d), snapshot.prefixes)
     this.snapshot = Object.freeze({ ticksPerSecond: snapshot.ticksPerSecond, definitions: this.registry.definitions, prefixes: this.registry.prefixes })
     Object.freeze(this)
   }
@@ -297,7 +298,7 @@ export class UnitSystem {
 
   /**
    * Canonical scalar rate for the solver; dimensional validation stays in the domain.
-   * @returns Canonical scalar rate without rounding.
+   * @returns Canonical scalar rate with binary64 rounding.
    * @param value - Numeric value to validate or convert.
    * @param expression - Structured unit factors.
    * @param timeBase - Legacy amount/time editing intent.
@@ -305,7 +306,7 @@ export class UnitSystem {
    */
   toRate(value: number, expression: UnitExpression, timeBase: string, durationSeconds: number): number {
     const amount = this.rateQuantity(value, expression, timeBase, durationSeconds)
-    return finite(amount.value * this.registry.normalize(amount.unit.expression).scale)
+    return multiplyFinite(amount.value, this.registry.normalize(amount.unit.expression).scale, 'Rate normalization')
   }
 
   /**
@@ -317,6 +318,6 @@ export class UnitSystem {
    * @param durationSeconds - Finite positive cycle duration in seconds.
    */
   fromRate(value: number, expression: UnitExpression, timeBase: string, durationSeconds = 1): number {
-    return finite(value / this.toRate(1, expression, timeBase, durationSeconds))
+    return divideFinite(value, this.toRate(1, expression, timeBase, durationSeconds), 'Rate display conversion')
   }
 }

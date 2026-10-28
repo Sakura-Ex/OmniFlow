@@ -66,7 +66,8 @@ export function replaceConstraintBound(baseline: NetworkCompileInput, original: 
   if (parameter.kind === 'operation') {
     input.configuration.machines[parameter.nodeId] = machinePolicyWithOperatingUpper(parameter.nodeId, input.recipes[parameter.nodeId], input.configuration.machines[parameter.nodeId], value)
   } else if (parameter.kind === 'splitter') {
-    const node = input.nodes.find(item => item.id === parameter.nodeId)!
+    const node = input.nodes.find(item => item.id === parameter.nodeId)
+    if (!node || node.type !== 'splitterNode') throw new Error(`Missing splitter: ${parameter.nodeId}`)
     node.data = { ...node.data, capacity: value }
   } else if (parameter.kind === 'boundary') {
     const boundary = input.configuration.ports[parameter.portKey].boundary!

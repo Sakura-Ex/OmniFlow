@@ -117,3 +117,14 @@ it('lists valid records in update order while individually reporting retained da
   expect(await db.localDocuments.get('broken')).toEqual(damaged)
   await expect(readLocalDocument('broken')).rejects.toThrow()
 })
+
+it.each(['item:custom', 'item_custom'])('keeps original old DB data after validating unused category %s', async category => {
+  const saved = await createLocalDocument('Identity', document())
+  saved.document.registry.categories.push({ id: category, displayName: 'Retained', base_unit: 'g', themeColor: 'red', preferred_time_base: 'per_cycle' })
+  await db.localDocuments.put(saved)
+  if (category.includes(':')) {
+    await expect(readLocalDocument(saved.id)).rejects.toThrow(/category/)
+    expect((await listLocalDocuments()).issues).toEqual([expect.objectContaining({ id: saved.id, message: expect.stringContaining(category) })])
+  } else expect((await listLocalDocuments()).records).toHaveLength(1)
+  expect(await db.localDocuments.get(saved.id)).toEqual(saved)
+})

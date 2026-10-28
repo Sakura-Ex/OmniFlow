@@ -1,3 +1,6 @@
+import { assertResourceCategory, buildResourceId } from '@/common/utils/resourceId'
+import { validateRecipeResourceCategories } from '@/common/utils/recipeResources'
+import { multiplyFinite, sumFinite } from '@/common/numeric/finiteArithmetic'
 import { recipeTypeRegistry } from '@/data/recipeTypes'
 import type { RecipeNodeData } from '@/common/types/recipe'
 import type { Resource, ComputedNodePayload, NormalizedResource } from '@/common/types/resource'
@@ -51,7 +54,7 @@ export function normalizeRate(res: Resource, duration: number, units = new UnitS
   const probability = finite(res.probability ?? 1)
   if (res.amount < 0 || probability < 0 || probability > 1) throw new Error('Invalid resource amount/probability')
   const rate = units.toRate(res.amount, res.unit ?? defaultResourceUnit(res.category, res.id), res.time_base ?? 'per_cycle', duration)
-  return res.consumable === false ? 0 : finite(rate * probability)
+  return res.consumable === false ? 0 : multiplyFinite(rate, probability, `Resource ${res.id} probability`)
 }
 
 /**
@@ -62,6 +65,7 @@ export function normalizeRate(res: Resource, duration: number, units = new UnitS
  */
 export function runModifierPipeline(rawData: RecipeNodeData, environment: UnitSnapshot = DEFAULT_UNIT_SNAPSHOT): ComputedNodePayload {
   const units = new UnitSystem(environment)
+  validateRecipeResourceCategories(rawData)
   const normalized = ensureRecipeDataShape(rawData)
   const baseline = {
     recipeInputs: structuredClone(normalized.base_inputs ?? []),
@@ -82,6 +86,7 @@ export function runModifierPipeline(rawData: RecipeNodeData, environment: UnitSn
     const seen = new Set<string>()
     for (const port of ports(context)) {
       if (!port.category?.trim() || !port.id.trim()) throw new Error('Resource category and ID must not be blank')
+      assertResourceCategory(port.category)
       const id = portIdentity(port)
       if (seen.has(id)) throw new Error(`Duplicate final port: ${id}`)
       seen.add(id)
@@ -110,9 +115,11 @@ export function runModifierPipeline(rawData: RecipeNodeData, environment: UnitSn
     const afterIds = ports(ctx).map(portIdentity)
     trace.push({ instanceId: inst.instance_id, definitionId: modifier.id, version: modifier.version, durationBefore: before.durationSeconds, durationAfter: ctx.durationSeconds, addedPorts: afterIds.filter((id) => !beforeIds.includes(id)), removedPorts: beforeIds.filter((id) => !afterIds.includes(id)), reason })
   }
+  const typeEligibility = recipeTypeRegistry[normalized.recipe_type_id!]?.evaluateEligibility?.(freeze(ctx))
+  if (typeEligibility) reasons.push(...typeEligibility.reasons)
   const dur = positive(ctx.durationSeconds)
   const toNormalized = (resources: readonly Resource[]): NormalizedResource[] => resources.map((res) => ({ ...res,
-    quantity_amount: finite(res.amount * units.registry.normalize(res.unit ?? defaultResourceUnit(res.category, res.id)).scale),
+    quantity_amount: multiplyFinite(res.amount, units.registry.normalize(res.unit ?? defaultResourceUnit(res.category, res.id)).scale, `Resource ${res.id} quantity`),
     amount: normalizeRate(res, dur, units), time_base: res.time_base ?? 'per_cycle', is_utility: Boolean(res.is_utility) }))
   const recipe_inputs = toNormalized(ctx.recipeInputs)
   const recipe_outputs = toNormalized(ctx.recipeOutputs)
@@ -124,7 +131,7 @@ export function runModifierPipeline(rawData: RecipeNodeData, environment: UnitSn
       ...[...recipe_inputs, ...utility_inputs].map((port) => ({ port, direction: 'input' as const })),
       ...[...recipe_outputs, ...utility_outputs].map((port) => ({ port, direction: 'output' as const })),
     ],
-    eligibility: { eligible: !ctx.machineStopped, reasons },
+    eligibility: { eligible: !ctx.machineStopped && (typeEligibility?.eligible ?? true), reasons },
     actual_parallel: ctx.actualParallel,
     bom_occupancy: [...ctx.recipeInputs, ...ctx.utilityInputs].filter((r) => r.consumable === false || r.probability === 0).map((resource) => ({ resource, basis: resource.scaling === 'per_parallel_slot' ? 'per_parallel_slot' : resource.scaling === 'per_installed_machine' ? 'per_installed_machine' : 'per_running_machine', amount: resource.amount })),
     trace, cache_key: computationKey(normalized, environment),
@@ -137,14 +144,15 @@ export function runModifierPipeline(rawData: RecipeNodeData, environment: UnitSn
  * @param payload - Final compiled port and rate payload.
  */
 export function flattenForBackend(payload: ComputedNodePayload): { inputs: Record<string, number>; outputs: Record<string, number> } {
-  const inputs: Record<string, number> = {}
-  const outputs: Record<string, number> = {}
+  const inputs: Record<string, number[]> = {}
+  const outputs: Record<string, number[]> = {}
   for (const { port, direction } of payload.final_ports) {
     const target = direction === 'input' ? inputs : outputs
-    const key = `${port.category}:${port.id}`
-    target[key] = (target[key] ?? 0) + port.amount
+    const key = buildResourceId(port.category, port.id)
+    ;(target[key] ??= []).push(port.amount)
   }
-  return { inputs, outputs }
+  const aggregate = (groups: Record<string, number[]>) => Object.fromEntries(Object.entries(groups).map(([key, terms]) => [key, sumFinite(terms, `Resource ${key} summary`)]))
+  return { inputs: aggregate(inputs), outputs: aggregate(outputs) }
 }
 
 /**

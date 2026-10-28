@@ -26,6 +26,12 @@ function readLocale(): Locale {
 
 let locale: Locale = readLocale()
 
+/** Keep assistive technology's document language aligned with the locale owner. */
+function syncDocumentLanguage(): void {
+  if (typeof document !== 'undefined') document.documentElement.lang = locale
+}
+syncDocumentLanguage()
+
 /** Return the currently selected UI language.
  * @returns Current UI language.
  */
@@ -40,6 +46,7 @@ export function setLocale(next: Locale): void {
   if (next !== 'en' && next !== 'zh-CN') return
   if (next === locale) return
   locale = next
+  syncDocumentLanguage()
   try {
     globalThis.localStorage?.setItem(storageKey, next)
   } catch {

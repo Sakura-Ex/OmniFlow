@@ -15,8 +15,8 @@ beforeEach(() => {
     },
   } })
   useCanvasStore.getState().setNodes([
-    { id: 'recipe', type: 'recipeNode', position: { x: 0, y: 0 }, data: { label: 'Preserved' } },
-    { id: 'source', type: 'sourceNode', position: { x: 0, y: 0 }, data: {
+    { id: 'recipe', type: 'recipeNode' as const, position: { x: 0, y: 0 }, data: { label: 'Preserved' } },
+    { id: 'source', type: 'sourceNode' as const, position: { x: 0, y: 0 }, data: {
       ports: [{ category: 'item', id: 'ore', amount: 0.25 }],
     } },
   ])
@@ -52,7 +52,7 @@ it('preserves results through editing and recalculation, then fully replaces the
   const store = useCanvasStore.getState()
   store.setCalculationResult(success)
   store.invalidateCalculation()
-  store.setNodes(useCanvasStore.getState().nodes.map(node => ({ ...node, data: { label: 'Edited' } })))
+  store.setNodes(useCanvasStore.getState().nodes.map(node => { const edited = structuredClone(node); edited.data.label = 'Edited'; return edited }))
   expect(useCanvasStore.getState().calculationStatus).toBe('stale')
   expect(useCanvasStore.getState().nodes[0].data.operating_equivalent).toBe(1.2)
   store.beginCalculation()

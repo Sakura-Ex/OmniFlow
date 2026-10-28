@@ -1,3 +1,4 @@
+import { stronglyConnectedComponents } from '@/common/utils/stronglyConnectedComponents'
 import { internalsSymbol, Position, type Edge, type Node } from 'reactflow'
 import { arrangeNodes, type LayoutResult } from './manualLayout'
 import type { NodeGroup } from './nodeGroups'
@@ -21,7 +22,7 @@ export interface ProductionLayoutOptions {
  * @param options.groups - Current groups; undefined preserves ordinary production layout.
  * @returns New node positions or an atomic validation failure.
  */
-export function arrangeProduction(nodes: Node[], edges: Edge[], measuredNodes: Node[] = nodes, options: ProductionLayoutOptions = { direction: 'horizontal' }): LayoutResult {
+export function arrangeProduction<T extends Node>(nodes: T[], edges: Edge[], measuredNodes: Node[] = nodes, options: ProductionLayoutOptions = { direction: 'horizontal' }): LayoutResult<T> {
   const { direction, groups } = options
   const validation = arrangeNodes(nodes, 'left')
   if (!validation.ok) return validation
@@ -56,41 +57,15 @@ export function arrangeProduction(nodes: Node[], edges: Edge[], measuredNodes: N
   }
   const wires = edges.filter(edge => byId.has(edge.source) && byId.has(edge.target))
   const outgoing = new Map(selected.map(node => [node.id, new Set<string>()]))
-  const incoming = new Map(selected.map(node => [node.id, new Set<string>()]))
   for (const edge of wires) {
     outgoing.get(edge.source)!.add(edge.target)
-    incoming.get(edge.target)!.add(edge.source)
   }
 
-  // Iterative Kosaraju traversal also handles long chains without exhausting the JS stack.
-  const visited = new Set<string>(), finished: string[] = []
-  for (const node of selected) {
-    const stack: [string, boolean][] = [[node.id, false]]
-    while (stack.length) {
-      const [id, done] = stack.pop()!
-      if (done) { finished.push(id); continue }
-      if (visited.has(id)) continue
-      visited.add(id)
-      stack.push([id, true])
-      for (const next of outgoing.get(id)!) if (!visited.has(next)) stack.push([next, false])
-    }
-  }
-  const componentOf = new Map<string, number>(), components: Node[][] = []
-  for (const id of finished.reverse()) {
-    if (componentOf.has(id)) continue
-    const component: Node[] = [], index = components.length, stack = [id]
-    componentOf.set(id, index)
-    while (stack.length) {
-      const current = stack.pop()!
-      component.push(byId.get(current)!)
-      for (const previous of incoming.get(current)!) if (!componentOf.has(previous)) {
-        componentOf.set(previous, index)
-        stack.push(previous)
-      }
-    }
-    component.sort((a, b) => a.position[axis.cross] - b.position[axis.cross] || a.position[axis.main] - b.position[axis.main] || a.id.localeCompare(b.id))
-    components.push(component)
-  }
+  const componentOf = new Map<string, number>()
+  const components = stronglyConnectedComponents(outgoing).map((ids, index) => {
+    for (const id of ids) componentOf.set(id, index)
+    return ids.map(id => byId.get(id)!).sort((a, b) => a.position[axis.cross] - b.position[axis.cross] || a.position[axis.main] - b.position[axis.main] || a.id.localeCompare(b.id))
+  })
   const successors = components.map(() => new Set<number>())
   const indegree = components.map(() => 0), ranks = components.map(() => 0)
   for (const edge of wires) {

@@ -110,7 +110,7 @@ export async function runScenarioComparison(options: {
 }
 
 /** A present variable with no feasible solution retains a null value. */
-export interface ScenarioQuantityValue {
+interface ScenarioQuantityValue {
   kind: CompiledNetwork['provenance']['variables'][number]['kind']
   nodeId?: string
   resourceId?: string
@@ -161,10 +161,12 @@ function quantityDelta(before: number | null | undefined, after: number | null |
 export function compareScenarioQuantities(baseline: ScenarioCalculation, candidate: ScenarioCalculation): ScenarioQuantityComparison[] {
   const describe = (calculation: ScenarioCalculation) => {
     const labels = constraintTrialQuantities(calculation.model)
-    return new Map(calculation.model.request.variables.map((variable, column) => [variable.id, {
-      meaning: variableMeaning(calculation.model, column),
-      quantity: { ...labels[column], value: calculation.response.solution?.values[column] ?? null },
-    }]))
+    return new Map(calculation.model.request.variables.map((variable, column) => {
+      const label = labels[column]
+      if (!label) throw new Error(`Missing quantity label: ${variable.id}`)
+      return [variable.id, { meaning: variableMeaning(calculation.model, column),
+        quantity: { ...label, value: calculation.response.solution?.values[column] ?? null } }]
+    }))
   }
   const before = describe(baseline), after = describe(candidate)
   const sameEnvironment = documentKey(baseline.model.environment) === documentKey(candidate.model.environment)

@@ -1,9 +1,11 @@
+import { fixtureValue } from '../../../fixtures/assertions'
+import { endpointNode } from '../../../fixtures/graphNodes'
 import { expect, it } from 'vitest'
-import type { Node } from 'reactflow'
+import type { GraphNode as Node } from '@/common/types/graphNode'
 import { DEFAULT_UNIT_SNAPSHOT } from '@/common/units/defaults'
 import type { EndpointPort } from '@/common/types/recipe'
 import { emptyNetworkConfiguration, type Boundary } from './networkConfig'
-import { portKey } from './topology'
+import { portKey } from '@/common/utils/portAddress'
 import { captureEndpointModeBatch, prepareEndpointModeBatch, type EndpointModeBatchInput } from './batchEndpointModes'
 import { changeEndpointBoundaryMode, type EndpointMode } from './endpointBoundary'
 
@@ -16,7 +18,12 @@ function input(nodes: Node[]): EndpointModeBatchInput {
     registry: { categories: { item: { id: 'item', base_unit: '个', displayName: 'Items', themeColor: 'gray', preferred_time_base: 'rate_per_sec' } }, overrides: {}, entries: {} } }
 }
 const port = (portId = 'p', amount = 3): EndpointPort => ({ portId, category: 'item', id: 'ore', amount })
-const node = (id: string, type = 'sourceNode', ports = [port()]): Node => ({ id, type, position: { x: 0, y: 0 }, selected: true, data: { ports } })
+const node = (id: string, type: 'sourceNode' | 'targetNode' | 'recipeNode' = 'sourceNode', ports = [port()]): Node => {
+  const view = { id, position: { x: 0, y: 0 }, selected: true }
+  if (type === 'recipeNode') return { ...view, type, data: {} }
+  if (type === 'sourceNode') return { ...view, type, data: { ports } }
+  return { ...view, type, data: { ports } }
+}
 /** Install an explicit flow assumption for a selected test port.
  * @param value - Independent graph inputs.
  * @param id - Node identity.
@@ -105,7 +112,7 @@ it('resolves explicit and registry default units from supplied inputs, never glo
 it('rejects changed selected resource inputs, policies, selection or units before creating updates', () => {
   const value = input([node('s')]), preview = captureEndpointModeBatch(value, 'limited')
   for (const mutate of [
-    (next: EndpointModeBatchInput) => { next.nodes[0].data.ports[0].amount = 8 },
+    (next: EndpointModeBatchInput) => { fixtureValue(endpointNode(next.nodes[0]).data.ports[0]).amount = 8 },
     (next: EndpointModeBatchInput) => { next.nodes[0].selected = false },
     (next: EndpointModeBatchInput) => { next.edges[0].selected = false },
     (next: EndpointModeBatchInput) => { next.environment.ticksPerSecond = 60 },
@@ -135,7 +142,7 @@ it('ignores invalid ports on endpoints of the other role while retaining the rol
   const value = input([node('s'), node('t', 'targetNode', [port(), port()])])
   const preview = captureEndpointModeBatch(value, 'limited')
   expect(preview.skipped).toEqual([{ nodeId: 't', reason: 'role' }])
-  value.nodes[1].data.ports = [{ ...port(), amount: NaN }]
+  endpointNode(value.nodes[1]).data.ports = [{ ...port(), amount: NaN }]
   expect(prepareEndpointModeBatch(preview, 'limited', value)).toMatchObject({ ok: true, changed: true })
   value.nodes[1].type = 'sourceNode'
   expect(prepareEndpointModeBatch(preview, 'limited', value)).toMatchObject({ ok: false })

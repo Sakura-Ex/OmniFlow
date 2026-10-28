@@ -3,7 +3,7 @@ import { UnitSystem } from '@/common/units/UnitSystem'
 import { DEFAULT_UNIT_SNAPSHOT, defaultResourceUnit } from '@/common/units/defaults'
 import { emptyNetworkConfiguration, type Boundary } from './networkConfig'
 import { changeEndpointBoundaryAmount, changeEndpointBoundaryMode, replaceEndpointBoundary, replaceEndpointBoundaries } from './endpointBoundary'
-import { portKey } from './topology'
+import { portKey } from '@/common/utils/portAddress'
 
 describe('direct endpoint boundary controls', () => {
   it('uses only current boundary quantities or the original port quantity across mode changes', () => {

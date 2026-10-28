@@ -1,9 +1,11 @@
+import { fixtureValue } from '../../../fixtures/assertions'
+import { endpointNode } from '../../../fixtures/graphNodes'
 import { describe, expect, it } from 'vitest'
 import { compilerFixture } from '../../../fixtures/compiler/cases'
 import { DEFAULT_UNIT_SNAPSHOT } from '@/common/units/defaults'
 import { compileNetwork } from './networkCompiler'
 import { inspectNetworkTopology, type TopologyInspectionInput } from './networkTopology'
-import { portKey } from './topology'
+import { portKey } from '@/common/utils/portAddress'
 
 /** Build independent document inputs without any solver result.
  * @returns Editable inspection inputs.
@@ -50,7 +52,7 @@ describe('current-document network inspection', () => {
 
   it('isolates global scope and bus identities and rejects physical global wires', () => {
     const input = fixture()
-    input.nodes[1].data.ports[0].routing_mode = 'global'
+    fixtureValue(endpointNode(input.nodes[1]).data.ports[0]).routing_mode = 'global'
     input.recipes.r.inputs[0].routing_mode = 'global'
     let inspected = inspectNetworkTopology(input)
     expect(inspected.netByPort.get(portKey('s', 's'))).toBe(inspected.netByPort.get(portKey('r', 'in')))

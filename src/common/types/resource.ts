@@ -1,3 +1,4 @@
+import type { UnitSystem } from '@/common/units/UnitSystem'
 import type { ComputationDetails } from '@/common/types/computation'
 import type { UnitExpression } from '@/common/types/units'
 import type { ValueOf } from '@/common/types/common'
@@ -144,7 +145,7 @@ export interface ComputedNodePayload extends ComputationDetails {
 /**
  * Fields whose values a recipe type may allow an instance to configure.
  */
-export type UtilityEditableField = 'amount' | 'unit' | 'displayUnit' | 'time_base' | 'routing_mode' | 'scaling' | 'probability' | 'consumable' | 'occupancy_basis'
+type UtilityEditableField = 'amount' | 'unit' | 'displayUnit' | 'time_base' | 'routing_mode' | 'scaling' | 'probability' | 'consumable' | 'occupancy_basis'
 
 /** Permitted differences from a fixed port; identity and direction stay type-owned. */
 export type UtilityOverrides = Partial<Pick<Resource, UtilityEditableField>>
@@ -172,7 +173,7 @@ export interface UtilityDef {
 /**
  * A single configurable trait on a machine recipeType.
  */
-export interface RecipeTypeTrait {
+interface RecipeTypeTrait {
   /** Validate type-owned configuration before modifiers consume it. */
   parse: (value: unknown) => unknown
   /** Programmatic key used to identify the trait. */
@@ -184,13 +185,27 @@ export interface RecipeTypeTrait {
 }
 
 /**
- * Defines a strict recipe contract, including configurable fields and required structure.
+ * Immutable physical inputs for a recipe type's final operating rule.
  */
+interface RecipeTypeEligibilityInput {
+  readonly units: UnitSystem
+  readonly typeConfiguration: Readonly<Record<string, unknown>>
+  readonly utilityInputs: readonly Readonly<Resource>[]
+  readonly durationSeconds: number
+  readonly baseline: {
+    readonly utilityInputs: readonly Readonly<Resource>[]
+    readonly durationSeconds: number
+  }
+}
+
+/** Strict recipe structure and final physical eligibility owned by its recipe type. */
 export interface RecipeTypeDefinition {
   /** Unique identifier for the recipeType. */
   id: string
   /** Internal implementation revision used to invalidate derived caches. */
   version: number
+  /** Evaluate final physical eligibility after every modifier has run. */
+  evaluateEligibility?: (input: RecipeTypeEligibilityInput) => ComputationDetails['eligibility']
   /** Validate recipe-specific extension data without importing UI. */
   parseParameters: (parameters: Record<string, unknown>) => Record<string, unknown>
   /** Human-readable display name. */
@@ -201,18 +216,4 @@ export interface RecipeTypeDefinition {
   default_modifiers: string[]
   /** Optional custom traits for this recipeType. */
   traits?: Record<string, RecipeTypeTrait>
-}
-
-/**
- * A resolved resource definition with optional display metadata.
- */
-export interface ResourceDef {
-  /** Fully qualified resource ID (e.g. "item:iron_ingot"). */
-  fullId: string
-  /** Optional human-readable display name. */
-  displayName?: string
-  /** Optional description of the resource. */
-  description?: string
-  /** Optional tags for categorization. */
-  tags?: string[]
 }

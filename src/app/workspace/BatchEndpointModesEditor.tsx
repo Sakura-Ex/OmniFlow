@@ -10,7 +10,7 @@ import { useSettingsStore } from '@/features/settings/settings.store'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
 import { captureEndpointModeBatch, type EndpointModeBatchInput, type EndpointModeBatchPreview } from '@/features/calculation/batchEndpointModes'
 import type { EndpointMode } from '@/features/calculation/endpointBoundary'
-import { portKey } from '@/features/calculation/topology'
+import { portKey } from '@/common/utils/portAddress'
 import { commitEndpointModeBatch } from './endpointModeActions'
 import styles from '@/features/calculation/components/BoundaryEditor.module.css'
 import batchStyles from './BatchMachineLimitsEditor.module.css'
@@ -54,9 +54,9 @@ export function BatchEndpointModesEditor({ selection, getDocumentIdentity }: { s
   const conflict = dirty && !matches
   const skippedName = (nodeId: string) => {
     const node = session?.input.nodes.find(item => item.id === nodeId)
-    const label = node?.data.label || node?.data.machine_name
+    const label = node?.data.label || (node?.type === 'recipeNode' ? node.data.machine_name : undefined)
     if (typeof label === 'string' && label.trim()) return label
-    const ports = node?.data.ports
+    const ports = node?.type === 'sourceNode' || node?.type === 'targetNode' ? node.data.ports : undefined
     if (Array.isArray(ports)) {
       const names = ports.filter(port => typeof port.category === 'string' && typeof port.id === 'string' && port.id.trim()).map(port => session?.input.registry.entries[buildResourceId(port.category, port.id)]?.displayName || port.id)
       if (names.length) return names.join(', ')

@@ -5,11 +5,11 @@ from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from time import perf_counter
-from typing import Callable
+from collections.abc import Callable
 
 from pydantic import BaseModel, ValidationError
 from backend.solver import LPRequest, LPResponse, SolverLimits, solve_lp
-from backend.solver.schema import Diagnostic, Timings, Identifier, Index, SolverOptions
+from backend.solver.schema import Diagnostic, Timings, Identifier, Index, SolverOptions, Status
 
 logger = logging.getLogger(__name__)
 
@@ -58,7 +58,7 @@ class SolverRuntime:
         self.tasks = [asyncio.create_task(self._worker()) for _ in range(self.workers)]
 
     def outcome(self, request: AdmissionIdentity, code: str, started: float,
-                queue_ms: float, status: str = "limit_reached") -> LPResponse:
+                queue_ms: float, status: Status = "limit_reached") -> LPResponse:
         """Build a wire-compatible runtime outcome without publishing a fake solution."""
         return LPResponse(request_id=request.request_id, document_revision=request.document_revision,
                           compiler_fingerprint=request.compiler_fingerprint, status=status,
@@ -86,8 +86,8 @@ class SolverRuntime:
             """Read collection sizes without traversing unvalidated model entries."""
             return len(value) if isinstance(value, list) else 0
 
-        row_sets = [payload.get(name) for name in ("equalities", "inequalities")]
-        row_sets = [rows for rows in row_sets if isinstance(rows, dict)]
+        row_sets = [rows for name in ("equalities", "inequalities")
+                    if isinstance(rows := payload.get(name), dict)]
         objectives = payload.get("objectives")
         if length(objectives) > self.limits.max_objective_layers:
             return self.outcome(request, "model_size_limit", started, 0, "invalid_model"), 422
@@ -114,7 +114,7 @@ class SolverRuntime:
         try:
             remaining = max(0, deadline - perf_counter())
             return await asyncio.wait_for(asyncio.shield(job.future), remaining), 200
-        except asyncio.TimeoutError:
+        except TimeoutError:
             await self.cancel(request.request_id, code="queue_budget_exhausted")
             queue_ms = job.queue_ms if job.dispatched else max(0, (perf_counter() - started) * 1000)
             return self.outcome(request, "request_budget_exhausted", started, queue_ms), 200
@@ -152,7 +152,7 @@ class SolverRuntime:
             else:
                 try:
                     result = await asyncio.get_running_loop().run_in_executor(
-                        self.executor, lambda: self._execute(job))
+                        self.executor, self._execute, job)
                     result.timings.queue_ms = queue_ms
                     result.timings.total_ms = max(0, (perf_counter() - job.started) * 1000)
                     if perf_counter() > job.deadline and result.status == "success":

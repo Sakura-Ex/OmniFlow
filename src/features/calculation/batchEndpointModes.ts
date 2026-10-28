@@ -1,4 +1,5 @@
-import type { Edge, Node } from 'reactflow'
+import type { Edge } from 'reactflow'
+import type { GraphNode as Node } from '@/common/types/graphNode'
 import type { EndpointPort } from '@/common/types/recipe'
 import type { GlobalResourceTableState } from '@/common/types/registry'
 import type { UnitSnapshot } from '@/common/types/units'
@@ -10,7 +11,7 @@ import { UnitSystem } from '@/common/units/UnitSystem'
 import { legacyUnit } from '@/common/units/defaults'
 import { NetworkConfigurationSchema, type Boundary, type NetworkConfiguration } from './networkConfig'
 import { changeEndpointBoundaryMode, replaceEndpointBoundaryBatch, type EndpointMode } from './endpointBoundary'
-import { portKey } from './topology'
+import { portKey } from '@/common/utils/portAddress'
 
 /** Authoritative inputs; batch preparation never reads application stores. */
 export interface EndpointModeBatchInput {

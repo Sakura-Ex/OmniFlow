@@ -1,0 +1,197 @@
+"""Condition native LP inputs and check floating primal/dual evidence.
+
+This is a bounded-precision numerical check, not an exact LP certificate. Native
+infeasible/unbounded classifications have no independent ray/Farkas verification.
+"""
+
+from collections import deque
+from collections.abc import Callable, Sequence
+from math import fsum, isfinite, nextafter, inf
+from typing import Any
+
+import numpy as np
+from scipy.sparse import csr_matrix, vstack
+
+from .schema import Diagnostic, Variable
+
+# Explicitly forwarded to HiGHS; do not rely on installation-specific defaults.
+SMALL_MATRIX = 1e-9
+INFINITE_BOUND = 1e20
+NATIVE_OPTIONS = {
+    "small_matrix_value": SMALL_MATRIX, "large_matrix_value": 1e15,
+    "infinite_bound": INFINITE_BOUND, "infinite_cost": 1e20,
+    "primal_feasibility_tolerance": 1e-7, "dual_feasibility_tolerance": 1e-7,
+}
+PRIMAL_PRECISION = 1e-7
+OPTIMALITY_PRECISION = 1e-7
+
+
+class NumericalFailure(ValueError):
+    """Carry a located numerical failure without changing the wire status set."""
+
+    def __init__(self, message: str, path: list[str | int], *, code: str = "unsupported_numerical_range"):
+        super().__init__(message)
+        self.diagnostic = Diagnostic(code=code, message=message, path=path)
+        if len(path) > 1 and isinstance(path[1], str):
+            if path[0] in ("equalities", "inequalities"):
+                self.diagnostic.row_id = path[1]
+            elif path[0] == "objectives":
+                self.diagnostic.objective_id = path[1]
+
+
+def condition_rows(matrix: csr_matrix, rhs: Sequence[float], paths: Sequence[Sequence[str | int]], check: Callable[[], None]) -> tuple[csr_matrix, np.ndarray]:
+    """Positively scale each sparse row while preserving every nonzero term."""
+    result = matrix.copy()
+    bounds = np.asarray(rhs, dtype=float).copy()
+    for row, path in enumerate(paths):
+        check()
+        start, end = result.indptr[row:row + 2]
+        values = result.data[start:end]
+        scale = float(np.max(np.abs(values))) if len(values) else 1.0
+        with np.errstate(over="ignore", under="ignore", invalid="ignore"):
+            values /= scale
+            bounds[row] /= scale
+        if (not np.all(np.isfinite(values)) or np.any(np.abs(values) <= SMALL_MATRIX)
+                or not isfinite(bounds[row]) or abs(bounds[row]) >= INFINITE_BOUND
+                or (rhs[row] != 0 and bounds[row] == 0)):
+            raise NumericalFailure("Conditioned row exceeds the supported native coefficient or right-hand-side range", list(path))
+    return result, bounds
+
+
+def condition_objective(objective: csr_matrix, objective_id: str | None) -> np.ndarray:
+    """Return the native dense cost vector without changing business units."""
+    c = np.zeros(objective.shape[1], dtype=float)
+    if objective.nnz:
+        with np.errstate(over="ignore", under="ignore", invalid="ignore"):
+            values = objective.data / np.max(np.abs(objective.data))
+        if not np.all(np.isfinite(values)) or np.any(values == 0):
+            raise NumericalFailure("Objective conditioning lost a finite nonzero coefficient", ["objectives", objective_id or "feasibility"])
+        c[objective.indices] = values
+    return c
+
+
+def explicit_bounds(variables: list[Variable]) -> tuple[np.ndarray, np.ndarray]:
+    """Screen finite bounds before HiGHS can interpret them as infinity."""
+    lower, upper = [], []
+    for index, variable in enumerate(variables):
+        for name, value in (("lower", variable.lower), ("upper", variable.upper)):
+            if value is not None and abs(value) >= INFINITE_BOUND:
+                raise NumericalFailure("Finite bound reaches the native infinity threshold", ["variables", index, name])
+        lower.append(-np.inf if variable.lower is None else variable.lower)
+        upper.append(np.inf if variable.upper is None else variable.upper)
+    return np.asarray(lower), np.asarray(upper)
+
+
+def primal_passes(x: np.ndarray, eq: csr_matrix, eq_rhs: np.ndarray, ub: csr_matrix, ub_rhs: np.ndarray, lower: np.ndarray, upper: np.ndarray) -> bool:
+    """Check the conditioned rows and explicit bounds with absolute precision."""
+    with np.errstate(over="ignore", invalid="ignore"):
+        equality = eq @ x - eq_rhs
+        inequality = ub @ x - ub_rhs
+        return bool(np.all(np.isfinite(equality)) and np.all(np.isfinite(inequality))
+                    and np.all(np.abs(equality) <= PRIMAL_PRECISION)
+                    and np.all(inequality <= PRIMAL_PRECISION)
+                    and np.all(lower - x <= PRIMAL_PRECISION)
+                    and np.all(x - upper <= PRIMAL_PRECISION))
+
+
+def implied_bounds(eq: csr_matrix, eq_rhs: np.ndarray, ub: csr_matrix, ub_rhs: np.ndarray, lower: np.ndarray, upper: np.ndarray, check: Callable[[], None]) -> tuple[np.ndarray, np.ndarray]:
+    """Fill missing certificate endpoints via single-row interval implications.
+
+    Each endpoint is filled at most once; existing finite endpoints are never
+    tightened. The sparse work queue terminates even for cyclic constraints.
+    Outward rounding limits arithmetic optimism, but is not interval proof.
+    These endpoints never change native bounds or reported feasibility.
+    """
+    rows = vstack([ub, eq, -eq], format="csr")
+    rhs = np.concatenate([ub_rhs, eq_rhs, -eq_rhs])
+    lo, hi = lower.copy(), upper.copy()
+    columns = rows.tocsc()
+    queue = deque(range(rows.shape[0]))
+    queued = set(queue)
+    while queue:
+        check()
+        row = queue.popleft()
+        queued.remove(row)
+        start, end = rows.indptr[row:row + 2]
+        indices, values = rows.indices[start:end], rows.data[start:end]
+        endpoints = np.where(values > 0, lo[indices], hi[indices])
+        missing = np.flatnonzero(~np.isfinite(endpoints))
+        if len(missing) > 1:
+            continue
+        products = [nextafter(float(a * e), -inf) if isfinite(e) else 0.0
+                    for a, e in zip(values, endpoints, strict=True)]
+        if not all(isfinite(term) for term in products):
+            continue
+        # Prefix/suffix lower sums make all exclusions linear in row length.
+        prefix = [0.0]
+        for term in products:
+            prefix.append(nextafter(prefix[-1] + term, -inf))
+        suffix = [0.0] * (len(products) + 1)
+        for offset in range(len(products) - 1, -1, -1):
+            suffix[offset] = nextafter(suffix[offset + 1] + products[offset], -inf)
+        # Only an absent upper endpoint for positive a, or lower for negative a,
+        # can be inferred; every other term needs a finite minimum.
+        for offset, (column, coefficient) in enumerate(zip(indices, values, strict=True)):
+            check()
+            target = hi if coefficient > 0 else lo
+            if isfinite(target[column]) or (len(missing) and missing[0] != offset):
+                continue
+            minimum = nextafter(prefix[offset] + suffix[offset + 1], -inf)
+            numerator = nextafter(float(rhs[row] - minimum), inf)
+            bound = nextafter(numerator / coefficient, inf if coefficient > 0 else -inf)
+            if not isfinite(bound):
+                continue
+            target[column] = bound
+            for affected in columns.indices[columns.indptr[column]:columns.indptr[column + 1]]:
+                if affected not in queued:
+                    queue.append(int(affected))
+                    queued.add(int(affected))
+    return lo, hi
+
+
+def verify_optimality(result: Any, c: np.ndarray, x: np.ndarray, eq: csr_matrix, eq_rhs: np.ndarray, ub: csr_matrix, ub_rhs: np.ndarray, lower: np.ndarray, upper: np.ndarray, check: Callable[[], None]) -> None:
+    """Reject excessive conservative objective loss after sign projection.
+
+    No epsilon erases a residual along an infinite direction. Stable sums avoid
+    subtracting large primal and dual objective offsets; all arithmetic remains
+    floating point and the absolute gap budget does not imply exact optimality.
+    """
+    check()
+
+    def marginal(name: str, length: int) -> np.ndarray:
+        values = np.asarray(getattr(result, name).marginals, dtype=float)
+        if values.shape != (length,) or not np.all(np.isfinite(values)):
+            raise ValueError("Malformed native marginal vector")
+        return values
+
+    y = np.minimum(marginal("ineqlin", ub.shape[0]), 0)
+    z = marginal("eqlin", eq.shape[0])
+    p = np.where(np.isfinite(lower), np.maximum(marginal("lower", len(c)), 0), 0)
+    q = np.where(np.isfinite(upper), np.minimum(marginal("upper", len(c)), 0), 0)
+    lo, hi = lower, upper
+    inferred = False
+    eq_columns, ub_columns = eq.tocsc(), ub.tocsc()
+    terms = list(y * (ub @ x - ub_rhs)) + list(z * (eq @ x - eq_rhs))
+    for column in range(len(c)):
+        check()
+        stationarity = [float(c[column]), -float(p[column]), -float(q[column])]
+        for matrix, multipliers in ((eq_columns, z), (ub_columns, y)):
+            start, end = matrix.indptr[column:column + 2]
+            stationarity.extend(-float(a * multipliers[row]) for row, a in zip(matrix.indices[start:end], matrix.data[start:end], strict=True))
+        residual = fsum(stationarity)
+        if p[column]:
+            terms.append(float(p[column] * (x[column] - lower[column])))
+        if q[column]:
+            terms.append(float(q[column] * (x[column] - upper[column])))
+        if residual:
+            endpoint = lo[column] if residual > 0 else hi[column]
+            if not isfinite(endpoint) and not inferred:
+                lo, hi = implied_bounds(eq, eq_rhs, ub, ub_rhs, lower, upper, check)
+                inferred = True
+                endpoint = lo[column] if residual > 0 else hi[column]
+            if not isfinite(endpoint):
+                raise NumericalFailure("Stationarity residual needs a finite certificate endpoint", ["variables", column], code="unverified_optimality")
+            terms.append(float(residual * (x[column] - endpoint)))
+    if not all(isfinite(term) for term in terms) or abs(fsum(terms)) > OPTIMALITY_PRECISION:
+        raise NumericalFailure("Native optimum exceeds the absolute conditioned objective gap budget", ["objectives"], code="unverified_optimality")
+    check()

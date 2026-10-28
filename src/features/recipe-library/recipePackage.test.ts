@@ -2,11 +2,32 @@ import examplePackage from '../../../fixtures/recipes/basic-library.json?raw'
 import { describe, expect, it } from 'vitest'
 import { instantiateLibraryRecipe, parseRecipePackage } from './recipePackage'
 import { runModifierPipeline } from '@/features/modifier/modifier.pipeline'
+import type { RecipeLibraryRegistry } from './recipePackage'
 
 const recipe = () => ({ id: 'smelt', recipeType: { id: 'custom_generic' }, duration_seconds: 2, inputs: [{ resource: 'item:example:ore', amount: 1 }], outputs: [{ resource: 'item:example:ingot', amount: 1 }] })
 const pack = (recipes: unknown[] = [recipe()], patch: Record<string, unknown> = {}) => JSON.stringify({ format: 'omniflow.recipe-library', schema_version: 1, source: { id: 'example:recipes' }, recipes, ...patch })
 
 describe('recipe packages', () => {
+  it('resolves omitted definition defaults exactly like explicit empty definitions', () => {
+    const omitted = parseRecipePackage(pack())
+    expect(omitted.issues).toEqual([])
+    expect(omitted.package?.recipes).toHaveLength(1)
+    expect(omitted).toEqual(parseRecipePackage(pack(undefined, { definitions: {} })))
+  })
+
+  it.each(['category', 'entry'] as const)('rejects mismatched %s identity in the supplied registry context', kind => {
+    const registry: RecipeLibraryRegistry = structuredClone(parseRecipePackage(pack()).package!.registry)
+    if (kind === 'category') {
+      registry.categories.item = { ...registry.categories.item!, id: 'other' }
+    } else {
+      registry.entries['item:ore'] = { fullId: 'item:other' }
+    }
+    const result = parseRecipePackage(pack(), { registry })
+    expect(result.package).toBeUndefined()
+    expect(result.issues).toEqual([expect.objectContaining({ code: 'INVALID_CONTEXT', path: '/registry', severity: 'error' })])
+    expect(result.issues[0]?.message).toContain(kind === 'category' ? 'registry.categories["item"].id' : 'registry.entries["item:ore"].fullId')
+  })
+
   it('loads the maintained ordinary/GT example with deterministic inferred units and type utilities', () => {
     const text = examplePackage
     const result = parseRecipePackage(text)
@@ -101,4 +122,15 @@ describe('recipe packages', () => {
     expect(parseRecipePackage(pack(), { limits: { portsPerRecipe: 1 } }).issues[0].code).toBe('LIMIT_EXCEEDED')
     expect(parseRecipePackage(pack(), { limits: { totalPorts: 1 } }).issues[0].code).toBe('LIMIT_EXCEEDED')
   })
+})
+
+it.each(['item:custom', 'item_custom'])('checks package category declarations even if unused: %s', id => {
+  const result = parseRecipePackage(pack([recipe()], { definitions: { categories: [{ id, displayName: 'Retained', base_unit: 'g', themeColor: 'red', preferred_time_base: 'per_cycle' }] } }))
+  if (id.includes(':')) {
+    expect(result.package).toBeUndefined()
+    expect(result.issues).toContainEqual(expect.objectContaining({ path: '/definitions/categories/0/id', message: expect.stringContaining(id) }))
+  } else {
+    expect(result.issues).toEqual([])
+    expect(result.package!.recipes[0]!.recipe.inputs[0]!.id).toBe('example:ore')
+  }
 })

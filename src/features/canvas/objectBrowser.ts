@@ -1,13 +1,15 @@
-import type { Edge, Node } from 'reactflow'
+import { portKey } from '@/common/utils/portAddress'
+import type { Edge } from 'reactflow'
+import type { GraphNode as Node } from '@/common/types/graphNode'
 import type { RecipeNodeData } from '@/common/types/recipe'
 import type { UnitSnapshot } from '@/common/types/units'
 import type { CalculateResponse } from '@/common/types/api'
 import type { DiagnosticReport } from '@/features/calculation/diagnostics'
 import { connectionIssue, graphPorts, type GraphPort } from '@/features/calculation/graphPorts'
-import { buildResourceId, parseNormalizedKey } from '@/common/utils/resourceId'
+import { buildResourceId, parseResourceId } from '@/common/utils/resourceId'
 
 /** Machine operation evidence; non-machine rows do not have an operation status. */
-export type BrowserOperationStatus = 'running' | 'idle' | 'unknown'
+type BrowserOperationStatus = 'running' | 'idle' | 'unknown'
 
 /** Flat presentation of a real canvas object, independent of selection and layout. */
 export interface BrowserObject {
@@ -71,11 +73,11 @@ export function deriveBrowserObjects(input: BrowserInput): BrowserObject[] {
   const rows = input.nodes.map((node): BrowserObject => {
     const type = node.type === 'recipeNode' || node.type === 'sourceNode' || node.type === 'targetNode' || node.type === 'splitterNode' ? node.type : 'otherNode'
     const recipe = input.recipes[node.id]
-    const data = node.data as Record<string, unknown>
+    const data = node.data
     const explicitName = type === 'recipeNode' && recipe?.machine_name ? recipe.machine_name : typeof data.label === 'string' ? data.label : ''
     const explicit = type === 'recipeNode' && recipe
       ? [recipe.inputs, recipe.outputs, recipe.base_inputs, recipe.base_outputs, recipe.base_utility_inputs, recipe.base_utility_outputs].flatMap(ports => (ports ?? []).flatMap(resourceKey))
-      : type === 'splitterNode' ? resourceKey(data.input) : Array.isArray(data.ports) ? data.ports.flatMap(resourceKey) : []
+      : node.type === 'splitterNode' ? resourceKey(node.data.input) : node.type === 'sourceNode' || node.type === 'targetNode' ? (node.data.ports ?? []).flatMap(resourceKey) : []
     let final: string[] = []
     try {
       const ports = graphPorts([node], input.recipes, input.environment)
@@ -85,7 +87,7 @@ export function deriveBrowserObjects(input: BrowserInput): BrowserObject[] {
       issueIds.add(node.id)
     }
     const resourceIds = [...new Set([...explicit, ...final])]
-    const name = explicitName || resourceIds.map(id => input.entries[id]?.displayName || parseNormalizedKey(id).id).join(' · ')
+    const name = explicitName || resourceIds.map(id => input.entries[id]?.displayName || parseResourceId(id).id).join(' · ')
     const operation = current ? result.node_results?.[node.id]?.operating_equivalent : undefined
     const operationStatus = type !== 'recipeNode' ? null
       : typeof operation !== 'number' || !Number.isFinite(operation) || operation < 0 ? 'unknown'
@@ -93,7 +95,7 @@ export function deriveBrowserObjects(input: BrowserInput): BrowserObject[] {
     return { id: node.id, type, name, resourceIds, hasIssue: false, operationStatus,
       searchText: [node.id, name, recipe?.recipe_id ?? '', ...resourceIds, ...resourceIds.map(id => input.entries[id]?.displayName ?? '')].join('\n').toLocaleLowerCase() }
   })
-  const portIndex = new Map(allPorts.map(port => [JSON.stringify([port.nodeId, port.portId]), port]))
+  const portIndex = new Map(allPorts.map(port => [portKey(port.nodeId, port.portId), port]))
   for (const edge of input.edges) {
     if (connectionIssue(edge, allPorts, portIndex)) {
       issueIds.add(edge.source)

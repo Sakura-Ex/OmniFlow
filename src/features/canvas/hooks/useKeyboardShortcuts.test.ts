@@ -1,111 +1,155 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { useKeyboardShortcuts as registerKeyboardShortcuts } from './useKeyboardShortcuts'
+// @vitest-environment jsdom
+import { createElement } from 'react'
+import { afterEach, expect, it, vi } from 'vitest'
+import { mount } from '../../../../tests/helpers/reactDom'
+import { useKeyboardShortcuts } from './useKeyboardShortcuts'
 
-const lifecycle = vi.hoisted(() => ({ cleanups: [] as (() => void)[] }))
-vi.mock('react', async original => ({
-  ...await original<typeof import('react')>(),
-  useEffect: (effect: () => (() => void)) => { lifecycle.cleanups.push(effect()) },
-}))
+/** Hook props shared by the real React harness. */
+type Params = Parameters<typeof useKeyboardShortcuts>[0]
 
-/** Minimal element ancestry used by keyboard event tests. */
-class ElementStub {
-  inDialog = false
-  isContentEditable = false
-  /** Resolve the open dialog ancestor represented by this test element.
-   * @param selector - Requested ancestor selector.
-   * @returns The matching ancestor or null.
-   */
-  closest(selector: string) { return selector === 'dialog[open]' && this.inDialog ? this : null }
-}
-/** Input identity for native text editing. */
-class InputStub extends ElementStub {}
-/** Multiline input identity for native text editing. */
-class TextAreaStub extends ElementStub {}
-/** Selection identity for native keyboard interaction. */
-class SelectStub extends ElementStub {}
-const events = new Map<string, (event: unknown) => void>()
-let modalOpen = false
-
-beforeEach(() => {
-  modalOpen = false
-  events.clear()
-  vi.stubGlobal('Element', ElementStub)
-  vi.stubGlobal('HTMLElement', ElementStub)
-  vi.stubGlobal('HTMLInputElement', InputStub)
-  vi.stubGlobal('HTMLTextAreaElement', TextAreaStub)
-  vi.stubGlobal('HTMLSelectElement', SelectStub)
-  vi.stubGlobal('document', { querySelector: (selector: string) => selector === 'dialog:modal' && modalOpen ? {} : null })
-  vi.stubGlobal('window', {
-    addEventListener: (name: string, listener: (event: unknown) => void) => events.set(name, listener),
-    removeEventListener: (name: string) => events.delete(name),
-  })
-})
-afterEach(() => {
-  lifecycle.cleanups.splice(0).forEach(cleanup => cleanup())
-  vi.unstubAllGlobals()
-})
-
-/** Register the hook listener with observable canvas actions.
- * @param isEditing - Explicit editor guard.
- * @returns Canvas action spies.
+/** Create independently observable canvas actions.
+ * @returns Fresh action spies.
  */
-function mount(isEditing = false) {
-  const callbacks = {
+function callbacks() {
+  return {
     takeSnapshot: vi.fn(), undo: vi.fn(), redo: vi.fn(), handleSelectAll: vi.fn(),
     handleClearSelection: vi.fn(), handleCopy: vi.fn(async () => {}), handleCut: vi.fn(async () => {}),
     handlePaste: vi.fn(async () => {}), handleDuplicate: vi.fn(), onDelete: vi.fn(),
   }
-  registerKeyboardShortcuts({ ...callbacks, isEditing })
-  return callbacks
 }
 
-/** Dispatch a keyboard event to the registered window listener.
- * @param key - Key name.
- * @param target - Focused event target.
- * @param ctrlKey - Whether Control is held.
- * @returns Event containing its default-prevention spy.
+/**
+ * Mount the production hook through React.
+ * @param props - Current shortcut callbacks and editing state.
+ * @returns No rendered UI.
  */
-function press(key: string, target: unknown = new ElementStub(), ctrlKey = false) {
-  const event = { key, target, ctrlKey, preventDefault: vi.fn() }
-  events.get('keydown')!(event)
+function Harness(props: Params) {
+  useKeyboardShortcuts(props)
+  return null
+}
+
+/**
+ * Register shortcuts in an actual mounted React root.
+ * @param isEditing - Initial editing guard.
+ * @returns Actions and root lifecycle controls.
+ */
+function register(isEditing = false) {
+  const actions = callbacks()
+  const root = mount(createElement(Harness, { ...actions, isEditing }))
+  return { actions, ...root }
+}
+
+/**
+ * Bubble a cancelable native event from its real DOM target to window.
+ * @param key - Keyboard key.
+ * @param target - Native event target.
+ * @param modifiers - Modifier state.
+ * @returns Dispatched event for default-prevention assertions.
+ */
+function press(key: string, target: EventTarget = document.body, modifiers: KeyboardEventInit = {}) {
+  const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...modifiers })
+  target.dispatchEvent(event)
   return event
 }
 
+afterEach(() => vi.restoreAllMocks())
+
 it('leaves dialog keys available without modifying the underlying canvas', () => {
-  const callbacks = mount()
-  const buttonOrSummary = new ElementStub()
-  buttonOrSummary.inDialog = true
-  for (const [key, ctrl] of [['Delete', false], ['z', true], ['Escape', false]] as const) {
-    expect(press(key, buttonOrSummary, ctrl).preventDefault).not.toHaveBeenCalled()
+  const { actions } = register()
+  const dialog = document.body.appendChild(document.createElement('dialog'))
+  dialog.open = true
+  const button = dialog.appendChild(document.createElement('button'))
+  const summary = dialog.appendChild(document.createElement('summary'))
+  for (const target of [button, summary]) {
+    for (const [key, ctrlKey] of [['Delete', false], ['z', true], ['Escape', false]] as const) {
+      expect(press(key, target, { ctrlKey }).defaultPrevented).toBe(false)
+    }
   }
-  for (const callback of Object.values(callbacks)) expect(callback).not.toHaveBeenCalled()
+  for (const action of Object.values(actions)) expect(action).not.toHaveBeenCalled()
 })
 
 it('blocks canvas actions while a modal is open even when the event target is outside it', () => {
-  const callbacks = mount()
-  modalOpen = true
-  press('Delete')
-  press('z', null, true)
-  expect(callbacks.onDelete).not.toHaveBeenCalled()
-  expect(callbacks.undo).not.toHaveBeenCalled()
-  modalOpen = false
-  expect(press('Delete').preventDefault).toHaveBeenCalledOnce()
-  expect(press('z', undefined, true).preventDefault).toHaveBeenCalledOnce()
-  expect(callbacks.onDelete).toHaveBeenCalledOnce()
-  expect(callbacks.undo).toHaveBeenCalledOnce()
+  const { actions } = register()
+  const dialog = document.body.appendChild(document.createElement('dialog'))
+  dialog.showModal()
+  // jsdom has no browser top layer. Substitute only the :modal lookup;
+  // event propagation, element identity and hook lifecycle remain real.
+  const query = document.querySelector.bind(document)
+  vi.spyOn(document, 'querySelector').mockImplementation(selector =>
+    selector === 'dialog:modal' ? (dialog.open ? dialog : null) : query(selector))
+  expect(press('Delete').defaultPrevented).toBe(false)
+  expect(press('z', window, { ctrlKey: true }).defaultPrevented).toBe(false)
+  expect(actions.onDelete).not.toHaveBeenCalled()
+  expect(actions.undo).not.toHaveBeenCalled()
+  dialog.close()
+  expect(press('Delete').defaultPrevented).toBe(true)
+  expect(press('z', window, { ctrlKey: true }).defaultPrevented).toBe(true)
+  expect(actions.onDelete).toHaveBeenCalledOnce()
+  expect(actions.undo).toHaveBeenCalledOnce()
 })
 
-it('preserves input editing and the explicit editing guard', () => {
-  const callbacks = mount()
-  const editable = new ElementStub()
-  editable.isContentEditable = true
-  for (const target of [new InputStub(), new TextAreaStub(), new SelectStub(), editable]) {
-    press('Delete', target)
-    press('z', target, true)
+it('preserves native input editing, prevented events and the explicit editing guard', () => {
+  const { actions, render } = register()
+  const editable = document.createElement('div')
+  editable.contentEditable = 'true'
+  // jsdom does not compute this browser property from contenteditable.
+  Object.defineProperty(editable, 'isContentEditable', { value: true })
+  for (const target of [document.createElement('input'), document.createElement('textarea'), document.createElement('select'), editable]) {
+    document.body.appendChild(target)
+    expect(press('Delete', target).defaultPrevented).toBe(false)
+    expect(press('z', target, { ctrlKey: true }).defaultPrevented).toBe(false)
   }
-  expect(callbacks.onDelete).not.toHaveBeenCalled()
-  expect(callbacks.undo).not.toHaveBeenCalled()
-  const guarded = mount(true)
+  const prevented = new KeyboardEvent('keydown', { key: 'Delete', bubbles: true, cancelable: true })
+  prevented.preventDefault()
+  document.body.dispatchEvent(prevented)
+  for (const action of Object.values(actions)) expect(action).not.toHaveBeenCalled()
+  render(createElement(Harness, { ...actions, isEditing: true }))
+  expect(press('Delete').defaultPrevented).toBe(false)
+  expect(actions.onDelete).not.toHaveBeenCalled()
+  render(createElement(Harness, { ...actions, isEditing: false }))
+  expect(press('Delete').defaultPrevented).toBe(true)
+  expect(actions.onDelete).toHaveBeenCalledOnce()
+})
+
+it.each(['ctrlKey', 'metaKey'] as const)('dispatches advertised shortcuts with %s', modifier => {
+  const { actions } = register()
+  for (const [key, action, shiftKey] of [
+    ['a', 'handleSelectAll', false], ['c', 'handleCopy', false], ['x', 'handleCut', false],
+    ['v', 'handlePaste', false], ['d', 'handleDuplicate', false], ['z', 'undo', false],
+    ['Z', 'redo', true], ['y', 'redo', false],
+  ] as const) {
+    const before = actions[action].mock.calls.length
+    expect(press(key, document.body, { [modifier]: true, shiftKey }).defaultPrevented).toBe(true)
+    expect(actions[action]).toHaveBeenCalledTimes(before + 1)
+  }
+})
+
+it('uses replacement callbacks after rerender and removes the listener on unmount', () => {
+  const { actions: original, render, unmount } = register()
+  const replacement = callbacks()
   press('Delete')
-  expect(guarded.onDelete).not.toHaveBeenCalled()
+  expect(original.onDelete).toHaveBeenCalledOnce()
+  render(createElement(Harness, { ...replacement, isEditing: false }))
+  press('Delete')
+  press('z', document.body, { ctrlKey: true })
+  expect(original.onDelete).toHaveBeenCalledOnce()
+  expect(original.undo).not.toHaveBeenCalled()
+  expect(replacement.onDelete).toHaveBeenCalledOnce()
+  expect(replacement.undo).toHaveBeenCalledOnce()
+  unmount()
+  expect(press('Delete').defaultPrevented).toBe(false)
+  expect(press('z', document.body, { ctrlKey: true }).defaultPrevented).toBe(false)
+  expect(replacement.onDelete).toHaveBeenCalledOnce()
+  expect(replacement.undo).toHaveBeenCalledOnce()
+})
+
+it('stops consuming keyboard events after unmount', () => {
+  const { actions, unmount } = register()
+  expect(press('Delete').defaultPrevented).toBe(true)
+  expect(actions.onDelete).toHaveBeenCalledOnce()
+  unmount()
+  expect(press('Delete').defaultPrevented).toBe(false)
+  expect(press('z', document.body, { ctrlKey: true }).defaultPrevented).toBe(false)
+  expect(actions.onDelete).toHaveBeenCalledOnce()
+  expect(actions.undo).not.toHaveBeenCalled()
 })

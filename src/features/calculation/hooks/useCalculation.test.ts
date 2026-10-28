@@ -1,0 +1,96 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { act, createElement } from 'react'
+import type { LPRequest, LPResponse } from '@/common/types/lp'
+import { button, click, eventually, mount } from '../../../../tests/helpers/reactDom'
+import { compilerFixture } from '../../../../fixtures/compiler/cases'
+import rejectionJson from '../../../../fixtures/lp/input-rejections.json?raw'
+import { useCanvasStore } from '@/features/canvas/canvas.store'
+import { useRecipeStore } from '@/features/recipe/recipe.store'
+import { useSettingsStore } from '@/features/settings/settings.store'
+import { requestCalculation } from '../calculationTransport'
+import { useCalculation } from './useCalculation'
+vi.mock('../calculationTransport', () => ({ requestCalculation: vi.fn() }))
+const canvas = useCanvasStore.getState(), recipes = useRecipeStore.getState(), settings = useSettingsStore.getState()
+/** The network adapter is the only substitute; compiler, acceptance tokens, stores and projection stay real. */
+function Controls() {
+  const { handleCalculate, resetSystemStats, systemOutputs, error } = useCalculation()
+  return createElement('div', null,
+    createElement('button', { onClick: () => { void handleCalculate() } }, 'Calculate'),
+    createElement('button', { onClick: resetSystemStats }, 'Reset'),
+    createElement('output', null, JSON.stringify({ systemOutputs, error })))
+}
+function response(request: LPRequest, amount = 10): LPResponse {
+  return { schema_version: 'omniflow.lp.v2', request_id: request.request_id, document_revision: request.document_revision, compiler_fingerprint: request.compiler_fingerprint,
+    status: 'limit_reached', solution: { variable_ids: request.variables.map(variable => variable.id), values: [amount, amount, amount], feasibility: { passed: true, absolute_tolerance: 1e-8, relative_tolerance: 1e-8, max_violation: 0, row_residuals: [], bound_slacks: [] } }, objective_results: [], diagnostics: [], model_stats: null, timings: { queue_ms: 0, solve_ms: 0, total_ms: 0 } }
+}
+function deferred() { let resolve!: (value: LPResponse) => void; const promise = new Promise<LPResponse>(done => { resolve = done }); return { promise, resolve } }
+beforeEach(() => {
+  const input = compilerFixture()
+  useCanvasStore.getState().resetCanvas()
+  useRecipeStore.setState({ recipes: input.recipes })
+  useCanvasStore.setState({ nodes: input.nodes, edges: input.edges, networkConfiguration: input.configuration! })
+  vi.mocked(requestCalculation).mockReset()
+})
+afterEach(() => { act(() => { useCanvasStore.setState(canvas, true); useRecipeStore.setState(recipes, true); useSettingsStore.setState(settings, true) }) })
+it('compiles real stores and publishes accepted projections through a real React subscription', async () => {
+  vi.mocked(requestCalculation).mockImplementation(async request => response(request))
+  mount(createElement(Controls)); click(button('Calculate'))
+  await eventually(() => expect(useCanvasStore.getState().calculationStatus).toBe('feasible'))
+  expect(useCanvasStore.getState().systemInputs).toEqual({ 'item:ore': 10 }); expect(useCanvasStore.getState().systemOutputs).toEqual({ 'item:plate': 10 })
+  expect(document.querySelector('output')!.textContent).toContain('"item:plate":10')
+  expect(useCanvasStore.getState().nodes.find(node => node.id === 'r')!.data.operating_equivalent).toBe(10)
+  expect(useCanvasStore.getState().resultEvidence?.recipes.r?.machine_name).toBe('test')
+})
+it.each(['recipe', 'settings', 'topology', 'unmount', 'reset'] as const)('aborts pending work on %s and never accepts its late response', async reason => {
+  const pending = deferred(); vi.mocked(requestCalculation).mockReturnValueOnce(pending.promise)
+  const root = mount(createElement(Controls)); click(button('Calculate'))
+  const [submitted, options] = vi.mocked(requestCalculation).mock.calls[0]!
+  expect(options.signal.aborted).toBe(false)
+  act(() => {
+    if (reason === 'recipe') useRecipeStore.getState().updateRecipe('r', { duration_seconds: 2 })
+    if (reason === 'settings') useSettingsStore.getState().setTps(40)
+    if (reason === 'topology') useCanvasStore.getState().setEdges([])
+    if (reason === 'unmount') root.unmount()
+  })
+  if (reason === 'reset') click(button('Reset'))
+  expect(options.signal.aborted).toBe(true)
+  await act(async () => { pending.resolve(response(submitted)); await pending.promise })
+  expect(useCanvasStore.getState().lastCalculationResult).toBeNull()
+  expect(useCanvasStore.getState().systemOutputs).toEqual({})
+})
+it('keeps presentation edits current and rejects an older run after a newer result is accepted', async () => {
+  const first = deferred(), second = deferred(); vi.mocked(requestCalculation).mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+  mount(createElement(Controls)); click(button('Calculate'))
+  const [oldRequest, oldOptions] = vi.mocked(requestCalculation).mock.calls[0]!
+  act(() => useCanvasStore.setState({ nodes: useCanvasStore.getState().nodes.map(node => ({ ...node, selected: true, position: { x: 100, y: 200 } })) }))
+  expect(oldOptions.signal.aborted).toBe(false)
+  click(button('Calculate')); const [newRequest] = vi.mocked(requestCalculation).mock.calls[1]!
+  expect(oldOptions.signal.aborted).toBe(true)
+  await act(async () => { second.resolve(response(newRequest, 5)); await second.promise })
+  await eventually(() => expect(useCanvasStore.getState().systemOutputs).toEqual({ 'item:plate': 5 }))
+  await act(async () => { first.resolve(response(oldRequest, 10)); await first.promise })
+  expect(useCanvasStore.getState().systemOutputs).toEqual({ 'item:plate': 5 })
+})
+it('unsubscribes stores on unmount and presents transport failures without accepting a result', async () => {
+  vi.mocked(requestCalculation).mockRejectedValueOnce(new Error('offline'))
+  const root = mount(createElement(Controls)); click(button('Calculate'))
+  await eventually(() => expect(document.querySelector('output')!.textContent).toContain('offline'))
+  root.unmount(); const revision = useCanvasStore.getState().documentRevision
+  useSettingsStore.getState().setTps(35)
+  expect(useCanvasStore.getState().documentRevision).toBe(revision)
+})
+
+it.each(JSON.parse(rejectionJson) as Array<{ id: string; http_status: number; response: { diagnostics: Array<{ message: string }> } }>)('presents $id through the real response reader as input failure', async fixture => {
+  const transport = await vi.importActual<typeof import('../calculationTransport')>('../calculationTransport')
+  const send: typeof fetch = async () => Response.json(fixture.response, { status: fixture.http_status })
+  vi.mocked(requestCalculation).mockImplementation((request, options) => transport.requestCalculation(request, {
+    ...options, backendUrl: 'http://solver.invalid', fetch: send,
+  }))
+  mount(createElement(Controls)); click(button('Calculate'))
+  await eventually(() => expect(useCanvasStore.getState().error).toMatch(/^invalid_model:/))
+  expect(useCanvasStore.getState().lastCalculationResult).toBeNull()
+  expect(useCanvasStore.getState().systemOutputs).toEqual({})
+  expect(document.querySelector('output')?.textContent).toContain(fixture.response.diagnostics[0]?.message)
+  expect(document.querySelector('output')?.textContent).not.toContain('solver_error')
+})

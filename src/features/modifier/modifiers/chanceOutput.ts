@@ -1,3 +1,4 @@
+import { multiplyFinite } from '@/common/numeric/finiteArithmetic'
 import type { RecipeModifierDefinition, PipelineContext } from '../modifier.types'
 
 /**
@@ -36,7 +37,7 @@ export const chanceOutputModifier: RecipeModifierDefinition = {
     const scaleOutputs = (arr: typeof ctx.recipeOutputs) =>
       arr.map((r) => {
         if (targetId && r.id !== targetId) return { ...r }
-        return { ...r, amount: r.amount * normalizedProb }
+        return { ...r, amount: multiplyFinite(r.amount, normalizedProb, `Chance ${r.id} amount`) }
       })
 
     return {

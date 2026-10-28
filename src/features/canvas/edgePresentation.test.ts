@@ -1,3 +1,5 @@
+import { fixtureValue } from '../../../fixtures/assertions'
+import { endpointNode } from '../../../fixtures/graphNodes'
 import { afterEach, expect, it } from 'vitest'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { compilerFixture } from '../../../fixtures/compiler/cases'
@@ -21,17 +23,17 @@ it('never guesses a resource from a surviving endpoint, resource-like handle, wr
   expect(edgePresentation(edge, source, undefined)).toMatchObject({ resourceId: null, reason: 'missingPort' })
   expect(edgePresentation({ ...edge, sourceHandle: 'item:ore' }, source, target).reason).toBe('missingPort')
   expect(edgePresentation({ sourceHandle: 't', targetHandle: 's' }, target, source).reason).toBe('missingPort')
-  source.data.ports.push({ ...source.data.ports[0] })
+  endpointNode(source).data.ports.push({ ...fixtureValue(endpointNode(source).data.ports[0]) })
   expect(edgePresentation(edge, source, target).reason).toBe('missingPort')
 })
 
 it('marks global connections unresolved and resolves actual splitter branch directions', () => {
   const input = compilerFixture(), source = input.nodes[1]
   const port = { portId: 'in', category: 'item', id: 'ore', amount: 1 }
-  const splitter = { id: 'split', type: 'splitterNode', position: { x: 0, y: 0 }, data: { input: port, outputs: [{ ...port, portId: 'out', ratio: 1 }], capacity: null } }
+  const splitter = { id: 'split', type: 'splitterNode' as const, position: { x: 0, y: 0 }, data: { input: port, outputs: [{ ...port, portId: 'out', ratio: 1 }], capacity: null } }
   const edge = { sourceHandle: 's', targetHandle: 'in' }
   expect(edgePresentation(edge, source, splitter)).toMatchObject({ resourceId: 'item:ore', reason: null })
   expect(edgePresentation({ ...edge, targetHandle: 'out' }, source, splitter).reason).toBe('missingPort')
-  source.data.ports[0].routing_mode = 'global'
+  fixtureValue(endpointNode(source).data.ports[0]).routing_mode = 'global'
   expect(edgePresentation(edge, source, splitter)).toMatchObject({ resourceId: null, reason: 'globalPort' })
 })

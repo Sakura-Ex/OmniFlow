@@ -1,3 +1,5 @@
+import { runAuthorizedDocumentOperation } from '@/app/document/authorizedDocumentOperation'
+import type { GraphNode as RFNode } from '@/common/types/graphNode'
 import { PanelTabs } from '@/app/workspace/PanelTabs'
 import { useTranslation } from '@/common/i18n'
 import { DocumentEditProvider } from '@/common/components/DocumentEditContext'
@@ -28,7 +30,6 @@ import ReactFlow, {
   useStore,
   useUpdateNodeInternals,
   type ReactFlowInstance,
-  type Node as RFNode,
   type Edge as RFEdge,
 } from 'reactflow'
 import { nodeTypes, edgeTypes } from '@/features/canvas/canvas.flowConfig'
@@ -48,14 +49,13 @@ import { useEdgeDisplayStore } from '@/features/settings/edgeDisplay.store'
 import { useFileIO } from '@/features/file-io/hooks/useFileIO'
 import { useKeyboardShortcuts } from '@/features/canvas/hooks/useKeyboardShortcuts'
 import { useNodeEditor } from '@/app/editors/useNodeEditor'
+import type { EditorFailure } from '@/app/editors/editorCommit'
 import { useCalculation } from '@/features/calculation/hooks/useCalculation'
 import { useNodeOperations } from '@/features/recipe/hooks/useNodeOperations'
-import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { arrangeNodes, type ManualLayoutAction, type LayoutFailure } from '@/features/canvas/manualLayout'
 import { arrangeProduction, type ProductionLayoutDirection } from '@/features/canvas/productionLayout'
 import { createGroupActions } from '@/app/workspace/groupActions'
-import type { RecipeNodeData } from '@/common/types/recipe'
 import { MenuBar } from '@/app/components/MenuBar'
 import { SettingsPage } from '@/app/components/SettingsPage'
 import { ShortcutHelp } from '@/app/components/ShortcutHelp'
@@ -132,7 +132,7 @@ function UpdateInternalsBridge({ onReady }: { onReady: (fn: (nodeId: string) => 
  */
 export default function App() {
   const { t } = useTranslation()
-  const [editorError, setEditorError] = useState<'missing' | 'conflict' | 'invalid' | null>(null)
+  const [editorError, setEditorError] = useState<EditorFailure | null>(null)
   const networkInspection = useNetworkInspection()
   const problemLocation = useProblemLocation()
   const {
@@ -185,28 +185,6 @@ export default function App() {
     commitBoundaries(nodeId, { [portId]: boundary })
   }, [commitBoundaries])
 
-  const seededRef = useRef(false)
-  useEffect(() => {
-    if (seededRef.current) return
-    const store = useRecipeStore.getState()
-    const needsSeed = nodesRef.current.some(
-      (n) => n.type === 'recipeNode' && !store.recipes[n.id]
-    )
-    if (!needsSeed) {
-      seededRef.current = true
-      return
-    }
-    const trimmed = nodesRef.current.map((node) => {
-      if (node.type === 'recipeNode') {
-        const data = node.data as RecipeNodeData
-        store.setRecipe(node.id, data)
-        return { ...node, data: { type: 'recipeNode', label: data.machine_name ?? '' } }
-      }
-      return node
-    })
-    setNodes(trimmed)
-    seededRef.current = true
-  }, [nodesRef, setNodes])
 
   const {
     lastSystemInputs,
@@ -321,7 +299,7 @@ export default function App() {
     handleCloseEndpointEditor()
     const node = useCanvasStore.getState().nodes.find(item => item.id === id)
     if (!node) return
-    if (section === 'recipe' && node.type === 'recipeNode') handleEditNode(node.id, useRecipeStore.getState().recipes[node.id])
+    if (section === 'recipe' && node.type === 'recipeNode') handleEditNode(node.id)
     if (section === 'resources' && (node.type === 'sourceNode' || node.type === 'targetNode')) handleEditEndpoint(node.id, node.type === 'sourceNode' ? 'source' : 'target', node.data)
   } })
   const openPlanning = (id?: string) => id ? workspace.openProperties(id, 'boundaries') : guard.request(() => setShowSettings(true))
@@ -371,10 +349,14 @@ export default function App() {
     setEdges,
     commitEdit, confirmReplace, onLoaded, onSaved: markSaved,
     getDocumentIdentity,
-    requestDocumentEdit: (action, cancel) => {
-      if (guard.getSnapshot().asking) { cancel?.(); return }
-      guard.request(action, () => { setLocalDocumentMode(null); cancel?.() })
-    },
+    requestDocumentEdit: (action, cancel) => guard.request(action, reason => {
+      if (reason === 'cancelled' || reason === 'save-failed' || reason === 'discard-failed') setLocalDocumentMode(null)
+      cancel?.()
+    }),
+    runDocumentOperation: operation => runAuthorizedDocumentOperation((action, cancel, signal) => guard.request(action, reason => {
+      if (reason === 'cancelled' || reason === 'save-failed' || reason === 'discard-failed') setLocalDocumentMode(null)
+      cancel?.(reason)
+    }, signal), { ...operation, signal: operation.signal ? AbortSignal.any([operation.signal, guard.getSignal()]) : guard.getSignal() }),
     normalizeCanvasNode,
     resetSystemStats,
   })
@@ -386,8 +368,8 @@ export default function App() {
     handleSelectAll: () => guard.request(handleSelectAll),
     handleClearSelection: () => guard.request(handleClearSelection),
     handleCopy,
-    handleCut: async () => guard.request(() => { void handleCut() }),
-    handlePaste: async () => guard.request(() => { void handlePaste() }),
+    handleCut: async () => { guard.request(() => { void handleCut() }) },
+    handlePaste: async () => { guard.request(() => { void handlePaste() }) },
     handleDuplicate: () => guard.request(handleDuplicate),
     onDelete: () => guard.request(handleDeleteSelected),
     isEditing: workspace.recipeWindow || guard.asking || showSettings || showShortcuts || traceMode !== null || openMenu !== null,
@@ -457,7 +439,7 @@ export default function App() {
         {showSettings && <SettingsPage theme={theme} toggleTheme={toggleTheme} onClose={() => setShowSettings(false)} />}
         {guard.asking && <DraftLeaveDialog saving={guard.saving} onSave={guard.save} onDiscard={guard.discard} onCancel={guard.cancel} />}
         {showScenarios && <ScenarioDialog request={guard.request} onClose={() => setShowScenarios(false)} onApply={snapshot => applySavedDocument(snapshot.document)} />}
-        {showRecovery && <RecoverySnapshotsDialog request={guard.request} getDocumentIdentity={getDocumentIdentity} onApply={applySavedDocument} onClose={() => setShowRecovery(false)} />}
+        {showRecovery && <RecoverySnapshotsDialog operationSignal={guard.getSignal()} request={guard.request} getDocumentIdentity={getDocumentIdentity} onApply={applySavedDocument} onClose={() => setShowRecovery(false)} />}
         {localDocumentMode && <LocalDocumentsDialog key={localDocumentMode} mode={localDocumentMode} onSaveAs={handleSaveAs} onOpen={handleOpenLocalDocument} onOpenSavedSlot={handleLoadCanvas} onClose={() => setLocalDocumentMode(null)} />}
         {helpPage && <ProductHelpDialog page={helpPage} onClose={() => setHelpPage(null)} />}
         {showConstructionReport && <ConstructionReportDialog onClose={() => setShowConstructionReport(false)} />}
@@ -561,8 +543,8 @@ export default function App() {
           undo={() => guard.request(undo)}
           redo={() => guard.request(redo)}
           handleCopy={handleCopy}
-          handleCut={async () => guard.request(() => { void handleCut() })}
-          handlePaste={async () => guard.request(() => { void handlePaste() })}
+          handleCut={async () => { guard.request(() => { void handleCut() }) }}
+          handlePaste={async () => { guard.request(() => { void handlePaste() }) }}
           handleDuplicate={() => guard.request(handleDuplicate)}
           handleSelectAll={() => guard.request(handleSelectAll)}
           handleClearSelection={() => guard.request(handleClearSelection)}

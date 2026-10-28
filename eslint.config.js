@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url'
 const projectRoot = fileURLToPath(new URL('.', import.meta.url))
 
 export default defineConfig([
-  globalIgnores(['dist', '.pytest_cache/**', '.venv/**']),
+  globalIgnores(['dist', 'artifacts/**', 'coverage/**', '.pytest_cache/**', '.venv/**']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [
@@ -40,22 +40,34 @@ export default defineConfig([
   },
   {
     files: ['src/**/*.{ts,tsx}'],
+    linterOptions: { noInlineConfig: true },
     plugins: { boundaries, jsdoc },
     settings: {
       'boundaries/root-path': projectRoot,
+      'boundaries/dependency-nodes': ['import', 'dynamic-import', 'export', 'require'],
+      'boundaries/additional-dependency-nodes': [
+        { selector: 'TSImportType > Literal', kind: 'type' },
+      ],
+      // Styles and image assets carry no domain dependencies; code in these folders still must be classified.
+      'boundaries/ignore': ['src/**/*.css', 'src/assets/*.{svg,png}'],
       'import/resolver': {
         typescript: { project: fileURLToPath(new URL('./tsconfig.app.json', import.meta.url)) },
       },
       'boundaries/elements': [
-          { pattern: 'src/app/**', mode: 'full', type: 'app-shell' },
-          { pattern: 'src/common/components/**', mode: 'full', type: 'common-components' },
-          { pattern: 'src/common/i18n/**', mode: 'full', type: 'common-i18n' },
-          { pattern: 'src/common/units/**', mode: 'full', type: 'common-units' },
-          { pattern: 'src/common/types/**', mode: 'full', type: 'common-types' },
+          { pattern: 'src/{App,main}.tsx', mode: 'full', type: 'app-shell' },
+          { pattern: 'src/app/**', mode: 'full', capture: ['path'], type: 'app-shell' },
+          { pattern: 'fixtures/**/*.{ts,json}', mode: 'full', type: 'test-fixtures' },
+          { pattern: 'tests/helpers/**/*.ts', mode: 'full', type: 'test-fixtures' },
+          { pattern: 'package.json', mode: 'full', type: 'package-metadata' },
+          { pattern: 'src/common/components/**', mode: 'full', capture: ['path'], type: 'common-components' },
+          { pattern: 'src/common/i18n/**', mode: 'full', capture: ['path'], type: 'common-i18n' },
+          { pattern: 'src/common/numeric/**', mode: 'full', type: 'common-numeric' },
+          { pattern: 'src/common/units/**', mode: 'full', capture: ['path'], type: 'common-units' },
+          { pattern: 'src/common/types/**', mode: 'full', capture: ['path'], type: 'common-types' },
           { pattern: 'src/common/utils/**', mode: 'full', type: 'common-utils' },
           { pattern: 'src/common/db/**', mode: 'full', type: 'common-db' },
           { pattern: 'src/common/schemas/**', mode: 'full', type: 'common-schemas' },
-          { pattern: 'src/data/**', mode: 'full', type: 'data' },
+          { pattern: 'src/data/**', mode: 'full', capture: ['path'], type: 'data' },
           { pattern: 'src/features/calculation/**', mode: 'full', capture: ['path'], type: 'feature-calculation' },
           { pattern: 'src/features/modifier/**', mode: 'full', capture: ['path'], type: 'feature-modifier' },
           { pattern: 'src/features/recipe/**', mode: 'full', capture: ['path'], type: 'feature-recipe' },
@@ -63,10 +75,9 @@ export default defineConfig([
           { pattern: 'src/features/canvas/**', mode: 'full', capture: ['path'], type: 'feature-canvas' },
           { pattern: 'src/features/resource-registry/**', mode: 'full', capture: ['path'], type: 'feature-resource-registry' },
           { pattern: 'src/features/settings/**', mode: 'full', capture: ['path'], type: 'feature-settings' },
-          { pattern: 'src/features/project/**', mode: 'full', capture: ['path'], type: 'feature-project' },
           { pattern: 'src/features/file-io/**', mode: 'full', capture: ['path'], type: 'feature-file-io' },
           { pattern: 'src/features/endpoint/**', mode: 'full', capture: ['path'], type: 'feature-endpoint' },
-          { pattern: 'src/hooks/**', mode: 'full', type: 'global-hooks' },
+          { pattern: 'src/hooks/**', mode: 'full', capture: ['path'], type: 'global-hooks' },
         ],
       jsdoc: {
         tagNamePreference: {
@@ -81,19 +92,31 @@ export default defineConfig([
       },
     },
     rules: {
+      'boundaries/no-unknown': 'error',
+      'boundaries/no-unknown-files': 'error',
+      // The boundary resolver requires literal specifiers, including for lazy dependencies.
+      'no-restricted-syntax': ['error',
+        { selector: 'ImportExpression:not([source.type="Literal"])', message: 'Use a string literal import specifier so architecture boundaries can be checked.' },
+        { selector: 'CallExpression[callee.name="require"]:not([arguments.0.type="Literal"])', message: 'Use a string literal require specifier so architecture boundaries can be checked.' },
+      ],
       'boundaries/element-types': ['error', {
         default: 'disallow',
         rules: [
           { from: 'common-components', allow: ['common-components', 'common-i18n', 'common-types', 'common-utils'] },
           { from: 'app-shell', allow: ['feature-modifier', 'common-components', 'common-i18n', 'common-types', 'common-utils', 'global-hooks', 'feature-calculation', 'feature-canvas', 'feature-recipe', 'feature-recipe-library', 'feature-settings', 'feature-endpoint', 'feature-resource-registry', 'feature-file-io', 'app-shell'] },
-          { from: ['feature-calculation', 'feature-canvas', 'feature-modifier', 'feature-recipe', 'feature-resource-registry', 'feature-endpoint', 'feature-project', 'feature-settings'], allow: ['common-components'] },
+          { from: ['feature-calculation', 'feature-canvas', 'feature-modifier', 'feature-recipe', 'feature-resource-registry', 'feature-endpoint', 'feature-settings'], allow: ['common-components'] },
           { from: 'common-i18n', allow: ['common-i18n'] },
+          { from: 'common-numeric', allow: ['common-numeric'] },
+          { from: ['common-types', 'common-units', 'feature-modifier', 'feature-calculation'], allow: ['common-numeric'] },
           { from: 'common-units', allow: ['common-types', 'common-units'] },
           { from: 'common-types', allow: ['common-types'] },
           { from: 'common-utils', allow: ['common-units', 'common-types', 'common-utils'] },
           { from: 'common-db', allow: ['common-types', 'common-schemas', 'common-db'] },
           { from: 'common-schemas', allow: ['common-types', 'common-schemas', 'common-utils'] },
           { from: 'data', allow: ['common-types', 'common-utils', 'data'] },
+          { from: [['common-types', { path: 'resource.ts' }]], allow: [['common-units', { path: 'UnitSystem.ts' }]], importKind: 'type' },
+          { from: [['data', { path: 'recipeTypes/gtUnits.ts' }]], allow: [['common-units', { path: '{UnitSystem,defaults}.ts' }]] },
+          { from: [['data', { path: 'recipeTypes/gtPower.ts' }]], allow: ['common-numeric'] },
           { from: 'global-hooks', allow: ['common-i18n', 'common-units', 'common-types', 'common-utils', 'global-hooks'] },
           { from: 'feature-modifier', allow: ['common-i18n', 'common-units', 'common-types', 'common-utils', 'data', 'feature-modifier'] },
           { from: 'feature-calculation', allow: ['common-i18n', 'common-schemas', 'common-units', 'common-types', 'common-utils', 'feature-modifier', 'feature-settings', 'feature-calculation'] },
@@ -103,7 +126,6 @@ export default defineConfig([
           { from: 'feature-settings', allow: ['common-i18n', 'common-units', 'common-types', 'feature-settings'] },
           { from: 'feature-endpoint', allow: ['feature-settings', 'common-i18n', 'common-units', 'common-types', 'common-utils', 'feature-endpoint'] },
           { from: 'feature-canvas', allow: ['common-i18n', 'common-schemas', 'common-units', 'common-types', 'common-utils', 'common-db', 'feature-calculation', 'feature-recipe', 'feature-modifier', 'feature-resource-registry', 'feature-settings', 'feature-endpoint', 'feature-canvas'] },
-          { from: 'feature-project', allow: ['feature-settings', 'common-i18n', 'common-units', 'common-types', 'common-utils', 'common-db', 'common-schemas', 'feature-canvas', 'feature-project'] },
           { from: 'feature-file-io', allow: ['common-db', 'common-i18n', 'common-units', 'common-types', 'common-utils', 'common-schemas', 'data', 'feature-recipe', 'feature-canvas', 'feature-modifier', 'feature-settings', 'feature-resource-registry', 'feature-calculation', 'feature-file-io'] },
           // Editors may compose the stores they present; computation retains stricter domain rules.
           { from: [['feature-calculation', { path: 'components/**' }]], allow: ['feature-canvas', 'feature-recipe', 'feature-resource-registry'] },
@@ -115,8 +137,11 @@ export default defineConfig([
           { from: [['feature-recipe', { path: 'hooks/useNode{Editor,Operations}.ts' }]], allow: ['feature-canvas', 'feature-calculation'] },
           // Integration regressions may compose features without broadening production dependencies.
           // Library insertion uses the same port and connection contracts as canvas editing.
-          { from: [['feature-recipe-library', { path: '{recipeSupply,instantiation}.ts' }]], allow: [['feature-calculation', { path: '{graphPorts,topology}.ts' }]] },
+          { from: [['feature-recipe-library', { path: '{recipeSupply,instantiation}.ts' }]], allow: [['feature-calculation', { path: 'graphPorts.ts' }]] },
           { from: [['feature-*', { path: '**/*.test.ts' }]], allow: ['feature-*', 'data'] },
+          { from: [['feature-*', { path: '**/*.test.{ts,tsx}' }], ['app-shell', { path: '**/*.test.{ts,tsx}' }], ['common-types', { path: '**/*.test.{ts,tsx}' }], ['common-components', { path: '**/*.test.{ts,tsx}' }], ['common-i18n', { path: '**/*.test.{ts,tsx}' }], ['global-hooks', { path: '**/*.test.{ts,tsx}' }]], allow: ['test-fixtures'] },
+          // Only the product information dialog reads package version metadata.
+          { from: [['app-shell', { path: 'components/ProductHelpDialog{,.test}.tsx' }]], allow: ['package-metadata'] },
         ],
       }],
       'jsdoc/require-jsdoc': ['warn', {

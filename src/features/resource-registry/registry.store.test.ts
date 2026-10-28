@@ -1,3 +1,4 @@
+import { buildResourceId, parseResourceId } from '@/common/utils/resourceId'
 import { afterEach, expect, it } from 'vitest'
 import { useGlobalResourceTable } from './registry.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
@@ -57,4 +58,57 @@ it('formats canonical recipe previews with explicit dimensions and preserves unk
   expect(formatPreviewRate(0, [{ baseUnitId: 'L', exponent: 1 }], units)).toBe('0 L/s')
   expect(formatPreviewRate(undefined, [{ baseUnitId: 'L', exponent: 1 }], units)).toBe('—')
   expect(formatPreviewRate(Number.NaN, [{ baseUnitId: 'L', exponent: 1 }], units)).toBe('—')
+})
+
+it.each(['apply', 'restore', 'addCategory', 'updateCategory'] as const)('rejects ambiguous category through %s before any side effects', operation => {
+  const state = useGlobalResourceTable.getState()
+  const draft = snapshot()
+  const bad = { ...draft.categories.item!, id: 'item:custom', base_unit: 'never-register' }
+  draft.categories[bad.id] = bad
+  const run = () => {
+    if (operation === 'apply' || operation === 'restore') state[operation](draft)
+    else if (operation === 'addCategory') state.addCategory(bad)
+    else state.updateCategory('item', bad)
+  }
+  expect(run).toThrow()
+  expect(useGlobalResourceTable.getState()).toBe(state)
+  expect(useSettingsStore.getState().units).toEqual(environment)
+})
+it('retains namespace IDs with distinct valid categories', () => {
+  const state = useGlobalResourceTable.getState()
+  state.addCategory({ ...initial.categories.item!, id: 'item_custom', base_unit: 'g' })
+  state.setOverride('item:custom:ore', { unit_override: 'kg' })
+  state.ensureEntry('item:custom:ore')
+  expect(state.resolve('item:custom:ore').unit).toBe('kg')
+  expect(state.resolve('item_custom:ore').unit).toBe('g')
+})
+
+it.each(['apply', 'restore', 'setOverride', 'ensureEntry', 'setEntry'] as const)('rejects malformed full identity through %s without state or unit writes', operation => {
+  const state = useGlobalResourceTable.getState()
+  const draft = snapshot()
+  draft.overrides[':ore'] = { unit_override: 'never-register' }
+  const run = () => {
+    if (operation === 'apply' || operation === 'restore') state[operation](draft)
+    else if (operation === 'setOverride') state.setOverride(':ore', { unit_override: 'never-register' })
+    else if (operation === 'ensureEntry') state.ensureEntry(':ore')
+    else state.setEntry(':ore', { displayName: 'Invalid' })
+  }
+  expect(run).toThrow(/identity/)
+  expect(useGlobalResourceTable.getState()).toBe(state)
+  expect(useSettingsStore.getState().units).toEqual(environment)
+})
+
+it.each(['apply', 'restore'] as const)('rejects mismatched entry identity in %s', operation => {
+  const draft = snapshot()
+  draft.entries['item:custom:ore'] = { fullId: 'item:other' }
+  const state = useGlobalResourceTable.getState()
+  expect(() => state[operation](draft)).toThrow(/identity/)
+  expect(useGlobalResourceTable.getState()).toBe(state)
+})
+
+it('keeps the first-colon encoding contract and refuses ambiguous builders', () => {
+  expect(buildResourceId('item', 'custom:ore')).toBe('item:custom:ore')
+  expect(parseResourceId('item:custom:ore')).toEqual({ category: 'item', id: 'custom:ore' })
+  expect(buildResourceId('item_custom', 'ore')).not.toBe('item:custom:ore')
+  expect(() => buildResourceId('item:custom', 'ore')).toThrow(/category/)
 })

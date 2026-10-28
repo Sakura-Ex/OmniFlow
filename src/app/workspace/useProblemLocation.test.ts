@@ -26,7 +26,7 @@ vi.mock('react', async original => ({
 }))
 
 const initial = useCanvasStore.getState()
-const nodes = [{ id: 'a', type: 'sourceNode', position: { x: 0, y: 0 }, data: { ports: [] } }]
+const nodes = [{ id: 'a', type: 'sourceNode' as const, position: { x: 0, y: 0 }, data: { ports: [] } }]
 beforeEach(() => useCanvasStore.setState({ nodes }))
 const recipes = useRecipeStore.getState()
 const settings = useSettingsStore.getState()

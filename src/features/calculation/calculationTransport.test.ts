@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { compileNetwork } from './networkCompiler'
-import { compilerFixture } from '../../../fixtures/compiler/cases'
+import { fixtureValue } from '../../../fixtures/assertions'
+import models from '../../../fixtures/diagnostics/models.json'
 import { requestCalculation } from './calculationTransport'
 import responses from '../../../fixtures/diagnostics/responses.json'
-import { LPResponseSchema } from '@/common/types/lp'
+import { LPRequestSchema, LPResponseSchema } from '@/common/types/lp'
 
-const request = (id = 'queued/request') => ({ ...compileNetwork(compilerFixture()).request, request_id: id })
+const request = (id = 'queued/request') => LPRequestSchema.parse({ ...fixtureValue(models[0]).original, request_id: id })
 const backendUrl = 'http://solver.test'
-const evidence = (id = 'queued/request') => LPResponseSchema.parse({ ...responses[0].original,
+const evidence = (id = 'queued/request') => LPResponseSchema.parse({ ...fixtureValue(responses[0]).original,
   request_id: id, document_revision: request().document_revision, compiler_fingerprint: request().compiler_fingerprint, model_stats: null })
 const pendingFetch = () => vi.fn<typeof fetch>((_url, init) => init?.method === 'DELETE'
   ? Promise.resolve(Response.json({ cancelled: true }))
@@ -16,15 +16,25 @@ const pendingFetch = () => vi.fn<typeof fetch>((_url, init) => init?.method === 
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
 
 describe('calculation HTTP lifetime', () => {
-  it('cancels a queued request with its encoded identity and an independent signal', async () => {
+  it.each([
+    ['queued/request', 'queued%2Frequest'],
+    [' space / 空格 ', '%20space%20%2F%20%E7%A9%BA%E6%A0%BC%20'],
+    ['literal%2F?query#fragment', 'literal%252F%3Fquery%23fragment'],
+    ['line\nbreak', 'line%0Abreak'],
+    ['.', '.'],
+    ['..', '..'],
+    ['a/../b', 'a%2F..%2Fb'],
+  ])('cancels queued identity %j with encoding and an independent signal', async (id, encoded) => {
     const controller = new AbortController(), send = pendingFetch()
-    const outcome = requestCalculation(request(), { backendUrl, signal: controller.signal, fetch: send })
+    const outcome = requestCalculation(request(id), { backendUrl, signal: controller.signal, fetch: send })
     controller.abort()
     await expect(outcome).rejects.toMatchObject({ name: 'AbortError' })
     expect(send).toHaveBeenCalledTimes(2)
-    expect(send.mock.calls[1][0]).toBe('http://solver.test/api/calculate/queued%2Frequest')
-    expect(send.mock.calls[1][1]?.method).toBe('DELETE')
-    expect(send.mock.calls[1][1]?.signal?.aborted).toBe(false)
+    const cancellation = send.mock.calls[1]
+    if (!cancellation) throw new Error('Expected a cancellation request')
+    expect(cancellation[0]).toBe(`http://solver.test/api/calculate?request_id=${encoded}`)
+    expect(cancellation[1]?.method).toBe('DELETE')
+    expect(cancellation[1]?.signal?.aborted).toBe(false)
   })
 
   it('releases run listeners and timeout after the full response completes', async () => {
@@ -46,7 +56,7 @@ describe('calculation HTTP lifetime', () => {
     const second = requestCalculation(request('second'), { backendUrl, signal: controller.signal, fetch: send })
     controller.abort()
     await expect(second).rejects.toThrow()
-    expect(send.mock.calls.filter(([, init]) => init?.method === 'DELETE').map(([url]) => url)).toEqual(['http://solver.test/api/calculate/second'])
+    expect(send.mock.calls.filter(([, init]) => init?.method === 'DELETE').map(([url]) => url)).toEqual(['http://solver.test/api/calculate?request_id=second'])
   })
 
   it('cleans up on transport failure and attempts to release possibly queued work', async () => {

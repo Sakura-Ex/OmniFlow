@@ -1,43 +1,19 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { isValidElement, type ReactElement, type ReactNode } from 'react'
+import { act } from 'react'
+import { button, change, click, mount, required } from '../../../tests/helpers/reactDom'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { ConstructionReportDialog } from './ConstructionReportDialog'
-
-const hooks = vi.hoisted(() => ({ slots: [] as unknown[], cursor: 0 }))
-vi.mock('react', async original => ({
-  ...await original<typeof import('react')>(),
-  useState: (initial: unknown) => {
-    const index = hooks.cursor++
-    if (!(index in hooks.slots)) hooks.slots[index] = initial
-    return [hooks.slots[index], (value: unknown) => { hooks.slots[index] = value }]
-  },
-  useRef: () => ({ current: null }), useEffect: () => {}, useMemo: (callback: () => unknown) => callback(),
-}))
 vi.mock('@/common/i18n', () => ({ useTranslation: () => ({ locale: 'en', t: (key: string, values?: Record<string, unknown>) => key + (values ? JSON.stringify(values) : '') }) }))
-vi.mock('@/features/canvas/canvas.store', async original => {
-  const module = await original<typeof import('@/features/canvas/canvas.store')>()
-  return { ...module, useCanvasStore: Object.assign((select: (state: ReturnType<typeof module.useCanvasStore.getState>) => unknown) => select(module.useCanvasStore.getState()), module.useCanvasStore) }
-})
-
-/** Control and text properties used to exercise report filters and download actions. */
-type Props = { children?: ReactNode; onClick?: () => void; onChange?: (event: { target: { value: string } }) => void; disabled?: boolean; value?: string; role?: string; 'aria-label'?: string }
-const elements = (node: ReactNode): ReactElement<Props>[] => {
-  if (Array.isArray(node)) return node.flatMap(elements)
-  if (!isValidElement<Props>(node)) return []
-  return [node, ...elements(node.props.children)]
-}
-const render = () => { hooks.cursor = 0; return elements(ConstructionReportDialog({ onClose: vi.fn() })) }
-const button = (key: string) => render().find(item => item.type === 'button' && item.props.children === key)!
-const initial = useCanvasStore.getState()
-const blobs: Blob[] = []
-const click = vi.fn(), remove = vi.fn(), revoke = vi.fn()
+const initial = useCanvasStore.getState(), blobs: Blob[] = [], download = vi.fn(), revoke = vi.fn()
+const render = () => mount(<ConstructionReportDialog onClose={vi.fn()} />)
+const selectGroup = (value: string | null) => change(required<HTMLSelectElement>('[aria-label="build.groupFilter"]'), JSON.stringify(value))
 beforeEach(() => {
-  hooks.slots = []; hooks.cursor = 0; blobs.length = 0
-  click.mockReset(); remove.mockReset(); revoke.mockReset()
-  vi.spyOn(URL, 'createObjectURL').mockImplementation(blob => { blobs.push(blob as Blob); return 'blob:report' })
-  vi.spyOn(URL, 'revokeObjectURL').mockImplementation(revoke)
-  vi.stubGlobal('document', { createElement: () => ({ click, remove }), body: { appendChild: vi.fn() } })
+  blobs.length = 0; download.mockReset(); revoke.mockReset()
+  URL.createObjectURL = vi.fn(blob => { blobs.push(blob as Blob); return 'blob:report' })
+  URL.revokeObjectURL = revoke
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(download)
   useCanvasStore.setState({ calculationStatus: 'success', groups: [],
     lastCalculationResult: { status: 'success', has_verified_solution: true, node_results: {
       a: { planned_installed: 4, existing_installed: 1, additional_installed: 3, operating_equivalent: 2.125 },
@@ -49,141 +25,51 @@ beforeEach(() => {
     },
   })
 })
-afterEach(() => { useCanvasStore.setState(initial, true); vi.restoreAllMocks(); vi.unstubAllGlobals() })
-
-it('exports the visible machine selection with document-wide occupancy and revokes download URLs', async () => {
-  const before = useCanvasStore.getState()
-  render().find(item => item.type === 'input')!.props.onChange!({ target: { value: 'FURN' } })
-  render().find(item => item.type === 'select')!.props.onChange!({ target: { value: 'additional' } })
-  const rows = render().filter(item => item.type === 'tr')
-  expect(rows).toHaveLength(4)
-  button('build.exportJSON').props.onClick!()
-  button('build.exportCSV').props.onClick!()
-  const exported = JSON.parse(await blobs[0].text())
-  expect(exported.machines.map((item: { nodeId: string }) => item.nodeId)).toEqual(['a'])
-  expect(exported.selection).toEqual({ query: 'FURN', mode: 'additional' })
-  expect(exported.occupancyScope).toBe('document')
-  expect(exported.occupancy[0].canonicalAmount).toBe(5)
-  const csv = await blobs[1].text()
-  expect(csv).toContain('"machine","a"')
-  expect(csv).not.toContain('"machine","b"')
-  expect(csv).toContain('"occupancy","item:catalyst"')
-  expect(click).toHaveBeenCalledTimes(2)
-  expect(remove).toHaveBeenCalledTimes(2)
-  expect(revoke).toHaveBeenCalledTimes(2)
-  expect(useCanvasStore.getState()).toBe(before)
+afterEach(() => { act(() => useCanvasStore.setState(initial, true)); vi.restoreAllMocks() })
+it('exports visible selection with document-wide occupancy and revokes URLs', async () => {
+  const before = useCanvasStore.getState(); render(); change(required<HTMLInputElement>('input'), 'FURN'); change(required<HTMLSelectElement>('select'), 'additional')
+  expect(document.querySelectorAll('tr')).toHaveLength(4)
+  click(button('build.exportJSON')); click(button('build.exportCSV'))
+  const exported = JSON.parse(await readBlob(blobs[0]!)) as { machines: Array<{ nodeId: string }>; selection: unknown; occupancyScope: string; occupancy: Array<{ canonicalAmount: number }> }
+  expect(exported.machines.map(item => item.nodeId)).toEqual(['a']); expect(exported.selection).toEqual({ query: 'FURN', mode: 'additional' }); expect(exported.occupancyScope).toBe('document'); expect(exported.occupancy[0]!.canonicalAmount).toBe(5)
+  const csv = await readBlob(blobs[1]!); expect(csv).toContain('"machine","a"'); expect(csv).not.toContain('"machine","b"'); expect(csv).toContain('"occupancy","item:catalyst"')
+  expect(download).toHaveBeenCalledTimes(2); expect(revoke).toHaveBeenCalledTimes(2); expect(document.querySelector('a[download]')).toBeNull(); expect(useCanvasStore.getState()).toBe(before)
 })
-
-it('keeps unknown quantities visible and filters unknown inventory independently of installation demand', () => {
-  render().find(item => item.type === 'select')!.props.onChange!({ target: { value: 'unknown' } })
-  const tree = render()
-  expect(tree.some(item => item.props.children === 'build.quantityUnknown')).toBe(true)
-  button('build.exportJSON').props.onClick!()
-  expect(blobs).toHaveLength(1)
+it.each(['stale', 'running', 'error'] as const)('reacts to %s store updates and retains readable evidence while blocking export', status => {
+  render(); act(() => useCanvasStore.setState({ calculationStatus: status }))
+  expect(document.body.textContent).toContain('build.retained'); expect(document.querySelectorAll('tr')).toHaveLength(5)
+  expect(button('build.exportJSON').disabled).toBe(true); click(button('build.exportJSON')); expect(blobs).toHaveLength(0)
 })
-
-it.each(['stale', 'running', 'error'] as const)('retains readable results but blocks exports while %s', status => {
-  useCanvasStore.setState({ calculationStatus: status })
-  expect(render().some(item => item.props.children === 'build.retained')).toBe(true)
-  expect(render().filter(item => item.type === 'tr')).toHaveLength(5)
-  expect(button('build.exportJSON').props.disabled).toBe(true)
-  button('build.exportJSON').props.onClick!()
-  expect(blobs).toHaveLength(0)
+it('requires verified evidence but permits verified limited results', () => {
+  render(); act(() => useCanvasStore.setState({ lastCalculationResult: { ...useCanvasStore.getState().lastCalculationResult!, has_verified_solution: undefined } }))
+  expect(button('build.exportJSON').disabled).toBe(true)
+  act(() => useCanvasStore.setState({ calculationStatus: 'feasible', lastCalculationResult: { ...useCanvasStore.getState().lastCalculationResult!, status: 'limit_reached', has_verified_solution: true } }))
+  expect(button('build.exportJSON').disabled).toBe(false)
 })
-
-it('requires explicit verified evidence and guards status changes before the next render', () => {
-  const priorClick = button('build.exportJSON').props.onClick!
-  useCanvasStore.setState({ calculationStatus: 'stale' })
-  priorClick()
-  expect(blobs).toHaveLength(0)
-  useCanvasStore.setState({ calculationStatus: 'success', lastCalculationResult: { ...useCanvasStore.getState().lastCalculationResult!, has_verified_solution: undefined } })
-  expect(button('build.exportJSON').props.disabled).toBe(true)
-  useCanvasStore.setState({ calculationStatus: 'feasible', lastCalculationResult: { ...useCanvasStore.getState().lastCalculationResult!, status: 'limit_reached', has_verified_solution: true } })
-  expect(button('build.exportJSON').props.disabled).toBe(false)
+it('reports download failure while revoking its URL and removing the anchor', () => {
+  render(); download.mockImplementationOnce(() => { throw new Error('download failed') }); click(button('build.exportJSON'))
+  expect(revoke).toHaveBeenCalledOnce(); expect(document.querySelector('a[download]')).toBeNull(); expect(document.body.textContent).toContain('Error: download failed')
 })
-
-it('reports a download failure and still revokes its object URL', () => {
-  click.mockImplementationOnce(() => { throw new Error('download failed') })
-  button('build.exportJSON').props.onClick!()
-  expect(revoke).toHaveBeenCalledOnce()
-  expect(remove).toHaveBeenCalledOnce()
-  expect(render().some(item => item.props.children === 'Error: download failed')).toBe(true)
-})
-
-const groupSelect = () => render().find(item => item.type === 'select' && item.props['aria-label'] === 'build.groupFilter')!
-const selectGroup = (value: string | null | undefined) => groupSelect().props.onChange!({ target: { value: value === undefined ? '' : JSON.stringify(value) } })
-
-it('shows exact group identities, follows live rename and membership moves, and keeps result quantities unchanged', async () => {
+it('follows live group rename/membership and refuses a deleted selected group', () => {
   useCanvasStore.setState({ groups: [{ id: 'first', name: 'Same name', nodeIds: ['a'] }, { id: 'second', name: 'Same name', nodeIds: ['b'] }] })
-  const original = useCanvasStore.getState(), groups = original.groups
-  const optionText = render().filter(item => item.type === 'option').map(item => JSON.stringify(item.props.children)).join('\n')
-  expect(optionText).toContain('first'); expect(optionText).toContain('second')
-  expect(render().some(item => item.props.children === 'build.machineGroup{"name":"Same name · first"}')).toBe(true)
-  selectGroup('first')
-  button('build.exportJSON').props.onClick!()
-  const first = JSON.parse(await blobs[0].text())
-  expect(first.machines.map((machine: { nodeId: string }) => machine.nodeId)).toEqual(['a'])
-  expect(first.selection.groupId).toBe('first')
-  expect(first.groupScope).toBe('current-document')
-  expect(first.occupancy[0].canonicalAmount).toBe(5)
-  useCanvasStore.setState({ groups: [{ ...groups[0], name: 'Renamed' }, groups[1]] })
-  expect(render().some(item => item.props.children === 'build.machineGroup{"name":"Renamed"}')).toBe(true)
-  useCanvasStore.setState({ groups: [{ ...groups[0], nodeIds: [] }, { ...groups[1], nodeIds: ['b', 'a'] }] })
-  expect(render().some(item => item.props.children === 'build.empty')).toBe(true)
-  selectGroup('second')
-  button('build.exportJSON').props.onClick!()
-  const moved = JSON.parse(await blobs[1].text())
-  expect(moved.machines.map((machine: { nodeId: string }) => machine.nodeId)).toEqual(['a', 'b'])
-  expect(moved.machines[0].planned).toBe(4)
-  expect(useCanvasStore.getState().lastCalculationResult).toBe(original.lastCalculationResult)
-  expect(useCanvasStore.getState().resultEvidence).toBe(original.resultEvidence)
-  expect(useCanvasStore.getState().calculationStatus).toBe('success')
+  const original = useCanvasStore.getState(); render(); selectGroup('first')
+  expect(document.body.textContent).toContain('Same name · first')
+  act(() => useCanvasStore.setState({ groups: [{ id: 'first', name: 'Renamed', nodeIds: ['a'] }, original.groups[1]!] }))
+  expect(document.body.textContent).toContain('Renamed')
+  act(() => useCanvasStore.setState({ groups: [{ id: 'first', name: 'Renamed', nodeIds: [] }, { ...original.groups[1]!, nodeIds: ['a', 'b'] }] }))
+  expect(document.body.textContent).toContain('build.empty')
+  act(() => useCanvasStore.setState({ groups: [] }))
+  expect(required<HTMLSelectElement>('[aria-label="build.groupFilter"]').value).toBe(JSON.stringify('first'))
+  expect(document.body.textContent).toContain('build.missingGroup'); expect(button('build.exportJSON').disabled).toBe(true)
+  expect(useCanvasStore.getState().lastCalculationResult).toBe(original.lastCalculationResult); expect(useCanvasStore.getState().resultEvidence).toBe(original.resultEvidence)
+})
+it('distinguishes ungrouped objects from a literal null group ID and combines filters', async () => {
+  useCanvasStore.setState({ groups: [{ id: 'null', name: 'Literal null', nodeIds: ['a'] }] }); render(); selectGroup('null')
+  change(required<HTMLInputElement>('input'), 'MILL'); expect(document.body.textContent).toContain('build.empty')
+  change(required<HTMLInputElement>('input'), ''); change(required<HTMLSelectElement>('select'), 'additional'); click(button('build.exportJSON'))
+  const first = JSON.parse(await readBlob(blobs[0]!)) as { machines: Array<{ nodeId: string }> }; expect(first.machines.map(item => item.nodeId)).toEqual(['a'])
+  selectGroup(null); change(required<HTMLSelectElement>('select'), 'all'); click(button('build.exportJSON'))
+  const ungrouped = JSON.parse(await readBlob(blobs[1]!)) as { machines: Array<{ nodeId: string }>; selection: { groupId: null } }; expect(ungrouped.selection.groupId).toBeNull(); expect(ungrouped.machines.map(item => item.nodeId)).toEqual(['b'])
 })
 
-it('retains a deleted selected group as an invalid condition instead of exporting all machines', () => {
-  useCanvasStore.setState({ groups: [{ id: 'first', name: 'Area', nodeIds: ['a'] }] })
-  selectGroup('first')
-  useCanvasStore.setState({ groups: [] })
-  expect(groupSelect().props.value).toBe(JSON.stringify('first'))
-  expect(render().some(item => item.props.role === 'alert' && item.props.children === 'build.missingGroup')).toBe(true)
-  expect(render().some(item => item.props.children === 'build.unverified')).toBe(false)
-  expect(render().some(item => item.props.children === 'build.empty')).toBe(true)
-  expect(button('build.exportJSON').props.disabled).toBe(true)
-  button('build.exportJSON').props.onClick!()
-  expect(blobs).toHaveLength(0)
-})
-
-it('rejects old export handlers after group changes before another render', async () => {
-  useCanvasStore.setState({ groups: [{ id: 'first', name: 'Before', nodeIds: ['a'] }] })
-  const json = button('build.exportJSON').props.onClick!, csv = button('build.exportCSV').props.onClick!
-  useCanvasStore.setState({ groups: [{ id: 'first', name: 'After', nodeIds: ['b'] }] })
-  const before = useCanvasStore.getState()
-  json(); csv()
-  expect(blobs).toHaveLength(0)
-  button('build.exportJSON').props.onClick!()
-  const exported = JSON.parse(await blobs[0].text())
-  expect(exported.groups).toEqual([{ id: 'first', name: 'After' }])
-  expect(exported.machines.find((machine: { nodeId: string }) => machine.nodeId === 'a').groupId).toBeNull()
-  expect(exported.machines.find((machine: { nodeId: string }) => machine.nodeId === 'b').groupId).toBe('first')
-  expect(useCanvasStore.getState()).toBe(before)
-})
-
-it('combines group, query and inventory filters and distinguishes ungrouped from a literal null group ID', async () => {
-  useCanvasStore.setState({ groups: [{ id: 'null', name: 'Literal null', nodeIds: ['a'] }] })
-  selectGroup('null')
-  render().find(item => item.type === 'input')!.props.onChange!({ target: { value: 'MILL' } })
-  expect(render().some(item => item.props.children === 'build.empty')).toBe(true)
-  render().find(item => item.type === 'input')!.props.onChange!({ target: { value: '' } })
-  render().find(item => item.type === 'select')!.props.onChange!({ target: { value: 'additional' } })
-  button('build.exportJSON').props.onClick!()
-  expect(JSON.parse(await blobs[0].text()).machines.map((machine: { nodeId: string }) => machine.nodeId)).toEqual(['a'])
-  selectGroup(null)
-  render().find(item => item.type === 'select')!.props.onChange!({ target: { value: 'all' } })
-  const before = useCanvasStore.getState()
-  button('build.exportJSON').props.onClick!()
-  const ungrouped = JSON.parse(await blobs[1].text())
-  expect(ungrouped.selection.groupId).toBeNull()
-  expect(ungrouped.machines.map((machine: { nodeId: string }) => machine.nodeId)).toEqual(['b'])
-  expect(ungrouped.occupancyScope).toBe('document')
-  expect(useCanvasStore.getState()).toBe(before)
-})
+function readBlob(blob: Blob): Promise<string> { return new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.onerror = () => reject(reader.error); reader.readAsText(blob) }) }

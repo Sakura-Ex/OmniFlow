@@ -1,3 +1,5 @@
+import type { DocumentEditCancellation, RequestDocumentEdit } from '@/common/types/documentOperation'
+import { runAuthorizedDocumentOperation } from '../document/authorizedDocumentOperation'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from '@/common/i18n'
 import { generateId } from '@/common/utils/id'
@@ -10,19 +12,22 @@ import styles from './ConstraintTrialDialog.module.css'
 /** Inspect independent recovery inputs before replacing the current committed document.
  * @param props - Application draft arbitration, document identity and transactional application.
  * @param props.request - Resolve active drafts before taking backups or applying inputs.
+ * @param props.operationSignal - Invalidate work when the application guard resets.
  * @param props.getDocumentIdentity - Distinguish replacements even when their content is identical.
  * @param props.onApply - Synchronously apply validated inputs as one undoable edit.
  * @param props.onClose - Dismiss the modal without changing the document.
  * @returns Recovery records with explicit, backup-protected restoration.
  */
-export function RecoverySnapshotsDialog({ request, getDocumentIdentity, onApply, onClose }: {
-  request: (action: () => void, cancel?: () => void) => void
+export function RecoverySnapshotsDialog({ request, operationSignal, getDocumentIdentity, onApply, onClose }: {
+  request: RequestDocumentEdit
+  operationSignal?: AbortSignal
   getDocumentIdentity: () => unknown
   onApply: (document: PersistedCanvasDocument) => void
   onClose: () => void
 }) {
   const { t, locale } = useTranslation()
   const dialog = useRef<HTMLDialogElement>(null)
+  const operationLifetime = useRef(new AbortController())
   const lifetime = useRef({ active: false, read: 0, operation: 0, busy: false, selected: '', restoreFocus: true })
   const [records, setRecords] = useState<DocumentRecoveryRecord[]>([])
   const [issues, setIssues] = useState(0)
@@ -41,10 +46,12 @@ export function RecoverySnapshotsDialog({ request, getDocumentIdentity, onApply,
   useEffect(() => {
     const state = lifetime.current, element = dialog.current, focus = document.activeElement
     state.active = true
+    operationLifetime.current = new AbortController()
     element?.showModal()
     void readRecords()
     return () => {
       state.active = false; ++state.read; ++state.operation
+      operationLifetime.current.abort()
       element?.close()
       if (state.restoreFocus && focus instanceof HTMLElement && focus.isConnected) focus.focus({ preventScroll: true })
     }
@@ -52,7 +59,8 @@ export function RecoverySnapshotsDialog({ request, getDocumentIdentity, onApply,
   }, [])
   const selected = records.find(record => record.id === selectedId)
   const select = (id: string) => { lifetime.current.selected = id; setSelectedId(id); setError('') }
-  const returnToEditor = () => {
+  const returnToEditor = (reason: DocumentEditCancellation = 'cancelled') => {
+    if (!lifetime.current.active || !['cancelled', 'save-failed', 'discard-failed'].includes(reason)) return
     // The draft guard owns focus on cancellation; release the native top layer now
     // and prevent later unmount cleanup from returning to the file-menu trigger.
     lifetime.current.restoreFocus = false
@@ -71,7 +79,7 @@ export function RecoverySnapshotsDialog({ request, getDocumentIdentity, onApply,
       catch (failure) { setError(String(failure)); return }
       state.busy = true; setBusy(true); setError(''); ++state.read; setLoading(false)
       const operation = ++state.operation, identity = getDocumentIdentity()
-      const valid = () => state.active && state.operation === operation && state.selected === source.id
+      const valid = () => !operationSignal?.aborted && state.active && state.operation === operation && state.selected === source.id
         && identity === getDocumentIdentity() && documentKey(captureDocument()) === baseline
       const verify = () => { if (!valid()) throw new Error(t('recovery.changed')) }
       const readSource = async () => {
@@ -80,18 +88,16 @@ export function RecoverySnapshotsDialog({ request, getDocumentIdentity, onApply,
         if (!fresh || documentKey(fresh) !== sourceKey) throw new Error(t('recovery.sourceChanged'))
         return fresh
       }
-      const apply = async (): Promise<void> => {
-        const fresh = await readSource()
-        await new Promise<void>((resolve, reject) => {
-          let synchronous = true
-          request(() => {
-            // A newly opened draft may delay this callback. Read the source again after
-            // that arbitration rather than committing the version read before the wait.
-            if (!synchronous) { void apply().then(resolve, reject); return }
-            try { verify(); onApply(fresh.document); onClose(); resolve() } catch (failure) { reject(failure) }
-          }, () => { returnToEditor(); resolve() })
-          synchronous = false
+      const apply = async () => {
+        const result = await runAuthorizedDocumentOperation(request, {
+          signal: operationSignal ? AbortSignal.any([operationSignal, operationLifetime.current.signal]) : operationLifetime.current.signal,
+          verify,
+          prepare: async ready => {
+            const fresh = await readSource()
+            ready(() => { onApply(fresh.document); onClose() })
+          },
         })
+        if (result.status === 'cancelled') returnToEditor(result.reason)
       }
       void (async () => {
         try {
@@ -104,7 +110,7 @@ export function RecoverySnapshotsDialog({ request, getDocumentIdentity, onApply,
         } catch (failure) { if (state.active && state.operation === operation) setError(String(failure)) }
         finally { if (state.active && state.operation === operation) { state.busy = false; setBusy(false) } }
       })()
-    }, returnToEditor)
+    }, returnToEditor, operationSignal ? AbortSignal.any([operationSignal, operationLifetime.current.signal]) : operationLifetime.current.signal)
   }
   const date = (value: string) => new Date(value).toLocaleString(locale)
   return <dialog ref={dialog} className={styles.dialog} aria-labelledby="recovery-title" onCancel={event => { event.preventDefault(); if (!lifetime.current.busy) onClose() }}>

@@ -8,7 +8,7 @@ import { generateId } from '@/common/utils/id'
 import { requestCalculation } from '../calculationTransport'
 import { compileNetwork } from '../networkCompiler'
 import { mapCalculationResult } from '../calculationResult'
-import { calculationDocumentKey, CalculationSession } from '../calculationSession'
+import { calculationDocumentKey, CalculationSession, sameCalculationInputs, type CalculationInputs } from '../calculationSession'
 
 /**
  * Compile one snapshot, cancel obsolete work, and apply only matching verified results.
@@ -24,9 +24,14 @@ export function useCalculation() {
   const globalOutputIds = useCanvasStore(s => s.globalOutputIds)
   const capexList = useCanvasStore(s => s.capexList)
   const error = useCanvasStore(s => s.error)
+  const observed = useRef<{ inputs: CalculationInputs; key: string } | null>(null)
   const capture = useCallback(() => {
     const canvas = useCanvasStore.getState()
-    return calculationDocumentKey(canvas.nodes, canvas.edges, useRecipeStore.getState().recipes, canvas.networkConfiguration, useSettingsStore.getState().units)
+    const inputs: CalculationInputs = [canvas.nodes, canvas.edges, useRecipeStore.getState().recipes, canvas.networkConfiguration, useSettingsStore.getState().units]
+    const previous = observed.current
+    const key = previous && sameCalculationInputs(previous.inputs, inputs) ? previous.key : calculationDocumentKey(...inputs)
+    observed.current = { inputs, key }
+    return key
   }, [])
   useEffect(() => {
     const activeSession = session.current

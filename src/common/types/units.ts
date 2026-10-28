@@ -1,5 +1,5 @@
 /** JSON unit product; identity never depends on parsing a display symbol. */
-export interface UnitFactor {
+interface UnitFactor {
   baseUnitId: string
   prefixId?: string
   exponent: number

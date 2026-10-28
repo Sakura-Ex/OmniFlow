@@ -1,7 +1,9 @@
+import { mapGraphNodeData } from '@/common/utils/graphNode'
 import { stripCalculationResults } from '@/common/utils/calculationState'
-import { portKey } from '@/features/calculation/topology'
-import type { Node, Edge } from 'reactflow'
-import type { RecipeNodeData } from '@/common/types/recipe'
+import { portKey } from '@/common/utils/portAddress'
+import type { Edge } from 'reactflow'
+import type { GraphNode as Node } from '@/common/types/graphNode'
+import { assertRecipeNodeData } from '@/common/schemas/recipe.schema'
 import { generateId } from '@/common/utils/id'
 import { normalizeGraph } from './graphDocument'
 
@@ -13,7 +15,7 @@ import { normalizeGraph } from './graphDocument'
  * @param offset - Position offset applied to copied nodes.
  */
 export function cloneSubgraph(nodes: Node[], edges: Edge[], offset = 30) {
-  const graph = normalizeGraph(structuredClone(nodes).map(node => ({ ...node, data: stripCalculationResults(node.data) })), structuredClone(edges))
+  const graph = normalizeGraph(structuredClone(nodes).map(node => mapGraphNodeData(node, stripCalculationResults)), structuredClone(edges))
   const nodeIds = new Map(nodes.map((node) => [node.id, generateId()]))
   const handleMaps = new Map<string, Map<string, string>>()
   const instanceMaps = new Map<string, Map<string, string>>()
@@ -22,33 +24,33 @@ export function cloneSubgraph(nodes: Node[], edges: Edge[], offset = 30) {
     const instances = new Map<string, string>()
     handleMaps.set(node.id, handles)
     instanceMaps.set(node.id, instances)
-    const data = structuredClone(node.data)
-    if (node.type === 'splitterNode') {
-      for (const port of [data.input, ...data.outputs]) handles.set(port.portId, generateId())
-      data.input = { ...data.input, portId: handles.get(data.input.portId) }
-      data.outputs = data.outputs.map((port: { portId: string }) => ({ ...port, portId: handles.get(port.portId) }))
-      delete data.port_throughputs
+    const copy = structuredClone(node)
+    const clonePort = <T extends { portId?: string; _uid?: string }>(port: T): T => {
+      let portId = port.portId ? handles.get(port.portId) : undefined
+      if (!portId) { portId = generateId(); if (port.portId) handles.set(port.portId, portId) }
+      return { ...port, portId, _uid: port._uid?.startsWith('utility-') ? port._uid : generateId() }
     }
-    for (const field of node.type === 'recipeNode' ? ['base_inputs', 'base_outputs', 'base_utility_inputs', 'base_utility_outputs', 'inputs', 'outputs'] : node.type === 'splitterNode' ? [] : ['ports']) {
-      data[field] = (data[field] ?? []).map((port: { portId?: string; _uid?: string }) => {
-        if (port.portId && !handles.has(port.portId)) handles.set(port.portId, generateId())
-        return { ...port, portId: port.portId ? handles.get(port.portId) : generateId(), _uid: port._uid?.startsWith('utility-') ? port._uid : generateId() }
-      })
-    }
-    if (node.type === 'recipeNode') {
-      data.active_modifiers = (data.active_modifiers ?? []).map((inst: { instance_id: string }) => {
+    if (copy.type === 'splitterNode') {
+      copy.data.input = clonePort(copy.data.input)
+      copy.data.outputs = copy.data.outputs.map(clonePort)
+    } else if (copy.type === 'recipeNode') {
+      const data = structuredClone(graph.recipes[node.id])
+      if (!data) throw new Error(`Missing recipe: ${node.id}`)
+      for (const field of ['base_inputs', 'base_outputs', 'base_utility_inputs', 'base_utility_outputs', 'inputs', 'outputs'] as const) {
+        data[field] = (data[field] ?? []).map(clonePort)
+      }
+      data.active_modifiers = (data.active_modifiers ?? []).map(inst => {
         const instance_id = generateId()
         instances.set(inst.instance_id, instance_id)
         return { ...inst, instance_id }
       })
       data.recipe_id = `${data.recipe_id}:${nodeIds.get(node.id)}`
-      delete data._computed
+      copy.data = data
+    } else {
+      copy.data.ports = (copy.data.ports ?? []).map(clonePort)
     }
-    delete data.actual_amounts
-    delete data.machines_exact
-    delete data.machines_actual
-    delete data.utilization
-    return { ...node, id: nodeIds.get(node.id)!, data, position: { x: node.position.x + offset, y: node.position.y + offset }, selected: true }
+    return { ...copy, id: nodeIds.get(node.id)!, position: { x: node.position.x + offset, y: node.position.y + offset }, selected: true }
+
   })
   const remap = (nodeId: string, handle: string | null | undefined) => {
     if (!handle) return handle
@@ -59,12 +61,12 @@ export function cloneSubgraph(nodes: Node[], edges: Edge[], offset = 30) {
     }
     return handle
   }
-  const nextEdges = graph.edges.filter((edge) => nodeIds.has(edge.source) && nodeIds.has(edge.target)).map((edge) => ({ ...edge, id: generateId(), source: nodeIds.get(edge.source)!, target: nodeIds.get(edge.target)!, sourceHandle: remap(edge.source, edge.sourceHandle), targetHandle: remap(edge.target, edge.targetHandle), selected: true }))
+  const nextEdges = graph.edges.filter(edge => nodeIds.has(edge.source) && nodeIds.has(edge.target)).map(edge => ({ ...edge, id: generateId(), source: nodeIds.get(edge.source)!, target: nodeIds.get(edge.target)!, sourceHandle: remap(edge.source, edge.sourceHandle), targetHandle: remap(edge.target, edge.targetHandle), selected: true }))
   const portAddresses: Record<string, string> = {}
   for (const node of graph.nodes) {
     for (const port of node.type === 'recipeNode' ? [...node.data.base_inputs ?? [], ...node.data.base_outputs ?? [], ...node.data.base_utility_inputs ?? [], ...node.data.base_utility_outputs ?? []] : node.type === 'splitterNode' ? [node.data.input, ...node.data.outputs] : node.data.ports ?? []) {
-      portAddresses[portKey(node.id, port.portId)] = portKey(nodeIds.get(node.id)!, remap(node.id, port.portId)!)
+      if (port.portId) portAddresses[portKey(node.id, port.portId)] = portKey(nodeIds.get(node.id)!, remap(node.id, port.portId)!)
     }
   }
-  return { nodeIds: Object.fromEntries(nodeIds), portAddresses, remapPort: remap, nodes: nextNodes, edges: nextEdges, recipes: Object.fromEntries(nextNodes.filter((n) => n.type === 'recipeNode').map((n) => [n.id, n.data as RecipeNodeData])) }
+  return { nodeIds: Object.fromEntries(nodeIds), portAddresses, remapPort: remap, nodes: nextNodes, edges: nextEdges, recipes: Object.fromEntries(nextNodes.filter(n => n.type === 'recipeNode').map(n => { assertRecipeNodeData(n.data); return [n.id, n.data] })) }
 }

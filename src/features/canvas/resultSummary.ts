@@ -1,4 +1,5 @@
-import type { Node } from 'reactflow'
+import { portKey } from '@/common/utils/portAddress'
+import type { GraphNode as Node } from '@/common/types/graphNode'
 import type { CalculateResponse } from '@/common/types/api'
 import type { RecipeNodeData } from '@/common/types/recipe'
 import type { Resource } from '@/common/types/resource'
@@ -6,7 +7,7 @@ import type { UnitExpression } from '@/common/types/units'
 import type { NetworkConfiguration } from '@/common/schemas/network.schema'
 import { flattenRecipeResources } from '@/common/utils/recipeResources'
 import { buildResourceId } from '@/common/utils/resourceId'
-import { parseNormalizedKey } from '@/common/utils/resourceId'
+import { parseResourceId } from '@/common/utils/resourceId'
 import { UnitSystem } from '@/common/units/UnitSystem'
 import { defaultResourceUnit } from '@/common/units/defaults'
 import { buildUnitSuffix } from '@/features/resource-registry/registry.units'
@@ -41,9 +42,9 @@ export function deliveryResources(nodes: Node[], recipes: Record<string, RecipeN
     const recipe = recipes[node.id]
     const ports: Resource[] = node.type === 'recipeNode' && recipe
       ? flattenRecipeResources(recipe)
-      : node.data.ports ?? []
+      : node.type === 'sourceNode' || node.type === 'targetNode' ? node.data.ports ?? [] : []
     for (const port of ports) {
-      const policy = configuration.ports[JSON.stringify([node.id, port.portId])]
+      const policy = port.portId === undefined ? undefined : configuration.ports[portKey(node.id, port.portId)]
       if (policy?.boundary?.kind !== 'delivery' || policy.semantics.kind !== 'flow') continue
       const resourceId = buildResourceId(port.category, port.id)
       if (!resources.has(resourceId)) resources.set(resourceId, { resourceId, unit: port.displayUnit ?? port.unit })
@@ -85,7 +86,7 @@ export function installationSummary(result: CalculateResponse | null, recipes: R
  * @returns Readable quantity and unit; invalid metadata stays visibly unknown.
  */
 export function resultQuantity(resourceId: string, amount: number | undefined, evidence: Pick<ResultEvidence, 'environment' | 'resources'>, kind: 'flow' | 'occupancy' = 'flow'): { value: string; unit: string; unavailable: boolean } {
-  const { category, id } = parseNormalizedKey(resourceId)
+  const { category, id } = parseResourceId(resourceId)
   const metadata = evidence.resources[resourceId]
   const expression = (kind === 'occupancy' ? metadata?.occupancyUnit : metadata?.unit) ?? defaultResourceUnit(category, id)
   try {

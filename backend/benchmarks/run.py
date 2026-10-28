@@ -62,7 +62,7 @@ def model(kind: str, size: int) -> dict:
                 row([(col, 1), (source, -1 / size)])
         objective.append(dict(col=delivery, value=-1))
         costs.extend(dict(col=col, value=1) for col in operations)
-    return dict(schema_version='omniflow.lp.v1', request_id=f'bench:{kind}:{size}',
+    return dict(schema_version='omniflow.lp.v2', request_id=f'bench:{kind}:{size}',
                 document_revision=1, compiler_fingerprint=f'benchmark:v1:{kind}:{size}',
                 variables=variables, equalities=dict(row_ids=row_ids, rhs=rhs, entries=entries),
                 inequalities=dict(row_ids=[], rhs=[], entries=[]),
@@ -205,7 +205,9 @@ def main():
         process = subprocess.run(command, capture_output=True, text=True, check=True,
                                  creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0)
         results.append(json.loads(process.stdout))
-    import numpy, scipy, pydantic
+    import numpy
+    import scipy
+    import pydantic
     report = dict(recorded_at=time.strftime('%Y-%m-%dT%H:%M:%S%z'),
                   hardware=hardware(),
                   versions=dict(python=platform.python_version(), numpy=numpy.__version__, scipy=scipy.__version__, pydantic=pydantic.__version__),

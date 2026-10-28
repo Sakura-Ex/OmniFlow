@@ -1,11 +1,12 @@
-import type { Edge, Node } from 'reactflow'
+import type { Edge } from 'reactflow'
+import type { GraphNode as Node } from '@/common/types/graphNode'
 import type { RecipeNodeData } from '@/common/types/recipe'
 import type { UnitSnapshot } from '@/common/types/units'
 import { NetworkConfigurationSchema, type NetworkConfiguration } from '@/common/schemas/network.schema'
 import { UnitSystem } from '@/common/units/UnitSystem'
 import { defaultResourceUnit } from '@/common/units/defaults'
 import { connectionIssue, graphPorts, type GraphPort } from './graphPorts'
-import { portKey } from './topology'
+import { portKey } from '@/common/utils/portAddress'
 
 /** Located structural/configuration evidence, independent of solver feasibility. */
 export interface TopologyIssue {
@@ -16,7 +17,7 @@ export interface TopologyIssue {
   portKey?: string
 }
 /** Confirmed resource-network membership, including independent unconnected ports. */
-export interface PortNetwork {
+interface PortNetwork {
   id: string
   resourceId: string
   global: boolean

@@ -12,6 +12,9 @@ CASES = json.loads(
     (Path(__file__).resolve().parents[2] / 'fixtures/compiler/models.json').read_text()
 )
 
+CASES += json.loads(
+    (Path(__file__).resolve().parents[2] / 'fixtures/compiler/numerical-models.json').read_text()
+)
 
 @pytest.mark.parametrize('case', CASES, ids=lambda case: case['id'])
 def test_compiled_network(case):
@@ -31,7 +34,7 @@ def test_compiled_network(case):
             retreat = stage.abs_tolerance + stage.rel_tolerance * abs(stage.normalized_value)
             rate = 0.001 if case['id'] == 'T09-slow-recipe-product-priority' else 0.1
             tolerances[0] += retreat / rate
-        for actual, expected, tolerance in zip(result.solution.values, case['expected']['values'], tolerances):
+        for actual, expected, tolerance in zip(result.solution.values, case['expected']['values'], tolerances, strict=True):
             assert actual == pytest.approx(expected, abs=tolerance, rel=0)
         for variable_id, slack in case['expected'].get('upper_slacks', {}).items():
             evidence = next(bound for bound in result.solution.feasibility.bound_slacks

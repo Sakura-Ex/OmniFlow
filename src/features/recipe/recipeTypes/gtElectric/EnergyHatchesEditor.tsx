@@ -1,8 +1,8 @@
 import { useTranslation } from '@/common/i18n'
 import { Icon } from '@/common/components/Icon'
 import { Combobox } from '@/common/components/Combobox'
-import { GT_VOLTAGE_TIERS, computePowerPool } from '@/features/modifier/modifiers/gregtech/gtPower'
-import type { GtEnergyHatch } from '@/features/modifier/modifiers/gregtech/gtPower'
+import { GT_VOLTAGE_TIERS, computePowerPool } from '@/data/recipeTypes/gtPower'
+import type { GtEnergyHatch } from '@/data/recipeTypes/gtPower'
 import type { RecipeTypeTraitEditorProps } from '../recipeTypeEditor.types'
 import editorStyles from '../../components/RecipeSettings.module.css'
 

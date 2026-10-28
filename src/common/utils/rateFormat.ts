@@ -42,31 +42,6 @@ export function formatPortAmount(
 }
 
 /**
- * Format a numeric rate value with a `/s` or `/t` suffix depending on the time base.
- *
- * When `mMode` is `'rate_per_tick'`, the value is divided by the configured TPS
- * before formatting and displayed with a `/t` suffix. Otherwise the value is shown
- * as-is with a `/s` suffix.
- *
- * @param value - The rate value to format. Returns an empty string if non-numeric.
- * @param mMode - Optional time base. `'rate_per_tick'` displays per-tick with `/t`.
- * @returns A formatted string such as `"32.00/s"` or `"1.60/t"`.
- *
- * @example
- * formatRateValue(32)        // => "32.00/s"
- * formatRateValue(32, 'rate_per_tick') // => "1.60/t"
- * formatRateValue(undefined) // => ""
- * @param units - Explicit unit system for the captured environment.
- * @param expression - Structured unit factors.
- */
-export function formatRateValue(value: number | undefined, mMode: TimeBase | undefined, units: UnitSystem, expression?: UnitExpression): string {
-  if (typeof value !== 'number' || Number.isNaN(value)) return ''
-  const displayValue = expression ? units.fromRate(value, expression, mMode === 'rate_per_tick' ? mMode : 'rate_per_sec') : mMode === 'rate_per_tick' ? value * units.ticksToSeconds(1) : value
-  const suffix = mMode === 'rate_per_tick' ? '/t' : '/s'
-  return `${formatOpExRate(displayValue)}${suffix}`
-}
-
-/**
  * Format a simple numeric rate value using exponential notation formatting.
  *
  * @param value - The number to format. Returns `"0.00"` if non-finite.

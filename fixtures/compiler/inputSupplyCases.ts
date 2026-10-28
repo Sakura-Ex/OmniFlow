@@ -1,6 +1,6 @@
 import type { NetworkCompileInput } from '@/features/calculation/networkCompiler'
 import { compileNetwork } from '@/features/calculation/networkCompiler'
-import { portKey } from '@/features/calculation/topology'
+import { portKey } from '@/common/utils/portAddress'
 
 /**
  * Replace a visible source wire with one explicit recipe-input supply assumption.

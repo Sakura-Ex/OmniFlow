@@ -5,7 +5,7 @@ import { t, useTranslation } from '@/common/i18n'
 import { Icon } from '@/common/components/Icon'
 import { useDocumentEdit } from '@/common/components/DocumentEditContext'
 import { usePlanningEditor } from '@/features/calculation/contexts/PlanningEditorContext'
-import { portKey } from '@/features/calculation/topology'
+import { portKey } from '@/common/utils/portAddress'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { buildResourceId } from '@/common/utils/resourceId'
 import { useSettingsStore } from '@/features/settings/settings.store'
@@ -14,6 +14,7 @@ import { portIdentity } from '@/common/utils/ports'
 import { Fragment, useLayoutEffect, useMemo, type CSSProperties } from 'react'
 import { Handle, Position, useUpdateNodeInternals, type NodeProps } from 'reactflow'
 import type { RecipeNodeData } from '@/common/types/recipe'
+import type { GraphNodeOf } from '@/common/types/graphNode'
 import { useRecipeEditor } from '@/features/recipe/contexts/RecipeEditorContext'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { previewModifierPipeline } from '@/features/modifier/modifier.pipeline'
@@ -42,7 +43,22 @@ import { ModifierBadges, ModifierDetails } from './ModifierBadges'
  * @param props.data - Editable recipe and verified presentation values.
  * @returns Recipe card with independent persistent resource handles.
  */
-export function RecipeNode({ id, data }: NodeProps<RecipeNodeData>) {
+export function RecipeNode(props: NodeProps<GraphNodeOf<'recipeNode'>['data']>) {
+  const recipe = useRecipeStore(state => state.recipes[props.id])
+  const mode = useNodeDisplayStore(state => state.mode)
+  useTranslation()
+  if (!recipe) return <NodeFrame mode={mode} className={styles.card}><NodeHeader title={props.data.label ?? props.id} actions={null} /><p role="status">{t('canvas.missing_recipe')}</p></NodeFrame>
+  return <AvailableRecipeNode {...props} recipe={recipe} />
+}
+
+/** Render a recipe card only after its authoritative record has been resolved.
+ * @param props - Renderer values and the recipe owned by the recipe store.
+ * @param props.id - Persistent node identity.
+ * @param props.data - Presentation projection.
+ * @param props.recipe - Authoritative recipe inputs.
+ * @returns A fully interactive recipe card.
+ */
+function AvailableRecipeNode({ id, data, recipe }: NodeProps<GraphNodeOf<'recipeNode'>['data']> & { recipe: RecipeNodeData }) {
   const mode = useNodeDisplayStore(state => state.mode)
   const commitEdit = useDocumentEdit()
   useTranslation()
@@ -52,18 +68,17 @@ export function RecipeNode({ id, data }: NodeProps<RecipeNodeData>) {
   const categories = useGlobalResourceTable(state => state.categories)
   const resourceEntries = useGlobalResourceTable(state => state.entries)
   const overrides = useGlobalResourceTable(state => state.overrides)
-  const recipe = useRecipeStore(state => state.recipes[id])
   const storedPayload = useRecipeStore(state => state.getPayload(id))
   const environment = useSettingsStore(state => state.units)
   const units = useMemo(() => new UnitSystem(environment), [environment])
-  const payload = useMemo(() => storedPayload ?? previewModifierPipeline(data, environment), [storedPayload, data, environment])
+  const payload = useMemo(() => storedPayload ?? previewModifierPipeline(recipe, environment), [storedPayload, recipe, environment])
   const updateNodeInternals = useUpdateNodeInternals()
   const handleSignature = resourceGeometrySignature([payload.recipe_inputs, payload.recipe_outputs, payload.utility_inputs, payload.utility_outputs])
   const blocked = !payload.eligibility.eligible
   useLayoutEffect(() => { updateNodeInternals(id) }, [id, handleSignature, blocked, updateNodeInternals])
-  const machineName = recipe?.machine_name ?? data.machine_name
+  const machineName = recipe.machine_name
   const implemented = recipe?.is_implemented ?? false
-  const modifiers = recipe?.active_modifiers ?? data.active_modifiers ?? []
+  const modifiers = recipe.active_modifiers ?? []
   const allPorts = [...payload.recipe_inputs, ...payload.recipe_outputs, ...payload.utility_inputs, ...payload.utility_outputs]
   const hasUtilities = payload.utility_inputs.length > 0 || payload.utility_outputs.length > 0
 
@@ -105,7 +120,7 @@ export function RecipeNode({ id, data }: NodeProps<RecipeNodeData>) {
   </ul>
 
   return <NodeFrame className={`${styles.card}${!payload.eligibility.eligible ? ` ${styles.blocked}` : ''}`} mode={mode}>
-    <NodeHeader title={machineName || t('canvas.unnamed_machine')} titleAccessory={<ModifierBadges modifiers={modifiers} />} actions={<><button className={styles.editButton} onClick={() => commitEdit(() => useRecipeStore.getState().updateRecipe(id, { is_implemented: !implemented }))} aria-label={t('canvas.toggle_built_status')} aria-pressed={implemented} title={implemented ? t('canvas.remove_built_mark') : t('canvas.mark_built')}><Icon name="check" size={15} /></button><button className={styles.editButton} onClick={() => onAutoFill(id)} aria-label={t('canvas.fill_ports')} title={t('canvas.fill_unconnected_ports')}><Icon name="wand" size={15} /></button><button className={styles.editButton} onClick={() => openPlanning(id)} aria-label={t('canvas.supplyAndBoundaries')} title={t('canvas.supplyAndBoundaries')}><Icon name="boundary" size={15} /></button><button className={styles.editButton} onClick={() => onEdit(id, data)} aria-label={t('canvas.edit_recipe')} title={t('canvas.edit_recipe')}><Icon name="settings" /></button><NodeDetails title={machineName || t('canvas.unnamed_machine')}>
+    <NodeHeader title={machineName || t('canvas.unnamed_machine')} titleAccessory={<ModifierBadges modifiers={modifiers} />} actions={<><button className={styles.editButton} onClick={() => commitEdit(() => useRecipeStore.getState().updateRecipe(id, { is_implemented: !implemented }))} aria-label={t('canvas.toggle_built_status')} aria-pressed={implemented} title={implemented ? t('canvas.remove_built_mark') : t('canvas.mark_built')}><Icon name="check" size={15} /></button><button className={styles.editButton} onClick={() => onAutoFill(id)} aria-label={t('canvas.fill_ports')} title={t('canvas.fill_unconnected_ports')}><Icon name="wand" size={15} /></button><button className={styles.editButton} onClick={() => openPlanning(id)} aria-label={t('canvas.supplyAndBoundaries')} title={t('canvas.supplyAndBoundaries')}><Icon name="boundary" size={15} /></button><button className={styles.editButton} onClick={() => onEdit(id)} aria-label={t('canvas.edit_recipe')} title={t('canvas.edit_recipe')}><Icon name="settings" /></button><NodeDetails title={machineName || t('canvas.unnamed_machine')}>
         <p>{t('recipeDisplay.cycle', { value: formatMachineExact(payload.duration_seconds) })}</p>
         <p>{t('canvas.running_machines_installed_machines_utilization', { p0: data.operating_equivalent === undefined ? '—' : formatMachineExact(data.operating_equivalent), p1: data.planned_installed === undefined ? '—' : formatCapEx(data.planned_installed), p2: data.utilization == null ? '—' : formatProbability(data.utilization) })}</p>
         <dl className={styles.equipment}>

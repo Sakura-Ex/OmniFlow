@@ -3,8 +3,8 @@ import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { useCallback } from 'react'
 import type { MutableRefObject } from 'react'
-import type { Edge, Node } from 'reactflow'
-import type { RecipeNodeData } from '@/common/types/recipe'
+import type { Edge } from 'reactflow'
+import type { GraphNode as Node } from '@/common/types/graphNode'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { computeAutoFillEndpoints } from '@/features/calculation/autoFillEndpoints'
 
@@ -67,8 +67,10 @@ export function useNodeOperations({
     for (const nodeId of ids) {
       const recipeNode = nextNodes.find(node => node.id === nodeId)
       if (!recipeNode || recipeNode.type !== 'recipeNode') continue
+      const recipe = useRecipeStore.getState().recipes[nodeId]
+      if (!recipe) throw new Error(`Missing recipe: ${nodeId}`)
       const result = computeAutoFillEndpoints({ nodeId, configuration,
-        recipeNodeData: useRecipeStore.getState().recipes[nodeId] ?? recipeNode.data as RecipeNodeData,
+        recipeNodeData: recipe,
         environment, allNodes: nextNodes, allEdges: nextEdges, lastSystemInputs, lastSystemOutputs, makeId })
       if (!result.nodesToAdd.length && !result.edgesToAdd.length) continue
       nextNodes = [...nextNodes, ...result.nodesToAdd]

@@ -1,12 +1,14 @@
+import type { RunDocumentOperation } from '@/common/types/documentOperation'
 import { captureDocument } from '../captureDocument'
 import { t } from '@/common/i18n'
 import { encodeCanvasDocument, readCanvasDocument, type PersistedCanvasDocument } from '../canvasDocument'
 import { replaceDocument } from '../replaceDocument'
 import { createBlankDocument } from '../createBlankDocument'
 import { createExampleDocument } from '../exampleDocuments'
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ChangeEvent, MutableRefObject } from 'react'
-import type { Edge, Node } from 'reactflow'
+import type { Edge } from 'reactflow'
+import type { GraphNode as Node } from '@/common/types/graphNode'
 import { documentKey } from '@/common/utils/saveBaseline'
 import { createLocalDocument, readLocalDocument, updateLocalDocument, markLocalDocumentOpened, type LocalDocumentRecord } from '../localDocuments'
 
@@ -26,6 +28,7 @@ type UseFileIOParams = {
   resetSystemStats: () => void
   getDocumentIdentity: () => unknown
   requestDocumentEdit: (action: () => void, cancel?: () => void) => void
+  runDocumentOperation: RunDocumentOperation
 }
 
 /**
@@ -46,6 +49,7 @@ type UseFileIOParams = {
  * @param root0.resetSystemStats - Resets system-level statistics after loading.
  * @param root0.getDocumentIdentity - Read the stable identity of the current document session.
  * @param root0.requestDocumentEdit - Resolve current editor drafts before accepting an asynchronous edit.
+ * @param root0.runDocumentOperation - Coordinate asynchronous local opening with application authorization.
  * @returns An object with {@link handleNewCanvas}, {@link handleLoadExample}, {@link handleSaveCanvas}, {@link handleLoadCanvas},
  *          {@link handleExportJson}, {@link handleImportClick} and
  *          {@link handleImportJson}.
@@ -60,10 +64,19 @@ export function useFileIO({
   commitEdit, confirmReplace, onLoaded, onSaved,
   normalizeCanvasNode,
   resetSystemStats,
-  getDocumentIdentity, requestDocumentEdit,
+  getDocumentIdentity, requestDocumentEdit, runDocumentOperation,
 }: UseFileIOParams) {
   const serializeGraph = captureDocument
   const importGeneration = useRef(0)
+  const operationLifetime = useRef(new AbortController())
+  useEffect(() => {
+    operationLifetime.current = new AbortController()
+    return () => operationLifetime.current.abort()
+  }, [])
+  useEffect(() => () => {
+    // Invalidate pending reader callbacks and deferred import acceptance on teardown.
+    ++importGeneration.current
+  }, [])
   const savedDocument = useRef<LocalDocumentRecord | null>(null)
   const saveBusy = useRef(false)
   const saveGeneration = useRef(0)
@@ -167,37 +180,29 @@ export function useFileIO({
     }
   }, [loadGraph, storageKey])
 
-  const handleOpenLocalDocument = useCallback((id: string): Promise<boolean> => {
+  const handleOpenLocalDocument = useCallback((id: string, signal?: AbortSignal): Promise<boolean> => {
     const identity = getDocumentIdentity(), generation = ++importGeneration.current
     const verify = () => {
       if (identity !== getDocumentIdentity() || generation !== importGeneration.current) throw new Error(t('localDocument.changed'))
     }
-    return new Promise((resolve, reject) => {
-      const attempt = async () => {
-        try {
-          verify()
-          const record = await readLocalDocument(id)
-          verify()
-          if (!record) throw new Error(t('localDocument.notFound'))
-          let synchronous = true
-          requestDocumentEdit(() => {
-            if (!synchronous) { void attempt(); return }
-            try {
-              verify()
-              if (!loadGraph(record.document)) { resolve(false); return }
-              savedDocument.current = record
-              setActiveDocumentName(record.name)
-              // Recency metadata must not turn an already successful open into a failure.
-              void markLocalDocumentOpened(id).catch(error => console.error('update document recency failed', error))
-              resolve(true)
-            } catch (error) { reject(error) }
-          }, () => resolve(false))
-          synchronous = false
-        } catch (error) { reject(error) }
-      }
-      void attempt()
-    })
-  }, [getDocumentIdentity, loadGraph, requestDocumentEdit])
+    return runDocumentOperation<boolean>({
+      signal: signal ? AbortSignal.any([signal, operationLifetime.current.signal]) : operationLifetime.current.signal,
+      verify,
+      prepare: async ready => {
+        const record = await readLocalDocument(id)
+        verify()
+        if (!record) throw new Error(t('localDocument.notFound'))
+        ready(() => {
+          if (!loadGraph(record.document)) return false
+          savedDocument.current = record
+          setActiveDocumentName(record.name)
+          // Recency metadata must not turn an already successful open into a failure.
+          void markLocalDocumentOpened(id).catch(error => console.error('update document recency failed', error))
+          return true
+        })
+      },
+    }).then(result => result.status === 'committed' ? result.value : false)
+  }, [getDocumentIdentity, loadGraph, runDocumentOperation])
 
   const handleExportJson = useCallback(() => {
     const payload = serializeGraph()
@@ -224,6 +229,12 @@ export function useFileIO({
     const generation = ++importGeneration.current
     const isCurrent = () => identity === getDocumentIdentity() && generation === importGeneration.current
     const reader = new FileReader()
+    reader.onerror = () => {
+      if (!isCurrent()) return
+      console.error('read import file failed', reader.error)
+      alert(t('canvas.import_failed_read_file'))
+    }
+    // Intentional aborts dispatch a separate event and need no failure notice.
     reader.onload = () => {
       if (!isCurrent()) return
       try {

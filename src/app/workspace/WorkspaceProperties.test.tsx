@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { isValidElement, type ReactElement, type ReactNode } from 'react'
-import type { Node } from 'reactflow'
+import type { GraphNode as Node } from '@/common/types/graphNode'
 import { WorkspaceProperties } from './WorkspaceProperties'
 import { BatchSelectionEditor } from './BatchSelectionEditor'
 import { useCanvasStore } from '@/features/canvas/canvas.store'

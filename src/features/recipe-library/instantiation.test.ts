@@ -15,7 +15,7 @@ import { commitRecipeImport, currentLibraryEntries, previewRecipeImport, readRec
 import { applyRecipeInstantiation, commitRecipeInstantiation, previewRecipeInstantiation } from './instantiation'
 
 const initial = { canvas: useCanvasStore.getState(), recipes: useRecipeStore.getState(), settings: useSettingsStore.getState(), registry: useGlobalResourceTable.getState() }
-const entries = () => previewRecipeImport(parseRecipePackage(exampleJson).package!, [], { entries: [], heads: [] }).rows.map(row => row.candidate)
+const entries = () => previewRecipeImport(parseRecipePackage(exampleJson).package!, [], { entries: [], heads: [], issues: [], storage: { entryIds: [], sourceKeys: [] } }).rows.map(row => row.candidate)
 beforeEach(async () => {
   await db.recipeLibraryEntries.clear(); await db.recipeLibraryHeads.clear(); await db.recipeLibraryImports.clear()
   useCanvasStore.getState().resetCanvas()

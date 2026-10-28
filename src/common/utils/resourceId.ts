@@ -1,3 +1,5 @@
+import type { GlobalResourceTableState } from '@/common/types/registry'
+
 /**
  * The default resource category assigned when no category prefix is present
  * in a resource ID string.
@@ -47,8 +49,48 @@ export const parseResourceId = (raw: string): ParsedResourceId => {
  * buildResourceId("fluid", "water")    // => "fluid:water"
  * buildResourceId("item", "iron_ingot") // => "item:iron_ingot"
  */
-export const buildResourceId = (category: string, id: string): string =>
-  `${category}:${id}`
+export const buildResourceId = (category: string, id: string): string => {
+  assertResourceCategory(category)
+  return `${category}:${id}`
+}
+
+/** Whether category text can be encoded without ambiguity.
+ * @param category - Category text, including unfinished drafts.
+ * @returns Whether the text excludes the resource separator.
+ */
+export const isResourceCategory = (category: string): boolean => !category.includes(':')
+
+/** Reject an ambiguous category without rewriting its original text.
+ * @param category - Declared category.
+ * @param path - Owning field for diagnostics.
+ */
+export function assertResourceCategory(category: string, path = 'category'): void {
+  if (!isResourceCategory(category)) throw new Error(`Invalid category identity at ${path}: ${JSON.stringify(category)}; category must not contain ':'`)
+}
+
+/** Validate a registered full identity; resource IDs may contain colons.
+ * @param fullId - Encoded identity.
+ * @param path - Owning field for diagnostics.
+ */
+export function assertFullResourceId(fullId: string, path = 'resource'): void {
+  if (!/^[^:]+:.+$/.test(fullId) || fullId.startsWith('__new_')) throw new Error(`Invalid resource identity at ${path}: ${JSON.stringify(fullId)}`)
+}
+
+/** Validate complete declarations before selection or registry side effects.
+ * @param registry - Complete source registry.
+ */
+export function validateResourceRegistryIdentity(registry: Pick<GlobalResourceTableState, 'categories' | 'overrides' | 'entries'>): void {
+  for (const [key, category] of Object.entries(registry.categories)) {
+    assertResourceCategory(key, `registry.categories[${JSON.stringify(key)}]`)
+    assertResourceCategory(category.id, `registry.categories[${JSON.stringify(key)}].id`)
+    if (!key.trim() || key.startsWith('__new_') || category.id !== key) throw new Error(`Invalid category identity at registry.categories[${JSON.stringify(key)}].id`)
+  }
+  for (const key of Object.keys(registry.overrides)) assertFullResourceId(key, `registry.overrides[${JSON.stringify(key)}]`)
+  for (const [key, entry] of Object.entries(registry.entries)) {
+    assertFullResourceId(key, `registry.entries[${JSON.stringify(key)}]`)
+    if (entry.fullId !== key) throw new Error(`Resource entry identity mismatch at registry.entries[${JSON.stringify(key)}].fullId`)
+  }
+}
 
 /**
  * Extract the category portion from a resource ID string.
@@ -77,13 +119,11 @@ export const getId = (raw: string): string =>
   parseResourceId(raw).id
 
 /** Prefix for network-routed names. */
-export const NET_PREFIX = 'Net_'
+const NET_PREFIX = 'Net_'
 /** Prefix for globally-routed names. */
-export const GLOBAL_PREFIX = 'Global_'
+const GLOBAL_PREFIX = 'Global_'
 /** Prefix for void/sink names. */
-export const VOID_PREFIX = 'Void_'
-/** Prefix for virtual global names used internally by the solver. */
-export const VIRTUAL_GLOBAL_PREFIX = 'Virtual_Global_'
+const VOID_PREFIX = 'Void_'
 
 /**
  * Build a network-routed name from a resource ID and a suffix.
@@ -122,155 +162,3 @@ export const buildGlobalName = (qualifier: string): string =>
  */
 export const buildVoidName = (nodeId: string, fullId: string): string =>
   `${VOID_PREFIX}${nodeId}_${fullId}`
-
-/**
- * Check whether a name has the network-routed prefix.
- *
- * @param name - The name to check.
- * @returns `true` if the name starts with `Net_`.
- */
-export const isNetName = (name: string): boolean =>
-  name.startsWith(NET_PREFIX)
-
-/**
- * Check whether a name has the void/sink prefix.
- *
- * @param name - The name to check.
- * @returns `true` if the name starts with `Void_`.
- */
-export const isVoidName = (name: string): boolean =>
-  name.startsWith(VOID_PREFIX)
-
-/**
- * Check whether a name has the global prefix.
- *
- * @param name - The name to check.
- * @returns `true` if the name starts with `Global_`.
- */
-export const isGlobalName = (name: string): boolean =>
-  name.startsWith(GLOBAL_PREFIX)
-
-/**
- * Check whether a name has any routed prefix (Net_, Void_, or Global_).
- *
- * @param name - The name to check.
- * @returns `true` if the name is a routed name.
- */
-export const isRoutedName = (name: string): boolean =>
-  isNetName(name) || isVoidName(name) || isGlobalName(name)
-
-/**
- * Check whether a name has the virtual global prefix.
- *
- * @param name - The name to check.
- * @returns `true` if the name starts with `Virtual_Global_`.
- */
-export const isVirtualGlobal = (name: string): boolean =>
-  name.startsWith(VIRTUAL_GLOBAL_PREFIX)
-
-/**
- * Parse a network-routed name back into its resource ID and suffix components.
- *
- * @param name - The network-routed name (starting with `Net_`).
- * @returns An object with `resourceId` and `suffix`, or `null` if the name
- *          is not a valid network name.
- *
- * @example
- * parseNetName("Net_item:iron_ingot_in")
- * // => { resourceId: "item:iron_ingot", suffix: "in" }
- *
- * parseNetName("not_a_net_name")
- * // => null
- */
-export const parseNetName = (name: string): { resourceId: string; suffix: string } | null => {
-  if (!isNetName(name)) return null
-  const inner = name.slice(NET_PREFIX.length)
-  const sep = inner.lastIndexOf('_')
-  if (sep <= 0) return null
-  return {
-    resourceId: inner.slice(0, sep),
-    suffix: inner.slice(sep + 1),
-  }
-}
-
-/**
- * Parse a void/sink name back into its node ID and resource ID components.
- *
- * @param name - The void name (starting with `Void_`).
- * @returns An object with `nodeId` and `fullId`, or `null` if the name is
- *          not a valid void name.
- *
- * @example
- * parseVoidName("Void_node_1_item:iron_ingot")
- * // => { nodeId: "node_1", fullId: "item:iron_ingot" }
- *
- * parseVoidName("not_a_void_name")
- * // => null
- */
-export const parseVoidName = (name: string): { nodeId: string; fullId: string } | null => {
-  if (!isVoidName(name)) return null
-  const inner = name.slice(VOID_PREFIX.length)
-  const sep = inner.indexOf('_')
-  if (sep <= 0) return null
-  return {
-    nodeId: inner.slice(0, sep),
-    fullId: inner.slice(sep + 1),
-  }
-}
-
-/**
- * Normalize a raw resource key by stripping any routing prefix and then
- * parsing and rebuilding it as a canonical `"category:id"` string.
- *
- * @param raw - The raw resource key (may include Net_/Void_/Global_ prefix).
- * @returns The canonical resource ID in `"category:id"` form.
- *
- * @example
- * normalizeResourceKey("Net_item:iron_ingot_in") // => "item:iron_ingot"
- * normalizeResourceKey("fluid:water")            // => "fluid:water"
- */
-export const normalizeResourceKey = (raw: string): string => {
-  const stripped = stripNetPrefix(raw)
-  const parsed = parseResourceId(stripped)
-  return buildResourceId(parsed.category, parsed.id)
-}
-
-/**
- * Parse a normalized resource key by first stripping any routing prefix,
- * then parsing the result into category and id components.
- *
- * @param raw - The raw resource key (may include Net_/Void_/Global_ prefix).
- * @returns The parsed category and id.
- *
- * @example
- * parseNormalizedKey("Net_item:iron_ingot_in")
- * // => { category: "item", id: "iron_ingot" }
- */
-export const parseNormalizedKey = (raw: string): ParsedResourceId =>
-  parseResourceId(stripNetPrefix(raw))
-
-/**
- * Strip any routing prefix (Net_, Void_, Global_) from a name, returning
- * the inner resource identifier.
- *
- * @param name - The name possibly prefixed with a routing marker.
- * @returns The name with the routing prefix removed.
- *
- * @example
- * stripNetPrefix("Net_item:iron_ingot_in")    // => "item:iron_ingot"
- * stripNetPrefix("Global_item:iron_ingot")    // => "item:iron_ingot"
- * stripNetPrefix("Void_node_1_item:iron_ingot") // => "item:iron_ingot"
- * stripNetPrefix("item:iron_ingot")           // => "item:iron_ingot"
- */
-export const stripNetPrefix = (name: string): string => {
-  if (isNetName(name)) {
-    const parsed = parseNetName(name)
-    return parsed ? parsed.resourceId : name
-  }
-  if (isVoidName(name)) {
-    const parsed = parseVoidName(name)
-    return parsed ? parsed.fullId : name
-  }
-  if (isGlobalName(name)) return name.slice(GLOBAL_PREFIX.length)
-  return name
-}

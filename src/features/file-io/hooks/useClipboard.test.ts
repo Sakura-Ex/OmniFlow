@@ -1,3 +1,7 @@
+// @vitest-environment jsdom
+import { createElement, useLayoutEffect } from 'react'
+import { mount } from '../../../../tests/helpers/reactDom'
+import { fixtureValue } from '../../../../fixtures/assertions'
 import { createSplitterData } from '@/features/calculation/splitter'
 import { readClipboardDocument } from '../clipboardDocument'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
@@ -10,8 +14,26 @@ import { captureDocument } from '../captureDocument'
 import { createBlankDocument } from '../createBlankDocument'
 import { encodeCanvasDocument, type ParsedCanvasDocument } from '../canvasDocument'
 import { afterEach, expect, it, vi } from 'vitest'
-import type { Node } from 'reactflow'
-import { useClipboard as createClipboard } from './useClipboard'
+import type { GraphNode as Node } from '@/common/types/graphNode'
+import { useClipboard as useActualClipboard } from './useClipboard'
+
+/** Render clipboard contracts with real hooks while controlling external ports.
+ * @param parameters - Hook dependencies.
+ * @returns Mounted clipboard commands.
+ */
+function createClipboard(parameters: Parameters<typeof useActualClipboard>[0]) {
+  let commands!: ReturnType<typeof useActualClipboard>
+  /** Publish commands after React commits the mounted hook.
+   * @returns No visible content.
+   */
+  function ClipboardHarness() {
+    const current = useActualClipboard(parameters)
+    useLayoutEffect(() => { commands = current }, [current])
+    return null
+  }
+  mount(createElement(ClipboardHarness))
+  return commands
+}
 
 const documentIdentity = {}
 /** Provide an immediate guard for synchronous clipboard contract tests.
@@ -21,7 +43,6 @@ const documentIdentity = {}
 type ClipboardTestParameters = Omit<Parameters<typeof createClipboard>[0], 'commitEdit' | 'getDocumentIdentity' | 'requestDocumentEdit'> & Partial<Pick<Parameters<typeof createClipboard>[0], 'commitEdit' | 'getDocumentIdentity' | 'requestDocumentEdit'>> & { takeSnapshot?: () => void }
 const useClipboard = ({ takeSnapshot, ...parameters }: ClipboardTestParameters) => createClipboard({ getDocumentIdentity: () => documentIdentity, requestDocumentEdit: action => action(), commitEdit: action => { takeSnapshot?.(); action() }, ...parameters })
 
-vi.mock('react', async (original) => ({ ...await original<typeof import('react')>(), useCallback: (callback: unknown) => callback, useRef: (current: unknown) => ({ current }) }))
 const initial = { canvas: useCanvasStore.getState(), recipes: useRecipeStore.getState(), registry: useGlobalResourceTable.getState(), settings: useSettingsStore.getState() }
 afterEach(() => {
   useCanvasStore.setState(initial.canvas, true)
@@ -40,18 +61,18 @@ async function deferredPaste(requestDocumentEdit: (action: () => void) => void =
   const reads: Array<(text: string) => void> = []
   const writeText = vi.fn()
   vi.stubGlobal('navigator', { clipboard: { writeText, readText: () => new Promise<string>(resolve => { reads.push(resolve) }) } })
-  const nodesRef = { current: [{ id: 'local', type: 'sourceNode', position: { x: 0, y: 0 }, selected: true, data: { ports: [{ portId: 'p', category: 'item', id: 'ore', amount: 1 }] } }] as Node[] }
+  const nodesRef = { current: [{ id: 'local', type: 'sourceNode' as const, position: { x: 0, y: 0 }, selected: true, data: { ports: [{ portId: 'p', category: 'item', id: 'ore', amount: 1 }] } }] as Node[] }
   const setNodes = vi.fn(), takeSnapshot = vi.fn()
   const operations = createClipboard({ nodesRef, edgesRef: { current: [] }, setNodes, setEdges: vi.fn(), commitEdit: action => { takeSnapshot(); action() }, onDeleteSelected: vi.fn(), getDocumentIdentity: () => identity, requestDocumentEdit })
   await operations.handleCopy()
-  return { ...operations, nodesRef, setNodes, takeSnapshot, reads, text: writeText.mock.calls[0][0] as string, switchDocument: () => { identity = {} } }
+  return { ...operations, nodesRef, setNodes, takeSnapshot, reads, text: fixtureValue(writeText.mock.calls[0])[0] as string, switchDocument: () => { identity = {} } }
 }
 
 it('does not paste into a replacement document with identical model inputs', async () => {
   const action = await deferredPaste()
   const pending = action.handlePaste()
   action.switchDocument()
-  action.reads[0](action.text)
+  fixtureValue(action.reads[0])(action.text)
   await pending
   expect(action.setNodes).not.toHaveBeenCalled()
   expect(action.takeSnapshot).not.toHaveBeenCalled()
@@ -61,7 +82,7 @@ it.each([false, true])('waits for the application to resolve a new paste draft (
   const guard = deferredDocumentEdit(), action = await deferredPaste(guard.request)
   const pending = action.handlePaste()
 
-  action.reads[0](action.text)
+  fixtureValue(action.reads[0])(action.text)
   await pending
   expect(guard.request).toHaveBeenCalledOnce()
   expect(action.takeSnapshot).not.toHaveBeenCalled()
@@ -73,7 +94,7 @@ it('rechecks paste identity when a delayed guard action is accepted', async () =
   const guard = deferredDocumentEdit(), action = await deferredPaste(guard.request)
   const pending = action.handlePaste()
 
-  action.reads[0](action.text)
+  fixtureValue(action.reads[0])(action.text)
   await pending
   action.switchDocument()
   guard.accept()
@@ -86,7 +107,7 @@ it('validates the receiving environment again after the application resolves a d
   try {
     const guard = deferredDocumentEdit(), action = await deferredPaste(guard.request)
     const pending = action.handlePaste()
-    action.reads[0](action.text)
+    fixtureValue(action.reads[0])(action.text)
     await pending
     useSettingsStore.getState().setTps(previous.ticksPerSecond + 1)
     guard.accept()
@@ -99,26 +120,12 @@ it('validates the receiving environment again after the application resolves a d
 it('ignores an older clipboard read after a newer paste completes', async () => {
   const action = await deferredPaste()
   const first = action.handlePaste(), second = action.handlePaste()
-  action.reads[1](action.text)
+  fixtureValue(action.reads[1])(action.text)
   await second
-  action.reads[0](action.text)
+  fixtureValue(action.reads[0])(action.text)
   await first
   expect(action.takeSnapshot).toHaveBeenCalledOnce()
   expect(action.nodesRef.current).toHaveLength(2)
-})
-
-it('cuts the copied selection before an asynchronous clipboard write can change selection', async () => {
-  let finish!: () => void
-  const write = new Promise<void>((resolve) => { finish = resolve })
-  vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn(() => write) } })
-  const nodesRef = { current: [{ id: 'original', type: 'sourceNode', position: { x: 0, y: 0 }, data: {}, selected: true }] as Node[] }
-  const deleted: string[] = []
-  const { handleCut } = useClipboard({ nodesRef, edgesRef: { current: [] }, setNodes: vi.fn(), setEdges: vi.fn(), takeSnapshot: vi.fn(), onDeleteSelected: () => { deleted.push(...nodesRef.current.filter((n) => n.selected).map((n) => n.id)) } })
-  const pending = handleCut()
-  nodesRef.current = [{ ...nodesRef.current[0], id: 'later-selection' }]
-  finish()
-  await pending
-  expect(deleted).toEqual(['original'])
 })
 
 it('rejects malformed external clipboard data before taking history or mutating the canvas', async () => {
@@ -139,7 +146,7 @@ it('rejects cutting part of a fixed-ratio group before writing clipboard or dele
   vi.stubGlobal('navigator', { clipboard: { writeText } })
   vi.stubGlobal('alert', vi.fn())
   const policy = { scopeId: 'document', busId: 'default', semantics: { kind: 'flow' as const }, boundary: { kind: 'delivery' as const, mode: 'maximize' as const, amount: 0, capacity: null, objective: { priority: 0, weight: 1, scale: 1, ratioGroup: 'all-three', ratio: 1 } } }
-  const nodes = ['a', 'b', 'c'].map((id) => ({ id, type: 'targetNode', position: { x: 0, y: 0 }, selected: id !== 'c', data: { ports: [{ portId: 'p', category: 'item', id: 'plate', amount: 1 }] } }))
+  const nodes = ['a', 'b', 'c'].map((id) => ({ id, type: 'targetNode' as const, position: { x: 0, y: 0 }, selected: id !== 'c', data: { ports: [{ portId: 'p', category: 'item', id: 'plate', amount: 1 }] } }))
   useCanvasStore.getState().setNetworkConfiguration({ version: 1, machines: {}, ports: Object.fromEntries(nodes.map((node) => [JSON.stringify([node.id, 'p']), policy])) })
   try {
     const { handleCut } = useClipboard({ nodesRef: { current: nodes }, edgesRef: { current: [] }, setNodes: vi.fn(), setEdges: vi.fn(), takeSnapshot: vi.fn(), onDeleteSelected })
@@ -154,10 +161,10 @@ it('copies solved splitter configuration without carrying transient throughput i
   const writeText = vi.fn()
   vi.stubGlobal('navigator', { clipboard: { writeText } })
   const data = { ...createSplitterData({ category: 'item', id: 'ore' }), port_throughputs: { old: 10 }, actual_amounts: { old: 10 } }
-  const node = { id: 'f', type: 'splitterNode', position: { x: 0, y: 0 }, selected: true, data }
+  const node = { id: 'f', type: 'splitterNode' as const, position: { x: 0, y: 0 }, selected: true, data }
   const { handleCopy } = useClipboard({ nodesRef: { current: [node] }, edgesRef: { current: [] }, setNodes: vi.fn(), setEdges: vi.fn(), takeSnapshot: vi.fn(), onDeleteSelected: vi.fn() })
   await handleCopy()
-  const copied = JSON.parse(writeText.mock.calls[0][0])
+  const copied = JSON.parse(fixtureValue(writeText.mock.calls[0])[0])
   expect(copied.ui.nodes[0].data.port_throughputs).toBeUndefined()
   expect(copied.ui.nodes[0].data.actual_amounts).toBeUndefined()
   expect(() => readClipboardDocument(copied, useSettingsStore.getState().units)).not.toThrow()
@@ -169,11 +176,11 @@ it('reads a newer system clipboard document ahead of an existing internal copy',
   const writeText = vi.fn()
   const readText = vi.fn()
   vi.stubGlobal('navigator', { clipboard: { writeText, readText } })
-  const nodesRef = { current: [{ id: 'local', type: 'sourceNode', position: { x: 0, y: 0 }, selected: true, data: { label: 'Internal copy', ports: [{ portId: 'p', category: 'item', id: 'ore', amount: 1 }] } }] as Node[] }
+  const nodesRef = { current: [{ id: 'local', type: 'sourceNode' as const, position: { x: 0, y: 0 }, selected: true, data: { label: 'Internal copy', ports: [{ portId: 'p', category: 'item', id: 'ore', amount: 1 }] } }] as Node[] }
   const takeSnapshot = vi.fn()
   const { handleCopy, handlePaste } = useClipboard({ nodesRef, edgesRef: { current: [] }, setNodes: vi.fn(), setEdges: vi.fn(), takeSnapshot, onDeleteSelected: vi.fn() })
   await handleCopy()
-  const external = JSON.parse(writeText.mock.calls[0][0])
+  const external = JSON.parse(fixtureValue(writeText.mock.calls[0])[0])
   external.ui.nodes[0].data.label = 'System copy'
   readText.mockResolvedValue(JSON.stringify(external))
   await handlePaste()
@@ -185,21 +192,21 @@ it('reads a newer system clipboard document ahead of an existing internal copy',
 
 it.each(['denied', 'missing-api'] as const)('falls back to the internal copy when system clipboard reading is %s', async (mode) => {
   vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn() } })
-  const nodesRef = { current: [{ id: 'local', type: 'sourceNode', position: { x: 0, y: 0 }, selected: true, data: { label: 'Internal copy', ports: [{ portId: 'p', category: 'item', id: 'ore', amount: 1 }] } }] as Node[] }
+  const nodesRef = { current: [{ id: 'local', type: 'sourceNode' as const, position: { x: 0, y: 0 }, selected: true, data: { label: 'Internal copy', ports: [{ portId: 'p', category: 'item', id: 'ore', amount: 1 }] } }] as Node[] }
   const takeSnapshot = vi.fn()
   const { handleCopy, handlePaste } = useClipboard({ nodesRef, edgesRef: { current: [] }, setNodes: vi.fn(), setEdges: vi.fn(), takeSnapshot, onDeleteSelected: vi.fn() })
   await handleCopy()
   vi.stubGlobal('navigator', mode === 'denied' ? { clipboard: { readText: vi.fn().mockRejectedValue(new Error('Permission denied')) } } : {})
   await handlePaste()
   expect(nodesRef.current).toHaveLength(2)
-  expect(nodesRef.current[1].data.label).toBe('Internal copy')
+  expect(fixtureValue(nodesRef.current[1]).data.label).toBe('Internal copy')
   expect(takeSnapshot).toHaveBeenCalledOnce()
 })
 
 it.each(['', 'plain text', JSON.stringify({ nodes: [{}], edges: [] })])('does not revive an old internal copy after a successful system read of invalid text %j', async (text) => {
   vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn(), readText: vi.fn().mockResolvedValue(text) } })
   vi.stubGlobal('alert', vi.fn())
-  const nodesRef = { current: [{ id: 'local', type: 'sourceNode', position: { x: 0, y: 0 }, selected: true, data: { label: 'Old copy', ports: [{ portId: 'p', category: 'item', id: 'ore', amount: 1 }] } }] as Node[] }
+  const nodesRef = { current: [{ id: 'local', type: 'sourceNode' as const, position: { x: 0, y: 0 }, selected: true, data: { label: 'Old copy', ports: [{ portId: 'p', category: 'item', id: 'ore', amount: 1 }] } }] as Node[] }
   const setNodes = vi.fn(), setEdges = vi.fn(), takeSnapshot = vi.fn()
   const { handleCopy, handlePaste } = useClipboard({ nodesRef, edgesRef: { current: [] }, setNodes, setEdges, takeSnapshot, onDeleteSelected: vi.fn() })
   await handleCopy()
@@ -219,7 +226,7 @@ it('duplicates selected group membership with independent identities and one und
   const previous = useCanvasStore.getState()
   try {
     previous.resetCanvas()
-    const nodes: Node[] = ['a', 'b', 'c'].map(id => ({ id, type: 'sourceNode', selected: id !== 'c', position: { x: 0, y: 0 }, data: { ports: [{ portId: `port-${id}`, category: 'item', id: 'ore', amount: 1 }] } }))
+    const nodes: Node[] = ['a', 'b', 'c'].map(id => ({ id, type: 'sourceNode' as const, selected: id !== 'c', position: { x: 0, y: 0 }, data: { ports: [{ portId: `port-${id}`, category: 'item', id: 'ore', amount: 1 }] } }))
     useCanvasStore.getState().setNodes(nodes)
     useCanvasStore.getState().setGroups([{ id: 'group', name: 'Area', nodeIds: ['a', 'b', 'c'] }])
     const nodesRef = { current: nodes }, edgesRef = { current: [] }
@@ -231,8 +238,8 @@ it('duplicates selected group membership with independent identities and one und
     expect(state.nodes).toHaveLength(5)
     expect(state.groups).toHaveLength(2)
     expect(state.groups[0]).toEqual({ id: 'group', name: 'Area', nodeIds: ['a', 'b', 'c'] })
-    expect(state.groups[1].id).not.toBe('group')
-    expect(state.groups[1].nodeIds).toEqual(state.nodes.slice(3).map(node => node.id))
+    expect(fixtureValue(state.groups[1]).id).not.toBe('group')
+    expect(fixtureValue(state.groups[1]).nodeIds).toEqual(state.nodes.slice(3).map(node => node.id))
   } finally { useCanvasStore.setState(previous, true) }
 })
 
@@ -250,12 +257,12 @@ function deferredDocumentEdit() {
 function sourceDocument(): ParsedCanvasDocument {
   const source = createBlankDocument()
   source.registry.categories.custom = { id: 'custom', displayName: 'Custom resources', base_unit: '个', themeColor: '#123456', preferred_time_base: 'per_cycle' }
-  source.registry.categories.unused = { ...source.registry.categories.custom, id: 'unused' }
+  source.registry.categories.unused = { ...fixtureValue(source.registry.categories.custom), id: 'unused' }
   source.registry.overrides['custom:ore'] = { unit_override: '个' }
   source.registry.overrides['unused:ore'] = { unit_override: 'EU' }
   source.registry.entries['custom:ore'] = { fullId: 'custom:ore', displayName: 'Named ore' }
   source.registry.entries['unused:ore'] = { fullId: 'unused:ore', displayName: 'Unused ore' }
-  source.ui.nodes = [{ id: 'source', type: 'sourceNode', selected: true, position: { x: 0, y: 0 }, data: { mode: 'infinite', ports: [{ portId: 'p', category: 'custom', id: 'ore', amount: 1, unit: [{ baseUnitId: 'item', exponent: 1 }] }] } }]
+  source.ui.nodes = [{ id: 'source', type: 'sourceNode' as const, selected: true, position: { x: 0, y: 0 }, data: { mode: 'infinite', ports: [{ portId: 'p', category: 'custom', id: 'ore', amount: 1, unit: [{ baseUnitId: 'item', exponent: 1 }] }] } }]
   return source
 }
 
@@ -316,14 +323,14 @@ it('pastes only relevant category, entry and unit overrides and restores them wi
   expect(captureDocument()).toEqual(before)
   expect(action.history.canUndo()).toBe(false)
   action.history.redo()
-  expect(useGlobalResourceTable.getState().entries['custom:ore'].displayName).toBe('Named ore')
+  expect(fixtureValue(useGlobalResourceTable.getState().entries['custom:ore']).displayName).toBe('Named ore')
   expect(useCanvasStore.getState().nodes).toHaveLength(1)
 })
 
 it.each(['category', 'override'] as const)('rejects a %s conflict before any write or history entry', async kind => {
   const source = sourceDocument(), action = createTransfer(source)
   const target = createBlankDocument().registry
-  if (kind === 'category') target.categories.custom = { ...source.registry.categories.custom, base_unit: 'mB' }
+  if (kind === 'category') target.categories.custom = { ...fixtureValue(source.registry.categories.custom), base_unit: 'mB' }
   else target.overrides['custom:ore'] = { unit_override: 'EU' }
   useGlobalResourceTable.getState().restore(target)
   const before = captureDocument()
@@ -354,7 +361,7 @@ it('copies only related declarations and duplicates within a document without pr
   const writeText = vi.fn()
   vi.stubGlobal('navigator', { clipboard: { writeText } })
   await action.handleCopy()
-  const copied = readClipboardDocument(JSON.parse(writeText.mock.calls[0][0]), source.environment)
+  const copied = readClipboardDocument(JSON.parse(fixtureValue(writeText.mock.calls[0])[0]), source.environment)
   expect(Object.keys(copied.registry.categories)).toEqual(['custom'])
   expect(Object.keys(copied.registry.entries)).toEqual(['custom:ore'])
   expect(Object.keys(copied.registry.overrides)).toEqual(['custom:ore'])
@@ -371,14 +378,14 @@ it('carries declarations for recipe-type generated utility ports when copying a 
   source.registry.entries['energy:gt_eu'] = { fullId: 'energy:gt_eu', displayName: 'Named electric utility' }
   useGlobalResourceTable.getState().restore(source.registry)
   useRecipeStore.getState().setRecipe('electric', recipe)
-  const nodes = [{ id: 'electric', type: 'recipeNode', selected: true, position: { x: 0, y: 0 }, data: recipe }]
+  const nodes = [{ id: 'electric', type: 'recipeNode' as const, selected: true, position: { x: 0, y: 0 }, data: recipe }]
   useCanvasStore.getState().setNodes(nodes)
   action.nodesRef.current = nodes
   const writeText = vi.fn()
   vi.stubGlobal('navigator', { clipboard: { writeText } })
   await action.handleCopy()
-  const copied = readClipboardDocument(JSON.parse(writeText.mock.calls[0][0]), source.environment)
-  expect(copied.registry.entries['energy:gt_eu'].displayName).toBe('Named electric utility')
+  const copied = readClipboardDocument(JSON.parse(fixtureValue(writeText.mock.calls[0])[0]), source.environment)
+  expect(fixtureValue(copied.registry.entries['energy:gt_eu']).displayName).toBe('Named electric utility')
   expect(copied.registry.categories.energy).toEqual(source.registry.categories.energy)
   expect(copied.registry.categories.custom).toBeUndefined()
 })

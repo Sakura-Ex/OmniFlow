@@ -1,3 +1,4 @@
+import { buildResourceId, isResourceCategory } from '@/common/utils/resourceId'
 import { useTranslation } from '@/common/i18n'
 import { categoryDisplayName } from '@/common/i18n/resourceLabels'
 import type { ModifierCardRenderProps } from '../../modifier.ui.types'
@@ -55,11 +56,11 @@ export function GtProbabilityOutputCardBody({ state, onChange, readOnly, recipeO
     <>
       {chanceOutputs.map((o) => {
         const catDisplayName = categoryDisplayName(o.category, categories[o.category]?.displayName ?? o.category)
-        const boostKey = getBoostKey(`${o.category}:${o.id}`)
-        const boostValue = Number(state[boostKey] ?? 0)
+        const boostKey = isResourceCategory(o.category) ? getBoostKey(buildResourceId(o.category, o.id)) : undefined
+        const boostValue = Number((boostKey ? state[boostKey] : undefined) ?? 0)
 
         return (
-          <Field key={`${o.category}:${o.id}`} label={t('editor.chanceBoost')}>
+          <Field key={JSON.stringify([o.category, o.id])} label={t('editor.chanceBoost')}>
             <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
               <input
                 value={catDisplayName}
@@ -76,8 +77,8 @@ export function GtProbabilityOutputCardBody({ state, onChange, readOnly, recipeO
                 value={boostValue}
                 min={0}
                 step={0.01}
-                readOnly={readOnly}
-                onChange={(e) => onChange(boostKey, Number(e.target.value))}
+                readOnly={readOnly || !boostKey}
+                onChange={(e) => { if (boostKey) onChange(boostKey, Number(e.target.value)) }}
                 style={{ flex: '0 0 80px', minWidth: 0 }}
               />
             </div>

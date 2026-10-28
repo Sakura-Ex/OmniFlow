@@ -1,22 +1,25 @@
 """Expose the versioned mathematical LP service over HTTP."""
 
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 import logging
 from time import perf_counter
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
+from starlette.exceptions import HTTPException
 
 from backend.solver import LPResponse
 from backend.solver.runtime import SolverRuntime
-from backend.solver.schema import Diagnostic, Timings
+from backend.solver.schema import Diagnostic, Timings, Identifier
 from backend.http_policy import BodyLimitMiddleware, allowed_origins
 
 logger = logging.getLogger(__name__)
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Own the bounded solver workers for the complete application lifetime."""
     app.state.solver_runtime = SolverRuntime()
     await app.state.solver_runtime.start()
@@ -52,19 +55,31 @@ async def invalid_request(_request: Request, error: RequestValidationError) -> J
     return http_response(result)
 
 
+@app.exception_handler(HTTPException)
+async def body_decoding_failure(request: Request, error: HTTPException) -> Response:
+    """Normalize only the calculation parser failures wrapped by FastAPI."""
+    # FastAPI wraps non-JSONDecodeError parser failures in HTTP 400 with a cause.
+    # Preserve unrelated HTTP errors rather than globally rewriting every 400.
+    route_path = getattr(request.scope.get("route"), "path", None)
+    if error.status_code == 400 and request.method == "POST" and route_path in ("/api/calculate", "/api/debug"):
+        cause = error.__cause__
+        if isinstance(cause, UnicodeDecodeError):
+            code, message = "body_invalid_encoding", "Request body must contain valid Unicode JSON"
+        elif isinstance(cause, RecursionError):
+            code, message = "body_json_depth_exceeded", "Request JSON exceeds the supported nesting depth"
+        else:
+            return await http_exception_handler(request, error)
+        return await invalid_request(request, RequestValidationError([
+            {"type": code, "loc": ("body",), "msg": message},
+        ]))
+    return await http_exception_handler(request, error)
+
+
 @app.get("/api/health")
 async def health() -> dict[str, str]:
     """Provide a cheap event-loop responsiveness probe."""
-    return {"status": "ok", "schema_version": "omniflow.lp.v1"}
+    return {"status": "ok", "schema_version": "omniflow.lp.v2"}
 
-
-
-@app.middleware("http")
-async def request_clock(request: Request, call_next):
-    """Start the budget before request body parsing and route validation."""
-    if not hasattr(request.state, "started"):
-        request.state.started = perf_counter()
-    return await call_next(request)
 
 
 async def run_calculation(payload: dict, request: Request) -> JSONResponse:
@@ -99,8 +114,9 @@ async def debug(payload: dict, request: Request) -> JSONResponse:
     return await run_calculation(payload, request)
 
 
-@app.delete("/api/calculate/{request_id}")
-async def cancel_queued(request_id: str, request: Request) -> dict[str, bool]:
-    """Cancel an explicitly identified queued request; never claim native termination."""
+@app.delete("/api/calculate/{request_id}", deprecated=True)
+@app.delete("/api/calculate")
+async def cancel_queued(request_id: Identifier, request: Request) -> dict[str, bool]:
+    """Cancel by opaque query identity; retain the legacy single-segment route."""
     cancelled = await request.app.state.solver_runtime.cancel(request_id)
     return {"cancelled": cancelled}

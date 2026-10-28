@@ -1,6 +1,7 @@
-import { gtEuPerTick } from './gtUnits'
+import { multiplyFinite, divideFinite, powIntegerFinite } from '@/common/numeric/finiteArithmetic'
+import { gtEuPerTick } from '@/data/recipeTypes/gtUnits'
 import type { RecipeModifierDefinition, PipelineContext } from '../../modifier.types'
-import { GT_VOLTAGE_TIERS, computePowerPool, toGtHatches } from './gtPower'
+import { GT_VOLTAGE_TIERS, computePowerPool, toGtHatches } from '@/data/recipeTypes/gtPower'
 import { UnitSystem } from '@/common/units/UnitSystem'
 import { DEFAULT_UNIT_SNAPSHOT } from '@/common/units/defaults'
 
@@ -64,7 +65,7 @@ type GtOverclockResult = {
  * @returns A {@link GtOverclockResult} describing whether the machine can start, the overclock count, and the final values.
  * @param units - Explicit unit system for the captured environment.
  */
-export function evaluateGtOverclock(
+function evaluateGtOverclock(
   uiState: Record<string, unknown>,
   baseEuPerTick: number,
   workingEuPerTick: number,
@@ -100,17 +101,17 @@ export function evaluateGtOverclock(
   let ticks = baseTicks
   let oc = 0
 
-  while (eu * 4 <= totalEuPerTick) {
-    const nextTicks = Math.floor(baseTicks / Math.pow(timeDivisor, oc + 1))
+  while (multiplyFinite(eu, 4, 'Overclock power') <= totalEuPerTick) {
+    const nextTicks = Math.floor(divideFinite(baseTicks, powIntegerFinite(timeDivisor, oc + 1, 'Overclock duration divisor'), 'Overclock ticks'))
     if (nextTicks < 1) break
-    eu *= 4
+    eu = multiplyFinite(eu, 4, 'Overclock power')
     ticks = nextTicks
     oc++
   }
 
   return {
     canStart: true, actualOverclockCount: oc,
-    finalEuPerTick: eu, finalDurationScale: oc === 0 ? 1 : 1 / Math.pow(timeDivisor, oc),
+    finalEuPerTick: eu, finalDurationScale: oc === 0 ? 1 : divideFinite(1, powIntegerFinite(timeDivisor, oc, 'Overclock duration divisor'), 'Overclock duration scale'),
     finalTicks: ticks, finalDurationSeconds: units.ticksToSeconds(ticks),
     totalEuPerTick, highestTier,
   }
@@ -121,11 +122,11 @@ export function evaluateGtOverclock(
  *
  * Evaluates the overclocking pipeline: if the machine's energy pool is sufficient,
  * it quadruples EU/t and reduces duration accordingly. When the machine cannot start,
- * `machineStopped` is set while final port evidence remains available.
+ * the skipped transformation is recorded in trace; final eligibility belongs to the recipe type.
  */
 export const gtOverclockerModifier: RecipeModifierDefinition = {
   apiVersion: 2,
-  version: 2,
+  version: 3,
   id: 'gt_overclocker',
   after: ['gt_parallel'],
   name: 'GT Overclocker',
@@ -152,7 +153,7 @@ export const gtOverclockerModifier: RecipeModifierDefinition = {
     )
 
     if (!result.canStart) {
-      return { machineStopped: true, reason: '供电不足，请提高能源仓电压或数量。' }
+      return { reason: '供电不足，请提高能源仓电压或数量。' }
     }
 
     return {
@@ -160,7 +161,7 @@ export const gtOverclockerModifier: RecipeModifierDefinition = {
       utilityInputs: ctx.utilityInputs.map((r) =>
         r.utility_type === 'energy:gt_eu'
           ? { ...r, amount: ctx.units.fromRate(
-            ctx.units.toRate(r.amount, r.unit ?? [{ baseUnitId: 'EU', exponent: 1 }], r.time_base ?? 'rate_per_tick', ctx.durationSeconds) * Math.pow(4, result.actualOverclockCount),
+            multiplyFinite(ctx.units.toRate(r.amount, r.unit ?? [{ baseUnitId: 'EU', exponent: 1 }], r.time_base ?? 'rate_per_tick', ctx.durationSeconds), powIntegerFinite(4, result.actualOverclockCount, 'Overclock rate factor'), `Overclock ${r.id} rate`),
             r.unit ?? [{ baseUnitId: 'EU', exponent: 1 }], r.time_base ?? 'rate_per_tick', result.finalDurationSeconds
           ) }
           : { ...r }

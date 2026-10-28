@@ -1,4 +1,6 @@
-import type { Node, Edge } from 'reactflow'
+import type { Edge } from 'reactflow'
+import type { GraphNode as Node } from '@/common/types/graphNode'
+import { assertRecipeNodeData } from '@/common/schemas/recipe.schema'
 import type { RecipeNodeData } from '@/common/types/recipe'
 import { normalizeCanvasNode } from './canvas.validators'
 
@@ -13,8 +15,9 @@ export function normalizeGraph(nodes: Node[], edges: Edge[], recipes: Record<str
   const nextRecipes: Record<string, RecipeNodeData> = {}
   const nextNodes = nodes.map((node) => {
     const normalized = normalizeCanvasNode(node.type === 'recipeNode' ? { ...node, data: recipes[node.id] ?? node.data } : node)
-    if (node.type === 'recipeNode') {
-      const recipe = normalized.data as RecipeNodeData
+    if (normalized.type === 'recipeNode') {
+      const recipe = normalized.data
+      assertRecipeNodeData(recipe)
       recipe.inputs = recipe.base_inputs ?? recipe.inputs
       recipe.outputs = recipe.base_outputs ?? recipe.outputs
       nextRecipes[node.id] = recipe

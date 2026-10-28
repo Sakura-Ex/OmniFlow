@@ -1,6 +1,7 @@
+import { fixtureValue } from '../../../fixtures/assertions'
 import { describe, expect, it, vi } from 'vitest'
 import { LPResponseSchema } from '@/common/types/lp'
-import { portKey } from './topology'
+import { portKey } from '@/common/utils/portAddress'
 import { compileNetwork } from './networkCompiler'
 import { buildDiagnosticModel, explainActiveLimits, runNetworkDiagnostics } from './diagnostics'
 import { compilerFixture } from '../../../fixtures/compiler/cases'
@@ -143,8 +144,8 @@ describe('bounded structured infeasibility diagnostics', () => {
     const capacityId = model.request.inequalities.row_ids[0]
     evidence.row_residuals = [{ ...evidence.row_residuals[0], row_id: capacityId, kind: 'inequality', slack: 0 }]
     evidence.bound_slacks = [
-      { ...evidence.bound_slacks[0], variable_id: 'operation:r', upper_slack: 0.5 },
-      { ...evidence.bound_slacks[0], variable_id: `source:${portKey('s', 's')}`, upper_slack: 7.5 },
+      { ...fixtureValue(evidence.bound_slacks[0]), variable_id: 'operation:r', upper_slack: 0.5 },
+      { ...fixtureValue(evidence.bound_slacks[0]), variable_id: `source:${portKey('s', 's')}`, upper_slack: 7.5 },
     ]
     const limits = explainActiveLimits(model, response)
     expect(limits.find(item => item.id === capacityId)).toMatchObject({ kind: 'capacity', resourceId: 'item:service', unitLabel: '个', atLimit: true })

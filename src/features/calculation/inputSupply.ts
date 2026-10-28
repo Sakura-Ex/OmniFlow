@@ -1,7 +1,8 @@
-import type { Node, Edge } from 'reactflow'
+import type { Edge } from 'reactflow'
+import type { GraphNode as Node } from '@/common/types/graphNode'
 import type { GraphPort } from './graphPorts'
 import type { NetworkConfiguration } from './networkConfig'
-import { portKey } from './topology'
+import { portKey } from '@/common/utils/portAddress'
 
 /**
  * Explicitly mark eligible unconnected recipe inputs as unlimited external supply.

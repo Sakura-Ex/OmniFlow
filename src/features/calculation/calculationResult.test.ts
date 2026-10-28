@@ -1,3 +1,6 @@
+import { fixtureValue } from '../../../fixtures/assertions'
+import type { GraphNode } from '@/common/types/graphNode'
+import { endpointNode } from '../../../fixtures/graphNodes'
 import { describe, expect, it } from 'vitest'
 import type { LPResponse } from '@/common/types/lp'
 import { DEFAULT_UNIT_SNAPSHOT } from '@/common/units/defaults'
@@ -10,8 +13,8 @@ import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 
 const nodes = [
-  { id: 's', type: 'sourceNode', position: { x: 0, y: 0 }, data: { mode: 'limit', ports: [{ category: 'item', id: 'water', portId: 'out', amount: 10 }] } },
-  { id: 't', type: 'targetNode', position: { x: 300, y: 0 }, data: { mode: 'demand', ports: [{ category: 'item', id: 'water', portId: 'in', amount: 10 }] } },
+  { id: 's', type: 'sourceNode' as const, position: { x: 0, y: 0 }, data: { mode: 'limit' as const, ports: [{ category: 'item', id: 'water', portId: 'out', amount: 10 }] } },
+  { id: 't', type: 'targetNode' as const, position: { x: 300, y: 0 }, data: { mode: 'demand' as const, ports: [{ category: 'item', id: 'water', portId: 'in', amount: 10 }] } },
 ]
 const edges = [{ id: 'edge', source: 's', target: 't', sourceHandle: 'out', targetHandle: 'in' }]
 const configuration = () => nodes.reduce((config, node) => configureEndpointPorts(config, node, DEFAULT_UNIT_SNAPSHOT), emptyNetworkConfiguration())
@@ -37,7 +40,7 @@ describe('compiled result presentation', () => {
   })
   it('cleans removed node configuration and clears all policies on reset', () => {
     useCanvasStore.setState({ nodes, edges, networkConfiguration: configuration() })
-    useCanvasStore.getState().setNodes([nodes[0]])
+    useCanvasStore.getState().setNodes([fixtureValue(nodes[0])])
     expect(Object.keys(useCanvasStore.getState().networkConfiguration.ports)).toEqual(['["s","out"]'])
     useCanvasStore.getState().clearAll()
     expect(useCanvasStore.getState().networkConfiguration).toEqual(emptyNetworkConfiguration())
@@ -58,7 +61,13 @@ describe('calculation lifecycle', () => {
   })
   it('ignores result and selection changes but detects port, topology and environment edits', () => {
     const key = calculationDocumentKey(nodes, edges, {}, configuration(), DEFAULT_UNIT_SNAPSHOT)
-    expect(calculationDocumentKey(nodes.map(node => ({ ...node, selected: true, data: { ...node.data, actual_amounts: { out: 10 } } })), edges, {}, configuration(), DEFAULT_UNIT_SNAPSHOT)).toBe(key)
+    const resultNodes = nodes.map(node => {
+      const changed: GraphNode = structuredClone(node)
+      changed.selected = true
+      changed.data.actual_amounts = { out: 10 }
+      return changed
+    })
+    expect(calculationDocumentKey(resultNodes, edges, {}, configuration(), DEFAULT_UNIT_SNAPSHOT)).toBe(key)
     expect(calculationDocumentKey(nodes, [], {}, configuration(), DEFAULT_UNIT_SNAPSHOT)).not.toBe(key)
     expect(calculationDocumentKey(nodes, edges, {}, configuration(), { ...DEFAULT_UNIT_SNAPSHOT, ticksPerSecond: 40 })).not.toBe(key)
   })
@@ -67,7 +76,12 @@ describe('calculation lifecycle', () => {
     const recipes = { r: recipe }
     const key = calculationDocumentKey(nodes, edges, recipes, configuration(), DEFAULT_UNIT_SNAPSHOT)
     expect(calculationDocumentKey(nodes, edges, { r: { ...recipe, is_implemented: true } }, configuration(), DEFAULT_UNIT_SNAPSHOT)).toBe(key)
-    const displayNodes = nodes.map(node => ({ ...node, position: { x: node.position.x + 400, y: -100 }, data: { ...node.data, ports: node.data.ports.map(port => ({ ...port, displayUnit: [{ baseUnitId: 'count', prefixId: 'kilo', exponent: 1 }] })) } }))
+    const displayNodes: GraphNode[] = structuredClone(nodes)
+    for (const node of displayNodes) {
+      const endpoint = endpointNode(node)
+      endpoint.position = { x: endpoint.position.x + 400, y: -100 }
+      endpoint.data.ports = endpoint.data.ports.map(port => ({ ...port, displayUnit: [{ baseUnitId: 'count', prefixId: 'kilo', exponent: 1 }] }))
+    }
     const displayRecipes = { r: { ...recipe, inputs: recipe.inputs.map(port => ({ ...port, displayUnit: [{ baseUnitId: 'count', prefixId: 'kilo', exponent: 1 }] })) } }
     expect(calculationDocumentKey(displayNodes, edges.map(edge => ({ ...edge, selected: true, style: { stroke: 'red' } })), displayRecipes, configuration(), DEFAULT_UNIT_SNAPSHOT)).toBe(key)
     const changedInput = { r: { ...recipe, inputs: [{ ...recipe.inputs[0], amount: 2 }] } }

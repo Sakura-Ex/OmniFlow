@@ -5,7 +5,7 @@ import { create } from 'zustand'
 import { resolveResourceUnit } from '@/common/utils/resourceUnit'
 import type { ResourceCategoryDef, ResourceEntry, ResolvedResourceProps, UnitOverride, GlobalResourceTableState } from '@/common/types/registry'
 import { DEFAULT_RESOURCE_CATEGORIES, DEFAULT_OVERRIDES } from './registry.defaults'
-import { DEFAULT_RESOURCE_CATEGORY } from '@/common/utils/resourceId'
+import { DEFAULT_RESOURCE_CATEGORY, assertFullResourceId, validateResourceRegistryIdentity } from '@/common/utils/resourceId'
 
 const registerLabel = (label: string) => {
   const state = useSettingsStore.getState()
@@ -31,12 +31,7 @@ const initialEntries: Record<string, ResourceEntry> = {}
 export const useGlobalResourceTable = create<GlobalResourceTableState>((set, get) => ({
   apply: (snapshot) => {
     const next = structuredClone(snapshot)
-    for (const [id, category] of Object.entries(next.categories)) {
-      if (!id.trim() || id.startsWith('__new_') || category.id !== id) throw new Error('Invalid category identity')
-    }
-    for (const id of Object.keys(next.overrides)) {
-      if (!/^[^:]+:.+$/.test(id) || id.startsWith('__new_')) throw new Error('Invalid resource identity')
-    }
+    validateResourceRegistryIdentity(next)
     const settings = useSettingsStore.getState()
     const definitions = [...settings.units.definitions]
     const labels = [...Object.values(next.categories).map((c) => c.base_unit), ...Object.values(next.overrides).map((o) => o.unit_override).filter((v): v is string => v !== undefined)]
@@ -50,6 +45,7 @@ export const useGlobalResourceTable = create<GlobalResourceTableState>((set, get
     set(next)
   },
   restore: (snapshot) => {
+    validateResourceRegistryIdentity(snapshot)
     cache.clear()
     set(snapshot)
   },
@@ -63,6 +59,7 @@ export const useGlobalResourceTable = create<GlobalResourceTableState>((set, get
    * @returns The updated state.
    */
   addCategory: (def) => {
+    validateResourceRegistryIdentity({ categories: { [def.id]: def }, overrides: {}, entries: {} })
     registerLabel(def.base_unit)
     return set((state) => {
     const next = { ...state.categories, [def.id]: def }
@@ -78,9 +75,13 @@ export const useGlobalResourceTable = create<GlobalResourceTableState>((set, get
    * @returns The updated state.
    */
   updateCategory: (id, patch) => {
+    const existing = get().categories[id]
+    if (!existing) throw new Error(`Unknown category identity: ${id}`)
+    const category = { ...existing, ...patch }
+    validateResourceRegistryIdentity({ categories: { [id]: category }, overrides: {}, entries: {} })
     if (patch.base_unit) registerLabel(patch.base_unit)
     return set((state) => {
-    const next = { ...state.categories, [id]: { ...state.categories[id], ...patch } }
+    const next = { ...state.categories, [id]: category }
     cache.clear()
     return { categories: next }
     })
@@ -104,6 +105,7 @@ export const useGlobalResourceTable = create<GlobalResourceTableState>((set, get
    * @returns The updated state.
    */
   setOverride: (fullId, def) => {
+    assertFullResourceId(fullId)
     if (def.unit_override) registerLabel(def.unit_override)
     return set((state) => {
     const next = { ...state.overrides, [fullId]: def }
@@ -130,6 +132,7 @@ export const useGlobalResourceTable = create<GlobalResourceTableState>((set, get
    * @returns The updated state.
    */
   ensureEntry: (fullId) => set((state) => {
+    assertFullResourceId(fullId)
     if (state.entries[fullId]) return state
     const next = { ...state.entries, [fullId]: { fullId } }
     cache.clear()
@@ -143,6 +146,8 @@ export const useGlobalResourceTable = create<GlobalResourceTableState>((set, get
    * @returns The updated state.
    */
   setEntry: (fullId, patch) => set((state) => {
+    assertFullResourceId(fullId)
+    if (patch.fullId !== undefined && patch.fullId !== fullId) throw new Error(`Resource entry identity mismatch: ${fullId}`)
     const next = { ...state.entries, [fullId]: { ...state.entries[fullId], ...patch, fullId } }
     cache.clear()
     return { entries: next }

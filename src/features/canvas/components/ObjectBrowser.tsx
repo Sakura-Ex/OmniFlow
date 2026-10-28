@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { GroupAction } from '../groupCommands'
 import { Icon } from '@/common/components/Icon'
 import { Combobox } from '@/common/components/Combobox'
-import { parseNormalizedKey } from '@/common/utils/resourceId'
+import { parseResourceId } from '@/common/utils/resourceId'
 import { useTranslation, type UiTranslationKey } from '@/common/i18n'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
@@ -69,8 +69,8 @@ export function ObjectBrowser({ onGroup, onSelectMany, onLocateMany, onSelect, o
   const objects = useMemo(() => deriveBrowserObjects({ nodes, edges, issues, diagnostics, recipes, environment, entries, acceptedResult, calculationStatus }), [nodes, edges, issues, diagnostics, recipes, environment, entries, acceptedResult, calculationStatus])
   const resourceIds = useMemo(() => [...new Set(objects.flatMap(object => object.resourceIds))].sort(), [objects])
   const resourceMissing = resourceId !== '' && !resourceIds.includes(resourceId)
-  const resourceOptions = [{ value: '', label: t('workspace.allResources') }, ...resourceIds.map(id => ({ value: id, label: `${entries[id]?.displayName || parseNormalizedKey(id).id} · ${id}` })),
-    ...(resourceMissing ? [{ value: resourceId, label: `${entries[resourceId]?.displayName || parseNormalizedKey(resourceId).id} · ${resourceId}`, disabled: true }] : [])]
+  const resourceOptions = [{ value: '', label: t('workspace.allResources') }, ...resourceIds.map(id => ({ value: id, label: `${entries[id]?.displayName || parseResourceId(id).id} · ${id}` })),
+    ...(resourceMissing ? [{ value: resourceId, label: `${entries[resourceId]?.displayName || parseResourceId(resourceId).id} · ${resourceId}`, disabled: true }] : [])]
   const visible = useMemo(() => {
     const matched = new Set(filterBrowserObjects(objects, query).map(object => object.id))
     const groupMatches = new Set(groups.filter(group => group.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())).flatMap(group => group.nodeIds))

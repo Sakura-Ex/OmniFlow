@@ -1,3 +1,4 @@
+import { fixtureValue } from '../../../fixtures/assertions'
 import { describe, expect, it } from 'vitest'
 import baseline from '../../../fixtures/canvas/baseline.json'
 import { readCanvasDocument, validateCanvasDocument, encodeCanvasDocument } from './canvasDocument'
@@ -25,6 +26,16 @@ describe('current document validation', () => {
     for (const field of ['environment', 'registry', 'networkConfiguration'] as const) expect(() => validateCanvasDocument({ ...expanded, [field]: undefined })).toThrow()
     expect(() => validateCanvasDocument({ ...expanded, ui: { ...expanded.ui, groups: undefined } })).toThrow()
     expect(() => validateCanvasDocument({ ...expanded, environment: { ...expanded.environment, ticksPerSecond: 0 } })).toThrow()
+  })
+
+  it('rejects a recipe view without its authoritative domain record even when view data remains', () => {
+    const expanded = document()
+    const view = expanded.ui.nodes.find(node => node.type === 'recipeNode')!
+    expect(view.data).toEqual(expanded.domain.recipes[view.id])
+    delete expanded.domain.recipes[view.id]
+    const before = structuredClone(expanded)
+    expect(() => validateCanvasDocument(expanded)).toThrow(`Missing recipe: ${view.id}`)
+    expect(expanded).toEqual(before)
   })
 
   it('requires current recipe-type references and validates fixed-port overrides', () => {
@@ -69,25 +80,25 @@ describe('current document validation', () => {
 
   it('rejects duplicate graph identities, nonfinite amounts and unknown units', () => {
     const expanded = document()
-    expanded.ui.nodes.push(structuredClone(expanded.ui.nodes[0]))
+    expanded.ui.nodes.push(structuredClone(fixtureValue(expanded.ui.nodes[0])))
     expect(() => validateCanvasDocument(expanded)).toThrow('Duplicate graph identity')
     expanded.ui.nodes.pop()
     expanded.ui.edges.push(structuredClone(expanded.ui.edges[0]))
     expect(() => validateCanvasDocument(expanded)).toThrow('Duplicate graph identity')
     expanded.ui.edges.pop()
     const source = expanded.ui.nodes.find(node => node.type === 'sourceNode')!
-    source.data.ports[0].amount = Infinity
+    fixtureValue(fixtureValue(source.data.ports)[0]).amount = Infinity
     expect(() => validateCanvasDocument(expanded)).toThrow()
-    source.data.ports[0].amount = 1
-    source.data.ports[0].unit = [{ baseUnitId: 'unknown', exponent: 1 }]
+    fixtureValue(fixtureValue(source.data.ports)[0]).amount = 1
+    fixtureValue(fixtureValue(source.data.ports)[0]).unit = [{ baseUnitId: 'unknown', exponent: 1 }]
     expect(() => validateCanvasDocument(expanded)).toThrow('Unknown unit')
   })
 
   it('rejects incompatible endpoint display units while preserving valid rate prefixes', () => {
     const expanded = document(), source = expanded.ui.nodes.find(node => node.type === 'sourceNode')!
-    source.data.ports[0].displayUnit = [{ baseUnitId: 'item', prefixId: 'k', exponent: 1 }, { baseUnitId: 's', exponent: -1 }]
+    fixtureValue(fixtureValue(source.data.ports)[0]).displayUnit = [{ baseUnitId: 'item', prefixId: 'k', exponent: 1 }, { baseUnitId: 's', exponent: -1 }]
     expect(() => validateCanvasDocument(expanded)).not.toThrow()
-    source.data.ports[0].displayUnit = [{ baseUnitId: 'g', exponent: 1 }, { baseUnitId: 's', exponent: -1 }]
+    fixtureValue(fixtureValue(source.data.ports)[0]).displayUnit = [{ baseUnitId: 'g', exponent: 1 }, { baseUnitId: 's', exponent: -1 }]
     expect(() => validateCanvasDocument(expanded)).toThrow('Incompatible')
   })
 

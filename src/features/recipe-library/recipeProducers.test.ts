@@ -7,7 +7,7 @@ import { buildRecipeProducerCatalog, filterRecipeProducers } from './recipeProdu
 const entries = () => {
   const parsed = parseRecipePackage(packageText)
   if (!parsed.package) throw new Error('Invalid test package')
-  return previewRecipeImport(parsed.package, [], { entries: [], heads: [] }).rows.map(row => row.candidate)
+  return previewRecipeImport(parsed.package, [], { entries: [], heads: [], issues: [], storage: { entryIds: [], sourceKeys: [] } }).rows.map(row => row.candidate)
 }
 
 it('finds producers by complete resource identity rather than matching consumers or ID fragments', () => {

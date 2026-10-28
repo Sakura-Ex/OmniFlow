@@ -8,6 +8,13 @@ import { machineResultList, resourceResultList, type ResultResourceListOptions }
 const evidence = (): ResultEvidence => ({ environment: structuredClone(DEFAULT_UNIT_SNAPSHOT), recipes: {}, resources: {}, targets: [], netKinds: {} })
 const options = (overrides: Partial<ResultResourceListOptions> = {}): ResultResourceListOptions => ({ kind: 'flow', query: '', categoryId: '', sort: 'quantity', locale: 'en-US', ...overrides })
 
+it.each(['Global_item', 'Net_item', 'Void_item', 'item'])('filters qualified %s identities without interpreting routing prefixes', category => {
+  const resourceId = `${category}:iron_ingot`
+  const result = resourceResultList({ [resourceId]: 1 }, evidence(), options({ categoryId: category, sort: 'name' }))
+  expect(result.matched).toBe(1)
+  expect(result.groups[0]?.rows).toEqual([{ resourceId, name: 'iron_ingot', amount: 1 }])
+})
+
 it('compares canonical g/kg and L/mL quantities without applying display scales twice', () => {
   const input = evidence()
   input.resources = {

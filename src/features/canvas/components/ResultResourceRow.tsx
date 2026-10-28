@@ -1,5 +1,5 @@
 import { useTranslation } from '@/common/i18n'
-import { parseNormalizedKey } from '@/common/utils/resourceId'
+import { parseResourceId } from '@/common/utils/resourceId'
 import type { ResultEvidence } from '../resultEvidence'
 import { resultQuantity } from '../resultSummary'
 import styles from './SystemHUD.module.css'
@@ -14,7 +14,7 @@ import styles from './SystemHUD.module.css'
  */
 export function ResultResourceRow({ resourceId, amount, evidence, kind = 'flow' }: { resourceId: string; amount?: number; evidence: ResultEvidence; kind?: 'flow' | 'occupancy' }) {
   const { t } = useTranslation()
-  const name = evidence.resources[resourceId]?.name || parseNormalizedKey(resourceId).id
+  const name = evidence.resources[resourceId]?.name || parseResourceId(resourceId).id
   const quantity = resultQuantity(resourceId, amount, evidence, kind)
   const label = `${name} · ${resourceId}${evidence.resources[resourceId]?.global ? ` · ${t('shell.globalBus')}` : ''}`
   return <div className={styles.resourceRow}>

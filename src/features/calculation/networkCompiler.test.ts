@@ -1,16 +1,63 @@
+import { createBlankDocument } from '@/features/file-io/createBlankDocument'
+import { configureEndpointPorts } from './endpointConfiguration'
+import { graphPorts } from './graphPorts'
+import { recirculationFixture } from '../../../fixtures/compiler/numericalCases'
+import numericalModels from '../../../fixtures/compiler/numerical-models.json'
+import { fixtureValue } from '../../../fixtures/assertions'
+import { endpointNode } from '../../../fixtures/graphNodes'
 import { compilerFixture, compilerCases } from '../../../fixtures/compiler/cases'
 import fixtures from '../../../fixtures/compiler/models.json'
 import { describe, expect, it, vi } from 'vitest'
 import * as pipeline from '@/features/modifier/modifier.pipeline'
 import { compileNetwork } from './networkCompiler'
 import { remapNetworkConfiguration, NetworkConfigurationSchema } from './networkConfig'
-import { portKey } from './topology'
+import { portKey } from '@/common/utils/portAddress'
 import { recipeInputSupply } from '../../../fixtures/compiler/inputSupplyCases'
 import { splitterFixture } from '../../../fixtures/compiler/splitterCases'
 import { UnitSystem } from '@/common/units/UnitSystem'
 import { inspectNetworkTopology } from './networkTopology'
 
 describe('strict final-port network compiler', () => {
+  it('retains persisted integer configuration range while rejecting fractions', () => {
+    const large = Number.MAX_SAFE_INTEGER + 1
+    const configuration = { version: 1, ports: {}, machines: { machine: { installed: large, existing: large, operatingUpper: null } }, minimizeMachines: { priority: large, weight: 1, scale: 1 } }
+    expect(NetworkConfigurationSchema.parse(configuration)).toEqual(configuration)
+    expect(NetworkConfigurationSchema.safeParse({ ...configuration, machines: { machine: { installed: 1.5, operatingUpper: null } } }).success).toBe(false)
+    expect(NetworkConfigurationSchema.safeParse({ ...configuration, minimizeMachines: { priority: 1.5, weight: 1, scale: 1 } }).success).toBe(false)
+  })
+
+  it('rejects a recipe node whose authoritative recipe is missing', () => {
+    const input = compilerFixture()
+    expect(() => compileNetwork(input)).not.toThrow()
+    input.nodes.push({ id: 'unfinished', type: 'recipeNode', position: { x: 0, y: 0 }, data: {} })
+    expect(() => compileNetwork(input)).toThrow()
+  })
+
+  it.each([
+    { type: 'sourceNode' as const, data: {} },
+    { type: 'targetNode' as const, data: {} },
+    { type: 'sourceNode' as const, data: { ports: [] } },
+    { type: 'targetNode' as const, data: { ports: [] } },
+  ])('rejects a $type endpoint with $data', ({ type, data }) => {
+    const input = compilerFixture()
+    expect(() => compileNetwork(input)).not.toThrow()
+    input.nodes.push({ id: 'unfinished', type, position: { x: 0, y: 0 }, data })
+    expect(() => compileNetwork(input)).toThrow('Endpoint unfinished has no ports')
+  })
+
+  it('requires installed GT power capacity independently of external energy supply', () => {
+    const input = compilerFixture()
+    Object.assign(fixtureValue(input.recipes.r), {
+      system: 'gregtech', recipe_type_id: 'gt_electric', recipe_type_parameters: { eu_per_tick: 32 },
+      recipe_type_configuration: { energyHatches: [] },
+    })
+    input.configuration!.ports[portKey('r', 'utility-gt_energy')] = { scopeId: 'document', busId: 'default', semantics: { kind: 'flow' }, boundary: { kind: 'source', capacity: null } }
+    const powered = structuredClone(input)
+    fixtureValue(powered.recipes.r).recipe_type_configuration = { energyHatches: [{ tier: 'LV', amps: 1 }] }
+    expect(() => compileNetwork(powered)).not.toThrow()
+    expect(() => compileNetwork(input)).toThrow()
+  })
+
   it.each([1, 5, 20])('keeps capacity quantity independent of cycle duration and time-base conversion (%s seconds)', duration => {
     const input = compilerFixture()
     input.recipes.r.duration_seconds = duration
@@ -130,7 +177,7 @@ describe('strict final-port network compiler', () => {
     expect(() => compileNetwork(input)).toThrow('Missing positive flow source')
     input.recipes.r.inputs[1].routing_mode = 'global'
     input.recipes.r.inputs[0].routing_mode = 'global'
-    input.nodes[1].data.ports[0].routing_mode = 'global'
+    fixtureValue(endpointNode(input.nodes[1]).data.ports[0]).routing_mode = 'global'
     input.edges.shift()
     expect(compileNetwork(input).nets.filter(net => net.resourceId === 'item:ore')).toHaveLength(1)
     input.configuration!.ports[portKey('r', 'coolant')] = { scopeId: 'other', busId: 'default', semantics: { kind: 'flow' } }
@@ -153,4 +200,67 @@ describe('strict final-port network compiler', () => {
     const copied = remapNetworkConfiguration(input.configuration!, {}, { [portKey('r', 'capacity')]: portKey('copy', 'new') })
     expect(copied.ports[portKey('copy', 'new')]).toBeDefined()
   })
+})
+
+it.each([false, true])('retains the shared-Net residual before sparse zero removal (reverse=%s)', reverse => {
+  const input = recirculationFixture([1e16, 1])
+  if (reverse) input.recipes.r!.inputs.reverse()
+  const model = compileNetwork(input)
+  const ore = model.ports.find(port => port.portId === 'return')!
+  const rowId = Object.entries(model.provenance.rows).find(([, origin]) => origin.netId === ore.netId)![0]
+  const row = model.request.equalities.row_ids.indexOf(rowId)
+  expect(model.request.equalities.entries).toContainEqual({ row, col: 0, value: -1 })
+})
+
+it('matches the maintained normal-scale recirculation solver request', () => {
+  expect(compileNetwork(recirculationFixture()).request).toEqual(numericalModels[0]!.request)
+})
+
+it('removes exact shared-Net cancellation and retains the smallest subnormal coefficient', () => {
+  for (const residual of [0, Number.MIN_VALUE]) {
+    const input = recirculationFixture([1, residual])
+    const model = compileNetwork(input)
+    const ore = model.ports.find(port => port.portId === 'return')!
+    const rowId = Object.entries(model.provenance.rows).find(([, origin]) => origin.netId === ore.netId)![0]
+    const row = model.request.equalities.row_ids.indexOf(rowId)
+    const entry = model.request.equalities.entries.find(item => item.row === row && item.col === 0)
+    if (residual === 0) expect(entry).toBeUndefined()
+    else expect(entry?.value).toBe(-Number.MIN_VALUE)
+  }
+})
+
+it('aggregates capacity availability with every installed-load contribution before rounding', () => {
+  const input = recirculationFixture([1e16, 1])
+  input.edges = input.edges.filter(edge => edge.id === 'delivery')
+  input.nodes = input.nodes.filter(node => node.id !== 's')
+  delete input.configuration!.ports[portKey('s', 's')]
+  input.configuration!.machines.r = { installed: 1, operatingUpper: null }
+  for (const port of [...input.recipes.r!.inputs, ...input.recipes.r!.outputs.filter(port => port.id === 'ore')]) {
+    port.scaling = 'per_installed_machine'
+    port.routing_mode = 'global'
+    input.configuration!.ports[portKey('r', port.portId!)] = { scopeId: 'document', busId: 'ore-capacity', semantics: { kind: 'capacity', available: 1 } }
+  }
+  expect(compileNetwork(input).request.inequalities.rhs).toEqual([0])
+})
+
+it.each(['wired', 'global'] as const)('rejects ambiguous endpoint categories in direct %s compilation and retains namespace IDs', routing_mode => {
+  const document = createBlankDocument()
+  const nodes: typeof document.ui.nodes = [
+    { id: 'source', type: 'sourceNode', position: { x: 0, y: 0 }, data: { mode: 'limit', ports: [{ portId: 's', category: 'item', id: 'custom:ore', amount: 1, routing_mode, unit: [{ baseUnitId: 'item', exponent: 1 }] }] } },
+    { id: 'target', type: 'targetNode', position: { x: 100, y: 0 }, data: { mode: 'demand', ports: [{ portId: 't', category: 'item', id: 'custom:ore', amount: 1, routing_mode, unit: [{ baseUnitId: 'item', exponent: 1 }] }] } },
+  ]
+  const edges = routing_mode === 'wired' ? [{ id: 'edge', source: 'source', sourceHandle: 's', target: 'target', targetHandle: 't' }] : []
+  const configuration = nodes.reduce((config, node) => configureEndpointPorts(config, node, document.environment), document.networkConfiguration)
+  const input = { nodes, edges, recipes: {}, environment: document.environment, configuration, requestId: 'identity', documentRevision: 0 }
+  expect(graphPorts(nodes, {}).map(port => port.resourceId)).toEqual(['item:custom:ore', 'item:custom:ore'])
+  expect(compileNetwork(input).nets).toHaveLength(1)
+  const source = nodes[0]!
+  if (source.type !== 'sourceNode') throw new Error('fixture')
+  source.data.ports![0]!.category = 'item:custom'
+  source.data.ports![0]!.id = 'ore'
+  expect(() => graphPorts(nodes, {})).toThrow(/category/)
+  expect(() => compileNetwork(input)).toThrow(/category/)
+  source.data.ports![0]!.category = 'item_custom'
+  if (routing_mode === 'wired') expect(() => compileNetwork(input)).toThrow('Incompatible resources')
+  else expect(compileNetwork(input).nets.map(net => net.resourceId).sort()).toEqual(['item:custom:ore', 'item_custom:ore'])
 })

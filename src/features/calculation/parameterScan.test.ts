@@ -1,3 +1,4 @@
+import { splitterNode } from '../../../fixtures/graphNodes'
 import { expect, it, vi } from 'vitest'
 import { LPResponseSchema, type LPRequest } from '@/common/types/lp'
 import { compilerFixture } from '../../../fixtures/compiler/cases'
@@ -7,7 +8,7 @@ import { installationInputs } from '../../../fixtures/compiler/installationCases
 import installationResponses from '../../../fixtures/compiler/installation-responses.json'
 import { parameterScanValues, prepareParameterScanPoint, runParameterScan, type ScanParameter } from './parameterScan'
 import { compileNetwork } from './networkCompiler'
-import { portKey } from './topology'
+import { portKey } from '@/common/utils/portAddress'
 import { prepareConstraintTrial } from './constraintTrial'
 
 const source: ScanParameter = { kind: 'boundary', portKey: portKey('s', 's') }
@@ -18,7 +19,7 @@ it('produces the same candidate from scanning and expansion for every adjustable
   const machine = compilerFixture()
   machine.configuration!.machines.r = { installed: 3, existing: 1, operatingUpper: 10 }
   const splitter = splitterFixture()
-  splitter.nodes[0].data.capacity = 5
+  splitterNode(splitter.nodes[0]).data.capacity = 5
   const delivery = compilerFixture()
   delivery.configuration!.ports[portKey('t', 't')].boundary = { kind: 'delivery', mode: 'maximize', amount: 0, capacity: 5, objective: { priority: 0, weight: 1, scale: 1 } }
   const spill = compilerFixture()
@@ -95,11 +96,11 @@ it('samples operation downwards and upwards while retaining fixed installation, 
 
 it('changes splitter throughput without changing allocation ratios or target definitions', () => {
   const input = splitterFixture()
-  input.nodes[0].data.capacity = 8
+  splitterNode(input.nodes[0]).data.capacity = 8
   const original = structuredClone(input)
   const point = prepareParameterScanPoint(input, { kind: 'splitter', nodeId: 'f' }, 2, 'splitter:0')
   expect(point).toMatchObject({ before: 8, after: 2, resourceId: 'item:ore' })
-  expect(point.input.nodes[0].data.outputs).toEqual(input.nodes[0].data.outputs)
+  expect(splitterNode(point.input.nodes[0]).data.outputs).toEqual(splitterNode(input.nodes[0]).data.outputs)
   expect(point.model.request.variables.find(item => item.id === 'splitter:f')!.upper).toBe(2)
   expect(input).toEqual(original)
 })

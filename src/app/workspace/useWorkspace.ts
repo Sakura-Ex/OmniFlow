@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { Edge, Node, ReactFlowInstance, Viewport } from 'reactflow'
+import type { Edge, ReactFlowInstance, Viewport } from 'reactflow'
+import type { GraphNode as Node } from '@/common/types/graphNode'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useWorkspacePreferences } from './workspacePreferences'
 

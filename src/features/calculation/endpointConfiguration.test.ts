@@ -1,10 +1,12 @@
+import { fixtureValue } from '../../../fixtures/assertions'
+import { endpointNode } from '../../../fixtures/graphNodes'
 import { describe, expect, it } from 'vitest'
-import type { Node } from 'reactflow'
+import type { GraphNode as Node } from '@/common/types/graphNode'
 import { DEFAULT_UNIT_SNAPSHOT } from '@/common/units/defaults'
 import { emptyNetworkConfiguration } from './networkConfig'
 import { configureEndpointPorts } from './endpointConfiguration'
 import { compileNetwork } from './networkCompiler'
-import { portKey } from './topology'
+import { portKey } from '@/common/utils/portAddress'
 
 /**
  * Create one persisted endpoint with a fractional canonical flow reference.
@@ -13,8 +15,12 @@ import { portKey } from './topology'
  * @param amount - Resource reference quantity in L per second.
  * @returns A complete node with stable port identity.
  */
-function endpoint(type: 'sourceNode' | 'targetNode', mode?: string, amount = 2.5): Node {
-  return { id: 'endpoint', type, position: { x: 0, y: 0 }, data: { mode, ports: [{ portId: 'port', category: 'fluid', id: 'water', amount, unit: [{ baseUnitId: 'L', exponent: 1 }] }] } }
+function endpoint(type: 'sourceNode' | 'targetNode', mode?: 'limit' | 'infinite' | 'demand' | 'maximize' | 'overflow', amount = 2.5): Node {
+  if (type === 'sourceNode' && mode !== undefined && mode !== 'limit' && mode !== 'infinite') throw new Error('Invalid source fixture mode')
+  if (type === 'targetNode' && (mode === 'limit' || mode === 'infinite')) throw new Error('Invalid target fixture mode')
+  const ports = [{ portId: 'port', category: 'fluid', id: 'water', amount, unit: [{ baseUnitId: 'L', exponent: 1 }] }]
+  if (type === 'sourceNode') return { id: 'endpoint', type, position: { x: 0, y: 0 }, data: { ports, mode: mode === 'limit' || mode === 'infinite' ? mode : undefined } }
+  return { id: 'endpoint', type, position: { x: 0, y: 0 }, data: { mode: mode === 'demand' || mode === 'maximize' || mode === 'overflow' ? mode : undefined, ports } }
 }
 
 describe('explicit endpoint creation defaults', () => {
@@ -44,11 +50,11 @@ describe('explicit endpoint creation defaults', () => {
   })
   it('converts source limits and keeps explicit existing user policies', () => {
     const node = endpoint('sourceNode', 'limit', 1000)
-    node.data.ports[0].unit = [{ baseUnitId: 'L', prefixId: 'milli', exponent: 1 }]
+    fixtureValue(endpointNode(node).data.ports[0]).unit = [{ baseUnitId: 'L', prefixId: 'milli', exponent: 1 }]
     let configuration = configureEndpointPorts(emptyNetworkConfiguration(), node, DEFAULT_UNIT_SNAPSHOT)
     expect(configuration.ports[portKey('endpoint', 'port')].boundary).toEqual({ kind: 'source', capacity: 1 })
     configuration.ports[portKey('endpoint', 'port')].boundary = { kind: 'source', capacity: 0.25 }
-    node.data.mode = 'infinite'
+    endpointNode(node).data.mode = 'infinite'
     configuration = configureEndpointPorts(configuration, node, DEFAULT_UNIT_SNAPSHOT)
     expect(configuration.ports[portKey('endpoint', 'port')].boundary).toEqual({ kind: 'source', capacity: 0.25 })
   })

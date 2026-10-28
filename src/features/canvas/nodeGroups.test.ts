@@ -1,3 +1,4 @@
+import { snapshotRecipe } from '../../../fixtures/graphNodes'
 import { initialNodes, initialEdges, initialEnvironment, initialConfiguration } from './canvas.initialState'
 import { normalizeGraph } from './graphDocument'
 import { beforeEach, expect, it } from 'vitest'
@@ -14,7 +15,7 @@ import { arrangeProduction } from './productionLayout'
 beforeEach(() => { useCanvasStore.getState().resetCanvas(); useRecipeStore.setState({ recipes: {} }) })
 const seed = () => {
   const canvas = useCanvasStore.getState()
-  canvas.setNodes(['a', 'b', 'c'].map(id => ({ id, type: 'sourceNode', position: { x: 0, y: 0 }, data: { ports: [] } })))
+  canvas.setNodes(['a', 'b', 'c'].map(id => ({ id, type: 'sourceNode' as const, position: { x: 0, y: 0 }, data: { ports: [] } })))
   canvas.setGroups([{ id: 'g1', name: 'Area', nodeIds: ['a', 'b'] }, { id: 'g2', name: 'Area', nodeIds: ['c'] }])
 }
 
@@ -44,7 +45,7 @@ it('removes deleted membership, retains empty groups and resets groups with the 
 
 it('undoes organization and layout without invalidating accepted or in-flight calculation inputs', () => {
   seed()
-  useCanvasStore.getState().addRecipeNode('recipe', { recipe_id: 'recipe', machine_name: 'Recipe', system: 'custom', recipe_type_id: 'custom_generic', recipe_type_parameters: {}, duration_seconds: 1, inputs: [], outputs: [], metadata: {} }, { id: 'recipe', type: 'recipeNode', position: { x: 0, y: 0 }, data: {} })
+  useCanvasStore.getState().addRecipeNode('recipe', { recipe_id: 'recipe', machine_name: 'Recipe', system: 'custom', recipe_type_id: 'custom_generic', recipe_type_parameters: {}, duration_seconds: 1, inputs: [], outputs: [], metadata: {} }, { id: 'recipe', type: 'recipeNode' as const, position: { x: 0, y: 0 }, data: {} })
   const canvas = useCanvasStore.getState()
   const capture = () => captureSnapshot(useCanvasStore.getState().nodes, useCanvasStore.getState().edges)
   const restore = (snapshot: ReturnType<typeof capture>) => { restoreSnapshot(snapshot); canvas.setNodes(snapshot.nodes); canvas.setEdges(snapshot.edges) }
@@ -82,7 +83,7 @@ it('preserves the complete starter recipe model through a layout undo', () => {
   const snapshot = captureSnapshot(useCanvasStore.getState().nodes, useCanvasStore.getState().edges)
   const key = () => { const state = useCanvasStore.getState(); return calculationDocumentKey(state.nodes, state.edges, useRecipeStore.getState().recipes, state.networkConfiguration, useSettingsStore.getState().units) }
   const expected = key(), seen: string[] = []
-  expect(calculationDocumentKey(snapshot.nodes, snapshot.edges, Object.fromEntries(snapshot.nodes.filter(node => node.type === 'recipeNode').map(node => [node.id, node.data])), snapshot.networkConfiguration, snapshot.environment)).toBe(expected)
+  expect(calculationDocumentKey(snapshot.nodes, snapshot.edges, Object.fromEntries(snapshot.nodes.filter(node => node.type === 'recipeNode').map(node => [node.id, snapshotRecipe(node)])), snapshot.networkConfiguration, snapshot.environment)).toBe(expected)
   const dispose = [useCanvasStore.subscribe(() => seen.push(key())), useRecipeStore.subscribe(() => seen.push(key()))]
   useCanvasStore.setState({ calculationStatus: 'success' })
   canvas.setNodes(useCanvasStore.getState().nodes.map(node => ({ ...node, position: { x: 15, y: 25 } })))
@@ -97,7 +98,7 @@ it.each(['horizontal', 'vertical'] as const)('commits grouped %s layout in one u
   seed()
   const canvas = useCanvasStore.getState()
   canvas.setNodes([...canvas.nodes.map((node, index) => ({ ...node, selected: true, width: 120 + index * 20, height: 80 + index * 10, position: { x: index * 15, y: index * 20 } })),
-    { id: 'd', type: 'sourceNode', selected: false, width: 180, height: 100, position: { x: 0, y: 0 }, data: { ports: [] } }])
+    { id: 'd', type: 'sourceNode' as const, selected: false, width: 180, height: 100, position: { x: 0, y: 0 }, data: { ports: [] } }])
   canvas.setEdges([{ id: 'ab', source: 'a', target: 'b' }, { id: 'bc', source: 'b', target: 'c' }])
   const original = useCanvasStore.getState(), before = captureSnapshot(original.nodes, original.edges)
   const groups = structuredClone(original.groups), outside = original.nodes.find(node => node.id === 'd')!

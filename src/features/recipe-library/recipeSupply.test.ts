@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import exampleJson from '../../../fixtures/recipes/basic-library.json?raw'
+import { fixtureValue } from '../../../fixtures/assertions'
 import { DEFAULT_UNIT_SNAPSHOT } from '@/common/units/defaults'
 import { DEFAULT_RESOURCE_CATEGORIES, DEFAULT_OVERRIDES } from '@/features/resource-registry/registry.defaults'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
@@ -10,7 +11,7 @@ import { useGlobalResourceTable } from '@/features/resource-registry/registry.st
 import { captureDocument } from '@/features/file-io/captureDocument'
 import { captureSnapshot, restoreSnapshot } from '@/features/canvas/hooks/useUndoRedo'
 import { createHistory } from '@/common/utils/history'
-import { portKey } from '@/features/calculation/topology'
+import { portKey } from '@/common/utils/portAddress'
 import { db } from '@/common/db/omniflowDb'
 import { parseRecipePackage } from './recipePackage'
 import { commitRecipeImport, currentLibraryEntries, previewRecipeImport, readRecipeLibrary } from './library'
@@ -19,7 +20,7 @@ import { connectRecipeSupply, getRecipeSupplyTarget, previewRecipeSupply } from 
 
 const address = { nodeId: 'target', portId: 'dust-in' }
 const initial = { canvas: useCanvasStore.getState(), recipes: useRecipeStore.getState(), settings: useSettingsStore.getState(), registry: useGlobalResourceTable.getState() }
-const entry = () => previewRecipeImport(parseRecipePackage(exampleJson).package!, [], { entries: [], heads: [] }).rows[0].candidate
+const entry = () => fixtureValue(previewRecipeImport(parseRecipePackage(exampleJson).package!, [], { entries: [], heads: [], issues: [], storage: { entryIds: [], sourceKeys: [] } }).rows[0]).candidate
 beforeEach(async () => {
   await db.recipeLibraryEntries.clear(); await db.recipeLibraryHeads.clear(); await db.recipeLibraryImports.clear()
   useCanvasStore.getState().resetCanvas()
@@ -92,7 +93,7 @@ it('uses final modifier-adjusted outputs and excludes global, zero-probability o
   expect(() => previewRecipeSupply(source, address, { x: 0, y: 0 })).toThrow('正流量')
   source.recipe.active_modifiers = [{ instance_id: 'bad', definition_id: 'missing', uiState: {} }]
   expect(() => previewRecipeSupply(source, address, { x: 0, y: 0 })).toThrow()
-  const gt = previewRecipeImport(parseRecipePackage(exampleJson).package!, [], { entries: [], heads: [] }).rows[1].candidate
+  const gt = fixtureValue(previewRecipeImport(parseRecipePackage(exampleJson).package!, [], { entries: [], heads: [], issues: [], storage: { entryIds: [], sourceKeys: [] } }).rows[1]).candidate
   gt.recipe.recipe_type_parameters = { eu_per_tick: 128 }
   gt.recipe.base_outputs = [{ ...gt.recipe.base_outputs![0], id: 'example:dust' }]
   expect(() => previewRecipeSupply(gt, address, { x: 0, y: 0 })).toThrow('不可运行')

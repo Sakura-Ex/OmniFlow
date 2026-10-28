@@ -1,20 +1,11 @@
 import type { UnitSystem } from '@/common/units/UnitSystem'
 import type { Resource } from '@/common/types/resource'
-import type { ValueOf } from '@/common/types/common'
 
 /** Supported UI control types for modifier configuration fields. */
-export const ModifierUIControlType = {
-  Toggle: 'toggle',
-  Select: 'select',
-  Number: 'number',
-  Slider: 'slider',
-} as const satisfies Record<string, string>
-
-/** Union type of all modifier UI control type values. */
-export type ModifierUIControlType = ValueOf<typeof ModifierUIControlType>
+type ModifierUIControlType = 'toggle' | 'select' | 'number' | 'slider'
 
 /** Configuration definition for a single UI control in a modifier's settings form. */
-export interface ModifierUIConfig {
+interface ModifierUIConfig {
   /** Unique key used to store and retrieve the control's value in state. */
   key: string
   /** Human-readable label displayed next to the control. */
@@ -86,7 +77,7 @@ export interface RecipeModifierDefinition {
 }
 
 /** Declarative replacement effects; only the pipeline applies them. */
-export interface ModifierEffect {
+interface ModifierEffect {
   recipeInputs?: readonly Readonly<Resource>[]
   recipeOutputs?: readonly Readonly<Resource>[]
   utilityInputs?: readonly Readonly<Resource>[]

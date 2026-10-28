@@ -18,17 +18,17 @@ const resource = z.object({ id: z.string().min(1), category: z.string().min(1), 
   routing_mode: z.enum(['wired', 'global']).optional(), routing_locked: z.boolean().optional(), is_utility: z.boolean().optional(), is_utility_output: z.boolean().optional(),
   utility_type: z.string().optional(), amount_mutable: z.boolean().optional(), _uid: z.string().optional(),
 }).strict()
-const modifier = z.object({ instance_id: z.string().min(1), definition_id: z.string().min(1), uiState: z.record(z.unknown()) }).strict()
+const modifier = z.object({ instance_id: z.string().min(1), definition_id: z.string().min(1), uiState: z.record(z.string(), z.unknown()) }).strict()
 const recipe = z.object({ recipe_id: z.string(), machine_name: z.string(), system: z.string(), archetype_id: z.enum(['custom_generic', 'gt_electric', 'fluid_networked']).optional(),
   duration_seconds: z.number().finite().nonnegative(), inputs: z.array(resource), outputs: z.array(resource), base_inputs: z.array(resource).optional(), base_outputs: z.array(resource).optional(),
   base_utility_inputs: z.array(resource).optional(), base_utility_outputs: z.array(resource).optional(), base_duration_seconds: z.number().finite().nonnegative().optional(),
-  active_modifiers: z.union([z.array(modifier), z.array(z.string())]).optional(), modifier_states: z.record(z.record(z.unknown())).optional(), hardware_specs: z.record(z.unknown()).optional(),
+  active_modifiers: z.union([z.array(modifier), z.array(z.string())]).optional(), modifier_states: z.record(z.string(), z.record(z.string(), z.unknown())).optional(), hardware_specs: z.record(z.string(), z.unknown()).optional(),
   mode: z.enum(['auto', 'limit']).optional(), manual_machines: z.number().finite().nonnegative().optional(), is_implemented: z.boolean().optional(),
-  metadata: z.record(z.unknown()), machines_exact: z.number().optional(), machines_actual: z.number().optional(), utilization: z.number().optional(),
+  metadata: z.record(z.string(), z.unknown()), machines_exact: z.number().optional(), machines_actual: z.number().optional(), utilization: z.number().optional(),
 }).strict()
-const node = z.object({ id: z.string().min(1), type: z.enum(['recipeNode', 'sourceNode', 'targetNode']), position: z.object({ x: z.number().finite(), y: z.number().finite() }), data: z.record(z.unknown()) }).passthrough()
+const node = z.object({ id: z.string().min(1), type: z.enum(['recipeNode', 'sourceNode', 'targetNode']), position: z.object({ x: z.number().finite(), y: z.number().finite() }), data: z.record(z.string(), z.unknown()) }).passthrough()
 const edge = z.object({ id: z.string().min(1), source: z.string().min(1), target: z.string().min(1), sourceHandle: z.string().nullable().optional(), targetHandle: z.string().nullable().optional() }).passthrough()
-const mainDocument = z.object({ version: z.literal(2), ui: z.object({ nodes: z.array(node), edges: z.array(edge) }).strict(), domain: z.object({ recipes: z.record(recipe) }).strict() }).strict()
+const mainDocument = z.object({ version: z.literal(2), ui: z.object({ nodes: z.array(node), edges: z.array(edge) }).strict(), domain: z.object({ recipes: z.record(z.string(), recipe) }).strict() }).strict()
 type MainRecipe = z.infer<typeof recipe>
 /** Exact compatibility input accepted by this removable tool, outside the application contract. */
 export type MainV2Document = z.infer<typeof mainDocument>

@@ -1,14 +1,16 @@
+import { buildResourceId, validateResourceRegistryIdentity } from '@/common/utils/resourceId'
 import { z } from 'zod'
-import type { Node, Edge } from 'reactflow'
+
 import type { RecipeNodeData } from '@/common/types/recipe'
 import type { Resource } from '@/common/types/resource'
-import { ResourceSchema } from '@/common/schemas/resource.schema'
+import { ResourceSchema, ResourceCategorySchema } from '@/common/schemas/resource.schema'
 import { UnitSnapshotSchema } from '@/common/schemas/units.schema'
 import { NetworkConfigurationSchema } from '@/common/schemas/network.schema'
 import { NODE_DISPLAY_MODES } from '@/common/types/nodeDisplay'
 import { defaultResourceUnit, legacyUnit } from '@/common/units/defaults'
 import { UnitSystem } from '@/common/units/UnitSystem'
 import { documentKey } from '@/common/utils/saveBaseline'
+import { validateRecipeResourceCategories } from '@/common/utils/recipeResources'
 import { identifyPorts } from '@/common/utils/ports'
 import { deriveRecipeTypeUtilities, getRecipeTypeDefinition } from '@/data/recipeTypes'
 import { ensureRecipeDataShape } from '@/features/modifier/modifier.normalize'
@@ -17,34 +19,34 @@ import { NodeGroupSchema } from '@/features/canvas/nodeGroups'
 import type { ParsedCanvasDocument } from './canvasDocument'
 
 const identity = z.string().min(1).refine(value => value.trim().length > 0, 'Identity must not be blank')
-const category = z.object({ id: z.string(), displayName: z.string(), base_unit: z.string(), themeColor: z.string(), preferred_time_base: z.enum(['per_cycle', 'rate_per_tick', 'rate_per_sec']) }).strict()
+const category = z.object({ id: ResourceCategorySchema, displayName: z.string(), base_unit: z.string(), themeColor: z.string(), preferred_time_base: z.enum(['per_cycle', 'rate_per_tick', 'rate_per_sec']) }).strict()
 /** Full registry for the reconstructed editing document. */
 export const ExpandedRegistrySchema = z.object({
-  categories: z.record(category),
-  overrides: z.record(z.object({ unit_override: z.string().optional() }).strict()),
-  entries: z.record(z.object({ fullId: z.string(), displayName: z.string().optional() }).strict()),
+  categories: z.record(ResourceCategorySchema, category),
+  overrides: z.record(z.string(), z.object({ unit_override: z.string().optional() }).strict()),
+  entries: z.record(z.string(), z.object({ fullId: z.string(), displayName: z.string().optional() }).strict()),
 })
 const definitionPort = ResourceSchema.omit({ portId: true, _uid: true, is_utility: true, is_utility_output: true }).strict()
 const persistedPort = definitionPort.extend({ portId: identity }).strict()
 const utilityOverride = ResourceSchema.pick({ amount: true, unit: true, displayUnit: true, time_base: true, routing_mode: true, scaling: true, probability: true, consumable: true, occupancy_basis: true }).partial().strict()
 const recipeDefinition = z.object({
   recipe_type_id: identity,
-  recipe_type_parameters: z.record(z.unknown()),
+  recipe_type_parameters: z.record(z.string(), z.unknown()),
   duration_seconds: z.number().finite(),
   inputs: z.array(definitionPort), outputs: z.array(definitionPort),
   utility_inputs: z.array(definitionPort), utility_outputs: z.array(definitionPort),
 }).strict()
 const recipeInstance = z.object({
   definition: identity,
-  recipe_id: z.string(), machine_name: z.string(), system: z.string(), metadata: z.record(z.unknown()),
+  recipe_id: z.string(), machine_name: z.string(), system: z.string(), metadata: z.record(z.string(), z.unknown()),
   portIds: z.object({
     inputs: z.array(identity), outputs: z.array(identity),
     utility_inputs: z.array(identity), utility_outputs: z.array(identity),
-    fixed: z.record(identity),
+    fixed: z.record(z.string(), identity),
   }).strict(),
-  recipe_type_configuration: z.record(z.unknown()),
-  recipe_type_utility_overrides: z.record(utilityOverride),
-  active_modifiers: z.array(z.object({ instance_id: identity, definition_id: identity, uiState: z.record(z.unknown()) }).strict()),
+  recipe_type_configuration: z.record(z.string(), z.unknown()),
+  recipe_type_utility_overrides: z.record(z.string(), utilityOverride),
+  active_modifiers: z.array(z.object({ instance_id: identity, definition_id: identity, uiState: z.record(z.string(), z.unknown()) }).strict()),
   mode: z.enum(['auto', 'limit']), manual_machines: z.number().finite().optional(), is_implemented: z.boolean().optional(),
 }).strict()
 const nodeBase = {
@@ -53,7 +55,7 @@ const nodeBase = {
   extent: z.union([z.literal('parent'), z.tuple([z.tuple([z.number().finite(), z.number().finite()]), z.tuple([z.number().finite(), z.number().finite()])])]).optional(),
   expandParent: z.boolean().optional(), zIndex: z.number().finite().optional(),
   selectable: z.boolean().optional(), connectable: z.boolean().optional(), deletable: z.boolean().optional(),
-  style: z.record(z.unknown()).optional(), className: z.string().optional(),
+  style: z.record(z.string(), z.unknown()).optional(), className: z.string().optional(),
 }
 const endpoint = (mode: z.ZodTypeAny) => z.object({ ports: z.array(persistedPort), mode, is_virtual: z.boolean().optional(), label: z.string().optional() }).strict()
 const node = z.discriminatedUnion('type', [
@@ -66,8 +68,8 @@ const edge = z.object({
   id: identity, source: identity, target: identity,
   sourceHandle: z.string().nullable().optional(), targetHandle: z.string().nullable().optional(),
   type: z.string().optional(), animated: z.boolean().optional(), hidden: z.boolean().optional(), className: z.string().optional(),
-  markerStart: z.union([z.string(), z.record(z.unknown())]).optional(), markerEnd: z.union([z.string(), z.record(z.unknown())]).optional(),
-  style: z.record(z.unknown()).optional(), label: z.union([z.string(), z.number()]).optional(),
+  markerStart: z.union([z.string(), z.record(z.string(), z.unknown())]).optional(), markerEnd: z.union([z.string(), z.record(z.string(), z.unknown())]).optional(),
+  style: z.record(z.string(), z.unknown()).optional(), label: z.union([z.string(), z.number()]).optional(),
   data: z.object({ portIssue: z.string().optional() }).strict().optional(),
 }).strict()
 
@@ -83,13 +85,13 @@ export const PersistedDocumentSchema = z.object({
     prefixes: z.array(z.union([identity, UnitSnapshotSchema.shape.prefixes.element.strict()])),
   }).strict(),
   registry: z.object({
-    categories: z.array(z.union([identity, category])),
+    categories: z.array(z.union([identity.and(ResourceCategorySchema), category])),
     overrides: ExpandedRegistrySchema.shape.overrides,
-    entries: z.record(z.object({ displayName: z.string().optional() }).strict()),
+    entries: z.record(z.string(), z.object({ displayName: z.string().optional() }).strict()),
   }).strict(),
   networkConfiguration: NetworkConfigurationSchema,
   ui: z.object({ nodes: z.array(node), edges: z.array(edge), groups: z.array(NodeGroupSchema), nodeDisplayMode: z.enum(NODE_DISPLAY_MODES).optional() }).strict(),
-  domain: z.object({ definitions: z.record(recipeDefinition), recipes: z.record(recipeInstance) }).strict(),
+  domain: z.object({ definitions: z.record(z.string(), recipeDefinition), recipes: z.record(z.string(), recipeInstance) }).strict(),
 }).strict()
 
 /** Compact JSON contract, distinct from fully expanded runtime documents. */
@@ -107,7 +109,7 @@ const portFields = ['category', 'id', 'amount', 'unit', 'displayUnit', 'occupanc
  * @returns Its authoritative amount unit.
  */
 function portUnit(port: Resource, document: ParsedCanvasDocument) {
-  const label = document.registry.overrides[`${port.category}:${port.id}`]?.unit_override ?? document.registry.categories[port.category]?.base_unit
+  const label = document.registry.overrides[buildResourceId(port.category, port.id)]?.unit_override ?? document.registry.categories[port.category]?.base_unit
   return port.unit ?? (label ? legacyUnit(label) : defaultResourceUnit(port.category, port.id))
 }
 
@@ -152,6 +154,10 @@ function decodeBuiltins<T extends { id: string }>(values: readonly (string | T)[
  * @returns Independent compact snapshot, without solver or UI runtime fields.
  */
 export function encodeCanvasDocument(document: ParsedCanvasDocument): PersistedCanvasDocument {
+  validateResourceRegistryIdentity(document.registry)
+  for (const [id, recipe] of Object.entries(document.domain.recipes)) {
+    validateRecipeResourceCategories(recipe, `domain.recipes[${JSON.stringify(id)}]`)
+  }
   const definitions: Record<string, Definition> = {}
   const recipes: Record<string, Instance> = {}
   const keys = new Map<string, string>()
@@ -195,8 +201,9 @@ export function encodeCanvasDocument(document: ParsedCanvasDocument): PersistedC
     const base = { id: node.id, type: node.type, position: node.position, ...Object.fromEntries(options.filter(key => node[key] !== undefined).map(key => [key, node[key]])) }
     if (node.type === 'recipeNode') return { ...base, data: {} }
     if (node.type === 'splitterNode') {
-      const ports = identifyPorts([node.data.input, ...node.data.outputs] as Resource[], 'splitter')
-      return { ...base, data: { capacity: node.data.capacity, input: { ...encodePort(ports[0], document), portId: ports[0].portId }, outputs: ports.slice(1).map((port, index) => ({ ...encodePort(port, document), portId: port.portId, ratio: node.data.outputs[index].ratio })) } }
+      const [input, ...outputs] = identifyPorts([node.data.input, ...node.data.outputs], 'splitter')
+      return { ...base, data: { capacity: node.data.capacity, input: { ...encodePort(input, document), portId: input.portId },
+        outputs: outputs.map(output => ({ ...encodePort(output, document), portId: output.portId, ratio: output.ratio })) } }
     }
     const ports = identifyPorts((node.data.ports ?? []) as Resource[], 'endpoint')
     return { ...base, data: { mode: node.data.mode ?? (node.type === 'sourceNode' ? 'infinite' : 'maximize'),
@@ -226,7 +233,7 @@ export function encodeCanvasDocument(document: ParsedCanvasDocument): PersistedC
  * @param input - Untrusted current-format JSON.
  * @returns Expanded v7-shaped inputs for the common validation/reconstruction path.
  */
-export function decodeCanvasDocument(input: unknown): ParsedCanvasDocument {
+export function decodeCanvasDocument(input: unknown) {
   const saved = PersistedDocumentSchema.parse(input)
   const catalog = getCompactBuiltinCatalog()
   const defaults = new UnitSystem({ ...catalog.environment, ticksPerSecond: saved.environment.ticksPerSecond }).snapshot
@@ -267,6 +274,6 @@ export function decodeCanvasDocument(input: unknown): ParsedCanvasDocument {
   return {  environment,
     registry: { categories: Object.fromEntries(categories.map(category => [category.id, category])), overrides: saved.registry.overrides, entries: Object.fromEntries(Object.entries(saved.registry.entries).map(([id, entry]) => [id, { fullId: id, ...entry }])) },
     networkConfiguration: saved.networkConfiguration,
-    ui: { ...saved.ui, nodes: saved.ui.nodes as Node[], edges: saved.ui.edges as Edge[] }, domain: { recipes },
+    ui: { ...saved.ui, nodes: saved.ui.nodes, edges: saved.ui.edges }, domain: { recipes },
   }
 }

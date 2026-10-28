@@ -1,6 +1,8 @@
+import { fixtureValue } from '../../../fixtures/assertions'
+import { endpointNode } from '../../../fixtures/graphNodes'
 import { createHistory } from '@/common/utils/history'
 import { beforeEach, expect, it, vi } from 'vitest'
-import type { Node } from 'reactflow'
+import type { GraphNode as Node } from '@/common/types/graphNode'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useNodeDisplayStore } from '@/features/settings/nodeDisplay.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
@@ -8,7 +10,7 @@ import { useGlobalResourceTable } from '@/features/resource-registry/registry.st
 import { captureSnapshot, restoreSnapshot, captureNodes, restoreRecipes } from './hooks/useUndoRedo'
 import { useCanvasStore } from './canvas.store'
 
-beforeEach(() => useRecipeStore.setState({ recipes: {} }))
+beforeEach(() => { useCanvasStore.getState().resetCanvas(); useRecipeStore.setState({ recipes: {} }) })
 
 it('captures pre-edit authoritative ports and restores their identities for undo and redo', () => {
   useRecipeStore.getState().setRecipe('r', {
@@ -18,7 +20,7 @@ it('captures pre-edit authoritative ports and restores their identities for undo
       { category: 'fluid', id: 'water', amount: 3, portId: 'cooling' },
     ], outputs: [], metadata: {},
   })
-  const nodes: Node[] = [{ id: 'r', type: 'recipeNode', position: { x: 0, y: 0 }, data: { label: 'Display only' } }]
+  const nodes: Node[] = [{ id: 'r', type: 'recipeNode' as const, position: { x: 0, y: 0 }, data: { label: 'Display only' } }]
   const before = captureNodes(nodes)
   useRecipeStore.getState().updateRecipe('r', { base_inputs: [useRecipeStore.getState().recipes.r.base_inputs![1]] })
   const after = captureNodes(nodes)
@@ -26,7 +28,7 @@ it('captures pre-edit authoritative ports and restores their identities for undo
   expect(useRecipeStore.getState().recipes.r.base_inputs!.map((p) => p.portId)).toEqual(['process', 'cooling'])
   restoreRecipes(after)
   expect(useRecipeStore.getState().recipes.r.base_inputs!.map((p) => p.portId)).toEqual(['cooling'])
-  expect(before[0].data._computed).toBeUndefined()
+  expect(fixtureValue(before[0]).data).not.toHaveProperty('_computed')
 })
 
 it('loads database graph identities using authoritative recipes and replaces the previous document', () => {
@@ -36,13 +38,13 @@ it('loads database graph identities using authoritative recipes and replaces the
   }
   useRecipeStore.getState().setRecipe('previous', recipe)
   useCanvasStore.getState().loadFromDB('canvas', 'project', [
-    { id: 'r', type: 'recipeNode', position: { x: 0, y: 0 }, data: { label: 'Display only' } },
-    { id: 's', type: 'sourceNode', position: { x: 0, y: 0 }, data: { ports: [{ portId: 'ore-out', category: 'item', id: 'ore', amount: 2 }] } },
+    { id: 'r', type: 'recipeNode' as const, position: { x: 0, y: 0 }, data: { label: 'Display only' } },
+    { id: 's', type: 'sourceNode' as const, position: { x: 0, y: 0 }, data: { ports: [{ portId: 'ore-out', category: 'item', id: 'ore', amount: 2 }] } },
   ], [{ id: 'e', source: 's', target: 'r', sourceHandle: 'ore-out', targetHandle: 'ore-in' }],
   { x: 0, y: 0, zoom: 1 }, { r: recipe })
   const graph = useCanvasStore.getState()
   expect(Object.keys(useRecipeStore.getState().recipes)).toEqual(['r'])
-  expect(graph.edges[0].sourceHandle).toBe(graph.nodes[1].data.ports[0].portId)
+  expect(fixtureValue(graph.edges[0]).sourceHandle).toBe(fixtureValue(endpointNode(graph.nodes[1]).data.ports[0]).portId)
   expect(graph.edges[0].targetHandle).toBe(useRecipeStore.getState().recipes.r.base_inputs![0].portId)
   expect(graph.isDirty).toBe(false)
 })
@@ -61,7 +63,7 @@ it('undoes and redoes TPS, registry units and installed quantities through the r
     canvas.addRecipeNode('machine', {
       recipe_id: 'machine', machine_name: 'Machine', system: 'custom', recipe_type_id: 'custom_generic', recipe_type_parameters: {}, duration_seconds: 1,
       inputs: [], outputs: [], metadata: {},
-    }, { id: 'machine', type: 'recipeNode', position: { x: 0, y: 0 }, data: {} })
+    }, { id: 'machine', type: 'recipeNode' as const, position: { x: 0, y: 0 }, data: {} })
     const initial = captureSnapshot(useCanvasStore.getState().nodes, [])
     const history = createHistory({ capture: () => captureSnapshot(useCanvasStore.getState().nodes, useCanvasStore.getState().edges), restore })
     const newTps = initial.environment.ticksPerSecond === 40 ? 60 : 40

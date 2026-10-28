@@ -1,4 +1,5 @@
-import type { Node, Edge, Connection } from 'reactflow'
+import type { Edge, Connection } from 'reactflow'
+import { type GraphNode as Node } from '@/common/types/graphNode'
 import type { RecipeNodeData, EndpointPort } from '@/common/types/recipe'
 import type { Resource, NormalizedResource } from '@/common/types/resource'
 import type { UnitSnapshot } from '@/common/types/units'
@@ -10,7 +11,7 @@ import { UnitSystem } from '@/common/units/UnitSystem'
 import { defaultResourceUnit, DEFAULT_UNIT_SNAPSHOT } from '@/common/units/defaults'
 import { splitterPorts } from './splitter'
 import type { NetworkConfiguration } from './networkConfig'
-import { portKey } from './topology'
+import { portKey } from '@/common/utils/portAddress'
 
 /** A port address always includes direction and persistent identity. */
 export interface GraphPort {
@@ -31,15 +32,17 @@ export interface GraphPort {
  */
 export function graphPorts(nodes: Node[], recipes: Record<string, RecipeNodeData>, environment: UnitSnapshot = DEFAULT_UNIT_SNAPSHOT, configuration?: NetworkConfiguration): GraphPort[] {
   const ports = nodes.flatMap((node): GraphPort[] => {
-    if (node.type === 'splitterNode') return splitterPorts(node.id, node.data)
-    if (node.type === 'recipeNode') {
-      const data = recipes[node.id]
-      if (!data) throw new Error(`Missing recipe: ${node.id}`)
-      const payload = runModifierPipeline(data, environment)
-      return payload.final_ports.map(({ port, direction }) => ({ nodeId: node.id, portId: portIdentity(port), direction, resourceId: buildResourceId(port.category, port.id), port }))
+    switch (node.type) {
+      case 'splitterNode': return splitterPorts(node.id, node.data)
+      case 'recipeNode': {
+        const data = recipes[node.id]
+        if (!data) throw new Error(`Missing recipe: ${node.id}`)
+        const payload = runModifierPipeline(data, environment)
+        return payload.final_ports.map(({ port, direction }) => ({ nodeId: node.id, portId: portIdentity(port), direction, resourceId: buildResourceId(port.category, port.id), port }))
+      }
+      case 'sourceNode':
+      case 'targetNode': return identifyPorts<EndpointPort>(node.data.ports ?? [], 'endpoint').map((port) => ({ nodeId: node.id, portId: portIdentity(port), direction: node.type === 'sourceNode' ? 'output' : 'input', resourceId: buildResourceId(port.category, port.id), port }))
     }
-    if (node.type !== 'sourceNode' && node.type !== 'targetNode') return []
-    return identifyPorts<EndpointPort>(node.data.ports ?? [], 'endpoint').map((port) => ({ nodeId: node.id, portId: portIdentity(port), direction: node.type === 'sourceNode' ? 'output' : 'input', resourceId: buildResourceId(port.category, port.id), port }))
   })
   const units = new UnitSystem(environment)
   const dimensions = new Map<string, string>()
@@ -63,8 +66,12 @@ export function graphPorts(nodes: Node[], recipes: Record<string, RecipeNodeData
  * @param index - Optional prevalidated node/port index for large graph compilation.
  */
 export function connectionIssue(connection: Connection | Edge, ports: GraphPort[], index?: ReadonlyMap<string, GraphPort>): string | null {
-  const source = index ? index.get(JSON.stringify([connection.source, connection.sourceHandle])) : ports.find((p) => p.nodeId === connection.source && p.portId === connection.sourceHandle && p.direction === 'output')
-  const target = index ? index.get(JSON.stringify([connection.target, connection.targetHandle])) : ports.find((p) => p.nodeId === connection.target && p.portId === connection.targetHandle && p.direction === 'input')
+  const source = index
+    ? connection.source != null && connection.sourceHandle != null ? index.get(portKey(connection.source, connection.sourceHandle)) : undefined
+    : ports.find((p) => p.nodeId === connection.source && p.portId === connection.sourceHandle && p.direction === 'output')
+  const target = index
+    ? connection.target != null && connection.targetHandle != null ? index.get(portKey(connection.target, connection.targetHandle)) : undefined
+    : ports.find((p) => p.nodeId === connection.target && p.portId === connection.targetHandle && p.direction === 'input')
   if (!source || source.direction !== 'output') return `Missing output port: ${connection.source}/${connection.sourceHandle}`
   if (!target || target.direction !== 'input') return `Missing input port: ${connection.target}/${connection.targetHandle}`
   if (source.resourceId !== target.resourceId) return `Incompatible resources: ${source.resourceId} / ${target.resourceId}`

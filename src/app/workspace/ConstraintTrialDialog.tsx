@@ -1,3 +1,4 @@
+import type { RequestDocumentEdit } from '@/common/types/documentOperation'
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from '@/common/i18n'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
@@ -26,7 +27,7 @@ const subscribeInputs = (listener: () => void) => {
  */
 export function ConstraintTrialDialog({ limitId, request, onClose }: {
   limitId?: string
-  request: (action: () => void) => void
+  request: RequestDocumentEdit
   onClose: () => void
 }) {
   const { t, locale } = useTranslation()
@@ -58,8 +59,10 @@ export function ConstraintTrialDialog({ limitId, request, onClose }: {
   const [running, setRunning] = useState(false)
   const [result, setResult] = useState<ConstraintTrialRun | null>(null)
   const [error, setError] = useState('')
-  const lifecycle = useRef({ generation: 0, controller: null as AbortController | null })
+  const lifecycle = useRef({ active: false, generation: 0, controller: null as AbortController | null })
   const dialog = useRef<HTMLDialogElement>(null)
+  const restoreFocus = useRef(true)
+  const application = useRef(new AbortController())
   const choice = prepared.choices.find(item => item.id === choiceId)
   const unit = choice?.unit === 'operating_equivalent' ? t('problem.equivalentMachines') : choice?.unit
   const name = (id: string) => input.recipes[id]?.machine_name || input.nodes.find(node => node.id === id)?.data.label || id
@@ -75,12 +78,16 @@ export function ConstraintTrialDialog({ limitId, request, onClose }: {
   }
   useEffect(() => {
     const element = dialog.current, focus = document.activeElement, active = lifecycle.current
+    active.active = true
+    application.current = new AbortController()
     element?.showModal()
     return () => {
+      active.active = false
+      application.current.abort()
       active.generation++
       active.controller?.abort()
       element?.close()
-      if (focus instanceof HTMLElement && focus.isConnected) focus.focus({ preventScroll: true })
+      if (restoreFocus.current && focus instanceof HTMLElement && focus.isConnected) focus.focus({ preventScroll: true })
     }
   }, [lifecycle])
   const cancel = () => { lifecycle.current.generation++; lifecycle.current.controller?.abort(); setRunning(false); setResult(null); setError(t('trial.cancelled')) }
@@ -114,13 +121,23 @@ export function ConstraintTrialDialog({ limitId, request, onClose }: {
     const after = constraintTrialInstallation(candidate.trial.model, candidate.response)
     return baseline.map(item => ({ ...item, candidate: after.find(next => next.nodeId === item.nodeId)?.quantities ?? null }))
   }, [prepared.model, result, candidate])
-  const apply = () => request(() => {
-    if (!candidate || !candidate.response.solution) return
-    try {
-      if (applyConstraintTrial(input, candidate.trial.changes.map(item => item.change), commit) === 'stale') setError(t('trial.stale'))
-      else onClose()
-    } catch (failure) { setError(String(failure)) }
-  })
+  const apply = () => {
+    const generation = lifecycle.current.generation
+    request(() => {
+      if (!lifecycle.current.active || lifecycle.current.generation !== generation) return
+      if (!candidate || !candidate.response.solution) return
+      try {
+        if (applyConstraintTrial(input, candidate.trial.changes.map(item => item.change), commit) === 'stale') setError(t('trial.stale'))
+        else onClose()
+      } catch (failure) { setError(String(failure)) }
+    }, reason => {
+      if (!lifecycle.current.active) return
+      if (reason !== 'cancelled' && reason !== 'save-failed' && reason !== 'discard-failed') return
+      restoreFocus.current = false
+      dialog.current?.close()
+      onClose()
+      }, application.current.signal)
+  }
   const formatter = createQuantityFormatter(locale)
   const number = (value: number | null | undefined) => value == null ? '—' : formatter(value)
   return <dialog ref={dialog} className={styles.dialog} aria-labelledby="trial-title" onCancel={event => { event.preventDefault(); onClose() }}>

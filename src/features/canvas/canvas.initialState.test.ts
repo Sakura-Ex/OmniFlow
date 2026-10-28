@@ -3,7 +3,7 @@ import { initialNodes, initialEdges, initialConfiguration, initialEnvironment } 
 import { normalizeGraph } from './graphDocument'
 import { configureEndpointPorts } from '@/features/calculation/endpointConfiguration'
 import { compileNetwork } from '@/features/calculation/networkCompiler'
-import { portKey } from '@/features/calculation/topology'
+import { portKey } from '@/common/utils/portAddress'
 
 describe('starter steel line', () => {
   it('compiles a complete, unconstrained-machine line with a ten-per-minute demand', () => {

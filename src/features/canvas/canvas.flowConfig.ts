@@ -1,3 +1,6 @@
+import type { ComponentType } from 'react'
+import type { NodeProps } from 'reactflow'
+import type { GraphNodeOf, NodeType } from '@/common/types/graphNode'
 import { RecipeNode } from '@/features/canvas/components/RecipeNode'
 import { SourceNode } from '@/features/canvas/components/SourceNode'
 import { TargetNode } from '@/features/canvas/components/TargetNode'
@@ -10,7 +13,7 @@ export const nodeTypes = Object.freeze({
   sourceNode: SourceNode,
   targetNode: TargetNode,
   splitterNode: SplitterNode,
-})
+} satisfies { [K in NodeType]: ComponentType<NodeProps<GraphNodeOf<K>['data']>> })
 
 /** Map of custom edge type identifiers to their React components. */
 export const edgeTypes = Object.freeze({

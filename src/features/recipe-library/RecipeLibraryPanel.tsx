@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Combobox } from '@/common/components/Combobox'
 import { useTranslation } from '@/common/i18n'
 import { parseRecipePackage, RECIPE_PACKAGE_LIMITS, type RecipeImportIssue } from './recipePackage'
-import { commitRecipeImport, currentLibraryEntries, libraryEntryHistory, previewLibraryHistoryRestore, previewRecipeImport, readRecipeLibrary, type RecipeImportDecision, type RecipeImportPreview, type RecipeLibrarySnapshot } from './library'
+import { commitRecipeImport, currentLibraryEntries, libraryEntryHistory, orphanedLibraryEntries, previewLibraryHistoryRestore, previewRecipeImport, readRecipeLibrary, type RecipeImportDecision, type RecipeImportPreview, type InspectedRecipeLibrarySnapshot } from './library'
 import { previewRecipeInstantiation, type RecipeInstantiationPlan } from './instantiation'
 import styles from './RecipeLibraryPanel.module.css'
 import { LibraryBackupControls } from './LibraryBackupControls'
@@ -23,7 +23,7 @@ interface RecipeLibraryPanelProps {
  */
 export function RecipeLibraryPanel({ onInstantiate, getPosition }: RecipeLibraryPanelProps) {
   const { t, locale } = useTranslation()
-  const [library, setLibrary] = useState<RecipeLibrarySnapshot>({ entries: [], heads: [] })
+  const [library, setLibrary] = useState<InspectedRecipeLibrarySnapshot>({ entries: [], heads: [], issues: [], storage: { entryIds: [], sourceKeys: [] } })
   const [text, setText] = useState('')
   const [preview, setPreview] = useState<RecipeImportPreview>()
   const [historyPreview, setHistoryPreview] = useState<RecipeImportPreview>()
@@ -81,6 +81,10 @@ export function RecipeLibraryPanel({ onInstantiate, getPosition }: RecipeLibrary
     <p>{t('library.scope')}</p>
     {error && <p role="alert" className={styles.error}>{error}</p>}
     {status && <p role="status">{status}</p>}
+    {!!library.issues.length && <div role="alert">
+      <p>{t('library.damagedHint')}</p>
+      <ul>{library.issues.map((issue, index) => <li key={index}><code>{issue.kind}: {issue.key}</code> — {issue.message}</li>)}</ul>
+    </div>}
     <fieldset disabled={busy || backupBusy}>
       <LibraryBackupControls onBusyChange={value => { lifetime.current.backupBusy = value; if (value) ++lifetime.current.read; setBackupBusy(value) }} onRestored={async () => {
         setSelected([]); setPlan(undefined); setPreview(undefined); setHistoryPreview(undefined); setIssues([]); setStatus('')
@@ -107,7 +111,7 @@ export function RecipeLibraryPanel({ onInstantiate, getPosition }: RecipeLibrary
           const next = previewRecipeImport(result.package, result.issues, snapshot)
           setLibrary(snapshot); setPreview(next)
           // Conflicts require an explicit choice before saving.
-          setDecisions(Object.fromEntries(next.rows.filter(row => row.status !== 'conflict').map(row => [row.recipeId, 'accept'])))
+          setDecisions(Object.fromEntries(next.rows.filter(row => row.status === 'new' || row.status === 'reuse').map(row => [row.recipeId, 'accept'])))
         })}>{t('library.previewImport')}</button>
         {issues.length > 0 && <ul className={styles.issues}>{issues.map((issue, index) => <li key={index}>
           <code>{issue.recipeKey ?? ''} {issue.path}</code>: {issue.message} {issue.suggestion}
@@ -147,6 +151,19 @@ export function RecipeLibraryPanel({ onInstantiate, getPosition }: RecipeLibrary
       <button type="button" disabled={!search && !outputResource} onClick={() => { setSearch(''); setOutputResource('') }}>{t('library.clearFilters')}</button>
       <button type="button" onClick={() => void run(async current => { await reload(); if (current()) { setSelected([]); setPlan(undefined); setHistoryPreview(undefined) } })}>{t('library.reload')}</button>
       {!visible.length && <p>{t(entries.length ? 'library.noMatches' : 'library.empty')}</p>}
+      {orphanedLibraryEntries(library).length > 0 && <details>
+        <summary>{t('library.orphanHistory')}</summary>
+        <p>{t('library.repairHint')}</p>
+        {orphanedLibraryEntries(library).map(entry => <div className={styles.card} key={entry.id}>
+          <strong>{entry.name}</strong><code>{entry.id}</code>
+          <LibraryRecipeComparison incoming={entry}/>
+          <button type="button" onClick={() => void run(async current => {
+            const snapshot = await readRecipeLibrary()
+            if (!current()) return
+            setHistoryPreview(previewLibraryHistoryRestore(entry.id, snapshot)); setLibrary(snapshot)
+          })}>{t('library.previewHistory')}</button>
+        </div>)}
+      </details>}
       {visible.map(entry => <div className={styles.card} key={entry.id}>
         <label className={styles.check}><input type="checkbox" checked={selected.includes(entry.id)} onChange={event => {
           setSelected(event.target.checked ? [...selected, entry.id] : selected.filter(id => id !== entry.id)); setPlan(undefined)
@@ -169,7 +186,8 @@ export function RecipeLibraryPanel({ onInstantiate, getPosition }: RecipeLibrary
       </div>)}
       {historyPreview && <div className={styles.preview}>
         <p>{t('library.historyHint')}</p>
-        <LibraryRecipeComparison current={historyPreview.rows[0].existing!} incoming={historyPreview.rows[0].candidate}/>
+        {historyPreview.rows[0]!.status === 'repair' && <p>{t('library.repairHint')}</p>}
+        <LibraryRecipeComparison current={historyPreview.rows[0]!.existing} incoming={historyPreview.rows[0]!.candidate}/>
         <button type="button" onClick={() => void run(async current => {
           const row = historyPreview.rows[0]
           await commitRecipeImport(historyPreview, { [row.recipeId]: 'accept' }, false)

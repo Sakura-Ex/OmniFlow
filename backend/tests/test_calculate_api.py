@@ -1,6 +1,12 @@
 """HTTP regressions for the versioned LP contract (pytest)."""
 import copy
+import json
+from pathlib import Path
 import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from starlette.exceptions import HTTPException
+from backend.main import app
 from backend.solver import LPResponse
 
 
@@ -62,6 +68,66 @@ def test_malformed_json(client):
     response = client.post("/api/calculate", content="{", headers={"content-type": "application/json"})
     assert response.status_code == 422
     LPResponse.model_validate(response.json())
+
+
+@pytest.mark.parametrize("route", ["/api/calculate", "/api/debug"])
+@pytest.mark.parametrize("body, code", [
+    pytest.param(b'{"secret":"\xff"}', "body_invalid_encoding", id="invalid-utf8"),
+    pytest.param(b'[' * 20000 + b'0' + b']' * 20000, "body_json_depth_exceeded", id="excessive-depth"),
+])
+def test_body_decoding_failures_have_safe_invalid_model_envelopes(client, route, body, code):
+    """Invalid encoding and excessive JSON depth are input failures, not service outages."""
+    response = client.post(route, content=body, headers={"content-type": "application/json"})
+    assert response.status_code == 422
+    result = LPResponse.model_validate(response.json())
+    assert result.status == "invalid_model"
+    assert result.solution is None
+    assert result.request_id is None
+    assert result.diagnostics
+    assert result.diagnostics[0].path == ["body"]
+    assert result.diagnostics[0].code == code
+    assert "secret" not in response.text
+    fixtures = json.loads((Path(__file__).parents[2] / "fixtures/lp/input-rejections.json").read_text(encoding="utf-8"))
+    expected = next(item for item in fixtures if item["response"]["diagnostics"][0]["code"] == code)
+    assert response.json() == expected["response"]
+
+
+def test_unrelated_http_errors_keep_their_status_and_contract(client):
+    """Body error normalization must not replace routing errors with LP envelopes."""
+    missing = client.get("/api/not-a-route")
+    assert missing.status_code == 404
+    assert missing.json() == {"detail": "Not Found"}
+    method = client.get("/api/calculate")
+    assert method.status_code == 405
+    assert method.json() == {"detail": "Method Not Allowed"}
+
+
+@pytest.mark.parametrize("route", ["/api/calculate", "/api/debug"])
+@pytest.mark.parametrize("cause", [None, ValueError("unrelated failure")])
+def test_non_parser_bad_requests_preserve_detail_and_headers(route, cause):
+    """The registered handler must not reinterpret unrelated 400s as LP errors."""
+    boundary = FastAPI(exception_handlers={HTTPException: app.exception_handlers[HTTPException]})
+
+    @boundary.post(route)
+    async def reject():
+        raise HTTPException(400, detail="Request rejected", headers={"X-Rejection": "policy"}) from cause
+
+    with TestClient(boundary) as client:
+        response = client.post(route, json={})
+    assert response.status_code == 400
+    assert response.json() == {"detail": "Request rejected"}
+    assert response.headers["X-Rejection"] == "policy"
+
+
+@pytest.mark.parametrize("route", ["/api/calculate", "/api/debug"])
+def test_parser_envelopes_use_route_identity_when_application_is_mounted(route):
+    """A deployment URL prefix must not change input rejection semantics."""
+    mounted = FastAPI()
+    mounted.mount("/service", app)
+    with TestClient(mounted) as client:
+        response = client.post("/service" + route, content=b"\xff", headers={"content-type": "application/json"})
+    assert response.status_code == 422
+    assert LPResponse.model_validate(response.json()).diagnostics[0].code == "body_invalid_encoding"
 
 
 def test_fractional_throughput(client, production_graph):

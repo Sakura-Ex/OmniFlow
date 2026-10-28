@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import type { Node } from 'reactflow'
+import type { GraphNode as Node } from '@/common/types/graphNode'
 import type { RecipeNodeData } from '@/common/types/recipe'
 import type { CalculateResponse } from '@/common/types/api'
 import { DEFAULT_UNIT_SNAPSHOT } from '@/common/units/defaults'
@@ -20,6 +20,34 @@ const nodes: Node[] = [
 const input = () => ({ nodes: structuredClone(nodes), recipes: { 'press-42': structuredClone(recipe) },
   edges: [{ id: 'wire', source: 'source-17', sourceHandle: 'source-out', target: 'press-42', targetHandle: 'ore-in' }],
   environment: structuredClone(DEFAULT_UNIT_SNAPSHOT), entries: { 'item:mod:ore': { displayName: 'Rich Iron Ore' } }, issues: [] })
+
+it.each(['Global_item', 'Net_item', 'Void_item', 'item'])('retains qualified %s resource names in object browsing', category => {
+  const endpoint: Node = { id: 'source', type: 'sourceNode', position: { x: 0, y: 0 }, data: {
+    ports: [{ portId: 'out', category, id: 'iron_ingot', amount: 1, unit: [{ baseUnitId: 'item', exponent: 1 }] }],
+  } }
+  const objects = deriveBrowserObjects({ ...input(), nodes: [endpoint], recipes: {}, edges: [], entries: {} })
+  expect(objects).toMatchObject([{ name: 'iron_ingot', resourceIds: [`${category}:iron_ingot`] }])
+  expect(filterBrowserObjects(objects, 'iron_ingot', { resourceId: `${category}:iron_ingot` })).toHaveLength(1)
+})
+
+it('browses unfinished endpoints, missing recipes and splitters without inventing resources', () => {
+  const incomplete: Node[] = [
+    { id: 'source', type: 'sourceNode', position: { x: 0, y: 0 }, data: {} },
+    { id: 'target', type: 'targetNode', position: { x: 0, y: 0 }, data: {} },
+    { id: 'missing', type: 'recipeNode', position: { x: 0, y: 0 }, data: {} },
+    { id: 'split', type: 'splitterNode', position: { x: 0, y: 0 }, data: {
+      capacity: 3, input: { portId: 'in', category: 'item', id: 'ore', amount: 1 },
+      outputs: [{ portId: 'out', category: 'item', id: 'ore', amount: 1, ratio: 1 }],
+    } },
+  ]
+  const objects = deriveBrowserObjects({ ...input(), nodes: incomplete, recipes: {}, edges: [] })
+  expect(objects.map(({ id, resourceIds, hasIssue }) => ({ id, resourceIds, hasIssue }))).toEqual([
+    { id: 'source', resourceIds: [], hasIssue: false },
+    { id: 'target', resourceIds: [], hasIssue: false },
+    { id: 'missing', resourceIds: [], hasIssue: true },
+    { id: 'split', resourceIds: ['item:ore'], hasIssue: false },
+  ])
+})
 
 it('finds authoritative names, identities and registered resource names without changing the model', () => {
   const data = input()

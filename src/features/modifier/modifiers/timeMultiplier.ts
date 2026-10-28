@@ -1,3 +1,4 @@
+import { multiplyFinite } from '@/common/numeric/finiteArithmetic'
 import type { RecipeModifierDefinition, PipelineContext } from '../modifier.types'
 
 /**
@@ -24,6 +25,6 @@ export const timeMultiplierModifier: RecipeModifierDefinition = {
   ],
   evaluate: (ctx: PipelineContext, uiState: Record<string, unknown>) => {
     const m = Number(uiState.multiplier) || 1.0
-    return { durationSeconds: ctx.durationSeconds * m }
+    return { durationSeconds: multiplyFinite(ctx.durationSeconds, m, 'Time multiplier duration') }
   },
 }

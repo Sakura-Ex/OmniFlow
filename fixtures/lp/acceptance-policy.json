@@ -1,0 +1,2360 @@
+[
+  {
+    "id": "equality--1-zero",
+    "request": {
+      "schema_version": "omniflow.lp.v2",
+      "request_id": "equality--1-zero",
+      "document_revision": 1,
+      "compiler_fingerprint": "acceptance:equality--1-zero",
+      "variables": [
+        {
+          "id": "x0",
+          "lower": null,
+          "upper": null
+        }
+      ],
+      "equalities": {
+        "row_ids": [
+          "row"
+        ],
+        "rhs": [
+          0.0
+        ],
+        "entries": [
+          {
+            "row": 0,
+            "col": 0,
+            "value": 1.0
+          }
+        ]
+      },
+      "inequalities": {
+        "row_ids": [],
+        "rhs": [],
+        "entries": []
+      },
+      "objectives": [],
+      "solver_options": {
+        "time_limit_ms": 10000
+      }
+    },
+    "values": [
+      -0.0
+    ],
+    "accept": true,
+    "evidence": {
+      "passed": true,
+      "absolute_tolerance": 1e-07,
+      "relative_tolerance": 1e-09,
+      "max_violation": 0.0,
+      "row_residuals": [
+        {
+          "row_id": "row",
+          "kind": "equality",
+          "activity": 0.0,
+          "rhs": 0.0,
+          "residual": 0.0,
+          "slack": null,
+          "tolerance": 1e-07,
+          "violation": 0.0,
+          "passed": true
+        }
+      ],
+      "bound_slacks": [
+        {
+          "variable_id": "x0",
+          "value": -0.0,
+          "lower_slack": null,
+          "upper_slack": null,
+          "tolerance": 1e-07,
+          "violation": 0.0,
+          "passed": true
+        }
+      ]
+    }
+  },
+  {
+    "id": "equality--1-half",
+    "request": {
+      "schema_version": "omniflow.lp.v2",
+      "request_id": "equality--1-half",
+      "document_revision": 1,
+      "compiler_fingerprint": "acceptance:equality--1-half",
+      "variables": [
+        {
+          "id": "x0",
+          "lower": null,
+          "upper": null
+        }
+      ],
+      "equalities": {
+        "row_ids": [
+          "row"
+        ],
+        "rhs": [
+          0.0
+        ],
+        "entries": [
+          {
+            "row": 0,
+            "col": 0,
+            "value": 1.0
+          }
+        ]
+      },
+      "inequalities": {
+        "row_ids": [],
+        "rhs": [],
+        "entries": []
+      },
+      "objectives": [],
+      "solver_options": {
+        "time_limit_ms": 10000
+      }
+    },
+    "values": [
+      -5.0000000049999995e-08
+    ],
+    "accept": true,
+    "evidence": {
+      "passed": true,
+      "absolute_tolerance": 1e-07,
+      "relative_tolerance": 1e-09,
+      "max_violation": 5.0000000049999995e-08,
+      "row_residuals": [
+        {
+          "row_id": "row",
+          "kind": "equality",
+          "activity": -5.0000000049999995e-08,
+          "rhs": 0.0,
+          "residual": -5.0000000049999995e-08,
+          "slack": null,
+          "tolerance": 1.0000000004999999e-07,
+          "violation": 5.0000000049999995e-08,
+          "passed": true
+        }
+      ],
+      "bound_slacks": [
+        {
+          "variable_id": "x0",
+          "value": -5.0000000049999995e-08,
+          "lower_slack": null,
+          "upper_slack": null,
+          "tolerance": 1.0000000004999999e-07,
+          "violation": 0.0,
+          "passed": true
+        }
+      ]
+    }
+  },
+  {
+    "id": "equality--1-threshold",
+    "request": {
+      "schema_version": "omniflow.lp.v2",
+      "request_id": "equality--1-threshold",
+      "document_revision": 1,
+      "compiler_fingerprint": "acceptance:equality--1-threshold",
+      "variables": [
+        {
+          "id": "x0",
+          "lower": null,
+          "upper": null
+        }
+      ],
+      "equalities": {
+        "row_ids": [
+          "row"
+        ],
+        "rhs": [
+          0.0
+        ],
+        "entries": [
+          {
+            "row": 0,
+            "col": 0,
+            "value": 1.0
+          }
+        ]
+      },
+      "inequalities": {
+        "row_ids": [],
+        "rhs": [],
+        "entries": []
+      },
+      "objectives": [],
+      "solver_options": {
+        "time_limit_ms": 10000
+      }
+    },
+    "values": [
+      -1.0000000009999999e-07
+    ],
+    "accept": true,
+    "evidence": {
+      "passed": true,
+      "absolute_tolerance": 1e-07,
+      "relative_tolerance": 1e-09,
+      "max_violation": 1.0000000009999999e-07,
+      "row_residuals": [
+        {
+          "row_id": "row",
+          "kind": "equality",
+          "activity": -1.0000000009999999e-07,
+          "rhs": 0.0,
+          "residual": -1.0000000009999999e-07,
+          "slack": null,
+          "tolerance": 1.0000000009999999e-07,
+          "violation": 1.0000000009999999e-07,
+          "passed": true
+        }
+      ],
+      "bound_slacks": [
+        {
+          "variable_id": "x0",
+          "value": -1.0000000009999999e-07,
+          "lower_slack": null,
+          "upper_slack": null,
+          "tolerance": 1.0000000009999999e-07,
+          "violation": 0.0,
+          "passed": true
+        }
+      ]
+    }
+  },
+  {
+    "id": "equality--1-above",
+    "request": {
+      "schema_version": "omniflow.lp.v2",
+      "request_id": "equality--1-above",
+      "document_revision": 1,
+      "compiler_fingerprint": "acceptance:equality--1-above",
+      "variables": [
+        {
+          "id": "x0",
+          "lower": null,
+          "upper": null
+        }
+      ],
+      "equalities": {
+        "row_ids": [
+          "row"
+        ],
+        "rhs": [
+          0.0
+        ],
+        "entries": [
+          {
+            "row": 0,
+            "col": 0,
+            "value": 1.0
+          }
+        ]
+      },
+      "inequalities": {
+        "row_ids": [],
+        "rhs": [],
+        "entries": []
+      },
+      "objectives": [],
+      "solver_options": {
+        "time_limit_ms": 10000
+      }
+    },
+    "values": [
+      -1.000000001e-07
+    ],
+    "accept": false,
+    "evidence": {
+      "passed": false,
+      "absolute_tolerance": 1e-07,
+      "relative_tolerance": 1e-09,
+      "max_violation": 1.000000001e-07,
+      "row_residuals": [
+        {
+          "row_id": "row",
+          "kind": "equality",
+          "activity": -1.000000001e-07,
+          "rhs": 0.0,
+          "residual": -1.000000001e-07,
+          "slack": null,
+          "tolerance": 1.0000000009999999e-07,
+          "violation": 1.000000001e-07,
+          "passed": false
+        }
+      ],
+      "bound_slacks": [
+        {
+          "variable_id": "x0",
+          "value": -1.000000001e-07,
+          "lower_slack": null,
+          "upper_slack": null,
+          "tolerance": 1.0000000009999999e-07,
+          "violation": 0.0,
+          "passed": true
+        }
+      ]
+    }
+  },
+  {
+    "id": "equality-1-zero",
+    "request": {
+      "schema_version": "omniflow.lp.v2",
+      "request_id": "equality-1-zero",
+      "document_revision": 1,
+      "compiler_fingerprint": "acceptance:equality-1-zero",
+      "variables": [
+        {
+          "id": "x0",
+          "lower": null,
+          "upper": null
+        }
+      ],
+      "equalities": {
+        "row_ids": [
+          "row"
+        ],
+        "rhs": [
+          0.0
+        ],
+        "entries": [
+          {
+            "row": 0,
+            "col": 0,
+            "value": 1.0
+          }
+        ]
+      },
+      "inequalities": {
+        "row_ids": [],
+        "rhs": [],
+        "entries": []
+      },
+      "objectives": [],
+      "solver_options": {
+        "time_limit_ms": 10000
+      }
+    },
+    "values": [
+      0.0
+    ],
+    "accept": true,
+    "evidence": {
+      "passed": true,
+      "absolute_tolerance": 1e-07,
+      "relative_tolerance": 1e-09,
+      "max_violation": 0.0,
+      "row_residuals": [
+        {
+          "row_id": "row",
+          "kind": "equality",
+          "activity": 0.0,
+          "rhs": 0.0,
+          "residual": 0.0,
+          "slack": null,
+          "tolerance": 1e-07,
+          "violation": 0.0,
+          "passed": true
+        }
+      ],
+      "bound_slacks": [
+        {
+          "variable_id": "x0",
+          "value": 0.0,
+          "lower_slack": null,
+          "upper_slack": null,
+          "tolerance": 1e-07,
+          "violation": 0.0,
+          "passed": true
+        }
+      ]
+    }
+  },
+  {
+    "id": "equality-1-half",
+    "request": {
+      "schema_version": "omniflow.lp.v2",
+      "request_id": "equality-1-half",
+      "document_revision": 1,
+      "compiler_fingerprint": "acceptance:equality-1-half",
+      "variables": [
+        {
+          "id": "x0",
+          "lower": null,
+          "upper": null
+        }
+      ],
+      "equalities": {
+        "row_ids": [
+          "row"
+        ],
+        "rhs": [
+          0.0
+        ],
+        "entries": [
+          {
+            "row": 0,
+            "col": 0,
+            "value": 1.0
+          }
+        ]
+      },
+      "inequalities": {
+        "row_ids": [],
+        "rhs": [],
+        "entries": []
+      },
+      "objectives": [],
+      "solver_options": {
+        "time_limit_ms": 10000
+      }
+    },
+    "values": [
+      5.0000000049999995e-08
+    ],
+    "accept": true,
+    "evidence": {
+      "passed": true,
+      "absolute_tolerance": 1e-07,
+      "relative_tolerance": 1e-09,
+      "max_violation": 5.0000000049999995e-08,
+      "row_residuals": [
+        {
+          "row_id": "row",
+          "kind": "equality",
+          "activity": 5.0000000049999995e-08,
+          "rhs": 0.0,
+          "residual": 5.0000000049999995e-08,
+          "slack": null,
+          "tolerance": 1.0000000004999999e-07,
+          "violation": 5.0000000049999995e-08,
+          "passed": true
+        }
+      ],
+      "bound_slacks": [
+        {
+          "variable_id": "x0",
+          "value": 5.0000000049999995e-08,
+          "lower_slack": null,
+          "upper_slack": null,
+          "tolerance": 1.0000000004999999e-07,
+          "violation": 0.0,
+          "passed": true
+        }
+      ]
+    }
+  },
+  {
+    "id": "equality-1-threshold",
+    "request": {
+      "schema_version": "omniflow.lp.v2",
+      "request_id": "equality-1-threshold",
+      "document_revision": 1,
+      "compiler_fingerprint": "acceptance:equality-1-threshold",
+      "variables": [
+        {
+          "id": "x0",
+          "lower": null,
+          "upper": null
+        }
+      ],
+      "equalities": {
+        "row_ids": [
+          "row"
+        ],
+        "rhs": [
+          0.0
+        ],
+        "entries": [
+          {
+            "row": 0,
+            "col": 0,
+            "value": 1.0
+          }
+        ]
+      },
+      "inequalities": {
+        "row_ids": [],
+        "rhs": [],
+        "entries": []
+      },
+      "objectives": [],
+      "solver_options": {
+        "time_limit_ms": 10000
+      }
+    },
+    "values": [
+      1.0000000009999999e-07
+    ],
+    "accept": true,
+    "evidence": {
+      "passed": true,
+      "absolute_tolerance": 1e-07,
+      "relative_tolerance": 1e-09,
+      "max_violation": 1.0000000009999999e-07,
+      "row_residuals": [
+        {
+          "row_id": "row",
+          "kind": "equality",
+          "activity": 1.0000000009999999e-07,
+          "rhs": 0.0,
+          "residual": 1.0000000009999999e-07,
+          "slack": null,
+          "tolerance": 1.0000000009999999e-07,
+          "violation": 1.0000000009999999e-07,
+          "passed": true
+        }
+      ],
+      "bound_slacks": [
+        {
+          "variable_id": "x0",
+          "value": 1.0000000009999999e-07,
+          "lower_slack": null,
+          "upper_slack": null,
+          "tolerance": 1.0000000009999999e-07,
+          "violation": 0.0,
+          "passed": true
+        }
+      ]
+    }
+  },
+  {
+    "id": "equality-1-above",
+    "request": {
+      "schema_version": "omniflow.lp.v2",
+      "request_id": "equality-1-above",
+      "document_revision": 1,
+      "compiler_fingerprint": "acceptance:equality-1-above",
+      "variables": [
+        {
+          "id": "x0",
+          "lower": null,
+          "upper": null
+        }
+      ],
+      "equalities": {
+        "row_ids": [
+          "row"
+        ],
+        "rhs": [
+          0.0
+        ],
+        "entries": [
+          {
+            "row": 0,
+            "col": 0,
+            "value": 1.0
+          }
+        ]
+      },
+      "inequalities": {
+        "row_ids": [],
+        "rhs": [],
+        "entries": []
+      },
+      "objectives": [],
+      "solver_options": {
+        "time_limit_ms": 10000
+      }
+    },
+    "values": [
+      1.000000001e-07
+    ],
+    "accept": false,
+    "evidence": {
+      "passed": false,
+      "absolute_tolerance": 1e-07,
+      "relative_tolerance": 1e-09,
+      "max_violation": 1.000000001e-07,
+      "row_residuals": [
+        {
+          "row_id": "row",
+          "kind": "equality",
+          "activity": 1.000000001e-07,
+          "rhs": 0.0,
+          "residual": 1.000000001e-07,
+          "slack": null,
+          "tolerance": 1.0000000009999999e-07,
+          "violation": 1.000000001e-07,
+          "passed": false
+        }
+      ],
+      "bound_slacks": [
+        {
+          "variable_id": "x0",
+          "value": 1.000000001e-07,
+          "lower_slack": null,
+          "upper_slack": null,
+          "tolerance": 1.0000000009999999e-07,
+          "violation": 0.0,
+          "passed": true
+        }
+      ]
+    }
+  },
+  {
+    "id": "inequality--1-zero",
+    "request": {
+      "schema_version": "omniflow.lp.v2",
+      "request_id": "inequality--1-zero",
+      "document_revision": 1,
+      "compiler_fingerprint": "acceptance:inequality--1-zero",
+      "variables": [
+        {
+          "id": "x0",
+          "lower": null,
+          "upper": null
+        }
+      ],
+      "equalities": {
+        "row_ids": [],
+        "rhs": [],
+        "entries": []
+      },
+      "inequalities": {
+        "row_ids": [
+          "row"
+        ],
+        "rhs": [
+          0.0
+        ],
+        "entries": [
+          {
+            "row": 0,
+            "col": 0,
+            "value": 1.0
+          }
+        ]
+      },
+      "objectives": [],
+      "solver_options": {
+        "time_limit_ms": 10000
+      }
+    },
+    "values": [
+      -0.0
+    ],
+    "accept": true,
+    "evidence": {
+      "passed": true,
+      "absolute_tolerance": 1e-07,
+      "relative_tolerance": 1e-09,
+      "max_violation": 0.0,
+      "row_residuals": [
+        {
+          "row_id": "row",
+          "kind": "inequality",
+          "activity": 0.0,
+          "rhs": 0.0,
+          "residual": 0.0,
+          "slack": -0.0,
+          "tolerance": 1e-07,
+          "violation": 0.0,
+          "passed": true
+        }
+      ],
+      "bound_slacks": [
+        {
+          "variable_id": "x0",
+          "value": -0.0,
+          "lower_slack": null,
+          "upper_slack": null,
+          "tolerance": 1e-07,
+          "violation": 0.0,
+          "passed": true
+        }
+      ]
+    }
+  },
+  {
+    "id": "inequality--1-half",
+    "request": {
+      "schema_version": "omniflow.lp.v2",
+      "request_id": "inequality--1-half",
+      "document_revision": 1,
+      "compiler_fingerprint": "acceptance:inequality--1-half",
+      "variables": [
+        {
+          "id": "x0",
+          "lower": null,
+          "upper": null
+        }
+      ],
+      "equalities": {
+        "row_ids": [],
+        "rhs": [],
+        "entries": []
+      },
+      "inequalities": {
+        "row_ids": [
+          "row"
+        ],
+        "rhs": [
+          0.0
+        ],
+        "entries": [
+          {
+            "row": 0,
+            "col": 0,
+            "value": 1.0
+          }
+        ]
+      },
+      "objectives": [],
+      "solver_options": {
+        "time_limit_ms": 10000
+      }
+    },
+    "values": [
+      -5.0000000049999995e-08
+    ],
+    "accept": true,
+    "evidence": {
+      "passed": true,
+      "absolute_tolerance": 1e-07,
+      "relative_tolerance": 1e-09,
+      "max_violation": 0.0,
+      "row_residuals": [
+        {
+          "row_id": "row",
+          "kind": "inequality",
+          "activity": -5.0000000049999995e-08,
+          "rhs": 0.0,
+          "residual": -5.0000000049999995e-08,
+          "slack": 5.0000000049999995e-08,
+          "tolerance": 1.0000000004999999e-07,
+          "violation": 0.0,
+          "passed": true
+        }
+      ],
+      "bound_slacks": [
+        {
+          "variable_id": "x0",
+          "value": -5.0000000049999995e-08,
+          "lower_slack": null,
+          "upper_slack": null,
+          "tolerance": 1.0000000004999999e-07,
+          "violation": 0.0,
+          "passed": true
+        }
+      ]
+    }
+  },
+  {
+    "id": "inequality--1-threshold",
+    "request": {
+      "schema_version": "omniflow.lp.v2",
+      "request_id": "inequality--1-threshold",
+      "document_revision": 1,
+      "compiler_fingerprint": "acceptance:inequality--1-threshold",
+      "variables": [
+        {
+          "id": "x0",
+          "lower": null,
+          "upper": null
+        }
+      ],
+      "equalities": {
+        "row_ids": [],
+        "rhs": [],
+        "entries": []
+      },
+      "inequalities": {
+        "row_ids": [
+          "row"
+        ],
+        "rhs": [
+          0.0
+        ],
+        "entries": [
+          {
+            "row": 0,
+            "col": 0,
+            "value": 1.0
+          }
+        ]
+      },
+      "objectives": [],
+      "solver_options": {
+        "time_limit_ms": 10000
+      }
+    },
+    "values": [
+      -1.0000000009999999e-07
+    ],
+    "accept": true,
+    "evidence": {
+      "passed": true,
+      "absolute_tolerance": 1e-07,
+      "relative_tolerance": 1e-09,
+      "max_violation": 0.0,
+      "row_residuals": [
+        {
+          "row_id": "row",
+          "kind": "inequality",
+          "activity": -1.0000000009999999e-07,
+          "rhs": 0.0,
+          "residual": -1.0000000009999999e-07,
+          "slack": 1.0000000009999999e-07,
+          "tolerance": 1.0000000009999999e-07,
+          "violation": 0.0,
+          "passed": true
+        }
+      ],
+      "bound_slacks": [
+        {
+          "variable_id": "x0",
+          "value": -1.0000000009999999e-07,
+          "lower_slack": null,
+          "upper_slack": null,
+          "tolerance": 1.0000000009999999e-07,
+          "violation": 0.0,
+          "passed": true
+        }
+      ]
+    }
+  },
+  {
+    "id": "inequality--1-above",
+    "request": {
+      "schema_version": "omniflow.lp.v2",
+      "request_id": "inequality--1-above",
+      "document_revision": 1,
+      "compiler_fingerprint": "acceptance:inequality--1-above",
+      "variables": [
+        {
+          "id": "x0",
+          "lower": null,
+          "upper": null
+        }
+      ],
+      "equalities": {
+        "row_ids": [],
+        "rhs": [],
+        "entries": []
+      },
+      "inequalities": {
+        "row_ids": [
+          "row"
+        ],
+        "rhs": [
+          0.0
+        ],
+        "entries": [
+          {
+            "row": 0,
+            "col": 0,
+            "value": 1.0
+          }
+        ]
+      },
+      "objectives": [],
+      "solver_options": {
+        "time_limit_ms": 10000
+      }
+    },
+    "values": [
+      -1.000000001e-07
+    ],
+    "accept": true,
+    "evidence": {
+      "passed": true,
+      "absolute_tolerance": 1e-07,
+      "relative_tolerance": 1e-09,
+      "max_violation": 0.0,
+      "row_residuals": [
+        {
+          "row_id": "row",
+          "kind": "inequality",
+          "activity": -1.000000001e-07,
+          "rhs": 0.0,
+          "residual": -1.000000001e-07,
+          "slack": 1.000000001e-07,
+          "tolerance": 1.0000000009999999e-07,
+          "violation": 0.0,
+          "passed": true
+        }
+      ],
+      "bound_slacks": [
+        {
+          "variable_id": "x0",
+          "value": -1.000000001e-07,
+          "lower_slack": null,
+          "upper_slack": null,
+          "tolerance": 1.0000000009999999e-07,
+          "violation": 0.0,
+          "passed": true
+        }
+      ]
+    }
+  },
+  {
+    "id": "inequality-1-zero",
+    "request": {
+      "schema_version": "omniflow.lp.v2",
+      "request_id": "inequality-1-zero",
+      "document_revision": 1,
+      "compiler_fingerprint": "acceptance:inequality-1-zero",
+      "variables": [
+        {
+          "id": "x0",
+          "lower": null,
+          "upper": null
+        }
+      ],
+      "equalities": {
+        "row_ids": [],
+        "rhs": [],
+        "entries": []
+      },
+      "inequalities": {
+        "row_ids": [
+          "row"
+        ],
+        "rhs": [
+          0.0
+        ],
+        "entries": [
+          {
+            "row": 0,
+            "col": 0,
+            "value": 1.0
+          }
+        ]
+      },
+      "objectives": [],
+      "solver_options": {
+        "time_limit_ms": 10000
+      }
+    },
+    "values": [
+      0.0
+    ],
+    "accept": true,
+    "evidence": {
+      "passed": true,
+      "absolute_tolerance": 1e-07,
+      "relative_tolerance": 1e-09,
+      "max_violation": 0.0,
+      "row_residuals": [
+        {
+          "row_id": "row",
+          "kind": "inequality",
+          "activity": 0.0,
+          "rhs": 0.0,
+          "residual": 0.0,
+          "slack": -0.0,
+          "tolerance": 1e-07,
+          "violation": 0.0,
+          "passed": true
+        }
+      ],
+      "bound_slacks": [
+        {
+          "variable_id": "x0",
+          "value": 0.0,
+          "lower_slack": null,
+          "upper_slack": null,
+          "tolerance": 1e-07,
+          "violation": 0.0,
+          "passed": true
+        }
+      ]
+    }
+  },
+  {
+    "id": "inequality-1-half",
+    "request": {
+      "schema_version": "omniflow.lp.v2",
+      "request_id": "inequality-1-half",
+      "document_revision": 1,
+      "compiler_fingerprint": "acceptance:inequality-1-half",
+      "variables": [
+        {
+          "id": "x0",
+          "lower": null,
+          "upper": null
+        }
+      ],
+      "equalities": {
+        "row_ids": [],
+        "rhs": [],
+        "entries": []
+      },
+      "inequalities": {
+        "row_ids": [
+          "row"
+        ],
+        "rhs": [
+          0.0
+        ],
+        "entries": [
+          {
+            "row": 0,
+            "col": 0,
+            "value": 1.0
+          }
+        ]
+      },
+      "objectives": [],
+      "solver_options": {
+        "time_limit_ms": 10000
+      }
+    },
+    "values": [
+      5.0000000049999995e-08
+    ],
+    "accept": true,
+    "evidence": {
+      "passed": true,
+      "absolute_tolerance": 1e-07,
+      "relative_tolerance": 1e-09,
+      "max_violation": 5.0000000049999995e-08,
+      "row_residuals": [
+        {
+          "row_id": "row",
+          "kind": "inequality",
+          "activity": 5.0000000049999995e-08,
+          "rhs": 0.0,
+          "residual": 5.0000000049999995e-08,
+          "slack": -5.0000000049999995e-08,
+          "tolerance": 1.0000000004999999e-07,
+          "violation": 5.0000000049999995e-08,
+          "passed": true
+        }
+      ],
+      "bound_slacks": [
+        {
+          "variable_id": "x0",
+          "value": 5.0000000049999995e-08,
+          "lower_slack": null,
+          "upper_slack": null,
+          "tolerance": 1.0000000004999999e-07,
+          "violation": 0.0,
+          "passed": true
+        }
+      ]
+    }
+  },
+  {
+    "id": "inequality-1-threshold",
+    "request": {
+      "schema_version": "omniflow.lp.v2",
+      "request_id": "inequality-1-threshold",
+      "document_revision": 1,
+      "compiler_fingerprint": "acceptance:inequality-1-threshold",
+      "variables": [
+        {
+          "id": "x0",
+          "lower": null,
+          "upper": null
+        }
+      ],
+      "equalities": {
+        "row_ids": [],
+        "rhs": [],
+        "entries": []
+      },
+      "inequalities": {
+        "row_ids": [
+          "row"
+        ],
+        "rhs": [
+          0.0
+        ],
+        "entries": [
+          {
+            "row": 0,
+            "col": 0,
+            "value": 1.0
+          }
+        ]
+      },
+      "objectives": [],
+      "solver_options": {
+        "time_limit_ms": 10000
+      }
+    },
+    "values": [
+      1.0000000009999999e-07
+    ],
+    "accept": true,
+    "evidence": {
+      "passed": true,
+      "absolute_tolerance": 1e-07,
+      "relative_tolerance": 1e-09,
+      "max_violation": 1.0000000009999999e-07,
+      "row_residuals": [
+        {
+          "row_id": "row",
+          "kind": "inequality",
+          "activity": 1.0000000009999999e-07,
+          "rhs": 0.0,
+          "residual": 1.0000000009999999e-07,
+          "slack": -1.0000000009999999e-07,
+          "tolerance": 1.0000000009999999e-07,
+          "violation": 1.0000000009999999e-07,
+          "passed": true
+        }
+      ],
+      "bound_slacks": [
+        {
+          "variable_id": "x0",
+          "value": 1.0000000009999999e-07,
+          "lower_slack": null,
+          "upper_slack": null,
+          "tolerance": 1.0000000009999999e-07,
+          "violation": 0.0,
+          "passed": true
+        }
+      ]
+    }
+  },
+  {
+    "id": "inequality-1-above",
+    "request": {
+      "schema_version": "omniflow.lp.v2",
+      "request_id": "inequality-1-above",
+      "document_revision": 1,
+      "compiler_fingerprint": "acceptance:inequality-1-above",
+      "variables": [
+        {
+          "id": "x0",
+          "lower": null,
+          "upper": null
+        }
+      ],
+      "equalities": {
+        "row_ids": [],
+        "rhs": [],
+        "entries": []
+      },
+      "inequalities": {
+        "row_ids": [
+          "row"
+        ],
+        "rhs": [
+          0.0
+        ],
+        "entries": [
+          {
+            "row": 0,
+            "col": 0,
+            "value": 1.0
+          }
+        ]
+      },
+      "objectives": [],
+      "solver_options": {
+        "time_limit_ms": 10000
+      }
+    },
+    "values": [
+      1.000000001e-07
+    ],
+    "accept": false,
+    "evidence": {
+      "passed": false,
+      "absolute_tolerance": 1e-07,
+      "relative_tolerance": 1e-09,
+      "max_violation": 1.000000001e-07,
+      "row_residuals": [
+        {
+          "row_id": "row",
+          "kind": "inequality",
+          "activity": 1.000000001e-07,
+          "rhs": 0.0,
+          "residual": 1.000000001e-07,
+          "slack": -1.000000001e-07,
+          "tolerance": 1.0000000009999999e-07,
+          "violation": 1.000000001e-07,
+          "passed": false
+        }
+      ],
+      "bound_slacks": [
+        {
+          "variable_id": "x0",
+          "value": 1.000000001e-07,
+          "lower_slack": null,
+          "upper_slack": null,
+          "tolerance": 1.0000000009999999e-07,
+          "violation": 0.0,
+          "passed": true
+        }
+      ]
+    }
+  },
+  {
+    "id": "tiny-rhs",
+    "request": {
+      "schema_version": "omniflow.lp.v2",
+      "request_id": "tiny-rhs",
+      "document_revision": 1,
+      "compiler_fingerprint": "acceptance:tiny-rhs",
+      "variables": [
+        {
+          "id": "x0",
+          "lower": null,
+          "upper": null
+        }
+      ],
+      "equalities": {
+        "row_ids": [
+          "row"
+        ],
+        "rhs": [
+          1.005e-07
+        ],
+        "entries": [
+          {
+            "row": 0,
+            "col": 0,
+            "value": 1.0
+          }
+        ]
+      },
+      "inequalities": {
+        "row_ids": [],
+        "rhs": [],
+        "entries": []
+      },
+      "objectives": [],
+      "solver_options": {
+        "time_limit_ms": 10000
+      }
+    },
+    "values": [
+      0.0
+    ],
+    "accept": false,
+    "evidence": {
+      "passed": false,
+      "absolute_tolerance": 1e-07,
+      "relative_tolerance": 1e-09,
+      "max_violation": 1.005e-07,
+      "row_residuals": [
+        {
+          "row_id": "row",
+          "kind": "equality",
+          "activity": 0.0,
+          "rhs": 1.005e-07,
+          "residual": -1.005e-07,
+          "slack": null,
+          "tolerance": 1.0000000010049999e-07,
+          "violation": 1.005e-07,
+          "passed": false
+        }
+      ],
+      "bound_slacks": [
+        {
+          "variable_id": "x0",
+          "value": 0.0,
+          "lower_slack": null,
+          "upper_slack": null,
+          "tolerance": 1e-07,
+          "violation": 0.0,
+          "passed": true
+        }
+      ]
+    }
+  },
+  {
+    "id": "duplicate-cancellation",
+    "request": {
+      "schema_version": "omniflow.lp.v2",
+      "request_id": "duplicate-cancellation",
+      "document_revision": 1,
+      "compiler_fingerprint": "acceptance:duplicate-cancellation",
+      "variables": [
+        {
+          "id": "x0",
+          "lower": null,
+          "upper": null
+        }
+      ],
+      "equalities": {
+        "row_ids": [
+          "row"
+        ],
+        "rhs": [
+          1.0
+        ],
+        "entries": [
+          {
+            "row": 0,
+            "col": 0,
+            "value": 1e+16
+          },
+          {
+            "row": 0,
+            "col": 0,
+            "value": 1.0
+          },
+          {
+            "row": 0,
+            "col": 0,
+            "value": -1e+16
+          }
+        ]
+      },
+      "inequalities": {
+        "row_ids": [],
+        "rhs": [],
+        "entries": []
+      },
+      "objectives": [],
+      "solver_options": {
+        "time_limit_ms": 10000
+      }
+    },
+    "values": [
+      1.0
+    ],
+    "accept": true,
+    "evidence": {
+      "passed": true,
+      "absolute_tolerance": 1e-07,
+      "relative_tolerance": 1e-09,
+      "max_violation": 0.0,
+      "row_residuals": [
+        {
+          "row_id": "row",
+          "kind": "equality",
+          "activity": 1.0,
+          "rhs": 1.0,
+          "residual": 0.0,
+          "slack": null,
+          "tolerance": 1.0099999999999999e-07,
+          "violation": 0.0,
+          "passed": true
+        }
+      ],
+      "bound_slacks": [
+        {
+          "variable_id": "x0",
+          "value": 1.0,
+          "lower_slack": null,
+          "upper_slack": null,
+          "tolerance": 1.0099999999999999e-07,
+          "violation": 0.0,
+          "passed": true
+        }
+      ]
+    }
+  },
+  {
+    "id": "duplicate-permutation",
+    "request": {
+      "schema_version": "omniflow.lp.v2",
+      "request_id": "duplicate-permutation",
+      "document_revision": 1,
+      "compiler_fingerprint": "acceptance:duplicate-permutation",
+      "variables": [
+        {
+          "id": "x0",
+          "lower": null,
+          "upper": null
+        }
+      ],
+      "equalities": {
+        "row_ids": [
+          "row"
+        ],
+        "rhs": [
+          1.0
+        ],
+        "entries": [
+          {
+            "row": 0,
+            "col": 0,
+            "value": -1e+16
+          },
+          {
+            "row": 0,
+            "col": 0,
+            "value": 1e+16
+          },
+          {
+            "row": 0,
+            "col": 0,
+            "value": 1.0
+          }
+        ]
+      },
+      "inequalities": {
+        "row_ids": [],
+        "rhs": [],
+        "entries": []
+      },
+      "objectives": [],
+      "solver_options": {
+        "time_limit_ms": 10000
+      }
+    },
+    "values": [
+      1.0
+    ],
+    "accept": true,
+    "evidence": {
+      "passed": true,
+      "absolute_tolerance": 1e-07,
+      "relative_tolerance": 1e-09,
+      "max_violation": 0.0,
+      "row_residuals": [
+        {
+          "row_id": "row",
+          "kind": "equality",
+          "activity": 1.0,
+          "rhs": 1.0,
+          "residual": 0.0,
+          "slack": null,
+          "tolerance": 1.0099999999999999e-07,
+          "violation": 0.0,
+          "passed": true
+        }
+      ],
+      "bound_slacks": [
+        {
+          "variable_id": "x0",
+          "value": 1.0,
+          "lower_slack": null,
+          "upper_slack": null,
+          "tolerance": 1.0099999999999999e-07,
+          "violation": 0.0,
+          "passed": true
+        }
+      ]
+    }
+  },
+  {
+    "id": "column-cancellation",
+    "request": {
+      "schema_version": "omniflow.lp.v2",
+      "request_id": "column-cancellation",
+      "document_revision": 1,
+      "compiler_fingerprint": "acceptance:column-cancellation",
+      "variables": [
+        {
+          "id": "x0",
+          "lower": null,
+          "upper": null
+        },
+        {
+          "id": "x1",
+          "lower": null,
+          "upper": null
+        },
+        {
+          "id": "x2",
+          "lower": null,
+          "upper": null
+        }
+      ],
+      "equalities": {
+        "row_ids": [
+          "row"
+        ],
+        "rhs": [
+          1.0
+        ],
+        "entries": [
+          {
+            "row": 0,
+            "col": 0,
+            "value": 1e+16
+          },
+          {
+            "row": 0,
+            "col": 1,
+            "value": 1.0
+          },
+          {
+            "row": 0,
+            "col": 2,
+            "value": -1e+16
+          }
+        ]
+      },
+      "inequalities": {
+        "row_ids": [],
+        "rhs": [],
+        "entries": []
+      },
+      "objectives": [],
+      "solver_options": {
+        "time_limit_ms": 10000
+      }
+    },
+    "values": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "accept": true,
+    "evidence": {
+      "passed": true,
+      "absolute_tolerance": 1e-07,
+      "relative_tolerance": 1e-09,
+      "max_violation": 0.0,
+      "row_residuals": [
+        {
+          "row_id": "row",
+          "kind": "equality",
+          "activity": 1.0,
+          "rhs": 1.0,
+          "residual": 0.0,
+          "slack": null,
+          "tolerance": 1.0099999999999999e-07,
+          "violation": 0.0,
+          "passed": true
+        }
+      ],
+      "bound_slacks": [
+        {
+          "variable_id": "x0",
+          "value": 1.0,
+          "lower_slack": null,
+          "upper_slack": null,
+          "tolerance": 1.0099999999999999e-07,
+          "violation": 0.0,
+          "passed": true
+        },
+        {
+          "variable_id": "x1",
+          "value": 1.0,
+          "lower_slack": null,
+          "upper_slack": null,
+          "tolerance": 1.0099999999999999e-07,
+          "violation": 0.0,
+          "passed": true
+        },
+        {
+          "variable_id": "x2",
+          "value": 1.0,
+          "lower_slack": null,
+          "upper_slack": null,
+          "tolerance": 1.0099999999999999e-07,
+          "violation": 0.0,
+          "passed": true
+        }
+      ]
+    }
+  },
+  {
+    "id": "cancellation-mismatch",
+    "request": {
+      "schema_version": "omniflow.lp.v2",
+      "request_id": "cancellation-mismatch",
+      "document_revision": 1,
+      "compiler_fingerprint": "acceptance:cancellation-mismatch",
+      "variables": [
+        {
+          "id": "x0",
+          "lower": null,
+          "upper": null
+        },
+        {
+          "id": "x1",
+          "lower": null,
+          "upper": null
+        }
+      ],
+      "equalities": {
+        "row_ids": [
+          "row"
+        ],
+        "rhs": [
+          0.001
+        ],
+        "entries": [
+          {
+            "row": 0,
+            "col": 0,
+            "value": 1000000000000.0
+          },
+          {
+            "row": 0,
+            "col": 1,
+            "value": -1000000000000.0
+          }
+        ]
+      },
+      "inequalities": {
+        "row_ids": [],
+        "rhs": [],
+        "entries": []
+      },
+      "objectives": [],
+      "solver_options": {
+        "time_limit_ms": 10000
+      }
+    },
+    "values": [
+      1.0,
+      1.0
+    ],
+    "accept": false,
+    "evidence": {
+      "passed": false,
+      "absolute_tolerance": 1e-07,
+      "relative_tolerance": 1e-09,
+      "max_violation": 0.001,
+      "row_residuals": [
+        {
+          "row_id": "row",
+          "kind": "equality",
+          "activity": 0.0,
+          "rhs": 0.001,
+          "residual": -0.001,
+          "slack": null,
+          "tolerance": 1.00001e-07,
+          "violation": 0.001,
+          "passed": false
+        }
+      ],
+      "bound_slacks": [
+        {
+          "variable_id": "x0",
+          "value": 1.0,
+          "lower_slack": null,
+          "upper_slack": null,
+          "tolerance": 1.0099999999999999e-07,
+          "violation": 0.0,
+          "passed": true
+        },
+        {
+          "variable_id": "x1",
+          "value": 1.0,
+          "lower_slack": null,
+          "upper_slack": null,
+          "tolerance": 1.0099999999999999e-07,
+          "violation": 0.0,
+          "passed": true
+        }
+      ]
+    }
+  },
+  {
+    "id": "inactive-upper",
+    "request": {
+      "schema_version": "omniflow.lp.v2",
+      "request_id": "inactive-upper",
+      "document_revision": 1,
+      "compiler_fingerprint": "acceptance:inactive-upper",
+      "variables": [
+        {
+          "id": "x0",
+          "lower": 0.0,
+          "upper": 1e+20
+        }
+      ],
+      "equalities": {
+        "row_ids": [
+          "row"
+        ],
+        "rhs": [
+          0.0
+        ],
+        "entries": []
+      },
+      "inequalities": {
+        "row_ids": [],
+        "rhs": [],
+        "entries": []
+      },
+      "objectives": [],
+      "solver_options": {
+        "time_limit_ms": 10000
+      }
+    },
+    "values": [
+      -1.0
+    ],
+    "accept": false,
+    "evidence": {
+      "passed": false,
+      "absolute_tolerance": 1e-07,
+      "relative_tolerance": 1e-09,
+      "max_violation": 1.0,
+      "row_residuals": [
+        {
+          "row_id": "row",
+          "kind": "equality",
+          "activity": 0.0,
+          "rhs": 0.0,
+          "residual": 0.0,
+          "slack": null,
+          "tolerance": 1e-07,
+          "violation": 0.0,
+          "passed": true
+        }
+      ],
+      "bound_slacks": [
+        {
+          "variable_id": "x0",
+          "value": -1.0,
+          "lower_slack": -1.0,
+          "upper_slack": 1e+20,
+          "tolerance": 1.0099999999999999e-07,
+          "violation": 1.0,
+          "passed": false
+        }
+      ]
+    }
+  },
+  {
+    "id": "inactive-lower",
+    "request": {
+      "schema_version": "omniflow.lp.v2",
+      "request_id": "inactive-lower",
+      "document_revision": 1,
+      "compiler_fingerprint": "acceptance:inactive-lower",
+      "variables": [
+        {
+          "id": "x0",
+          "lower": -1e+20,
+          "upper": 0.0
+        }
+      ],
+      "equalities": {
+        "row_ids": [
+          "row"
+        ],
+        "rhs": [
+          0.0
+        ],
+        "entries": []
+      },
+      "inequalities": {
+        "row_ids": [],
+        "rhs": [],
+        "entries": []
+      },
+      "objectives": [],
+      "solver_options": {
+        "time_limit_ms": 10000
+      }
+    },
+    "values": [
+      1.0
+    ],
+    "accept": false,
+    "evidence": {
+      "passed": false,
+      "absolute_tolerance": 1e-07,
+      "relative_tolerance": 1e-09,
+      "max_violation": 1.0,
+      "row_residuals": [
+        {
+          "row_id": "row",
+          "kind": "equality",
+          "activity": 0.0,
+          "rhs": 0.0,
+          "residual": 0.0,
+          "slack": null,
+          "tolerance": 1e-07,
+          "violation": 0.0,
+          "passed": true
+        }
+      ],
+      "bound_slacks": [
+        {
+          "variable_id": "x0",
+          "value": 1.0,
+          "lower_slack": 1e+20,
+          "upper_slack": -1.0,
+          "tolerance": 1.0099999999999999e-07,
+          "violation": 1.0,
+          "passed": false
+        }
+      ]
+    }
+  },
+  {
+    "id": "one-lower-pass",
+    "request": {
+      "schema_version": "omniflow.lp.v2",
+      "request_id": "one-lower-pass",
+      "document_revision": 1,
+      "compiler_fingerprint": "acceptance:one-lower-pass",
+      "variables": [
+        {
+          "id": "x0",
+          "lower": 0.0,
+          "upper": null
+        }
+      ],
+      "equalities": {
+        "row_ids": [
+          "row"
+        ],
+        "rhs": [
+          0.0
+        ],
+        "entries": []
+      },
+      "inequalities": {
+        "row_ids": [],
+        "rhs": [],
+        "entries": []
+      },
+      "objectives": [],
+      "solver_options": {
+        "time_limit_ms": 10000
+      }
+    },
+    "values": [
+      -1.0000000009999999e-07
+    ],
+    "accept": true,
+    "evidence": {
+      "passed": true,
+      "absolute_tolerance": 1e-07,
+      "relative_tolerance": 1e-09,
+      "max_violation": 1.0000000009999999e-07,
+      "row_residuals": [
+        {
+          "row_id": "row",
+          "kind": "equality",
+          "activity": 0.0,
+          "rhs": 0.0,
+          "residual": 0.0,
+          "slack": null,
+          "tolerance": 1e-07,
+          "violation": 0.0,
+          "passed": true
+        }
+      ],
+      "bound_slacks": [
+        {
+          "variable_id": "x0",
+          "value": -1.0000000009999999e-07,
+          "lower_slack": -1.0000000009999999e-07,
+          "upper_slack": null,
+          "tolerance": 1.0000000009999999e-07,
+          "violation": 1.0000000009999999e-07,
+          "passed": true
+        }
+      ]
+    }
+  },
+  {
+    "id": "one-lower-fail",
+    "request": {
+      "schema_version": "omniflow.lp.v2",
+      "request_id": "one-lower-fail",
+      "document_revision": 1,
+      "compiler_fingerprint": "acceptance:one-lower-fail",
+      "variables": [
+        {
+          "id": "x0",
+          "lower": 0.0,
+          "upper": null
+        }
+      ],
+      "equalities": {
+        "row_ids": [
+          "row"
+        ],
+        "rhs": [
+          0.0
+        ],
+        "entries": []
+      },
+      "inequalities": {
+        "row_ids": [],
+        "rhs": [],
+        "entries": []
+      },
+      "objectives": [],
+      "solver_options": {
+        "time_limit_ms": 10000
+      }
+    },
+    "values": [
+      -1.000000001e-07
+    ],
+    "accept": false,
+    "evidence": {
+      "passed": false,
+      "absolute_tolerance": 1e-07,
+      "relative_tolerance": 1e-09,
+      "max_violation": 1.000000001e-07,
+      "row_residuals": [
+        {
+          "row_id": "row",
+          "kind": "equality",
+          "activity": 0.0,
+          "rhs": 0.0,
+          "residual": 0.0,
+          "slack": null,
+          "tolerance": 1e-07,
+          "violation": 0.0,
+          "passed": true
+        }
+      ],
+      "bound_slacks": [
+        {
+          "variable_id": "x0",
+          "value": -1.000000001e-07,
+          "lower_slack": -1.000000001e-07,
+          "upper_slack": null,
+          "tolerance": 1.0000000009999999e-07,
+          "violation": 1.000000001e-07,
+          "passed": false
+        }
+      ]
+    }
+  },
+  {
+    "id": "one-upper-pass",
+    "request": {
+      "schema_version": "omniflow.lp.v2",
+      "request_id": "one-upper-pass",
+      "document_revision": 1,
+      "compiler_fingerprint": "acceptance:one-upper-pass",
+      "variables": [
+        {
+          "id": "x0",
+          "lower": null,
+          "upper": 0.0
+        }
+      ],
+      "equalities": {
+        "row_ids": [
+          "row"
+        ],
+        "rhs": [
+          0.0
+        ],
+        "entries": []
+      },
+      "inequalities": {
+        "row_ids": [],
+        "rhs": [],
+        "entries": []
+      },
+      "objectives": [],
+      "solver_options": {
+        "time_limit_ms": 10000
+      }
+    },
+    "values": [
+      1.0000000009999999e-07
+    ],
+    "accept": true,
+    "evidence": {
+      "passed": true,
+      "absolute_tolerance": 1e-07,
+      "relative_tolerance": 1e-09,
+      "max_violation": 1.0000000009999999e-07,
+      "row_residuals": [
+        {
+          "row_id": "row",
+          "kind": "equality",
+          "activity": 0.0,
+          "rhs": 0.0,
+          "residual": 0.0,
+          "slack": null,
+          "tolerance": 1e-07,
+          "violation": 0.0,
+          "passed": true
+        }
+      ],
+      "bound_slacks": [
+        {
+          "variable_id": "x0",
+          "value": 1.0000000009999999e-07,
+          "lower_slack": null,
+          "upper_slack": -1.0000000009999999e-07,
+          "tolerance": 1.0000000009999999e-07,
+          "violation": 1.0000000009999999e-07,
+          "passed": true
+        }
+      ]
+    }
+  },
+  {
+    "id": "one-upper-fail",
+    "request": {
+      "schema_version": "omniflow.lp.v2",
+      "request_id": "one-upper-fail",
+      "document_revision": 1,
+      "compiler_fingerprint": "acceptance:one-upper-fail",
+      "variables": [
+        {
+          "id": "x0",
+          "lower": null,
+          "upper": 0.0
+        }
+      ],
+      "equalities": {
+        "row_ids": [
+          "row"
+        ],
+        "rhs": [
+          0.0
+        ],
+        "entries": []
+      },
+      "inequalities": {
+        "row_ids": [],
+        "rhs": [],
+        "entries": []
+      },
+      "objectives": [],
+      "solver_options": {
+        "time_limit_ms": 10000
+      }
+    },
+    "values": [
+      1.000000001e-07
+    ],
+    "accept": false,
+    "evidence": {
+      "passed": false,
+      "absolute_tolerance": 1e-07,
+      "relative_tolerance": 1e-09,
+      "max_violation": 1.000000001e-07,
+      "row_residuals": [
+        {
+          "row_id": "row",
+          "kind": "equality",
+          "activity": 0.0,
+          "rhs": 0.0,
+          "residual": 0.0,
+          "slack": null,
+          "tolerance": 1e-07,
+          "violation": 0.0,
+          "passed": true
+        }
+      ],
+      "bound_slacks": [
+        {
+          "variable_id": "x0",
+          "value": 1.000000001e-07,
+          "lower_slack": null,
+          "upper_slack": -1.000000001e-07,
+          "tolerance": 1.0000000009999999e-07,
+          "violation": 1.000000001e-07,
+          "passed": false
+        }
+      ]
+    }
+  },
+  {
+    "id": "product-overflow",
+    "request": {
+      "schema_version": "omniflow.lp.v2",
+      "request_id": "product-overflow",
+      "document_revision": 1,
+      "compiler_fingerprint": "acceptance:product-overflow",
+      "variables": [
+        {
+          "id": "x0",
+          "lower": null,
+          "upper": null
+        }
+      ],
+      "equalities": {
+        "row_ids": [
+          "row"
+        ],
+        "rhs": [
+          0.0
+        ],
+        "entries": [
+          {
+            "row": 0,
+            "col": 0,
+            "value": 1e+308
+          }
+        ]
+      },
+      "inequalities": {
+        "row_ids": [],
+        "rhs": [],
+        "entries": []
+      },
+      "objectives": [],
+      "solver_options": {
+        "time_limit_ms": 10000
+      }
+    },
+    "values": [
+      2.0
+    ],
+    "accept": false,
+    "evidence": {
+      "passed": true,
+      "absolute_tolerance": 1e-07,
+      "relative_tolerance": 1e-09,
+      "max_violation": 0.0,
+      "row_residuals": [
+        {
+          "row_id": "row",
+          "kind": "equality",
+          "activity": 0.0,
+          "rhs": 0.0,
+          "residual": 0.0,
+          "slack": null,
+          "tolerance": 1e-07,
+          "violation": 0.0,
+          "passed": true
+        }
+      ],
+      "bound_slacks": [
+        {
+          "variable_id": "x0",
+          "value": 2.0,
+          "lower_slack": null,
+          "upper_slack": null,
+          "tolerance": 1.02e-07,
+          "violation": 0.0,
+          "passed": true
+        }
+      ]
+    }
+  },
+  {
+    "id": "sum-overflow",
+    "request": {
+      "schema_version": "omniflow.lp.v2",
+      "request_id": "sum-overflow",
+      "document_revision": 1,
+      "compiler_fingerprint": "acceptance:sum-overflow",
+      "variables": [
+        {
+          "id": "x0",
+          "lower": null,
+          "upper": null
+        },
+        {
+          "id": "x1",
+          "lower": null,
+          "upper": null
+        }
+      ],
+      "equalities": {
+        "row_ids": [
+          "row"
+        ],
+        "rhs": [
+          0.0
+        ],
+        "entries": [
+          {
+            "row": 0,
+            "col": 0,
+            "value": 1e+308
+          },
+          {
+            "row": 0,
+            "col": 1,
+            "value": 1e+308
+          }
+        ]
+      },
+      "inequalities": {
+        "row_ids": [],
+        "rhs": [],
+        "entries": []
+      },
+      "objectives": [],
+      "solver_options": {
+        "time_limit_ms": 10000
+      }
+    },
+    "values": [
+      1.0,
+      1.0
+    ],
+    "accept": false,
+    "evidence": {
+      "passed": true,
+      "absolute_tolerance": 1e-07,
+      "relative_tolerance": 1e-09,
+      "max_violation": 0.0,
+      "row_residuals": [
+        {
+          "row_id": "row",
+          "kind": "equality",
+          "activity": 0.0,
+          "rhs": 0.0,
+          "residual": 0.0,
+          "slack": null,
+          "tolerance": 1e-07,
+          "violation": 0.0,
+          "passed": true
+        }
+      ],
+      "bound_slacks": [
+        {
+          "variable_id": "x0",
+          "value": 1.0,
+          "lower_slack": null,
+          "upper_slack": null,
+          "tolerance": 1.0099999999999999e-07,
+          "violation": 0.0,
+          "passed": true
+        },
+        {
+          "variable_id": "x1",
+          "value": 1.0,
+          "lower_slack": null,
+          "upper_slack": null,
+          "tolerance": 1.0099999999999999e-07,
+          "violation": 0.0,
+          "passed": true
+        }
+      ]
+    }
+  },
+  {
+    "id": "residual-overflow",
+    "request": {
+      "schema_version": "omniflow.lp.v2",
+      "request_id": "residual-overflow",
+      "document_revision": 1,
+      "compiler_fingerprint": "acceptance:residual-overflow",
+      "variables": [
+        {
+          "id": "x0",
+          "lower": null,
+          "upper": null
+        }
+      ],
+      "equalities": {
+        "row_ids": [
+          "row"
+        ],
+        "rhs": [
+          -1e+308
+        ],
+        "entries": [
+          {
+            "row": 0,
+            "col": 0,
+            "value": 1e+308
+          }
+        ]
+      },
+      "inequalities": {
+        "row_ids": [],
+        "rhs": [],
+        "entries": []
+      },
+      "objectives": [],
+      "solver_options": {
+        "time_limit_ms": 10000
+      }
+    },
+    "values": [
+      1.0
+    ],
+    "accept": false,
+    "evidence": {
+      "passed": true,
+      "absolute_tolerance": 1e-07,
+      "relative_tolerance": 1e-09,
+      "max_violation": 0.0,
+      "row_residuals": [
+        {
+          "row_id": "row",
+          "kind": "equality",
+          "activity": 0.0,
+          "rhs": -1e+308,
+          "residual": 0.0,
+          "slack": null,
+          "tolerance": 1e-07,
+          "violation": 0.0,
+          "passed": true
+        }
+      ],
+      "bound_slacks": [
+        {
+          "variable_id": "x0",
+          "value": 1.0,
+          "lower_slack": null,
+          "upper_slack": null,
+          "tolerance": 1.0099999999999999e-07,
+          "violation": 0.0,
+          "passed": true
+        }
+      ]
+    }
+  },
+  {
+    "id": "product-underflow",
+    "request": {
+      "schema_version": "omniflow.lp.v2",
+      "request_id": "product-underflow",
+      "document_revision": 1,
+      "compiler_fingerprint": "acceptance:product-underflow",
+      "variables": [
+        {
+          "id": "x0",
+          "lower": null,
+          "upper": null
+        }
+      ],
+      "equalities": {
+        "row_ids": [
+          "row"
+        ],
+        "rhs": [
+          0.0
+        ],
+        "entries": [
+          {
+            "row": 0,
+            "col": 0,
+            "value": 1e-300
+          }
+        ]
+      },
+      "inequalities": {
+        "row_ids": [],
+        "rhs": [],
+        "entries": []
+      },
+      "objectives": [],
+      "solver_options": {
+        "time_limit_ms": 10000
+      }
+    },
+    "values": [
+      1e-100
+    ],
+    "accept": false,
+    "evidence": {
+      "passed": true,
+      "absolute_tolerance": 1e-07,
+      "relative_tolerance": 1e-09,
+      "max_violation": 0.0,
+      "row_residuals": [
+        {
+          "row_id": "row",
+          "kind": "equality",
+          "activity": 0.0,
+          "rhs": 0.0,
+          "residual": 0.0,
+          "slack": null,
+          "tolerance": 1e-07,
+          "violation": 0.0,
+          "passed": true
+        }
+      ],
+      "bound_slacks": [
+        {
+          "variable_id": "x0",
+          "value": 1e-100,
+          "lower_slack": null,
+          "upper_slack": null,
+          "tolerance": 1e-07,
+          "violation": 0.0,
+          "passed": true
+        }
+      ]
+    }
+  }
+]

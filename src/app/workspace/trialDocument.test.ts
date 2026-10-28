@@ -1,3 +1,4 @@
+import { splitterNode } from '../../../fixtures/graphNodes'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { compilerFixture } from '../../../fixtures/compiler/cases'
 import { splitterFixture } from '../../../fixtures/compiler/splitterCases'
@@ -66,14 +67,14 @@ it('commits all joint bounds in one notification and restores them with one undo
 
 it('restores both node-owned and policy-owned bounds after a joint commit or rollback', () => {
   const fixture = splitterFixture()
-  fixture.nodes[0].data.capacity = 5
+  splitterNode(fixture.nodes[0]).data.capacity = 5
   useCanvasStore.setState({ nodes: fixture.nodes, edges: fixture.edges, networkConfiguration: fixture.configuration! })
   useRecipeStore.setState({ recipes: fixture.recipes })
   const input = captureTrialInput(), transaction = history()
   const changes = [change, { kind: 'splitter' as const, nodeId: 'f', upper: 15 }]
   const beforeNodes = structuredClone(useCanvasStore.getState().nodes), beforePolicy = structuredClone(useCanvasStore.getState().networkConfiguration)
   applyConstraintTrial(input, changes, transaction.commit)
-  expect(useCanvasStore.getState().nodes[0].data.capacity).toBe(15)
+  expect(splitterNode(useCanvasStore.getState().nodes[0]).data.capacity).toBe(15)
   transaction.undo()
   expect(useCanvasStore.getState().nodes).toEqual(beforeNodes)
   expect(useCanvasStore.getState().networkConfiguration).toEqual(beforePolicy)

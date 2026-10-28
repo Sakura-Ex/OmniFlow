@@ -1,3 +1,4 @@
+import { buildResourceId, validateResourceRegistryIdentity } from '@/common/utils/resourceId'
 import type { Resource } from '@/common/types/resource'
 import type { GlobalResourceTableState } from '@/common/types/registry'
 import { documentKey } from '@/common/utils/saveBaseline'
@@ -11,7 +12,8 @@ export type ResourceRegistrySnapshot = Pick<GlobalResourceTableState, 'categorie
  * @returns Independent declarations without unrelated source entries.
  */
 export function selectResourceRegistry(resources: Pick<Resource, 'category' | 'id'>[], registry: ResourceRegistrySnapshot): ResourceRegistrySnapshot {
-  const resourceIds = new Set(resources.map(resource => `${resource.category}:${resource.id}`))
+  validateResourceRegistryIdentity(registry)
+  const resourceIds = new Set(resources.map(resource => buildResourceId(resource.category, resource.id)))
   const categoryIds = new Set(resources.map(resource => resource.category))
   return structuredClone({
     categories: Object.fromEntries(Object.entries(registry.categories).filter(([id]) => categoryIds.has(id))),
@@ -26,6 +28,8 @@ export function selectResourceRegistry(resources: Pick<Resource, 'category' | 'i
  * @returns Independent merged declarations; neither input is modified on success or failure.
  */
 export function mergeResourceRegistries(current: ResourceRegistrySnapshot, incoming: ResourceRegistrySnapshot): ResourceRegistrySnapshot {
+  validateResourceRegistryIdentity(current)
+  validateResourceRegistryIdentity(incoming)
   const merged = structuredClone({ categories: current.categories, overrides: current.overrides, entries: current.entries })
   for (const [id, category] of Object.entries(incoming.categories)) {
     const previous = merged.categories[id]

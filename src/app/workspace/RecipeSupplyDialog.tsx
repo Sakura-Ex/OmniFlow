@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Combobox } from '@/common/components/Combobox'
 import { useTranslation } from '@/common/i18n'
-import { parseNormalizedKey } from '@/common/utils/resourceId'
+import { parseResourceId } from '@/common/utils/resourceId'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
@@ -100,7 +100,7 @@ export function RecipeSupplyDialog({ address, getPosition, onInstantiate, onClos
     if (lifetime.current.active) onClose()
   })
   const close = () => { if (!lifetime.current.busy) onClose() }
-  const resourceName = target.port ? entries[target.port.resourceId]?.displayName || parseNormalizedKey(target.port.resourceId).id : ''
+  const resourceName = target.port ? entries[target.port.resourceId]?.displayName || parseResourceId(target.port.resourceId).id : ''
   const targetName = recipes[address.nodeId]?.machine_name || nodes.find(node => node.id === address.nodeId)?.data.label || t('supply.targetFallback')
   /** Format canonical preview flow in its own port units, including native rates.
    * @param port - A final preview port, never a solved production quantity.
@@ -138,7 +138,7 @@ export function RecipeSupplyDialog({ address, getPosition, onInstantiate, onClos
         <p>{preview.plan.addedUnits.length ? t('library.addedUnits', { units: preview.plan.addedUnits.join(', ') }) : t('supply.noUnits')}</p>
         {preview.plan.adoptedTicks.map(change => <p key={change.source}>{t('library.tickChange', change)}</p>)}
         <label>{t('supply.output')}<select aria-label={t('supply.output')} value={output} onChange={event => setOutput(event.target.value)}>
-          <option value="">{t('supply.chooseOutput')}</option>{preview.outputs.map(port => <option key={port.portId} value={port.portId}>{t('supply.outputPort', { index: ports.filter(candidate => candidate.direction === 'output').findIndex(candidate => candidate.portId === port.portId) + 1, resource: preview.plan.registry.entries[port.resourceId]?.displayName || parseNormalizedKey(port.resourceId).id })}</option>)}
+          <option value="">{t('supply.chooseOutput')}</option>{preview.outputs.map(port => <option key={port.portId} value={port.portId}>{t('supply.outputPort', { index: ports.filter(candidate => candidate.direction === 'output').findIndex(candidate => candidate.portId === port.portId) + 1, resource: preview.plan.registry.entries[port.resourceId]?.displayName || parseResourceId(port.resourceId).id })}</option>)}
         </select></label>
       </section>}
     </fieldset>

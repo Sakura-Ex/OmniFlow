@@ -3,12 +3,9 @@ import type { EndpointPort, SourceNodeData, TargetNodeData } from '@/common/type
 import type { ResourceCategoryDef, UnitOverride } from '@/common/types/registry'
 import { FALLBACK_CATEGORY } from '@/features/resource-registry/registry.defaults'
 import { resolveResourceProps } from '@/features/resource-registry/registry.store'
-import { getCategory, DEFAULT_RESOURCE_CATEGORY } from '@/common/utils/resourceId'
+import { getCategory, DEFAULT_RESOURCE_CATEGORY, buildResourceId, isResourceCategory } from '@/common/utils/resourceId'
 import { generateId } from '@/common/utils/id'
 import { legacyUnit } from '@/common/units/defaults'
-
-/** Resolve display properties (unit, colour, name) for a fully qualified resource ID. */
-export { resolveResourceProps }
 
 /**
  * Resolve a resource's category definition by looking up user-defined
@@ -51,7 +48,7 @@ export function normalizeEndpointPorts(
   if (Array.isArray(data.ports) && data.ports.length > 0) {
     return identifyPorts(data.ports.map((port) => ({
       ...port,
-      unit: port.unit ?? legacyUnit(resolveResourceProps(`${port.category}:${port.id}`).unit),
+      unit: port.unit ?? (isResourceCategory(port.category) ? legacyUnit(resolveResourceProps(buildResourceId(port.category, port.id)).unit) : undefined),
     })), 'endpoint')
   }
   return []

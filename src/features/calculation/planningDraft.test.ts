@@ -1,14 +1,16 @@
+import { fixtureValue } from '../../../fixtures/assertions'
+import { endpointNode } from '../../../fixtures/graphNodes'
 import { expect, it } from 'vitest'
 import { DEFAULT_UNIT_SNAPSHOT } from '@/common/units/defaults'
 import { capturePlanningBaseline, planningConflict, preparePlanningCommit, type PlanningInputs } from './planningDraft'
-import { portKey } from './topology'
+import { portKey } from '@/common/utils/portAddress'
 
 const machinePort = portKey('machine', 'ore')
 const sourcePort = portKey('source', 'out')
 const inputs = (): PlanningInputs => ({
   nodes: [
-    { id: 'machine', type: 'recipeNode', position: { x: 20, y: 10 }, data: { label: 'Machine' } },
-    { id: 'source', type: 'sourceNode', position: { x: -20, y: 10 }, data: { ports: [{ portId: 'out', category: 'item', id: 'ore', amount: 3 }] } },
+    { id: 'machine', type: 'recipeNode' as const, position: { x: 20, y: 10 }, data: { label: 'Machine' } },
+    { id: 'source', type: 'sourceNode' as const, position: { x: -20, y: 10 }, data: { ports: [{ portId: 'out', category: 'item', id: 'ore', amount: 3 }] } },
   ],
   edges: [{ id: 'wire', source: 'source', sourceHandle: 'out', target: 'machine', targetHandle: 'ore' }],
   recipes: { machine: { recipe_id: 'recipe', machine_name: 'Machine', system: 'custom', recipe_type_id: 'custom_generic', recipe_type_parameters: {}, duration_seconds: 2, inputs: [{ portId: 'ore', category: 'item', id: 'ore', amount: 1 }], outputs: [], metadata: {} } },
@@ -43,7 +45,7 @@ it('merges only focused machine and port edits while preserving concurrent chang
 it('ignores view changes and results but rejects edits to the focused recipe, policy, connections or environment', () => {
   const current = inputs()
   const baseline = capturePlanningBaseline(current, 'machine')
-  current.nodes[0] = { ...current.nodes[0], selected: true, position: { x: 900, y: 800 }, width: 450, data: { operating_equivalent: 2, planned_installed: 2 } }
+  current.nodes[0] = { ...fixtureValue(current.nodes[0]), type: 'recipeNode', selected: true, position: { x: 900, y: 800 }, width: 450, data: { operating_equivalent: 2, planned_installed: 2 } }
   current.edges[0].selected = true
   expect(planningConflict(baseline, current)).toBeNull()
   const cases: ((value: PlanningInputs) => void)[] = [
@@ -63,7 +65,7 @@ it('ignores view changes and results but rejects edits to the focused recipe, po
 it('rejects endpoint edits and missing objects instead of applying settings to stale identities', () => {
   const current = inputs()
   const baseline = capturePlanningBaseline(current, 'source')
-  current.nodes[1].data.ports[0].amount = 4
+  fixtureValue(endpointNode(current.nodes[1]).data.ports[0]).amount = 4
   expect(planningConflict(baseline, current)).toBe('conflict')
   current.nodes = current.nodes.filter(node => node.id !== 'source')
   expect(preparePlanningCommit(baseline, baseline.inputs.configuration, current)).toEqual({ ok: false, reason: 'missing' })

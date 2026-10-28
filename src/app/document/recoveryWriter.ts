@@ -1,6 +1,5 @@
-import { documentKey } from '@/common/utils/saveBaseline'
 import { generateId } from '@/common/utils/id'
-import type { PersistedCanvasDocument } from '@/features/file-io/canvasDocument'
+import type { DocumentCapture } from '@/features/file-io/captureDocument'
 import { saveDocumentRecovery } from '@/features/file-io/documentRecovery'
 
 /** Debounce committed document inputs and isolate recovery writes by document session.
@@ -8,9 +7,9 @@ import { saveDocumentRecovery } from '@/features/file-io/documentRecovery'
  * @param reportError - Publish only the latest session's write outcome.
  * @returns Input observation, explicit retry and lifecycle controls.
  */
-export function createRecoveryWriter(capture: () => PersistedCanvasDocument, reportError: (error: string | null) => void) {
+export function createRecoveryWriter(capture: () => DocumentCapture, reportError: (error: string | null) => void) {
   let session = { id: generateId(), createdAt: new Date().toISOString(), revision: 0 }
-  let observed = documentKey(capture())
+  let observed = capture().key
   let recovered = observed
   let timer: ReturnType<typeof setTimeout> | undefined
   let disposed = false
@@ -25,11 +24,10 @@ export function createRecoveryWriter(capture: () => PersistedCanvasDocument, rep
       if (disposed || owner !== session || revision !== owner.revision) return
       reportError(error instanceof Error ? error.message : String(error))
     }
-    let document: PersistedCanvasDocument
+    let document: DocumentCapture['document']
     let key: string
     try {
-      document = capture()
-      key = documentKey(document)
+      ({ document, key } = capture())
     } catch (error) { fail(error); return }
     observed = key
     void saveDocumentRecovery({ id: owner.id, createdAt: owner.createdAt, updatedAt: new Date().toISOString(), reason: 'automatic', revision, document }).then(() => {
@@ -39,8 +37,7 @@ export function createRecoveryWriter(capture: () => PersistedCanvasDocument, rep
     }, fail)
   }
   return {
-    observe(document: PersistedCanvasDocument) {
-      const key = documentKey(document)
+    observe({ key }: DocumentCapture) {
       if (disposed || key === observed) return
       observed = key
       cancel()
@@ -51,7 +48,7 @@ export function createRecoveryWriter(capture: () => PersistedCanvasDocument, rep
     replace() {
       cancel()
       session = { id: generateId(), createdAt: new Date().toISOString(), revision: 0 }
-      observed = recovered = documentKey(capture())
+      observed = recovered = capture().key
       if (!disposed) reportError(null)
     },
     dispose() { disposed = true; cancel() },

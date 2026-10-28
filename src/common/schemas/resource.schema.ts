@@ -1,4 +1,8 @@
 import { z } from 'zod'
+import { isResourceCategory } from '@/common/utils/resourceId'
+
+/** Category portion of the existing category:id encoding. */
+export const ResourceCategorySchema = z.string().refine(isResourceCategory, { error: issue => `Invalid category identity ${JSON.stringify(issue.input)}: category must not contain ':'` })
 import { UnitExpressionSchema } from './units.schema'
 
 /** Zod schema for a resource definition (category, id, amount, time base, routing, probability, etc.). */
@@ -8,7 +12,7 @@ export const ResourceSchema = z.object({
   displayUnit: UnitExpressionSchema.optional(),
   occupancy_basis: z.enum(['per_machine', 'per_parallel_slot', 'global']).optional(),
   scaling: z.enum(['per_cycle', 'per_parallel_slot', 'per_running_machine', 'per_installed_machine']).optional(),
-  category: z.string(),
+  category: ResourceCategorySchema,
   id: z.string(),
   amount: z.number().finite().nonnegative(),
   time_base: z.enum(['per_cycle', 'rate_per_tick', 'rate_per_sec']).optional(),
@@ -22,6 +26,3 @@ export const ResourceSchema = z.object({
   amount_mutable: z.boolean().optional(),
   _uid: z.string().optional(),
 }).passthrough()
-
-/** Inferred TypeScript type for a resource definition. */
-export type ResourceSchemaType = z.infer<typeof ResourceSchema>

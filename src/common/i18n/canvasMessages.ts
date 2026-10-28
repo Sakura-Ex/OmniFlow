@@ -69,6 +69,7 @@ export const canvasZhCN = {
   'canvas.limited_external_supply_is_configured_click_to': '已配置有限外部供应，点击调整',
   'canvas.none': '无',
   'canvas.unnamed_machine': '未命名机器',
+  'canvas.missing_recipe': '配方数据缺失，暂时无法显示或编辑。',
   'canvas.toggle_built_status': '切换已建状态',
   'canvas.remove_built_mark': '取消已建标记',
   'canvas.mark_built': '标记已建',
@@ -239,6 +240,7 @@ export const canvasZhCN = {
   'canvas.no_saved_canvas_found': '未找到已保存的画布',
   'canvas.load_failed_check_the_saved_data_format': '读取失败，请检查保存的数据格式',
   'canvas.import_failed_check_the_json_file_format': '导入失败，请检查 JSON 文件格式',
+  'canvas.import_failed_read_file': '文件读取失败，请重新选择文件后重试',
 } as const
 
 export const canvasEn: Record<keyof typeof canvasZhCN, string> = {
@@ -311,6 +313,7 @@ export const canvasEn: Record<keyof typeof canvasZhCN, string> = {
   'canvas.limited_external_supply_is_configured_click_to': 'Limited external supply is configured; click to adjust',
   'canvas.none': 'None',
   'canvas.unnamed_machine': 'Unnamed machine',
+  'canvas.missing_recipe': 'Recipe data is missing. Display and editing are unavailable.',
   'canvas.toggle_built_status': 'Toggle built status',
   'canvas.remove_built_mark': 'Remove built mark',
   'canvas.mark_built': 'Mark built',
@@ -481,4 +484,5 @@ export const canvasEn: Record<keyof typeof canvasZhCN, string> = {
   'canvas.no_saved_canvas_found': 'No saved canvas found',
   'canvas.load_failed_check_the_saved_data_format': 'Load failed. Check the saved data format',
   'canvas.import_failed_check_the_json_file_format': 'Import failed. Check the JSON file format',
+  'canvas.import_failed_read_file': 'Could not read the file. Select it again and retry.',
 }

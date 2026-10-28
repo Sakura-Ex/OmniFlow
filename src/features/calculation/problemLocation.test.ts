@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import type { Edge, Node } from 'reactflow'
 import { resolveProblemLocation } from './problemLocation'
-import { portKey } from './topology'
+import { portKey } from '@/common/utils/portAddress'
 
 const nodes: Node[] = ['a', 'b', 'c'].map(id => ({ id, position: { x: 0, y: 0 }, data: {}, selected: id === 'c' }))
 const edges: Edge[] = [

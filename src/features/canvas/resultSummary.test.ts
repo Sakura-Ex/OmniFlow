@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Node } from 'reactflow'
+import type { GraphNode as Node } from '@/common/types/graphNode'
 import type { CalculateResponse } from '@/common/types/api'
 import { emptyNetworkConfiguration } from '@/common/schemas/network.schema'
 import { deliveryResources, deliverySummary, installationSummary, internalResultResources, resultQuantity } from './resultSummary'
@@ -9,6 +9,22 @@ import { compileNetwork } from '@/features/calculation/networkCompiler'
 import { configureEndpointPorts } from '@/features/calculation/endpointConfiguration'
 
 describe('core result evidence', () => {
+  it.each(['Global_item', 'Net_item', 'Void_item', 'item'])('preserves resource-specific fallback units for qualified %s identities', category => {
+    const evidence = documentResultEvidence([], {}, emptyNetworkConfiguration(), DEFAULT_UNIT_SNAPSHOT, {})
+    expect(resultQuantity(`${category}:thermal_rf`, 3, evidence)).toEqual({ value: '3', unit: 'RF/s', unavailable: false })
+    expect(resultQuantity(`${category}:thermal_rf`, 3, evidence, 'occupancy')).toEqual({ value: '3', unit: 'RF', unavailable: false })
+  })
+
+  it('keeps unfinished endpoints absent from document resource and delivery evidence', () => {
+    const nodes: Node[] = [
+      { id: 's', type: 'sourceNode', position: { x: 0, y: 0 }, data: {} },
+      { id: 't', type: 'targetNode', position: { x: 0, y: 0 }, data: {} },
+    ]
+    const configuration = emptyNetworkConfiguration()
+    expect(deliveryResources(nodes, {}, configuration)).toEqual([])
+    expect(documentResultEvidence(nodes, {}, configuration, DEFAULT_UNIT_SNAPSHOT, {})).toMatchObject({ resources: {}, targets: [], recipes: {} })
+    expect(nodes.map(node => node.data)).toEqual([{}, {}])
+  })
   it('captures compiled delivery units and labels independently of later document edits', () => {
     const unit = [{ baseUnitId: 'g', prefixId: 'k', exponent: 1 }]
     const nodes: Node[] = [

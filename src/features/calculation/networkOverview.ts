@@ -1,7 +1,7 @@
 import { NetworkConfigurationSchema, type NetworkPortConfiguration } from '@/common/schemas/network.schema'
 import type { GraphPort } from './graphPorts'
 import { inspectNetworkTopology, type TopologyInspectionInput, type TopologyIssue } from './networkTopology'
-import { portKey } from './topology'
+import { portKey } from '@/common/utils/portAddress'
 import { resolveMachineLimits, type MachineLimits } from './machineLimits'
 import { SplitterNodeDataSchema } from '@/common/schemas/splitter.schema'
 import { stripCalculationResults } from '@/common/utils/calculationState'
@@ -25,7 +25,7 @@ export interface NetworkGroupInput {
 }
 
 /** Structural group boundary; direction expresses production/consumption, not solved transport. */
-export interface NetworkGroupMembership {
+interface NetworkGroupMembership {
   groupId: string | null
   name: string | null
   portKeys: string[]
@@ -35,7 +35,7 @@ export interface NetworkGroupMembership {
 }
 
 /** A current resource network with physical wires and independent configured assumptions. */
-export interface ResourceNetworkOverview {
+interface ResourceNetworkOverview {
   id: string
   resourceId: string
   routing: 'wired' | 'global'
@@ -95,7 +95,7 @@ export function inspectResourceNetworks(input: TopologyInspectionInput, groups: 
       const configured = input.configuration.ports[key]
       // Inspection excludes malformed policies; parsing also resolves omitted defaults.
       const policy = configured
-        ? NetworkConfigurationSchema.shape.ports.parse({ [key]: configured })[key]
+        ? NetworkConfigurationSchema.shape.ports.valueType.parse(configured)
         : { scopeId: 'document', busId: 'default', semantics: { kind: 'flow' as const } }
       return { ...port, key, nodeType: nodeTypes.get(port.nodeId)!, policy }
     }).sort((a, b) => a.key.localeCompare(b.key))

@@ -101,3 +101,13 @@ it('distinguishes an amount with physical time dimensions from a declared native
   expect(perCycleEnergy.to(physical.unit('J').divide(physical.unit('s'))).value).toBe(0.5)
   expect(physical.rateQuantity(1, physical.unit('W').withPrefix('k').expression, 'per_cycle', 4).to(physical.unit('W')).value).toBe(1000)
 })
+
+it('rejects quantity range loss but preserves ordinary binary rounding', () => {
+  const scalar = units.expression([])
+  expect(() => Quantity.of(1e-200, scalar).multiply(Quantity.of(1e-200, scalar))).toThrow(/Quantity multiplication: underflow/)
+  expect(() => Quantity.of(1e-200, scalar).divide(Quantity.of(1e200, scalar))).toThrow(/Quantity division: underflow/)
+  expect(() => Quantity.of(1e-200, scalar).pow(2)).toThrow(/Quantity power: underflow/)
+  expect(Quantity.of(0.1, scalar).add(Quantity.of(0.2, scalar)).value).toBe(0.30000000000000004)
+  expect(Quantity.of(-1e16, scalar).add(Quantity.of(-1, scalar)).add(Quantity.of(1e16, scalar)).value).toBe(0)
+  expect(Quantity.of(0, scalar).multiply(Quantity.of(1e-200, scalar)).value).toBe(0)
+})

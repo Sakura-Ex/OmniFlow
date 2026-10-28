@@ -1,7 +1,8 @@
 import { RESOURCE_COLORS } from '@/common/utils/resourcePalette'
-import type { Node, Edge } from 'reactflow'
+import type { Edge } from 'reactflow'
+import type { GraphNode as Node } from '@/common/types/graphNode'
 import type { NetworkConfiguration } from '@/common/schemas/network.schema'
-import { portKey } from '@/features/calculation/topology'
+import { portKey } from '@/common/utils/portAddress'
 import { DEFAULT_UNIT_SNAPSHOT } from '@/common/units/defaults'
 import type { UnitSnapshot } from '@/common/types/units'
 

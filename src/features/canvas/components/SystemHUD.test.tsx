@@ -8,6 +8,15 @@ import { SystemHUD, type ResultListView } from './SystemHUD'
 
 const defaultView: ResultListView = { resourceQuery: '', categoryId: '', resourceSort: 'name', machineQuery: '', machineSort: 'name' }
 
+it('renders cycle components as members rather than invented directed paths', () => {
+  const evidence = documentResultEvidence([], {}, emptyNetworkConfiguration(), DEFAULT_UNIT_SNAPSHOT, {})
+  evidence.recipes = { a: { machine_name: 'Alpha', system: 'factory' }, b: { machine_name: 'Beta', system: 'factory' }, c: { machine_name: 'Gamma', system: 'factory' } }
+  const html = renderToStaticMarkup(<SystemHUD onViewChange={vi.fn()} view={defaultView} evidence={evidence} result={{ status: 'success', startup: { status: 'needs_confirmation', catalysts: [], preheat: [], cycles: [['a', 'b', 'c'], ['missing']] } }} />)
+  expect(html).toContain('Alpha, Beta, Gamma')
+  expect(html).toContain('missing')
+  expect(html).not.toContain('→')
+})
+
 vi.mock('@/common/i18n', () => ({ useTranslation: () => ({ locale: 'en', t: (key: string, values?: Record<string, unknown>) => key + (values ? JSON.stringify(values) : '') }) }))
 
 it('formats canonical startup rows independently after sorting and filtering repeated resource declarations', () => {

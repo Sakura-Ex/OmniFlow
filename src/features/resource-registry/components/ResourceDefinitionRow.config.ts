@@ -47,16 +47,6 @@ export const UTILITY_COLUMNS: ColumnDef[] = [
   { id: 'preview_rate', headerKey: 'editor.previewRate', width: 'minmax(0, 80px)' },
 ]
 
-export const MACHINE_UTILITY_COLUMNS: ColumnDef[] = [
-  { id: 'label', headerKey: 'editor.utility', width: 'auto' },
-  { id: 'unit', headerKey: 'editor.unit', width: 'minmax(44px, 70px)' },
-  { id: 'amount', headerKey: 'editor.usage', width: '80px' },
-  { id: 'spacer', width: 'auto' },
-  { id: 'routing', headerKey: 'editor.global', width: '40px' },
-  { id: 'delete', width: '34px' },
-  { id: 'preview_rate', headerKey: 'editor.previewRate', width: 'auto' },
-]
-
 export const ENDPOINT_COLUMNS: ColumnDef[] = [
   { id: 'category', headerKey: 'editor.category', width: '88px' },
   { id: 'id', headerKey: 'editor.resourceId', width: 'minmax(96px, 2fr)' },

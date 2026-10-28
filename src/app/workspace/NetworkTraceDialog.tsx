@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Viewport } from 'reactflow'
 import { useTranslation, type UiTranslationKey } from '@/common/i18n'
+import { translateDiagnostic } from '@/common/i18n/translateDiagnostic'
 import { inspectNetworkTopology } from '@/features/calculation/networkTopology'
 import { traceNetwork, type NetworkTraceMode } from '@/features/calculation/networkTrace'
 import { applyTraceSelection, readTraceInput, traceInputKey, traceSelectionScope } from './traceSelection'
@@ -47,7 +48,7 @@ export function NetworkTraceDialog({ mode, includeGlobalBus, viewport, request, 
   const scope = traceSelectionScope(members, viewport, bounds ?? { width: 0, height: 0 })
   const name = (id: string) => {
     const node = input.nodes.find(node => node.id === id)
-    const resources = node?.data.ports as { id: string }[] | undefined
+    const resources = node?.type === 'sourceNode' || node?.type === 'targetNode' ? node.data.ports : undefined
     return input.recipes[id]?.machine_name || node?.data.label || resources?.map(port => port.id).join(' · ') || id
   }
   useEffect(() => {
@@ -91,7 +92,7 @@ export function NetworkTraceDialog({ mode, includeGlobalBus, viewport, request, 
       </>}
     </div>}
     {topology.issues.length > 0 && <details className={styles.issues}><summary>{t('trace.issues', { count: topology.issues.length })}</summary>
-      <p>{t('trace.incomplete')}</p><ul>{topology.issues.map((issue, index) => <li key={index}>{issue.nodeId || issue.edgeId || issue.portKey}: {issue.message}</li>)}</ul>
+      <p>{t('trace.incomplete')}</p><ul>{topology.issues.map((issue, index) => <li key={index}>{issue.nodeId || issue.edgeId || issue.portKey}: {translateDiagnostic(issue.message)}</li>)}</ul>
     </details>}
     <footer><button onClick={onClose} autoFocus>{t('workspace.cancelGroupName')}</button><button disabled={!result?.hasPath || !members.length} onClick={apply}>{t('trace.apply')}</button></footer>
   </dialog>

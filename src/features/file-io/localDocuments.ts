@@ -1,3 +1,4 @@
+import { UtcDateTimeSchema } from '@/common/schemas/dateTime.schema'
 import { z } from 'zod'
 import { db, type StoredLocalDocumentRecord } from '@/common/db/omniflowDb'
 import { generateId } from '@/common/utils/id'
@@ -8,9 +9,9 @@ const nameSchema = z.string().trim().min(1).max(200)
 const metadata = z.object({
   id: z.string().min(1).refine(value => value.trim() === value, 'Local document identity must not contain surrounding whitespace'),
   name: nameSchema,
-  createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime(),
-  openedAt: z.string().datetime().nullable(),
+  createdAt: UtcDateTimeSchema,
+  updatedAt: UtcDateTimeSchema,
+  openedAt: UtcDateTimeSchema.nullable(),
   document: z.unknown(),
 }).strict()
 
@@ -23,7 +24,7 @@ export interface LocalDocumentRecord extends Omit<StoredLocalDocumentRecord, 'do
  * @param value - Untrusted database record.
  * @returns Canonical detached record.
  */
-export function readLocalDocumentRecord(value: unknown): LocalDocumentRecord {
+function readLocalDocumentRecord(value: unknown): LocalDocumentRecord {
   const parsed = metadata.parse(value)
   return { ...parsed, document: encodeCanvasDocument(readCanvasDocument(parsed.document).document) }
 }

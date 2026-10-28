@@ -6,7 +6,7 @@ import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { graphPorts, connectionIssue, type GraphPort } from '@/features/calculation/graphPorts'
-import { portKey } from '@/features/calculation/topology'
+import { portKey } from '@/common/utils/portAddress'
 import { previewModifierPipeline } from '@/features/modifier/modifier.pipeline'
 import { assertRecipeInstantiationCurrent, previewRecipeInstantiation, type RecipeInstantiationPlan } from './instantiation'
 

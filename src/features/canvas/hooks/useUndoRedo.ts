@@ -1,3 +1,5 @@
+import { mapGraphNodeData } from '@/common/utils/graphNode'
+import { assertRecipeNodeData } from '@/common/schemas/recipe.schema'
 import type { NodeGroup } from '../nodeGroups'
 import { useNodeDisplayStore } from '@/features/settings/nodeDisplay.store'
 import type { NodeDisplayMode } from '@/common/types/nodeDisplay'
@@ -13,7 +15,8 @@ import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { normalizeGraph } from '@/features/canvas/graphDocument'
 import { useState, useSyncExternalStore } from 'react'
 import { createHistory } from '@/common/utils/history'
-import type { Edge, Node } from 'reactflow'
+import type { Edge } from 'reactflow'
+import type { GraphNode as Node } from '@/common/types/graphNode'
 import { deepClone, stripState } from '@/features/canvas/canvas.utils'
 
 /** A snapshot of node/edge state for undo/redo history. */
@@ -73,7 +76,12 @@ export function useUndoRedo({
  */
 export function captureNodes(nodes: Node[]): Node[] {
   const recipes = useRecipeStore.getState().dumpAll()
-  return stripState(deepClone(nodes.map((node) => node.type === 'recipeNode' ? { ...node, data: stripCalculationResults(recipes[node.id] ?? node.data) } : { ...node, data: stripCalculationResults(node.data) }))) as Node[]
+  return stripState(deepClone(nodes.map(node => {
+    if (node.type !== 'recipeNode') return mapGraphNodeData(node, stripCalculationResults)
+    const recipe = recipes[node.id]
+    if (!recipe) throw new Error(`Missing recipe: ${node.id}`)
+    return { ...node, data: stripCalculationResults(recipe) }
+  })))
 }
 
 /**
@@ -104,7 +112,7 @@ export function captureSnapshot(nodes: Node[], edges: Edge[]): Snapshot {
  */
 export function restoreSnapshot(snapshot: Snapshot): void {
   const canvas = useCanvasStore.getState()
-  const recipes = Object.fromEntries(snapshot.nodes.filter(node => node.type === 'recipeNode').map(node => [node.id, node.data]))
+  const recipes = Object.fromEntries(snapshot.nodes.filter(node => node.type === 'recipeNode').map(node => { assertRecipeNodeData(node.data); return [node.id, node.data] }))
   const sameCalculation = calculationDocumentKey(canvas.nodes, canvas.edges, useRecipeStore.getState().recipes, canvas.networkConfiguration, useSettingsStore.getState().units)
     === calculationDocumentKey(snapshot.nodes, snapshot.edges, recipes, snapshot.networkConfiguration, snapshot.environment)
   useNodeDisplayStore.getState().restoreMode(snapshot.nodeDisplayMode)

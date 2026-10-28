@@ -1,3 +1,5 @@
+import { ResourceCategorySchema } from '@/common/schemas/resource.schema'
+import { validateResourceRegistryIdentity } from '@/common/utils/resourceId'
 import { z } from 'zod'
 import type { RecipeNodeData } from '@/common/types/recipe'
 import type { Resource } from '@/common/types/resource'
@@ -45,7 +47,7 @@ const unitExpression = z.array(z.object({ baseUnitId: identity, prefixId: identi
 const timeBase = z.enum(['per_cycle', 'rate_per_tick', 'rate_per_sec'])
 const unitDefinition = z.object({ id: identity, symbol: z.string(), scale: z.number().finite().positive().optional(), offset: z.number().finite().optional(), nativeRate: z.boolean().optional(), derived: unitExpression.optional() }).strict()
 const prefixDefinition = z.object({ id: identity, symbol: z.string(), scale: z.number().finite().positive() }).strict()
-const categoryDefinition = z.object({ id: identity, displayName: z.string(), base_unit: identity, themeColor: z.string(), preferred_time_base: timeBase }).strict()
+const categoryDefinition = z.object({ id: identity.and(ResourceCategorySchema), displayName: z.string(), base_unit: identity, themeColor: z.string(), preferred_time_base: timeBase }).strict()
 const definitionsSchema = z.object({
   units: z.array(unitDefinition).default([]), prefixes: z.array(prefixDefinition).default([]),
   categories: z.array(categoryDefinition).default([]),
@@ -56,16 +58,16 @@ const packageSchema = z.object({
   format: z.literal('omniflow.recipe-library'), schema_version: z.literal(1),
   source: z.object({ id: identity, version: identity.optional(), name: z.string().optional() }).strict(),
   dependencies: z.array(z.object({ id: identity, version: identity }).strict()).default([]),
-  definitions: definitionsSchema.default({}), recipes: z.array(z.unknown()).min(1),
+  definitions: definitionsSchema.prefault({}), recipes: z.array(z.unknown()).min(1),
 }).strict()
 const portSchema = z.object({ resource: fullResource, amount: z.number().finite().positive(), key: identity.optional(), unit: unitExpression.optional(), time_base: timeBase.optional() }).strict()
 const recipeSchema = z.object({
   id: identity, name: z.string().optional(), tags: z.array(z.string()).default([]),
-  recipeType: z.object({ id: identity, parameters: z.record(z.unknown()).default({}) }).strict(),
+  recipeType: z.object({ id: identity, parameters: z.record(z.string(), z.unknown()).default({}) }).strict(),
   duration_seconds: z.number().finite().positive(), inputs: z.array(portSchema), outputs: z.array(portSchema).min(1),
 }).strict()
 
-const pointer = (path: (string | number)[]) => path.length ? '/' + path.map(part => String(part).replaceAll('~', '~0').replaceAll('/', '~1')).join('/') : ''
+const pointer = (path: PropertyKey[]) => path.length ? '/' + path.map(part => String(part).replaceAll('~', '~0').replaceAll('/', '~1')).join('/') : ''
 const canonical = (value: unknown): string => JSON.stringify(value, (_key, item) => item && typeof item === 'object' && !Array.isArray(item) ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => a.localeCompare(b))) : item)
 const message = (error: unknown) => error instanceof Error ? error.message : String(error)
 
@@ -77,6 +79,7 @@ const message = (error: unknown) => error instanceof Error ? error.message : Str
 export function parseRecipePackage(text: string, context: RecipePackageContext = {}): RecipePackageResult {
   const issues: RecipeImportIssue[] = []
   const issue = (code: string, path: string, detail: string, recipeKey?: string) => issues.push({ code, path, message: detail, severity: 'error', ...(recipeKey ? { recipeKey } : {}) })
+  try { if (context.registry) validateResourceRegistryIdentity(context.registry) } catch (error) { issue('INVALID_CONTEXT', '/registry', message(error)); return { issues } }
   const limits = { ...RECIPE_PACKAGE_LIMITS, ...context.limits }
   if (Object.values(limits).some(value => !Number.isSafeInteger(value) || value <= 0)) { issue('INVALID_LIMITS', '', 'Import limits must be positive integers'); return { issues } }
   if (new TextEncoder().encode(text).byteLength > limits.bytes) { issue('LIMIT_EXCEEDED', '', `Package exceeds ${limits.bytes} UTF-8 bytes`); return { issues } }

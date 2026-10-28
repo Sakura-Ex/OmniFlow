@@ -1,10 +1,9 @@
 import { createContext, useContext } from 'react'
-import type { RecipeNodeData } from '@/common/types/recipe'
 
 /** Value shape provided by the recipe editor context. */
 type RecipeEditorContextValue = {
   /** Callback invoked when a recipe node should be opened for editing. */
-  onEdit: (id: string, data: RecipeNodeData) => void
+  onEdit: (id: string) => void
   /** Callback invoked when a recipe node should be auto-filled with suggested values. */
   onAutoFill: (id: string) => void
 }

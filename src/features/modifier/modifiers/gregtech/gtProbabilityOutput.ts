@@ -1,7 +1,9 @@
-import { gtEuPerTick } from './gtUnits'
+import { buildResourceId } from '@/common/utils/resourceId'
+import { multiplyFinite, sumFinite } from '@/common/numeric/finiteArithmetic'
+import { gtEuPerTick } from '@/data/recipeTypes/gtUnits'
 import type { RecipeModifierDefinition, PipelineContext } from '../../modifier.types'
 import type { Resource } from '@/common/types/resource'
-import { GT_VOLTAGE_TIERS, computePowerPool, toGtHatches } from './gtPower'
+import { GT_VOLTAGE_TIERS, computePowerPool, toGtHatches } from '@/data/recipeTypes/gtPower'
 
 const BOOST_KEY_PREFIX = 'boost:'
 
@@ -50,11 +52,11 @@ export const gtProbabilityOutputModifier: RecipeModifierDefinition = {
         const p = r.probability
         if (typeof p !== 'number' || p <= 0 || p >= 1) return { ...r }
 
-        const boostKey = `${BOOST_KEY_PREFIX}${r.category}:${r.id}`
+        const boostKey = `${BOOST_KEY_PREFIX}${buildResourceId(r.category, r.id)}`
         const boost = Number(uiState[boostKey] ?? 0)
         if (!Number.isFinite(boost) || boost <= 0) return { ...r }
 
-        const newProb = Math.min(1, p + boost * tierDiff)
+        const newProb = Math.min(1, sumFinite([p, multiplyFinite(boost, tierDiff, `Probability ${r.id} boost`)], `Probability ${r.id}`))
         return { ...r, probability: newProb }
       })
 

@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { compilerFixture } from '../../../fixtures/compiler/cases'
 import { constraintTrialChoices, constraintTrialInstallation } from './constraintTrialChoices'
-import { portKey } from './topology'
+import { portKey } from '@/common/utils/portAddress'
 import { installationInputs } from '../../../fixtures/compiler/installationCases'
 import solverResponses from '../../../fixtures/compiler/installation-responses.json'
 import { LPResponseSchema } from '@/common/types/lp'

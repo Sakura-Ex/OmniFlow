@@ -4,7 +4,8 @@ import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { useCallback } from 'react'
 import type { MouseEvent } from 'react'
-import { addEdge, type Connection, type Edge, type Node } from 'reactflow'
+import { addEdge, type Connection, type Edge } from 'reactflow'
+import type { GraphNode as Node, GraphNodeOf } from '@/common/types/graphNode'
 import type { RecipeNodeData } from '@/common/types/recipe'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { DEFAULT_RESOURCE_CATEGORY } from '@/common/utils/resourceId'
@@ -108,7 +109,7 @@ export function useCanvasOperations({
       recipe_type_parameters: { eu_per_tick: 32 },
       metadata: {},
     }
-    const newNode: Node<RecipeNodeData> = {
+    const newNode: GraphNodeOf<'recipeNode'> = {
       id,
       type: 'recipeNode',
       position: { x: center.x + (Math.random() - 0.5) * 100, y: center.y + (Math.random() - 0.5) * 100 },
@@ -133,7 +134,7 @@ export function useCanvasOperations({
       mode: 'auto',
       metadata: {},
     }
-    const newNode: Node<RecipeNodeData> = {
+    const newNode: GraphNodeOf<'recipeNode'> = {
       id,
       type: 'recipeNode',
       position: { x: center.x + (Math.random() - 0.5) * 100, y: center.y + (Math.random() - 0.5) * 100 },

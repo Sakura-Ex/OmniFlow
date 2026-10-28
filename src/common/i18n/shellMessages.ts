@@ -105,7 +105,7 @@ export const shellZhCN = {
   "shell.external": "外供",
   "shell.delivered": "交付",
   "shell.catalysts": "催化剂与种子：",
-  "shell.cycles": "资源循环："
+  "shell.cycles": "资源循环成员："
 } as const
 
 export const shellEn: Record<keyof typeof shellZhCN, string> = {
@@ -214,5 +214,5 @@ export const shellEn: Record<keyof typeof shellZhCN, string> = {
   "shell.external": "Supply",
   "shell.delivered": "Delivery",
   "shell.catalysts": "Catalysts and seeds: ",
-  "shell.cycles": "Resource cycles: "
+  "shell.cycles": "Resource cycle members: "
 }

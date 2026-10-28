@@ -7,7 +7,7 @@ import type { ConstraintTrial } from './constraintTrial'
 export type ScanParameter = ConstraintParameter
 
 /** A completed sample retains either validated solver evidence or a local input failure. */
-export type ParameterScanPoint =
+type ParameterScanPoint =
   | { status: LPResponse['status']; value: number; input: NetworkCompileInput; model: CompiledNetwork; response: LPResponse; error?: never }
   | { status: 'invalid_input'; value: number; input: NetworkCompileInput; model: null; response: null; error: string }
 

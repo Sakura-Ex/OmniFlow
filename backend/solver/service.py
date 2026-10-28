@@ -1,19 +1,24 @@
 """Solve validated sparse linear programs with explicit lexicographic stages."""
 
 from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
 import logging
 from math import fsum, isfinite
 from time import perf_counter
-from typing import Any, Mapping
+from typing import Any, Literal
 
 import numpy as np
 from pydantic import ValidationError
 from scipy.optimize import linprog
 from scipy.sparse import coo_matrix, csr_matrix, vstack
 
+from .numerics import (
+    NATIVE_OPTIONS, NumericalFailure, condition_objective, condition_rows,
+    explicit_bounds, primal_passes, verify_optimality,
+)
 from .schema import (
     BoundSlack, Diagnostic, FeasibilityEvidence, LPRequest, LPResponse, ModelStats,
-    Objective, ObjectiveResult, RowResidual, Solution, SparseRows, Timings,
+    Objective, ObjectiveResult, RowResidual, Solution, SparseRows, Timings, Status, StageStatus,
 )
 
 logger = logging.getLogger(__name__)
@@ -21,7 +26,7 @@ logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class SolverLimits:
-    """Set server-owned size, budget and residual tolerances."""
+    """Set server-owned size and budget limits."""
 
     max_threads: int = 1
     max_variables: int = 50_000
@@ -29,8 +34,6 @@ class SolverLimits:
     max_nonzeros: int = 1_000_000
     max_objective_layers: int = 32
     max_time_limit_ms: float = 60_000
-    feasibility_absolute_tolerance: float = 1e-7
-    feasibility_relative_tolerance: float = 1e-9
 
     def __post_init__(self) -> None:
         """Reject invalid server configuration before handling a model."""
@@ -39,12 +42,11 @@ class SolverLimits:
         ):
             if isinstance(value, bool) or not isinstance(value, int) or value < 0:
                 raise ValueError("Model size limits must be nonnegative integers")
-        for value in (
-            self.max_time_limit_ms, self.feasibility_absolute_tolerance,
-            self.feasibility_relative_tolerance,
+        for time_limit in (
+            self.max_time_limit_ms,
         ):
-            if not isfinite(value) or value < 0:
-                raise ValueError("Solver time and tolerances must be finite and nonnegative")
+            if not isfinite(time_limit) or time_limit < 0:
+                raise ValueError("Solver time limit must be finite and nonnegative")
         if isinstance(self.max_threads, bool) or not isinstance(self.max_threads, int) or self.max_threads < 1:
             raise ValueError("Native thread limit must be a positive integer")
         if self.max_time_limit_ms == 0:
@@ -95,7 +97,7 @@ def _invalid(code: str, message: str, path: list[str | int]) -> None:
     raise InvalidModel(Diagnostic(code=code, message=message, path=path))
 
 
-def _unique(values: list[str | int], path: list[str | int]) -> None:
+def _unique(values: Sequence[str | int], path: list[str | int]) -> None:
     """Reject duplicate stable identities and ambiguous objective priorities."""
     seen: set[str | int] = set()
     for index, value in enumerate(values):
@@ -184,7 +186,7 @@ def _compile(request: LPRequest, limits: SolverLimits) -> CompiledModel:
         with np.errstate(over="ignore", under="ignore", invalid="ignore"):
             normalized.data = raw.data / objective.normalization_scale
         if not np.all(np.isfinite(normalized.data)) or np.any(normalized.data == 0):
-            _invalid("invalid_normalization", "Objective normalization must preserve finite nonzero coefficients", ["objectives", objective.id, "normalization_scale"])
+            raise NumericalFailure("Objective normalization must preserve finite nonzero coefficients", ["objectives", objective.id, "normalization_scale"])
         objectives.append(CompiledObjective(objective, raw, normalized))
     stats = ModelStats(
         variables=columns, equality_rows=equalities.shape[0], inequality_rows=inequalities.shape[0],
@@ -207,25 +209,46 @@ def _compile(request: LPRequest, limits: SolverLimits) -> CompiledModel:
     return CompiledModel(request, equalities, inequalities, objectives, stats, constant_conflicts)
 
 
+def _finite(value: float) -> float:
+    """Reject unrepresentable original-unit evidence."""
+    if not isfinite(value):
+        raise ValueError("Nonfinite evidence arithmetic")
+    return value
+
+
+def _product(left: float, right: float) -> float:
+    """Reject overflow and nonzero multiplication lost to zero."""
+    value = _finite(left * right)
+    if value == 0 and left != 0 and right != 0:
+        raise ValueError("Evidence product underflow")
+    return value
+
+
+def _activities(matrix: csr_matrix, x: np.ndarray) -> list[float]:
+    """Accurately sum checked products of canonical, column-sorted rows."""
+    return [_finite(fsum(_product(float(matrix.data[i]), float(x[matrix.indices[i]]))
+                        for i in range(matrix.indptr[row], matrix.indptr[row + 1])))
+            for row in range(matrix.shape[0])]
+
+
 def _verify(model: CompiledModel, x: np.ndarray, locks: list[ObjectiveLock], limits: SolverLimits) -> FeasibilityEvidence:
     """Back-substitute every original row, objective lock and explicit bound."""
-    abs_tol = limits.feasibility_absolute_tolerance
-    rel_tol = limits.feasibility_relative_tolerance
+    abs_tol = 1e-7
+    rel_tol = 1e-9
     row_checks: list[RowResidual] = []
     bound_checks: list[BoundSlack] = []
-    row_sets = [
+    row_sets: list[tuple[csr_matrix, list[float], list[str], Literal["equality", "inequality", "objective_lock"]]] = [
         (model.equalities, model.request.equalities.rhs, model.request.equalities.row_ids, "equality"),
         (model.inequalities, model.request.inequalities.rhs, model.request.inequalities.row_ids, "inequality"),
     ]
     row_sets.extend((lock.coefficients, [lock.upper], [lock.objective_id], "objective_lock") for lock in locks)
     with np.errstate(over="raise", invalid="raise"):
         for matrix, rhs_values, ids, kind in row_sets:
-            activities = matrix @ x
-            scales = abs(matrix) @ np.abs(x)
+            activities = _activities(matrix, x)
             for row, row_id in enumerate(ids):
                 activity, rhs = float(activities[row]), rhs_values[row]
-                residual = activity - rhs
-                tolerance = abs_tol + rel_tol * max(abs(rhs), float(scales[row]))
+                residual = _finite(activity - rhs)
+                tolerance = _finite(abs_tol + _product(rel_tol, max(abs(rhs), abs(activity))))
                 violation = abs(residual) if kind == "equality" else max(0.0, residual)
                 row_checks.append(RowResidual(
                     row_id=row_id, kind=kind, activity=activity, rhs=rhs, residual=residual,
@@ -234,19 +257,20 @@ def _verify(model: CompiledModel, x: np.ndarray, locks: list[ObjectiveLock], lim
                 ))
         for index, variable in enumerate(model.request.variables):
             value = float(x[index])
-            lower_slack = None if variable.lower is None else value - variable.lower
-            upper_slack = None if variable.upper is None else variable.upper - value
-            scale = max(abs(value), abs(variable.lower or 0), abs(variable.upper or 0))
-            tolerance = abs_tol + rel_tol * scale
+            lower_slack = None if variable.lower is None else _finite(value - variable.lower)
+            upper_slack = None if variable.upper is None else _finite(variable.upper - value)
+            scales = [max(abs(value), abs(bound)) for bound in (variable.lower, variable.upper) if bound is not None]
+            tolerance = min(_finite(abs_tol + _product(rel_tol, scale)) for scale in (scales or [abs(value)]))
             violation = max(0.0, -(lower_slack or 0), -(upper_slack or 0))
             bound_checks.append(BoundSlack(
                 variable_id=variable.id, value=value, lower_slack=lower_slack, upper_slack=upper_slack,
                 tolerance=tolerance, violation=violation, passed=violation <= tolerance,
             ))
+    checks: list[RowResidual | BoundSlack] = [*row_checks, *bound_checks]
     return FeasibilityEvidence(
-        passed=all(item.passed for item in [*row_checks, *bound_checks]),
+        passed=all(item.passed for item in checks),
         absolute_tolerance=abs_tol, relative_tolerance=rel_tol,
-        max_violation=max((item.violation for item in [*row_checks, *bound_checks]), default=0.0),
+        max_violation=max((item.violation for item in checks), default=0.0),
         row_residuals=row_checks, bound_slacks=bound_checks,
     )
 
@@ -268,8 +292,8 @@ def _candidate(model: CompiledModel, candidate: Any, locks: list[ObjectiveLock],
 def _values(objective: CompiledObjective, x: np.ndarray) -> tuple[float, float]:
     """Evaluate both reported and normalized objective values with finite checks."""
     with np.errstate(over="raise", invalid="raise"):
-        raw = float((objective.raw @ x)[0])
-        normalized = float((objective.normalized @ x)[0])
+        raw = _activities(objective.raw, x)[0]
+        normalized = _activities(objective.normalized, x)[0]
     if not isfinite(raw) or not isfinite(normalized):
         raise ValueError("Nonfinite objective value")
     return raw, normalized
@@ -280,7 +304,7 @@ def solve_lp(payload: LPRequest | Mapping[str, Any], *, limits: SolverLimits | N
 
     Args:
         payload: Versioned request or untrusted JSON-compatible mapping.
-        limits: Server-owned caps and numerical feasibility tolerances.
+        limits: Server-owned resource caps.
 
     Returns:
         Structured outcome; only success or limit_reached may contain a verified solution.
@@ -294,7 +318,7 @@ def solve_lp(payload: LPRequest | Mapping[str, Any], *, limits: SolverLimits | N
     retained: tuple[np.ndarray, FeasibilityEvidence] | None = None
     solve_ms = 0.0
 
-    def response(status: str) -> LPResponse:
+    def response(status: Status) -> LPResponse:
         """Assemble a finite response without echoing invalid untrusted metadata."""
         solution = None
         if retained is not None and status in ("success", "limit_reached"):
@@ -324,8 +348,17 @@ def solve_lp(payload: LPRequest | Mapping[str, Any], *, limits: SolverLimits | N
     except InvalidModel as error:
         diagnostics.append(error.diagnostic)
         return response("invalid_model")
+    except NumericalFailure as error:
+        diagnostics.append(error.diagnostic)
+        return response("solver_error")
 
     deadline = started + request.solver_options.time_limit_ms / 1000
+
+    def check_budget() -> None:
+        """Include conditioning and numerical verification in the shared deadline."""
+        if perf_counter() >= deadline:
+            raise TimeoutError("Request budget exhausted")
+
     locks: list[ObjectiveLock] = []
     for objective in model.objectives:
         remaining = deadline - perf_counter()
@@ -334,7 +367,7 @@ def solve_lp(payload: LPRequest | Mapping[str, Any], *, limits: SolverLimits | N
             return response("limit_reached")
         stage_started = perf_counter()
         spec = objective.spec
-        stage_status = "solver_error"
+        stage_status: StageStatus = "solver_error"
         candidate = None
         try:
             if model.constant_conflicts:
@@ -350,9 +383,13 @@ def solve_lp(payload: LPRequest | Mapping[str, Any], *, limits: SolverLimits | N
                 if locks:
                     inequality_matrix = vstack([inequality_matrix, *(lock.coefficients for lock in locks)], format="csr")
                     rhs.extend(lock.upper for lock in locks)
-                # The optimizer requires a dense objective VECTOR, never a dense matrix.
-                c = np.zeros(len(request.variables), dtype=float)
-                c[objective.normalized.indices] = objective.normalized.data
+                eq, eq_rhs = condition_rows(model.equalities, request.equalities.rhs,
+                    [["equalities", row] for row in request.equalities.row_ids], check_budget)
+                ub, ub_rhs = condition_rows(inequality_matrix, rhs,
+                    [["inequalities", row] for row in request.inequalities.row_ids]
+                    + [["objectives", lock.objective_id, "lock"] for lock in locks], check_budget)
+                c = condition_objective(objective.normalized, spec.id if spec else None)
+                lower, upper = explicit_bounds(request.variables)
                 remaining = deadline - perf_counter()
                 if remaining <= 0:
                     stage_status = "limit_reached"
@@ -360,34 +397,54 @@ def solve_lp(payload: LPRequest | Mapping[str, Any], *, limits: SolverLimits | N
                     optimizer_started = perf_counter()
                     try:
                         result = linprog(
-                            c, A_eq=model.equalities if model.equalities.shape[0] else None,
-                            b_eq=np.asarray(request.equalities.rhs) if model.equalities.shape[0] else None,
-                            A_ub=inequality_matrix if inequality_matrix.shape[0] else None,
-                            b_ub=np.asarray(rhs) if inequality_matrix.shape[0] else None,
+                            c, A_eq=eq if eq.shape[0] else None,
+                            b_eq=eq_rhs if eq.shape[0] else None,
+                            A_ub=ub if ub.shape[0] else None,
+                            b_ub=ub_rhs if ub.shape[0] else None,
                             bounds=[(variable.lower, variable.upper) for variable in request.variables],
-                            method="highs", options={"time_limit": remaining, "threads": server_limits.max_threads},
+                            method="highs", options={**NATIVE_OPTIONS, "time_limit": remaining, "threads": server_limits.max_threads},
                         )
                     finally:
                         solve_ms += max(0, (perf_counter() - optimizer_started) * 1000)
-                    stage_status = {0: "optimal", 1: "limit_reached", 2: "infeasible", 3: "unbounded"}.get(result.status, "solver_error")
+                    native_statuses: dict[int, StageStatus] = {0: "optimal", 1: "limit_reached", 2: "infeasible", 3: "unbounded"}
+                    stage_status = native_statuses.get(result.status, "solver_error")
                     if stage_status == "optimal" and not result.success:
                         stage_status = "solver_error"
                     if stage_status in ("optimal", "limit_reached"):
                         candidate = _candidate(model, result.x, locks, server_limits)
+                        if candidate is not None and not primal_passes(candidate[0], eq, eq_rhs, ub, ub_rhs, lower, upper):
+                            candidate = None
                         if stage_status == "optimal" and candidate is None:
                             stage_status = "solver_error"
                             diagnostics.append(Diagnostic(code="invalid_solution", message="The optimizer's solution failed finite, residual or bound validation", objective_id=spec.id if spec else None))
+                        if stage_status == "optimal" and candidate is not None:
+                            verify_optimality(result, c, candidate[0], eq, eq_rhs, ub, ub_rhs, lower, upper, check_budget)
+            check_budget()
+        except TimeoutError:
+            stage_status = "limit_reached"
+            diagnostics.append(Diagnostic(code="time_budget_exhausted", message="The request budget expired during numerical preparation or validation", objective_id=spec.id if spec else None))
+        except NumericalFailure as error:
+            stage_status = "solver_error"
+            candidate = None
+            error.diagnostic.objective_id = spec.id if spec else None
+            path = error.diagnostic.path
+            if len(path) > 1 and path[0] == "variables" and isinstance(path[1], int):
+                error.diagnostic.variable_id = request.variables[path[1]].id
+            diagnostics.append(error.diagnostic)
         except Exception:
             logger.exception("Optimizer stage failed request_id=%s objective_id=%s", request.request_id, spec.id if spec else None)
             diagnostics.append(Diagnostic(code="solver_exception", message="The optimizer failed to execute or returned malformed data", objective_id=spec.id if spec else None))
             stage_status = "solver_error"
+            candidate = None
 
         raw_value = normalized_value = lock_upper = None
         if candidate is not None:
             try:
                 raw_value, normalized_value = _values(objective, candidate[0])
+                if stage_status == "optimal" and perf_counter() >= deadline:
+                    stage_status = "limit_reached"
                 if stage_status == "optimal":
-                    tolerance = spec.abs_tolerance + spec.rel_tolerance * abs(normalized_value) if spec else 0.0
+                    tolerance = _finite(spec.abs_tolerance + _product(spec.rel_tolerance, abs(normalized_value))) if spec else 0.0
                     lock_upper = normalized_value + tolerance
                     if not isfinite(lock_upper):
                         raise ValueError("Objective lock overflow")

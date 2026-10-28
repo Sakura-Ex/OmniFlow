@@ -1,23 +1,35 @@
+import { validateResourceRegistryIdentity } from '@/common/utils/resourceId'
+import { validateRecipeResourceCategories } from '@/common/utils/recipeResources'
 import { db } from '@/common/db/omniflowDb'
 import type { RecipeLibraryEntry, RecipeLibraryHead } from '@/common/types/recipeLibrary'
 import { generateId } from '@/common/utils/id'
 import type { ParsedRecipePackage, RecipeImportIssue } from './recipePackage'
 import { recipeLibraryDependencies } from './libraryDependencies'
-import { encodeLibraryRecipeContent } from './libraryRecipeContent'
+import { decodeLibraryRecipeContent, encodeLibraryRecipeContent, libraryEntryMetadataSchema, storedLibraryEntrySchema } from './libraryRecipeContent'
+import { z } from 'zod'
 
-/** Complete local catalog state used for a consistent preview. */
+/** Portable recipe history and active references, independent of local storage. */
 export interface RecipeLibrarySnapshot {
   entries: RecipeLibraryEntry[]
   heads: RecipeLibraryHead[]
 }
 
+/** Inspected local catalog, including damaged rows and their occupied identities. */
+export interface InspectedRecipeLibrarySnapshot extends RecipeLibrarySnapshot {
+  issues: RecipeLibraryIssue[]
+  storage: { entryIds: string[]; sourceKeys: string[] }
+}
+
+/** A retained record that cannot currently be used, or a healthy orphan requiring a choice. */
+interface RecipeLibraryIssue { kind: 'entry' | 'head' | 'orphan'; key: string; message: string }
+
 /** One validated source item and its relationship to the local catalog. */
-export interface RecipeImportRow {
+interface RecipeImportRow {
   recipeId: string
   candidate: RecipeLibraryEntry
   existing?: RecipeLibraryEntry
   reusable?: RecipeLibraryEntry
-  status: 'new' | 'reuse' | 'conflict'
+  status: 'new' | 'reuse' | 'conflict' | 'repair'
 }
 
 /** Detached import plan; saving it affects the library, never the canvas. */
@@ -42,27 +54,110 @@ export function canonicalLibraryContent(value: unknown): string {
 }
 
 const sourceKey = (sourceId: string, recipeId: string) => JSON.stringify([sourceId, recipeId])
-const baselineKey = (heads: RecipeLibraryHead[]) => canonicalLibraryContent([...heads].sort((a, b) => a.key.localeCompare(b.key)))
+
+/** Capture every validated record and reference used by a write, plus occupied identities.
+ * Damaged payloads are never overwritten: changes that remain isolated do not invalidate a plan.
+ * @param snapshot - Inspected catalog, including the physical identities of quarantined rows.
+ * @returns Stable optimistic-concurrency baseline without evaluating damaged payloads.
+ */
+export function librarySnapshotBaseline(snapshot: InspectedRecipeLibrarySnapshot): string {
+  return canonicalLibraryContent({
+    entries: [...snapshot.entries].sort((a, b) => a.id.localeCompare(b.id)),
+    heads: [...snapshot.heads].sort((a, b) => a.key.localeCompare(b.key)),
+    entryIds: [...snapshot.storage.entryIds].sort(),
+    sourceKeys: [...snapshot.storage.sourceKeys].sort(),
+  })
+}
+
+const headSchema = z.object({ key: z.string(), entryId: z.string().min(1) }).strict()
+/** Raw stored row paired with its actual IndexedDB primary key. */
+type StoredRow = { key: unknown; value: unknown }
+
+/** Capture actual primary keys along with raw values inside the caller's transaction.
+ * @returns Both raw tables in primary-key order.
+ */
+async function readRawLibrary() {
+  const entries: StoredRow[] = [], heads: StoredRow[] = []
+  await db.recipeLibraryEntries.each((value, cursor) => { entries.push({ key: cursor.primaryKey, value }) })
+  await db.recipeLibraryHeads.each((value, cursor) => { heads.push({ key: cursor.primaryKey, value }) })
+  return { entries, heads }
+}
+
+/** Reject changes to any healthy record or occupied identity used by the plan.
+ * @param baseline - Reviewed semantic catalog baseline.
+ * @returns The healthy snapshot already read for the baseline check.
+ */
+export async function assertLibraryBaseline(baseline: string): Promise<InspectedRecipeLibrarySnapshot> {
+  const snapshot = await readRecipeLibrary()
+  if (librarySnapshotBaseline(snapshot) !== baseline) throw new Error('配方库已改变，请重新预览后再保存或恢复。')
+  return snapshot
+}
 
 /** Compare library meaning using only the definitions needed by the template.
  * @param entry - Recipe content and its source environment.
  * @returns Canonical content, independent of library record identity.
  */
 export function libraryEntryContentKey(entry: Pick<RecipeLibraryEntry, 'name' | 'tags' | 'recipe' | 'environment' | 'registry'>): string {
+  validateResourceRegistryIdentity(entry.registry)
+  validateRecipeResourceCategories(entry.recipe, 'library.recipe')
   const required = recipeLibraryDependencies(entry.recipe, entry.environment, entry.registry)
   return canonicalLibraryContent({ name: entry.name, tags: entry.tags,
     content: encodeLibraryRecipeContent({ recipe: entry.recipe, ...required }) })
 }
 
+/** Validate a captured entry; only reads may repair legacy comparison keys.
+ * @param value - Stored or captured library entry.
+ * @param repairKey - Whether a legacy comparison key may be recomputed.
+ * @returns Validated entry with its authoritative comparison key.
+ */
+export function validateLibraryEntry(value: unknown, repairKey = false): RecipeLibraryEntry {
+  const parsed = storedLibraryEntrySchema.parse(value)
+  decodeLibraryRecipeContent(encodeLibraryRecipeContent(parsed))
+  const contentKey = libraryEntryContentKey(parsed)
+  if (!repairKey && parsed.contentKey !== contentKey) throw new Error('库内容与比较键不一致，请重新预览。')
+  return { ...parsed, contentKey }
+}
+
 /** Read all immutable entries and current heads in one database snapshot.
  * @returns Catalog suitable for a preview and current-entry browsing.
  */
-export async function readRecipeLibrary(): Promise<RecipeLibrarySnapshot> {
-  const snapshot = await db.transaction('r', db.recipeLibraryEntries, db.recipeLibraryHeads, async () => ({
-    entries: await db.recipeLibraryEntries.toArray(), heads: await db.recipeLibraryHeads.toArray(),
-  }))
-  // The persisted comparison string is a cache, never a source of recipe meaning.
-  return { ...snapshot, entries: snapshot.entries.map(entry => ({ ...entry, contentKey: libraryEntryContentKey(entry) })) }
+export async function readRecipeLibrary(): Promise<InspectedRecipeLibrarySnapshot> {
+  const raw = await db.transaction('r', db.recipeLibraryEntries, db.recipeLibraryHeads, readRawLibrary)
+  const entries: RecipeLibraryEntry[] = [], heads: RecipeLibraryHead[] = [], issues: RecipeLibraryIssue[] = []
+  const detail = (cause: unknown) => cause instanceof Error ? cause.message : String(cause)
+  const sourceKeys = new Set(raw.heads.flatMap(row => typeof row.key === 'string' ? [row.key] : []))
+  for (const row of raw.entries) {
+    const metadata = libraryEntryMetadataSchema.safeParse(row.value)
+    if (metadata.success) sourceKeys.add(sourceKey(metadata.data.sourceId, metadata.data.recipeId))
+    try {
+      const entry = validateLibraryEntry(row.value, true)
+      if (entry.id !== row.key) throw new Error('库记录身份与存储键不一致。')
+      entries.push(entry)
+      sourceKeys.add(sourceKey(entry.sourceId, entry.recipeId))
+    } catch (cause) { issues.push({ kind: 'entry', key: String(row.key), message: detail(cause) }) }
+  }
+  const byId = new Map(entries.map(entry => [entry.id, entry]))
+  for (const row of raw.heads) {
+    try {
+      const head = headSchema.parse(row.value), entry = byId.get(head.entryId)
+      if (head.key !== row.key || !entry || head.key !== sourceKey(entry.sourceId, entry.recipeId)) throw new Error('当前引用缺失、损坏或与配方来源不一致。')
+      heads.push(head)
+    } catch (cause) { issues.push({ kind: 'head', key: String(row.key), message: detail(cause) }) }
+  }
+  const activeKeys = new Set(heads.map(head => head.key))
+  for (const entry of entries) if (!activeKeys.has(sourceKey(entry.sourceId, entry.recipeId))) {
+    issues.push({ kind: 'orphan', key: entry.id, message: '健康历史没有有效当前引用，请明确选择要采用的内容。' })
+  }
+  return { entries, heads, issues, storage: { entryIds: raw.entries.flatMap(row => typeof row.key === 'string' ? [row.key] : []), sourceKeys: [...sourceKeys] } }
+}
+
+/** Healthy histories whose source has no valid active content; never implicitly choose a version.
+ * @param library - Inspected catalog.
+ * @returns Healthy records available for explicit recovery.
+ */
+export function orphanedLibraryEntries(library: RecipeLibrarySnapshot): RecipeLibraryEntry[] {
+  const keys = new Set(library.heads.map(head => head.key))
+  return library.entries.filter(entry => !keys.has(sourceKey(entry.sourceId, entry.recipeId)))
 }
 
 /** Resolve the explicitly accepted version of each source recipe.
@@ -89,17 +184,16 @@ export function libraryEntryHistory(current: RecipeLibraryEntry, library: Recipe
  * @param library - Fresh library snapshot used as the commit baseline.
  * @returns Single-item preview; committing it changes only the active library reference.
  */
-export function previewLibraryHistoryRestore(entryId: string, library: RecipeLibrarySnapshot): RecipeImportPreview {
+export function previewLibraryHistoryRestore(entryId: string, library: InspectedRecipeLibrarySnapshot): RecipeImportPreview {
   const entry = library.entries.find(candidate => candidate.id === entryId)
   if (!entry) throw new Error('所选历史记录已不存在，请重新读取配方库。')
   const head = library.heads.find(item => item.key === sourceKey(entry.sourceId, entry.recipeId))
   const current = library.entries.find(item => item.id === head?.entryId)
-  if (!current) throw new Error('该配方的当前内容引用无效，请检查配方库。')
-  if (current.id === entry.id) throw new Error('所选记录已是当前内容。')
+  if (current?.id === entry.id) throw new Error('所选记录已是当前内容。')
   return {
-    id: generateId(), baseline: baselineKey(library.heads), issues: [],
+    id: generateId(), baseline: librarySnapshotBaseline(library), issues: [],
     rows: [{ recipeId: entry.recipeId, candidate: structuredClone(entry), existing: structuredClone(current), reusable: structuredClone(entry),
-      status: current.contentKey === entry.contentKey ? 'reuse' : 'conflict' }],
+      status: !current ? 'repair' : current.contentKey === entry.contentKey ? 'reuse' : 'conflict' }],
   }
 }
 
@@ -109,11 +203,11 @@ export function previewLibraryHistoryRestore(entryId: string, library: RecipeLib
  * @param library - Catalog snapshot used for conflict detection.
  * @returns Detached candidate entries and a commit baseline.
  */
-export function previewRecipeImport(incoming: ParsedRecipePackage, issues: RecipeImportIssue[], library: RecipeLibrarySnapshot): RecipeImportPreview {
+export function previewRecipeImport(incoming: ParsedRecipePackage, issues: RecipeImportIssue[], library: InspectedRecipeLibrarySnapshot): RecipeImportPreview {
   const entries = new Map(library.entries.map(entry => [entry.id, entry]))
   const heads = new Map(library.heads.map(head => [head.key, head.entryId]))
   return {
-    id: generateId(), baseline: baselineKey(library.heads), issues: structuredClone(issues),
+    id: generateId(), baseline: librarySnapshotBaseline(library), issues: structuredClone(issues),
     rows: incoming.recipes.map(item => {
       const content = { name: item.name ?? item.recipe.machine_name ?? item.id, tags: item.tags, recipe: item.recipe, environment: incoming.environment, registry: incoming.registry }
       const contentKey = libraryEntryContentKey(content)
@@ -123,19 +217,35 @@ export function previewRecipeImport(incoming: ParsedRecipePackage, issues: Recip
         recipeId: item.id,
         candidate: structuredClone({ id: generateId(), sourceId: incoming.source.id, sourceVersion: incoming.source.version,
           sourceName: incoming.source.name, recipeId: item.id, ...content, contentKey, createdAt: new Date().toISOString() }),
-        existing, reusable, status: !existing ? 'new' : existing.contentKey === contentKey ? 'reuse' : 'conflict',
+        existing, reusable, status: !existing ? library.storage.sourceKeys.includes(sourceKey(incoming.source.id, item.id)) ? 'repair' : 'new' : existing.contentKey === contentKey ? 'reuse' : 'conflict',
       }
     }),
   }
 }
 
 /** Commit one approved import atomically and return the durable acknowledgement.
- * @param preview - Previously reviewed package and baseline.
- * @param decisions - Explicit selection and conflict decisions by source recipe ID.
+ * @param inputPreview - Previously reviewed package and baseline.
+ * @param inputDecisions - Explicit selection and conflict decisions by source recipe ID.
  * @param excludeInvalid - Whether the user explicitly excluded every reported invalid item.
  * @returns IDs of the entries retained or accepted by this import.
  */
-export async function commitRecipeImport(preview: RecipeImportPreview, decisions: Record<string, RecipeImportDecision>, excludeInvalid: boolean): Promise<string[]> {
+export async function commitRecipeImport(inputPreview: RecipeImportPreview, inputDecisions: Record<string, RecipeImportDecision>, excludeInvalid: boolean): Promise<string[]> {
+  // Capture before validation and asynchronous storage so acknowledgement and writes use one plan.
+  const { preview, decisions } = structuredClone({ preview: inputPreview, decisions: inputDecisions })
+  const recipeIds = new Set<string>(), candidateIds = new Set<string>()
+  for (const row of preview.rows) {
+    row.candidate = validateLibraryEntry(row.candidate)
+    const candidate = row.candidate, key = sourceKey(candidate.sourceId, candidate.recipeId)
+    if (row.recipeId !== candidate.recipeId || recipeIds.has(row.recipeId) || candidateIds.has(candidate.id)) throw new Error('导入配方身份不一致，请重新预览。')
+    recipeIds.add(row.recipeId); candidateIds.add(candidate.id)
+    for (const field of ['existing', 'reusable'] as const) {
+      const value = row[field]
+      if (!value) continue
+      const entry = validateLibraryEntry(value)
+      if (sourceKey(entry.sourceId, entry.recipeId) !== key || (field === 'reusable' && entry.contentKey !== candidate.contentKey)) throw new Error('导入引用不一致，请重新预览。')
+      row[field] = entry
+    }
+  }
   if (preview.issues.some(issue => !issue.recipeKey)) throw new Error('配方包存在整体错误，请修正后重新预览。')
   if (preview.issues.length && !excludeInvalid) throw new Error('请明确排除无效条目后保存。')
   const chosen = preview.rows.filter(row => decisions[row.recipeId] !== 'exclude')
@@ -151,11 +261,20 @@ export async function commitRecipeImport(preview: RecipeImportPreview, decisions
       if (committed.planKey !== planKey) throw new Error('该预览已经保存，新的选择需要重新预览。')
       return committed.entryIds
     }
-    if (baselineKey(await db.recipeLibraryHeads.toArray()) !== preview.baseline) throw new Error('配方库已改变，请重新预览后再保存。')
+    const current = await assertLibraryBaseline(preview.baseline)
+    const entries = new Map(current.entries.map(entry => [entry.id, entry]))
+    const heads = new Map(current.heads.map(head => [head.key, head.entryId]))
+    for (const row of preview.rows) {
+      const key = sourceKey(row.candidate.sourceId, row.recipeId)
+      if (heads.get(key) !== row.existing?.id) throw new Error('导入当前引用不一致，请重新预览。')
+      for (const entry of [row.existing, row.reusable]) {
+        if (entry && canonicalLibraryContent(entry) !== canonicalLibraryContent(entries.get(entry.id))) throw new Error('导入引用不一致，请重新预览。')
+      }
+    }
     const ids: string[] = []
     for (const row of chosen) {
       const entry = decisions[row.recipeId] === 'keep' ? row.existing! : row.reusable ?? row.candidate
-      if (!await db.recipeLibraryEntries.get(entry.id)) await db.recipeLibraryEntries.add(entry)
+      if (decisions[row.recipeId] !== 'keep' && !row.reusable) await db.recipeLibraryEntries.add(entry)
       await db.recipeLibraryHeads.put({ key: sourceKey(entry.sourceId, entry.recipeId), entryId: entry.id })
       ids.push(entry.id)
     }

@@ -1,6 +1,7 @@
 import { RecipeEditorSurface } from '@/features/recipe/components/RecipeEditorSurface'
 import { useId, type ComponentProps, type ReactNode } from 'react'
-import type { Edge, Node } from 'reactflow'
+import type { Edge } from 'reactflow'
+import type { GraphNode as Node } from '@/common/types/graphNode'
 import { EditorDraftContext } from '@/common/components/EditorDraftContext'
 import { Icon } from '@/common/components/Icon'
 import { useTranslation, type UiTranslationKey } from '@/common/i18n'
@@ -23,7 +24,7 @@ const nodeLabels: Record<string, UiTranslationKey> = {
   recipeNode: 'workspace.recipeNode', sourceNode: 'workspace.sourceNode', targetNode: 'workspace.targetNode', splitterNode: 'workspace.splitterNode',
 }
 const errorLabels: Record<EditorFailure, UiTranslationKey> = {
-  missing: 'workspace.missing', conflict: 'workspace.conflict', invalid: 'workspace.invalid',
+  missing: 'workspace.missing', conflict: 'workspace.conflict', invalid: 'workspace.invalid', internal: 'workspace.internal',
 }
 
 /** Existing domain editors keep their own public targets and save signatures. */
@@ -62,7 +63,7 @@ export function WorkspaceProperties(props: WorkspacePropertiesProps) {
   const nodeName = (item: Node): string => {
     if (item.type === 'recipeNode' && recipes[item.id]?.machine_name) return recipes[item.id].machine_name
     if (typeof item.data.label === 'string' && item.data.label.trim()) return item.data.label
-    const resources: unknown[] = item.type === 'splitterNode' ? [item.data.input] : Array.isArray(item.data.ports) ? item.data.ports : []
+    const resources: unknown[] = item.type === 'splitterNode' ? [item.data.input] : item.type === 'sourceNode' || item.type === 'targetNode' ? item.data.ports ?? [] : []
     const names = [...new Set(resources.map(resourceName).filter(Boolean))]
     return names.length ? names.join(' · ') : typeName(item)
   }

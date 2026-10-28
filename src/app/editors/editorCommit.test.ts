@@ -1,5 +1,7 @@
+import { fixtureValue } from '../../../fixtures/assertions'
+import { endpointNode } from '../../../fixtures/graphNodes'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Node } from 'reactflow'
+import type { GraphNode as Node } from '@/common/types/graphNode'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { captureSnapshot, restoreSnapshot } from '@/features/canvas/hooks/useUndoRedo'
@@ -29,8 +31,8 @@ describe('node editor document transactions', () => {
   })
   beforeEach(() => {
     original = captureSnapshot(useCanvasStore.getState().nodes, useCanvasStore.getState().edges)
-    useCanvasStore.getState().setNodes([{ id: 'r', type: 'recipeNode', position: { x: 0, y: 0 }, data: { label: 'r' } }])
-    useRecipeStore.getState().setRecipe('r', { ...recipe(), mode: 'auto' })
+    useCanvasStore.getState().setNodes([{ id: 'r', type: 'recipeNode' as const, position: { x: 0, y: 0 }, data: { label: 'r' } }])
+    useRecipeStore.getState().setRecipe('r', { ...recipe(), mode: 'auto' as const })
     useCanvasStore.getState().setEdges(edges)
   })
   afterEach(() => {
@@ -63,8 +65,8 @@ describe('node editor document transactions', () => {
 
   it('undoes recipe and disconnected wires together', () => {
     const baseline = nodeEditorBaseline('r')
-    const draft = structuredClone(useRecipeStore.getState().recipes.r)
-    draft.base_inputs![0].routing_mode = 'global'
+    const draft = structuredClone(fixtureValue(useRecipeStore.getState().recipes.r))
+    fixtureValue(draft.base_inputs?.[0]).routing_mode = 'global'
     draft.machine_name = 'edited'
     const edits = history()
     expect(commitRecipeEditor('r', draft, baseline, edits.commit, setNodes)).toEqual({ ok: true })
@@ -79,18 +81,54 @@ describe('node editor document transactions', () => {
 
   it('rolls back recipe and routing writes if a later mutation fails', () => {
     const baseline = nodeEditorBaseline('r')
-    const draft = structuredClone(useRecipeStore.getState().recipes.r)
-    draft.base_inputs![0].routing_mode = 'global'
+    const draft = structuredClone(fixtureValue(useRecipeStore.getState().recipes.r))
+    fixtureValue(draft.base_inputs?.[0]).routing_mode = 'global'
     draft.machine_name = 'not committed'
     const edits = history()
-    expect(commitRecipeEditor('r', draft, baseline, edits.commit, () => { throw new Error('write failed') })).toEqual({ ok: false, reason: 'invalid' })
+    const cause = new Error('write failed')
+    expect(commitRecipeEditor('r', draft, baseline, edits.commit, () => { throw cause })).toEqual({ ok: false, reason: 'internal', cause })
     expect(nodeEditorBaseline('r')).toBe(baseline)
     expect(useCanvasStore.getState().edges.some(edge => edge.id === 'in')).toBe(true)
     expect(edits.canUndo()).toBe(false)
   })
 
-  it('preserves independent boundary changes when saving endpoint resource edits', () => {
+  it('rejects ambiguous category drafts without committing or replacing their text', () => {
+    const draft = recipe()
+    draft.base_inputs![0]!.category = 'item:custom'
+    const baseline = nodeEditorBaseline('r')
+    const commit = vi.fn()
+    expect(commitRecipeEditor('r', draft, baseline, commit, setNodes)).toMatchObject({ ok: false, reason: 'invalid', cause: expect.any(Error) })
+    expect(draft.base_inputs![0]!.category).toBe('item:custom')
+    expect(nodeEditorBaseline('r')).toBe(baseline)
     useCanvasStore.getState().setNodes([{ id: 's', type: 'sourceNode', position: { x: 0, y: 0 }, data: { ports: [{ portId: 'p', category: 'item', id: 'ore', amount: 1 }] } }])
+    const patch = { ports: [{ portId: 'p', category: 'item:custom', id: 'ore', amount: 1 }] }
+    expect(commitEndpointEditor('s', patch, nodeEditorBaseline('s'), commit, setNodes)).toMatchObject({ ok: false, reason: 'invalid', cause: expect.any(Error) })
+    expect(patch.ports[0]!.category).toBe('item:custom')
+    expect(commit).not.toHaveBeenCalled()
+  })
+
+  it('rejects invalid recipe inputs before entering the transaction', () => {
+    const commit = vi.fn()
+    const result = commitRecipeEditor('r', { ...recipe(), duration_seconds: NaN }, nodeEditorBaseline('r'), commit, setNodes)
+    expect(result).toMatchObject({ ok: false, reason: 'invalid', cause: expect.any(Error) })
+    expect(commit).not.toHaveBeenCalled()
+  })
+
+  it('separates endpoint validation from failed transactions and preserves the original failure', () => {
+    useCanvasStore.getState().setNodes([{ id: 's', type: 'sourceNode', position: { x: 0, y: 0 }, data: { ports: [{ portId: 'p', category: 'item', id: 'ore', amount: 1 }] } }])
+    const baseline = nodeEditorBaseline('s')
+    const commit = vi.fn()
+    expect(commitEndpointEditor('s', { ports: [{ portId: 'p', category: 'item', id: 'ore', amount: NaN }] }, baseline, commit, setNodes)).toMatchObject({ ok: false, reason: 'invalid', cause: expect.any(Error) })
+    expect(commit).not.toHaveBeenCalled()
+    const edits = history()
+    const cause = new Error('write failed: private storage path')
+    expect(commitEndpointEditor('s', { ports: [{ portId: 'p', category: 'item', id: 'ore', amount: 2 }] }, baseline, edits.commit, () => { throw cause })).toEqual({ ok: false, reason: 'internal', cause })
+    expect(nodeEditorBaseline('s')).toBe(baseline)
+    expect(edits.canUndo()).toBe(false)
+  })
+
+  it('preserves independent boundary changes when saving endpoint resource edits', () => {
+    useCanvasStore.getState().setNodes([{ id: 's', type: 'sourceNode' as const, position: { x: 0, y: 0 }, data: { ports: [{ portId: 'p', category: 'item', id: 'ore', amount: 1 }] } }])
     const baseline = nodeEditorBaseline('s')
     const configuration = structuredClone(useCanvasStore.getState().networkConfiguration)
     configuration.machines.s = { installed: 7, operatingUpper: null }
@@ -99,7 +137,7 @@ describe('node editor document transactions', () => {
     expect(commitEndpointEditor('s', { ports: [{ portId: 'p', category: 'item', id: 'ore', amount: 2 }] }, baseline, edits.commit, setNodes)).toEqual({ ok: true })
     expect(useCanvasStore.getState().networkConfiguration.machines.s.installed).toBe(7)
     edits.undo()
-    expect(useCanvasStore.getState().nodes[0].data.ports[0].amount).toBe(1)
+    expect(fixtureValue(endpointNode(useCanvasStore.getState().nodes[0]).data.ports[0]).amount).toBe(1)
     expect(useCanvasStore.getState().networkConfiguration.machines.s.installed).toBe(7)
   })
 
@@ -130,11 +168,11 @@ describe('node editor document transactions', () => {
 
   it('preserves endpoint identity and explicit units across repeated resource saves', () => {
     const port = { portId: 'stable-port', _uid: 'stable-row', category: 'fluid', id: 'water', amount: 2, unit: [{ baseUnitId: 'L', exponent: 1 }] }
-    useCanvasStore.getState().setNodes([{ id: 's', type: 'sourceNode', position: { x: 0, y: 0 }, data: { ports: [port] } }])
+    useCanvasStore.getState().setNodes([{ id: 's', type: 'sourceNode' as const, position: { x: 0, y: 0 }, data: { ports: [port] } }])
     const edits = history()
     expect(commitEndpointEditor('s', { ports: [{ ...port, amount: 4 }] }, nodeEditorBaseline('s'), edits.commit, setNodes).ok).toBe(true)
     expect(commitEndpointEditor('s', { ports: [{ ...port, amount: 6 }] }, nodeEditorBaseline('s'), edits.commit, setNodes).ok).toBe(true)
-    expect(useCanvasStore.getState().nodes[0].data.ports[0]).toEqual({ ...port, amount: 6 })
+    expect(endpointNode(useCanvasStore.getState().nodes[0]).data.ports[0]).toEqual({ ...port, amount: 6 })
     expect(Object.keys(useCanvasStore.getState().networkConfiguration.ports)).toContain(JSON.stringify(['s', 'stable-port']))
   })
 })

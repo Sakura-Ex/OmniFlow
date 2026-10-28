@@ -1,7 +1,7 @@
 import { compileNetwork } from '@/features/calculation/networkCompiler'
 import { buildDiagnosticModel } from '@/features/calculation/diagnostics'
 import { compilerFixture } from '../compiler/cases'
-import { portKey } from '@/features/calculation/topology'
+import { portKey } from '@/common/utils/portAddress'
 
 /** Real compiler and elastic-model fixtures shared by Vitest and pytest. */
 export function diagnosticCases() {

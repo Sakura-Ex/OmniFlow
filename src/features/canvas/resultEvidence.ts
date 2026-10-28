@@ -1,4 +1,4 @@
-import type { Node } from 'reactflow'
+import type { GraphNode as Node } from '@/common/types/graphNode'
 import type { RecipeNodeData } from '@/common/types/recipe'
 import type { ResourceEntry } from '@/common/types/registry'
 import type { UnitExpression, UnitSnapshot } from '@/common/types/units'
@@ -65,7 +65,8 @@ export function compiledResultEvidence(model: CompiledNetwork, entries: Record<s
 export function documentResultEvidence(nodes: Node[], recipes: Record<string, RecipeNodeData>, configuration: NetworkConfiguration, environment: UnitSnapshot, entries: Record<string, ResourceEntry>): ResultEvidence {
   const resources: ResultEvidence['resources'] = {}
   for (const node of nodes) {
-    const ports = node.type === 'recipeNode' && recipes[node.id] ? flattenRecipeResources(recipes[node.id]) : node.data.ports ?? []
+    const recipe = recipes[node.id]
+    const ports = node.type === 'recipeNode' && recipe ? flattenRecipeResources(recipe) : node.type === 'sourceNode' || node.type === 'targetNode' ? node.data.ports ?? [] : []
     for (const port of ports) {
       const id = buildResourceId(port.category, port.id)
       resources[id] ??= { name: entries[id]?.displayName, unit: port.displayUnit ?? port.unit, global: port.routing_mode === 'global' }

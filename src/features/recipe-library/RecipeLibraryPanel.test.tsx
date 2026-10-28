@@ -3,7 +3,7 @@ import { isValidElement, type ReactElement, type ReactNode } from 'react'
 import examplePackage from '../../../fixtures/recipes/basic-library.json?raw'
 import { RecipeLibraryPanel } from './RecipeLibraryPanel'
 import { LibraryBackupControls } from './LibraryBackupControls'
-import { commitRecipeImport, previewRecipeImport, readRecipeLibrary, type RecipeLibrarySnapshot } from './library'
+import { commitRecipeImport, previewRecipeImport, readRecipeLibrary, type InspectedRecipeLibrarySnapshot } from './library'
 import { parseRecipePackage } from './recipePackage'
 
 const hooks = vi.hoisted(() => ({ slots: [] as unknown[], cursor: 0, effects: [] as (() => void | (() => void))[], cleanups: [] as (() => void)[] }))
@@ -41,10 +41,12 @@ const settle = async () => { for (let index = 0; index < 30; index++) await Prom
  * @returns Promise and completion functions.
  */
 function deferred<T>() { let resolve!: (value: T) => void; let reject!: (reason: Error) => void; const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no }); return { promise, resolve, reject } }
-const empty = (): RecipeLibrarySnapshot => ({ entries: [], heads: [] })
-const populated = (): RecipeLibrarySnapshot => {
+const empty = (): InspectedRecipeLibrarySnapshot => ({ entries: [], heads: [], issues: [], storage: { entryIds: [], sourceKeys: [] } })
+const populated = (): InspectedRecipeLibrarySnapshot => {
   const preview = previewRecipeImport(parseRecipePackage(examplePackage).package!, [], empty())
-  return { entries: preview.rows.map(row => row.candidate), heads: preview.rows.map(row => ({ key: JSON.stringify([row.candidate.sourceId, row.recipeId]), entryId: row.candidate.id })) }
+  const entries = preview.rows.map(row => row.candidate)
+  const heads = preview.rows.map(row => ({ key: JSON.stringify([row.candidate.sourceId, row.recipeId]), entryId: row.candidate.id }))
+  return { entries, heads, issues: [], storage: { entryIds: entries.map(entry => entry.id), sourceKeys: heads.map(head => head.key) } }
 }
 const preview = async () => {
   render(); await settle()
@@ -58,7 +60,7 @@ beforeEach(() => {
 })
 
 it.each(['resolve', 'reject'] as const)('ignores the late initial read after refresh: %s', async outcome => {
-  const initial = deferred<RecipeLibrarySnapshot>()
+  const initial = deferred<InspectedRecipeLibrarySnapshot>()
   vi.mocked(readRecipeLibrary).mockReturnValueOnce(initial.promise).mockResolvedValueOnce(populated())
   render(); button('library.reload').props.onClick!(); await settle()
   const names = () => render().filter(item => item.type === 'strong').map(item => item.props.children)

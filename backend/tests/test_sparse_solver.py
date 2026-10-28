@@ -81,7 +81,8 @@ def test_sparse_matrices_and_additive_duplicates(monkeypatch):
     assert result.solution.values == pytest.approx([0.25, -0.5])
     assert result.model_stats.matrix_nonzeros == 2
     assert result.model_stats.objective_nonzeros == 1
-    assert calls[0][1]["A_eq"][0, 0] == 2
+    assert calls[0][1]["A_eq"][0, 0] == 1
+    assert calls[0][1]["b_eq"][0] == 0.25
     assert calls[0][0][0].tolist() == [1, 0]
     assert calls[0][1]["bounds"] == [(0, None), (None, None)]
 
@@ -186,14 +187,16 @@ def test_server_limits_cannot_be_overridden(monkeypatch, limits):
 
 
 @pytest.mark.parametrize("value,scale", [(1e308, 1e-308), (1e-308, 1e308)])
-def test_normalization_overflow_or_underflow_is_invalid(monkeypatch, value, scale):
+def test_normalization_overflow_or_underflow_is_unsupported(monkeypatch, value, scale):
     """Never silently drop an objective or pass nonfinite normalized coefficients."""
     request = request_fixture()
     request["objectives"][0]["coefficients"][0]["value"] = value
     request["objectives"][0]["normalization_scale"] = scale
     optimizer = Mock()
     monkeypatch.setattr(service, "linprog", optimizer)
-    assert solve_lp(request).status == "invalid_model"
+    result = solve_lp(request)
+    assert result.status == "solver_error"
+    assert result.diagnostics[0].code == "unsupported_numerical_range"
     optimizer.assert_not_called()
 
 
@@ -207,10 +210,20 @@ def test_duplicate_sum_overflow_is_invalid(monkeypatch):
     optimizer.assert_not_called()
 
 
-@pytest.mark.parametrize("status,expected", [(1, "limit_reached"), (2, "infeasible"), (3, "unbounded"), (4, "solver_error"), (99, "solver_error")])
+@pytest.mark.parametrize("status,expected", [(0, "solver_error"), (1, "limit_reached"), (2, "infeasible"), (3, "unbounded"), (4, "solver_error"), (99, "solver_error")])
 def test_optimizer_status_is_not_conflated(monkeypatch, status, expected):
     """Never turn an interrupted, infeasible or unbounded optimization into success."""
-    optimizer = Mock(return_value=SimpleNamespace(status=status, success=False, x=None))
+    actual = service.linprog
+
+    def optimize(*args, **kwargs):
+        if status == 0:
+            result = actual(*args, **kwargs)
+            assert result.status == 0 and result.success
+            result.success = False
+            return result
+        return SimpleNamespace(status=status, success=False, x=None)
+
+    optimizer = Mock(side_effect=optimize)
     monkeypatch.setattr(service, "linprog", optimizer)
     result = solve_lp(request_fixture())
     assert result.status == expected
@@ -230,20 +243,52 @@ def test_success_vector_requires_residual_bound_and_finite_validation(monkeypatc
     assert any(item.code == "invalid_solution" for item in result.diagnostics)
 
 
-def test_t21_second_layer_timeout_retains_verified_first_solution(monkeypatch):
-    """A timeout keeps the first feasible optimum and never claims all layers optimal."""
-    optimizer = Mock(side_effect=[
-        SimpleNamespace(status=0, success=True, x=[20000, 1]),
-        SimpleNamespace(status=1, success=False, x=[0, 0]),  # Feasible original LP, violates the lock.
-    ])
+@pytest.mark.parametrize("status,values", [
+    pytest.param(1, [0, 0], id="infeasible-timeout-candidate"),
+    pytest.param(1, [10000, 0.5], id="feasible-worse-timeout-candidate"),
+    pytest.param(2, None, id="infeasible-contradicts-incumbent"),
+])
+def test_t21_second_layer_terminal_preserves_verified_evidence(monkeypatch, status, values):
+    """Retain better incumbents on timeout; refuse contradictory infeasibility."""
+    actual = service.linprog
+    calls = []
+    request = request_fixture()
+    # The first lock allows delivery >= 0.5; maximizing operation in stage two
+    # makes [10000, 0.5] feasible but worse than the first optimum [20000, 1].
+    request["objectives"][1]["abs_tolerance"] = 0.5
+    request["objectives"][0]["coefficients"][0]["value"] = -1
+
+    def optimize(*args, **kwargs):
+        calls.append(1)
+        return actual(*args, **kwargs) if len(calls) == 1 else SimpleNamespace(status=status, success=False, x=values)
+
+    optimizer = Mock(side_effect=optimize)
     monkeypatch.setattr(service, "linprog", optimizer)
-    result = solve_lp(request_fixture())
-    assert result.status == "limit_reached"
+    result = solve_lp(request)
+    assert optimizer.call_count == 2
+    assert [stage.proven_optimal for stage in result.objective_results] == [True, False]
+    first, second = result.objective_results
+    assert first.status == "optimal"
+    assert first.normalized_value == -1
+    assert first.lock_upper == -0.5
+    assert second.lock_upper is None
+    if status == 2:
+        assert result.status == second.status == "solver_error"
+        assert result.solution is None
+        assert second.feasibility is None
+        assert any(item.code == "objective_lock_infeasible" and item.objective_id == second.objective_id
+                   for item in result.diagnostics)
+        return
+    assert result.status == second.status == "limit_reached"
     assert result.solution.values == [20000, 1]
     assert result.solution.feasibility.passed
-    assert [stage.proven_optimal for stage in result.objective_results] == [True, False]
     assert any(row.kind == "objective_lock" for row in result.solution.feasibility.row_residuals)
-    assert result.objective_results[1].feasibility is None
+    if values == [10000, 0.5]:
+        assert second.feasibility.passed
+        assert second.normalized_value == -10000
+        assert -result.solution.values[0] < second.normalized_value
+    else:
+        assert second.feasibility is None
 
 
 def test_timeout_can_return_new_verified_incumbent(monkeypatch):
@@ -270,12 +315,13 @@ def test_every_stage_shares_one_budget(monkeypatch):
     now = [100.0]
     monkeypatch.setattr(service, "perf_counter", lambda: now[0])
     time_limits = []
+    actual = service.linprog
 
     def optimize(*args, **kwargs):
         """Advance a deterministic clock instead of sleeping in a regression test."""
         time_limits.append(kwargs["options"]["time_limit"])
         now[0] += 2
-        return SimpleNamespace(status=0, success=True, x=[20000, 1])
+        return actual(*args, **kwargs)
 
     monkeypatch.setattr(service, "linprog", optimize)
     result = solve_lp(request_fixture())
@@ -289,11 +335,12 @@ def test_budget_expiry_between_stages_preserves_verified_solution(monkeypatch):
     """Exhaustion after one layer does not start another optimizer invocation."""
     now = [100.0]
     monkeypatch.setattr(service, "perf_counter", lambda: now[0])
+    actual = service.linprog
 
     def optimize(*args, **kwargs):
         """Consume the entire shared budget while returning a verified optimum."""
         now[0] += 11
-        return SimpleNamespace(status=0, success=True, x=[20000, 1])
+        return actual(*args, **kwargs)
 
     optimizer = Mock(side_effect=optimize)
     monkeypatch.setattr(service, "linprog", optimizer)
@@ -301,6 +348,8 @@ def test_budget_expiry_between_stages_preserves_verified_solution(monkeypatch):
     assert result.status == "limit_reached"
     assert result.solution.values == [20000, 1]
     assert len(result.objective_results) == 1
+    assert not result.objective_results[0].proven_optimal
+    assert result.objective_results[0].lock_upper is None
     assert optimizer.call_count == 1
 
 
@@ -326,10 +375,14 @@ def test_budget_includes_model_construction(monkeypatch):
 
 def test_later_optimum_cannot_violate_preceding_lock(monkeypatch):
     """Verify objective locks in addition to the original mathematical constraints."""
-    monkeypatch.setattr(service, "linprog", Mock(side_effect=[
-        SimpleNamespace(status=0, success=True, x=[20000, 1]),
-        SimpleNamespace(status=0, success=True, x=[0, 0]),
-    ]))
+    actual = service.linprog
+    calls = []
+
+    def optimize(*args, **kwargs):
+        calls.append(1)
+        return actual(*args, **kwargs) if len(calls) == 1 else SimpleNamespace(status=0, success=True, x=[0, 0])
+
+    monkeypatch.setattr(service, "linprog", optimize)
     result = solve_lp(request_fixture())
     assert result.status == "solver_error"
     assert result.solution is None
@@ -393,3 +446,16 @@ def test_response_contract_rejects_nonfinite_or_inconsistent_evidence(mutate):
     mutate(response)
     with pytest.raises(ValidationError):
         LPResponse.model_validate(response)
+
+
+@pytest.mark.parametrize("field, value", [
+    *[(field, value) for field in (
+        "max_variables", "max_rows", "max_nonzeros", "max_objective_layers",
+    ) for value in (-1, 1.5, True)],
+    *[("max_time_limit_ms", value) for value in (-1, 0, float("inf"), float("nan"))],
+    *[("max_threads", value) for value in (0, -1, 1.5, True)],
+])
+def test_invalid_server_configuration_is_rejected_at_construction(field, value):
+    """Reject invalid exported server limits before any request can be handled."""
+    with pytest.raises(ValueError):
+        SolverLimits(**{field: value})

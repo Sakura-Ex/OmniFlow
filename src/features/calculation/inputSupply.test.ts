@@ -2,9 +2,9 @@ import { expect, it } from 'vitest'
 import type { GraphPort } from './graphPorts'
 import { emptyNetworkConfiguration } from './networkConfig'
 import { supplyUnconnectedInputs } from './inputSupply'
-import { portKey } from './topology'
+import { portKey } from '@/common/utils/portAddress'
 
-const nodes = [{ id: 'r', type: 'recipeNode', position: { x: 0, y: 0 }, data: {} }, { id: 's', type: 'sourceNode', position: { x: 0, y: 0 }, data: {} }]
+const nodes = [{ id: 'r', type: 'recipeNode' as const, position: { x: 0, y: 0 }, data: {} }, { id: 's', type: 'sourceNode' as const, position: { x: 0, y: 0 }, data: {} }]
 const port = (id: string, overrides: Partial<GraphPort> = {}): GraphPort => ({ nodeId: 'r', portId: id, direction: 'input', resourceId: 'item:ore', port: { id: 'ore', category: 'item', amount: 2, routing_mode: 'wired' }, ...overrides })
 
 it('adds only explicit unlimited supply to unconnected recipe flow inputs without mutating the original', () => {

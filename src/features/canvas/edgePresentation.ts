@@ -1,4 +1,5 @@
-import type { Edge, Node } from 'reactflow'
+import type { Edge } from 'reactflow'
+import type { GraphNode as Node } from '@/common/types/graphNode'
 import type { RecipeNodeData } from '@/common/types/recipe'
 import { SplitterNodeDataSchema } from '@/common/schemas/splitter.schema'
 import { stripCalculationResults } from '@/common/utils/calculationState'

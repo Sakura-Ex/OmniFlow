@@ -147,6 +147,10 @@
   font-size: 14px;
   color: var(--muted);
   cursor: grab;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  touch-action: none;
   user-select: none;
   border-radius: 4px;
   transition: color 0.15s, background 0.15s;
@@ -160,6 +164,11 @@
 
 .recipe-settings__modifier-drag-handle:active {
   cursor: grabbing;
+}
+
+.recipe-settings__modifier-drag-handle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .recipe-settings__hatch-table {
@@ -429,3 +438,9 @@
 details[open] > summary > .summaryIcon { transform: rotate(90deg); }
 summary:has(> .summaryIcon) { list-style: none; }
 summary:has(> .summaryIcon)::-webkit-details-marker { display: none; }
+
+.recipe-settings__modifier-order {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.25rem;
+}

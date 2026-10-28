@@ -1,3 +1,5 @@
+import type { RecipeNodeData } from '@/common/types/recipe'
+import { assertResourceCategory } from './resourceId'
 import type { Resource } from '@/common/types/resource'
 
 /**
@@ -21,4 +23,17 @@ export function flattenRecipeResources(recipe: {
     ...(recipe.base_utility_inputs ?? []),
     ...(recipe.base_utility_outputs ?? []),
   ]
+}
+
+/** Reject ambiguous categories in every original field before normalization or dependency selection.
+ * @param recipe - Complete editing or persisted recipe.
+ * @param path - Owning recipe location for diagnostics.
+ */
+export function validateRecipeResourceCategories(recipe: RecipeNodeData, path = 'recipe'): void {
+  for (const group of ['inputs', 'outputs', 'base_inputs', 'base_outputs', 'base_utility_inputs', 'base_utility_outputs'] as const) {
+    for (const [index, port] of (recipe[group] ?? []).entries()) assertResourceCategory(port.category, `${path}.${group}[${index}].category`)
+  }
+  for (const [id, override] of Object.entries(recipe.recipe_type_utility_overrides ?? {})) {
+    if ('category' in override && typeof override.category === 'string') assertResourceCategory(override.category, `${path}.recipe_type_utility_overrides[${JSON.stringify(id)}].category`)
+  }
 }

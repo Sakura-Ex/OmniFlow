@@ -7,7 +7,7 @@ import { useGlobalResourceTable } from '@/features/resource-registry/registry.st
 import type { EditorDraft } from '@/common/components/EditorDraftContext'
 import { captureSnapshot, restoreSnapshot } from '@/features/canvas/hooks/useUndoRedo'
 import { createHistory } from '@/common/utils/history'
-import { portKey } from '@/features/calculation/topology'
+import { portKey } from '@/common/utils/portAddress'
 import { BatchEndpointModesEditor } from './BatchEndpointModesEditor'
 
 const hooks = vi.hoisted(() => ({ slots: [] as unknown[], cursor: 0, draft: null as EditorDraft | null, commit: null as ((action: () => void) => void) | null }))
@@ -55,7 +55,13 @@ beforeEach(() => {
   hooks.slots = []; hooks.cursor = 0; hooks.draft = null; identity = {}
   useCanvasStore.getState().resetCanvas(); useRecipeStore.setState({ recipes: {} })
   const canvas = useCanvasStore.getState()
-  canvas.setNodes(['a', 'b', 's', 'r'].map(id => ({ id, type: id === 's' ? 'sourceNode' : id === 'r' ? 'recipeNode' : 'targetNode', selected: true, position: { x: 0, y: 0 }, data: { ...(id === 'r' ? { label: 'Machine' } : {}), ports: [{ category: 'item', id: `resource-${id}`, amount: 1000, portId: 'p' }] } })))
+  canvas.setNodes(['a', 'b', 's', 'r'].map(id => {
+    const view = { id, selected: true, position: { x: 0, y: 0 } }
+    if (id === 'r') return { ...view, type: 'recipeNode', data: { label: 'Machine' } }
+    const data = { ports: [{ category: 'item', id: `resource-${id}`, amount: 1000, portId: 'p' }] }
+    if (id === 's') return { ...view, type: 'sourceNode', data }
+    return { ...view, type: 'targetNode', data }
+  }))
   useRecipeStore.getState().setRecipe('r', { recipe_type_id: 'custom_generic', recipe_type_parameters: {}, recipe_id: 'r', machine_name: 'Machine', system: 'custom', mode: 'auto', duration_seconds: 1, inputs: [], outputs: [], metadata: {} })
   canvas.setEdges([{ id: 'edge', source: 's', target: 'a', selected: true }])
   canvas.setNetworkConfiguration({ version: 1, machines: {}, ports: Object.fromEntries(['a', 'b'].map((id, index) => [portKey(id, 'p'), { scopeId: 'document', busId: 'default', semantics: { kind: 'flow' }, boundary: { kind: 'delivery', mode: 'at_least', amount: index ? 7 : 2, capacity: 50 } }])) })

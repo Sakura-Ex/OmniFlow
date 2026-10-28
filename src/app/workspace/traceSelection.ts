@@ -1,4 +1,5 @@
-import type { Node, Viewport } from 'reactflow'
+import type { Viewport } from 'reactflow'
+import type { Node } from 'reactflow'
 import { stripCalculationResults } from '@/common/utils/calculationState'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'

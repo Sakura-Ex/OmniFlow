@@ -1,3 +1,4 @@
+import { multiplyFinite } from '@/common/numeric/finiteArithmetic'
 import type { RecipeModifierDefinition, PipelineContext } from '../modifier.types'
 import type { Resource } from '@/common/types/resource'
 
@@ -25,13 +26,13 @@ export const baseChassisEfficiencyModifier: RecipeModifierDefinition = {
   ],
   evaluate: (ctx: PipelineContext, uiState: Record<string, unknown>) => {
     const m = Number(uiState.efficiency) || 1.0
-    const mul = (r: Resource) => ({ ...r, amount: r.amount * m })
+    const mul = (r: Resource) => ({ ...r, amount: multiplyFinite(r.amount, m, `Chassis ${r.id} amount`) })
     return {
       recipeInputs: ctx.recipeInputs.map(mul),
       recipeOutputs: ctx.recipeOutputs.map(mul),
       utilityInputs: ctx.utilityInputs.map(mul),
       utilityOutputs: ctx.utilityOutputs.map(mul),
-      durationSeconds: ctx.durationSeconds * m,
+      durationSeconds: multiplyFinite(ctx.durationSeconds, m, 'Chassis duration'),
     }
   },
 }

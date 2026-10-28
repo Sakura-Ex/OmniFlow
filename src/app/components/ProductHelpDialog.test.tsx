@@ -1,17 +1,23 @@
-import { beforeEach, afterEach, expect, it, vi } from 'vitest'
+// @vitest-environment jsdom
+import { act } from 'react'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { version } from '../../../package.json'
 import { ProductHelpDialog } from './ProductHelpDialog'
+import { button, click, modal, mount, required } from '../../../tests/helpers/reactDom'
 
-const lifecycle = vi.hoisted(() => ({ effects: [] as (() => void | (() => void))[], ref: { current: null as unknown } }))
-vi.mock('react', async original => ({
-  ...await original<typeof import('react')>(),
-  useEffect: (effect: () => void | (() => void)) => lifecycle.effects.push(effect),
-  useRef: () => lifecycle.ref,
-}))
 vi.mock('@/common/i18n', () => ({ useTranslation: () => ({ t: (key: string, params?: { version: string }) => params ? `${key}: ${params.version}` : key.endsWith('.body') ? `${key}\nStep two\nStep three` : key }) }))
-beforeEach(() => { lifecycle.effects = []; lifecycle.ref.current = null })
-afterEach(() => vi.unstubAllGlobals())
+
+beforeEach(() => {
+  const nativeFocus = HTMLElement.prototype.focus
+  // jsdom has no layout: native closed-dialog descendants cannot receive focus.
+  // Preserve that constraint while React commits autoFocus before the effect opens it.
+  vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function (this: HTMLElement, options?: FocusOptions) {
+    if (!this.closest('dialog:not([open])')) nativeFocus.call(this, options)
+  })
+})
+
+afterEach(() => vi.restoreAllMocks())
 
 it('contains all eight guide sections with associated headings and bodies', () => {
   const html = renderToStaticMarkup(<ProductHelpDialog page="guide" onClose={vi.fn()} />)
@@ -35,21 +41,39 @@ it('shows the actual package version and verified external project link', () => 
   expect(html).not.toContain('<section')
 })
 
-it('opens natively, handles Escape, and restores connected focus on cleanup', () => {
-  const onClose = vi.fn(), focus = vi.fn(), preventDefault = vi.fn()
-  /** Native focus origin retained by the dialog effect. */
-  class FocusTarget { isConnected = true; focus = focus }
-  vi.stubGlobal('HTMLElement', FocusTarget)
-  vi.stubGlobal('document', { activeElement: new FocusTarget() })
-  const modal = { showModal: vi.fn(), close: vi.fn() }
-  lifecycle.ref.current = modal
-  const tree = ProductHelpDialog({ page: 'guide', onClose })
-  const cleanup = lifecycle.effects[0]()
-  expect(modal.showModal).toHaveBeenCalledOnce()
-  tree.props.onCancel({ preventDefault })
-  expect(preventDefault).toHaveBeenCalledOnce()
+it('opens through the dialog shim, dispatches cancel and closes on real unmount', () => {
+  const onClose = vi.fn()
+  const view = mount(<ProductHelpDialog page="guide" onClose={onClose} />)
+  const dialog = required<HTMLDialogElement>('dialog')
+  expect(modal.show).toHaveBeenCalledExactlyOnceWith(dialog)
+  expect(dialog.open).toBe(true)
+  const cancel = new Event('cancel', { cancelable: true })
+  act(() => dialog.dispatchEvent(cancel))
+  expect(cancel.defaultPrevented).toBe(true)
   expect(onClose).toHaveBeenCalledOnce()
-  cleanup!()
-  expect(modal.close).toHaveBeenCalledOnce()
-  expect(focus).toHaveBeenCalledWith({ preventScroll: true })
+  expect(modal.close).not.toHaveBeenCalled()
+  view.unmount()
+  expect(modal.close).toHaveBeenCalledExactlyOnceWith(dialog)
+  expect(dialog.open).toBe(false)
+})
+
+it('dismisses through the rendered close button', () => {
+  const onClose = vi.fn()
+  mount(<ProductHelpDialog page="about" onClose={onClose} />)
+  click(button('common.close'))
+  expect(onClose).toHaveBeenCalledOnce()
+})
+
+it('restores the connected focus origin on cleanup', () => {
+  const origin = document.body.appendChild(document.createElement('button'))
+  origin.focus()
+  const focus = vi.spyOn(origin, 'focus')
+  const view = mount(<ProductHelpDialog page="guide" onClose={vi.fn()} />)
+  const closeButton = required<HTMLButtonElement>('dialog button')
+  closeButton.focus()
+  expect(document.activeElement).toBe(closeButton)
+  focus.mockClear()
+  view.unmount()
+  expect(document.activeElement).toBe(origin)
+  expect(focus).toHaveBeenCalledExactlyOnceWith({ preventScroll: true })
 })

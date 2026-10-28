@@ -22,4 +22,4 @@ export const SplitterNodeDataSchema = z.object({
 })
 
 /** Serializable splitter draft and verified allocation ratios. */
-export type SplitterNodeData = z.infer<typeof SplitterNodeDataSchema>
+export type { SplitterNodeData } from '@/common/types/splitter'

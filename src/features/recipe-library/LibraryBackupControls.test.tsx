@@ -11,7 +11,7 @@ vi.mock('react', async original => ({ ...await original<typeof import('react')>(
   useEffect: (effect: () => void | (() => void)) => { const index = hooks.cursor++; if (!(index in hooks.slots)) { hooks.slots[index] = true; hooks.effects.push(effect) } },
 }))
 vi.mock('@/common/i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
-vi.mock('./library', () => ({ readRecipeLibrary: vi.fn(async () => ({ entries: [], heads: [] })) }))
+vi.mock('./library', () => ({ readRecipeLibrary: vi.fn(async () => ({ entries: [], heads: [], issues: [], storage: { entryIds: [], sourceKeys: [] } })) }))
 vi.mock('./libraryBackup', () => ({
   LIBRARY_BACKUP_LIMITS: { bytes: 1000 },
   parseLibraryBackup: vi.fn(() => ({})),
@@ -48,7 +48,7 @@ const prepare = async () => {
 beforeEach(() => {
   hooks.slots = []; hooks.cursor = 0; hooks.updates = 0; hooks.effects = []; hooks.cleanups = []
   vi.clearAllMocks()
-  vi.mocked(readRecipeLibrary).mockResolvedValue({ entries: [], heads: [] })
+  vi.mocked(readRecipeLibrary).mockResolvedValue({ entries: [], heads: [], issues: [], storage: { entryIds: [], sourceKeys: [] } })
   vi.mocked(commitLibraryRestore).mockResolvedValue(['one'])
   onRestored.mockResolvedValue(undefined)
 })

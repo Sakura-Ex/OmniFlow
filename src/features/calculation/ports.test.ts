@@ -1,9 +1,13 @@
+import { fixtureValue } from '../../../fixtures/assertions'
+import { endpointNode, recipeNode } from '../../../fixtures/graphNodes'
 import { afterEach, describe, expect, it } from 'vitest'
-import type { Node, Edge } from 'reactflow'
+import type { Edge } from 'reactflow'
+import type { GraphNode as Node } from '@/common/types/graphNode'
 import type { RecipeNodeData } from '@/common/types/recipe'
 import { normalizeGraph } from '@/features/canvas/graphDocument'
 import { cloneSubgraph } from '@/features/canvas/cloneSubgraph'
-import { buildTopologicalNets, portKey } from './topology'
+import { buildTopologicalNets } from './topology'
+import { portKey } from '@/common/utils/portAddress'
 import { compileNetwork } from './networkCompiler'
 import { emptyNetworkConfiguration } from './networkConfig'
 import { configureEndpointPorts } from './endpointConfiguration'
@@ -20,11 +24,12 @@ const recipe: RecipeNodeData = {
   outputs: [{ category: 'fluid', id: 'water', portId: 'return', amount: 1 }], metadata: {},
 }
 const nodes: Node[] = [
-  { id: 'r', type: 'recipeNode', position: { x: 0, y: 0 }, data: recipe },
-  ...['a', 'b'].map((id) => ({ id, type: 'sourceNode', position: { x: 0, y: 0 }, data: { mode: 'limit', ports: [{ category: 'fluid', id: 'water', portId: `source-${id}`, amount: 10 }] } })),
+  { id: 'r', type: 'recipeNode' as const, position: { x: 0, y: 0 }, data: recipe },
+  ...['a', 'b'].map((id) => ({ id, type: 'sourceNode' as const, position: { x: 0, y: 0 }, data: { mode: 'limit' as const, ports: [{ category: 'fluid', id: 'water', portId: `source-${id}`, amount: 10 }] } })),
 ]
+const processEdge: Edge = { id: 'a-r', source: 'a', sourceHandle: 'source-a', target: 'r', targetHandle: 'process' }
 const edges: Edge[] = [
-  { id: 'a-r', source: 'a', sourceHandle: 'source-a', target: 'r', targetHandle: 'process' },
+  processEdge,
   { id: 'b-r', source: 'b', sourceHandle: 'source-b', target: 'r', targetHandle: 'cooling' },
 ]
 const compile = (nodes: Node[], edges: Edge[], recipes: Record<string, RecipeNodeData>, environment = DEFAULT_UNIT_SNAPSHOT) => {
@@ -36,6 +41,18 @@ const compile = (nodes: Node[], edges: Edge[], recipes: Record<string, RecipeNod
 afterEach(() => { delete modifierRegistry.dynamic })
 
 describe('independent persistent port identities (T07/T08/T22)', () => {
+  it.each([
+    { source: null, sourceHandle: 'source-a', target: 'r', targetHandle: 'process', message: 'Missing output port' },
+    { source: 'a', sourceHandle: null, target: 'r', targetHandle: 'process', message: 'Missing output port' },
+    { source: 'a', sourceHandle: 'source-a', target: null, targetHandle: 'process', message: 'Missing input port' },
+    { source: 'a', sourceHandle: 'source-a', target: 'r', targetHandle: null, message: 'Missing input port' },
+  ])('rejects incomplete indexed connections: $source/$sourceHandle → $target/$targetHandle', ({ message, ...connection }) => {
+    const graph = normalizeGraph(nodes, edges)
+    const ports = graphPorts(graph.nodes, graph.recipes)
+    const index = new Map(ports.map(port => [portKey(port.nodeId, port.portId), port]))
+    expect(connectionIssue(connection, ports, index)).toContain(message)
+    expect(connectionIssue(connection, ports, index)).toBe(connectionIssue(connection, ports))
+  })
   it('routes processing water and cooling water independently before aggregating', () => {
     const { recipes } = normalizeGraph(nodes, edges)
     const topology = buildTopologicalNets(nodes, edges, new Map(Object.entries(recipes)))
@@ -68,18 +85,18 @@ describe('independent persistent port identities (T07/T08/T22)', () => {
   it('checks resource identity after handle resolution, including deleted ports', () => {
     const graph = normalizeGraph(nodes, edges)
     const ports = graphPorts(graph.nodes, graph.recipes)
-    expect(connectionIssue(edges[0], ports)).toBeNull()
-    expect(connectionIssue({ ...edges[0], targetHandle: 'deleted' }, ports)).toContain('Missing input')
+    expect(connectionIssue(processEdge, ports)).toBeNull()
+    expect(connectionIssue({ ...processEdge, targetHandle: 'deleted' }, ports)).toContain('Missing input')
     const incompatible = ports.map((p) => p.portId === 'process' ? { ...p, resourceId: 'fluid:oil' } : p)
-    expect(connectionIssue(edges[0], incompatible)).toContain('Incompatible resources')
-    expect(() => compile(nodes, [{ ...edges[0], targetHandle: 'deleted' }], graph.recipes)).toThrow('a-r')
+    expect(connectionIssue(processEdge, incompatible)).toContain('Incompatible resources')
+    expect(() => compile(nodes, [{ ...processEdge, targetHandle: 'deleted' }], graph.recipes)).toThrow('a-r')
   })
   it('checks duplicate legacy UIDs instead of assuming they are unique port IDs', () => {
     const raw = { ...recipe, inputs: recipe.inputs.map((p) => ({ ...p, portId: undefined, _uid: 'duplicate' })) }
-    const graph = normalizeGraph([{ ...nodes[0], data: raw }], [])
+    const graph = normalizeGraph([{ ...recipeNode(nodes[0]), data: raw }], [])
     const ports = graph.recipes.r.base_inputs!
     expect(new Set(ports.map((p) => p.portId)).size).toBe(2)
-    expect(() => normalizeGraph([{ ...nodes[0], data: { ...recipe, inputs: recipe.inputs.map((p) => ({ ...p, portId: 'same' })) } }], [])).toThrow('Duplicate portId')
+    expect(() => normalizeGraph([{ ...recipeNode(nodes[0]), data: { ...recipe, inputs: recipe.inputs.map((p) => ({ ...p, portId: 'same' })) } }], [])).toThrow('Duplicate portId')
   })
   it('rebuilds copied identities and remaps internal edges without dragging in outside nodes', () => {
     const graph = normalizeGraph(nodes, edges)
@@ -89,17 +106,26 @@ describe('independent persistent port identities (T07/T08/T22)', () => {
     const copiedRecipe = Object.values(copied.recipes)[0]
     expect(copiedRecipe.base_inputs![0].portId).not.toBe('process')
     expect(copied.edges[0].targetHandle).toBe(copiedRecipe.base_inputs![0].portId)
-    expect(copied.edges[0].sourceHandle).toBe(copied.nodes[1].data.ports[0].portId)
+    expect(fixtureValue(copied.edges[0]).sourceHandle).toBe(fixtureValue(endpointNode(copied.nodes[1]).data.ports[0]).portId)
     expect(copied.edges[0].target).toBe(copied.nodes[0].id)
   })
   it('routes dynamic final ports and rejects edges to removed ports (T11)', () => {
     modifierRegistry.dynamic = { id: 'dynamic', name: 'Dynamic', apiVersion: 2, version: 1, ui_schema: [], evaluate: (ctx) => ({ recipeOutputs: [{ category: 'fluid', id: 'water', portId: `dynamic:${ctx.instanceId}:water`, amount: 7 }] }) }
     const dynamic = { ...recipe, active_modifiers: [{ definition_id: 'dynamic', instance_id: 'dyn', uiState: {} }] }
-    const graph = normalizeGraph([{ ...nodes[0], data: dynamic }, ...nodes.slice(1)], [])
+    const graph = normalizeGraph([{ ...recipeNode(nodes[0]), data: dynamic }, ...nodes.slice(1)], [])
     const wiring = [{ id: 'dyn', source: 'r', sourceHandle: 'dynamic:dyn:water', target: 'r', targetHandle: 'process' }]
     const model = compile(graph.nodes, [...edges, ...wiring], graph.recipes)
     expect(model.ports.find(port => port.portId === 'dynamic:dyn:water')?.coefficient).toBe(7)
     expect(() => compile(graph.nodes, [{ ...wiring[0], sourceHandle: 'return' }], graph.recipes)).toThrow('Missing output')
+    const copied = cloneSubgraph(graph.nodes, [...edges, ...wiring])
+    const copiedRecipe = fixtureValue(copied.recipes[fixtureValue(copied.nodeIds.r)])
+    const instance = fixtureValue(copiedRecipe.active_modifiers?.[0])
+    expect(instance.instance_id).not.toBe('dyn')
+    expect(instance).toMatchObject({ definition_id: 'dynamic', uiState: {} })
+    const copiedModel = compile(copied.nodes, copied.edges, copied.recipes)
+    expect(copiedModel.ports.find(port => port.portId === `dynamic:${instance.instance_id}:water`)?.coefficient).toBe(7)
+    expect(copied.edges.find(edge => edge.source === copied.nodeIds.r)?.sourceHandle).toBe(`dynamic:${instance.instance_id}:water`)
+    expect(fixtureValue(fixtureValue(graph.recipes.r).active_modifiers?.[0]).instance_id).toBe('dyn')
   })
   it('rejects incompatible quantities for the same resource even on disconnected nets', () => {
     const graph = normalizeGraph(nodes, edges)
@@ -107,7 +133,7 @@ describe('independent persistent port identities (T07/T08/T22)', () => {
     expect(() => compile(nodes, edges, graph.recipes)).toThrow('Incompatible units')
   })
   it('normalizes explicit endpoint capacities and preserves identities after reorder', () => {
-    const source = { ...nodes[1], data: { mode: 'limit', ports: [
+    const source = { ...endpointNode(nodes[1]), type: 'sourceNode' as const, data: { mode: 'limit' as const, ports: [
       { category: 'item', id: 'powder', portId: 'mass', amount: 1, unit: [{ baseUnitId: 'g', prefixId: 'k', exponent: 1 }] },
       { category: 'item', id: 'ore', portId: 'fraction', amount: 0.25 },
     ] } }
@@ -117,7 +143,7 @@ describe('independent persistent port identities (T07/T08/T22)', () => {
     expect(Object.fromEntries(result.request.variables.map(variable => [variable.id, variable.upper]))).toEqual(Object.fromEntries(reversed.request.variables.map(variable => [variable.id, variable.upper])))
   })
   it('recompiles with explicit TPS and ignores stale preview caches', () => {
-    const graph = normalizeGraph([{ ...nodes[0], data: { ...recipe, inputs: [{ category: 'energy', id: 'gt_eu', amount: 32, time_base: 'rate_per_tick' }] } }], [])
+    const graph = normalizeGraph([{ ...recipeNode(nodes[0]), data: { ...recipe, inputs: [{ category: 'energy', id: 'gt_eu', amount: 32, time_base: 'rate_per_tick' }] } }], [])
     const energy = graph.recipes.r.base_inputs![0]
     const twenty = graphPorts(graph.nodes, graph.recipes).find(port => port.portId === energy.portId)!
     const forty = graphPorts(graph.nodes, graph.recipes, { ...DEFAULT_UNIT_SNAPSHOT, ticksPerSecond: 40 }).find(port => port.portId === energy.portId)!

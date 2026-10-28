@@ -1,38 +1,41 @@
 import { stripCalculationResults } from '@/common/utils/calculationState'
 import { normalizeEndpointData } from '@/features/recipe/recipe.endpointNorm'
-import type { Node } from 'reactflow'
-import type { RecipeNodeData, SourceNodeData, TargetNodeData } from '@/common/types/recipe'
+import type { GraphNode } from '@/common/types/graphNode'
+import { assertRecipeNodeData, RecipeNodeDataSchema } from '@/common/schemas/recipe.schema'
+import type { RecipeNodeData } from '@/common/types/recipe'
 import { ensureRecipeDataShape } from '@/features/modifier/modifier.normalize'
 import { SplitterNodeDataSchema } from '@/common/schemas/splitter.schema'
+import { GraphNodeSchema } from '@/common/schemas/graphNode.schema'
 
-/**
- * Normalize a canvas node by ensuring required defaults (`mode`) are present and
- * shaping recipe-node data through `ensureRecipeDataShape`.
- * @param node - The raw React Flow node to normalize.
- * @returns A new node object with guaranteed defaults applied.
+/** Check a proposed canvas payload at the application boundary.
+ * @param input - Proposed node assembled from external or draft data.
+ * @returns A node whose kind and editable data agree.
  */
-export function normalizeCanvasNode(node: Node): Node {
-  if (!node.data) return node
-  const raw = stripCalculationResults(node.data as Record<string, unknown>)
-  if (node.type === 'splitterNode') return { ...node, data: SplitterNodeDataSchema.parse(raw) }
+export function parseCanvasNode(input: unknown): GraphNode {
+  return GraphNodeSchema.parse(input)
+}
 
-  const isMode = (value: unknown): value is string => typeof value === 'string'&& value.length > 0
+/** Validate full recipe drafts separately from the canvas's lightweight recipe projections.
+ * @param draft - Editable recipe submission.
+ * @returns Validation outcome with original schema diagnostics on failure.
+ */
+export function validateRecipeDraft(draft: RecipeNodeData) {
+  return RecipeNodeDataSchema.safeParse(draft)
+}
 
-   if (node.type === 'sourceNode') {
-    const mode = isMode(raw.mode) ? raw.mode : 'infinite'
-    return { ...node, data: normalizeEndpointData({ ...raw, mode } as SourceNodeData) }
+/** Normalize editable nodes without erasing the kind/payload association.
+ * @param node - Typed editable graph node.
+ * @returns A normalized independent node of the same kind.
+ */
+export function normalizeCanvasNode(node: GraphNode): GraphNode {
+  switch (node.type) {
+    case 'recipeNode': {
+      const data = stripCalculationResults(node.data)
+      assertRecipeNodeData(data)
+      return { ...node, data: ensureRecipeDataShape(data) }
+    }
+    case 'sourceNode': return { ...node, data: normalizeEndpointData({ ...stripCalculationResults(node.data), mode: node.data.mode ?? 'infinite' }) }
+    case 'targetNode': return { ...node, data: normalizeEndpointData({ ...stripCalculationResults(node.data), mode: node.data.mode ?? 'maximize' }) }
+    case 'splitterNode': return { ...node, data: SplitterNodeDataSchema.parse(stripCalculationResults(node.data)) }
   }
-
-  if (node.type === 'recipeNode') {
-    const shaped = ensureRecipeDataShape(raw as unknown as RecipeNodeData)
-    const mode = isMode(shaped.mode) ? shaped.mode : 'auto' 
-    return { ...node, data: { ...raw, ...shaped, mode } }
-  }
-
-  if (node.type === 'targetNode') {
-    const mode = isMode(raw.mode) ? raw.mode : 'maximize'
-    return { ...node, data: normalizeEndpointData({ ...raw, mode } as TargetNodeData) }
-  }
-
-  return node
 }

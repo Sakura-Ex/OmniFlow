@@ -49,26 +49,14 @@ export interface EndpointPort {
  * - `Limit`: the source supplies up to a configured limit.
  * - `Infinite`: the source supplies an unlimited amount.
  */
-export const SourceNodeMode = {
-  Limit: 'limit',
-  Infinite: 'infinite',
-} as const satisfies Record<string, string>
-
-/** Union type of all {@link SourceNodeMode} values. */
-export type SourceNodeMode = ValueOf<typeof SourceNodeMode>
+type SourceNodeMode = 'limit' | 'infinite'
 
 /**
  * Operating modes for a recipe (processing) node.
  * - `Limit`: the node runs a fixed number of machines.
  * - `Auto`: the node automatically scales machines to meet demand.
  */
-export const RecipeNodeMode = {
-  Limit: 'limit',
-  Auto: 'auto',
-} as const satisfies Record<string, string>
-
-/** Union type of all {@link RecipeNodeMode} values. */
-export type RecipeNodeMode = ValueOf<typeof RecipeNodeMode>
+type RecipeNodeMode = 'limit' | 'auto'
 
 /**
  * Operating modes for a target (consumer) node.
@@ -76,14 +64,7 @@ export type RecipeNodeMode = ValueOf<typeof RecipeNodeMode>
  * - `Maximize`: the target consumes as much as available.
  * - `Overflow`: the target sinks excess resources.
  */
-export const TargetNodeMode = {
-  Demand: 'demand',
-  Maximize: 'maximize',
-  Overflow: 'overflow',
-} as const satisfies Record<string, string>
-
-/** Union type of all {@link TargetNodeMode} values. */
-export type TargetNodeMode = ValueOf<typeof TargetNodeMode>
+type TargetNodeMode = 'demand' | 'maximize' | 'overflow'
 
 /**
  * Data specific to a source (producer/supplier) node in the flow graph.
@@ -120,20 +101,12 @@ export interface TargetNodeData {
  * - `Thermal`: Thermal Series machine system.
  * - `Vanilla`: Vanilla Minecraft machine system.
  */
-export const MachineSystem = {
-  GregTech: 'gregtech',
-  EnderIO: 'enderio',
-  Thermal: 'thermal',
-  Vanilla: 'vanilla',
-} as const satisfies Record<string, string>
-
-/** Union type of all known {@link MachineSystem} values. */
-export type KnownMachineSystem = ValueOf<typeof MachineSystem>
+type KnownMachineSystem = 'gregtech' | 'enderio' | 'thermal' | 'vanilla'
 /**
  * Represents any machine system — one of the known values from
  * {@link KnownMachineSystem} or an arbitrary custom string.
  */
-export type MachineSystem = KnownMachineSystem | (string & {})
+type MachineSystem = KnownMachineSystem | (string & {})
 
 /**
  * An active modifier (overclock, speed upgrade, etc.) applied to a recipe node.
@@ -200,3 +173,6 @@ export interface RecipeNodeData extends CalculationNodeResult {
   /** Machine-specific metadata (energy, overclocking, etc.). */
   metadata: Record<string, unknown>
 }
+
+/** The endpoint resource editor changes ports; boundary modes belong to network configuration. */
+export interface EndpointPortPatch { ports: EndpointPort[] }

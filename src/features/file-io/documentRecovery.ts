@@ -1,3 +1,4 @@
+import { UtcDateTimeSchema } from '@/common/schemas/dateTime.schema'
 import { z } from 'zod'
 import { db, type StoredDocumentRecoveryRecord } from '@/common/db/omniflowDb'
 import { documentKey } from '@/common/utils/saveBaseline'
@@ -5,8 +6,8 @@ import { encodeCanvasDocument, readCanvasDocument, type PersistedCanvasDocument 
 
 const metadata = z.object({
   id: z.string().min(1).refine(value => value.trim() === value, 'Recovery identity must not contain surrounding whitespace'),
-  createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime(),
+  createdAt: UtcDateTimeSchema,
+  updatedAt: UtcDateTimeSchema,
   reason: z.enum(['automatic', 'before_restore']),
   revision: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
   document: z.unknown(),

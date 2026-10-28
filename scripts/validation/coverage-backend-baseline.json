@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "scope": "backend",
+  "metrics": {
+    "lines": {
+      "total": 886,
+      "covered": 839
+    },
+    "branches": {
+      "total": 270,
+      "covered": 231
+    }
+  },
+  "provenance": {
+    "base": "21299479c6385784461da7f220fc92737556e0ee",
+    "coverageSha256": "0f117d9467d7d106fde1775f1fa178685916d389c3c740b6d22d0eef226e8c63",
+    "testsEvidenceSha256": "6768eb54cfc6589b38260f52efd8b687c9066a1fcaa77987e9c038e99f97c4c1",
+    "inputsSha256": "b923026e59005dd9bcde1657f1b5c60c80f1dde2f0a5d47a99c1f0bf2052db9c",
+    "testsPassed": 282,
+    "versions": {
+      "python": "3.12.14 (main, Aug 25 2026, 14:01:42) [MSC v.1944 64 bit (AMD64)]",
+      "coverage": "7.17.0",
+      "pytest": "9.1.1"
+    }
+  }
+}

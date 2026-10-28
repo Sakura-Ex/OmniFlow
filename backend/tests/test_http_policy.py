@@ -9,6 +9,77 @@ from backend.http_policy import BodyLimitMiddleware, allowed_origins
 from backend.solver import LPResponse
 
 
+@pytest.mark.parametrize("route", ["/api/calculate", "/api/debug"])
+@pytest.mark.parametrize("receive_seconds", [0, 11], ids=["fast-body", "expired-body"])
+def test_stream_receiving_consumes_request_budget(monkeypatch, production_graph, route, receive_seconds):
+    """Charge streamed body reception to the same deadline used by native dispatch."""
+    from backend import http_policy
+    from backend.main import app
+    from backend.solver import runtime as runtime_module, solve_lp
+
+    async def scenario():
+        now = 100.0
+        calls, messages = [], []
+        response_finished = asyncio.Event()
+        monkeypatch.setattr(http_policy, "perf_counter", lambda: now)
+        monkeypatch.setattr(runtime_module, "perf_counter", lambda: now)
+
+        def solve(request, *, limits):
+            calls.append(request.request_id)
+            return solve_lp(request, limits=limits)
+
+        body = json.dumps(production_graph).encode()
+        chunks = iter([
+            {"type": "http.request", "body": body[:10], "more_body": True},
+            {"type": "http.request", "body": body[10:], "more_body": False},
+        ])
+        received = 0
+
+        async def receive():
+            nonlocal now, received
+            if received == 2:
+                await response_finished.wait()
+                return {"type": "http.disconnect"}
+            if received == 1:
+                now += receive_seconds
+            received += 1
+            return next(chunks)
+
+        async def send(message):
+            messages.append(message)
+            if message["type"] == "http.response.body" and not message.get("more_body", False):
+                response_finished.set()
+
+        scope = {
+            "type": "http", "asgi": {"version": "3.0", "spec_version": "2.4"},
+            "http_version": "1.1", "method": "POST", "scheme": "http",
+            "path": route, "raw_path": route.encode(), "query_string": b"",
+            "root_path": "", "headers": [(b"content-type", b"application/json")],
+            "client": ("127.0.0.1", 12345), "server": ("testserver", 80),
+        }
+        async with app.router.lifespan_context(app):
+            app.state.solver_runtime.solver = solve
+            await asyncio.wait_for(app(scope, receive, send), timeout=5)
+
+        assert received == 2
+        assert messages[0]["status"] == 200
+        result = LPResponse.model_validate_json(b"".join(
+            message.get("body", b"") for message in messages if message["type"] == "http.response.body"
+        ))
+        if receive_seconds:
+            assert calls == []
+            assert result.status == "limit_reached"
+            assert result.solution is None
+            assert result.diagnostics[0].code in {"queue_budget_exhausted", "request_budget_exhausted"}
+        else:
+            assert result.status == "success"
+            assert result.solution.values == pytest.approx([10, 10, 10])
+            assert calls == [production_graph["request_id"]]
+        assert result.timings.total_ms == receive_seconds * 1000
+
+    asyncio.run(scenario())
+
+
 @pytest.mark.parametrize("origin,allowed", [
     ("http://localhost:5173", True), ("http://127.0.0.1:5173", True),
     ("http://localhost:4173", True), ("http://127.0.0.1:4173", True),

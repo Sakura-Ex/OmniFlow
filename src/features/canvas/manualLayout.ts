@@ -5,14 +5,14 @@ export type ManualLayoutAction = 'left' | 'center' | 'right' | 'top' | 'middle' 
 /** User-facing reasons for leaving the selection unchanged. */
 export type LayoutFailure = 'selection' | 'dimensions' | 'locked' | 'space'
 /** Complete arrangement or atomic refusal with no partial node update. */
-export type LayoutResult = { ok: true; nodes: Node[] } | { ok: false; reason: LayoutFailure }
+export type LayoutResult<T extends Node = Node> = { ok: true; nodes: T[] } | { ok: false; reason: LayoutFailure }
 
 /** Arrange selected node outlines in canvas coordinates without changing graph data.
  * @param nodes - Current measured canvas nodes; unselected nodes retain their identity.
  * @param action - Alignment edge/center or equal-gap distribution axis.
  * @returns Atomic position update, or a reason why the entire operation is unavailable.
  */
-export function arrangeNodes(nodes: Node[], action: ManualLayoutAction): LayoutResult {
+export function arrangeNodes<T extends Node>(nodes: T[], action: ManualLayoutAction): LayoutResult<T> {
   const selected = nodes.filter(node => node.selected)
   const distribute = action === 'horizontal' || action === 'vertical'
   if (selected.length < (distribute ? 3 : 2)) return { ok: false, reason: 'selection' }

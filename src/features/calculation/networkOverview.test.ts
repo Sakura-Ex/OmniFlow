@@ -1,8 +1,10 @@
+import { fixtureValue } from '../../../fixtures/assertions'
+import { splitterNode, endpointNode } from '../../../fixtures/graphNodes'
 import { describe, expect, it } from 'vitest'
 import { compilerFixture } from '../../../fixtures/compiler/cases'
 import { DEFAULT_UNIT_SNAPSHOT } from '@/common/units/defaults'
 import { inspectResourceNetworks } from './networkOverview'
-import { portKey } from './topology'
+import { portKey } from '@/common/utils/portAddress'
 import { compileNetwork } from './networkCompiler'
 import { splitterFixture } from '../../../fixtures/compiler/splitterCases'
 
@@ -33,7 +35,7 @@ describe('resource network overview', () => {
 
   it('shows shared splitter capacity and all branch ratios on each affected network', () => {
     const raw = splitterFixture(), input = { ...raw, configuration: raw.configuration!, environment: DEFAULT_UNIT_SNAPSHOT }
-    input.nodes[0].data.capacity = 8
+    splitterNode(input.nodes[0]).data.capacity = 8
     const overview = inspectResourceNetworks(input)
     for (const port of ['in', 'a', 'b']) {
       expect(overview.networkByPort.get(portKey('f', port))!.limits).toEqual([{ nodeId: 'f', kind: 'splitter', capacity: 8, branches: [{ portId: 'a', ratio: 0.4 }, { portId: 'b', ratio: 0.6 }] }])
@@ -71,7 +73,7 @@ describe('resource network overview', () => {
     input.edges = []
     let overview = inspectResourceNetworks(input)
     expect(overview.networks.filter(net => net.resourceId === 'item:ore')).toHaveLength(2)
-    input.nodes[1].data.ports[0].routing_mode = 'global'
+    fixtureValue(endpointNode(input.nodes[1]).data.ports[0]).routing_mode = 'global'
     input.recipes.r.inputs[0].routing_mode = 'global'
     input.configuration.ports[portKey('r', 'in')] = { scopeId: 'document', busId: 'separate', semantics: { kind: 'flow' } }
     overview = inspectResourceNetworks(input)
@@ -120,7 +122,7 @@ describe('resource network overview', () => {
   it('marks both disconnected networks when the same resource has incompatible dimensions', () => {
     const input = fixture()
     input.edges = input.edges.filter(edge => edge.id !== 'a')
-    input.nodes[1].data.ports[0].unit = [{ baseUnitId: 'L', exponent: 1 }]
+    fixtureValue(endpointNode(input.nodes[1]).data.ports[0]).unit = [{ baseUnitId: 'L', exponent: 1 }]
     const overview = inspectResourceNetworks(input)
     for (const key of [portKey('r', 'in'), portKey('s', 's')]) {
       expect(overview.networkByPort.get(key)!.issues).toContainEqual(expect.objectContaining({ portKey: key, message: 'Incompatible resource units' }))

@@ -4,6 +4,8 @@ import copy
 from threading import Event
 from time import perf_counter
 
+import pytest
+
 from backend.solver import solve_lp, SolverLimits
 from backend.solver.runtime import SolverRuntime
 
@@ -26,8 +28,7 @@ def test_queue_overload_cancellation_and_slot_retention(production_graph):
         first["solver_options"]["time_limit_ms"] = 50
         running = asyncio.create_task(runtime.submit(first))
         try:
-            while not entered.is_set():
-                await asyncio.sleep(0.001)
+            assert await asyncio.to_thread(entered.wait, 2)
             second = copy.deepcopy(production_graph)
             second["request_id"] = "second"
             queued = asyncio.create_task(runtime.submit(second))
@@ -52,6 +53,70 @@ def test_queue_overload_cancellation_and_slot_retention(production_graph):
     asyncio.run(scenario())
 
 
+@pytest.mark.parametrize("cancel_queued", [True, False], ids=["queued", "running"])
+def test_caller_cancellation_preserves_native_capacity(production_graph, cancel_queued):
+    """Cancelling a submit task frees queued admission, but never a native slot."""
+    async def scenario():
+        entered, release = Event(), Event()
+        calls = []
+
+        def blocked(request, *, limits):
+            calls.append(request.request_id)
+            entered.set()
+            release.wait(5)
+            return solve_lp(request, limits=limits)
+
+        runtime = SolverRuntime(workers=1, queue_size=int(cancel_queued), solver=blocked)
+        await runtime.start()
+        running = asyncio.create_task(runtime.submit(production_graph))
+        submissions = [running]
+        try:
+            assert await asyncio.to_thread(entered.wait, 2)
+            target = running
+            if cancel_queued:
+                payload = copy.deepcopy(production_graph)
+                payload["request_id"] = "cancelled-queued"
+                target = asyncio.create_task(runtime.submit(payload))
+                submissions.append(target)
+                await asyncio.sleep(0)
+                assert len(runtime.pending) == 1
+
+            target.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await target
+            assert not runtime.pending
+            assert set(runtime.active) == {production_graph["request_id"]}
+
+            replacement = copy.deepcopy(production_graph)
+            replacement["request_id"] = "replacement"
+            if cancel_queued:
+                admitted = asyncio.create_task(runtime.submit(replacement))
+                submissions.append(admitted)
+                await asyncio.sleep(0)
+                assert not admitted.done()
+                assert len(runtime.pending) == 1
+
+            overflow = copy.deepcopy(production_graph)
+            overflow["request_id"] = "overflow"
+            rejected, http = await runtime.submit(overflow)
+            assert http == 503 and rejected.diagnostics[0].code == "queue_full"
+            assert calls == [production_graph["request_id"]]
+
+            release.set()
+            if cancel_queued:
+                result, http = await admitted
+                assert http == 200 and result.status == "success"
+                assert calls == [production_graph["request_id"], "replacement"]
+        finally:
+            release.set()
+            await runtime.close()
+            await asyncio.gather(*submissions, return_exceptions=True)
+        assert not runtime.active
+        assert not runtime.pending
+        assert all(task.done() for task in runtime.tasks)
+    asyncio.run(scenario())
+
+
 def test_queue_wait_reduces_solver_budget(production_graph):
     """Queue time is charged once, and the native service receives only the remainder."""
     async def scenario():
@@ -69,8 +134,7 @@ def test_queue_wait_reduces_solver_budget(production_graph):
         await runtime.start()
         first = asyncio.create_task(runtime.submit(production_graph))
         try:
-            while not entered.is_set():
-                await asyncio.sleep(0.001)
+            assert await asyncio.to_thread(entered.wait, 2)
             second = copy.deepcopy(production_graph)
             second["request_id"] = "second"
             second["solver_options"]["time_limit_ms"] = 500
@@ -105,8 +169,7 @@ def test_expired_queued_job_never_reaches_native_solver(production_graph):
         await runtime.start()
         first = asyncio.create_task(runtime.submit(production_graph))
         try:
-            while not entered.is_set():
-                await asyncio.sleep(0.001)
+            assert await asyncio.to_thread(entered.wait, 2)
             for i in range(3):
                 payload = copy.deepcopy(production_graph)
                 payload["request_id"] = f"queued-{i}"
@@ -152,8 +215,7 @@ def test_event_loop_remains_responsive(production_graph):
         await runtime.start()
         first = asyncio.create_task(runtime.submit(production_graph))
         try:
-            while not entered.is_set():
-                await asyncio.sleep(0.001)
+            assert await asyncio.to_thread(entered.wait, 2)
             async def probe():
                 await asyncio.sleep(0)
                 return "responsive"
@@ -198,8 +260,7 @@ def test_validation_uses_bounded_worker_and_retains_expired_slot(monkeypatch, pr
         await runtime.start()
         pending = asyncio.create_task(runtime.submit(payload))
         try:
-            while not entered.is_set():
-                await asyncio.sleep(0.001)
+            assert await asyncio.to_thread(entered.wait, 2)
             await asyncio.wait_for(asyncio.sleep(0), 0.1)
             result, _ = await pending
             assert result.status == "limit_reached"

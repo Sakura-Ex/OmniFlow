@@ -1,7 +1,18 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { PersistedCanvasDocument } from '@/features/file-io/canvasDocument'
 import { saveDocumentRecovery } from '@/features/file-io/documentRecovery'
-import { createRecoveryWriter } from './recoveryWriter'
+import { createRecoveryWriter as createWriter } from './recoveryWriter'
+import { documentKey } from '@/common/utils/saveBaseline'
+
+/** Exercise the shared-capture contract with independent synthetic snapshots.
+ * @param capture - Synthetic document reader.
+ * @param report - Error observer.
+ * @returns Writer with a convenience document observation adapter.
+ */
+function createRecoveryWriter(capture: () => PersistedCanvasDocument, report: (error: string | null) => void) {
+  const writer = createWriter(() => { const document = capture(); return { document, key: documentKey(document) } }, report)
+  return { ...writer, observe: (document: PersistedCanvasDocument) => writer.observe({ document, key: documentKey(document) }) }
+}
 
 vi.mock('@/features/file-io/documentRecovery', () => ({ saveDocumentRecovery: vi.fn() }))
 const save = vi.mocked(saveDocumentRecovery)

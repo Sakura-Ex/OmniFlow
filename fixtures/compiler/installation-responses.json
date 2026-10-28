@@ -2,7 +2,7 @@
   {
     "id": "T13-explicit-spill-enables-branch",
     "response": {
-      "schema_version": "omniflow.lp.v1",
+      "schema_version": "omniflow.lp.v2",
       "request_id": "splitter-test",
       "document_revision": 1,
       "compiler_fingerprint": "network-v1:ad4a6c00",
@@ -15,97 +15,97 @@
           "spill:[\"f\",\"b\"]"
         ],
         "values": [
-          10,
-          10,
-          4,
-          6
+          10.0,
+          10.0,
+          4.0,
+          6.0
         ],
         "feasibility": {
           "passed": true,
-          "absolute_tolerance": 1e-7,
-          "relative_tolerance": 1e-9,
-          "max_violation": 0,
+          "absolute_tolerance": 1e-07,
+          "relative_tolerance": 1e-09,
+          "max_violation": 0.0,
           "row_residuals": [
             {
               "row_id": "flow:0",
               "kind": "equality",
-              "activity": 0,
-              "rhs": 0,
-              "residual": 0,
+              "activity": 0.0,
+              "rhs": 0.0,
+              "residual": 0.0,
               "slack": null,
-              "tolerance": 1.2e-7,
-              "violation": 0,
+              "tolerance": 1e-07,
+              "violation": 0.0,
               "passed": true
             },
             {
               "row_id": "flow:1",
               "kind": "equality",
-              "activity": 0,
-              "rhs": 0,
-              "residual": 0,
+              "activity": 0.0,
+              "rhs": 0.0,
+              "residual": 0.0,
               "slack": null,
-              "tolerance": 1.08e-7,
-              "violation": 0,
+              "tolerance": 1e-07,
+              "violation": 0.0,
               "passed": true
             },
             {
               "row_id": "flow:2",
               "kind": "equality",
-              "activity": 0,
-              "rhs": 0,
-              "residual": 0,
+              "activity": 0.0,
+              "rhs": 0.0,
+              "residual": 0.0,
               "slack": null,
-              "tolerance": 1.12e-7,
-              "violation": 0,
+              "tolerance": 1e-07,
+              "violation": 0.0,
               "passed": true
             },
             {
               "row_id": "priority:0",
               "kind": "objective_lock",
-              "activity": -4,
+              "activity": -4.0,
               "rhs": -3.999999986,
-              "residual": -1.3999999826097564e-8,
-              "slack": 1.3999999826097564e-8,
-              "tolerance": 1.0399999999999999e-7,
-              "violation": 0,
+              "residual": -1.3999999826097564e-08,
+              "slack": 1.3999999826097564e-08,
+              "tolerance": 1.0399999999999999e-07,
+              "violation": 0.0,
               "passed": true
             }
           ],
           "bound_slacks": [
             {
               "variable_id": "splitter:f",
-              "value": 10,
-              "lower_slack": 10,
+              "value": 10.0,
+              "lower_slack": 10.0,
               "upper_slack": null,
-              "tolerance": 1.0999999999999999e-7,
-              "violation": 0,
+              "tolerance": 1.0999999999999999e-07,
+              "violation": 0.0,
               "passed": true
             },
             {
               "variable_id": "source:[\"s\",\"s\"]",
-              "value": 10,
-              "lower_slack": 10,
-              "upper_slack": 0,
-              "tolerance": 1.0999999999999999e-7,
-              "violation": 0,
+              "value": 10.0,
+              "lower_slack": 10.0,
+              "upper_slack": 0.0,
+              "tolerance": 1.0999999999999999e-07,
+              "violation": 0.0,
               "passed": true
             },
             {
               "variable_id": "delivery:[\"t\",\"t\"]",
-              "value": 4,
-              "lower_slack": 4,
+              "value": 4.0,
+              "lower_slack": 4.0,
               "upper_slack": null,
-              "tolerance": 1.0399999999999999e-7,
-              "violation": 0,
+              "tolerance": 1.0399999999999999e-07,
+              "violation": 0.0,
               "passed": true
             },
             {
               "variable_id": "spill:[\"f\",\"b\"]",
-              "value": 6,
-              "lower_slack": 6,
+              "value": 6.0,
+              "lower_slack": 6.0,
               "upper_slack": null,
-              "tolerance": 1.06e-7,
-              "violation": 0,
+              "tolerance": 1.06e-07,
+              "violation": 0.0,
               "passed": true
             }
           ]
@@ -117,88 +117,88 @@
           "priority": 0,
           "status": "optimal",
           "proven_optimal": true,
-          "value": -4,
-          "normalized_value": -4,
-          "normalization_scale": 1,
-          "abs_tolerance": 1e-8,
-          "rel_tolerance": 1e-9,
+          "value": -4.0,
+          "normalized_value": -4.0,
+          "normalization_scale": 1.0,
+          "abs_tolerance": 1e-08,
+          "rel_tolerance": 1e-09,
           "lock_upper": -3.999999986,
-          "elapsed_ms": 2.639200014527887,
+          "elapsed_ms": 2.541600000768085,
           "feasibility": {
             "passed": true,
-            "absolute_tolerance": 1e-7,
-            "relative_tolerance": 1e-9,
-            "max_violation": 0,
+            "absolute_tolerance": 1e-07,
+            "relative_tolerance": 1e-09,
+            "max_violation": 0.0,
             "row_residuals": [
               {
                 "row_id": "flow:0",
                 "kind": "equality",
-                "activity": 0,
-                "rhs": 0,
-                "residual": 0,
+                "activity": 0.0,
+                "rhs": 0.0,
+                "residual": 0.0,
                 "slack": null,
-                "tolerance": 1.2e-7,
-                "violation": 0,
+                "tolerance": 1e-07,
+                "violation": 0.0,
                 "passed": true
               },
               {
                 "row_id": "flow:1",
                 "kind": "equality",
-                "activity": 0,
-                "rhs": 0,
-                "residual": 0,
+                "activity": 0.0,
+                "rhs": 0.0,
+                "residual": 0.0,
                 "slack": null,
-                "tolerance": 1.08e-7,
-                "violation": 0,
+                "tolerance": 1e-07,
+                "violation": 0.0,
                 "passed": true
               },
               {
                 "row_id": "flow:2",
                 "kind": "equality",
-                "activity": 0,
-                "rhs": 0,
-                "residual": 0,
+                "activity": 0.0,
+                "rhs": 0.0,
+                "residual": 0.0,
                 "slack": null,
-                "tolerance": 1.12e-7,
-                "violation": 0,
+                "tolerance": 1e-07,
+                "violation": 0.0,
                 "passed": true
               }
             ],
             "bound_slacks": [
               {
                 "variable_id": "splitter:f",
-                "value": 10,
-                "lower_slack": 10,
+                "value": 10.0,
+                "lower_slack": 10.0,
                 "upper_slack": null,
-                "tolerance": 1.0999999999999999e-7,
-                "violation": 0,
+                "tolerance": 1.0999999999999999e-07,
+                "violation": 0.0,
                 "passed": true
               },
               {
                 "variable_id": "source:[\"s\",\"s\"]",
-                "value": 10,
-                "lower_slack": 10,
-                "upper_slack": 0,
-                "tolerance": 1.0999999999999999e-7,
-                "violation": 0,
+                "value": 10.0,
+                "lower_slack": 10.0,
+                "upper_slack": 0.0,
+                "tolerance": 1.0999999999999999e-07,
+                "violation": 0.0,
                 "passed": true
               },
               {
                 "variable_id": "delivery:[\"t\",\"t\"]",
-                "value": 4,
-                "lower_slack": 4,
+                "value": 4.0,
+                "lower_slack": 4.0,
                 "upper_slack": null,
-                "tolerance": 1.0399999999999999e-7,
-                "violation": 0,
+                "tolerance": 1.0399999999999999e-07,
+                "violation": 0.0,
                 "passed": true
               },
               {
                 "variable_id": "spill:[\"f\",\"b\"]",
-                "value": 6,
-                "lower_slack": 6,
+                "value": 6.0,
+                "lower_slack": 6.0,
                 "upper_slack": null,
-                "tolerance": 1.06e-7,
-                "violation": 0,
+                "tolerance": 1.06e-07,
+                "violation": 0.0,
                 "passed": true
               }
             ]
@@ -215,19 +215,19 @@
         "objective_layers": 1
       },
       "timings": {
-        "queue_ms": 0.8077000384218991,
-        "solve_ms": 2.286000002641231,
-        "total_ms": 4.865200025960803
+        "queue_ms": 0.0,
+        "solve_ms": 1.9499000009091105,
+        "total_ms": 2.9995000004419126
       }
     }
   },
   {
     "id": "T14-fractional-operation-and-catalyst",
     "response": {
-      "schema_version": "omniflow.lp.v1",
+      "schema_version": "omniflow.lp.v2",
       "request_id": "compiler-test",
       "document_revision": 1,
-      "compiler_fingerprint": "network-v1:b71d2afa",
+      "compiler_fingerprint": "network-v1:a3edaec2",
       "status": "success",
       "solution": {
         "variable_ids": [
@@ -242,41 +242,41 @@
         ],
         "feasibility": {
           "passed": true,
-          "absolute_tolerance": 1e-7,
-          "relative_tolerance": 1e-9,
-          "max_violation": 0,
+          "absolute_tolerance": 1e-07,
+          "relative_tolerance": 1e-09,
+          "max_violation": 0.0,
           "row_residuals": [
             {
               "row_id": "flow:0",
               "kind": "equality",
-              "activity": 0,
-              "rhs": 0,
-              "residual": 0,
+              "activity": 0.0,
+              "rhs": 0.0,
+              "residual": 0.0,
               "slack": null,
-              "tolerance": 1.0239999999999999e-7,
-              "violation": 0,
+              "tolerance": 1e-07,
+              "violation": 0.0,
               "passed": true
             },
             {
               "row_id": "flow:1",
               "kind": "equality",
-              "activity": 0,
-              "rhs": 0,
-              "residual": 0,
+              "activity": 0.0,
+              "rhs": 0.0,
+              "residual": 0.0,
               "slack": null,
-              "tolerance": 1e-7,
-              "violation": 0,
+              "tolerance": 1e-07,
+              "violation": 0.0,
               "passed": true
             },
             {
               "row_id": "flow:2",
               "kind": "equality",
-              "activity": 0,
-              "rhs": 0,
-              "residual": 0,
+              "activity": 0.0,
+              "rhs": 0.0,
+              "residual": 0.0,
               "slack": null,
-              "tolerance": 1.0239999999999999e-7,
-              "violation": 0,
+              "tolerance": 1e-07,
+              "violation": 0.0,
               "passed": true
             },
             {
@@ -284,10 +284,10 @@
               "kind": "objective_lock",
               "activity": 1.2,
               "rhs": 1.2000000112,
-              "residual": -1.1200000038513735e-8,
-              "slack": 1.1200000038513735e-8,
-              "tolerance": 1.0120000001119999e-7,
-              "violation": 0,
+              "residual": -1.1200000038513735e-08,
+              "slack": 1.1200000038513735e-08,
+              "tolerance": 1.0120000001119999e-07,
+              "violation": 0.0,
               "passed": true
             }
           ],
@@ -297,8 +297,8 @@
               "value": 1.2,
               "lower_slack": 1.2,
               "upper_slack": null,
-              "tolerance": 1.0119999999999999e-7,
-              "violation": 0,
+              "tolerance": 1.0119999999999999e-07,
+              "violation": 0.0,
               "passed": true
             },
             {
@@ -306,17 +306,17 @@
               "value": 1.2,
               "lower_slack": 1.2,
               "upper_slack": 8.8,
-              "tolerance": 1.0999999999999999e-7,
-              "violation": 0,
+              "tolerance": 1.0119999999999999e-07,
+              "violation": 0.0,
               "passed": true
             },
             {
               "variable_id": "delivery:[\"t\",\"t\"]",
               "value": 1.2,
-              "lower_slack": 0,
-              "upper_slack": 0,
-              "tolerance": 1.0119999999999999e-7,
-              "violation": 0,
+              "lower_slack": 0.0,
+              "upper_slack": 0.0,
+              "tolerance": 1.0119999999999999e-07,
+              "violation": 0.0,
               "passed": true
             }
           ]
@@ -330,48 +330,48 @@
           "proven_optimal": true,
           "value": 1.2,
           "normalized_value": 1.2,
-          "normalization_scale": 1,
-          "abs_tolerance": 1e-8,
-          "rel_tolerance": 1e-9,
+          "normalization_scale": 1.0,
+          "abs_tolerance": 1e-08,
+          "rel_tolerance": 1e-09,
           "lock_upper": 1.2000000112,
-          "elapsed_ms": 2.5975999888032675,
+          "elapsed_ms": 1.7810999997891486,
           "feasibility": {
             "passed": true,
-            "absolute_tolerance": 1e-7,
-            "relative_tolerance": 1e-9,
-            "max_violation": 0,
+            "absolute_tolerance": 1e-07,
+            "relative_tolerance": 1e-09,
+            "max_violation": 0.0,
             "row_residuals": [
               {
                 "row_id": "flow:0",
                 "kind": "equality",
-                "activity": 0,
-                "rhs": 0,
-                "residual": 0,
+                "activity": 0.0,
+                "rhs": 0.0,
+                "residual": 0.0,
                 "slack": null,
-                "tolerance": 1.0239999999999999e-7,
-                "violation": 0,
+                "tolerance": 1e-07,
+                "violation": 0.0,
                 "passed": true
               },
               {
                 "row_id": "flow:1",
                 "kind": "equality",
-                "activity": 0,
-                "rhs": 0,
-                "residual": 0,
+                "activity": 0.0,
+                "rhs": 0.0,
+                "residual": 0.0,
                 "slack": null,
-                "tolerance": 1e-7,
-                "violation": 0,
+                "tolerance": 1e-07,
+                "violation": 0.0,
                 "passed": true
               },
               {
                 "row_id": "flow:2",
                 "kind": "equality",
-                "activity": 0,
-                "rhs": 0,
-                "residual": 0,
+                "activity": 0.0,
+                "rhs": 0.0,
+                "residual": 0.0,
                 "slack": null,
-                "tolerance": 1.0239999999999999e-7,
-                "violation": 0,
+                "tolerance": 1e-07,
+                "violation": 0.0,
                 "passed": true
               }
             ],
@@ -381,8 +381,8 @@
                 "value": 1.2,
                 "lower_slack": 1.2,
                 "upper_slack": null,
-                "tolerance": 1.0119999999999999e-7,
-                "violation": 0,
+                "tolerance": 1.0119999999999999e-07,
+                "violation": 0.0,
                 "passed": true
               },
               {
@@ -390,17 +390,17 @@
                 "value": 1.2,
                 "lower_slack": 1.2,
                 "upper_slack": 8.8,
-                "tolerance": 1.0999999999999999e-7,
-                "violation": 0,
+                "tolerance": 1.0119999999999999e-07,
+                "violation": 0.0,
                 "passed": true
               },
               {
                 "variable_id": "delivery:[\"t\",\"t\"]",
                 "value": 1.2,
-                "lower_slack": 0,
-                "upper_slack": 0,
-                "tolerance": 1.0119999999999999e-7,
-                "violation": 0,
+                "lower_slack": 0.0,
+                "upper_slack": 0.0,
+                "tolerance": 1.0119999999999999e-07,
+                "violation": 0.0,
                 "passed": true
               }
             ]
@@ -417,19 +417,19 @@
         "objective_layers": 1
       },
       "timings": {
-        "queue_ms": 0.4382000188343227,
-        "solve_ms": 2.340200007893145,
-        "total_ms": 4.334900004323572
+        "queue_ms": 0.0,
+        "solve_ms": 1.4988999992056051,
+        "total_ms": 2.096000000165077
       }
     }
   },
   {
     "id": "T24-idle-automatic-installation",
     "response": {
-      "schema_version": "omniflow.lp.v1",
+      "schema_version": "omniflow.lp.v2",
       "request_id": "compiler-test",
       "document_revision": 1,
-      "compiler_fingerprint": "network-v1:4761c6e6",
+      "compiler_fingerprint": "network-v1:c9e1b0be",
       "status": "success",
       "solution": {
         "variable_ids": [
@@ -437,77 +437,77 @@
           "source:[\"s\",\"s\"]"
         ],
         "values": [
-          0,
-          0
+          0.0,
+          -0.0
         ],
         "feasibility": {
           "passed": true,
-          "absolute_tolerance": 1e-7,
-          "relative_tolerance": 1e-9,
-          "max_violation": 0,
+          "absolute_tolerance": 1e-07,
+          "relative_tolerance": 1e-09,
+          "max_violation": 0.0,
           "row_residuals": [
             {
               "row_id": "flow:0",
               "kind": "equality",
-              "activity": 0,
-              "rhs": 0,
-              "residual": 0,
+              "activity": 0.0,
+              "rhs": 0.0,
+              "residual": 0.0,
               "slack": null,
-              "tolerance": 1e-7,
-              "violation": 0,
+              "tolerance": 1e-07,
+              "violation": 0.0,
               "passed": true
             },
             {
               "row_id": "flow:1",
               "kind": "equality",
-              "activity": 0,
-              "rhs": 0,
-              "residual": 0,
+              "activity": 0.0,
+              "rhs": 0.0,
+              "residual": 0.0,
               "slack": null,
-              "tolerance": 1e-7,
-              "violation": 0,
+              "tolerance": 1e-07,
+              "violation": 0.0,
               "passed": true
             },
             {
               "row_id": "flow:2",
               "kind": "equality",
-              "activity": 0,
-              "rhs": 0,
-              "residual": 0,
+              "activity": 0.0,
+              "rhs": 0.0,
+              "residual": 0.0,
               "slack": null,
-              "tolerance": 1e-7,
-              "violation": 0,
+              "tolerance": 1e-07,
+              "violation": 0.0,
               "passed": true
             },
             {
               "row_id": "priority:10",
               "kind": "objective_lock",
-              "activity": 0,
-              "rhs": 1e-8,
-              "residual": -1e-8,
-              "slack": 1e-8,
-              "tolerance": 1.0000000001e-7,
-              "violation": 0,
+              "activity": 0.0,
+              "rhs": 1e-08,
+              "residual": -1e-08,
+              "slack": 1e-08,
+              "tolerance": 1.0000000001e-07,
+              "violation": 0.0,
               "passed": true
             }
           ],
           "bound_slacks": [
             {
               "variable_id": "operation:r",
-              "value": 0,
-              "lower_slack": 0,
+              "value": 0.0,
+              "lower_slack": 0.0,
               "upper_slack": null,
-              "tolerance": 1e-7,
-              "violation": 0,
+              "tolerance": 1e-07,
+              "violation": 0.0,
               "passed": true
             },
             {
               "variable_id": "source:[\"s\",\"s\"]",
-              "value": 0,
-              "lower_slack": 0,
-              "upper_slack": 10,
-              "tolerance": 1.0999999999999999e-7,
-              "violation": 0,
+              "value": -0.0,
+              "lower_slack": -0.0,
+              "upper_slack": 10.0,
+              "tolerance": 1e-07,
+              "violation": 0.0,
               "passed": true
             }
           ]
@@ -519,70 +519,70 @@
           "priority": 10,
           "status": "optimal",
           "proven_optimal": true,
-          "value": 0,
-          "normalized_value": 0,
-          "normalization_scale": 1,
-          "abs_tolerance": 1e-8,
-          "rel_tolerance": 1e-9,
-          "lock_upper": 1e-8,
-          "elapsed_ms": 1.5999000170268118,
+          "value": 0.0,
+          "normalized_value": 0.0,
+          "normalization_scale": 1.0,
+          "abs_tolerance": 1e-08,
+          "rel_tolerance": 1e-09,
+          "lock_upper": 1e-08,
+          "elapsed_ms": 1.9453999993856996,
           "feasibility": {
             "passed": true,
-            "absolute_tolerance": 1e-7,
-            "relative_tolerance": 1e-9,
-            "max_violation": 0,
+            "absolute_tolerance": 1e-07,
+            "relative_tolerance": 1e-09,
+            "max_violation": 0.0,
             "row_residuals": [
               {
                 "row_id": "flow:0",
                 "kind": "equality",
-                "activity": 0,
-                "rhs": 0,
-                "residual": 0,
+                "activity": 0.0,
+                "rhs": 0.0,
+                "residual": 0.0,
                 "slack": null,
-                "tolerance": 1e-7,
-                "violation": 0,
+                "tolerance": 1e-07,
+                "violation": 0.0,
                 "passed": true
               },
               {
                 "row_id": "flow:1",
                 "kind": "equality",
-                "activity": 0,
-                "rhs": 0,
-                "residual": 0,
+                "activity": 0.0,
+                "rhs": 0.0,
+                "residual": 0.0,
                 "slack": null,
-                "tolerance": 1e-7,
-                "violation": 0,
+                "tolerance": 1e-07,
+                "violation": 0.0,
                 "passed": true
               },
               {
                 "row_id": "flow:2",
                 "kind": "equality",
-                "activity": 0,
-                "rhs": 0,
-                "residual": 0,
+                "activity": 0.0,
+                "rhs": 0.0,
+                "residual": 0.0,
                 "slack": null,
-                "tolerance": 1e-7,
-                "violation": 0,
+                "tolerance": 1e-07,
+                "violation": 0.0,
                 "passed": true
               }
             ],
             "bound_slacks": [
               {
                 "variable_id": "operation:r",
-                "value": 0,
-                "lower_slack": 0,
+                "value": 0.0,
+                "lower_slack": 0.0,
                 "upper_slack": null,
-                "tolerance": 1e-7,
-                "violation": 0,
+                "tolerance": 1e-07,
+                "violation": 0.0,
                 "passed": true
               },
               {
                 "variable_id": "source:[\"s\",\"s\"]",
-                "value": 0,
-                "lower_slack": 0,
-                "upper_slack": 10,
-                "tolerance": 1.0999999999999999e-7,
-                "violation": 0,
+                "value": -0.0,
+                "lower_slack": -0.0,
+                "upper_slack": 10.0,
+                "tolerance": 1e-07,
+                "violation": 0.0,
                 "passed": true
               }
             ]
@@ -599,19 +599,19 @@
         "objective_layers": 1
       },
       "timings": {
-        "queue_ms": 0.40600000647827983,
-        "solve_ms": 1.3451999984681606,
-        "total_ms": 2.879599982406944
+        "queue_ms": 0.0,
+        "solve_ms": 1.643800000238116,
+        "total_ms": 2.2318999999697553
       }
     }
   },
   {
     "id": "T24-idle-fixed-installation",
     "response": {
-      "schema_version": "omniflow.lp.v1",
+      "schema_version": "omniflow.lp.v2",
       "request_id": "compiler-test",
       "document_revision": 1,
-      "compiler_fingerprint": "network-v1:fa7b1893",
+      "compiler_fingerprint": "network-v1:64bc275b",
       "status": "success",
       "solution": {
         "variable_ids": [
@@ -619,77 +619,77 @@
           "source:[\"s\",\"s\"]"
         ],
         "values": [
-          0,
-          0
+          0.0,
+          -0.0
         ],
         "feasibility": {
           "passed": true,
-          "absolute_tolerance": 1e-7,
-          "relative_tolerance": 1e-9,
-          "max_violation": 0,
+          "absolute_tolerance": 1e-07,
+          "relative_tolerance": 1e-09,
+          "max_violation": 0.0,
           "row_residuals": [
             {
               "row_id": "flow:0",
               "kind": "equality",
-              "activity": 0,
-              "rhs": 0,
-              "residual": 0,
+              "activity": 0.0,
+              "rhs": 0.0,
+              "residual": 0.0,
               "slack": null,
-              "tolerance": 1e-7,
-              "violation": 0,
+              "tolerance": 1e-07,
+              "violation": 0.0,
               "passed": true
             },
             {
               "row_id": "flow:1",
               "kind": "equality",
-              "activity": 0,
-              "rhs": 0,
-              "residual": 0,
+              "activity": 0.0,
+              "rhs": 0.0,
+              "residual": 0.0,
               "slack": null,
-              "tolerance": 1e-7,
-              "violation": 0,
+              "tolerance": 1e-07,
+              "violation": 0.0,
               "passed": true
             },
             {
               "row_id": "flow:2",
               "kind": "equality",
-              "activity": 0,
-              "rhs": 0,
-              "residual": 0,
+              "activity": 0.0,
+              "rhs": 0.0,
+              "residual": 0.0,
               "slack": null,
-              "tolerance": 1e-7,
-              "violation": 0,
+              "tolerance": 1e-07,
+              "violation": 0.0,
               "passed": true
             },
             {
               "row_id": "priority:10",
               "kind": "objective_lock",
-              "activity": 0,
-              "rhs": 1e-8,
-              "residual": -1e-8,
-              "slack": 1e-8,
-              "tolerance": 1.0000000001e-7,
-              "violation": 0,
+              "activity": 0.0,
+              "rhs": 1e-08,
+              "residual": -1e-08,
+              "slack": 1e-08,
+              "tolerance": 1.0000000001e-07,
+              "violation": 0.0,
               "passed": true
             }
           ],
           "bound_slacks": [
             {
               "variable_id": "operation:r",
-              "value": 0,
-              "lower_slack": 0,
-              "upper_slack": 3,
-              "tolerance": 1.03e-7,
-              "violation": 0,
+              "value": 0.0,
+              "lower_slack": 0.0,
+              "upper_slack": 3.0,
+              "tolerance": 1e-07,
+              "violation": 0.0,
               "passed": true
             },
             {
               "variable_id": "source:[\"s\",\"s\"]",
-              "value": 0,
-              "lower_slack": 0,
-              "upper_slack": 10,
-              "tolerance": 1.0999999999999999e-7,
-              "violation": 0,
+              "value": -0.0,
+              "lower_slack": -0.0,
+              "upper_slack": 10.0,
+              "tolerance": 1e-07,
+              "violation": 0.0,
               "passed": true
             }
           ]
@@ -701,70 +701,70 @@
           "priority": 10,
           "status": "optimal",
           "proven_optimal": true,
-          "value": 0,
-          "normalized_value": 0,
-          "normalization_scale": 1,
-          "abs_tolerance": 1e-8,
-          "rel_tolerance": 1e-9,
-          "lock_upper": 1e-8,
-          "elapsed_ms": 2.5692000053822994,
+          "value": 0.0,
+          "normalized_value": 0.0,
+          "normalization_scale": 1.0,
+          "abs_tolerance": 1e-08,
+          "rel_tolerance": 1e-09,
+          "lock_upper": 1e-08,
+          "elapsed_ms": 1.7329000002064276,
           "feasibility": {
             "passed": true,
-            "absolute_tolerance": 1e-7,
-            "relative_tolerance": 1e-9,
-            "max_violation": 0,
+            "absolute_tolerance": 1e-07,
+            "relative_tolerance": 1e-09,
+            "max_violation": 0.0,
             "row_residuals": [
               {
                 "row_id": "flow:0",
                 "kind": "equality",
-                "activity": 0,
-                "rhs": 0,
-                "residual": 0,
+                "activity": 0.0,
+                "rhs": 0.0,
+                "residual": 0.0,
                 "slack": null,
-                "tolerance": 1e-7,
-                "violation": 0,
+                "tolerance": 1e-07,
+                "violation": 0.0,
                 "passed": true
               },
               {
                 "row_id": "flow:1",
                 "kind": "equality",
-                "activity": 0,
-                "rhs": 0,
-                "residual": 0,
+                "activity": 0.0,
+                "rhs": 0.0,
+                "residual": 0.0,
                 "slack": null,
-                "tolerance": 1e-7,
-                "violation": 0,
+                "tolerance": 1e-07,
+                "violation": 0.0,
                 "passed": true
               },
               {
                 "row_id": "flow:2",
                 "kind": "equality",
-                "activity": 0,
-                "rhs": 0,
-                "residual": 0,
+                "activity": 0.0,
+                "rhs": 0.0,
+                "residual": 0.0,
                 "slack": null,
-                "tolerance": 1e-7,
-                "violation": 0,
+                "tolerance": 1e-07,
+                "violation": 0.0,
                 "passed": true
               }
             ],
             "bound_slacks": [
               {
                 "variable_id": "operation:r",
-                "value": 0,
-                "lower_slack": 0,
-                "upper_slack": 3,
-                "tolerance": 1.03e-7,
-                "violation": 0,
+                "value": 0.0,
+                "lower_slack": 0.0,
+                "upper_slack": 3.0,
+                "tolerance": 1e-07,
+                "violation": 0.0,
                 "passed": true
               },
               {
                 "variable_id": "source:[\"s\",\"s\"]",
-                "value": 0,
-                "lower_slack": 0,
-                "upper_slack": 10,
-                "tolerance": 1.0999999999999999e-7,
-                "violation": 0,
+                "value": -0.0,
+                "lower_slack": -0.0,
+                "upper_slack": 10.0,
+                "tolerance": 1e-07,
+                "violation": 0.0,
                 "passed": true
               }
             ]
@@ -781,19 +781,19 @@
         "objective_layers": 1
       },
       "timings": {
-        "queue_ms": 0.39309996645897627,
-        "solve_ms": 2.291599987074733,
-        "total_ms": 4.245000018272549
+        "queue_ms": 0.0,
+        "solve_ms": 1.4555999987351242,
+        "total_ms": 2.0325000004959293
       }
     }
   },
   {
     "id": "T18-dispatchable-power-100-capacity-60-load",
     "response": {
-      "schema_version": "omniflow.lp.v1",
+      "schema_version": "omniflow.lp.v2",
       "request_id": "compiler-test",
       "document_revision": 1,
-      "compiler_fingerprint": "network-v1:37995241",
+      "compiler_fingerprint": "network-v1:fa1bccf9",
       "status": "success",
       "solution": {
         "variable_ids": [
@@ -801,55 +801,55 @@
           "delivery:[\"t\",\"t\"]"
         ],
         "values": [
-          60,
-          60
+          60.0,
+          60.0
         ],
         "feasibility": {
           "passed": true,
-          "absolute_tolerance": 1e-7,
-          "relative_tolerance": 1e-9,
-          "max_violation": 0,
+          "absolute_tolerance": 1e-07,
+          "relative_tolerance": 1e-09,
+          "max_violation": 0.0,
           "row_residuals": [
             {
               "row_id": "flow:0",
               "kind": "equality",
-              "activity": 0,
-              "rhs": 0,
-              "residual": 0,
+              "activity": 0.0,
+              "rhs": 0.0,
+              "residual": 0.0,
               "slack": null,
-              "tolerance": 2.2e-7,
-              "violation": 0,
+              "tolerance": 1e-07,
+              "violation": 0.0,
               "passed": true
             },
             {
               "row_id": "priority:10",
               "kind": "objective_lock",
-              "activity": 60,
+              "activity": 60.0,
               "rhs": 60.00000007,
-              "residual": -6.999999868639861e-8,
-              "slack": 6.999999868639861e-8,
-              "tolerance": 1.6000000007e-7,
-              "violation": 0,
+              "residual": -6.999999868639861e-08,
+              "slack": 6.999999868639861e-08,
+              "tolerance": 1.6000000007e-07,
+              "violation": 0.0,
               "passed": true
             }
           ],
           "bound_slacks": [
             {
               "variable_id": "operation:r",
-              "value": 60,
-              "lower_slack": 60,
-              "upper_slack": 40,
-              "tolerance": 2e-7,
-              "violation": 0,
+              "value": 60.0,
+              "lower_slack": 60.0,
+              "upper_slack": 40.0,
+              "tolerance": 1.6e-07,
+              "violation": 0.0,
               "passed": true
             },
             {
               "variable_id": "delivery:[\"t\",\"t\"]",
-              "value": 60,
-              "lower_slack": 0,
-              "upper_slack": 0,
-              "tolerance": 1.6e-7,
-              "violation": 0,
+              "value": 60.0,
+              "lower_slack": 0.0,
+              "upper_slack": 0.0,
+              "tolerance": 1.6e-07,
+              "violation": 0.0,
               "passed": true
             }
           ]
@@ -861,48 +861,48 @@
           "priority": 10,
           "status": "optimal",
           "proven_optimal": true,
-          "value": 60,
-          "normalized_value": 60,
-          "normalization_scale": 1,
-          "abs_tolerance": 1e-8,
-          "rel_tolerance": 1e-9,
+          "value": 60.0,
+          "normalized_value": 60.0,
+          "normalization_scale": 1.0,
+          "abs_tolerance": 1e-08,
+          "rel_tolerance": 1e-09,
           "lock_upper": 60.00000007,
-          "elapsed_ms": 2.4802000261843204,
+          "elapsed_ms": 2.1000999986426905,
           "feasibility": {
             "passed": true,
-            "absolute_tolerance": 1e-7,
-            "relative_tolerance": 1e-9,
-            "max_violation": 0,
+            "absolute_tolerance": 1e-07,
+            "relative_tolerance": 1e-09,
+            "max_violation": 0.0,
             "row_residuals": [
               {
                 "row_id": "flow:0",
                 "kind": "equality",
-                "activity": 0,
-                "rhs": 0,
-                "residual": 0,
+                "activity": 0.0,
+                "rhs": 0.0,
+                "residual": 0.0,
                 "slack": null,
-                "tolerance": 2.2e-7,
-                "violation": 0,
+                "tolerance": 1e-07,
+                "violation": 0.0,
                 "passed": true
               }
             ],
             "bound_slacks": [
               {
                 "variable_id": "operation:r",
-                "value": 60,
-                "lower_slack": 60,
-                "upper_slack": 40,
-                "tolerance": 2e-7,
-                "violation": 0,
+                "value": 60.0,
+                "lower_slack": 60.0,
+                "upper_slack": 40.0,
+                "tolerance": 1.6e-07,
+                "violation": 0.0,
                 "passed": true
               },
               {
                 "variable_id": "delivery:[\"t\",\"t\"]",
-                "value": 60,
-                "lower_slack": 0,
-                "upper_slack": 0,
-                "tolerance": 1.6e-7,
-                "violation": 0,
+                "value": 60.0,
+                "lower_slack": 0.0,
+                "upper_slack": 0.0,
+                "tolerance": 1.6e-07,
+                "violation": 0.0,
                 "passed": true
               }
             ]
@@ -919,9 +919,9 @@
         "objective_layers": 1
       },
       "timings": {
-        "queue_ms": 0.6466999766416848,
-        "solve_ms": 2.2264999570325017,
-        "total_ms": 4.379999998491257
+        "queue_ms": 0.0,
+        "solve_ms": 1.8335999993723817,
+        "total_ms": 2.544599999964703
       }
     }
   }
