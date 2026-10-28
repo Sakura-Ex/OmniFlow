@@ -66,6 +66,21 @@ async function pendingOpen() {
   await eventually(() => expect(guard.getSnapshot().asking).toBe(true))
   return { view, record, result, outcome: () => outcome }
 }
+/** Dispatch a file selection and await the real reader without replacing its behavior. */
+async function importDocument(document: ReturnType<typeof captureDocument>) {
+  const read = FileReader.prototype.readAsText
+  let finished!: () => void
+  const loaded = new Promise<void>(resolve => { finished = resolve })
+  const observe = vi.spyOn(FileReader.prototype, 'readAsText').mockImplementation(function (this: FileReader, file) {
+    this.addEventListener('loadend', finished, { once: true })
+    read.call(this, file)
+  })
+  try {
+    const input = required<HTMLInputElement>('input[type="file"]')
+    Object.defineProperty(input, 'files', { configurable: true, value: [new File([JSON.stringify(document)], 'incoming.json')] })
+    await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); await loaded })
+  } finally { observe.mockRestore() }
+}
 it.each(['reset', 'unmount', 'cancel', 'save-failed'] as const)('settles real local open after %s without replacing inputs', async mode => {
   const operation = await pendingOpen(), before = captureDocument()
   await act(async () => {
@@ -101,23 +116,45 @@ it.each(['local', 'file'] as const)('allows the admitted local open to finish af
     const record = await createLocalDocument('competing source', other)
     expect(await io.handleOpenLocalDocument(record.id)).toBe(false)
   } else {
-    const read = FileReader.prototype.readAsText
-    let finished!: () => void
-    const loaded = new Promise<void>(resolve => { finished = resolve })
-    const observe = vi.spyOn(FileReader.prototype, 'readAsText').mockImplementation(function (this: FileReader, file) {
-      this.addEventListener('loadend', finished, { once: true })
-      read.call(this, file)
-    })
-    try {
-      const input = required<HTMLInputElement>('input[type="file"]')
-      Object.defineProperty(input, 'files', { value: [new File([JSON.stringify(other)], 'competing.json')] })
-      await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); await loaded })
-    } finally { observe.mockRestore() }
+    await importDocument(other)
   }
   expect(guard.getSnapshot().asking).toBe(true)
   await act(async () => { guard.discard(); await operation.result })
   expect(operation.outcome()).toBe(true)
   expect(captureDocument()).toEqual(operation.record.document)
+})
+it('keeps an admitted file import valid when a competing local open is rejected', async () => {
+  mount(<Harness />)
+  const incoming = captureDocument(), other = structuredClone(incoming)
+  incoming.environment.ticksPerSecond = 37
+  other.environment.ticksPerSecond = 41
+  const record = await createLocalDocument('competing source', other)
+  draft()
+  await importDocument(incoming)
+  expect(guard.getSnapshot().asking).toBe(true)
+  expect(await io.handleOpenLocalDocument(record.id)).toBe(false)
+  act(() => guard.discard())
+  expect(captureDocument()).toEqual(incoming)
+})
+it('commits exactly one of two local reads started before either can complete', async () => {
+  mount(<Harness />)
+  const first = captureDocument(), second = structuredClone(first)
+  first.environment.ticksPerSecond = 37
+  second.environment.ticksPerSecond = 41
+  const records = await Promise.all([createLocalDocument('first', first), createLocalDocument('second', second)])
+  let release!: () => void, entered!: () => void
+  const gate = new Promise<void>(resolve => { release = resolve }), started = new Promise<void>(resolve => { entered = resolve })
+  const lock = db.transaction('rw', db.localDocuments, async () => { entered(); await Dexie.waitFor(gate) })
+  await started
+  try {
+    const reads = records.map(record => io.handleOpenLocalDocument(record.id))
+    await act(async () => {
+      release(); await lock
+      const outcomes = await Promise.all(reads)
+      expect(outcomes.filter(Boolean)).toHaveLength(1)
+      expect(captureDocument()).toEqual(outcomes[0] ? first : second)
+    })
+  } finally { release(); await lock }
 })
 it('rolls back a real local replacement transaction and permits retry', async () => {
   mount(<Harness />)
