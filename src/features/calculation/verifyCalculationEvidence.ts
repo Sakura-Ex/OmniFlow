@@ -42,11 +42,8 @@ function canonical(entries: Coefficients): Coefficients {
  * @returns Accurately rounded sum of checked products.
  */
 function dot(coefficients: Coefficients, values: number[]): number {
-  return sumFinite(coefficients.map(entry => {
-    const value = values[entry.col]
-    if (value === undefined) throw new Error('Calculation vector omits a column')
-    return multiplyFinite(entry.value, value)
-  }))
+  // Request validation bounds every column; verifyVector preserves that dimension.
+  return sumFinite(coefficients.map(entry => multiplyFinite(entry.value, values[entry.col]!)))
 }
 
 /** Derive the fixed v2 original-unit threshold.
@@ -75,15 +72,11 @@ function originalRows(request: LPRequest): CheckRow[] {
   return (['equalities', 'inequalities'] as const).flatMap(key => {
     const source = request[key]
     const entries: Coefficients[] = source.row_ids.map(() => [])
-    source.entries.forEach(entry => {
-      const row = entries[entry.row]
-      if (!row) throw new Error('Calculation request contains an unknown row')
-      row.push(entry)
-    })
+    // LPRequestSchema owns sparse indexes and row/RHS alignment.
+    source.entries.forEach(entry => entries[entry.row]!.push(entry))
     return source.row_ids.map((id, i) => {
-      const rhs = source.rhs[i]
-      const coefficients = entries[i]
-      if (rhs === undefined || !coefficients) throw new Error('Calculation request omits row data')
+      const rhs = source.rhs[i]!
+      const coefficients = entries[i]!
       return { id, rhs, kind: key === 'equalities' ? 'equality' as const : 'inequality' as const,
         coefficients: canonical(coefficients) }
     })
@@ -103,9 +96,9 @@ function verifyVector(request: LPRequest, evidence: Evidence, rows: CheckRow[], 
   equal(evidence.bound_slacks.length, request.variables.length, 'Calculation response variable identities do not match')
   let maxViolation = 0
   const values = request.variables.map((variable, i) => {
-    const bound = evidence.bound_slacks[i]
+    // Shape parsing gives a dense array; its length was matched above.
+    const bound = evidence.bound_slacks[i]!
     const context = `Solution violates bound or evidence: ${variable.id}`
-    if (!bound) throw new Error(context)
     equal(bound.variable_id, variable.id, 'Calculation response variable identities do not match')
     const value = bound.value
     const lower = variable.lower === null ? null : finite(value - variable.lower)
@@ -152,7 +145,7 @@ function verifyVector(request: LPRequest, evidence: Evidence, rows: CheckRow[], 
 }
 
 /** Bind every status's stage prefix, historical vectors and final locks to the request.
- * @param request - Exact submitted mathematical model.
+ * @param request - Shape-validated submitted model with checked sparse indexes and dimensions.
  * @param response - Shape-validated response, with untrusted numerical claims.
  */
 export function verifyCalculationEvidence(request: LPRequest, response: LPResponse): void {
