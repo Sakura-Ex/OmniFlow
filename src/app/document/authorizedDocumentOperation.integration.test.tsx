@@ -3,7 +3,17 @@ import 'fake-indexeddb/auto'
 import Dexie from 'dexie'
 import { act, useLayoutEffect, useRef } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { mount, eventually, change, click, required } from '../../../tests/helpers/reactDom'
+import { mount, eventually, change, click, key, button, required } from '../../../tests/helpers/reactDom'
+import { compilerFixture } from '../../../fixtures/compiler/cases'
+import { fixtureValue } from '../../../fixtures/assertions'
+import { RecipeEditor } from '@/features/recipe/components/RecipeEditor'
+import { RecipeLibraryPanel } from '@/features/recipe-library/RecipeLibraryPanel'
+import { useCanvasOperations } from '@/features/canvas/hooks/useCanvasOperations'
+import { compileNetwork } from '@/features/calculation/networkCompiler'
+import { readCanvasDocument } from '@/features/file-io/canvasDocument'
+import { readLocalDocument, listLocalDocuments } from '@/features/file-io/localDocuments'
+import { commitRecipeEditor, nodeEditorBaseline } from '../editors/editorCommit'
+import { t } from '@/common/i18n'
 import { useEditorGuard } from '../workspace/useEditorGuard'
 import { RecoverySnapshotsDialog } from '../workspace/RecoverySnapshotsDialog'
 import { useFileIO } from '@/features/file-io/hooks/useFileIO'
@@ -25,15 +35,17 @@ import { commitRecipeImport, currentLibraryEntries, previewRecipeImport, readRec
 import exampleJson from '../../../fixtures/recipes/basic-library.json?raw'
 
 const initial = { canvas: useCanvasStore.getState(), recipes: useRecipeStore.getState(), settings: useSettingsStore.getState(), registry: useGlobalResourceTable.getState() }
-let guard: ReturnType<typeof useEditorGuard>, io: ReturnType<typeof useFileIO>, commit: (action: () => void) => void
+let guard: ReturnType<typeof useEditorGuard>, io: ReturnType<typeof useFileIO>, canvasOperations: ReturnType<typeof useCanvasOperations>, commit: (action: () => void) => void
 let identity = {}, failCommit = false
 const applied = vi.fn(), closed = vi.fn()
-function Harness({ recovery = false }: { recovery?: boolean }) {
+function Harness({ recovery = false, editing = false, library = false }: { recovery?: boolean; editing?: boolean; library?: boolean }) {
   const canvas = useCanvasStore()
   const currentGuard = useEditorGuard()
   const nodesRef = useRef(canvas.nodes), edgesRef = useRef(canvas.edges), fileInputRef = useRef<HTMLInputElement>(null)
   const history = useUndoRedo({ setNodes: canvas.setNodes, setEdges: canvas.setEdges })
   const currentCommit = (action: () => void) => history.commitEdit(() => { action(); if (failCommit) throw new Error('write failed after mutation') })
+  const operations = useCanvasOperations({ setNodes: canvas.setNodes, setEdges: canvas.setEdges, takeSnapshot: history.takeSnapshot, getViewportCenter: () => ({ x: 0, y: 0 }) })
+  const baseline = useRef(nodeEditorBaseline('r'))
   const currentIO = useFileIO({ storageKey: 'integration-22', nodesRef, edgesRef, fileInputRef, setNodes: canvas.setNodes, setEdges: canvas.setEdges,
     commitEdit: currentCommit, confirmReplace: () => true, onLoaded: () => { identity = {}; currentGuard.reset() }, onSaved: () => {}, normalizeCanvasNode: node => node,
     resetSystemStats: canvas.resetCalculationState, getDocumentIdentity: () => identity, requestDocumentEdit: currentGuard.request,
@@ -41,8 +53,12 @@ function Harness({ recovery = false }: { recovery?: boolean }) {
       signal: operation.signal ? AbortSignal.any([operation.signal, currentGuard.getSignal()]) : currentGuard.getSignal(),
     }),
   })
-  useLayoutEffect(() => { guard = currentGuard; commit = currentCommit; io = currentIO })
-  return <><input type="file" aria-label="Import document" ref={fileInputRef} onChange={currentIO.handleImportJson} />{recovery ? <RecoverySnapshotsDialog request={currentGuard.request} operationSignal={currentGuard.getSignal()} getDocumentIdentity={() => identity} onApply={applied} onClose={closed} /> : null}</>
+  useLayoutEffect(() => { guard = currentGuard; commit = currentCommit; io = currentIO; canvasOperations = operations })
+  return <><input type="file" aria-label="Import document" ref={fileInputRef} onChange={currentIO.handleImportJson} />
+    {editing && useRecipeStore.getState().recipes.r && <RecipeEditor node={{ id: 'r', data: fixtureValue(useRecipeStore.getState().recipes.r) }} onClose={() => {}} onSave={(id, recipe) => commitRecipeEditor(id, recipe, baseline.current, currentCommit, canvas.setNodes)} />}
+    {library && <RecipeLibraryPanel getPosition={() => ({ x: 0, y: 0 })} onInstantiate={plan => instantiateLibrarySelection(plan, { guard: currentGuard, getDocumentIdentity: () => identity, commit: currentCommit })} />}
+    <button onClick={currentIO.handleExportJson}>Export document</button>
+    {recovery ? <RecoverySnapshotsDialog request={currentGuard.request} operationSignal={currentGuard.getSignal()} getDocumentIdentity={() => identity} onApply={applied} onClose={closed} /> : null}</>
 }
 function draft(save: () => boolean | Promise<boolean> = () => false) {
   const editor = { dirty: true, discard: () => { editor.dirty = false }, save }
@@ -55,6 +71,7 @@ beforeEach(async () => {
   applied.mockReset(); closed.mockReset()
 })
 afterEach(() => {
+  vi.restoreAllMocks()
   act(() => { useCanvasStore.setState(initial.canvas, true); useRecipeStore.setState(initial.recipes, true); useSettingsStore.setState(initial.settings, true); useGlobalResourceTable.setState(initial.registry, true) })
 })
 async function pendingOpen() {
@@ -328,4 +345,147 @@ it('rereads a reviewed library source after a new draft appears during the real 
   const rejected = expect(result).rejects.toThrow('库内容已改变')
   await act(async () => { guard.discard(); await rejected })
   expect(captureDocument()).toEqual(before)
+})
+
+it('keeps namespaced resource identity and category units from the recipe editor through files, local storage, library insertion and wired compilation', async () => {
+  const fixture = compilerFixture()
+  const seedRecipe = fixtureValue(fixture.recipes.r)
+  useGlobalResourceTable.getState().addCategory({ id: 'item_custom', displayName: 'Custom fluid', base_unit: 'mB', themeColor: 'blue', preferred_time_base: 'per_cycle' })
+  useGlobalResourceTable.getState().ensureEntry('item:custom:ore')
+  seedRecipe.outputs[0] = { portId: 'out', category: 'item_custom', id: 'ore', amount: 2 }
+  delete fixtureValue(fixture.configuration).ports['["t","t"]']
+  const source = fixture.nodes.find(node => node.type === 'sourceNode')
+  if (!source || source.type !== 'sourceNode') throw new Error('Missing source fixture')
+  fixtureValue(source.data.ports)[0] = { portId: 's', category: 'item', id: 'custom:ore', amount: 10 }
+  useRecipeStore.getState().loadAll(fixture.recipes)
+  useCanvasStore.setState({ nodes: fixture.nodes.filter(node => node.type !== 'targetNode'), edges: [], networkConfiguration: fixture.configuration })
+  const view = mount(<Harness editing />)
+  const inputSection = `section[aria-label="${t('canvas.inputs')}"]`
+  const resource = required<HTMLInputElement>(`${inputSection} input[aria-label="${t('editor.resourceId')}"]`)
+  click(resource)
+  change(resource, 'item:custom:ore')
+  key(resource, 'ArrowDown'); key(resource, 'Enter')
+  expect(required<HTMLInputElement>(`${inputSection} input[aria-label="${t('editor.resourceId')}"]`).value).toBe('custom:ore')
+  expect(required<HTMLInputElement>(`${inputSection} input[aria-label="${t('editor.category')}"]`).value).toBe('物品')
+  expect(required(`${inputSection} button[aria-label="${t('editor.editUnit')}"]`).getAttribute('title')).toBe('个')
+  expect(required(`section[aria-label="${t('canvas.outputs')}"] button[aria-label="${t('editor.editUnit')}"]`).getAttribute('title')).toBe('mB')
+  await act(async () => click(button(t('editor.saveRecipe'))))
+  const savedRecipe = fixtureValue(useRecipeStore.getState().recipes.r)
+  expect(savedRecipe.base_inputs).toEqual([expect.objectContaining({ category: 'item', id: 'custom:ore', unit: [{ baseUnitId: 'item', exponent: 1 }] })])
+  expect(savedRecipe.base_outputs).toEqual([expect.objectContaining({ category: 'item_custom', id: 'ore', unit: [{ baseUnitId: 'mB', exponent: 1 }] })])
+  view.render(<Harness />)
+
+  // Only the download transport is substituted; the production export builds the Blob.
+  let downloaded: Blob | undefined
+  vi.stubGlobal('URL', class extends URL {
+    /** Capture the browser download boundary without replacing serialization.
+     * @param blob - Actual production export.
+     * @returns Test-only object URL.
+     */
+    static createObjectURL(blob: Blob) { downloaded = blob; return 'blob:document-export' }
+    /** jsdom has no object URL resource to release. */
+    static revokeObjectURL() {}
+  })
+  const download = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  click(button('Export document'))
+  expect(download).toHaveBeenCalledOnce()
+  const exportedBlob = fixtureValue(downloaded)
+  const exported = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result))
+    reader.onerror = () => reject(reader.error)
+    reader.readAsText(exportedBlob)
+  })
+  const exportedDocument = JSON.parse(exported) as ReturnType<typeof captureDocument>
+  expect(fixtureValue(readCanvasDocument(exportedDocument).document.domain.recipes.r).inputs[0]).toMatchObject({ category: 'item', id: 'custom:ore' })
+  await act(async () => { io.handleNewCanvas() })
+  expect(useRecipeStore.getState().recipes).toEqual({})
+  await importDocument(exportedDocument)
+  const imported = captureDocument()
+  expect(imported).toEqual(exportedDocument)
+  await act(async () => { await io.handleSaveAs('Namespaced identities') })
+  const saved = fixtureValue((await listLocalDocuments()).records[0])
+  expect((await readLocalDocument(saved.id))?.document).toEqual(imported)
+  await act(async () => { io.handleNewCanvas(); await io.handleOpenLocalDocument(saved.id) })
+  expect(captureDocument()).toEqual(imported)
+
+  // The product imports recipe packages; it has no canvas-to-package export action.
+  // Use the actual restored recipe as the package author's source, retaining its units.
+  const recipe = fixtureValue(useRecipeStore.getState().dumpAll().r)
+  const packageText = JSON.stringify({ format: 'omniflow.recipe-library', schema_version: 1, source: { id: 'namespaced-roundtrip' },
+    definitions: { categories: [{ id: 'item_custom', displayName: 'Custom fluid', base_unit: 'mB', themeColor: 'blue', preferred_time_base: 'per_cycle' }] },
+    recipes: [{ id: 'ore', name: 'Namespaced recipe', recipeType: { id: 'custom_generic' }, duration_seconds: recipe.duration_seconds,
+      inputs: recipe.inputs.map(port => ({ resource: `${port.category}:${port.id}`, amount: port.amount, unit: port.unit })),
+      outputs: recipe.outputs.map(port => ({ resource: `${port.category}:${port.id}`, amount: port.amount, unit: port.unit })) }] })
+  // Remove the original recipe before asking the library to recreate it.
+  await act(async () => {
+    useRecipeStore.setState({ recipes: {} })
+    useCanvasStore.getState().setNodes(useCanvasStore.getState().nodes.filter(node => node.type !== 'recipeNode'))
+  })
+  await act(async () => view.render(<Harness library />))
+  const packageLabel = fixtureValue(Array.from(document.querySelectorAll('label')).find(label => label.textContent === t('library.json')))
+  const textarea = packageLabel.querySelector('textarea')
+  if (!textarea) throw new Error('Missing package JSON input')
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(textarea, packageText)
+    textarea.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  click(button(t('library.previewImport')))
+  await eventually(() => expect(button(t('library.save')).disabled).toBe(false))
+  click(button(t('library.save')))
+  await eventually(() => expect(document.body.textContent).toContain(t('library.saved', { count: 1 })))
+  const library = await readRecipeLibrary()
+  expect(library.issues).toEqual([])
+  const entry = fixtureValue(currentLibraryEntries(library)[0])
+  expect(entry.recipe.inputs[0]).toMatchObject({ category: 'item', id: 'custom:ore', unit: [{ baseUnitId: 'item', exponent: 1 }] })
+  expect(entry.recipe.outputs[0]).toMatchObject({ category: 'item_custom', id: 'ore', unit: [{ baseUnitId: 'mB', exponent: 1 }] })
+  const selectionLabel = fixtureValue(Array.from(document.querySelectorAll('label')).find(label => label.textContent === 'Namespaced recipe'))
+  const selection = selectionLabel.querySelector('input')
+  if (!selection) throw new Error('Missing library recipe selection')
+  click(selection)
+  click(button(t('library.previewNodes')))
+  await eventually(() => expect(button(t('library.addNodes')).disabled).toBe(false))
+  click(button(t('library.addNodes')))
+  await eventually(() => expect(document.body.textContent).toContain(t('library.inserted', { count: 1 })))
+  const inserted = fixtureValue(useCanvasStore.getState().nodes.find(node => node.type === 'recipeNode'))
+  const insertedRecipe = fixtureValue(useRecipeStore.getState().recipes[inserted.id])
+  const connection = { source: 's', sourceHandle: 's', target: inserted.id, targetHandle: fixtureValue(fixtureValue(insertedRecipe.inputs[0]).portId) }
+  expect(canvasOperations.isValidConnection(connection)).toBe(true)
+  act(() => canvasOperations.onConnect(connection))
+  expect(useCanvasStore.getState().edges).toEqual([expect.objectContaining(connection)])
+  const canvas = useCanvasStore.getState()
+  const model = compileNetwork({ nodes: canvas.nodes, edges: canvas.edges, recipes: useRecipeStore.getState().recipes, environment: useSettingsStore.getState().units, configuration: canvas.networkConfiguration, requestId: 'real-resource-chain', documentRevision: canvas.documentRevision })
+  expect(model.ports.filter(port => port.resourceId === 'item:custom:ore')).toHaveLength(2)
+  expect(model.ports.filter(port => port.resourceId === 'item:custom:ore').map(port => port.unit)).toEqual([[{ baseUnitId: 'item', exponent: 1 }, { baseUnitId: 's', exponent: -1 }], [{ baseUnitId: 'item', exponent: 1 }, { baseUnitId: 's', exponent: -1 }]])
+  expect(model.ports.find(port => port.resourceId === 'item_custom:ore')).toMatchObject({ unit: [{ baseUnitId: 'mB', exponent: 1 }, { baseUnitId: 's', exponent: -1 }], coefficient: 2 })
+  expect(new Set(model.nets.map(net => net.resourceId))).toEqual(new Set(['item:custom:ore', 'item_custom:ore']))
+
+  // Explicit old declarations remain diagnosable and unchanged instead of being
+  // reinterpreted as the already-valid item/custom:ore resource.
+  const damaged = structuredClone(exportedDocument)
+  damaged.registry.categories.push({ id: 'item:custom', displayName: 'Retained invalid source', base_unit: 'g', themeColor: 'red', preferred_time_base: 'per_cycle' })
+  const badRecord = { ...saved, id: 'invalid-category-source', document: damaged }
+  await db.localDocuments.add(badRecord)
+  await expect(readLocalDocument(badRecord.id)).rejects.toThrow('item:custom')
+  expect((await listLocalDocuments()).issues).toEqual([expect.objectContaining({ id: badRecord.id, message: expect.stringContaining('item:custom') })])
+  expect(await db.localDocuments.get(badRecord.id)).toEqual(badRecord)
+  const unchangedCanvas = captureDocument()
+  const diagnostic = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const alert = vi.spyOn(window, 'alert').mockImplementation(() => {})
+  await importDocument(damaged)
+  expect(alert).toHaveBeenCalledWith(t('canvas.import_failed_check_the_json_file_format'))
+  expect(diagnostic.mock.calls.flat().map(String).join(' ')).toContain('item:custom')
+  expect(captureDocument()).toEqual(unchangedCanvas)
+  const malformedPackage = JSON.parse(packageText)
+  malformedPackage.definitions.categories[0].id = 'item:custom'
+  const retainedText = JSON.stringify(malformedPackage)
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(textarea, retainedText)
+    textarea.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  click(button(t('library.previewImport')))
+  await eventually(() => expect(document.body.textContent).toContain('/definitions/categories/0/id'))
+  expect(textarea.value).toBe(retainedText)
+  expect(Array.from(document.querySelectorAll('button')).some(element => element.textContent === t('library.save'))).toBe(false)
+  expect(await readRecipeLibrary()).toEqual(library)
 })
