@@ -146,15 +146,25 @@ it('commits exactly one of two local reads started before either can complete', 
   const gate = new Promise<void>(resolve => { release = resolve }), started = new Promise<void>(resolve => { entered = resolve })
   const lock = db.transaction('rw', db.localDocuments, async () => { entered(); await Dexie.waitFor(gate) })
   await started
-  try {
-    const reads = records.map(record => io.handleOpenLocalDocument(record.id))
-    await act(async () => {
+  const read = vi.fn((record: unknown) => record)
+  db.localDocuments.hook('reading', read)
+  await Dexie.ignoreTransaction(async () => {
+    try {
+      const reads = records.map(record => io.handleOpenLocalDocument(record.id))
+      expect(read).not.toHaveBeenCalled()
+      await act(async () => {
+        release(); await lock
+        const outcomes = await Promise.all(reads)
+        expect(outcomes.filter(Boolean)).toHaveLength(1)
+        expect(captureDocument()).toEqual(outcomes[0] ? first : second)
+        await db.localDocuments.count()
+        for (const record of records) expect(read).toHaveBeenCalledWith(expect.objectContaining({ id: record.id }))
+      })
+    } finally {
+      db.localDocuments.hook('reading').unsubscribe(read)
       release(); await lock
-      const outcomes = await Promise.all(reads)
-      expect(outcomes.filter(Boolean)).toHaveLength(1)
-      expect(captureDocument()).toEqual(outcomes[0] ? first : second)
-    })
-  } finally { release(); await lock }
+    }
+  })
 })
 it('rolls back a real local replacement transaction and permits retry', async () => {
   mount(<Harness />)
@@ -174,12 +184,16 @@ it('settles reset during a real database read and ignores its late completion', 
   const gate = new Promise<void>(resolve => { release = resolve }), started = new Promise<void>(resolve => { entered = resolve })
   const lock = db.transaction('rw', db.localDocuments, async () => { entered(); await Dexie.waitFor(gate) })
   await started
-  const result = io.handleOpenLocalDocument(record.id)
-  act(() => guard.reset())
-  expect(await result).toBe(false)
-  release(); await lock
-  await act(async () => {})
-  expect(guard.getSnapshot().asking).toBe(false)
+  await Dexie.ignoreTransaction(async () => {
+    try {
+      const result = io.handleOpenLocalDocument(record.id)
+      act(() => guard.reset())
+      expect(await result).toBe(false)
+      release(); await lock
+      await act(async () => { await db.localDocuments.count() })
+      expect(guard.getSnapshot().asking).toBe(false)
+    } finally { release(); await lock }
+  })
 })
 async function libraryPlan() {
   const imported = parseRecipePackage(exampleJson).package
@@ -219,6 +233,41 @@ async function recoveryReady() {
   return view
 }
 function restoreButton() { const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('footer button')); const last = buttons.at(-1); if (!last) throw new Error('no restore button'); return last }
+it.each(['reset', 'unmount'] as const)('does not back up or apply a recovery read that outlives %s', async mode => {
+  const view = await recoveryReady(), before = captureDocument()
+  let release!: () => void, entered!: () => void
+  const gate = new Promise<void>(resolve => { release = resolve }), started = new Promise<void>(resolve => { entered = resolve })
+  const lock = db.transaction('rw', db.documentRecovery, async () => { entered(); await Dexie.waitFor(gate) })
+  await started
+  const read = vi.fn((record: unknown) => record)
+  db.documentRecovery.hook('reading', read)
+  await Dexie.ignoreTransaction(async () => {
+    try {
+      click(restoreButton())
+      expect(required<HTMLSelectElement>('select').disabled).toBe(true)
+      expect(read).not.toHaveBeenCalled()
+      if (mode === 'unmount') view.unmount()
+      else act(() => guard.reset())
+      await act(async () => {
+        release(); await lock
+        // This transaction runs after the queued source read, draining real storage work.
+        expect(await db.documentRecovery.count()).toBe(1)
+      })
+      if (mode === 'reset') {
+        await eventually(() => expect(restoreButton().disabled).toBe(false))
+        expect(required('[role=alert]').textContent).toBeTruthy()
+      }
+      expect(applied).not.toHaveBeenCalled()
+      expect(closed).not.toHaveBeenCalled()
+      expect(captureDocument()).toEqual(before)
+      expect(await db.documentRecovery.count()).toBe(1)
+      expect(read).toHaveBeenCalledOnce()
+    } finally {
+      db.documentRecovery.hook('reading').unsubscribe(read)
+      release(); await lock
+    }
+  })
+})
 it.each(['delete', 'update', 'identity'] as const)('preserves recovery inputs after reviewed source/document %s', async mode => {
   await recoveryReady(); const before = captureDocument(); draft(); click(restoreButton())
   if (mode === 'delete') await db.documentRecovery.delete('reviewed')
