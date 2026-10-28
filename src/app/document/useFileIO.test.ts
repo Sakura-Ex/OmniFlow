@@ -11,6 +11,7 @@ import { createSaveBaseline, documentKey } from '@/common/utils/saveBaseline'
 import { captureSnapshot, restoreSnapshot } from '@/features/canvas/hooks/useUndoRedo'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
+import { readCanvasDocument } from '@/features/file-io/canvasDocument'
 import { captureDocument } from '@/features/file-io/captureDocument'
 import { useFileIO } from '@/features/file-io/hooks/useFileIO'
 import { useNodeDisplayStore } from '@/features/settings/nodeDisplay.store'
@@ -33,7 +34,7 @@ beforeEach(() => {
   vi.mocked(createLocalDocument).mockReset()
   vi.mocked(readLocalDocument).mockReset()
   vi.mocked(updateLocalDocument).mockReset()
-  vi.mocked(markLocalDocumentOpened).mockReset().mockResolvedValue(undefined as unknown as LocalDocumentRecord)
+  vi.mocked(markLocalDocumentOpened).mockReset().mockImplementation(id => Promise.resolve(localRecord(id)))
 })
 afterEach(() => {
   useSettingsStore.setState(initialSettings, true)
@@ -55,7 +56,7 @@ const setup = (requestDocumentEdit: (action: () => void, cancel?: () => void) =>
     useCanvasStore.getState().setNodes(snapshot.nodes)
     useCanvasStore.getState().setEdges(snapshot.edges)
   } })
-  const storage = { setItem: vi.fn(), getItem: vi.fn() }
+  const storage = { setItem: vi.fn<(key: string, value: string) => void>(), getItem: vi.fn<(key: string) => string | null>() }
   vi.stubGlobal('localStorage', storage)
   const confirmReplace = vi.fn(() => true)
   const onSaved = vi.fn(snapshot => baseline.markSaved(snapshot))
@@ -64,6 +65,9 @@ const setup = (requestDocumentEdit: (action: () => void, cancel?: () => void) =>
   const normalizeCanvasNode = vi.fn((input: Node) => input)
   const resetSystemStats = vi.fn(() => useCanvasStore.getState().resetCalculationState())
   let operations: ReturnType<typeof useFileIO> | undefined
+  /** Mount the real file operations against the test's document owners.
+   * @returns No rendered content.
+   */
   function Harness() {
     operations = useFileIO({ storageKey: 'test-document', fileInputRef: { current: null }, nodesRef, edgesRef,
     setNodes: nodes => { useCanvasStore.getState().setNodes(nodes) },
@@ -161,7 +165,7 @@ it('invalidates an import awaiting a draft decision when another file is selecte
 
 it('loads an example through a guarded transaction with fresh history while preserving the local save', () => {
   const action = setup(), expected = exampleDocuments.createExampleDocument('starter')
-  const saved = action.storage.getItem()
+  const saved = action.storage.getItem('test-document')
   action.history.commit(() => useSettingsStore.getState().setTps(useSettingsStore.getState().tps === 50 ? 60 : 50))
   expect(action.history.canUndo()).toBe(true)
   expect(action.handleLoadExample('starter')).toBe(true)
@@ -178,7 +182,7 @@ it('loads an example through a guarded transaction with fresh history while pres
   expect(action.history.canUndo()).toBe(false)
   expect(action.history.canRedo()).toBe(false)
   expect(action.storage.setItem).not.toHaveBeenCalled()
-  expect(action.storage.getItem()).toBe(saved)
+  expect(action.storage.getItem('test-document')).toBe(saved)
   expect(action.onSaved).not.toHaveBeenCalled()
 })
 
@@ -235,7 +239,7 @@ it('rolls back an example replacement failure without changing the save baseline
 
 it('creates a blank document through one guarded replacement without overwriting saved local content', () => {
   const action = setup(), expected = createBlankDocument()
-  const saved = action.storage.getItem()
+  const saved = action.storage.getItem('test-document')
   action.storage.getItem.mockImplementation((key: string) => key === 'omniflow.ui.nodeDisplayMode' ? 'standard' : saved)
   useNodeDisplayStore.getState().restoreMode('detailed')
   action.history.commit(() => useSettingsStore.getState().setTps(60))
@@ -296,16 +300,16 @@ it('rolls back a failed new document and retains prior display, history and save
   expect(alert).toHaveBeenCalled()
 })
 
-it('acknowledges only a successfully stored snapshot and keeps failed saves dirty', () => {
+it('acknowledges only a successfully stored snapshot and keeps failed saves dirty', async () => {
   const action = setup()
   useCanvasStore.getState().setNodes([{ ...fixtureValue(fixtureValue(action.nodesRef.current[0])), position: { x: 10, y: 0 } }])
   expect(action.baseline.isDirty(captureDocument())).toBe(true)
   action.storage.setItem.mockImplementationOnce(() => { throw new Error('Storage full') })
   vi.spyOn(console, 'error').mockImplementation(() => {})
-  action.handleSaveCanvas()
+  await action.handleSaveCanvas()
   expect(action.onSaved).not.toHaveBeenCalled()
   expect(action.baseline.isDirty(captureDocument())).toBe(true)
-  action.handleSaveCanvas()
+  await action.handleSaveCanvas()
   expect(action.onSaved).toHaveBeenCalledOnce()
   expect(fixtureValue(action.onSaved.mock.calls[0])[0]).toEqual(JSON.parse(fixtureValue(action.storage.setItem.mock.calls[1])[1]))
   expect(action.baseline.isDirty(captureDocument())).toBe(false)
@@ -364,32 +368,25 @@ it('rolls a failed replacement back without acknowledging it as saved', () => {
 })
 
 it('checks replacement permission when asynchronous file reading completes', () => {
-  const action = setup()
-  let finish!: () => void
-  vi.stubGlobal('FileReader', class {
-    result = action.storage.getItem()
-    onload: (() => void) | null = null
-    /** Defer file completion until the test changes the replacement decision. */
-    readAsText() { finish = () => this.onload?.() }
-  })
-  const event = { target: { files: [{}], value: 'selected-file.json' } } as unknown as ChangeEvent<HTMLInputElement>
+  const action = setup(), reads = deferredImports()
+  const incoming = captureDocument(), event = reads.event()
   action.handleImportJson(event)
   expect(action.confirmReplace).not.toHaveBeenCalled()
   expect(event.target.value).toBe('')
   action.confirmReplace.mockReturnValue(false)
   const before = captureDocument()
-  finish()
+  fixtureValue(reads.readers[0]).finish(incoming)
   expect(action.confirmReplace).toHaveBeenCalledOnce()
   expect(action.commitEdit).not.toHaveBeenCalled()
   expect(captureDocument()).toEqual(before)
 })
 
-it('saves and restores document display mode without overwriting the last explicit local preference', () => {
+it('saves and restores document display mode without overwriting the last explicit local preference', async () => {
   const action = setup()
   useNodeDisplayStore.getState().selectMode('detailed')
-  action.handleSaveCanvas()
-  const saved = JSON.parse(action.storage.setItem.mock.calls.at(-1)![1])
-  expect(saved.ui.nodeDisplayMode).toBe('detailed')
+  await action.handleSaveCanvas()
+  const saved: unknown = JSON.parse(fixtureValue(action.storage.setItem.mock.calls.at(-1))[1])
+  expect(readCanvasDocument(saved).document.ui.nodeDisplayMode).toBe('detailed')
   useNodeDisplayStore.getState().selectMode('standard')
   action.storage.getItem.mockReturnValue(JSON.stringify(saved))
   const writes = action.storage.setItem.mock.calls.length
@@ -471,7 +468,6 @@ function deferredDocumentEdit() {
 function localRecord(id = 'named'): LocalDocumentRecord {
   return { id, name: `Document ${id}`, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z', openedAt: null, document: captureDocument() }
 }
-const settleLocalReads = async () => { for (let i = 0; i < 10; i++) await Promise.resolve() }
 
 it('binds Save As to an independent document and updates that target without writing the original slot', async () => {
   const action = setup(), original = localRecord()
@@ -486,7 +482,7 @@ it('binds Save As to an independent document and updates that target without wri
   expect(action.storage.setItem).not.toHaveBeenCalled()
   expect(action.baseline.isDirty(captureDocument())).toBe(false)
   action.handleNewCanvas()
-  action.handleSaveCanvas()
+  await action.handleSaveCanvas()
   expect(action.storage.setItem).toHaveBeenCalledOnce()
 })
 
@@ -494,9 +490,10 @@ it('acknowledges only the captured Save As contents and rejects an overlapping s
   const action = setup(), original = localRecord()
   let finish!: (record: LocalDocumentRecord) => void
   vi.mocked(createLocalDocument).mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+  // Storage mocks run synchronously; the Promise executor assigns finish before handleSaveAs returns.
   const saved = action.handleSaveAs('First')
   await expect(action.handleSaveAs('Second')).rejects.toThrow('正在保存文档')
-  action.handleSaveCanvas()
+  await action.handleSaveCanvas()
   expect(action.storage.setItem).not.toHaveBeenCalled()
   expect(action.onSaved).not.toHaveBeenCalled()
   useCanvasStore.getState().setNodes([])
@@ -513,7 +510,7 @@ it('retains a completed copy without binding or acknowledging it after a documen
   const saved = action.handleSaveAs('Copy'), rejected = expect(saved).rejects.toThrow('副本已保存')
   action.switchDocument(); finish(original); await rejected
   expect(action.onSaved).not.toHaveBeenCalled()
-  action.handleSaveCanvas()
+  await action.handleSaveCanvas()
   expect(action.storage.setItem).toHaveBeenCalledOnce()
 })
 
@@ -548,15 +545,18 @@ it('opens a named record through the existing replacement transaction and then s
 })
 
 it('rereads a source after delayed draft authorization and refuses a changed document identity', async () => {
-  let pending!: () => void
-  const request = vi.fn<(action: () => void, cancel?: () => void) => void>().mockImplementationOnce(action => { pending = action }).mockImplementation(action => action())
+  const guard = deferredDocumentEdit()
+  const request = vi.fn<(action: () => void, cancel?: () => void) => void>().mockImplementationOnce(guard.request).mockImplementation(action => action())
   const action = setup(request), old = localRecord(), latest = structuredClone(old)
   fixtureValue(latest.document.ui.nodes[0]).id = 'latest-saved-node'
   vi.mocked(readLocalDocument).mockResolvedValueOnce(old).mockResolvedValueOnce(latest)
   const opened = action.handleOpenLocalDocument(old.id)
-  await settleLocalReads()
+  await vi.waitFor(() => expect(guard.request).toHaveBeenCalledOnce())
+  expect(readLocalDocument).toHaveBeenCalledOnce()
   expect(action.commitEdit).not.toHaveBeenCalled()
-  pending(); expect(await opened).toBe(true)
+  expect(action.onLoaded).not.toHaveBeenCalled()
+  expect(markLocalDocumentOpened).not.toHaveBeenCalled()
+  guard.accept(); expect(await opened).toBe(true)
   expect(readLocalDocument).toHaveBeenCalledTimes(2)
   expect(fixtureValue(action.nodesRef.current[0]).id).toBe('latest-saved-node')
   let finish!: (record: LocalDocumentRecord) => void
@@ -571,18 +571,28 @@ it('settles cancelled draft arbitration without loading or changing the saved ta
   vi.mocked(readLocalDocument).mockResolvedValue(record)
   expect(await action.handleOpenLocalDocument(record.id)).toBe(false)
   expect(action.commitEdit).not.toHaveBeenCalled()
-  action.handleSaveCanvas()
+  await action.handleSaveCanvas()
   expect(action.storage.setItem).toHaveBeenCalledOnce()
 })
 
 it('does not report a recency write error as a failed document open', async () => {
   const action = setup(), record = localRecord()
   vi.mocked(readLocalDocument).mockResolvedValue(record)
-  vi.mocked(markLocalDocumentOpened).mockRejectedValueOnce(new Error('recency unavailable'))
-  vi.spyOn(console, 'error').mockImplementation(() => {})
+  const failure = new Error('recency unavailable')
+  let failRecency!: (reason: Error) => void
+  vi.mocked(markLocalDocumentOpened).mockImplementationOnce(() => new Promise((_resolve, reject) => { failRecency = reject }))
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
   expect(await action.handleOpenLocalDocument(record.id)).toBe(true)
-  await settleLocalReads()
+  expect(markLocalDocumentOpened).toHaveBeenCalledWith(record.id)
   expect(action.onLoaded).toHaveBeenCalledOnce()
+  failRecency(failure)
+  await vi.waitFor(() => expect(error).toHaveBeenCalledWith('update document recency failed', failure))
+  expect(action.onLoaded).toHaveBeenCalledOnce()
+  expect(alert).not.toHaveBeenCalled()
+  expect(action.baseline.isDirty(captureDocument())).toBe(false)
+  vi.mocked(updateLocalDocument).mockResolvedValueOnce(record)
+  await action.handleSaveCanvas()
+  expect(updateLocalDocument).toHaveBeenCalledWith(record.id, documentKey(record.document), record.document)
 })
 
 it('advances the exact saved baseline after a session-only replacement while keeping newer inputs dirty', async () => {
@@ -646,7 +656,7 @@ it('does not rebind a named target when an ordinary document load finishes befor
   expect(action.handleNewCanvas()).toBe(true)
   finish(original); await saving
   expect(action.onSaved).not.toHaveBeenCalled()
-  action.handleSaveCanvas()
+  await action.handleSaveCanvas()
   expect(action.storage.setItem).toHaveBeenCalledOnce()
   expect(updateLocalDocument).toHaveBeenCalledOnce()
 })
