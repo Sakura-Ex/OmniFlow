@@ -139,11 +139,7 @@ export function ResourceDefinitionRow({
             return <Combobox key={col.id} aria-label={t('editor.resourceId')} placeholder={t('editor.resourceId')} value={item.id ?? ''} disabled={idLocked} allowCustom
               options={(suggestions ?? []).map(value => ({ value, label: value }))}
               onChange={value => onUpdate(index, { id: value })}
-              onSelect={value => {
-                const parsed = parseResourceId(value)
-                const category = parsed.category !== parsed.id ? parsed.category : ''
-                onUpdate(index, category ? { id: parsed.id, category } : { id: value })
-              }} />
+              onSelect={value => onUpdate(index, { ...parseResourceId(value) })} />
 
           case 'unit':
             if (!validCategory) return <span key={col.id} role="alert">Category must not contain ':'</span>

@@ -368,7 +368,7 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
                   </div>
                   {overrideEntries.map(([fullId, ov]) => {
                     const parsed = parseResourceId(fullId)
-                    const cat = parsed.category !== parsed.id ? parsed.category : ''
+                    const cat = parsed.category
                     const asset = parsed.id
                     const edit = ovEdits[fullId]
                     const displayCat = edit?.cat ?? cat
@@ -440,7 +440,7 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
                   </div>
                   {entryList.map(([fullId, def]) => {
                     const parsed = parseResourceId(fullId)
-                    const catId = parsed.category !== parsed.id ? parsed.category : ''
+                    const catId = parsed.category
                     const catDef = categories[catId]
 
                     return (
