@@ -71,13 +71,12 @@ jobs:
           cache: pip
           cache-dependency-path: backend/requirements*.txt
       - run: python -m pip install -r backend/requirements-dev.txt
+      - name: Python lint
+        run: python -m ruff check backend
       - name: Backend full coverage and incremental coverage gate
         env:
           COVERAGE_BASE_REF: ${{ github.event.pull_request.base.sha || (github.event.before != '0000000000000000000000000000000000000000' && github.event.before) || 'HEAD^' }}
         run: npm run coverage:gate:backend
-      - name: Python lint audit
-        continue-on-error: true
-        run: python -m ruff check backend
       - name: Python type audit
         continue-on-error: true
         run: python -m mypy

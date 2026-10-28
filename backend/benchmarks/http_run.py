@@ -26,7 +26,8 @@ def main():
     flags = subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0
     with tempfile.TemporaryFile() as logs, tempfile.TemporaryDirectory(prefix='omniflow-benchmark-') as directory:
         owned = Path(directory)
-        server = subprocess.Popen([sys.executable, '-m', 'backend.benchmarks.serve',
+        # Fixed interpreter/module with an OS-assigned port and owned temporary directory.
+        server = subprocess.Popen([sys.executable, '-m', 'backend.benchmarks.serve',  # noqa: S603
                                    '--port', str(port), '--directory', directory],
                                   stdout=logs, stderr=logs, creationflags=flags)
         try:
@@ -35,7 +36,8 @@ def main():
                 if server.poll() is not None:
                     raise RuntimeError('Dedicated benchmark server exited before readiness')
                 try:
-                    with urlopen(url + '/api/health', timeout=.5) as response:
+                    # URL is constructed locally from a fixed HTTP loopback origin.
+                    with urlopen(url + '/api/health', timeout=.5) as response:  # noqa: S310
                         if response.status == 200:
                             break
                 except (URLError, TimeoutError):
@@ -46,7 +48,8 @@ def main():
             command = [sys.executable, '-m', 'backend.benchmarks.run', '--url', url,
                        '--output', str(args.output), '--repeats', str(args.repeats),
                        '--concurrency', str(args.concurrency), '--datasets', *args.datasets]
-            subprocess.run(command, check=True, creationflags=flags)
+            # Fixed interpreter/module; user options remain separate argv values (no shell).
+            subprocess.run(command, check=True, creationflags=flags)  # noqa: S603
             report = json.loads(args.output.read_text())
             memory = json.loads((owned / 'memory.json').read_text())
             report['server'] = dict(ownership='dedicated subprocess launched from current checkout',

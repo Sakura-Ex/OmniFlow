@@ -11,8 +11,7 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from urllib.error import HTTPError
-from urllib.request import Request, urlopen
+import httpx
 
 from backend.solver import solve_lp
 
@@ -136,11 +135,13 @@ def sample(payload: dict, url: str | None) -> dict:
     encoded = json.dumps(payload, separators=(',', ':')).encode()
     encoded_at = time.perf_counter()
     if url:
-        try:
-            with urlopen(Request(url + '/api/calculate', data=encoded, headers={'Content-Type': 'application/json'}), timeout=15) as response:
-                body = response.read()
-        except HTTPError as error:
-            body = error.read()
+        # Measure the selected solver endpoint itself, never a redirected service.
+        response = httpx.post(url + '/api/calculate', content=encoded,
+                              headers={'Content-Type': 'application/json'}, timeout=15,
+                              follow_redirects=False, trust_env=False)
+        if response.is_redirect:
+            raise ValueError('Benchmark endpoint must not redirect')
+        body = response.content
     else:
         body = solve_lp(payload).model_dump_json().encode()
     received_at = time.perf_counter()
@@ -202,7 +203,8 @@ def main():
                    '--repeats', str(args.repeats), '--concurrency', str(args.concurrency)]
         if args.url:
             command.extend(['--url', args.url])
-        process = subprocess.run(command, capture_output=True, text=True, check=True,
+        # Fixed interpreter/module; dataset and options are argv values, never shell code.
+        process = subprocess.run(command, capture_output=True, text=True, check=True,  # noqa: S603
                                  creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0)
         results.append(json.loads(process.stdout))
     import numpy
