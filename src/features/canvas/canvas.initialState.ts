@@ -13,7 +13,7 @@ export const initialEnvironment: UnitSnapshot = {
 }
 
 /** Pre-configured demo nodes for the canvas, including source, recipe, and target nodes. */
-export const initialNodes: Node[] = [
+export const initialNodes = [
   { id: 'source-ore', type: 'sourceNode', position: { x: -440, y: 0 }, data: { mode: 'infinite', ports: [{ id: 'iron_ore', category: 'item', amount: 1 }] } },
   { id: 'spill-hydrogen', type: 'targetNode', position: { x: 640, y: 760 }, data: { mode: 'overflow', ports: [{ id: 'hydrogen', category: 'fluid', amount: 0 }] } },
   { id: 'spill-ashes', type: 'targetNode', position: { x: 1240, y: 300 }, data: { mode: 'overflow', ports: [{ id: 'tiny_dark_ashes', category: 'item', amount: 0 }] } },
@@ -96,7 +96,7 @@ export const initialNodes: Node[] = [
       ports: [{ id: 'steel_ingot', amount: 10, category: 'item', unit: [{ baseUnitId: 'item', exponent: 1 }, { baseUnitId: 'min', exponent: -1 }] }],
     },
   },
-]
+] satisfies Node[]
 
 export const initialEdges: Edge[] = [
   { id: 'e-ore', source: 'source-ore', sourceHandle: 'endpoint:0', target: 'node-2', targetHandle: 'input:0' },

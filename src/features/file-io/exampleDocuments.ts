@@ -1,5 +1,6 @@
 import type { Edge } from 'reactflow'
 import type { GraphNode as Node } from '@/common/types/graphNode'
+import type { Resource } from '@/common/types/resource'
 import { mapGraphNodeData } from '@/common/utils/graphNode'
 import { defaultResourceUnit } from '@/common/units/defaults'
 import { initialConfiguration, initialEdges, initialEnvironment, initialNodes } from '@/features/canvas/canvas.initialState'
@@ -23,30 +24,29 @@ export function createExampleDocument(id: string): ParsedCanvasDocument {
   if (id !== 'starter' && id !== 'simple') throw new Error(`Unknown example document: ${id}`)
   const blank = createBlankDocument()
   const environment = structuredClone(initialEnvironment)
-  let nodes: Node[] = structuredClone(initialNodes)
+  // Shipped endpoints always declare ports. Resolve their units before widening
+  // to the editable node type, whose unfinished endpoints may omit them.
+  let nodes: Node[] = structuredClone(initialNodes).map(node => node.type === 'recipeNode' ? node : mapGraphNodeData(node, data => ({
+    ...data, ports: node.data.ports.map((port: Resource) => ({
+      ...port, unit: port.unit ?? defaultResourceUnit(port.category, port.id),
+    })),
+  })))
   let edges: Edge[] = structuredClone(initialEdges)
   let configuration = structuredClone(initialConfiguration)
   if (id === 'simple') {
-    nodes = nodes.filter(node => node.id === 'source-ore' || node.id === 'node-2')
-    const source = nodes.find(node => node.id === 'source-ore')!
-    if (source.type === 'sourceNode') source.data.mode = 'limit'
-    source.position = { x: 0, y: 0 }
-    nodes.find(node => node.id === 'node-2')!.position = { x: 600, y: 0 }
+    nodes = nodes.filter(node => node.id === 'source-ore' || node.id === 'node-2').map(node => node.type === 'sourceNode'
+      ? { ...node, position: { x: 0, y: 0 }, data: { ...node.data, mode: 'limit' } }
+      : { ...node, position: { x: 600, y: 0 } })
     nodes.push({ id: 'target-dust', type: 'targetNode', position: { x: 1200, y: 0 }, data: {
       mode: 'demand', ports: [{ id: 'iron_dust', category: 'item', amount: 10,
         unit: [{ baseUnitId: 'item', exponent: 1 }, { baseUnitId: 'min', exponent: -1 }] }],
     } })
-    edges = [edges.find(edge => edge.id === 'e-ore')!, {
+    edges = [...edges.filter(edge => edge.id === 'e-ore'), {
       id: 'e-dust-delivery', source: 'node-2', sourceHandle: 'output:0', target: 'target-dust', targetHandle: 'endpoint:0',
     }]
     const powerKey = portKey('node-2', 'utility-gt_energy')
     configuration.ports = { [powerKey]: configuration.ports[powerKey] }
   }
-  // Endpoint normalization otherwise falls back to the active resource registry.
-  // Shipped examples declare their own units before taking that path.
-  nodes = nodes.map(node => node.type === 'sourceNode' || node.type === 'targetNode'
-    ? mapGraphNodeData(node, data => ({ ...data, ports: (node.data.ports ?? []).map(port => ({ ...port, unit: port.unit ?? defaultResourceUnit(port.category, port.id) })) }))
-    : node)
   const graph = normalizeGraph(nodes, edges, {})
   configuration = graph.nodes.reduce((current, node) => configureEndpointPorts(current, node, environment), configuration)
   return validateCanvasDocument({ ...blank, environment, networkConfiguration: configuration,
