@@ -162,7 +162,7 @@ export function ResourceDefinitionRow({
 
           case 'time_base':
             return <Combobox key={col.id} aria-label={t('editor.timeBase')} value={item.time_base ?? 'per_cycle'} disabled={timeBaseLocked}
-              options={TIME_BASE_OPTIONS.map(option => ({ ...option, label: t(option.labelKey) }))} onChange={value => onUpdate(index, { time_base: value as TimeBase })} />
+              options={TIME_BASE_OPTIONS.map(option => ({ ...option, label: t(option.labelKey) }))} onChange={value => onUpdate(index, { time_base: value })} />
 
           case 'category':
             return <Combobox key={col.id} aria-label={t('editor.category')} value={item.category ?? ''} disabled={categoryLocked}

@@ -19,7 +19,7 @@ export function configureEndpointPorts(configuration: NetworkConfiguration, node
   const units = new UnitSystem(environment)
   const ports = { ...configuration.ports }
   for (const port of identifyPorts<EndpointPort>(node.data.ports ?? [], 'endpoint')) {
-    const key = portKey(node.id, port.portId!)
+    const key = portKey(node.id, port.portId)
     if (ports[key]) continue
     const amount = units.toRate(port.amount, port.unit ?? defaultResourceUnit(port.category, port.id), 'rate_per_sec', 1)
     const mode = node.data.mode ?? (node.type === 'sourceNode' ? 'infinite' : 'maximize')
