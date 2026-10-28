@@ -111,7 +111,8 @@ export function validateCanvasDocument(input: unknown): { document: ParsedCanvas
   }
   for (const node of nodes) {
     if (node.type === 'splitterNode') for (const port of [node.data.input, ...node.data.outputs]) validateUnits(port)
-    else if (node.type !== 'recipeNode') for (const port of node.data.ports ?? []) validateUnits(port)
+    // Endpoint ports have already passed the required array parse above.
+    else if (node.type !== 'recipeNode') for (const port of node.data.ports!) validateUnits(port)
   }
   const graph = normalizeGraph(nodes, parsed.ui.edges as Edge[], recipes)
   const issues = graph.edges.filter((edge) => edge.data?.portIssue)
