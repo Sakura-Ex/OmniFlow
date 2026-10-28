@@ -288,7 +288,8 @@ export function compileNetwork(input: NetworkCompileInput): CompiledNetwork {
     const row = rows.row_ids.length
     const id = `${net.semantics}:${row}`
     rows.row_ids.push(id)
-    rows.rhs.push(sumFinite(net.semantics === 'capacity' ? [available ?? 0, ...constants] : constants.map(value => -value), `Net ${net.id} rhs`))
+    // Every capacity net has a member with schema-validated, consistent available capacity.
+    rows.rhs.push(sumFinite(net.semantics === 'capacity' ? [available!, ...constants] : constants.map(value => -value), `Net ${net.id} rhs`))
     for (const [col, terms] of coefficients) {
       const value = sumFinite(terms, `Net ${net.id} column ${col}`)
       if (value !== 0) rows.entries.push({ row, col, value: net.semantics === 'capacity' ? -value : value })
