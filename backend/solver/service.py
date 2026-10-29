@@ -399,11 +399,6 @@ def _solve_validated(request: LPRequest, *, limits: SolverLimits | None = None,
 
     try:
         model = _compile(request, server_limits)
-    except ValidationError as error:
-        diagnostics.extend(Diagnostic(
-            code=item["type"], message=item["msg"], path=list(item["loc"]),
-        ) for item in error.errors(include_input=False, include_context=False, include_url=False))
-        return response("invalid_model")
     except InvalidModel as error:
         diagnostics.append(error.diagnostic)
         return response("invalid_model")

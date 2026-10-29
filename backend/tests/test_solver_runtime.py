@@ -10,6 +10,13 @@ from backend.solver import solve_lp, SolverLimits
 from backend.solver.runtime import SolverRuntime
 
 
+@pytest.mark.parametrize("workers,queue_size", [(0, 8), (-1, 8), (2, -1)])
+def test_runtime_rejects_invalid_admission_limits(workers, queue_size):
+    """Reject invalid server capacity before allocating the worker executor."""
+    with pytest.raises(ValueError, match="positive workers and nonnegative queue size"):
+        SolverRuntime(workers=workers, queue_size=queue_size)
+
+
 @pytest.mark.parametrize("invalid", [None, "schema", "semantics"])
 def test_default_runtime_validates_once_without_request_serialization(monkeypatch, production_graph, invalid):
     """Validate raw worker input once, then solve or report its original diagnostics."""

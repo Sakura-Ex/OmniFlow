@@ -368,13 +368,20 @@ def test_implied_endpoints_require_all_other_term_minima():
     assert np.all(matrix @ np.asarray([-1e10, 1e10]) <= rhs)
 
 
-def test_implied_endpoints_leave_unrepresentable_chain_bounds_missing():
+@pytest.mark.parametrize("last_coefficient,finite_count", [
+    pytest.param(1e-8, 37, id="division-overflow"),
+    pytest.param(0.055626846462681644, 38, id="outward-product-overflow"),
+])
+def test_implied_endpoints_leave_unrepresentable_chain_bounds_missing(last_coefficient, finite_count):
     # Each row gives x[i+1]<=1e8*x[i]; zero remains a feasible point.
     count = 40
     matrix = np.zeros((count - 1, count))
     for index in range(count - 1):
         matrix[index, index] = -1.
         matrix[index, index + 1] = 1e-8
+    # A supported ratio can infer the largest finite endpoint; using it in
+    # the next row rounds -max_float outward to -infinity. Zero stays feasible.
+    matrix[36, 37] = last_coefficient
     matrix, rhs = condition_rows(csr_matrix(matrix), np.zeros(count - 1),
                                  [["inequalities", str(i)] for i in range(count - 1)],
                                  lambda: None)
@@ -390,9 +397,44 @@ def test_implied_endpoints_leave_unrepresentable_chain_bounds_missing():
     assert np.all(np.isfinite(hi[:37]))
     assert np.all(hi[:37] >= exact_upper)
     np.testing.assert_allclose(hi[:37], exact_upper, rtol=1e-12)
-    assert np.all(np.isposinf(hi[37:]))
+    if finite_count == 38:
+        assert hi[37] == np.finfo(float).max
+    assert np.all(np.isposinf(hi[finite_count:]))
     assert hi[0] == 1e19
     np.testing.assert_array_equal(lo, original_lower)
     np.testing.assert_array_equal(lower, original_lower)
     np.testing.assert_array_equal(upper, original_upper)
     assert np.all(matrix @ np.zeros(count) <= rhs)
+
+
+@pytest.mark.parametrize("location", ["equalities", "inequalities", "normalization", "conditioning", "bound"])
+def test_real_numerical_failures_retain_location(location):
+    """Locate finite wire inputs that exceed conditioning or native ranges."""
+    if location in ("equalities", "inequalities"):
+        request = interval_model(coefficient=1e-300, rhs=1e100)
+        if location == "equalities":
+            request["equalities"], request["inequalities"] = request["inequalities"], request["equalities"]
+        path, row_id, objective_id = [location, "cap"], "cap", "cost"
+    elif location == "normalization":
+        request = interval_model(cost=1e308, scale=1e-308, upper=1)
+        path, row_id, objective_id = ["objectives", "cost", "normalization_scale"], None, "cost"
+    elif location == "conditioning":
+        request = coupled_model()
+        request["objectives"][0]["coefficients"][0]["value"] = -1e308
+        request["objectives"][0]["coefficients"][1]["value"] = -1e-308
+        path, row_id, objective_id = ["objectives", "cost"], None, "cost"
+    else:
+        request = interval_model(upper=1e20)
+        path, row_id, objective_id = ["variables", 0, "upper"], None, "cost"
+
+    result = solve_lp(request)
+    assert result.status == "solver_error"
+    assert result.solution is None
+    assert len(result.diagnostics) == 1
+    diagnostic = result.diagnostics[0]
+    assert diagnostic.code == "unsupported_numerical_range"
+    assert diagnostic.path == path
+    assert diagnostic.row_id == row_id
+    assert diagnostic.objective_id == objective_id
+    assert diagnostic.variable_id == ("x" if location == "bound" else None)
+    assert LPResponse.model_validate_json(result.model_dump_json()).model_dump() == result.model_dump()

@@ -56,11 +56,11 @@ class NumericalFailure(ValueError):
     def __init__(self, message: str, path: list[str | int], *, code: str = "unsupported_numerical_range"):
         super().__init__(message)
         self.diagnostic = Diagnostic(code=code, message=message, path=path)
-        if len(path) > 1 and isinstance(path[1], str):
-            if path[0] in ("equalities", "inequalities"):
-                self.diagnostic.row_id = path[1]
-            elif path[0] == "objectives":
-                self.diagnostic.objective_id = path[1]
+        match path:
+            case ["equalities" | "inequalities", str(row_id), *_]:
+                self.diagnostic.row_id = row_id
+            case ["objectives", str(objective_id), *_]:
+                self.diagnostic.objective_id = objective_id
 
 
 def condition_rows(matrix: csr_matrix, rhs: Sequence[float], paths: Sequence[Sequence[str | int]], check: Callable[[], None]) -> tuple[csr_matrix, np.ndarray]:
