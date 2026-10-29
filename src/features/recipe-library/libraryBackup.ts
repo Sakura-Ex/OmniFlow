@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { db } from '@/common/db/omniflowDb'
 import type { RecipeLibraryEntry } from '@/common/types/recipeLibrary'
 import { generateId } from '@/common/utils/id'
-import { assertLibraryBaseline, canonicalLibraryContent, libraryEntryContentKey, librarySnapshotBaseline, orphanedLibraryEntries, validateLibraryEntry, type RecipeLibrarySnapshot, type InspectedRecipeLibrarySnapshot } from './library'
+import { assertLibraryBaseline, canonicalLibraryContent, libraryEntryContentKey, librarySnapshotBaseline, orphanedLibraryEntries, type RecipeLibrarySnapshot, type InspectedRecipeLibrarySnapshot } from './library'
 import { decodeLibraryRecipeContent, encodeLibraryRecipeContent, libraryEntryMetadataSchema, libraryRecipeContentSchema } from './libraryRecipeContent'
 
 /** Bound backup parsing before reconstructing templates and running dependency checks. */
@@ -22,7 +22,7 @@ interface LibraryRestoreRow {
   existing?: RecipeLibraryEntry
   status: 'new' | 'reuse' | 'conflict' | 'repair'
 }
-/** Detached restore merge, retaining local records and every backed-up historical entry. */
+/** Display view and in-memory restore credential; retain this object to submit or retry. */
 export interface LibraryRestorePreview {
   id: string
   baseline: string
@@ -30,6 +30,9 @@ export interface LibraryRestorePreview {
   rows: LibraryRestoreRow[]
   entryIds: string[]
 }
+// Restore owns its plan independently of import; the UI only holds a detached display view.
+const restorePlans = new WeakMap<LibraryRestorePreview, LibraryRestorePreview>()
+
 /** Select the active content without deleting either immutable record. */
 export type LibraryRestoreDecision = 'accept' | 'keep'
 
@@ -117,7 +120,7 @@ export function previewLibraryRestore(incoming: RecipeLibrarySnapshot, current: 
     mapping.set(entry.id, resolved)
   }
   const heads = new Map(current.heads.map(head => [head.key, head.entryId]))
-  return { id: generateId(), baseline: librarySnapshotBaseline(current), additions,
+  const preview: LibraryRestorePreview = { id: generateId(), baseline: librarySnapshotBaseline(current), additions,
     entryIds: [...new Set([...mapping.values()].map(entry => entry.id))],
     rows: incoming.heads.map(head => {
       const incoming = mapping.get(head.entryId)!
@@ -125,31 +128,23 @@ export function previewLibraryRestore(incoming: RecipeLibrarySnapshot, current: 
       return { key: head.key, incoming, existing, status: !existing ? current.storage.sourceKeys.includes(head.key) ? 'repair' : 'new' : existing.contentKey === incoming.contentKey ? 'reuse' : 'conflict' }
     }),
   }
+  restorePlans.set(preview, structuredClone(preview))
+  return preview
 }
 
 /** Merge reviewed backup content atomically, preserving local-only and prior records.
- * @param inputPreview - Detached validated restore plan.
+ * @param inputPreview - Original view returned by this module; copies must be previewed again.
  * @param inputDecisions - Active-content choice for every backed-up source recipe.
  * @returns Restored record IDs, reused on an identical retry.
  */
 export async function commitLibraryRestore(inputPreview: LibraryRestorePreview, inputDecisions: Record<string, LibraryRestoreDecision>): Promise<string[]> {
-  // Capture before validation and asynchronous storage so acknowledgement and writes use one plan.
-  const { preview, decisions } = structuredClone({ preview: inputPreview, decisions: inputDecisions })
-  preview.additions = preview.additions.map(entry => validateLibraryEntry(entry))
-  const additions = new Map(preview.additions.map(entry => [entry.id, entry]))
-  const keys = new Set<string>(), ids = new Set(preview.entryIds)
-  if (additions.size !== preview.additions.length || ids.size !== preview.entryIds.length) throw new Error('恢复计划包含重复身份，请重新预览。')
+  const preview = restorePlans.get(inputPreview)
+  if (!preview) throw new Error('恢复预览已失效，请重新预览。')
+  const decisions = { ...inputDecisions }
   for (const row of preview.rows) {
-    row.incoming = validateLibraryEntry(row.incoming)
-    if (row.existing) row.existing = validateLibraryEntry(row.existing)
-    if (keys.has(row.key) || row.key !== keyOf(row.incoming) || (row.existing && row.key !== keyOf(row.existing)) || !ids.has(row.incoming.id)) throw new Error('恢复引用不一致，请重新预览。')
-    keys.add(row.key)
-    const addition = additions.get(row.incoming.id)
-    if (addition && canonicalLibraryContent(addition) !== canonicalLibraryContent(row.incoming)) throw new Error('恢复内容引用不一致，请重新预览。')
     if (decisions[row.key] !== 'accept' && decisions[row.key] !== 'keep') throw new Error(`请决定如何恢复配方 ${row.incoming.name}。`)
     if (decisions[row.key] === 'keep' && !row.existing) throw new Error(`配方 ${row.incoming.name} 没有本机内容可保留。`)
   }
-  for (const entry of preview.additions) if (!ids.has(entry.id) || !keys.has(keyOf(entry))) throw new Error('恢复历史引用不一致，请重新预览。')
   const planKey = canonicalLibraryContent({ kind: 'library-restore', preview, decisions })
   return db.transaction('rw', db.recipeLibraryEntries, db.recipeLibraryHeads, db.recipeLibraryImports, async () => {
     const previous = await db.recipeLibraryImports.get(preview.id)
@@ -157,23 +152,10 @@ export async function commitLibraryRestore(inputPreview: LibraryRestorePreview, 
       if (previous.planKey !== planKey) throw new Error('该预览已提交，选择改变后需要重新预览。')
       return previous.entryIds
     }
-    const current = await assertLibraryBaseline(preview.baseline)
-    const available = new Map(current.entries.map(entry => [entry.id, entry]))
-    const heads = new Map(current.heads.map(head => [head.key, head.entryId]))
-    for (const entry of preview.additions) {
-      if (available.has(entry.id)) throw new Error('恢复记录身份冲突，请重新预览。')
-      available.set(entry.id, entry)
-    }
-    for (const id of preview.entryIds) if (!available.has(id) || !keys.has(keyOf(available.get(id)!))) throw new Error('恢复历史引用不一致，请重新预览。')
-    for (const row of preview.rows) {
-      const incomingMatches = canonicalLibraryContent(available.get(row.incoming.id)) === canonicalLibraryContent(row.incoming)
-      const existingMatches = !row.existing || canonicalLibraryContent(available.get(row.existing.id)) === canonicalLibraryContent(row.existing)
-      if (!incomingMatches || !existingMatches) throw new Error('恢复引用内容不一致，请重新预览。')
-      if (heads.get(row.key) !== row.existing?.id) throw new Error('恢复当前引用不一致，请重新预览。')
-    }
+    await assertLibraryBaseline(preview.baseline)
     await db.recipeLibraryEntries.bulkAdd(preview.additions)
     for (const row of preview.rows) await db.recipeLibraryHeads.put({ key: row.key, entryId: decisions[row.key] === 'keep' ? row.existing!.id : row.incoming.id })
     await db.recipeLibraryImports.add({ id: preview.id, planKey, entryIds: preview.entryIds, importedAt: new Date().toISOString() })
-    return preview.entryIds
+    return [...preview.entryIds]
   })
 }

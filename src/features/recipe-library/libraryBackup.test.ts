@@ -65,41 +65,63 @@ describe('library backup and recovery', () => {
     expect(await readRecipeLibrary()).toEqual(before)
   })
 
-  it('rejects uncapturable input before restoring any records', async () => {
+  it('uses previewed backup content after the source backup is changed', async () => {
     await importSample()
     const backup = parseLibraryBackup(exportRecipeLibrary(await readRecipeLibrary()))
     await clear()
-    const plan = previewLibraryRestore(backup, await readRecipeLibrary())
-    Object.assign(plan, { uncapturable: () => undefined })
-    await expect(commitLibraryRestore(plan, {})).rejects.toThrow()
-    expect(await readRecipeLibrary()).toMatchObject({ entries: [], heads: [], issues: [] })
+    const current = await readRecipeLibrary()
+    const plan = previewLibraryRestore(backup, current)
+    const expected = structuredClone(plan)
+    const decisions = Object.fromEntries(plan.rows.map(row => [row.key, 'accept' as const]))
+    backup.entries.splice(0)
+    const ids = await commitLibraryRestore(plan, decisions)
+    expect(ids).toEqual(expected.entryIds)
+    expect(await db.recipeLibraryEntries.bulkGet(ids)).toEqual(expected.additions)
+    ids.splice(0)
+    expect(await commitLibraryRestore(plan, decisions)).toEqual(expected.entryIds)
+  })
+
+  it('requires the original restore preview as the commit credential', async () => {
+    const plan = previewLibraryRestore({ entries: [], heads: [] }, await readRecipeLibrary())
+    await expect(commitLibraryRestore(structuredClone(plan), {})).rejects.toThrow('重新预览')
     expect(await db.recipeLibraryImports.count()).toBe(0)
   })
 
-  it.each(['content', 'decision', 'identity', 'baseline', 'rows', 'entryIds', 'additions'] as const)('captures the restore before caller mutation: %s', async mutation => {
+  it('captures restore decisions before asynchronous storage and rejects changed retries', async () => {
+    await importSample()
+    const backup = parseLibraryBackup(exportRecipeLibrary(await readRecipeLibrary()))
+    const plan = previewLibraryRestore(backup, await readRecipeLibrary())
+    const decisions: Record<string, 'accept' | 'keep'> = Object.fromEntries(plan.rows.map(row => [row.key, 'accept']))
+    const approved = { ...decisions }
+    const pending = commitLibraryRestore(plan, decisions)
+    for (const row of plan.rows) decisions[row.key] = 'keep'
+    expect(await pending).toEqual(plan.entryIds)
+    expect(await commitLibraryRestore(plan, approved)).toEqual(plan.entryIds)
+    await expect(commitLibraryRestore(plan, decisions)).rejects.toThrow('已提交')
+  })
+
+  it('serializes restore retries against an import from the same catalog baseline', async () => {
     await importSample()
     const backup = parseLibraryBackup(exportRecipeLibrary(await readRecipeLibrary()))
     await clear()
-    const plan = previewLibraryRestore(backup, await readRecipeLibrary())
-    const original = structuredClone(plan)
-    const decisions: Record<string, 'accept' | 'keep'> = Object.fromEntries(plan.rows.map(row => [row.key, 'accept']))
-    const originalDecisions = { ...decisions }
-    const pending = commitLibraryRestore(plan, decisions)
-    if (mutation === 'content') plan.additions[0]!.recipe.duration_seconds = 99
-    if (mutation === 'decision') decisions[plan.rows[0]!.key] = 'keep'
-    if (mutation === 'identity') plan.id = 'changed-preview'
-    if (mutation === 'baseline') plan.baseline = 'changed-baseline'
-    if (mutation === 'rows') plan.rows[0]!.incoming.id = 'changed-entry'
-    if (mutation === 'entryIds') plan.entryIds.splice(0)
-    if (mutation === 'additions') plan.additions.splice(0)
-    expect(await pending).toEqual(original.entryIds)
-    expect(await db.recipeLibraryEntries.bulkGet(original.entryIds)).toEqual(original.additions)
-    expect(await db.recipeLibraryHeads.toArray()).toEqual(expect.arrayContaining(original.rows.map(row => ({ key: row.key, entryId: row.incoming.id }))))
-    expect(await commitLibraryRestore(original, originalDecisions)).toEqual(original.entryIds)
+    const snapshot = await readRecipeLibrary()
+    const restore = previewLibraryRestore(backup, snapshot)
+    const parsed = parseRecipePackage(sample)
+    assert.isDefined(parsed.package)
+    const importing = previewRecipeImport(parsed.package, [], snapshot)
+    const decisions = Object.fromEntries(restore.rows.map(row => [row.key, 'accept' as const]))
+    const results = await Promise.allSettled([
+      commitLibraryRestore(restore, decisions),
+      commitLibraryRestore(restore, decisions),
+      commitRecipeImport(importing, accept, false),
+    ])
+    expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(2)
+    expect(results.filter(result => result.status === 'rejected')).toEqual([
+      expect.objectContaining({ reason: expect.objectContaining({ message: '配方库已改变，请重新预览后再保存或恢复。' }) }),
+    ])
+    expect(await db.recipeLibraryEntries.count()).toBe(2)
+    expect(await db.recipeLibraryHeads.count()).toBe(2)
     expect(await db.recipeLibraryImports.count()).toBe(1)
-    const changed = structuredClone(original)
-    changed.additions[0]!.name = 'Changed after acknowledgement'
-    await expect(commitLibraryRestore(changed, originalDecisions)).rejects.toThrow('重新预览')
   })
 
   it('rolls back a restore on a real duplicate-entry constraint failure', async () => {
@@ -107,12 +129,15 @@ describe('library backup and recovery', () => {
     const backup = parseLibraryBackup(exportRecipeLibrary(await readRecipeLibrary()))
     await clear()
     const plan = previewLibraryRestore(backup, await readRecipeLibrary())
-    plan.additions.push(structuredClone(plan.additions[0]!))
+    const [entry] = backup.entries
+    assert.isDefined(entry)
+    // Fail inside the transaction after entries and heads were written, using IndexedDB's real unique constraint.
+    const failure = vi.spyOn(db.recipeLibraryImports, 'add').mockImplementationOnce(() => db.recipeLibraryEntries.add(entry))
     const decisions = Object.fromEntries(plan.rows.map(row => [row.key, 'accept' as const]))
-    await expect(commitLibraryRestore(plan, decisions)).rejects.toThrow()
+    await expect(commitLibraryRestore(plan, decisions)).rejects.toMatchObject({ name: 'ConstraintError' })
     expect(await readRecipeLibrary()).toMatchObject({ entries: [], heads: [], issues: [] })
     expect(await db.recipeLibraryImports.count()).toBe(0)
-    plan.additions.pop()
+    failure.mockRestore()
     await expect(commitLibraryRestore(plan, decisions)).resolves.toEqual(plan.entryIds)
   })
 
@@ -134,6 +159,7 @@ describe('library backup and recovery', () => {
     await clear()
     const plan = previewLibraryRestore(restored, await readRecipeLibrary())
     const decisions = Object.fromEntries(plan.rows.map(row => [row.key, 'accept' as const]))
+    await expect(commitLibraryRestore(plan, Object.fromEntries(plan.rows.map(row => [row.key, 'keep' as const])))).rejects.toThrow('没有本机内容可保留')
     expect(await commitLibraryRestore(plan, decisions)).toHaveLength(3)
     expect(exportRecipeLibrary(await readRecipeLibrary())).toBe(text)
     expect((await db.recipeLibraryEntries.get(originalId))?.recipe.duration_seconds).toBe(2)
@@ -398,40 +424,4 @@ it.each(['date', 'cycle', 'array-extra', 'map', 'set', 'typed-array', 'blob'] as
   if (type === 'blob') expect(await (retained as unknown as { extra: Blob }).extra.text()).toBe('2')
   expect(currentLibraryEntries(await readRecipeLibrary())).toHaveLength(2)
   await expect(commitLibraryRestore(plan, decisions)).resolves.toEqual(plan.entryIds)
-})
-
-it.each(['recipe', 'metadata', 'contentKey', 'row-key', 'incoming', 'entryIds', 'history-source'] as const)('rejects a pre-call corrupted restore plan: %s', async mutation => {
-  await importSample()
-  const backup = parseLibraryBackup(exportRecipeLibrary(await readRecipeLibrary()))
-  await clear()
-  const plan = previewLibraryRestore(backup, await readRecipeLibrary())
-  if (mutation === 'recipe') Object.assign(plan.additions[0]!, { recipe: null })
-  if (mutation === 'metadata') plan.additions[0]!.id = ''
-  if (mutation === 'contentKey') plan.additions[0]!.contentKey = 'forged'
-  if (mutation === 'row-key') plan.rows[0]!.key = 'other'
-  if (mutation === 'incoming') plan.rows[0]!.incoming = { ...plan.rows[0]!.incoming, id: 'missing' }
-  if (mutation === 'entryIds') plan.entryIds.push('missing')
-  if (mutation === 'history-source') plan.additions.push({ ...plan.additions[0]!, id: 'unreviewed', sourceId: 'other' })
-  const decisions = Object.fromEntries(plan.rows.map(row => [row.key, 'accept' as const]))
-  await expect(commitLibraryRestore(plan, decisions)).rejects.toThrow()
-  expect(await db.recipeLibraryEntries.count()).toBe(0)
-  expect(await db.recipeLibraryHeads.count()).toBe(0)
-  expect(await db.recipeLibraryImports.count()).toBe(0)
-})
-
-it.each(['addition-content', 'addition-id', 'head', 'incoming', 'existing'] as const)('rejects a restore reference inconsistent with captured content or retained storage: %s', async mutation => {
-  await importSample()
-  const backup = parseLibraryBackup(exportRecipeLibrary(await readRecipeLibrary()))
-  if (mutation === 'addition-content') await clear()
-  const plan = previewLibraryRestore(backup, await readRecipeLibrary())
-  const row = plan.rows[0]!
-  if (mutation === 'addition-content') row.incoming = { ...row.incoming, sourceName: 'Changed addition metadata' }
-  if (mutation === 'addition-id') plan.additions.push(structuredClone(row.incoming))
-  if (mutation === 'head') row.existing = undefined
-  if (mutation === 'incoming') row.incoming = { ...row.incoming, sourceName: 'Changed retained metadata' }
-  if (mutation === 'existing') row.existing = { ...row.existing!, sourceName: 'Changed retained metadata' }
-  const decisions = Object.fromEntries(plan.rows.map(item => [item.key, 'accept' as const]))
-  const before = await Promise.all([db.recipeLibraryEntries.toArray(), db.recipeLibraryHeads.toArray(), db.recipeLibraryImports.toArray()])
-  await expect(commitLibraryRestore(plan, decisions)).rejects.toThrow('重新预览')
-  expect(await Promise.all([db.recipeLibraryEntries.toArray(), db.recipeLibraryHeads.toArray(), db.recipeLibraryImports.toArray()])).toEqual(before)
 })

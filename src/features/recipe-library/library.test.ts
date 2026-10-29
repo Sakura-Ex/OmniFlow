@@ -1,5 +1,6 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import * as idGenerator from '@/common/utils/id'
 import { db } from '@/common/db/omniflowDb'
 import examplePackage from '../../../fixtures/recipes/basic-library.json?raw'
 import { parseRecipePackage } from './recipePackage'
@@ -20,51 +21,64 @@ const parse = (text = examplePackage) => {
 const accept = { 'crush-ore': 'accept', 'electric-smelting': 'accept' } as const
 
 describe('local library import transactions', () => {
-  it('rejects uncapturable input before writing any records', async () => {
-    const preview = previewRecipeImport(parse(), [], await readRecipeLibrary())
-    Object.assign(preview, { uncapturable: () => undefined })
-    await expect(commitRecipeImport(preview, accept, false)).rejects.toThrow()
-    expect(await readRecipeLibrary()).toMatchObject({ entries: [], heads: [], issues: [] })
-    expect(await db.recipeLibraryImports.count()).toBe(0)
+  it('uses the previewed source content after the parsed package is changed', async () => {
+    const incoming = parse()
+    const snapshot = await readRecipeLibrary()
+    const preview = previewRecipeImport(incoming, [], snapshot)
+    const expected = structuredClone(preview.rows.map(row => row.candidate))
+    incoming.recipes.splice(0)
+    const ids = await commitRecipeImport(preview, accept, false)
+    expect(await db.recipeLibraryEntries.bulkGet(ids)).toEqual(expected)
+    expect(await commitRecipeImport(preview, accept, false)).toEqual(ids)
   })
 
-  it.each(['keep', 'accept'] as const)('captures retained entry references for %s', async decision => {
-    await commitRecipeImport(previewRecipeImport(parse(), [], await readRecipeLibrary()), accept, false)
+  it('requires the original preview object as the commit credential', async () => {
     const preview = previewRecipeImport(parse(), [], await readRecipeLibrary())
-    const original = structuredClone(preview)
-    const decisions = { 'crush-ore': decision, 'electric-smelting': decision }
-    const pending = commitRecipeImport(preview, decisions, false)
-    for (const row of preview.rows) {
-      row.existing!.id = 'changed-existing'
-      row.reusable!.id = 'changed-reusable'
-    }
-    const ids = await pending
-    expect(ids).toEqual(original.rows.map(row => row.existing!.id))
-    expect(await db.recipeLibraryEntries.count()).toBe(2)
-    expect(await commitRecipeImport(original, decisions, false)).toEqual(ids)
+    await expect(commitRecipeImport(structuredClone(preview), accept, false)).rejects.toThrow('重新预览')
+    expect(await db.recipeLibraryEntries.count()).toBe(0)
   })
 
-  it.each(['content', 'decision', 'identity', 'baseline', 'rows'] as const)('captures the approved import before caller mutation: %s', async mutation => {
+  it('captures user decisions before asynchronous storage', async () => {
     const preview = previewRecipeImport(parse(), [], await readRecipeLibrary())
     const decisions: Record<string, 'accept' | 'keep' | 'exclude'> = { ...accept }
-    const original = structuredClone(preview)
     const pending = commitRecipeImport(preview, decisions, false)
-    if (mutation === 'content') preview.rows[0]!.candidate.recipe.duration_seconds = 99
-    if (mutation === 'decision') decisions['crush-ore'] = 'keep'
-    if (mutation === 'identity') preview.id = 'changed-preview'
-    if (mutation === 'baseline') preview.baseline = 'changed-baseline'
-    if (mutation === 'rows') preview.rows[0]!.candidate.id = 'changed-entry'
+    decisions['crush-ore'] = 'exclude'
     const ids = await pending
-    expect(ids).toEqual(original.rows.map(row => row.candidate.id))
-    expect(await db.recipeLibraryEntries.bulkGet(ids)).toEqual(original.rows.map(row => row.candidate))
-    expect(await db.recipeLibraryHeads.toArray()).toEqual(expect.arrayContaining(original.rows.map(row => ({
-      key: JSON.stringify([row.candidate.sourceId, row.recipeId]), entryId: row.candidate.id,
-    }))))
-    expect(await commitRecipeImport(original, accept, false)).toEqual(ids)
+    expect(ids).toHaveLength(2)
+    expect(await commitRecipeImport(preview, accept, false)).toEqual(ids)
+    await expect(commitRecipeImport(preview, decisions, false)).rejects.toThrow('已经保存')
+  })
+
+  it.each(['keep', 'accept'] as const)('uses the previewed catalog names for %s', async decision => {
+    await commitRecipeImport(previewRecipeImport(parse(), [], await readRecipeLibrary()), accept, false)
+    const snapshot = await readRecipeLibrary()
+    const preview = previewRecipeImport(parse(), [], snapshot)
+    const expected = preview.rows.map(row => row.existing?.id)
+    const previewedNames = preview.rows.map(row => row.existing?.name)
+    for (const entry of snapshot.entries) entry.name = 'Changed after preview'
+    const decisions = { 'crush-ore': decision, 'electric-smelting': decision }
+    expect(await commitRecipeImport(preview, decisions, false)).toEqual(expected)
+    expect(await Promise.all(expected.map(id => id ? db.recipeLibraryEntries.get(id).then(entry => entry?.name) : undefined)))
+      .toEqual(previewedNames)
+    expect(await db.recipeLibraryEntries.count()).toBe(2)
+  })
+
+  it('serializes concurrent retries and rejects another plan from the same baseline', async () => {
+    const snapshot = await readRecipeLibrary()
+    const first = previewRecipeImport(parse(), [], snapshot)
+    const other = previewRecipeImport(parse(), [], snapshot)
+    const results = await Promise.allSettled([
+      commitRecipeImport(first, accept, false),
+      commitRecipeImport(first, accept, false),
+      commitRecipeImport(other, accept, false),
+    ])
+    expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(2)
+    expect(results.filter(result => result.status === 'rejected')).toEqual([
+      expect.objectContaining({ reason: expect.objectContaining({ message: '配方库已改变，请重新预览后再保存或恢复。' }) }),
+    ])
+    expect(await db.recipeLibraryEntries.count()).toBe(2)
+    expect(await db.recipeLibraryHeads.count()).toBe(2)
     expect(await db.recipeLibraryImports.count()).toBe(1)
-    const changed = structuredClone(original)
-    changed.rows[0]!.candidate.name = 'Changed after acknowledgement'
-    await expect(commitRecipeImport(changed, accept, false)).rejects.toThrow('重新预览')
   })
 
   it('reviews and restores retained content without copying records or changing the canvas', async () => {
@@ -267,36 +281,12 @@ it('rejects a new import candidate colliding with a quarantined record instead o
   const plan = previewRecipeImport(incoming, [], await readRecipeLibrary())
   const bad = { ...plan.rows[0]!.candidate, recipe: null }
   await db.recipeLibraryEntries.add(bad as never)
+  // Exercise a generated-ID collision with quarantined storage at the database unique key boundary.
+  const generate = vi.spyOn(idGenerator, 'generateId').mockReturnValueOnce('collision-preview').mockReturnValueOnce(bad.id)
   const fresh = previewRecipeImport(incoming, [], await readRecipeLibrary())
-  fresh.rows[0]!.candidate.id = bad.id
-  await expect(commitRecipeImport(fresh, accept, false)).rejects.toThrow()
+  generate.mockRestore()
+  await expect(commitRecipeImport(fresh, accept, false)).rejects.toMatchObject({ name: 'ConstraintError' })
   expect(await db.recipeLibraryEntries.toArray()).toEqual([bad])
   expect(await db.recipeLibraryHeads.count()).toBe(0)
   expect(await db.recipeLibraryImports.count()).toBe(0)
-})
-
-it.each(['recipe', 'metadata', 'contentKey', 'row-recipe', 'reuse-source'] as const)('rejects a pre-call corrupted import plan: %s', async mutation => {
-  const plan = previewRecipeImport(parse(), [], await readRecipeLibrary())
-  const row = plan.rows[0]!
-  if (mutation === 'recipe') Object.assign(row.candidate, { recipe: null })
-  if (mutation === 'metadata') row.candidate.id = ''
-  if (mutation === 'contentKey') row.candidate.contentKey = 'forged'
-  if (mutation === 'row-recipe') row.recipeId = 'other'
-  if (mutation === 'reuse-source') row.reusable = { ...row.candidate, sourceId: 'other' }
-  await expect(commitRecipeImport(plan, accept, false)).rejects.toThrow()
-  expect(await db.recipeLibraryEntries.count()).toBe(0)
-  expect(await db.recipeLibraryHeads.count()).toBe(0)
-  expect(await db.recipeLibraryImports.count()).toBe(0)
-})
-
-it.each(['head', 'existing', 'reusable'] as const)('rejects an import reference inconsistent with retained storage: %s', async mutation => {
-  await commitRecipeImport(previewRecipeImport(parse(), [], await readRecipeLibrary()), accept, false)
-  const plan = previewRecipeImport(parse(), [], await readRecipeLibrary())
-  const row = plan.rows[0]!
-  if (mutation === 'head') row.existing = undefined
-  if (mutation === 'existing') row.existing = { ...row.existing!, sourceName: 'Changed retained metadata' }
-  if (mutation === 'reusable') row.reusable = { ...row.reusable!, sourceName: 'Changed retained metadata' }
-  const before = await Promise.all([db.recipeLibraryEntries.toArray(), db.recipeLibraryHeads.toArray(), db.recipeLibraryImports.toArray()])
-  await expect(commitRecipeImport(plan, accept, false)).rejects.toThrow('引用不一致')
-  expect(await Promise.all([db.recipeLibraryEntries.toArray(), db.recipeLibraryHeads.toArray(), db.recipeLibraryImports.toArray()])).toEqual(before)
 })
