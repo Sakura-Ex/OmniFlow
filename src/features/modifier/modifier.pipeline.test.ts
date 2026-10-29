@@ -437,6 +437,25 @@ describe('recipeType parameter and utility ownership', () => {
     expect(() => ensureRecipeDataShape({ ...gt, recipe_type_id: undefined })).toThrow('Unknown recipe type')
   })
 
+  it('keeps a stable preview identity for a missing-type draft while rejecting computation', () => {
+    const draft: RecipeNodeData = structuredClone(recipe)
+    delete draft.recipe_type_id
+
+    expect(() => runModifierPipeline(draft)).toThrow('Unknown recipe type: (missing)')
+    const preview = previewModifierPipeline(draft, DEFAULT_UNIT_SNAPSHOT)
+    expect(preview).toMatchObject({
+      recipe_inputs: [], recipe_outputs: [], utility_inputs: [], utility_outputs: [], final_ports: [],
+      eligibility: { eligible: false, reasons: ['Unknown recipe type: (missing)'] },
+    })
+    expect(preview.cache_key).not.toBe('')
+    expect(previewModifierPipeline(structuredClone(draft), DEFAULT_UNIT_SNAPSHOT).cache_key).toBe(preview.cache_key)
+
+    const resolved = previewModifierPipeline({ ...draft, recipe_type_id: 'custom_generic' }, DEFAULT_UNIT_SNAPSHOT)
+    expect(resolved.eligibility).toEqual({ eligible: true, reasons: [] })
+    expect(resolved.final_ports).not.toEqual([])
+    expect(resolved.cache_key).not.toBe(preview.cache_key)
+  })
+
   it('includes type definition versions in computation identity', () => {
     const shaped = ensureRecipeDataShape(recipe)
     const before = computationKey(shaped, DEFAULT_UNIT_SNAPSHOT)
