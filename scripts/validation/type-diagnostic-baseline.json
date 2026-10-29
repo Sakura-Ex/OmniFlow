@@ -7,7 +7,7 @@
     "configHash": "bfdd43b704182a229586121f6b2d8e1c4e277b9137800aa2c21e7662b5f0345f",
     "fingerprintVersion": 2
   },
-  "total": 1036,
+  "total": 1013,
   "diagnostics": [
     {
       "fingerprint": "0071f053cdbf7d7985945be29bf956b98ab4c782284b977ec5d3e32946f71648",
@@ -354,21 +354,6 @@
         "ArrowFunction:()"
       ],
       "span": "modifierPresentation(instance('time', 'time_multiplier', { multiplier: 0 })).settings[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "084ca176b5aeeea0e414f34d5d9837a06e671fcab19597f50d9eece539ad8797",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/modifier/modifier.pipeline.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(prefixed.utility_inputs[0].amount).toBe(base.utility_inputs[0].amount)",
-      "scope": [
-        "Call:it('keeps GT capacity and overclock results invariant under input energy prefixes')",
-        "ArrowFunction:()"
-      ],
-      "span": "base.utility_inputs[0]",
       "count": 1
     },
     {
@@ -2294,25 +2279,6 @@
       "count": 1
     },
     {
-      "fingerprint": "2975d2d398041e914a34958c69a19e703b891560d4c2395cd5ee82ded9d70cc6",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/features/modifier/modifier.pipeline.test.ts",
-      "category": "Error",
-      "message": "Type '{ amount: number; portId?: string; unit?: UnitExpression; displayUnit?: UnitExpression; occupancy_basis?: \"per_machine\" | \"per_parallel_slot\" | \"global\"; ... 12 more ...; _uid?: string; }' is not assignable to type 'Resource'.\n  Types of property 'category' are incompatible.\n    Type 'string | undefined' is not assignable to type 'string'.\n      Type 'undefined' is not assignable to type 'string'.",
-      "context": "const edited = captureRecipeTypeUtilityOverrides({ ...shaped, base_utility_inputs: [{ ...shaped.base_utility_inputs![0], amount: 48 }] })",
-      "scope": [
-        "Call:describe('recipeType parameter and utility ownership')",
-        "ArrowFunction:()",
-        "Call:it('rebuilds generated amounts from changed parameters while preserving explicit edits and port identities')",
-        "ArrowFunction:()",
-        "VariableDeclaration:edited",
-        "PropertyAssignment:base_utility_inputs"
-      ],
-      "span": "{ ...shaped.base_utility_inputs![0], amount: 48 }",
-      "count": 1
-    },
-    {
       "fingerprint": "2979e4916e5df8d5df78f07b3f9486f7f64ea4a8a8bedb63fb9f48912fe0648b",
       "tool": "typescript",
       "code": 18048,
@@ -3193,23 +3159,6 @@
       "count": 2
     },
     {
-      "fingerprint": "36b39db9af6356e8059d0399ea4c8ddf8b4522e52062aa384981c8a711ece534",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/modifier/modifier.pipeline.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(changed.base_utility_inputs![0].amount).toBe(64)",
-      "scope": [
-        "Call:describe('recipeType parameter and utility ownership')",
-        "ArrowFunction:()",
-        "Call:it('rebuilds generated amounts from changed parameters while preserving explicit edits and port identities')",
-        "ArrowFunction:()"
-      ],
-      "span": "changed.base_utility_inputs![0]",
-      "count": 1
-    },
-    {
       "fingerprint": "36d983e537fa143daf33b169909bd38a8fa5e538f9deb36c58513eab42a2bf65",
       "tool": "typescript",
       "code": 2532,
@@ -3665,26 +3614,6 @@
       "count": 1
     },
     {
-      "fingerprint": "3f4c2f6d07cf7d0fd785754a77d7bf8a5df083f35c1c81e8aa1499026d7d270e",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/features/modifier/modifier.pipeline.test.ts",
-      "category": "Error",
-      "message": "Type 'Resource | undefined' is not assignable to type 'Resource'.\n  Type 'undefined' is not assignable to type 'Resource'.",
-      "context": "expect(() => ensureRecipeDataShape({ ...shaped, base_utility_outputs: [port] })).toThrow('Duplicate or misplaced')",
-      "scope": [
-        "Call:describe('recipeType parameter and utility ownership')",
-        "ArrowFunction:()",
-        "Call:it('rejects duplicated or reversed type-owned ports and injected port identities')",
-        "ArrowFunction:()",
-        "Call:expect()",
-        "ArrowFunction:()",
-        "PropertyAssignment:base_utility_outputs"
-      ],
-      "span": "port",
-      "count": 1
-    },
-    {
       "fingerprint": "3f75955c3d591f149e92845fc852cfb416a0069ed8cde3f8858cf16dbf4aedf5",
       "tool": "typescript",
       "code": 18048,
@@ -3950,23 +3879,6 @@
       ],
       "span": "snapshot.domain.recipes.r",
       "count": 2
-    },
-    {
-      "fingerprint": "43424262b360afc446d0be85fb78bd13cc415bb81afba4643f62a65cc416ecdf",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/modifier/modifier.pipeline.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(generic.recipe_inputs[0].amount).toBe(640)",
-      "scope": [
-        "Call:describe('recipeType parameter and utility ownership')",
-        "ArrowFunction:()",
-        "Call:it('keeps explicit material energy independent from type eligibility and fixed utility structure')",
-        "ArrowFunction:()"
-      ],
-      "span": "generic.recipe_inputs[0]",
-      "count": 1
     },
     {
       "fingerprint": "4351b1820e539552d1a84a64546c3941e1ab6254efe35a1fd5e4c13e8266929b",
@@ -4238,23 +4150,6 @@
         "VariableDeclaration:presentation"
       ],
       "span": "payload.recipe_inputs[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "482cc9eb5d669f9d8e5102b5a306abb8a9847c017e4f4786dcaf4579fb73f0cf",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/modifier/modifier.pipeline.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(stopped.recipe_outputs[0].amount).toBeGreaterThan(0)",
-      "scope": [
-        "Call:describe('deterministic Context → Effect compilation')",
-        "ArrowFunction:()",
-        "Call:it('exposes stopped eligibility without erasing material output evidence')",
-        "ArrowFunction:()"
-      ],
-      "span": "stopped.recipe_outputs[0]",
       "count": 1
     },
     {
@@ -6812,26 +6707,6 @@
       "count": 1
     },
     {
-      "fingerprint": "6f6c0f930be13f0645316387ee03ab8be87a728814a78ea3ad6006fca15c3fb5",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/features/modifier/modifier.pipeline.test.ts",
-      "category": "Error",
-      "message": "Type '{ _uid: undefined; portId?: string; unit?: UnitExpression; displayUnit?: UnitExpression; occupancy_basis?: \"per_machine\" | \"per_parallel_slot\" | \"global\"; ... 12 more ...; amount_mutable?: boolean; }' is not assignable to type 'Resource'.\n  Types of property 'category' are incompatible.\n    Type 'string | undefined' is not assignable to type 'string'.\n      Type 'undefined' is not assignable to type 'string'.",
-      "context": "expect(() => runModifierPipeline({ ...shaped, base_utility_outputs: [{ ...port, _uid: undefined }] })).toThrow('Duplicate or misplaced')",
-      "scope": [
-        "Call:describe('recipeType parameter and utility ownership')",
-        "ArrowFunction:()",
-        "Call:it('rejects duplicated or reversed type-owned ports and injected port identities')",
-        "ArrowFunction:()",
-        "Call:expect()",
-        "ArrowFunction:()",
-        "PropertyAssignment:base_utility_outputs"
-      ],
-      "span": "{ ...port, _uid: undefined }",
-      "count": 1
-    },
-    {
       "fingerprint": "6f886ccb9c77d05a704bc1db87483b0cbe001776d723fac06495b2db03dcebfa",
       "tool": "typescript",
       "code": 2532,
@@ -6864,26 +6739,6 @@
       ],
       "span": "current.recipes.r",
       "count": 2
-    },
-    {
-      "fingerprint": "6f97fe64c3a23fafb8c25d214b9aae715472bf6b79a77c391a56b9dda192a13f",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/features/modifier/modifier.pipeline.test.ts",
-      "category": "Error",
-      "message": "Type '{ portId: string; unit?: UnitExpression; displayUnit?: UnitExpression; occupancy_basis?: \"per_machine\" | \"per_parallel_slot\" | \"global\"; ... 13 more ...; _uid?: string; }' is not assignable to type 'Resource'.\n  Types of property 'category' are incompatible.\n    Type 'string | undefined' is not assignable to type 'string'.\n      Type 'undefined' is not assignable to type 'string'.",
-      "context": "expect(() => ensureRecipeDataShape({ ...shaped, base_utility_inputs: [port, { ...port, portId: 'duplicate' }] })).toThrow('Duplicate or misplaced')",
-      "scope": [
-        "Call:describe('recipeType parameter and utility ownership')",
-        "ArrowFunction:()",
-        "Call:it('rejects duplicated or reversed type-owned ports and injected port identities')",
-        "ArrowFunction:()",
-        "Call:expect()",
-        "ArrowFunction:()",
-        "PropertyAssignment:base_utility_inputs"
-      ],
-      "span": "{ ...port, portId: 'duplicate' }",
-      "count": 1
     },
     {
       "fingerprint": "702efb6a5affee006513f22eff4d1268dc1ccf0961cfa8090eccc6eb4395c061",
@@ -6997,26 +6852,6 @@
       "count": 1
     },
     {
-      "fingerprint": "72d3dc95a33be83ca9a66ca1df50dee5a50a7dd77f91b51e0b8adb7f303f587f",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/features/modifier/modifier.pipeline.test.ts",
-      "category": "Error",
-      "message": "Type 'Resource | undefined' is not assignable to type 'Resource'.\n  Type 'undefined' is not assignable to type 'Resource'.",
-      "context": "expect(() => runModifierPipeline({ ...shaped, base_outputs: [...shaped.base_outputs!, port] })).toThrow('Misplaced')",
-      "scope": [
-        "Call:describe('recipeType parameter and utility ownership')",
-        "ArrowFunction:()",
-        "Call:it('rejects duplicated or reversed type-owned ports and injected port identities')",
-        "ArrowFunction:()",
-        "Call:expect()",
-        "ArrowFunction:()",
-        "PropertyAssignment:base_outputs"
-      ],
-      "span": "...shaped.base_outputs!",
-      "count": 1
-    },
-    {
       "fingerprint": "740571154ca8560424bae8600dec8213f4c4415661cf2c8af8886dda2efbf102",
       "tool": "typescript",
       "code": 2532,
@@ -7046,23 +6881,6 @@
         "ArrowFunction:()"
       ],
       "span": "evidence.resources['item:ore']",
-      "count": 1
-    },
-    {
-      "fingerprint": "750e3834638dcd9349481174301f9933906af79046f7c5be79c171757e924355",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/modifier/modifier.pipeline.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(result.utility_inputs[0].amount).toBeGreaterThan(0)",
-      "scope": [
-        "Call:describe('deterministic Context → Effect compilation')",
-        "ArrowFunction:()",
-        "Call:it('accepts legitimate energy-consuming facilities without ordinary material outputs')",
-        "ArrowFunction:()"
-      ],
-      "span": "result.utility_inputs[0]",
       "count": 1
     },
     {
@@ -7521,26 +7339,6 @@
       "count": 1
     },
     {
-      "fingerprint": "7d9c181e35d2e6b9c55e41647d5c421c7676e2d90d3e088ee44f7081b7962ffd",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/features/modifier/modifier.pipeline.test.ts",
-      "category": "Error",
-      "message": "Type 'Resource | undefined' is not assignable to type 'Resource'.\n  Type 'undefined' is not assignable to type 'Resource'.",
-      "context": "expect(() => runModifierPipeline({ ...shaped, base_utility_inputs: [], base_outputs: [port] })).toThrow('Misplaced')",
-      "scope": [
-        "Call:describe('recipeType parameter and utility ownership')",
-        "ArrowFunction:()",
-        "Call:it('rejects duplicated or reversed type-owned ports and injected port identities')",
-        "ArrowFunction:()",
-        "Call:expect()",
-        "ArrowFunction:()",
-        "PropertyAssignment:base_outputs"
-      ],
-      "span": "port",
-      "count": 1
-    },
-    {
       "fingerprint": "7dbeb62eafd636fe602e2884299488192105fecf25797b9c3c3162407aa6873d",
       "tool": "typescript",
       "code": 18048,
@@ -7884,26 +7682,6 @@
       "count": 1
     },
     {
-      "fingerprint": "82da3edb4fbb68dc42fd3579f151ba863d2bac31bb0e2bc1790728ef7a63cb4a",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/features/modifier/modifier.pipeline.test.ts",
-      "category": "Error",
-      "message": "Type 'Resource | undefined' is not assignable to type 'Resource'.\n  Type 'undefined' is not assignable to type 'Resource'.",
-      "context": "expect(() => ensureRecipeDataShape({ ...shaped, base_utility_inputs: [port, { ...port, portId: 'duplicate' }] })).toThrow('Duplicate or misplaced')",
-      "scope": [
-        "Call:describe('recipeType parameter and utility ownership')",
-        "ArrowFunction:()",
-        "Call:it('rejects duplicated or reversed type-owned ports and injected port identities')",
-        "ArrowFunction:()",
-        "Call:expect()",
-        "ArrowFunction:()",
-        "PropertyAssignment:base_utility_inputs"
-      ],
-      "span": "port",
-      "count": 1
-    },
-    {
       "fingerprint": "830652ac58a48e1a26b9b15e9026c8e222669e5e8e32530ba8b2b9926f823ed9",
       "tool": "typescript",
       "code": 2345,
@@ -8027,26 +7805,6 @@
         "VariableDeclaration:updated"
       ],
       "span": "entry",
-      "count": 1
-    },
-    {
-      "fingerprint": "869487f40171d8eb3524f2fc900e934bc02fa1b8d306fa30e57893ba0eab0ee1",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/features/modifier/modifier.pipeline.test.ts",
-      "category": "Error",
-      "message": "Type '{ is_utility: false; portId?: string; unit?: UnitExpression; displayUnit?: UnitExpression; occupancy_basis?: \"per_machine\" | \"per_parallel_slot\" | \"global\"; ... 12 more ...; _uid?: string; }' is not assignable to type 'Resource'.\n  Types of property 'category' are incompatible.\n    Type 'string | undefined' is not assignable to type 'string'.\n      Type 'undefined' is not assignable to type 'string'.",
-      "context": "expect(() => runModifierPipeline({ ...shaped, base_inputs: [{ ...port, is_utility: false }] })).toThrow('Misplaced')",
-      "scope": [
-        "Call:describe('recipeType parameter and utility ownership')",
-        "ArrowFunction:()",
-        "Call:it('rejects duplicated or reversed type-owned ports and injected port identities')",
-        "ArrowFunction:()",
-        "Call:expect()",
-        "ArrowFunction:()",
-        "PropertyAssignment:base_inputs"
-      ],
-      "span": "{ ...port, is_utility: false }",
       "count": 1
     },
     {
@@ -8393,26 +8151,6 @@
         "ArrowFunction:(input)"
       ],
       "span": "input.configuration!.ports[portKey('s', 's')]",
-      "count": 1
-    },
-    {
-      "fingerprint": "8d56d7054b1cc85d6b21e860390c78c407b33a88075851efe548bdb93fe99780",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/features/modifier/modifier.pipeline.test.ts",
-      "category": "Error",
-      "message": "Type 'Resource | undefined' is not assignable to type 'Resource'.\n  Type 'undefined' is not assignable to type 'Resource'.",
-      "context": "expect(() => runModifierPipeline({ ...shaped, base_outputs: [...shaped.base_outputs!, port] })).toThrow('Misplaced')",
-      "scope": [
-        "Call:describe('recipeType parameter and utility ownership')",
-        "ArrowFunction:()",
-        "Call:it('rejects duplicated or reversed type-owned ports and injected port identities')",
-        "ArrowFunction:()",
-        "Call:expect()",
-        "ArrowFunction:()",
-        "PropertyAssignment:base_outputs"
-      ],
-      "span": "port",
       "count": 1
     },
     {
@@ -9983,24 +9721,6 @@
       "count": 1
     },
     {
-      "fingerprint": "a879370d2502506e25c8a5c81a1c18d8dd058bdc2c112033aaa4d5636f2fbcc9",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/modifier/modifier.pipeline.test.ts",
-      "category": "Error",
-      "message": "'definition' is possibly 'undefined'.",
-      "context": "const original = definition.version",
-      "scope": [
-        "Call:describe('recipeType parameter and utility ownership')",
-        "ArrowFunction:()",
-        "Call:it('includes type definition versions in computation identity')",
-        "ArrowFunction:()",
-        "VariableDeclaration:original"
-      ],
-      "span": "definition",
-      "count": 1
-    },
-    {
       "fingerprint": "a9237f62dcbb2aaee2cfcec13f623a90a86ef80ff3b4b563b38c86b9481e2d9f",
       "tool": "typescript",
       "code": 2532,
@@ -10084,23 +9804,6 @@
       "count": 1
     },
     {
-      "fingerprint": "ab65010324a7cd4e44ba3a4e2b4b0d00af34b6f3f76f17f954e9049ebdfeb986",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/modifier/modifier.pipeline.test.ts",
-      "category": "Error",
-      "message": "'definition' is possibly 'undefined'.",
-      "context": "} finally { definition.version = original }",
-      "scope": [
-        "Call:describe('recipeType parameter and utility ownership')",
-        "ArrowFunction:()",
-        "Call:it('includes type definition versions in computation identity')",
-        "ArrowFunction:()"
-      ],
-      "span": "definition",
-      "count": 1
-    },
-    {
       "fingerprint": "abcc64e088d644a11a523809630678a10575a839ac30213adc312a589f526ff1",
       "tool": "typescript",
       "code": 18048,
@@ -10180,23 +9883,6 @@
         "ArrowFunction:(response)"
       ],
       "span": "response.objective_results[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "ac899d797dedbb41773583053bf4b6d7f57d9353f8d87905c4873df2175a41ba",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/modifier/modifier.pipeline.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(restored.base_utility_inputs![0].amount).toBe(48)",
-      "scope": [
-        "Call:describe('recipeType parameter and utility ownership')",
-        "ArrowFunction:()",
-        "Call:it('rebuilds generated amounts from changed parameters while preserving explicit edits and port identities')",
-        "ArrowFunction:()"
-      ],
-      "span": "restored.base_utility_inputs![0]",
       "count": 1
     },
     {
@@ -11660,23 +11346,6 @@
       "count": 1
     },
     {
-      "fingerprint": "c32e7ae8bea190d2739665bb7f0a847e14b7557afe0843aacc82aaff7544f452",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/modifier/modifier.pipeline.test.ts",
-      "category": "Error",
-      "message": "'definition' is possibly 'undefined'.",
-      "context": "definition.version++",
-      "scope": [
-        "Call:describe('recipeType parameter and utility ownership')",
-        "ArrowFunction:()",
-        "Call:it('includes type definition versions in computation identity')",
-        "ArrowFunction:()"
-      ],
-      "span": "definition",
-      "count": 1
-    },
-    {
       "fingerprint": "c3759534db955559d1cca3ed1d64adce7e11bfcb0a105bb6f49705e5b43615bb",
       "tool": "typescript",
       "code": 2532,
@@ -11831,23 +11500,6 @@
         "VariableDeclaration:boundary"
       ],
       "span": "input.configuration.ports[parameter.portKey]",
-      "count": 1
-    },
-    {
-      "fingerprint": "c644d8d9c7a0c6b0be640f0b00dc469405081c32d0da2adf0744b2805bb0d342",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/modifier/modifier.pipeline.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(changed.base_utility_inputs![0].portId).toBe(shaped.base_utility_inputs![0].portId)",
-      "scope": [
-        "Call:describe('recipeType parameter and utility ownership')",
-        "ArrowFunction:()",
-        "Call:it('rebuilds generated amounts from changed parameters while preserving explicit edits and port identities')",
-        "ArrowFunction:()"
-      ],
-      "span": "changed.base_utility_inputs![0]",
       "count": 1
     },
     {
@@ -12510,21 +12162,6 @@
       "count": 1
     },
     {
-      "fingerprint": "cf668fc44c9ce989f5f3d961fb32bc954c42a170ad5f95c867584a6ad3b4d46a",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/modifier/modifier.pipeline.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(prefixed.utility_inputs[0].amount).toBe(base.utility_inputs[0].amount)",
-      "scope": [
-        "Call:it('keeps GT capacity and overclock results invariant under input energy prefixes')",
-        "ArrowFunction:()"
-      ],
-      "span": "prefixed.utility_inputs[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "cf81d66dd8b9997a92a42dbb9bbb92514a7c7ad288afac2c0ccc266ff1674c16",
       "tool": "typescript",
       "code": 2532,
@@ -12710,21 +12347,6 @@
         "PropertyAssignment:nodeIds"
       ],
       "span": "ids[1]",
-      "count": 1
-    },
-    {
-      "fingerprint": "d110d8a9f886f729b8348970df4ca871b0ad2395ed96907cd876449a3bb099b0",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/modifier/modifier.pipeline.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(result.utility_inputs[0].amount).toBe(2560)",
-      "scope": [
-        "Call:it.each([false, true])('preserves equivalent energy declarations through perfect=%s overclocking')",
-        "ArrowFunction:(perfectOverclock)"
-      ],
-      "span": "result.utility_inputs[0]",
       "count": 1
     },
     {
@@ -15167,23 +14789,6 @@
       "count": 1
     },
     {
-      "fingerprint": "f325f38ba6204523ee9daa99520b1a02fd4b1b43eb364ea8e53fa97010b013ca",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/modifier/modifier.pipeline.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(changed.base_utility_inputs![0].portId).toBe(shaped.base_utility_inputs![0].portId)",
-      "scope": [
-        "Call:describe('recipeType parameter and utility ownership')",
-        "ArrowFunction:()",
-        "Call:it('rebuilds generated amounts from changed parameters while preserving explicit edits and port identities')",
-        "ArrowFunction:()"
-      ],
-      "span": "shaped.base_utility_inputs![0]",
-      "count": 1
-    },
-    {
       "fingerprint": "f3330478cb5c22e6390f9bf559eeaec7e25feeb46b23981f7b0d2fa72b6d493f",
       "tool": "typescript",
       "code": 18048,
@@ -15660,23 +15265,6 @@
         "ArrowFunction:()"
       ],
       "span": "restored.entries[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "fbfa25abf6024f11f2290fa1af9d6c7e2e22cd4e76a9b0cf7557f2af961e8d93",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/modifier/modifier.pipeline.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(gt.inputs[0].portId).toBeUndefined()",
-      "scope": [
-        "Call:describe('deterministic Context → Effect compilation')",
-        "ArrowFunction:()",
-        "Call:it('returns identical snapshots including identities and trace')",
-        "ArrowFunction:()"
-      ],
-      "span": "gt.inputs[0]",
       "count": 1
     },
     {
