@@ -7,7 +7,7 @@
     "configHash": "05acd280a68af100dbc443245b1b633c365fb24f0abf15bae023129724b4fb7c",
     "fingerprintVersion": 2
   },
-  "total": 1075,
+  "total": 1044,
   "diagnostics": [
     {
       "fingerprint": "0071f053cdbf7d7985945be29bf956b98ab4c782284b977ec5d3e32946f71648",
@@ -1221,21 +1221,6 @@
       "count": 1
     },
     {
-      "fingerprint": "16054ede2f05734366c4814a073f142de4f45fe40d6a802499d7332fab514c19",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/app/document/useDocumentSession.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(vi.mocked(saveDocumentRecovery).mock.calls[0][0].document).toEqual(captureDocument())",
-      "scope": [
-        "Call:it('recovers applied inputs without acknowledging the normal save baseline')",
-        "ArrowFunction:()"
-      ],
-      "span": "vi.mocked(saveDocumentRecovery).mock.calls[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "161cdf45a80b0257941b0a968c0c66046ec6727bf599af0cc4f9b6758cb0ec6c",
       "tool": "typescript",
       "code": 2532,
@@ -1424,23 +1409,6 @@
         "PropertyAssignment:[row.recipeId]"
       ],
       "span": "row",
-      "count": 1
-    },
-    {
-      "fingerprint": "19059e0e07e263c6891d90479ce0815121c67a5c06e7f6bd5df694be09520d07",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/recipe-library/recipePackage.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "return [{ baseUnitId: (exact ?? matches[0]).id, exponent: 1 }]",
-      "scope": [
-        "FunctionDeclaration:parseRecipePackage",
-        "VariableDeclaration:resolveUnit",
-        "ArrowFunction:(label: string)",
-        "PropertyAssignment:baseUnitId"
-      ],
-      "span": "(exact ?? matches[0])",
       "count": 1
     },
     {
@@ -2063,20 +2031,6 @@
       "count": 1
     },
     {
-      "fingerprint": "243484f548d9aa888f227e8f817babe8cbff9d1f8d62d8462288906ddb941d53",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/networkCompiler.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "if (topology.issues.length) throw new Error(topology.issues[0].message)",
-      "scope": [
-        "FunctionDeclaration:compileNetwork"
-      ],
-      "span": "topology.issues[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "24382fab02bec23b5b6679e8d9d1a88169c81d9613dd9aada92c840870bd9ad5",
       "tool": "typescript",
       "code": 2532,
@@ -2468,38 +2422,6 @@
         "ArrowFunction:()"
       ],
       "span": "{ ...structuredClone(input.edges[0]), id: 'second-source', source: 's2' }",
-      "count": 1
-    },
-    {
-      "fingerprint": "2aa17e012c0fd6a4164c5ed5bc2afba5b5703230cc36f7a78df9b6b94898ae55",
-      "tool": "typescript",
-      "code": 2345,
-      "file": "src/features/recipe/components/RecipeSettings.tsx",
-      "category": "Error",
-      "message": "Argument of type '{ [key: string]: unknown; portId?: string; unit?: UnitExpression; displayUnit?: UnitExpression; occupancy_basis?: \"per_machine\" | \"per_parallel_slot\" | \"global\"; ... 13 more ...; _uid?: string; }' is not assignable to parameter of type 'Resource | Resource[]'.\n  Type '{ [key: string]: unknown; portId?: string | undefined; unit?: UnitExpression | undefined; displayUnit?: UnitExpression | undefined; occupancy_basis?: \"per_parallel_slot\" | \"global\" | \"per_machine\" | undefined; ... 13 more ...; _uid?: string | undefined; }' is missing the following properties from type 'Resource[]': length, pop, push, concat, and 35 more.",
-      "context": "utilityInputFields.append(item)",
-      "scope": [
-        "FunctionDeclaration:RecipeSettings",
-        "VariableDeclaration:handleToggleUtilityIO",
-        "Call:useCallback()",
-        "ArrowFunction:(index: number)"
-      ],
-      "span": "item",
-      "count": 1
-    },
-    {
-      "fingerprint": "2aa7668281370166f81f9f0c44e8e1769000c8f112b7a0aee441ea3837683e0a",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/modifier/modifier.state.test.ts",
-      "category": "Error",
-      "message": "'definition' is possibly 'undefined'.",
-      "context": "} finally { definition.ui_schema = original }",
-      "scope": [
-        "Call:it('keeps nested default state independent between instances and the shared definition')",
-        "ArrowFunction:()"
-      ],
-      "span": "definition",
       "count": 1
     },
     {
@@ -3430,21 +3352,6 @@
       "count": 1
     },
     {
-      "fingerprint": "391611f16c32691692ea68e2b2cae471ff5c29f2442e1de5d6f4db5c9173e371",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/app/document/useDocumentSession.test.ts",
-      "category": "Error",
-      "message": "'undone' is possibly 'undefined'.",
-      "context": "expect(undone.id).toBe(applied.id)",
-      "scope": [
-        "Call:it('recovers a whole-document edit and its undo in the same session without acknowledging a save')",
-        "ArrowFunction:()"
-      ],
-      "span": "undone",
-      "count": 1
-    },
-    {
       "fingerprint": "3930525669f2ef013b1db4835d9948e5eeb3ba84d25ebcd4e6c0a37932d1f8bb",
       "tool": "typescript",
       "code": 2345,
@@ -3474,27 +3381,6 @@
         "ArrowFunction:()"
       ],
       "span": "configuration.ports[portKey('a', 'p')]",
-      "count": 1
-    },
-    {
-      "fingerprint": "39c6d214d3bef6c36ea413ae1bf22862c461ab64db6c458073dc01aa549be634",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/recipe-library/recipePackage.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "const expected = resolveUnit(registry.overrides[port.resource]?.unit_override ?? registry.categories[category].base_unit)",
-      "scope": [
-        "FunctionDeclaration:parseRecipePackage",
-        "Call:input.recipes.forEach()",
-        "ArrowFunction:(rawRecipe,index)",
-        "VariableDeclaration:resolvePorts",
-        "ArrowFunction:(direction: 'inputs' | 'outputs')",
-        "Call:ports.flatMap()",
-        "ArrowFunction:(port,portIndex)",
-        "VariableDeclaration:expected"
-      ],
-      "span": "registry.categories[category]",
       "count": 1
     },
     {
@@ -4583,23 +4469,6 @@
       "count": 1
     },
     {
-      "fingerprint": "4a63e6ccf73d6ae709eb12f187254edbec2e36513e43222994a0e067dcf590e3",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/modifier/modifier.pipeline.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(recipe.inputs[0].amount).toBe(2)",
-      "scope": [
-        "Call:describe('deterministic Context → Effect compilation')",
-        "ArrowFunction:()",
-        "Call:it('validates dependencies, effect ports and immutable contexts')",
-        "ArrowFunction:()"
-      ],
-      "span": "recipe.inputs[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "4a657e067ff4ab8a63a714cfb6f29f0779446513d2c4e4b9311cc8f007c7c307",
       "tool": "typescript",
       "code": 2532,
@@ -5493,21 +5362,6 @@
       "count": 1
     },
     {
-      "fingerprint": "54e201094b0e8031c387fc50264f9e28a12913ce2a9589192a6ebf6c76566d41",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/app/document/useDocumentSession.test.ts",
-      "category": "Error",
-      "message": "'undone' is possibly 'undefined'.",
-      "context": "expect(undone.document).toEqual(before)",
-      "scope": [
-        "Call:it('recovers a whole-document edit and its undo in the same session without acknowledging a save')",
-        "ArrowFunction:()"
-      ],
-      "span": "undone",
-      "count": 1
-    },
-    {
       "fingerprint": "55515d24f4c34eaa95ae9853f142f94433eff10bf7d2a1619a7549cfb0da8a1f",
       "tool": "typescript",
       "code": 2532,
@@ -6061,21 +5915,6 @@
       "count": 1
     },
     {
-      "fingerprint": "5e336a9079dc0eb40e90865849b6be0190550061a0ccd45a09535409abb23450",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/features/modifier/batchModifierAddition.test.ts",
-      "category": "Error",
-      "message": "Type '{ id: string; requires: string[]; apiVersion?: 2 | undefined; version?: number | undefined; after?: string[]; name?: string | undefined; ui_schema?: ModifierUIConfig[] | undefined; compatible_recipe_types?: string[]; max_placements?: number; evaluate?: ((ctx: PipelineContext, uiState: Readonly<Record<string, unknown...' is not assignable to type 'RecipeModifierDefinition'.\n  Types of property 'apiVersion' are incompatible.\n    Type '2 | undefined' is not assignable to type '2'.\n      Type 'undefined' is not assignable to type '2'.",
-      "context": "modifierRegistry.test_dependency = { ...modifierRegistry.time_multiplier, id: 'test_dependency', requires: ['time_multiplier'] }",
-      "scope": [
-        "Call:it('uses explicit start/end positions without repairing dependencies or ordering')",
-        "ArrowFunction:()"
-      ],
-      "span": "modifierRegistry.test_dependency",
-      "count": 1
-    },
-    {
       "fingerprint": "5ea58ce7a84719f34e6af85a4a6418763bb5d82fb69e1df5e5f4a59333776474",
       "tool": "typescript",
       "code": 2339,
@@ -6175,21 +6014,6 @@
         "ArrowFunction:(duration)"
       ],
       "span": "input.recipes.r",
-      "count": 1
-    },
-    {
-      "fingerprint": "60133324f08bfefe14c44027f62c073bc49601a7e81421be646e4cf4f7790ea6",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/modifier/modifier.state.test.ts",
-      "category": "Error",
-      "message": "'definition' is possibly 'undefined'.",
-      "context": "expect(definition.ui_schema[0].defaultValue).toEqual({ values: [1] })",
-      "scope": [
-        "Call:it('keeps nested default state independent between instances and the shared definition')",
-        "ArrowFunction:()"
-      ],
-      "span": "definition",
       "count": 1
     },
     {
@@ -6893,22 +6717,6 @@
       "count": 1
     },
     {
-      "fingerprint": "6d98a5593a050d68eee5a812349663ec66ee26dcd57d78f69dd728d28d86c102",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/modifier/modifier.state.test.ts",
-      "category": "Error",
-      "message": "'definition' is possibly 'undefined'.",
-      "context": "const first = createDefaultModifierState(definition.id), second = createDefaultModifierState(definition.id)",
-      "scope": [
-        "Call:it('keeps nested default state independent between instances and the shared definition')",
-        "ArrowFunction:()",
-        "VariableDeclaration:second"
-      ],
-      "span": "definition",
-      "count": 1
-    },
-    {
       "fingerprint": "6db2c80aa6dfc6bc487d481a33a1c2a359f270a603cb49222668a9fb1f6c169b",
       "tool": "typescript",
       "code": 18048,
@@ -7294,21 +7102,6 @@
         "ArrowFunction:(response)"
       ],
       "span": "response.objective_results[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "740f57933a96e11c7607d8d2aee0047a45afeec26b82ef2b15dc1e016e86c8c8",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/modifier/modifier.state.test.ts",
-      "category": "Error",
-      "message": "'definition' is possibly 'undefined'.",
-      "context": "definition.ui_schema = [{ key: 'nested', label: 'Nested', type: 'select', defaultValue: { values: [1] } }]",
-      "scope": [
-        "Call:it('keeps nested default state independent between instances and the shared definition')",
-        "ArrowFunction:()"
-      ],
-      "span": "definition",
       "count": 1
     },
     {
@@ -7799,20 +7592,6 @@
       "count": 1
     },
     {
-      "fingerprint": "7d676ed271d524cd979b056939769ac0e9b75c14506af80bf7e6b19e02a340c5",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/networkCompiler.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "if (node.type === 'splitterNode' && operation !== null) variableOrigins[operation].unit = unit",
-      "scope": [
-        "FunctionDeclaration:compileNetwork"
-      ],
-      "span": "variableOrigins[operation]",
-      "count": 1
-    },
-    {
       "fingerprint": "7d9c181e35d2e6b9c55e41647d5c421c7676e2d90d3e088ee44f7081b7962ffd",
       "tool": "typescript",
       "code": 2322,
@@ -7956,23 +7735,6 @@
       ],
       "span": "origin",
       "count": 3
-    },
-    {
-      "fingerprint": "800f56bd038a8b559267c19f8a548d0b52435d8c0fa58caebfda530288be0575",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/modifier/modifier.pipeline.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(result.utility_inputs[0].amount).toBe(7)",
-      "scope": [
-        "Call:describe('recipeType parameter and utility ownership')",
-        "ArrowFunction:()",
-        "Call:it('accepts a newly registered parameterized recipeType without generic recipe changes')",
-        "ArrowFunction:()"
-      ],
-      "span": "result.utility_inputs[0]",
-      "count": 1
     },
     {
       "fingerprint": "8041900164fb7b843427e4d6840a086ceef405ebca65cb9cb94426e95c2b20ab",
@@ -9121,21 +8883,6 @@
       "count": 1
     },
     {
-      "fingerprint": "93e2f6af1cb4f9ea118cc87ccfac8adc9e97b14023d63acb9c49b591f555ba1a",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/app/document/useDocumentSession.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(vi.mocked(saveDocumentRecovery).mock.calls[0][0].document).toEqual(captureDocument())",
-      "scope": [
-        "Call:it('writes only the stable graph after owner notifications and cancels writes on replacement')",
-        "ArrowFunction:()"
-      ],
-      "span": "vi.mocked(saveDocumentRecovery).mock.calls[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "940844023807081749d3b876cb6ad7e754715b54d97304e9f143531e75817d57",
       "tool": "typescript",
       "code": 2769,
@@ -9149,21 +8896,6 @@
         "ArrowFunction:(_,name: string)"
       ],
       "span": "(_, name: string) => values[name]",
-      "count": 1
-    },
-    {
-      "fingerprint": "94562ba1ee6c5c30d6779d73740dfc622cf582ed5f5d458a2cef6d52d4322e23",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/app/document/useDocumentSession.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(vi.mocked(saveDocumentRecovery).mock.calls[0][0].document).toEqual(captureDocument())",
-      "scope": [
-        "Call:it('recreates recovery after the StrictMode effect cleanup and setup cycle')",
-        "ArrowFunction:()"
-      ],
-      "span": "vi.mocked(saveDocumentRecovery).mock.calls[0]",
       "count": 1
     },
     {
@@ -9440,23 +9172,6 @@
         "ArrowFunction:()"
       ],
       "span": "{ ...outputs[0], ratio: 0.5 }",
-      "count": 1
-    },
-    {
-      "fingerprint": "99c495bbda041e4640828f7040879cc5bcd9c90d17edf0510c981f4528f7db58",
-      "tool": "typescript",
-      "code": 2345,
-      "file": "src/features/recipe/components/RecipeSettings.tsx",
-      "category": "Error",
-      "message": "Argument of type '{ [key: string]: unknown; portId?: string; unit?: UnitExpression; displayUnit?: UnitExpression; occupancy_basis?: \"per_machine\" | \"per_parallel_slot\" | \"global\"; ... 13 more ...; _uid?: string; }' is not assignable to parameter of type 'Resource | Resource[]'.\n  Type '{ [key: string]: unknown; portId?: string | undefined; unit?: UnitExpression | undefined; displayUnit?: UnitExpression | undefined; occupancy_basis?: \"per_parallel_slot\" | \"global\" | \"per_machine\" | undefined; ... 13 more ...; _uid?: string | undefined; }' is missing the following properties from type 'Resource[]': length, pop, push, concat, and 35 more.",
-      "context": "utilityOutputFields.append(item)",
-      "scope": [
-        "FunctionDeclaration:RecipeSettings",
-        "VariableDeclaration:handleToggleUtilityIO",
-        "Call:useCallback()",
-        "ArrowFunction:(index: number)"
-      ],
-      "span": "item",
       "count": 1
     },
     {
@@ -9817,23 +9532,6 @@
       "count": 1
     },
     {
-      "fingerprint": "9e94ea9ea5f31ecddcd164c2d39ddd8aa99abe21a54bdd3c1d5839bb7338ec91",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/modifier/modifier.pipeline.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(result.trace[0].removedPorts).toEqual(['output:0'])",
-      "scope": [
-        "Call:describe('deterministic Context → Effect compilation')",
-        "ArrowFunction:()",
-        "Call:it('tracks deterministic dynamic ports and removals')",
-        "ArrowFunction:()"
-      ],
-      "span": "result.trace[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "9e96ea9513c5fb6d748c09cc096ae495fe47088fe2f461961d24d434bbded184",
       "tool": "typescript",
       "code": 2345,
@@ -9862,21 +9560,6 @@
         "ArrowFunction:()"
       ],
       "span": "input.configuration!.ports[portKey('r', id)]",
-      "count": 1
-    },
-    {
-      "fingerprint": "9eac850f8b0be998c83757aed6215587a5077da59192058a2c5320af72858c9c",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/app/document/useDocumentSession.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(vi.mocked(saveDocumentRecovery).mock.calls[0][0].document).toEqual(candidate)",
-      "scope": [
-        "Call:it('recovers a whole-document edit and its undo in the same session without acknowledging a save')",
-        "ArrowFunction:()"
-      ],
-      "span": "vi.mocked(saveDocumentRecovery).mock.calls[0]",
       "count": 1
     },
     {
@@ -10195,21 +9878,6 @@
       "count": 1
     },
     {
-      "fingerprint": "a53f5e04b82ce1501ac61a62e6b07bb4907d399a7770cbaf71dc99b0323b3410",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/app/document/useDocumentSession.test.ts",
-      "category": "Error",
-      "message": "'applied' is possibly 'undefined'.",
-      "context": "expect(undone.id).toBe(applied.id)",
-      "scope": [
-        "Call:it('recovers a whole-document edit and its undo in the same session without acknowledging a save')",
-        "ArrowFunction:()"
-      ],
-      "span": "applied",
-      "count": 1
-    },
-    {
       "fingerprint": "a54697e2225af4c0e84c1c610b94bf226fdb9bd230fe384cb2797b0f4d8d3ee0",
       "tool": "typescript",
       "code": 2532,
@@ -10481,22 +10149,6 @@
         "ArrowFunction:(response)"
       ],
       "span": "response.solution!.feasibility.bound_slacks[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "a9e316e0e30618f5cffe84f22a12e4e5e82c4826fce5ac783c26be8f7ba865a9",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/modifier/modifier.state.test.ts",
-      "category": "Error",
-      "message": "'definition' is possibly 'undefined'.",
-      "context": "const original = definition.ui_schema",
-      "scope": [
-        "Call:it('keeps nested default state independent between instances and the shared definition')",
-        "ArrowFunction:()",
-        "VariableDeclaration:original"
-      ],
-      "span": "definition",
       "count": 1
     },
     {
@@ -11424,36 +11076,6 @@
       "count": 1
     },
     {
-      "fingerprint": "b9a9c22d60e7cb8b6b5bb173b4cba184df246f2fa32842abd704ebd42d75aebf",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/app/document/useDocumentSession.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(vi.mocked(saveDocumentRecovery).mock.calls[0][0].document).toEqual(captureDocument())",
-      "scope": [
-        "Call:it('recovers a cleared document even when no further edit follows')",
-        "ArrowFunction:()"
-      ],
-      "span": "vi.mocked(saveDocumentRecovery).mock.calls[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "b9ba28625f9b90ed461eb7ead9b3e7d78494106f3254c231f79c37794cdabe42",
-      "tool": "typescript",
-      "code": 2722,
-      "file": "src/app/document/useDocumentSession.test.ts",
-      "category": "Error",
-      "message": "Cannot invoke an object which is possibly 'undefined'.",
-      "context": "lifecycle.cleanups.push(lifecycle.setups[0]())",
-      "scope": [
-        "Call:it('recreates recovery after the StrictMode effect cleanup and setup cycle')",
-        "ArrowFunction:()"
-      ],
-      "span": "lifecycle.setups[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "b9dee167321d8bfe4f898841958ada4bce4e40ed1ef388aaf500f631f4678e1b",
       "tool": "typescript",
       "code": 18048,
@@ -11676,21 +11298,6 @@
         "FunctionDeclaration:installationInputs"
       ],
       "span": "dispatch.recipes.r",
-      "count": 1
-    },
-    {
-      "fingerprint": "bc61f7111beec2769fda2d6878efe95456f8d66e284e70c4a77c07a439c6e6e6",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/app/document/useDocumentSession.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(JSON.parse(storage.setItem.mock.calls[0][1])).toEqual(captureDocument())",
-      "scope": [
-        "Call:it.each(['save', 'discard', 'cancel', 'failed'] as const)('protects the file-save baseline while resolving a draft: %s')",
-        "ArrowFunction:(decision)"
-      ],
-      "span": "storage.setItem.mock.calls[0]",
       "count": 1
     },
     {
@@ -11983,25 +11590,6 @@
       "count": 1
     },
     {
-      "fingerprint": "c090859ef5830c305fa74d8c82251af19b2c573dca0e663cbfec9d1cdae789bd",
-      "tool": "typescript",
-      "code": 2769,
-      "file": "src/features/modifier/modifier.pipeline.test.ts",
-      "category": "Error",
-      "message": "No overload matches this call.\n  Overload 1 of 4, '(target: {}, source: { amount: number; }): { amount: number; }', gave the following error.\n    Argument of type 'Readonly<Resource> | undefined' is not assignable to parameter of type '{}'.\n      Type 'undefined' is not assignable to type '{}'.\n  Overload 2 of 4, '(target: object, ...sources: any[]): any', gave the following error.\n    Argument of type 'Readonly<Resource> | undefined' is not assignable to parameter of type 'object'.\n      Type 'undefined' is not assignable to type 'object'.",
-      "context": "modifierRegistry.bad = modifier('bad', { evaluate: (ctx) => { Object.assign(ctx.recipeInputs[0], { amount: 7 }); return {} } })",
-      "scope": [
-        "Call:describe('deterministic Context → Effect compilation')",
-        "ArrowFunction:()",
-        "Call:it('validates dependencies, effect ports and immutable contexts')",
-        "ArrowFunction:()",
-        "PropertyAssignment:evaluate",
-        "ArrowFunction:(ctx)"
-      ],
-      "span": "ctx.recipeInputs[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "c0934d3f2b2d56cd18dbc596c245d8f534a194af4fc7175b46dc8460bbffb2fe",
       "tool": "typescript",
       "code": 2532,
@@ -12155,22 +11743,6 @@
         "ArrowFunction:()"
       ],
       "span": "useCanvasStore.getState().nodes[1]",
-      "count": 1
-    },
-    {
-      "fingerprint": "c2f0f385994fbca76f3ced1fa6f9e8f1f41dccee626f6da663854e47e0924996",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/modifier/modifier.state.test.ts",
-      "category": "Error",
-      "message": "'definition' is possibly 'undefined'.",
-      "context": "const first = createDefaultModifierState(definition.id), second = createDefaultModifierState(definition.id)",
-      "scope": [
-        "Call:it('keeps nested default state independent between instances and the shared definition')",
-        "ArrowFunction:()",
-        "VariableDeclaration:first"
-      ],
-      "span": "definition",
       "count": 1
     },
     {
@@ -14151,38 +13723,6 @@
       "count": 1
     },
     {
-      "fingerprint": "df3d9e954b4286ca10c97093b09d99277bd0bdb2114d1afb93bfef6597cc9e53",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/features/modifier/batchModifierAddition.test.ts",
-      "category": "Error",
-      "message": "Type '{ id: string; max_placements: number; apiVersion?: 2 | undefined; version?: number | undefined; after?: string[]; requires?: string[]; name?: string | undefined; ui_schema?: ModifierUIConfig[] | undefined; compatible_recipe_types?: string[]; evaluate?: ((ctx: PipelineContext, uiState: Readonly<Record<string, unknown...' is not assignable to type 'RecipeModifierDefinition'.\n  Types of property 'apiVersion' are incompatible.\n    Type '2 | undefined' is not assignable to type '2'.\n      Type 'undefined' is not assignable to type '2'.",
-      "context": "modifierRegistry.test_limit = { ...modifierRegistry.time_multiplier, id: 'test_limit', max_placements: 0 }",
-      "scope": [
-        "Call:it('rejects unknown definitions, invalid originals and invalid candidates atomically with node identity')",
-        "ArrowFunction:()"
-      ],
-      "span": "modifierRegistry.test_limit",
-      "count": 1
-    },
-    {
-      "fingerprint": "dfb584d122c535f8e8dd06a84a25e23cb982ecd620d776d35fb241348702280d",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/modifier/modifier.pipeline.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(result.utility_inputs[0].id).toBe('water')",
-      "scope": [
-        "Call:describe('recipeType parameter and utility ownership')",
-        "ArrowFunction:()",
-        "Call:it('accepts a newly registered parameterized recipeType without generic recipe changes')",
-        "ArrowFunction:()"
-      ],
-      "span": "result.utility_inputs[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "dfc02f9ce338499d73204e8783fdfe23124c7939a6658914359f490168e1d62c",
       "tool": "typescript",
       "code": 2345,
@@ -15711,23 +15251,6 @@
       "count": 1
     },
     {
-      "fingerprint": "f2f522fe3ff50273c1a1ffb2bd603779a9c73b5dd170ce81197cb0cbf1486f4c",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/modifier/modifier.pipeline.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(result.trace[0].addedPorts).toEqual(['dynamic:dyn:waste'])",
-      "scope": [
-        "Call:describe('deterministic Context → Effect compilation')",
-        "ArrowFunction:()",
-        "Call:it('tracks deterministic dynamic ports and removals')",
-        "ArrowFunction:()"
-      ],
-      "span": "result.trace[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "f3176665529ef8b13fd1d7146409c2e30c3556082c653aa674bc5964ed6a00ec",
       "tool": "typescript",
       "code": 2532,
@@ -16051,21 +15574,6 @@
         "ArrowFunction:()"
       ],
       "span": "next.rows[1]",
-      "count": 1
-    },
-    {
-      "fingerprint": "f8bca22e0951632b2ab87805f52ee1b90063a2238f206d2b6c02a3e3f0fed5ab",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/modifier/modifier.state.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(definition.ui_schema[0].defaultValue).toEqual({ values: [1] })",
-      "scope": [
-        "Call:it('keeps nested default state independent between instances and the shared definition')",
-        "ArrowFunction:()"
-      ],
-      "span": "definition.ui_schema[0]",
       "count": 1
     },
     {
