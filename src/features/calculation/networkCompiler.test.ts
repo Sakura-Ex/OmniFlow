@@ -205,7 +205,7 @@ describe('strict final-port network compiler', () => {
   it.each([400, 500, 600])('accepts fixed state within inclusive limits without adding LP rows (actual=%s)', actual => {
     const input = compilerFixture(), baseline = compileNetwork(input)
     const key = portKey('r', 'temperature')
-    input.recipes.r.inputs.push({ portId: 'temperature', category: 'item', id: 'temperature', amount: 500 })
+    fixtureValue(input.recipes.r).inputs.push({ portId: 'temperature', category: 'item', id: 'temperature', amount: 500 })
     input.configuration!.ports[key] = { scopeId: 'document', busId: 'default', semantics: { kind: 'state', actual, minimum: 400, maximum: 600 } }
     const model = compileNetwork(input)
     expect(model.ports.find(port => port.key === key)).toMatchObject({ semantics: 'state', coefficient: 500 })
@@ -216,7 +216,7 @@ describe('strict final-port network compiler', () => {
 
   it.each([399, 601])('rejects fixed state outside its declared limits (actual=%s)', actual => {
     const input = compilerFixture(), key = portKey('r', 'temperature')
-    input.recipes.r.inputs.push({ portId: 'temperature', category: 'item', id: 'temperature', amount: 500 })
+    fixtureValue(input.recipes.r).inputs.push({ portId: 'temperature', category: 'item', id: 'temperature', amount: 500 })
     input.configuration!.ports[key] = { scopeId: 'document', busId: 'default', semantics: { kind: 'state', actual, minimum: 400, maximum: 600 } }
     expect(() => compileNetwork(input)).toThrow(`Fixed state requirement failed: ${key}`)
   })
@@ -290,8 +290,11 @@ it('retains node, port, resource and arithmetic cause for quantity conversion fa
   input.recipes.r!.duration_seconds = 2
   let failure: unknown
   try { compileNetwork(input) } catch (error) { failure = error }
-  expect(failure).toMatchObject({ message: expect.stringContaining(portKey('r', 'feed-0')),
-    cause: { name: 'ResourceConversionError', portId: 'feed-0', resourceId: 'item:ore', cause: { message: 'Quantity division: underflow to zero' } },
+  expect(failure).toBeInstanceOf(Error)
+  if (!(failure instanceof Error)) throw new Error('Expected a compiler error')
+  expect(failure.message).toContain(portKey('r', 'feed-0'))
+  expect(failure.cause).toMatchObject({
+    name: 'ResourceConversionError', portId: 'feed-0', resourceId: 'item:ore', cause: { message: 'Quantity division: underflow to zero' },
   })
 })
 
