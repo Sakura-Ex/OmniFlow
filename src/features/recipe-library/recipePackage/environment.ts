@@ -27,7 +27,7 @@ export function validatePackageDependencies(dependencies: PackageInput['dependen
   dependencies.forEach((dependency, index) => {
     if (seenDependencies.has(dependency.id)) issue('DUPLICATE_DEPENDENCY', `/dependencies/${index}/id`, `Duplicate dependency: ${dependency.id}`)
     seenDependencies.add(dependency.id)
-    if (!Object.hasOwn(available ?? {}, dependency.id) || available[dependency.id] !== dependency.version) issue('MISSING_DEPENDENCY', `/dependencies/${index}`, `Missing dependency ${dependency.id} at revision ${dependency.version}`)
+    if (!Object.hasOwn(available, dependency.id) || available[dependency.id] !== dependency.version) issue('MISSING_DEPENDENCY', `/dependencies/${index}`, `Missing dependency ${dependency.id} at revision ${dependency.version}`)
   })
   return issues
 }

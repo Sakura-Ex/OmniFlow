@@ -8,6 +8,147 @@ const recipe = () => ({ id: 'smelt', recipeType: { id: 'custom_generic' }, durat
 const pack = (recipes: unknown[] = [recipe()], patch: Record<string, unknown> = {}) => JSON.stringify({ format: 'omniflow.recipe-library', schema_version: 1, source: { id: 'example:recipes' }, recipes, ...patch })
 
 describe('recipe packages', () => {
+  it.each([
+    { bytes: 0 }, { recipes: -1 }, { portsPerRecipe: 0.5 },
+    { totalPorts: Number.NaN }, { definitions: Number.POSITIVE_INFINITY },
+    { bytes: Number.MAX_SAFE_INTEGER + 1 },
+  ])('rejects invalid import bounds before decoding the document: %j', limits => {
+    expect(parseRecipePackage('{broken', { limits })).toEqual({ issues: [
+      { code: 'INVALID_LIMITS', path: '', message: 'Import limits must be positive integers', severity: 'error' },
+    ] })
+  })
+
+  it('locates untrusted recipe shapes in order and retains only the valid sibling', () => {
+    const initial = parseRecipePackage(pack()).package
+    assert.isDefined(initial)
+    const context = { environment: initial.environment, registry: initial.registry }
+    const before = structuredClone(context)
+    const { recipeType, duration_seconds, inputs, outputs } = recipe()
+    const result = parseRecipePackage(pack([
+      null, false, 42, 'recipe', [],
+      { recipeType, duration_seconds, inputs, outputs },
+      { ...recipe(), id: 42 },
+      { ...recipe(), id: 'bad-inputs', inputs: {} },
+      { ...recipe(), id: 'bad-outputs', outputs: null },
+      recipe(),
+    ]), context)
+    expect(result.issues.map(({ code, severity, path, recipeKey }) => ({ code, severity, path, recipeKey }))).toEqual([
+      ...[0, 1, 2, 3, 4].map(index => ({ code: 'INVALID_RECIPE', severity: 'error', path: '/recipes/' + index, recipeKey: JSON.stringify(['example:recipes', String(index)]) })),
+      { code: 'INVALID_RECIPE', severity: 'error', path: '/recipes/5/id', recipeKey: '["example:recipes","5"]' },
+      { code: 'INVALID_RECIPE', severity: 'error', path: '/recipes/6/id', recipeKey: '["example:recipes","6"]' },
+      { code: 'INVALID_RECIPE', severity: 'error', path: '/recipes/7/inputs', recipeKey: '["example:recipes","bad-inputs"]' },
+      { code: 'INVALID_RECIPE', severity: 'error', path: '/recipes/8/outputs', recipeKey: '["example:recipes","bad-outputs"]' },
+    ])
+    expect(result.issues.every(issue => issue.message.length > 0)).toBe(true)
+    expect(result.package).toEqual(initial)
+    expect(context).toEqual(before)
+  })
+
+  it('bounds real arrays even when another port direction is malformed', () => {
+    const result = parseRecipePackage(pack([
+      { ...recipe(), id: 'bad-inputs', inputs: null, outputs: [null, null] },
+      { ...recipe(), id: 'bad-outputs', inputs: [null, null], outputs: {} },
+      recipe(),
+    ]), { limits: { portsPerRecipe: 1, totalPorts: 5 } })
+    expect(result).toEqual({ issues: [
+      { code: 'LIMIT_EXCEEDED', path: '/recipes/0', message: 'Recipe exceeds 1 ports', severity: 'error' },
+      { code: 'LIMIT_EXCEEDED', path: '/recipes/1', message: 'Recipe exceeds 1 ports', severity: 'error' },
+      { code: 'LIMIT_EXCEEDED', path: '/recipes/2', message: 'Recipe exceeds 1 ports', severity: 'error' },
+      { code: 'LIMIT_EXCEEDED', path: '/recipes', message: 'Package exceeds 5 total ports', severity: 'error' },
+    ] })
+  })
+
+  it.each([
+    { family: 'units', definition: { id: 'widget', symbol: 'w' }, path: '/definitions/units/1/id', message: 'Duplicate definition: widget' },
+    { family: 'prefixes', definition: { id: 'dozen', symbol: 'doz', scale: 12 }, path: '/definitions/prefixes/1/id', message: 'Duplicate definition: dozen' },
+    { family: 'categories', definition: { id: 'custom', displayName: 'Custom', base_unit: 'item', themeColor: 'red', preferred_time_base: 'per_cycle' }, path: '/definitions/categories/1/id', message: 'Duplicate definition: custom' },
+    { family: 'resources', definition: { id: 'item:declared', name: 'Declared' }, path: '/definitions/resources/1', message: 'Duplicate resource: item:declared' },
+  ])('rejects duplicate $family declarations atomically, including identical content', ({ family, definition, path, message }) => {
+    const initial = parseRecipePackage(pack()).package
+    assert.isDefined(initial)
+    const context = { environment: initial.environment, registry: initial.registry }
+    const before = structuredClone(context)
+    const result = parseRecipePackage(pack(undefined, { definitions: { [family]: [definition, definition] } }), context)
+    expect(result).toEqual({ issues: [{ code: 'DUPLICATE_DEFINITION', path, message, severity: 'error' }] })
+    expect(context).toEqual(before)
+  })
+
+  it('retains ordered duplicate and conflict diagnostics across all definition families', () => {
+    const initial = parseRecipePackage(pack()).package
+    assert.isDefined(initial)
+    const context = { environment: initial.environment, registry: initial.registry }
+    const before = structuredClone(context)
+    const result = parseRecipePackage(pack(undefined, { definitions: {
+      units: [{ id: 'widget', symbol: 'w' }, { id: 'widget', symbol: 'changed' }],
+      prefixes: [{ id: 'dozen', symbol: 'doz', scale: 12 }, { id: 'dozen', symbol: 'doz', scale: 24 }],
+      categories: [
+        { id: 'custom', displayName: 'Custom', base_unit: 'item', themeColor: 'red', preferred_time_base: 'per_cycle' },
+        { id: 'custom', displayName: 'Changed', base_unit: 'item', themeColor: 'red', preferred_time_base: 'per_cycle' },
+      ],
+      resources: [{ id: 'item:declared', name: 'Declared' }, { id: 'item:declared', name: 'Changed' }],
+    } }), context)
+    expect(result).toEqual({ issues: [
+      { code: 'DUPLICATE_DEFINITION', path: '/definitions/units/1/id', message: 'Duplicate definition: widget', severity: 'error' },
+      { code: 'DEFINITION_CONFLICT', path: '/definitions/units/1', message: 'Definition conflicts with available identity: widget', severity: 'error' },
+      { code: 'DUPLICATE_DEFINITION', path: '/definitions/prefixes/1/id', message: 'Duplicate definition: dozen', severity: 'error' },
+      { code: 'DEFINITION_CONFLICT', path: '/definitions/prefixes/1', message: 'Definition conflicts with available identity: dozen', severity: 'error' },
+      { code: 'DUPLICATE_DEFINITION', path: '/definitions/categories/1/id', message: 'Duplicate definition: custom', severity: 'error' },
+      { code: 'DEFINITION_CONFLICT', path: '/definitions/categories/1', message: 'Definition conflicts with available identity: custom', severity: 'error' },
+      { code: 'DUPLICATE_DEFINITION', path: '/definitions/resources/1', message: 'Duplicate resource: item:declared', severity: 'error' },
+      { code: 'DEFINITION_CONFLICT', path: '/definitions/resources/1', message: 'Resource name conflicts with available identity: item:declared', severity: 'error' },
+    ] })
+    expect(context).toEqual(before)
+  })
+
+  it('reuses identical retained unit, prefix and category definitions without modifying context', () => {
+    const definitions = {
+      units: [{ id: 'widget', symbol: 'w' }], prefixes: [{ id: 'dozen', symbol: 'doz', scale: 12 }],
+      categories: [{ id: 'custom', displayName: 'Custom', base_unit: 'widget', themeColor: 'red', preferred_time_base: 'per_cycle' }],
+    }
+    const text = pack(undefined, { definitions })
+    const initial = parseRecipePackage(text).package
+    assert.isDefined(initial)
+    const context = { environment: initial.environment, registry: initial.registry }
+    const before = structuredClone(context)
+    expect(parseRecipePackage(text, context)).toEqual({ package: initial, issues: [] })
+    expect(context).toEqual(before)
+  })
+
+  it.each([
+    { label: 'new unnamed', present: false, retained: undefined, incoming: undefined, expected: undefined, conflict: false },
+    { label: 'new named', present: false, retained: undefined, incoming: 'Ore', expected: 'Ore', conflict: false },
+    { label: 'fill unnamed', present: true, retained: undefined, incoming: 'Ore', expected: 'Ore', conflict: false },
+    { label: 'both unnamed', present: true, retained: undefined, incoming: undefined, expected: undefined, conflict: false },
+    { label: 'retain omitted name', present: true, retained: 'Ore', incoming: undefined, expected: 'Ore', conflict: false },
+    { label: 'same name', present: true, retained: 'Ore', incoming: 'Ore', expected: 'Ore', conflict: false },
+    { label: 'conflicting name', present: true, retained: 'Ore', incoming: 'Changed', expected: undefined, conflict: true },
+    { label: 'same empty name', present: true, retained: '', incoming: '', expected: '', conflict: false },
+    { label: 'empty retained name', present: true, retained: '', incoming: 'Ore', expected: undefined, conflict: true },
+    { label: 'empty incoming name', present: true, retained: 'Ore', incoming: '', expected: undefined, conflict: true },
+  ])('preserves resource name boundaries: $label', ({ present, retained, incoming, expected, conflict }) => {
+    const initial = parseRecipePackage(pack()).package
+    assert.isDefined(initial)
+    const context = { environment: initial.environment, registry: initial.registry }
+    const id = 'item:declared'
+    if (present) context.registry.entries[id] = { fullId: id, ...(retained === undefined ? {} : { displayName: retained }) }
+    const before = structuredClone(context)
+    const result = parseRecipePackage(pack(undefined, { definitions: {
+      units: [{ id: 'widget', symbol: 'w' }],
+      resources: [{ id: 'item:staged', name: 'Staged' }, { id, ...(incoming === undefined ? {} : { name: incoming }) }],
+    } }), context)
+    if (conflict) {
+      expect(result).toEqual({ issues: [
+        { code: 'DEFINITION_CONFLICT', path: '/definitions/resources/1', message: 'Resource name conflicts with available identity: item:declared', severity: 'error' },
+      ] })
+    } else {
+      expect(result.issues).toEqual([])
+      expect(result.package?.recipes).toEqual(initial.recipes)
+      expect(result.package?.registry.entries[id]).toEqual({ fullId: id, ...(expected === undefined ? {} : { displayName: expected }) })
+      expect(result.package?.registry.entries['item:staged']).toEqual({ fullId: 'item:staged', displayName: 'Staged' })
+    }
+    expect(context).toEqual(before)
+  })
+
   it.each([undefined, 'item', '个', 'g'])('compares declared resource units with retained overrides: %s', unit => {
     const initial = parseRecipePackage(pack()).package
     assert.isDefined(initial)
