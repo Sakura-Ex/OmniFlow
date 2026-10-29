@@ -19,6 +19,45 @@ describe('modifier calculation entry point', () => {
     expect(computePowerPool([...hatches].reverse())).toEqual({ totalEuPerTick: 576, highestTier: 'HV' })
   })
 
+  it.each<{ label: string; value: unknown }>([
+    { label: 'missing', value: undefined }, { label: 'null', value: null },
+    { label: 'object', value: { tier: 'LV', amps: 2 } }, { label: 'string', value: 'LV' },
+  ])('returns no hatches for a $label non-array input', async ({ value }) => {
+    const { toGtHatches } = await import('@/data/recipeTypes/gtPower')
+    expect(toGtHatches(value)).toEqual([])
+  })
+
+  it('coerces hatch rows with helper defaults and removes nonpositive amperage', async () => {
+    const { toGtHatches } = await import('@/data/recipeTypes/gtPower')
+    // This unknown-input helper is separate from the strict persisted trait parser.
+    const input = [null, 'bad row', {}, { tier: 42, amps: 2 },
+      { tier: 'LV', amps: '2' }, { tier: 'MV', amps: 'bad' }, { tier: 'EV', amps: Infinity },
+      { tier: 'HV', amps: 0 }, { tier: 'HV', amps: -2 }]
+    const before = structuredClone(input)
+    expect(toGtHatches(input)).toEqual([
+      { tier: 'HV', amps: 1 }, { tier: 'HV', amps: 1 }, { tier: 'HV', amps: 1 },
+      { tier: 'HV', amps: 2 }, { tier: 'LV', amps: 2 }, { tier: 'MV', amps: 1 }, { tier: 'EV', amps: 1 },
+    ])
+    expect(input).toEqual(before)
+  })
+
+  it('uses finite-number defaults only when coercion is nonfinite', async () => {
+    const { toFiniteNumber } = await import('@/data/recipeTypes/gtPower')
+    expect(toFiniteNumber('2')).toBe(2)
+    expect(toFiniteNumber(0, 1)).toBe(0)
+    expect(toFiniteNumber('bad')).toBe(0)
+    expect(toFiniteNumber(undefined, 4)).toBe(4)
+  })
+
+  it('ignores unknown voltage tiers without granting power or voltage qualification', async () => {
+    const { computePowerPool } = await import('@/data/recipeTypes/gtPower')
+    const unknown = { tier: 'unknown', amps: 100 }
+    expect(computePowerPool([])).toEqual({ totalEuPerTick: 0, highestTier: 'N/A' })
+    expect(computePowerPool([unknown])).toEqual({ totalEuPerTick: 0, highestTier: 'N/A' })
+    expect(computePowerPool([unknown, { tier: 'LV', amps: 2 }])).toEqual({ totalEuPerTick: 64, highestTier: 'LV' })
+    expect(computePowerPool([{ tier: 'LV', amps: 2 }, unknown])).toEqual({ totalEuPerTick: 64, highestTier: 'LV' })
+  })
+
   it('loads the registry and pipeline without UI dependencies', async () => {
     const core = await import('./index')
     expect(core.getModifierById('gt_parallel')?.evaluate).toBeTypeOf('function')

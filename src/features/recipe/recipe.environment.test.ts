@@ -1,4 +1,7 @@
 import { gtElectricRecipeType } from '@/data/recipeTypes/gtElectric'
+import { gtEuPerTick } from '@/data/recipeTypes/gtUnits'
+import { UnitSystem } from '@/common/units/UnitSystem'
+import type { Resource } from '@/common/types/resource'
 import type { SourceNodeData } from '@/common/types/recipe'
 import { normalizeEndpointData, normalizeEndpointPorts } from './recipe.endpointNorm'
 import { graphPorts } from '@/features/calculation/graphPorts'
@@ -21,7 +24,8 @@ it('returns the stored normalized recipe without mutating the submitted draft', 
   const saved = useRecipeStore.getState().setRecipe('saved', draft)
   expect(saved).toBe(useRecipeStore.getState().recipes.saved)
   expect(saved).not.toBe(draft)
-  expect(saved.base_inputs).toEqual([expect.objectContaining({ portId: expect.any(String), unit: [{ baseUnitId: 'item', exponent: 1 }] })])
+  expect(saved.base_inputs).toMatchObject([{ unit: [{ baseUnitId: 'item', exponent: 1 }] }])
+  expect(saved.base_inputs?.[0]?.portId).toBeTypeOf('string')
   expect(saved._computed?.recipe_inputs).toEqual([expect.objectContaining({ amount: 2 })])
   expect(draft).toEqual(before)
 })
@@ -127,4 +131,39 @@ it('preserves persisted integer hatch amperage range and rejects fractional ampe
   const hatches = [{ tier: 'LV', amps: Number.MAX_SAFE_INTEGER + 1 }]
   expect(parse(hatches)).toEqual(hatches)
   expect(() => parse([{ tier: 'LV', amps: 1.5 }])).toThrow()
+})
+
+// These helpers consume utility declarations before the pipeline normalizes rates.
+it('reports zero GT demand when there is no GT utility port', () => {
+  const units = new UnitSystem(DEFAULT_UNIT_SNAPSHOT)
+  expect(gtEuPerTick([], 4, units)).toBe(0)
+  expect(gtEuPerTick([
+    { category: 'energy', id: 'gt_eu', amount: 32 },
+    { category: 'energy', id: 'thermal_rf', amount: 80, utility_type: 'energy:thermal_rf' },
+  ], 4, units)).toBe(0)
+})
+
+it.each([20, 40])('defaults a bare GT utility declaration to EU/tick at %s TPS', ticksPerSecond => {
+  const units = new UnitSystem({ ...DEFAULT_UNIT_SNAPSHOT, ticksPerSecond })
+  const ports: Resource[] = [{ category: 'energy', id: 'gt_eu', amount: 32, utility_type: 'energy:gt_eu' }]
+  const before = structuredClone(ports)
+  expect(gtEuPerTick(ports, 1, units)).toBe(32)
+  expect(gtEuPerTick(ports, 4, units)).toBe(32)
+  expect(ports).toEqual(before)
+})
+
+it.each<{ name: string; port: Resource }>([
+  { name: 'explicit ticks', port: { category: 'energy', id: 'gt_eu', amount: 32, time_base: 'rate_per_tick' } },
+  { name: 'seconds', port: { category: 'energy', id: 'gt_eu', amount: 1280, time_base: 'rate_per_sec' } },
+  { name: 'cycles', port: { category: 'energy', id: 'gt_eu', amount: 5120, time_base: 'per_cycle' } },
+  { name: 'prefixed EU', port: { category: 'energy', id: 'gt_eu', amount: 0.032, unit: [{ baseUnitId: 'EU', prefixId: 'k', exponent: 1 }] } },
+  { name: 'native EU/s', port: { category: 'energy', id: 'gt_eu', amount: 1280,
+    unit: [{ baseUnitId: 'EU', exponent: 1 }, { baseUnitId: 's', exponent: -1 }] } },
+])('converts $name to the same GT power in the captured environment', ({ port }) => {
+  const units = new UnitSystem({ ...DEFAULT_UNIT_SNAPSHOT, ticksPerSecond: 40 })
+  const resources: Resource[] = [
+    { category: 'energy', id: 'thermal_rf', amount: 999, utility_type: 'energy:thermal_rf' },
+    { ...port, utility_type: 'energy:gt_eu' },
+  ]
+  expect(gtEuPerTick(resources, 4, units)).toBeCloseTo(32)
 })
