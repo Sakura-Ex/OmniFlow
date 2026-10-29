@@ -239,6 +239,7 @@ export function useClipboard({
     if (!payload) return
     const captured = payload
     requestDocumentEdit(() => {
+      // Keep the ownership check, edit and completion synchronous and non-reentrant.
       if (!isCurrent()) return
       let parsed: ParsedCanvasDocument
       // A draft save may have changed the receiving unit environment.
@@ -246,7 +247,7 @@ export function useClipboard({
       catch (error) { alert(error instanceof Error ? error.message : String(error)); return }
       try {
         pastePayload(parsed, session.nextPasteOffset(30))
-        session.completePaste(paste)
+        session.completePaste()
       } catch (error) { alert(error instanceof Error ? error.message : String(error)) }
     })
   }, [pastePayload, getDocumentIdentity, requestDocumentEdit, session])
@@ -278,7 +279,7 @@ export function useClipboard({
         session.cancelCut(cut)
         return
       }
-      session.completeCut(cut)
+      session.completeCut()
       onDeleteSelected()
     })
   }, [buildCopyPayload, writePayload, onDeleteSelected, getDocumentIdentity, requestDocumentEdit, nodesRef, edgesRef, session])

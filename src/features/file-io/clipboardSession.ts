@@ -111,15 +111,15 @@ export class ClipboardSession<TIdentity, TSnapshot> {
   }
 
   /** Finish a cut before deleting so it cannot be committed twice.
-   * @param ticket - Cut being committed.
-   * @returns Whether the cut still owned the operation.
+   *
+   * The caller must pass isCutCurrent and complete without yielding or invoking
+   * code that changes clipboard ownership between the check and completion.
+   * @returns Nothing.
    */
-  completeCut(ticket: ClipboardCutTicket<TIdentity, TSnapshot>): boolean {
-    if (!this.attached || this.currentCut !== ticket) return false
+  completeCut(): void {
     this.writeRevision += 1
     this.currentWrite = null
     this.currentCut = null
-    return true
   }
 
   /** Abandon a cut that cannot write without superseding a newer operation.
@@ -168,11 +168,12 @@ export class ClipboardSession<TIdentity, TSnapshot> {
   }
 
   /** Record a successful paste and release its document ownership.
-   * @param ticket - Paste whose edit succeeded.
+   *
+   * The caller must pass isPasteCurrent, apply the edit and complete without
+   * yielding or re-entering clipboard commands. Failed edits must not complete.
    * @returns Nothing.
    */
-  completePaste(ticket: ClipboardPasteTicket<TIdentity>): void {
-    if (this.currentPaste !== ticket) return
+  completePaste(): void {
     this.pasteCount += 1
     this.currentPaste = null
   }

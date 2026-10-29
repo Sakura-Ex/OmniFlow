@@ -12,6 +12,7 @@ import { useUndoRedo } from '@/features/canvas/hooks/useUndoRedo'
 import { portKey } from '@/common/utils/portAddress'
 import { useClipboard } from './useClipboard'
 import { readClipboardDocument } from '../clipboardDocument'
+import { captureDocument } from '../captureDocument'
 
 const initial = { canvas: useCanvasStore.getState(), recipes: useRecipeStore.getState(), registry: useGlobalResourceTable.getState() }
 const identity = {}
@@ -351,4 +352,80 @@ it('supersedes pending reads across rerenders and rejects a read after document 
   click(button('Undo'))
   expect(useCanvasStore.getState().nodes).toHaveLength(3)
   expect(button('Undo').disabled).toBe(true)
+})
+
+it('keeps the newer cut pending when the older serialized write succeeds first', async () => {
+  const finishes: Array<() => void> = []
+  writeText.mockImplementation(() => new Promise<void>(resolve => { finishes.push(resolve) }))
+  mount(<Harness />)
+  const original = captureDocument()
+  click(button('Cut'))
+  const olderCut = fixtureValue(commands.mock.lastCall)[0]
+  click(button('Cut'))
+  const newerCut = fixtureValue(commands.mock.lastCall)[0]
+  expect(writeText).toHaveBeenCalledTimes(1)
+
+  await act(async () => {
+    fixtureValue(finishes[0])()
+    await olderCut
+  })
+  expect(writeText).toHaveBeenCalledTimes(2)
+  expect(captureDocument()).toEqual(original)
+  expect(button('Undo').disabled).toBe(true)
+
+  await act(async () => {
+    fixtureValue(finishes[1])()
+    await newerCut
+  })
+  expect(useCanvasStore.getState().nodes).toHaveLength(0)
+  expect(useCanvasStore.getState().edges).toHaveLength(0)
+  click(button('Undo'))
+  expect(captureDocument()).toEqual(original)
+  expect(button('Undo').disabled).toBe(true)
+  expect(alert).not.toHaveBeenCalled()
+})
+
+it('ignores an older read that returns first without consuming the newer paste or its offset', async () => {
+  mount(<Harness />)
+  click(button('Copy'))
+  await act(async () => { await fixtureValue(commands.mock.lastCall)[0] })
+  const text = fixtureValue(writeText.mock.calls[0])[0]
+  const original = captureDocument()
+  const reads: Array<(value: string) => void> = []
+  vi.stubGlobal('navigator', { clipboard: { readText: () => new Promise<string>(resolve => { reads.push(resolve) }) } })
+  click(button('Paste'))
+  const olderPaste = fixtureValue(commands.mock.lastCall)[0]
+  click(button('Paste'))
+  const newerPaste = fixtureValue(commands.mock.lastCall)[0]
+
+  await act(async () => {
+    fixtureValue(reads[0])(text)
+    await olderPaste
+  })
+  expect(captureDocument()).toEqual(original)
+  expect(button('Undo').disabled).toBe(true)
+
+  await act(async () => {
+    fixtureValue(reads[1])(text)
+    await newerPaste
+  })
+  expect(useCanvasStore.getState().nodes).toHaveLength(6)
+  expect(useCanvasStore.getState().nodes.slice(3).map(node => node.position)).toEqual(Array(3).fill({ x: 30, y: 30 }))
+  expect(useCanvasStore.getState().edges).toHaveLength(4)
+  const afterFirstPaste = captureDocument()
+
+  click(button('Paste'))
+  await act(async () => {
+    fixtureValue(reads[2])(text)
+    await fixtureValue(commands.mock.lastCall)[0]
+  })
+  expect(useCanvasStore.getState().nodes).toHaveLength(9)
+  expect(useCanvasStore.getState().nodes.slice(6).map(node => node.position)).toEqual(Array(3).fill({ x: 60, y: 60 }))
+  expect(useCanvasStore.getState().edges).toHaveLength(6)
+  click(button('Undo'))
+  expect(captureDocument()).toEqual(afterFirstPaste)
+  click(button('Undo'))
+  expect(captureDocument()).toEqual(original)
+  expect(button('Undo').disabled).toBe(true)
+  expect(alert).not.toHaveBeenCalled()
 })
