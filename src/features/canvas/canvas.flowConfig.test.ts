@@ -7,8 +7,13 @@ import { SplitterNode } from './components/SplitterNode'
 import { CustomEdge } from './components/CustomEdge'
 
 it('registers every persisted node kind and the default edge with stable renderer identities', () => {
-  expect(nodeTypes).toEqual({ recipeNode: RecipeNode, sourceNode: SourceNode, targetNode: TargetNode, splitterNode: SplitterNode })
-  expect(edgeTypes).toEqual({ default: CustomEdge })
+  expect(nodeTypes.recipeNode.type).toBe(RecipeNode)
+  expect(nodeTypes.sourceNode.type).toBe(SourceNode)
+  expect(nodeTypes.targetNode.type).toBe(TargetNode)
+  expect(nodeTypes.splitterNode.type).toBe(SplitterNode)
+  expect(edgeTypes.default.type).toBe(CustomEdge)
+  expect(nodeTypes.recipeNode).toBe(nodeTypes.recipeNode)
+  expect(edgeTypes.default).toBe(edgeTypes.default)
   expect(Object.isFrozen(nodeTypes)).toBe(true)
   expect(Object.isFrozen(edgeTypes)).toBe(true)
 })

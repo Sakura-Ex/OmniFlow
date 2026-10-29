@@ -1,7 +1,7 @@
 import { runAuthorizedDocumentOperation } from '@/app/document/authorizedDocumentOperation'
 import type { GraphNode as RFNode } from '@/common/types/graphNode'
 import { PanelTabs } from '@/app/workspace/PanelTabs'
-import { useTranslation } from '@/common/i18n'
+import { t as translate, useTranslation } from '@/common/i18n'
 import { DocumentEditProvider } from '@/common/components/DocumentEditContext'
 import { useDocumentSession } from '@/app/document/useDocumentSession'
 import { LocalDocumentsDialog } from '@/app/workspace/LocalDocumentsDialog'
@@ -20,7 +20,7 @@ import { ExampleDialog } from '@/app/workspace/ExampleDialog'
 import { ParameterScanDialog } from '@/app/workspace/ParameterScanDialog'
 import { ConstraintTrialDialog } from '@/app/workspace/ConstraintTrialDialog'
 import { ProblemBrowser } from '@/app/workspace/ProblemBrowser'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import ReactFlow, {
   Background,
   BackgroundVariant,
@@ -131,7 +131,7 @@ function UpdateInternalsBridge({ onReady }: { onReady: (fn: (nodeId: string) => 
  * @returns Rendered JSX element for the entire application shell.
  */
 export default function App() {
-  const { t } = useTranslation()
+  const { t, locale } = useTranslation()
   const [editorError, setEditorError] = useState<EditorFailure | null>(null)
   const networkInspection = useNetworkInspection()
   const problemLocation = useProblemLocation()
@@ -160,6 +160,27 @@ export default function App() {
   const groups = useCanvasStore(state => state.groups)
   const selectedNodeIds = nodes.filter(node => node.selected).map(node => node.id)
   const selectedGroup = groups.find(group => group.nodeIds.length > 0 && group.nodeIds.length === selectedNodeIds.length && group.nodeIds.every(id => selectedNodeIds.includes(id)))
+  const displayedNodes = useMemo(() => {
+    if (!networkInspection.nodeIds.size && !problemLocation.nodeIds.size) return nodes
+    return nodes.map(node => {
+      const inspected = networkInspection.nodeIds.has(node.id)
+      const located = problemLocation.nodeIds.has(node.id)
+      if (!inspected && !located) return node
+      return { ...node, className: `${node.className ?? ''}${inspected ? ' network-inspected' : ''}${located ? ' problem-located' : ''}` }
+    })
+  }, [nodes, networkInspection.nodeIds, problemLocation.nodeIds])
+  const displayedEdges = useMemo(() => {
+    const decorate = networkInspection.edgeIds.size > 0 || problemLocation.edgeIds.size > 0 || edges.some(edge => edge.ariaLabel === undefined)
+    if (!decorate) return edges
+    return edges.map(edge => {
+      const inspected = networkInspection.edgeIds.has(edge.id)
+      const located = problemLocation.edgeIds.has(edge.id)
+      const className = `${edge.className ?? ''}${inspected ? ' network-inspected' : ''}${located ? ' problem-located' : ''}`
+      const ariaLabel = edge.ariaLabel ?? translate('shell.edgeFromTo', { source: edge.source, target: edge.target }, locale)
+      if (!inspected && !located && !className && edge.ariaLabel === ariaLabel) return edge
+      return { ...edge, className: className || undefined, ariaLabel }
+    })
+  }, [edges, networkInspection.edgeIds, problemLocation.edgeIds, locale])
   const { theme, toggleTheme } = useTheme()
   const [showSettings, setShowSettings] = useState(false)
   const [browserTab, setBrowserTab] = useState<'production' | 'recipes'>('production')
@@ -596,8 +617,8 @@ export default function App() {
           <NodeDataProvider value={{ updateNodeData }}>
             <ReactFlow
               deleteKeyCode={null}
-              nodes={nodes.map(node => ({ ...node, className: `${node.className ?? ''}${networkInspection.nodeIds.has(node.id) ? ' network-inspected' : ''}${problemLocation.nodeIds.has(node.id) ? ' problem-located' : ''}` }))}
-              edges={edges.map(edge => ({ ...edge, className: `${edge.className ?? ''}${networkInspection.edgeIds.has(edge.id) ? ' network-inspected' : ''}${problemLocation.edgeIds.has(edge.id) ? ' problem-located' : ''}`, ariaLabel: edge.ariaLabel ?? t('shell.edgeFromTo', { source: edge.source, target: edge.target }) }))}
+              nodes={displayedNodes}
+              edges={displayedEdges}
               onNodesChange={onNodesChange}
               onEdgesChange={onEdgesChange}
               minZoom={0.08}

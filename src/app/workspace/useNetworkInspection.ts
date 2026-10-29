@@ -5,6 +5,8 @@ import { useSettingsStore } from '@/features/settings/settings.store'
 import { inspectResourceNetworks } from '@/features/calculation/networkOverview'
 import { portKey } from '@/common/utils/portAddress'
 
+const EMPTY_IDS = new Set<string>()
+
 /** Derive inspection and highlights from the current document while the panel is open.
  * @returns A port-addressed inspector with synchronous current-network membership.
  */
@@ -17,8 +19,10 @@ export function useNetworkInspection() {
   const recipes = useRecipeStore(state => state.recipes), environment = useSettingsStore(state => state.units)
   const overview = useMemo(() => address === null ? null : inspectResourceNetworks({ nodes, edges, recipes, environment, configuration }, groups), [address, nodes, edges, recipes, environment, configuration, groups])
   const network = address ? overview?.networkByPort.get(address) : undefined
+  const nodeIds = useMemo(() => network ? new Set(network.nodeIds) : EMPTY_IDS, [network])
+  const edgeIds = useMemo(() => network ? new Set(network.edgeIds) : EMPTY_IDS, [network])
   return { address, overview, network, environment,
-    nodeIds: new Set(network?.nodeIds), edgeIds: new Set(network?.edgeIds),
+    nodeIds, edgeIds,
     open, close,
   }
 }
