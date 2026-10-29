@@ -20,6 +20,7 @@ let latest: RecipeFormData
  * @param root0 - Test fixture props.
  * @param root0.inputs - Initial recipe inputs.
  * @param root0.utilities - Initial utility inputs.
+ * @param root0.utilityOutputs - Initial utility outputs.
  * @param root0.recipeTypeId - Recipe type under test.
  * @param root0.typeConfiguration - Initial recipe type hardware configuration.
  * @returns Settings wrapped by the owning form provider.
@@ -27,17 +28,19 @@ let latest: RecipeFormData
 function Harness({
   inputs = [],
   utilities = [],
+  utilityOutputs = [],
   recipeTypeId = 'gt_electric',
   typeConfiguration = {},
 }: {
   inputs?: Resource[]
   utilities?: Resource[]
+  utilityOutputs?: Resource[]
   recipeTypeId?: string
   typeConfiguration?: Record<string, unknown>
 }) {
   const form = useForm<RecipeFormData>({ defaultValues: {
     machine_name: 'Keyboard recipe', base_duration_seconds: 1, recipe_type_id: recipeTypeId,
-    base_inputs: inputs, base_outputs: [], base_utility_inputs: utilities, base_utility_outputs: [],
+    base_inputs: inputs, base_outputs: [], base_utility_inputs: utilities, base_utility_outputs: utilityOutputs,
     recipe_type_parameters: {}, recipe_type_configuration: typeConfiguration, active_modifiers: initial,
   } })
   const machineName = useWatch({ control: form.control, name: 'machine_name' })
@@ -124,6 +127,55 @@ it.each([
   expect(Array.from(document.querySelectorAll<HTMLInputElement>('[data-column="id"] input')).map(input => input.value)).toEqual(['custom', id])
   checkPermissions()
 })
+
+it.each(['input', 'output'] as const)(
+  'moves a middle utility %s through its row button, preserving every field and array order',
+  async (direction) => {
+    const input: Resource = {
+      category: 'fluid', id: 'custom-steam', amount: 4.125, portId: 'steam-port', _uid: 'steam-uid',
+      unit: [{ baseUnitId: 'L', exponent: 1 }],
+      displayUnit: [{ baseUnitId: 'mB', exponent: 1 }],
+      time_base: 'per_cycle', occupancy_basis: 'per_parallel_slot', scaling: 'per_running_machine',
+      consumable: true, probability: 0.75, routing_mode: 'global', routing_locked: false,
+      is_utility: true, utility_type: 'custom-steam', amount_mutable: true,
+      extension: { retained: ['custom', 3] },
+    }
+    const output: Resource = {
+      ...input, id: 'custom-condensate', portId: 'condensate-port', _uid: 'condensate-uid',
+      is_utility_output: true,
+    }
+    const inputBefore: Resource = { category: 'item', id: 'input-before', amount: 1, _uid: 'input-before' }
+    const inputAfter: Resource = { category: 'item', id: 'input-after', amount: 2, _uid: 'input-after' }
+    const outputBefore: Resource = { category: 'item', id: 'output-before', amount: 3, _uid: 'output-before' }
+    const outputAfter: Resource = { category: 'item', id: 'output-after', amount: 4, _uid: 'output-after' }
+    const inputs = [inputBefore, input, inputAfter]
+    const outputs = [outputBefore, output, outputAfter]
+    mount(<Harness utilities={inputs} utilityOutputs={outputs} />)
+    const before = structuredClone(latest)
+    const moved = direction === 'input' ? input : output
+    const toggleRow = async () => {
+      const idControl = Array.from(document.querySelectorAll<HTMLInputElement>('[data-column="id"] input'))
+        .find(element => element.value === moved.id)
+      const row = idControl?.closest('[data-column="id"]')?.parentElement
+      const toggle = row?.querySelector<HTMLButtonElement>('[data-column="io_toggle"] button')
+      if (!toggle) throw new Error('Missing utility direction button')
+      expect(toggle.disabled).toBe(false)
+      await act<void>(() => toggle.click())
+    }
+    await toggleRow()
+    expect(latest).toEqual({
+      ...before,
+      base_utility_inputs: direction === 'input' ? [inputBefore, inputAfter] : [...inputs, output],
+      base_utility_outputs: direction === 'input' ? [...outputs, input] : [outputBefore, outputAfter],
+    })
+    await toggleRow()
+    expect(latest).toEqual({
+      ...before,
+      base_utility_inputs: direction === 'input' ? [inputBefore, inputAfter, input] : inputs,
+      base_utility_outputs: direction === 'input' ? outputs : [outputBefore, outputAfter, output],
+    })
+  },
+)
 
 it('moves fixed modifiers through native buttons without changing instance state', async () => {
   mount(<Harness />)

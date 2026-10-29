@@ -33,8 +33,12 @@ export type RecipeScalingGroup =
   | 'base_utility_inputs'
   | 'base_utility_outputs'
 
-/** A utility port tagged with its form-array direction. */
-export type UtilityItem = Resource & { is_utility_output: boolean }
+/** A display row retaining its original resource and position in the owning form array. */
+export type UtilityItem = Resource & {
+  is_utility_output: boolean
+  sourceResource: Resource
+  sourceIndex: number
+}
 
 /**
  * Build a resource patch while applying the category's time-base default.
@@ -144,8 +148,12 @@ export function useRecipeSettingsController(props: RecipeSettingsProps) {
     [inputRateMap, outputRateMap],
   )
   const utilityItems = useMemo<UtilityItem[]>(() => [
-    ...baseUtilityInputs.map((resource) => ({ ...resource, is_utility_output: false })),
-    ...baseUtilityOutputs.map((resource) => ({ ...resource, is_utility_output: true })),
+    ...baseUtilityInputs.map((resource, sourceIndex) => ({
+      ...resource, is_utility_output: false, sourceResource: resource, sourceIndex,
+    })),
+    ...baseUtilityOutputs.map((resource, sourceIndex) => ({
+      ...resource, is_utility_output: true, sourceResource: resource, sourceIndex,
+    })),
   ], [baseUtilityInputs, baseUtilityOutputs])
   const availableModifiers = useMemo(
     () => modifiers.filter((modifier) => {
@@ -241,19 +249,16 @@ export function useRecipeSettingsController(props: RecipeSettingsProps) {
       utilityOutputFields.update(outputIndex, toggleRouting(current))
     }
   }, [getValues, utilityInputFields, utilityOutputFields])
-  const handleToggleUtilityIO = useCallback((index: number) => {
-    const inputCount = getValues('base_utility_inputs').length
-    if (index < inputCount) {
-      const item = { ...getValues('base_utility_inputs')[index] }
-      utilityInputFields.remove(index)
-      utilityOutputFields.append(item)
-      return
+  const handleToggleUtilityIO = useCallback((item: UtilityItem) => {
+    const { sourceResource, sourceIndex } = item
+    if (item.is_utility_output) {
+      utilityOutputFields.remove(sourceIndex)
+      utilityInputFields.append({ ...sourceResource })
+    } else {
+      utilityInputFields.remove(sourceIndex)
+      utilityOutputFields.append({ ...sourceResource })
     }
-    const outputIndex = index - inputCount
-    const item = { ...getValues('base_utility_outputs')[outputIndex] }
-    utilityOutputFields.remove(outputIndex)
-    utilityInputFields.append(item)
-  }, [getValues, utilityInputFields, utilityOutputFields])
+  }, [utilityInputFields, utilityOutputFields])
 
   const isFixedUtility = useCallback(
     (port: Resource) => Boolean(getUtilityDefForResource(port, recipeTypeId)),

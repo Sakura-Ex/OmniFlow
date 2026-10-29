@@ -18,7 +18,7 @@ type ResourceDefinitionListProps<T extends Record<string, unknown> & { _uid?: st
   onAddItem: () => void
   onRemoveItem: (index: number) => void
   onToggleRoutingItem?: (index: number) => void
-  onIoTToggleItem?: (index: number) => void
+  onIoTToggleItem?: (index: number, item: T) => void
 
   rateMap?: Map<string, number>
   suggestions?: string[]
@@ -120,7 +120,7 @@ export function ResourceDefinitionList<T extends Record<string, unknown> & { _ui
           onUpdate: (i, patch) => onUpdateItem(i, patch as Partial<T>),
           onRemove: onRemoveItem,
           onToggleRouting: onToggleRoutingItem,
-          onIoTToggle: onIoTToggleItem,
+          onIoTToggle: onIoTToggleItem ? () => onIoTToggleItem(index, item) : undefined,
           previewRate: rateMap?.get(item.portId ?? ''),
           suggestions,
           categoryOptions,

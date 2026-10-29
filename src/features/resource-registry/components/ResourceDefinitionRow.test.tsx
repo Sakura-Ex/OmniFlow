@@ -55,7 +55,7 @@ it('renders labels and suffixes from each resource while edits retain current ro
   change(required<HTMLInputElement>('[data-column="amount"] input'), '3')
   expect(onUpdate).toHaveBeenCalledWith(0, { amount: 3 })
   expect(onRouting).toHaveBeenCalledWith(0)
-  expect(onIoToggle).toHaveBeenCalledWith(0)
+  expect(onIoToggle).toHaveBeenCalledWith(0, reversed[0])
   expect(onRemove).toHaveBeenCalledWith(0)
 })
 

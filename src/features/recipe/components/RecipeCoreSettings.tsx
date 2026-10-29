@@ -33,7 +33,7 @@ type RecipeCoreSettingsProps = {
   onAddUtility: () => void
   onRemoveUtility: (index: number) => void
   onToggleUtilityRouting: (index: number) => void
-  onToggleUtilityIO: (index: number) => void
+  onToggleUtilityIO: (item: UtilityItem) => void
   isFixedUtility: (port: Resource) => boolean
   isUtilityFieldLocked: (port: Resource, key: keyof Resource) => boolean
   onPortScalingChange: (
@@ -214,7 +214,7 @@ export function RecipeCoreSettings(props: RecipeCoreSettingsProps) {
                 onAddItem={addUtility}
                 onRemoveItem={onRemoveUtility}
                 onToggleRoutingItem={onToggleUtilityRouting}
-                onIoTToggleItem={onToggleUtilityIO}
+                onIoTToggleItem={(_index, item) => onToggleUtilityIO(item)}
                 rateMap={utilityRateMap}
                 categoryOptions={categoryOptions}
                 getCanDelete={(item) => !isFixedUtility(item)}
