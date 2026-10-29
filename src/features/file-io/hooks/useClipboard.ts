@@ -13,19 +13,16 @@ import { mergeResourceRegistries } from '@/features/resource-registry/resourceDe
 import { clipboardResourceDependencies } from '../clipboardDependencies'
 import { encodeCanvasDocument, type ParsedCanvasDocument, type PersistedCanvasDocument } from '../canvasDocument'
 import { cloneSubgraph } from '@/features/canvas/cloneSubgraph'
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { MutableRefObject } from 'react'
 import type { Edge } from 'reactflow'
 import type { GraphNode as Node } from '@/common/types/graphNode'
 import { stripState } from '@/features/canvas/canvas.utils'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
+import { ClipboardSession, clipboardWriter, type ClipboardWriteTicket } from '../clipboardSession'
 
 /** Shape of the clipboard serialisation payload. */
 type ClipboardPayload = PersistedCanvasDocument
-
-// System clipboard writes outlive React mounts. Keep their order at the IO
-// owner so an older copy cannot overwrite a later successful cut after remount.
-let pendingClipboardWrite: Promise<boolean> | null = null
 
 /** Parameters for the `useClipboard` hook. */
 type UseClipboardParams = {
@@ -37,6 +34,59 @@ type UseClipboardParams = {
   onDeleteSelected: () => void
   getDocumentIdentity: () => unknown
   requestDocumentEdit: (action: () => void) => void
+}
+
+/** Authoritative state captured by one cut operation. */
+type ClipboardCutSnapshot = {
+  nodes: Node[]
+  edges: Edge[]
+  recipes: ReturnType<typeof useRecipeStore.getState>['recipes']
+  canvasNodes: ReturnType<typeof useCanvasStore.getState>['nodes']
+  canvasEdges: ReturnType<typeof useCanvasStore.getState>['edges']
+  canvasGroups: ReturnType<typeof useCanvasStore.getState>['groups']
+  networkConfiguration: ReturnType<typeof useCanvasStore.getState>['networkConfiguration']
+  registry: ReturnType<typeof useGlobalResourceTable.getState>
+  environment: ReturnType<typeof useSettingsStore.getState>['units']
+}
+
+/** Capture every authoritative object a cut is allowed to delete.
+ * @param nodesRef - Current command-surface node array.
+ * @param edgesRef - Current command-surface edge array.
+ * @returns A snapshot of all state owned by the cut.
+ */
+function captureCutSnapshot(
+  nodesRef: MutableRefObject<Node[]>,
+  edgesRef: MutableRefObject<Edge[]>,
+): ClipboardCutSnapshot {
+  const canvas = useCanvasStore.getState()
+  return {
+    nodes: nodesRef.current,
+    edges: edgesRef.current,
+    recipes: useRecipeStore.getState().recipes,
+    canvasNodes: canvas.nodes,
+    canvasEdges: canvas.edges,
+    canvasGroups: canvas.groups,
+    networkConfiguration: canvas.networkConfiguration,
+    registry: useGlobalResourceTable.getState(),
+    environment: useSettingsStore.getState().units,
+  }
+}
+
+/** Compare a delayed cut with the current document without mutating either.
+ * @param left - State captured when the cut started.
+ * @param right - State presented when the cut resumes.
+ * @returns Whether every authoritative object still matches.
+ */
+function sameCutSnapshot(left: ClipboardCutSnapshot, right: ClipboardCutSnapshot): boolean {
+  return left.nodes === right.nodes
+    && left.edges === right.edges
+    && left.recipes === right.recipes
+    && left.canvasNodes === right.canvasNodes
+    && left.canvasEdges === right.canvasEdges
+    && left.canvasGroups === right.canvasGroups
+    && left.networkConfiguration === right.networkConfiguration
+    && left.registry === right.registry
+    && left.environment === right.environment
 }
 
 /**
@@ -64,14 +114,11 @@ export function useClipboard({
   onDeleteSelected,
   getDocumentIdentity, requestDocumentEdit,
 }: UseClipboardParams) {
-  const copyBufferRef = useRef<ClipboardPayload | null>(null)
-  const pasteCountRef = useRef(0)
-  const pasteGeneration = useRef(0)
-  const copyGeneration = useRef(0)
-  useEffect(() => () => {
-    copyGeneration.current += 1
-    pasteGeneration.current += 1
-  }, [])
+  const [session] = useState(() => new ClipboardSession<unknown, ClipboardCutSnapshot>(sameCutSnapshot))
+  useEffect(() => {
+    session.attach()
+    return () => session.detach()
+  }, [session])
 
   const collectSelection = useCallback(() => {
     const selectedNodes = nodesRef.current.filter((node) => node.selected)
@@ -120,36 +167,21 @@ export function useClipboard({
     }
   }, [collectSelection])
 
-  const writePayload = useCallback((payload: ClipboardPayload): Promise<boolean> => {
-    const generation = copyGeneration.current
-    const write = async () => {
-      try {
-        if (!navigator.clipboard?.writeText) return false
-        await navigator.clipboard.writeText(JSON.stringify(payload))
-        if (generation === copyGeneration.current) copyBufferRef.current = payload
-        return true
-      } catch (error) {
-        console.warn('clipboard write failed', error)
-        return false
-      }
-    }
-    const pending = pendingClipboardWrite
-    const result = pending ? pending.then(write) : write()
-    pendingClipboardWrite = result
-    void result.then(() => {
-      if (pendingClipboardWrite === result) pendingClipboardWrite = null
-    })
-    return result
-  }, [])
+  const writePayload = useCallback(async (ticket: ClipboardWriteTicket, payload: ClipboardPayload): Promise<boolean> => {
+    const written = await clipboardWriter.write(payload)
+    if (written) session.completeWrite(ticket, payload)
+    return written
+  }, [session])
 
   const handleCopy = useCallback(async () => {
-    copyGeneration.current += 1
+    const copy = session.beginCopy()
     const payload = buildCopyPayload()
     // Ordinary copy retains the existing tab-local fallback; cut requires a
     // successful system write before it can remove anything.
-    if (payload) copyBufferRef.current = payload
-    return payload ? writePayload(payload) : false
-  }, [buildCopyPayload, writePayload])
+    if (!payload) return false
+    session.retainCopy(copy, payload)
+    return writePayload(copy, payload)
+  }, [buildCopyPayload, session, writePayload])
 
   const pastePayload = useCallback((payload: ParsedCanvasDocument, offset: number) => {
     if (!payload.ui.nodes.length) return
@@ -188,9 +220,8 @@ export function useClipboard({
   }, [edgesRef, nodesRef, setEdges, setNodes, commitEdit])
 
   const handlePaste = useCallback(async () => {
-    const identity = getDocumentIdentity()
-    const generation = ++pasteGeneration.current
-    const isCurrent = () => identity === getDocumentIdentity() && generation === pasteGeneration.current
+    const paste = session.beginPaste(getDocumentIdentity())
+    const isCurrent = () => session.isPasteCurrent(paste, getDocumentIdentity())
     let payload: unknown
     let text: string | undefined
     try {
@@ -199,7 +230,7 @@ export function useClipboard({
       // A denied/unavailable system clipboard may use this tab's explicit copy.
     }
     if (!isCurrent()) return
-    if (text === undefined) payload = copyBufferRef.current
+    if (text === undefined) payload = session.fallback()
     else {
       if (!text.trim()) { alert(t('shell.clipboardEmpty')); return }
       try { payload = JSON.parse(text) }
@@ -214,51 +245,54 @@ export function useClipboard({
       try { parsed = readClipboardDocument(captured, useSettingsStore.getState().units) }
       catch (error) { alert(error instanceof Error ? error.message : String(error)); return }
       try {
-        pastePayload(parsed, 30 * (pasteCountRef.current + 1))
-        pasteCountRef.current += 1
+        pastePayload(parsed, session.nextPasteOffset(30))
+        session.completePaste(paste)
       } catch (error) { alert(error instanceof Error ? error.message : String(error)) }
     })
-  }, [pastePayload, getDocumentIdentity, requestDocumentEdit])
+  }, [pastePayload, getDocumentIdentity, requestDocumentEdit, session])
 
   const handleCut = useCallback(async () => {
-    const generation = ++copyGeneration.current
     const identity = getDocumentIdentity()
-    const nodes = nodesRef.current, edges = edgesRef.current
-    const recipes = useRecipeStore.getState().recipes
-    const canvas = useCanvasStore.getState()
-    const registry = useGlobalResourceTable.getState()
-    const environment = useSettingsStore.getState().units
+    const cut = session.beginCut(identity, captureCutSnapshot(nodesRef, edgesRef))
     // A pending cut owns these exact objects, never a later selection or draft.
-    const isCurrent = () => generation === copyGeneration.current
-      && identity === getDocumentIdentity()
-      && nodes === nodesRef.current && edges === edgesRef.current
-      && recipes === useRecipeStore.getState().recipes
-      && canvas.nodes === useCanvasStore.getState().nodes
-      && canvas.edges === useCanvasStore.getState().edges
-      && canvas.groups === useCanvasStore.getState().groups
-      && canvas.networkConfiguration === useCanvasStore.getState().networkConfiguration
-      && registry === useGlobalResourceTable.getState()
-      && environment === useSettingsStore.getState().units
+    const isCurrent = () => session.isCutCurrent(
+      cut,
+      getDocumentIdentity(),
+      captureCutSnapshot(nodesRef, edgesRef),
+    )
     const payload = buildCopyPayload()
-    if (!payload) return
-    if (!await writePayload(payload) || !isCurrent()) return
+    if (!payload) {
+      session.cancelCut(cut)
+      return
+    }
+    if (!await writePayload(cut, payload)) {
+      session.cancelCut(cut)
+      return
+    }
+    if (!isCurrent()) {
+      session.cancelCut(cut)
+      return
+    }
     requestDocumentEdit(() => {
-      if (!isCurrent()) return
-      copyGeneration.current += 1
+      if (!isCurrent()) {
+        session.cancelCut(cut)
+        return
+      }
+      session.completeCut(cut)
       onDeleteSelected()
     })
-  }, [buildCopyPayload, writePayload, onDeleteSelected, getDocumentIdentity, requestDocumentEdit, nodesRef, edgesRef])
+  }, [buildCopyPayload, writePayload, onDeleteSelected, getDocumentIdentity, requestDocumentEdit, nodesRef, edgesRef, session])
 
   const handleDuplicate = useCallback(() => {
-    copyGeneration.current += 1
+    const duplicate = session.beginCopy()
     const payload = buildCopyPayload()
     if (!payload) return
-    copyBufferRef.current = payload
+    session.retainCopy(duplicate, payload)
     try {
-      pastePayload(readClipboardDocument(payload, useSettingsStore.getState().units), 20 * (pasteCountRef.current + 1))
-      pasteCountRef.current += 1
+      pastePayload(readClipboardDocument(payload, useSettingsStore.getState().units), session.nextPasteOffset(20))
+      session.recordDuplicate()
     } catch (error) { alert(error instanceof Error ? error.message : String(error)) }
-  }, [buildCopyPayload, pastePayload])
+  }, [buildCopyPayload, pastePayload, session])
 
   return {
     handleCopy,

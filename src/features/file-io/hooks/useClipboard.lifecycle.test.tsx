@@ -127,6 +127,25 @@ it('rechecks object identity after a newly opened draft delays cut approval', as
   expect(button('Undo').disabled).toBe(true)
 })
 
+it('lets duplicate supersede a cut whose system write is still pending', async () => {
+  let finish!: () => void
+  writeText.mockImplementation(() => new Promise(resolve => { finish = resolve }))
+  mount(<Harness />)
+  click(button('Cut'))
+  const cut = fixtureValue(commands.mock.lastCall)[0]
+
+  click(button('Duplicate'))
+  expect(useCanvasStore.getState().nodes).toHaveLength(6)
+
+  await act(async () => {
+    finish()
+    await cut
+  })
+  expect(useCanvasStore.getState().nodes).toHaveLength(6)
+  click(button('Undo'))
+  expect(useCanvasStore.getState().nodes).toHaveLength(3)
+})
+
 it.each([false, true])('pastes a successfully cut graph into another document when system reading fails: %s', async readFails => {
   const view = mount(<Harness />)
   click(button('Cut'))
