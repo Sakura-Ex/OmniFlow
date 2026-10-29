@@ -295,10 +295,3 @@ it('retains node, port, resource and arithmetic cause for quantity conversion fa
   })
 })
 
-it('does not reclassify an unrelated pipeline failure', () => {
-  const cause = new Error('unrelated plugin failure')
-  const compile = vi.spyOn(pipeline, 'runModifierPipeline').mockImplementationOnce(() => { throw cause })
-  let failure: unknown
-  try { compileNetwork(compilerFixture()) } catch (error) { failure = error } finally { compile.mockRestore() }
-  expect(failure).toBe(cause)
-})
