@@ -11,7 +11,7 @@ const edges: Edge[] = [{ id: 'e', source: 'a', target: 'b' }]
 
 it('returns the original node and edge arrays when no transient presentation is required', () => {
   expect(presentFlowNodes(nodes, new Set(), new Set())).toBe(nodes)
-  const labelled = [{ ...edges[0]!, ariaLabel: 'A to B' }]
+  const labelled = [{ ...edges[0]!, className: 'custom-edge', ariaLabel: 'A to B' }, { id: 'f', source: 'b', target: 'a', ariaLabel: '' }]
   expect(presentFlowEdges(labelled, new Set(), new Set(), 'zh-CN')).toBe(labelled)
 })
 
@@ -29,4 +29,53 @@ it('replaces only highlighted nodes and edges while preserving unaffected identi
   const presentedEdges = presentFlowEdges([edge, other], new Set(), new Set(['e']), 'en')
   expect(presentedEdges[0]).not.toBe(edge)
   expect(presentedEdges[1]).toBe(other)
+})
+
+it('localizes missing edge labels from authoritative inputs while retaining existing labels and identities', () => {
+  const unlabelled: Edge = { id: 'e', source: 'source-water', target: 'target-water', sourceHandle: 'water', targetHandle: 'water' }
+  const labelled: Edge = { id: 'f', source: 'target-water', target: 'source-water', ariaLabel: 'Return water' }
+  const silent: Edge = { id: 'g', source: 'source-water', target: 'target-water', ariaLabel: '' }
+  const styled: Edge = { id: 'h', source: 'source-water', target: 'target-water', className: 'custom-edge', ariaLabel: 'Custom water link' }
+  const input = [unlabelled, labelled, silent, styled]
+  const original = structuredClone(input)
+  const locales = [
+    { locale: 'zh-CN', label: '从 source-water 到 target-water 的连线' },
+    { locale: 'en', label: 'Edge from source-water to target-water' },
+    { locale: 'zh-CN', label: '从 source-water 到 target-water 的连线' },
+  ] as const
+
+  for (const { locale, label } of locales) {
+    const presented = presentFlowEdges(input, new Set(), new Set(), locale)
+    expect(presented).not.toBe(input)
+    expect(presented[0]).not.toBe(unlabelled)
+    expect(presented[0]).toStrictEqual({ ...unlabelled, className: undefined, ariaLabel: label })
+    expect(presented[1]).toBe(labelled)
+    expect(presented[2]).toBe(silent)
+    expect(presented[3]).toEqual(styled)
+    expect(input).toStrictEqual(original)
+  }
+})
+
+it.each([
+  { name: 'inspection', inspected: ['e'], located: [], className: 'custom-edge network-inspected' },
+  { name: 'problem location', inspected: [], located: ['e'], className: 'custom-edge problem-located' },
+  { name: 'both highlights', inspected: ['e'], located: ['e'], className: 'custom-edge network-inspected problem-located' },
+])('preserves existing edge presentation with $name', ({ inspected, located, className }) => {
+  const edge: Edge = {
+    id: 'e', source: 'source-water', target: 'target-water', sourceHandle: 'water', targetHandle: 'water',
+    className: 'custom-edge', ariaLabel: 'Custom water link', selected: true,
+    style: { stroke: 'blue' }, data: { resourceId: 'water' },
+  }
+  const other: Edge = { id: 'f', source: 'target-water', target: 'source-water', ariaLabel: '' }
+  const input = [edge, other]
+  const original = structuredClone(input)
+  const presented = presentFlowEdges(input, new Set(inspected), new Set(located), 'en')
+
+  expect(presented).not.toBe(input)
+  expect(presented[0]).not.toBe(edge)
+  expect(presented[0]).toEqual({ ...edge, className })
+  expect(presented[0]?.style).toBe(edge.style)
+  expect(presented[0]?.data).toBe(edge.data)
+  expect(presented[1]).toBe(other)
+  expect(input).toStrictEqual(original)
 })
