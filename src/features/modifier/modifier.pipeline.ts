@@ -9,7 +9,7 @@ import type { ModifierTrace } from '@/common/types/computation'
 import type { PipelineContext } from './modifier.types'
 import { ensureRecipeDataShape } from './modifier.normalize'
 import { getModifierById, modifierRegistry } from './modifier.registry'
-import { validateModifierSequence } from './modifier.validation'
+import { validateModifierSequence, validateModifierState } from './modifier.validation'
 import { UnitSystem, positive, finite } from '@/common/units/UnitSystem'
 import { DEFAULT_UNIT_SNAPSHOT, defaultResourceUnit } from '@/common/units/defaults'
 import { portIdentity } from '@/common/utils/ports'
@@ -130,7 +130,9 @@ export function runModifierPipeline(rawData: RecipeNodeData, environment: UnitSn
     const modifier = getModifierById(inst.definition_id)!
     const before = ctx
     const beforeIds = ports(before).map(portIdentity)
-    const effect = modifier.evaluate(freeze({ ...ctx, instanceId: inst.instance_id }), freeze(structuredClone(inst.uiState)))
+    const state = freeze(structuredClone(inst.uiState))
+    validateModifierState(modifier, state)
+    const effect = modifier.evaluate(freeze({ ...ctx, instanceId: inst.instance_id }), state)
     const { reason, ...changes } = effect
     ctx = { ...ctx, ...changes, machineStopped: ctx.machineStopped || Boolean(effect.machineStopped) }
     const originalIds = ports({ ...ctx, ...baseline }).map(portIdentity)

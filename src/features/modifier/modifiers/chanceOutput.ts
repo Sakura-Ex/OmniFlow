@@ -27,6 +27,8 @@ export const chanceOutputModifier: RecipeModifierDefinition = {
       label: 'Probability (0-1)',
       type: 'number',
       defaultValue: 1,
+      min: 0,
+      max: 1,
     },
   ],
   evaluate: (ctx: PipelineContext, uiState: Record<string, unknown>) => {

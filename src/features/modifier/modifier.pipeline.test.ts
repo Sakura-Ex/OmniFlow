@@ -184,6 +184,32 @@ describe('final GT operating eligibility', () => {
     },
   )
 
+  it.each([
+    { input: recipe, definition: 'base_chassis_efficiency', state: { efficiency: Infinity } },
+    { input: recipe, definition: 'time_multiplier', state: { multiplier: 0 } },
+    { input: recipe, definition: 'chance_output', state: { probability: 1.1 } },
+    { input: gt, definition: 'energy_multiplier', state: { multiplier: -1 } },
+    { input: gt, definition: 'gt_parallel', state: { parallelLimit: '3' } },
+    { input: gt, definition: 'gt_overclocker', state: { perfectOverclock: 'true' } },
+  ])('rejects invalid $definition settings before they affect later modifiers', ({ input, definition, state }) => {
+    expect(() => runModifierPipeline({ ...input,
+      active_modifiers: [{ instance_id: 'invalid', definition_id: definition, uiState: state }],
+    })).toThrow(`Invalid ${definition}`)
+  })
+
+  it('rejects a negative energy multiplier before a later overwrite can mask it', () => {
+    const steps = [energy(-1, 'negative'), oc, energy(1, 'restore')]
+    expect(() => runModifierPipeline({ ...gt, active_modifiers: steps })).toThrow('Invalid energy_multiplier.multiplier')
+  })
+
+  it('rejects a nonfinite probability boost instead of silently ignoring it', () => {
+    const input: RecipeNodeData = { ...gt,
+      outputs: gt.outputs.map(output => ({ ...output, probability: 0.5 })),
+      active_modifiers: [{ instance_id: 'boost', definition_id: 'gt_probability_output', uiState: { 'boost:item:plate': Number.NaN } }],
+    }
+    expect(() => runModifierPipeline(input)).toThrow('Invalid gt_probability_output.boost:item:plate')
+  })
+
   it('skips parallel scaling and rejects operation when the hatch pool is empty', () => {
     const result = runModifierPipeline({ ...gt, recipe_type_configuration: { energyHatches: [] }, active_modifiers: [parallel] })
     expect(result.eligibility.eligible).toBe(false)
@@ -364,7 +390,7 @@ describe('deterministic Context → Effect compilation', () => {
 
   it('rejects final rates that become unrepresentable after a real time modifier', () => {
     const source: RecipeNodeData = { ...recipe, outputs: [{ category: 'item', id: 'plate', amount: 1e308, portId: 'plate' }],
-      active_modifiers: [{ instance_id: 'fast', definition_id: 'time_multiplier', uiState: { multiplier: 1e-308 } }],
+      active_modifiers: [{ instance_id: 'fast', definition_id: 'time_multiplier', uiState: { multiplier: 0.01 } }],
     }
     expect(() => runModifierPipeline(source)).toThrow('Quantity division: overflow')
     expect(previewModifierPipeline(source, DEFAULT_UNIT_SNAPSHOT)).toMatchObject({

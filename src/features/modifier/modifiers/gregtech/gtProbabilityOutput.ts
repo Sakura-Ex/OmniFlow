@@ -54,7 +54,8 @@ export const gtProbabilityOutputModifier: RecipeModifierDefinition = {
 
         const boostKey = `${BOOST_KEY_PREFIX}${buildResourceId(r.category, r.id)}`
         const boost = Number(uiState[boostKey] ?? 0)
-        if (!Number.isFinite(boost) || boost <= 0) return { ...r }
+        if (!Number.isFinite(boost) || boost < 0) throw new Error(`Invalid gt_probability_output.${boostKey}: expected a nonnegative finite number`)
+        if (boost === 0) return { ...r }
 
         const newProb = Math.min(1, sumFinite([p, multiplyFinite(boost, tierDiff, `Probability ${r.id} boost`)], `Probability ${r.id}`))
         return { ...r, probability: newProb }

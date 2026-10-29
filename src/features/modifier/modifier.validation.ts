@@ -1,4 +1,5 @@
 import type { ActiveModifier } from '@/common/types/recipe'
+import type { RecipeModifierDefinition } from './modifier.types'
 import { getModifierById } from './modifier.registry'
 
 /** A placement refusal shared by editor choices and normalization. */
@@ -50,6 +51,34 @@ export function validateModifierSequence(instances: readonly ActiveModifier[]): 
       if (!getModifierById(dependency)) throw new Error(`Unknown modifier dependency: ${dependency}`)
       const position = positions.get(dependency)
       if (position !== undefined && position >= index) throw new Error(`${definition.id} must run after ${dependency}`)
+    }
+  }
+}
+
+/** Validate declared modifier settings without rebuilding the recipe context.
+ * @param definition - Modifier whose UI schema owns the parameter contract.
+ * @param state - Persisted or editor state for this instance.
+ */
+export function validateModifierState(definition: RecipeModifierDefinition, state: Readonly<Record<string, unknown>>): void {
+  for (const control of definition.ui_schema) {
+    const raw = Object.hasOwn(state, control.key) ? state[control.key] : control.defaultValue
+    if (control.type === 'toggle') {
+      if (typeof raw !== 'boolean') throw new Error(`Invalid ${definition.id}.${control.key}: expected boolean`)
+      continue
+    }
+    if (control.type === 'select') {
+      const option = typeof raw === 'string' || typeof raw === 'number' ? String(raw) : null
+      if (option === null || (control.options?.length && !control.options.includes(option))) {
+        throw new Error(`Invalid ${definition.id}.${control.key}: unsupported option`)
+      }
+      continue
+    }
+    const value = typeof raw === 'number' ? raw
+      : typeof raw === 'string' && raw.trim() ? Number(raw) : Number.NaN
+    if (!Number.isFinite(value)
+      || (control.min !== undefined && value < control.min)
+      || (control.max !== undefined && value > control.max)) {
+      throw new Error(`Invalid ${definition.id}.${control.key}: expected a finite number in its declared range`)
     }
   }
 }
