@@ -49,11 +49,13 @@ describe('graph kind and payload boundaries', () => {
 
   it('retains node kind, data identity and calculation results for renderer layout changes', () => {
     const measured = { ...source, data: { ...source.data, actual_amounts: { ore: 3 } } }
-    const [changed] = applyGraphNodeChanges([{ type: 'position', id: 's', position: { x: 20, y: 30 } }, { type: 'select', id: 's', selected: true }], [measured])
+    const untouched = { ...source, id: 'other' }
+    const [changed, retained] = applyGraphNodeChanges([{ type: 'position', id: 's', position: { x: 20, y: 30 } }, { type: 'select', id: 's', selected: true }], [measured, untouched])
     if (!changed) throw new Error('Expected renderer to retain the source node')
     expect(changed).toMatchObject({ type: 'sourceNode', position: { x: 20, y: 30 }, selected: true })
     expect(changed.data).toBe(measured.data)
     expect(changed.data.actual_amounts).toEqual({ ore: 3 })
+    expect(retained).toBe(untouched)
     expect(applyGraphNodeChanges([{ type: 'remove', id: 's' }], [measured])).toEqual([])
   })
 
