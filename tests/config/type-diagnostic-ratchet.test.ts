@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -24,10 +24,35 @@ function project() {
     include: ['*.ts'],
   }))
   fs.writeFileSync(path.join(root, 'value.ts'), 'export const value: string = 1\n')
-  const git = (...args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: 'pipe' })
+  return { root }
+}
+
+function gitAt(root: string) {
+  return (...args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: 'pipe' })
+}
+
+let repositoryTemplate: string
+beforeAll(() => {
+  repositoryTemplate = project().root
+  // The suite owns the seed; per-test cleanup owns only its disposable copies.
+  temporary.splice(temporary.indexOf(repositoryTemplate), 1)
+  const git = gitAt(repositoryTemplate)
   git('init')
   git('add', '.')
   git('-c', 'user.name=Ratchet Test', '-c', 'user.email=ratchet@example.invalid', 'commit', '-m', 'initial')
+})
+
+afterAll(() => {
+  fs.rmSync(repositoryTemplate, { recursive: true, force: true })
+})
+
+function gitProject() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'omniflow-ratchet-'))
+  temporary.push(root)
+  // Copy the committed seed, including .git, without hardlinks or alternates.
+  // Every test owns its index, refs, objects and working tree; the seed is never mutated.
+  fs.cpSync(repositoryTemplate, root, { recursive: true })
+  const git = gitAt(root)
   return { root, git }
 }
 
@@ -89,7 +114,8 @@ describe('strict diagnostic ratchet', () => {
   })
 
   it('requires explicit initial trust and detects baseline changes against Git', () => {
-    const { root, git } = project()
+    const { root, git } = gitProject()
+    const untouched = gitProject().root
     const bytes = JSON.stringify(baseline())
     expect(() => verifyTrust(root, 'HEAD', bytes)).toThrow('absent')
     expect(verifyTrust(root, 'HEAD', bytes, sha256(bytes)).trust).toBe('explicit-bootstrap-hash')
@@ -98,12 +124,19 @@ describe('strict diagnostic ratchet', () => {
     git('add', '.')
     git('-c', 'user.name=Ratchet Test', '-c', 'user.email=ratchet@example.invalid', 'commit', '-m', 'baseline')
     expect(verifyTrust(root, 'HEAD', bytes).trust).toBe('git')
+    // The real baseline commit must not advance another copy's refs or index,
+    // nor write its baseline. Reuse this trust round trip to check isolation.
+    for (const other of [untouched, repositoryTemplate]) {
+      expect(() => verifyTrust(other, 'HEAD', bytes)).toThrow('absent')
+      expect(gitAt(other)('status', '--porcelain')).toBe('')
+      expect(fs.existsSync(path.join(other, baselinePath))).toBe(false)
+    }
     expect(() => verifyTrust(root, 'HEAD', `${bytes} `, sha256(`${bytes} `))).toThrow('Baseline changed')
     expect(() => verifyTrust(root, 'missing-ref', bytes)).toThrow()
   })
 
   it('checks real compiler diagnostics across unchanged callers and never rewrites a baseline', () => {
-    const { root, git } = project()
+    const { root, git } = gitProject()
     fs.writeFileSync(path.join(root, 'value.ts'), 'export const value = "ok"\n')
     fs.writeFileSync(path.join(root, 'caller.ts'), 'import { value } from "./value"\nexport const result: string = value\n')
     runRatchet({ root, command: 'bootstrap' })
@@ -121,7 +154,7 @@ describe('strict diagnostic ratchet', () => {
   })
 
   it('explicitly prunes fixed debt and rejects its recurrence after the reduced baseline is committed', () => {
-    const { root, git } = project()
+    const { root, git } = gitProject()
     runRatchet({ root, command: 'bootstrap' })
     const filename = path.join(root, baselinePath)
     const originalBytes = fs.readFileSync(filename, 'utf8')
@@ -147,7 +180,7 @@ describe('strict diagnostic ratchet', () => {
   })
 
   it('refuses pruning when fixed old debt is mixed with a new finding', () => {
-    const { root, git } = project()
+    const { root, git } = gitProject()
     runRatchet({ root, command: 'bootstrap' })
     git('add', '.')
     git('-c', 'user.name=Ratchet Test', '-c', 'user.email=ratchet@example.invalid', 'commit', '-m', 'baseline')

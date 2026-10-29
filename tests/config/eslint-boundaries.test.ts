@@ -3,9 +3,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import config from '../../eslint.config.js'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
-const eslint = new ESLint({ cwd: root })
+// Load the real configuration once through the test module graph rather than
+// starting a second, dynamic config-loader graph inside the first sentinel.
+const eslint = new ESLint({ cwd: root, overrideConfigFile: true, overrideConfig: config })
 
 describe('ESLint architecture boundaries', () => {
   it.each([
