@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, expectTypeOf, it } from 'vitest'
 import { compilerFixture } from '../../../fixtures/compiler/cases'
 import { splitterFixture } from '../../../fixtures/compiler/splitterCases'
 import { fixtureValue } from '../../../fixtures/assertions'
@@ -7,6 +7,7 @@ import { DEFAULT_UNIT_SNAPSHOT } from '@/common/units/defaults'
 import { UnitSystem } from '@/common/units/UnitSystem'
 import { portKey } from '@/common/utils/portAddress'
 import { NetworkConfigurationSchema, emptyNetworkConfiguration } from './networkConfig'
+import type { ModifierPipelinePayload } from '@/features/modifier/modifier.pipeline'
 import type { NetworkCompileInput } from './networkCompiler'
 import { collectPorts } from './networkCompiler/ports'
 import { assembleNetworks } from './networkCompiler/networks'
@@ -24,6 +25,17 @@ function collect(input: NetworkCompileInput) {
 }
 
 describe('networkCompiler port collection boundary', () => {
+  it('preserves the pipeline quantity contract in collected and compiled recipe evidence', () => {
+    /** Recipe evidence at the collection boundary. */
+    type CollectedRecipe = ReturnType<typeof collectPorts>['recipes'][string]
+    /** Recipe evidence returned by the public compiler. */
+    type CompiledRecipe = ReturnType<typeof import('./networkCompiler').compileNetwork>['recipes'][string]
+    expectTypeOf<CollectedRecipe>().toEqualTypeOf<ModifierPipelinePayload>()
+    expectTypeOf<CompiledRecipe>().toEqualTypeOf<ModifierPipelinePayload>()
+    const { collected } = collect(compilerFixture())
+    expect(fixtureValue(collected.recipes.r).final_ports.map(({ port }) => port.quantity_amount)).toEqual([1, 1])
+  })
+
   it('keeps accelerated flow separate from fixed installed capacity and canonical units', () => {
     const input = compilerFixture()
     const recipe = fixtureValue(input.recipes.r)

@@ -7,7 +7,7 @@
     "configHash": "bfdd43b704182a229586121f6b2d8e1c4e277b9137800aa2c21e7662b5f0345f",
     "fingerprintVersion": 2
   },
-  "total": 1013,
+  "total": 1005,
   "diagnostics": [
     {
       "fingerprint": "0071f053cdbf7d7985945be29bf956b98ab4c782284b977ec5d3e32946f71648",
@@ -816,22 +816,6 @@
         "ArrowFunction:(change)"
       ],
       "span": "{ ...before[1], nodeIds: ['c', 'b'] }",
-      "count": 1
-    },
-    {
-      "fingerprint": "1016771a5984b78223f49f7469f49855e48b3e3730605d78dcd884ea2a63708f",
-      "tool": "typescript",
-      "code": 2345,
-      "file": "src/features/canvas/recipePortPresentation.test.ts",
-      "category": "Error",
-      "message": "Argument of type 'NormalizedResource | undefined' is not assignable to parameter of type 'NormalizedResource'.\n  Type 'undefined' is not assignable to type 'NormalizedResource'.",
-      "context": "const capacity = recipePortPresentation(payload.recipe_inputs[0], payload, 1.2, units, category, { kind: 'capacity', available: 3 })",
-      "scope": [
-        "Call:it('keeps capacity and state as prefixed quantities without flow time denominators')",
-        "ArrowFunction:()",
-        "VariableDeclaration:capacity"
-      ],
-      "span": "payload.recipe_inputs[0]",
       "count": 1
     },
     {
@@ -2448,22 +2432,6 @@
         "VariableDeclaration:response"
       ],
       "span": "responses[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "2bce334f7e8cdb65c48e5a54e0bd12f12468e935541fa944f52116d8c9f22739",
-      "tool": "typescript",
-      "code": 2345,
-      "file": "src/features/canvas/recipePortPresentation.test.ts",
-      "category": "Error",
-      "message": "Argument of type 'NormalizedResource | undefined' is not assignable to parameter of type 'NormalizedResource'.\n  Type 'undefined' is not assignable to type 'NormalizedResource'.",
-      "context": "const presentation = recipePortPresentation(payload.recipe_inputs[0], payload, 1.2, units, category)",
-      "scope": [
-        "Call:it('localizes presentation prefixes while retaining numeric rate values and resource identity')",
-        "ArrowFunction:()",
-        "VariableDeclaration:presentation"
-      ],
-      "span": "payload.recipe_inputs[0]",
       "count": 1
     },
     {
@@ -4134,22 +4102,6 @@
         "ArrowFunction:()"
       ],
       "span": "restored.domain.recipes.cooling",
-      "count": 1
-    },
-    {
-      "fingerprint": "481f00f62d070d5c63d111422f28c9086ce4542add3e71f782aa4ccffcbf6a26",
-      "tool": "typescript",
-      "code": 2345,
-      "file": "src/features/canvas/recipePortPresentation.test.ts",
-      "category": "Error",
-      "message": "Argument of type 'NormalizedResource | undefined' is not assignable to parameter of type 'NormalizedResource'.\n  Type 'undefined' is not assignable to type 'NormalizedResource'.",
-      "context": "const presentation = recipePortPresentation(payload.recipe_inputs[0], payload, 640, units, category)",
-      "scope": [
-        "Call:it('retains time denominators for per-tick coefficients and canonical actual rates')",
-        "ArrowFunction:()",
-        "VariableDeclaration:presentation"
-      ],
-      "span": "payload.recipe_inputs[0]",
       "count": 1
     },
     {
@@ -5957,21 +5909,6 @@
         "ArrowFunction:()"
       ],
       "span": "document.domain.recipes['node-2'].base_outputs?.[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "626764d84b8518cf77584de2114a520769bd0caeb087e9ba442f3777698ab15f",
-      "tool": "typescript",
-      "code": 2345,
-      "file": "src/features/canvas/recipePortPresentation.test.ts",
-      "category": "Error",
-      "message": "Argument of type 'NormalizedResource | undefined' is not assignable to parameter of type 'NormalizedResource'.\n  Type 'undefined' is not assignable to type 'NormalizedResource'.",
-      "context": "expect(recipePortPresentation(payload.recipe_inputs[0], payload, 1.2, units, category).rate).toBe('实际 1 200 mL/s')",
-      "scope": [
-        "Call:it('shows verified gross throughput separately from per-machine coefficients and unknown actual flow')",
-        "ArrowFunction:()"
-      ],
-      "span": "payload.recipe_inputs[0]",
       "count": 1
     },
     {
@@ -8075,22 +8012,6 @@
       "count": 1
     },
     {
-      "fingerprint": "8c302b3b01915f3685016343595ab1bbef61766e59025feb2edaecfe70de1d58",
-      "tool": "typescript",
-      "code": 2345,
-      "file": "src/features/canvas/recipePortPresentation.test.ts",
-      "category": "Error",
-      "message": "Argument of type 'NormalizedResource | undefined' is not assignable to parameter of type 'NormalizedResource'.\n  Type 'undefined' is not assignable to type 'NormalizedResource'.",
-      "context": "const labels = recipePortPresentation(payload.recipe_inputs[0], payload, 4, units, category, { kind: 'capacity', available: 5 })",
-      "scope": [
-        "Call:it('displays the original capacity quantity rather than its cycle-normalized flow')",
-        "ArrowFunction:()",
-        "VariableDeclaration:labels"
-      ],
-      "span": "payload.recipe_inputs[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "8c51cb05137e15ea57786340aa12c13671d30c830060155e633ff80242fff5a2",
       "tool": "typescript",
       "code": 2322,
@@ -9181,22 +9102,6 @@
         "PropertyAssignment:id"
       ],
       "span": "model.request.variables[term.col]",
-      "count": 1
-    },
-    {
-      "fingerprint": "9e96ea9513c5fb6d748c09cc096ae495fe47088fe2f461961d24d434bbded184",
-      "tool": "typescript",
-      "code": 2345,
-      "file": "src/features/canvas/recipePortPresentation.test.ts",
-      "category": "Error",
-      "message": "Argument of type 'NormalizedResource | undefined' is not assignable to parameter of type 'NormalizedResource'.\n  Type 'undefined' is not assignable to type 'NormalizedResource'.",
-      "context": "const unsolved = recipePortPresentation(payload.recipe_inputs[0], payload, undefined, units, category)",
-      "scope": [
-        "Call:it('shows verified gross throughput separately from per-machine coefficients and unknown actual flow')",
-        "ArrowFunction:()",
-        "VariableDeclaration:unsolved"
-      ],
-      "span": "payload.recipe_inputs[0]",
       "count": 1
     },
     {
@@ -11440,22 +11345,6 @@
       "count": 1
     },
     {
-      "fingerprint": "c43f8833aada3b10e81fae8c303e4fc33dbb8096d32317f73ca6d928e874a01e",
-      "tool": "typescript",
-      "code": 2345,
-      "file": "src/features/canvas/recipePortPresentation.test.ts",
-      "category": "Error",
-      "message": "Argument of type 'NormalizedResource | undefined' is not assignable to parameter of type 'NormalizedResource'.\n  Type 'undefined' is not assignable to type 'NormalizedResource'.",
-      "context": "const labels = recipePortPresentation(payload.recipe_inputs[0], payload, 0, units, category)",
-      "scope": [
-        "Call:it('keeps zero-loss inventory occupancy distinct from zero actual consumption')",
-        "ArrowFunction:()",
-        "VariableDeclaration:labels"
-      ],
-      "span": "payload.recipe_inputs[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "c531d7f68235f606ebb8410ea36920831396cfc54e682702e6c87cdceaab35bd",
       "tool": "typescript",
       "code": 18048,
@@ -13207,22 +13096,6 @@
         "ArrowFunction:()"
       ],
       "span": "input.recipes.r",
-      "count": 1
-    },
-    {
-      "fingerprint": "dfc02f9ce338499d73204e8783fdfe23124c7939a6658914359f490168e1d62c",
-      "tool": "typescript",
-      "code": 2345,
-      "file": "src/features/canvas/recipePortPresentation.test.ts",
-      "category": "Error",
-      "message": "Argument of type 'NormalizedResource | undefined' is not assignable to parameter of type 'NormalizedResource'.\n  Type 'undefined' is not assignable to type 'NormalizedResource'.",
-      "context": "const state = recipePortPresentation(payload.recipe_inputs[0], payload, undefined, units, category, { kind: 'state', actual: 2.5 })",
-      "scope": [
-        "Call:it('keeps capacity and state as prefixed quantities without flow time denominators')",
-        "ArrowFunction:()",
-        "VariableDeclaration:state"
-      ],
-      "span": "payload.recipe_inputs[0]",
       "count": 1
     },
     {

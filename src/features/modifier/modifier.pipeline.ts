@@ -3,7 +3,7 @@ import { validateRecipeResourceCategories } from '@/common/utils/recipeResources
 import { multiplyFinite, sumFinite } from '@/common/numeric/finiteArithmetic'
 import { recipeTypeRegistry } from '@/data/recipeTypes'
 import type { RecipeNodeData } from '@/common/types/recipe'
-import type { Resource, ComputedNodePayload, NormalizedResource } from '@/common/types/resource'
+import type { Resource, ComputedNodePayload } from '@/common/types/resource'
 import type { UnitSnapshot } from '@/common/types/units'
 import type { ModifierTrace } from '@/common/types/computation'
 import type { PipelineContext } from './modifier.types'
@@ -14,6 +14,21 @@ import { UnitSystem, positive, finite } from '@/common/units/UnitSystem'
 import { DEFAULT_UNIT_SNAPSHOT, defaultResourceUnit } from '@/common/units/defaults'
 import { portIdentity } from '@/common/utils/ports'
 export { ensureRecipeDataShape }
+
+/** Final pipeline resource with canonical quantity before rate/consumption normalization. */
+export interface PipelineResource extends Resource {
+  quantity_amount: number
+  is_utility: boolean
+}
+
+/** Runtime pipeline output; legacy computed caches retain their broader shared contract. */
+export interface ModifierPipelinePayload extends ComputedNodePayload {
+  recipe_inputs: PipelineResource[]
+  recipe_outputs: PipelineResource[]
+  utility_inputs: PipelineResource[]
+  utility_outputs: PipelineResource[]
+  final_ports: { port: PipelineResource; direction: 'input' | 'output' }[]
+}
 
 /** Node-local conversion evidence, completed with node identity by the compiler. */
 export class ResourceConversionError extends Error {
@@ -67,7 +82,7 @@ export function computationKey(data: RecipeNodeData, environment: UnitSnapshot):
   const { _computed, ...recipe } = data
   void _computed
   const definition = recipeTypeRegistry[data.recipe_type_id ?? '']
-  return JSON.stringify([recipe, environment, definition ? [definition.id, definition.version] : null, Object.values(modifierRegistry).map((m) => [m.id, m.apiVersion, m.version])], (key, value) => key === 'displayUnit' ? undefined : value)
+  return JSON.stringify([recipe, environment, definition ? [definition.id, definition.version] : null, Object.values(modifierRegistry).map((m) => [m.id, m.apiVersion, m.version])], (key: string, value: unknown) => key === 'displayUnit' ? undefined : value)
 }
 
 /**
@@ -92,7 +107,7 @@ export function normalizeRate(res: Resource, duration: number, units = new UnitS
  * @param rawData - Editable recipe snapshot before shaping.
  * @param environment - Serializable environment, definitions and prefixes.
  */
-export function runModifierPipeline(rawData: RecipeNodeData, environment: UnitSnapshot = DEFAULT_UNIT_SNAPSHOT): ComputedNodePayload {
+export function runModifierPipeline(rawData: RecipeNodeData, environment: UnitSnapshot = DEFAULT_UNIT_SNAPSHOT): ModifierPipelinePayload {
   const units = new UnitSystem(environment)
   validateRecipeResourceCategories(rawData)
   const normalized = ensureRecipeDataShape(rawData)
@@ -150,7 +165,7 @@ export function runModifierPipeline(rawData: RecipeNodeData, environment: UnitSn
   // their numeric/unit checks belong to the final conversion below, not every step.
   validate(ctx)
   const dur = positive(ctx.durationSeconds)
-  const toNormalized = (resources: readonly Resource[]): NormalizedResource[] => resources.map((res) => withResourceConversionContext(res, () => ({ ...res,
+  const toNormalized = (resources: readonly Resource[]): PipelineResource[] => resources.map((res) => withResourceConversionContext(res, () => ({ ...res,
     quantity_amount: multiplyFinite(res.amount, units.registry.normalize(res.unit ?? defaultResourceUnit(res.category, res.id)).scale, `Resource ${res.id} quantity`),
     amount: normalizeRate(res, dur, units), time_base: res.time_base ?? 'per_cycle', is_utility: Boolean(res.is_utility) })))
   const recipe_inputs = toNormalized(ctx.recipeInputs)
@@ -195,7 +210,7 @@ export function flattenForBackend(payload: ComputedNodePayload): { inputs: Recor
  * @param data - Editable recipe snapshot.
  * @param environment - Serializable environment, definitions and prefixes.
  */
-export function previewModifierPipeline(data: RecipeNodeData, environment: UnitSnapshot): ComputedNodePayload {
+export function previewModifierPipeline(data: RecipeNodeData, environment: UnitSnapshot): ModifierPipelinePayload {
   try { return runModifierPipeline(data, environment) }
   catch (error) {
     const reasons = [error instanceof Error ? error.message : String(error)]

@@ -2,10 +2,9 @@ import { multiplyFinite, divideFinite } from '@/common/numeric/finiteArithmetic'
 import { stripCalculationResults } from '@/common/utils/calculationState'
 import type { GraphNode as Node } from '@/common/types/graphNode'
 import type { EndpointPort } from '@/common/types/recipe'
-import type { ComputedNodePayload } from '@/common/types/resource'
 import type { UnitExpression, UnitSnapshot } from '@/common/types/units'
 import type { LPRequest } from '@/common/types/lp'
-import { ResourceConversionError, runModifierPipeline } from '@/features/modifier/modifier.pipeline'
+import { type ModifierPipelinePayload, ResourceConversionError, runModifierPipeline } from '@/features/modifier/modifier.pipeline'
 import type { UnitSystem } from '@/common/units/UnitSystem'
 import { defaultResourceUnit } from '@/common/units/defaults'
 import { identifyPorts, portIdentity } from '@/common/utils/ports'
@@ -18,6 +17,11 @@ import { splitterPorts } from '../splitter'
 import { resolveMachineLimits } from '../machineLimits'
 import { stable } from './identity'
 import type { CompiledNetwork, CompiledPort, ModelOrigin, NetworkCompileInput } from './types'
+
+/** Preserve pipeline evidence until quantity projection without widening it to editable ports. */
+type CollectedGraphPort =
+  | { source: 'recipe'; value: GraphPort & { port: ModifierPipelinePayload['final_ports'][number]['port'] } }
+  | { source: 'raw'; value: GraphPort }
 
 /** Machine/splitter bounds and evidence in deterministic LP column order. */
 interface CollectedOperation {
@@ -51,13 +55,13 @@ export function collectPorts(input: Pick<NetworkCompileInput, 'nodes' | 'recipes
   const rateUnitCache = new Map<string, UnitExpression>()
   const operations: CollectedOperation[] = []
   for (const node of nodes) {
-    let graph: GraphPort[]
+    let graph: CollectedGraphPort[]
     let operation: number | null = null
     switch (node.type) {
       case 'recipeNode': {
         const recipe = input.recipes[node.id]
         if (!recipe) throw new Error(`Missing recipe: ${node.id}`)
-        let payload: ComputedNodePayload
+        let payload: ModifierPipelinePayload
         try { payload = runModifierPipeline(recipe, environment) }
         catch (error) {
           if (error instanceof ResourceConversionError) throw new Error(`Port ${portKey(node.id, error.portId)}: ${JSON.stringify(error.message)}`, { cause: error })
@@ -76,34 +80,35 @@ export function collectPorts(input: Pick<NetworkCompileInput, 'nodes' | 'recipes
           // Resolve here to retain node-local arithmetic failure order before port conversion.
           objectiveCoefficient: objective ? divideFinite(objective.weight, objective.scale, `Objective ${node.id}`) : undefined,
         })
-        graph = payload.final_ports.map(({ port, direction }) => ({ nodeId: node.id, portId: portIdentity(port), direction, resourceId: buildResourceId(port.category, port.id), port }))
+        graph = payload.final_ports.map(({ port, direction }) => ({ source: 'recipe', value: { nodeId: node.id, portId: portIdentity(port), direction, resourceId: buildResourceId(port.category, port.id), port } }))
         break
       }
       case 'splitterNode': {
         const data = SplitterNodeDataSchema.parse(stripCalculationResults(node.data))
-        graph = splitterPorts(node.id, data)
+        graph = splitterPorts(node.id, data).map(value => ({ source: 'raw', value }))
         operation = operations.length
         operations.push({
           variable: { id: `splitter:${node.id}`, lower: 0, upper: data.capacity },
-          origin: { kind: 'splitter', nodeId: node.id, portKeys: graph.map(port => portKey(node.id, port.portId)) },
+          origin: { kind: 'splitter', nodeId: node.id, portKeys: graph.map(({ value }) => portKey(node.id, value.portId)) },
         })
         break
       }
       case 'sourceNode':
       case 'targetNode': {
-        graph = identifyPorts<EndpointPort>(node.data.ports ?? [], 'endpoint').map(port => ({ nodeId: node.id, portId: portIdentity(port), direction: node.type === 'sourceNode' ? 'output' : 'input', resourceId: buildResourceId(port.category, port.id), port }))
+        graph = identifyPorts<EndpointPort>(node.data.ports ?? [], 'endpoint').map(port => ({ source: 'raw', value: { nodeId: node.id, portId: portIdentity(port), direction: node.type === 'sourceNode' ? 'output' : 'input', resourceId: buildResourceId(port.category, port.id), port } }))
         if (!graph.length) throw new Error(`Endpoint ${node.id} has no ports`)
         break
       }
     }
-    for (const graphPort of graph) {
+    for (const entry of graph) {
+      const graphPort = entry.value
       const key = portKey(node.id, graphPort.portId)
       const policy = configuration.ports[key]
       const semantics = policy?.semantics.kind ?? 'flow'
-      const quantity = node.type === 'recipeNode' ? graphPort.port.quantity_amount : multiplyFinite(graphPort.port.amount, units.registry.normalize(graphPort.port.unit ?? defaultResourceUnit(graphPort.port.category, graphPort.port.id)).scale, `Port ${key} quantity`)
+      const quantity = entry.source === 'recipe' ? entry.value.port.quantity_amount : multiplyFinite(graphPort.port.amount, units.registry.normalize(graphPort.port.unit ?? defaultResourceUnit(graphPort.port.category, graphPort.port.id)).scale, `Port ${key} quantity`)
       const amount = semantics === 'flow'
         ? node.type === 'recipeNode' || node.type === 'splitterNode' ? graphPort.port.amount : units.toRate(graphPort.port.amount, graphPort.port.unit ?? defaultResourceUnit(graphPort.port.category, graphPort.port.id), 'rate_per_sec', 1)
-        : typeof quantity === 'number' ? quantity : NaN
+        : quantity
       if (semantics !== 'flow' && (graphPort.port.probability ?? 1) !== 1) throw new Error(`Non-flow quantities require deterministic amounts: ${key}`)
       if (!Number.isFinite(amount) || amount < 0 || !graphPort.port.id.trim()) throw new Error(`Invalid quantity/resource: ${key}`)
       const resourceUnit = graphPort.port.unit ?? defaultResourceUnit(graphPort.port.category, graphPort.port.id)

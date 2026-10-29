@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 import type { RecipeNodeData } from '@/common/types/recipe'
-import type { Resource } from '@/common/types/resource'
+import type { Resource, ComputedNodePayload, NormalizedResource } from '@/common/types/resource'
 import { DEFAULT_UNIT_SNAPSHOT } from '@/common/units/defaults'
 import { modifierRegistry } from './modifier.registry'
 import { runModifierPipeline, flattenForBackend, computationKey, previewModifierPipeline } from './modifier.pipeline'
@@ -10,6 +10,7 @@ import { captureRecipeTypeUtilityOverrides } from './recipeTypeUtilities'
 import { recipeTypeRegistry } from '@/data/recipeTypes'
 import { UnitSystem } from '@/common/units/UnitSystem'
 import { validateModifierState } from './modifier.validation'
+import type { ModifierPipelinePayload, PipelineResource } from './modifier.pipeline'
 import type { RecipeModifierDefinition } from './modifier.types'
 import { GT_PARALLEL_LIMITS } from './modifiers/gregtech/gtParallel'
 
@@ -665,4 +666,38 @@ it('rejects probability underflow at normalization and modifier boundaries while
   expect(runModifierPipeline({ ...tiny, outputs: [{ ...tiny.outputs[0]!, probability: 0 }] }).recipe_outputs[0]!.amount).toBe(0)
   const chance = { ...recipe, outputs: [{ category: 'item', id: 'tiny', amount: 1e-200 }], active_modifiers: [{ instance_id: 'chance', definition_id: 'chance_output', uiState: { probability: 1e-200 } }] }
   expect(() => runModifierPipeline(chance)).toThrow(/Chance tiny amount: underflow/)
+})
+
+it('requires canonical quantity on every pipeline output while accepting legacy computed consumers', () => {
+  /** Actual pipeline return contract, including every grouped projection. */
+  type Output = ReturnType<typeof runModifierPipeline>
+  /** All resource collections emitted by the pipeline. */
+  type Group = 'recipe_inputs' | 'recipe_outputs' | 'utility_inputs' | 'utility_outputs'
+  expectTypeOf<Output>().toEqualTypeOf<ModifierPipelinePayload>()
+  expectTypeOf<ReturnType<typeof previewModifierPipeline>>().toEqualTypeOf<Output>()
+  expectTypeOf<Output[Group][number]>().toEqualTypeOf<PipelineResource>()
+  expectTypeOf<Output['final_ports'][number]['port']>().toEqualTypeOf<PipelineResource>()
+  expectTypeOf<PipelineResource>().toExtend<NormalizedResource>()
+  expectTypeOf<PipelineResource['quantity_amount']>().toEqualTypeOf<number>()
+  expectTypeOf<NormalizedResource>().not.toExtend<PipelineResource>()
+  expectTypeOf<Resource & { is_utility: boolean; quantity_amount: undefined }>().not.toExtend<PipelineResource>()
+  expectTypeOf<ComputedNodePayload>().not.toExtend<Output>()
+  expectTypeOf<Output>().toExtend<ComputedNodePayload>()
+  const legacy: NormalizedResource = { category: 'item', id: 'legacy', amount: 2, is_utility: false }
+  expect(legacy.quantity_amount).toBeUndefined()
+})
+
+it.each([0, 2000])('retains canonical quantity %s across all groups independently of normalized rates', amount => {
+  const port: Resource = { category: 'fluid', id: 'water', amount, unit: [{ baseUnitId: 'L', prefixId: 'milli', exponent: 1 }], time_base: 'rate_per_tick' }
+  const result = runModifierPipeline({ ...recipe,
+    inputs: [{ ...port, portId: 'in', consumable: false }],
+    outputs: [{ ...port, portId: 'out', probability: 0.25 }],
+    base_utility_inputs: [{ ...port, portId: 'utility-in', probability: 0 }],
+    base_utility_outputs: [{ ...port, portId: 'utility-out' }],
+  })
+  expect(result.recipe_inputs.map(p => [p.quantity_amount, p.amount])).toEqual([[amount / 1000, 0]])
+  expect(result.recipe_outputs.map(p => [p.quantity_amount, p.amount])).toEqual([[amount / 1000, amount / 1000 * 5]])
+  expect(result.utility_inputs.map(p => [p.quantity_amount, p.amount])).toEqual([[amount / 1000, 0]])
+  expect(result.utility_outputs.map(p => [p.quantity_amount, p.amount])).toEqual([[amount / 1000, amount / 1000 * 20]])
+  expect(result.final_ports.map(({ port: p }) => p.quantity_amount)).toEqual(Array.from({ length: 4 }, () => amount / 1000))
 })

@@ -1,7 +1,7 @@
 import type { Edge } from 'reactflow'
 import type { GraphNode as Node } from '@/common/types/graphNode'
 import type { RecipeNodeData } from '@/common/types/recipe'
-import type { ComputedNodePayload } from '@/common/types/resource'
+import type { ModifierPipelinePayload } from '@/features/modifier/modifier.pipeline'
 import type { UnitSnapshot, UnitExpression } from '@/common/types/units'
 import type { LPRequest } from '@/common/types/lp'
 import type { NetworkConfiguration } from '../networkConfig'
@@ -41,7 +41,7 @@ export interface CompiledNetwork {
   fingerprint: string
   ports: CompiledPort[]
   nets: CompiledNet[]
-  recipes: Record<string, ComputedNodePayload>
+  recipes: Record<string, ModifierPipelinePayload>
   provenance: { variables: ModelOrigin[]; rows: Record<string, ModelOrigin> }
 }
 /** Explicit immutable inputs; no store is read during compilation. */
