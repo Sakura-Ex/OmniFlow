@@ -1,3 +1,4 @@
+import { fixtureValue } from '../../../fixtures/assertions'
 import { splitterNode } from '../../../fixtures/graphNodes'
 import { expect, it, vi } from 'vitest'
 import { compilerFixture } from '../../../fixtures/compiler/cases'
@@ -6,20 +7,24 @@ import { compareTrialObjectives, constraintTrialGroups, prepareCapacityAnalysis,
 import { costAnalysisTargets } from './constraintTrialChoices'
 import { compileNetwork } from './networkCompiler'
 import { portKey } from '@/common/utils/portAddress'
-import { LPResponseSchema, type LPRequest } from '@/common/types/lp'
+import { LPResponseSchema, type LPRequest, type LPResponse } from '@/common/types/lp'
 import responses from '../../../fixtures/diagnostics/responses.json'
 
 const source = { kind: 'boundary' as const, portKey: portKey('s', 's'), upper: 15 }
-const infeasible = (request: LPRequest) => LPResponseSchema.parse({ ...responses[0].original,
+/** Resolve a solver response while preserving request identity and rejection semantics. */
+type Solve = (request: LPRequest) => Promise<LPResponse>
+
+// Parse inside the executor so fixture errors reject rather than escape synchronously.
+const infeasible: Solve = request => new Promise(resolve => resolve(LPResponseSchema.parse({ ...fixtureValue(responses[0]).original,
   request_id: request.request_id, document_revision: request.document_revision, compiler_fingerprint: request.compiler_fingerprint, model_stats: null,
-})
+})))
 
 it('enumerates every selected combination once, with small sets first and a bounded search', () => {
   const changes = Array.from({ length: 5 }, (_, index) => ({ kind: 'operation' as const, nodeId: String(index), upper: index + 1 }))
   const groups = constraintTrialGroups(changes, 'combinations')
   expect(groups).toHaveLength(31)
   expect(new Set(groups.map(group => JSON.stringify(group)))).toHaveProperty('size', 31)
-  expect(groups.map(group => group.length)).toEqual([...Array(5).fill(1), ...Array(10).fill(2), ...Array(10).fill(3), ...Array(5).fill(4), 5])
+  expect(groups.map(group => group.length)).toEqual([...Array.from({ length: 5 }, () => 1), ...Array.from({ length: 10 }, () => 2), ...Array.from({ length: 10 }, () => 3), ...Array.from({ length: 5 }, () => 4), 5])
   changes[0].upper = 99
   expect(groups[0][0].upper).toBe(1)
   expect(() => constraintTrialGroups([...changes, source], 'combinations')).toThrow('at most 5')
@@ -29,7 +34,7 @@ it('solves subsets against one baseline and retains captured change values acros
   const input = compilerFixture()
   input.configuration!.machines.r = { installed: null, operatingUpper: 10 }
   const changes = [{ ...source }, { kind: 'operation' as const, nodeId: 'r', upper: 15 }]
-  const solve = vi.fn(async (request: LPRequest) => { changes[0].upper = 99; return infeasible(request) })
+  const solve = vi.fn<Solve>(request => { fixtureValue(changes[0]).upper = 99; return infeasible(request) })
   const result = await runConstraintTrials({ input, changes, mode: 'combinations', objectiveId: 'priority:0', requestPrefix: 'search', budgetMs: 1000, isCurrent: () => true, solve })
   expect(result.plannedTrials).toBe(3)
   expect(result.trials.map(item => item.trial.changes.length)).toEqual([1, 1, 2])
@@ -37,7 +42,7 @@ it('solves subsets against one baseline and retains captured change values acros
   expect(solve).toHaveBeenCalledTimes(4)
   let clock = 0
   const partial = await runConstraintTrials({ input, changes, mode: 'combinations', objectiveId: 'priority:0', requestPrefix: 'partial', budgetMs: 100, isCurrent: () => true, now: () => clock,
-    solve: async request => { if (request.request_id.endsWith(':1')) clock = 101; return infeasible(request) },
+    solve: request => { if (request.request_id.endsWith(':1')) clock = 101; return infeasible(request) },
   })
   expect(partial).toMatchObject({ status: 'budget_exhausted', plannedTrials: 3 })
   expect(partial.trials).toHaveLength(1)
@@ -111,9 +116,9 @@ it('keeps fixed installation and splitter ratios when trialing their operating b
   expect(machine.input.configuration!.machines.r).toEqual({ installed: 2, existing: 1, operatingUpper: 3 })
   expect(machine.model.request.variables[0].upper).toBe(2)
   const split = splitterFixture()
-  splitterNode(split.nodes.find(node => node.id === 'f')!).data.capacity = 5
+  splitterNode(split.nodes.find(node => node.id === 'f')).data.capacity = 5
   const trial = prepareConstraintTrial(split, { kind: 'splitter', nodeId: 'f', upper: 10 }, 'split')
-  expect(splitterNode(trial.input.nodes.find(node => node.id === 'f')!).data.outputs).toEqual(splitterNode(split.nodes.find(node => node.id === 'f')!).data.outputs)
+  expect(splitterNode(trial.input.nodes.find(node => node.id === 'f')).data.outputs).toEqual(splitterNode(split.nodes.find(node => node.id === 'f')).data.outputs)
   expect(trial.model.request.equalities).toEqual(compileNetwork(split).request.equalities)
 })
 
@@ -145,7 +150,7 @@ it('compiles and dispatches joint increases together while preserving baseline a
   expect(() => prepareConstraintTrialGroup(input, [source, { ...operation, upper: 0 }], 'invalid')).toThrow('increase')
   expect(() => prepareConstraintTrialGroup(input, [source, { ...source, upper: 20 }], 'duplicate')).toThrow('only once')
   expect(input).toEqual(before)
-  const solve = vi.fn(async (request: LPRequest) => infeasible(request))
+  const solve = vi.fn<Solve>(infeasible)
   const result = await runConstraintTrials({ input, objectiveId: 'priority:0', changes: [source, operation], mode: 'joint', requestPrefix: 'joint', budgetMs: 1000, isCurrent: () => true, solve })
   expect(solve.mock.calls.map(([request]) => request.request_id)).toEqual(['joint:baseline', 'joint:0'])
   expect(result.trials).toHaveLength(1)
@@ -174,7 +179,7 @@ it('reports tradeoffs across all priorities and withholds ranking for incomplete
 
 it('uses unique identities and independent candidates without writing the input', async () => {
   const input = compilerFixture(), before = structuredClone(input)
-  const solve = vi.fn(async (request: LPRequest) => infeasible(request))
+  const solve = vi.fn<Solve>(infeasible)
   const result = await runConstraintTrials({ input, objectiveId: 'priority:0', changes: [source, { ...source, upper: 20 }], requestPrefix: 'run', budgetMs: 1000, isCurrent: () => true, solve })
   expect(result.status).toBe('complete')
   expect(result.trials.map(item => item.trial.changes[0].before)).toEqual([10, 10])
@@ -184,7 +189,7 @@ it('uses unique identities and independent candidates without writing the input'
 
 it('discards a superseded in-flight response and does not dispatch further trials', async () => {
   let current = true
-  const solve = vi.fn(async (request: LPRequest) => { current = false; return infeasible(request) })
+  const solve = vi.fn<Solve>(request => { current = false; return infeasible(request) })
   const result = await runConstraintTrials({ input: compilerFixture(), objectiveId: 'priority:0', changes: [source], requestPrefix: 'cancel', budgetMs: 1000, isCurrent: () => current, solve })
   expect(result).toEqual({ status: 'cancelled', objectiveId: 'priority:0', plannedTrials: 1, trials: [] })
   expect(solve).toHaveBeenCalledOnce()
@@ -192,7 +197,7 @@ it('discards a superseded in-flight response and does not dispatch further trial
 
 it('stops at the shared deadline', async () => {
   let clock = 0
-  const solve = vi.fn(async (request: LPRequest) => { clock = 100; return infeasible(request) })
+  const solve = vi.fn<Solve>(request => { clock = 100; return infeasible(request) })
   const options = { input: compilerFixture(), objectiveId: 'priority:0', changes: [source], requestPrefix: 'budget', budgetMs: 100, isCurrent: () => true }
   expect((await runConstraintTrials({ ...options, solve, now: () => clock })).status).toBe('budget_exhausted')
   expect(solve).toHaveBeenCalledOnce()
@@ -201,8 +206,8 @@ it('stops at the shared deadline', async () => {
 it('retains completed evidence when transport reaches the deadline and preserves earlier errors', async () => {
   let clock = 0
   const failure = new Error('transport failed')
-  const solve = vi.fn(async (request: LPRequest) => {
-    if (request.request_id.endsWith(':1')) { clock = 100; throw failure }
+  const solve = vi.fn<Solve>(request => {
+    if (request.request_id.endsWith(':1')) { clock = 100; return Promise.reject(failure) }
     return infeasible(request)
   })
   const options = { input: compilerFixture(), objectiveId: 'priority:0', changes: [source, { ...source, upper: 20 }], requestPrefix: 'deadline', budgetMs: 100, isCurrent: () => true, now: () => clock }
@@ -212,6 +217,6 @@ it('retains completed evidence when transport reaches the deadline and preserves
   expect(result.trials).toHaveLength(1)
   expect(solve).toHaveBeenCalledTimes(3)
   clock = 0
-  await expect(runConstraintTrials({ ...options, solve: async () => { throw failure } })).rejects.toBe(failure)
-  expect(await runConstraintTrials({ ...options, solve: async () => { clock = 100; throw failure }, isCurrent: () => clock === 0 })).toEqual({ status: 'cancelled', objectiveId: 'priority:0', plannedTrials: 2, trials: [] })
+  await expect(runConstraintTrials({ ...options, solve: vi.fn<Solve>().mockRejectedValue(failure) })).rejects.toBe(failure)
+  expect(await runConstraintTrials({ ...options, solve: () => { clock = 100; return Promise.reject(failure) }, isCurrent: () => clock === 0 })).toEqual({ status: 'cancelled', objectiveId: 'priority:0', plannedTrials: 2, trials: [] })
 })

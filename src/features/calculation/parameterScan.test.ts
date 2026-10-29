@@ -1,6 +1,7 @@
+import { fixtureValue } from '../../../fixtures/assertions'
 import { splitterNode } from '../../../fixtures/graphNodes'
 import { expect, it, vi } from 'vitest'
-import { LPResponseSchema, type LPRequest } from '@/common/types/lp'
+import { LPResponseSchema, type LPRequest, type LPResponse } from '@/common/types/lp'
 import { compilerFixture } from '../../../fixtures/compiler/cases'
 import { splitterFixture } from '../../../fixtures/compiler/splitterCases'
 import responses from '../../../fixtures/diagnostics/responses.json'
@@ -12,8 +13,12 @@ import { portKey } from '@/common/utils/portAddress'
 import { prepareConstraintTrial } from './constraintTrial'
 
 const source: ScanParameter = { kind: 'boundary', portKey: portKey('s', 's') }
-const infeasible = (request: LPRequest) => LPResponseSchema.parse({ ...responses[0].original,
-  request_id: request.request_id, document_revision: request.document_revision, compiler_fingerprint: request.compiler_fingerprint, model_stats: null })
+/** Resolve a solver response while preserving request identity and rejection semantics. */
+type Solve = (request: LPRequest) => Promise<LPResponse>
+
+// Parse inside the executor so fixture errors reject rather than escape synchronously.
+const infeasible: Solve = request => new Promise(resolve => resolve(LPResponseSchema.parse({ ...fixtureValue(responses[0]).original,
+  request_id: request.request_id, document_revision: request.document_revision, compiler_fingerprint: request.compiler_fingerprint, model_stats: null })))
 
 it('produces the same candidate from scanning and expansion for every adjustable bound kind', () => {
   const machine = compilerFixture()
@@ -123,7 +128,7 @@ it('updates every declaration in a shared capacity pool using quantity rather th
 })
 
 it('rejects missing, unbounded and exact-delivery selections before dispatch', async () => {
-  const input = compilerFixture(), solve = vi.fn(async (request: LPRequest) => infeasible(request))
+  const input = compilerFixture(), solve = vi.fn<Solve>(infeasible)
   input.configuration!.ports[portKey('t', 't')].boundary = { kind: 'delivery', mode: 'exact', amount: 5, capacity: 10 }
   for (const parameter of [
     { kind: 'operation', nodeId: 'r' }, { kind: 'operation', nodeId: 'missing' },
@@ -137,7 +142,7 @@ it('rejects missing, unbounded and exact-delivery selections before dispatch', a
 
 it('captures each sample from the original inputs, binds unique requests and retains per-point solver status', async () => {
   const input = compilerFixture(), parameter = { ...source }, original = structuredClone(input)
-  const solve = vi.fn(async (request: LPRequest) => {
+  const solve = vi.fn<Solve>((request: LPRequest) => {
     input.configuration!.ports[portKey('s', 's')].boundary = { kind: 'source', capacity: 999 }
     parameter.portKey = 'later-change'
     options.requestPrefix = 'later-prefix'
@@ -162,23 +167,24 @@ it('captures each sample from the original inputs, binds unique requests and ret
 it('records local invalid input separately and continues solving the remaining valid range', async () => {
   const input = compilerFixture()
   input.configuration!.ports[portKey('t', 't')].boundary = { kind: 'delivery', mode: 'at_least', amount: 5, capacity: 10 }
-  const solve = vi.fn(async (request: LPRequest) => infeasible(request))
+  const solve = vi.fn<Solve>(infeasible)
   const result = await runParameterScan({ input, parameter: { kind: 'boundary', portKey: portKey('t', 't') }, min: 0, max: 10, samples: 3,
     requestPrefix: 'lower-bound', budgetMs: 1000, solve, isCurrent: () => true })
   expect(result.points.map(point => point.status)).toEqual(['invalid_input', 'infeasible', 'infeasible'])
-  expect(result.points[0]).toMatchObject({ value: 0, model: null, response: null, error: expect.any(String) })
+  expect(result.points[0]).toMatchObject({ value: 0, model: null, response: null })
+  expect(fixtureValue(result.points[0]).error).toBeTypeOf('string')
   expect(solve.mock.calls.map(([request]) => request.request_id)).toEqual(['lower-bound:1', 'lower-bound:2'])
 })
 
 it('discards cancelled evidence and retains only completed points when the total deadline expires', async () => {
   const input = compilerFixture(), options = { input, parameter: source, min: 0, max: 10, samples: 3, requestPrefix: 'bounded', budgetMs: 100 }
   let current = true
-  const solve = vi.fn(async (request: LPRequest) => { if (request.request_id.endsWith(':1')) current = false; return infeasible(request) })
+  const solve = vi.fn<Solve>(request => { if (request.request_id.endsWith(':1')) current = false; return infeasible(request) })
   const cancelled = await runParameterScan({ ...options, solve, isCurrent: () => current })
   expect(cancelled).toMatchObject({ status: 'cancelled', points: [] })
   expect(solve).toHaveBeenCalledTimes(2)
   let clock = 0
-  const partial = await runParameterScan({ ...options, isCurrent: () => true, now: () => clock, solve: async request => {
+  const partial = await runParameterScan({ ...options, isCurrent: () => true, now: () => clock, solve: request => {
     clock += 60
     return infeasible(request)
   } })
@@ -189,45 +195,45 @@ it('discards cancelled evidence and retains only completed points when the total
 it('handles cancellation and deadline failures during response-body reading without accepting late evidence', async () => {
   const options = { input: compilerFixture(), parameter: source, min: 0, max: 10, samples: 3, requestPrefix: 'body', budgetMs: 1000 }
   let current = true
-  const cancelSolve = vi.fn(async (request: LPRequest) => {
+  const cancelSolve = vi.fn<Solve>(request => {
     void request
     current = false
-    throw new Error('body interrupted')
+    return Promise.reject(new Error('body interrupted'))
   })
   expect(await runParameterScan({ ...options, solve: cancelSolve, isCurrent: () => current })).toMatchObject({ status: 'cancelled', points: [] })
   expect(cancelSolve).toHaveBeenCalledTimes(1)
   let clock = 0
-  const delayed = vi.fn(async (request: LPRequest) => {
-    if (request.request_id.endsWith(':1')) { clock = 1001; throw new Error('body interrupted') }
+  const delayed = vi.fn<Solve>(request => {
+    if (request.request_id.endsWith(':1')) { clock = 1001; return Promise.reject(new Error('body interrupted')) }
     return infeasible(request)
   })
   const result = await runParameterScan({ ...options, solve: delayed, now: () => clock, isCurrent: () => true })
   expect(result.status).toBe('budget_exhausted')
   expect(result.points.map(point => point.value)).toEqual([0])
   expect(delayed).toHaveBeenCalledTimes(2)
-  await expect(runParameterScan({ ...options, solve: async () => { throw new Error('Invalid JSON') }, isCurrent: () => true })).rejects.toThrow('Invalid JSON')
+  await expect(runParameterScan({ ...options, solve: vi.fn<Solve>().mockRejectedValue(new Error('Invalid JSON')), isCurrent: () => true })).rejects.toThrow('Invalid JSON')
 })
 
 it('sends no request after prior cancellation or an exhausted compilation budget and bounds remaining request time', async () => {
   const options = { input: compilerFixture(), parameter: source, min: 0, max: 10, samples: 3, requestPrefix: 'time', budgetMs: 100 }
-  const solve = vi.fn(async (request: LPRequest) => infeasible(request))
+  const solve = vi.fn<Solve>(infeasible)
   expect(await runParameterScan({ ...options, solve, isCurrent: () => false })).toMatchObject({ status: 'cancelled', points: [] })
   let clock = -100
   expect(await runParameterScan({ ...options, solve, isCurrent: () => true, now: () => { clock += 100; return clock } })).toMatchObject({ status: 'budget_exhausted', points: [] })
   expect(solve).not.toHaveBeenCalled()
   clock = 0
-  const boundedSolve = vi.fn(async (request: LPRequest) => { clock += 20; return infeasible(request) })
+  const boundedSolve = vi.fn<Solve>(request => { clock += 20; return infeasible(request) })
   const result = await runParameterScan({ ...options, solve: boundedSolve, isCurrent: () => true, now: () => clock })
   expect(result.status).toBe('complete')
   expect(boundedSolve.mock.calls.map(([request]) => request.solver_options.time_limit_ms)).toEqual([100, 80, 60])
 })
 
 it('retains verified feasible and limited results without promoting them to a scan ranking', async () => {
-  const { id, input } = installationInputs(compilerFixture)[0]
-  const evidence = installationResponses.find(item => item.id === id)!.response
+  const { id, input } = fixtureValue(installationInputs(compilerFixture)[0])
+  const evidence = fixtureValue(installationResponses.find(item => item.id === id)).response
   const result = await runParameterScan({ input, parameter: source, min: 2, max: 3, samples: 2, requestPrefix: 'verified', budgetMs: 1000, isCurrent: () => true,
-    solve: async request => LPResponseSchema.parse({ ...evidence, request_id: request.request_id, document_revision: request.document_revision, compiler_fingerprint: request.compiler_fingerprint,
-      ...(request.request_id.endsWith(':1') ? { status: 'limit_reached', objective_results: [] } : {}) }),
+    solve: request => new Promise<LPResponse>(resolve => resolve(LPResponseSchema.parse({ ...evidence, request_id: request.request_id, document_revision: request.document_revision, compiler_fingerprint: request.compiler_fingerprint,
+      ...(request.request_id.endsWith(':1') ? { status: 'limit_reached', objective_results: [] } : {}) }))),
   })
   expect(result.status).toBe('complete')
   expect(result.points.map(point => point.status)).toEqual(['success', 'limit_reached'])

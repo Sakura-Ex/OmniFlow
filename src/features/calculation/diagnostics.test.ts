@@ -1,6 +1,6 @@
 import { fixtureValue } from '../../../fixtures/assertions'
 import { describe, expect, it, vi } from 'vitest'
-import { LPResponseSchema } from '@/common/types/lp'
+import { LPResponseSchema, type LPResponse } from '@/common/types/lp'
 import { portKey } from '@/common/utils/portAddress'
 import { compileNetwork } from './networkCompiler'
 import { buildDiagnosticModel, explainActiveLimits, runNetworkDiagnostics } from './diagnostics'
@@ -9,6 +9,9 @@ import { diagnosticCases } from '../../../fixtures/diagnostics/cases'
 import models from '../../../fixtures/diagnostics/models.json'
 import responses from '../../../fixtures/diagnostics/responses.json'
 import { splitterFixture } from '../../../fixtures/compiler/splitterCases'
+
+/** Keep diagnostic mocks aligned with the external runner accepted by diagnostics. */
+type DiagnosticSolve = Parameters<typeof runNetworkDiagnostics>[2]['solve']
 
 /** Build the matching original compiler model for shared diagnostic evidence.
  * @param index - Shared supply or waste fixture index.
@@ -47,7 +50,7 @@ describe('bounded structured infeasibility diagnostics', () => {
     const diagnostic = LPResponseSchema.parse(responses[index].response)
     const report = await runNetworkDiagnostics(model, original, {
       deadline: performance.now() + 1000, requestId: diagnostic.request_id!,
-      solve: async () => diagnostic, isCurrent: () => true,
+      solve: vi.fn<DiagnosticSolve>().mockResolvedValue(diagnostic), isCurrent: () => true,
     })
     expect(report.status).toBe('explained')
     expect(report.issues).toHaveLength(1)
@@ -80,7 +83,7 @@ describe('bounded structured infeasibility diagnostics', () => {
     const original = LPResponseSchema.parse(responses[0].original)
     const diagnostic = LPResponseSchema.parse(responses[0].response)
     const report = await runNetworkDiagnostics(model, original, {
-      deadline: performance.now() + 1000, requestId: diagnostic.request_id!, solve: async () => diagnostic, isCurrent: () => true,
+      deadline: performance.now() + 1000, requestId: diagnostic.request_id!, solve: vi.fn<DiagnosticSolve>().mockResolvedValue(diagnostic), isCurrent: () => true,
     })
     expect(report.issues[0].unitLabel).toBe('piece/s')
     model.environment = { ...model.environment, definitions: [] }
@@ -93,7 +96,7 @@ describe('bounded structured infeasibility diagnostics', () => {
     const original = LPResponseSchema.parse(responses[0].original)
     const diagnostic = LPResponseSchema.parse(responses[0].response)
     const report = await runNetworkDiagnostics(model, original, {
-      deadline: performance.now() + 1000, requestId: diagnostic.request_id!, solve: async () => diagnostic, isCurrent: () => true,
+      deadline: performance.now() + 1000, requestId: diagnostic.request_id!, solve: vi.fn<DiagnosticSolve>().mockResolvedValue(diagnostic), isCurrent: () => true,
     })
     expect(report.issues[0].unitLabel).toBe('piece/s')
     model.environment = { ...model.environment, definitions: [] }
@@ -111,7 +114,7 @@ describe('bounded structured infeasibility diagnostics', () => {
   })
   it('does not diagnose after the total deadline or when a newer edit supersedes the run', async () => {
     const model = fixture(), original = LPResponseSchema.parse(responses[0].original)
-    const solve = vi.fn()
+    const solve = vi.fn<DiagnosticSolve>()
     expect((await runNetworkDiagnostics(model, original, { deadline: performance.now() - 1, requestId: 'x', solve, isCurrent: () => true })).status).toBe('unavailable')
     expect((await runNetworkDiagnostics(model, original, { deadline: performance.now() + 100, requestId: 'x', solve, isCurrent: () => false })).status).toBe('stale')
     expect(solve).not.toHaveBeenCalled()
@@ -119,10 +122,10 @@ describe('bounded structured infeasibility diagnostics', () => {
   it('keeps the original result after diagnostic failure, identity mismatch or in-flight edits', async () => {
     const model = fixture(), original = LPResponseSchema.parse(responses[0].original)
     const base = { deadline: performance.now() + 1000, requestId: 'diagnostic-T03', isCurrent: () => true }
-    expect((await runNetworkDiagnostics(model, original, { ...base, solve: async () => { throw new Error('timeout') } })).status).toBe('unavailable')
-    expect((await runNetworkDiagnostics(model, original, { ...base, solve: async () => ({ ...LPResponseSchema.parse(responses[0].response), request_id: 'old' }) })).status).toBe('unavailable')
+    expect((await runNetworkDiagnostics(model, original, { ...base, solve: vi.fn<DiagnosticSolve>().mockRejectedValue(new Error('timeout')) })).status).toBe('unavailable')
+    expect((await runNetworkDiagnostics(model, original, { ...base, solve: vi.fn<DiagnosticSolve>().mockResolvedValue({ ...LPResponseSchema.parse(fixtureValue(responses[0]).response), request_id: 'old' }) })).status).toBe('unavailable')
     let current = true
-    expect((await runNetworkDiagnostics(model, original, { ...base, isCurrent: () => current, solve: async () => { current = false; return LPResponseSchema.parse(responses[0].response) } })).status).toBe('stale')
+    expect((await runNetworkDiagnostics(model, original, { ...base, isCurrent: () => current, solve: () => { current = false; return new Promise<LPResponse>(resolve => resolve(LPResponseSchema.parse(fixtureValue(responses[0]).response))) } })).status).toBe('stale')
     expect(original.status).toBe('infeasible')
     expect(original.solution).toBeNull()
   })

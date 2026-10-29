@@ -4,10 +4,10 @@
     "tool": "typescript",
     "version": "6.0.3",
     "config": "tsconfig.audit.json",
-    "configHash": "05acd280a68af100dbc443245b1b633c365fb24f0abf15bae023129724b4fb7c",
+    "configHash": "bfdd43b704182a229586121f6b2d8e1c4e277b9137800aa2c21e7662b5f0345f",
     "fingerprintVersion": 2
   },
-  "total": 1044,
+  "total": 1037,
   "diagnostics": [
     {
       "fingerprint": "0071f053cdbf7d7985945be29bf956b98ab4c782284b977ec5d3e32946f71648",
@@ -1517,25 +1517,6 @@
         "ArrowFunction:()"
       ],
       "span": "changedInput",
-      "count": 1
-    },
-    {
-      "fingerprint": "1ae5b80f791e66f8a51bc279be47da5c99d72a7e1e2dfb493955c11937785908",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/diagnostics.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect((await runNetworkDiagnostics(model, original, { ...base, isCurrent: () => current, solve: async () => { current = false; return LPResponseSchema.parse(responses[0].response) } })).status).toBe('stale')",
-      "scope": [
-        "Call:describe('bounded structured infeasibility diagnostics')",
-        "ArrowFunction:()",
-        "Call:it('keeps the original result after diagnostic failure, identity mismatch or in-flight edits')",
-        "ArrowFunction:()",
-        "PropertyAssignment:solve",
-        "ArrowFunction:()"
-      ],
-      "span": "responses[0]",
       "count": 1
     },
     {
@@ -4452,23 +4433,6 @@
       "count": 1
     },
     {
-      "fingerprint": "49d6d0c15ea2db1d511d7b9a1536bf35a26667b6142185982757f5ebb14a28d8",
-      "tool": "typescript",
-      "code": 2339,
-      "file": "src/features/calculation/parameterScan.test.ts",
-      "category": "Error",
-      "message": "Property 'input' does not exist on type '{ id: string; input: NetworkCompileInput; values: number[]; } | undefined'.",
-      "context": "const { id, input } = installationInputs(compilerFixture)[0]",
-      "scope": [
-        "Call:it('retains verified feasible and limited results without promoting them to a scan ranking')",
-        "ArrowFunction:()",
-        "VariableDeclaration:{ id, input }",
-        "BindingElement:input"
-      ],
-      "span": "input",
-      "count": 1
-    },
-    {
       "fingerprint": "4a657e067ff4ab8a63a714cfb6f29f0779446513d2c4e4b9311cc8f007c7c307",
       "tool": "typescript",
       "code": 2532,
@@ -5915,23 +5879,6 @@
       "count": 1
     },
     {
-      "fingerprint": "5ea58ce7a84719f34e6af85a4a6418763bb5d82fb69e1df5e5f4a59333776474",
-      "tool": "typescript",
-      "code": 2339,
-      "file": "src/features/calculation/parameterScan.test.ts",
-      "category": "Error",
-      "message": "Property 'id' does not exist on type '{ id: string; input: NetworkCompileInput; values: number[]; } | undefined'.",
-      "context": "const { id, input } = installationInputs(compilerFixture)[0]",
-      "scope": [
-        "Call:it('retains verified feasible and limited results without promoting them to a scan ranking')",
-        "ArrowFunction:()",
-        "VariableDeclaration:{ id, input }",
-        "BindingElement:id"
-      ],
-      "span": "id",
-      "count": 1
-    },
-    {
       "fingerprint": "5f0c23d37583476cc10986d2a971b6cab5a826ab005333065848d4c877de5e43",
       "tool": "typescript",
       "code": 2345,
@@ -6951,24 +6898,6 @@
         "ArrowFunction:()"
       ],
       "span": "point.input.configuration!.ports[portKey('r', id)]",
-      "count": 1
-    },
-    {
-      "fingerprint": "70e768f15a622eb57e4e6de3167ef120d99bcef94614f072c93b43a2eda982e0",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/constraintTrial.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "const solve = vi.fn(async (request: LPRequest) => { changes[0].upper = 99; return infeasible(request) })",
-      "scope": [
-        "Call:it('solves subsets against one baseline and retains captured change values across async work')",
-        "ArrowFunction:()",
-        "VariableDeclaration:solve",
-        "Call:vi.fn()",
-        "ArrowFunction:(request: LPRequest)"
-      ],
-      "span": "changes[0]",
       "count": 1
     },
     {
@@ -11905,25 +11834,6 @@
       "count": 1
     },
     {
-      "fingerprint": "c5439233bdc5e545748d79f9433e36338746ba36b0a98008784a735979f93723",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/diagnostics.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect((await runNetworkDiagnostics(model, original, { ...base, solve: async () => ({ ...LPResponseSchema.parse(responses[0].response), request_id: 'old' }) })).status).toBe('unavailable')",
-      "scope": [
-        "Call:describe('bounded structured infeasibility diagnostics')",
-        "ArrowFunction:()",
-        "Call:it('keeps the original result after diagnostic failure, identity mismatch or in-flight edits')",
-        "ArrowFunction:()",
-        "PropertyAssignment:solve",
-        "ArrowFunction:()"
-      ],
-      "span": "responses[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "c58bb1b3e4908b56a4cd1f4c8d54bb630643f7f6435145ad08df38cff543009d",
       "tool": "typescript",
       "code": 2532,
@@ -11936,21 +11846,6 @@
         "VariableDeclaration:boundary"
       ],
       "span": "input.configuration.ports[parameter.portKey]",
-      "count": 1
-    },
-    {
-      "fingerprint": "c5d501276bf26755f0fd7020b46a3351226aaf17aa9739a0c64fc6ba0c9a528a",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/constraintTrial.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "const infeasible = (request: LPRequest) => LPResponseSchema.parse({ ...responses[0].original,",
-      "scope": [
-        "VariableDeclaration:infeasible",
-        "ArrowFunction:(request: LPRequest)"
-      ],
-      "span": "responses[0]",
       "count": 1
     },
     {
@@ -12908,21 +12803,6 @@
         "FunctionDeclaration:arrangeProduction"
       ],
       "span": "indegree[target]",
-      "count": 1
-    },
-    {
-      "fingerprint": "d2cca89b28a3e380f6fd34684c878f13205f4d56346e4eaca6dbdc502ea794cc",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/parameterScan.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "const infeasible = (request: LPRequest) => LPResponseSchema.parse({ ...responses[0].original,",
-      "scope": [
-        "VariableDeclaration:infeasible",
-        "ArrowFunction:(request: LPRequest)"
-      ],
-      "span": "responses[0]",
       "count": 1
     },
     {
