@@ -36,6 +36,33 @@ Config fingerprints normalize both the checkout root itself and paths below it. 
 
 `npm run coverage:gate` instruments the full source and infrastructure test inventory, then checks the trusted frontend baseline and incremental coverage policy. It uses the project budgets without global worker/timeout overrides. `test:coverage` produces coverage reports without evaluating that baseline/policy. Coverage includes all `src/**/*.{ts,tsx}` except test and declaration files. `coverage:gate:backend` runs real pytest instrumentation; on Windows pass `-- --python .venv/Scripts/python.exe`. Coverage baseline/policy pins and failure checks are unchanged. Evidence goes under `artifacts/quality/`, `artifacts/coverage/` or `artifacts/coverage-gate/`.
 
+## Change budgets
+
+`npm run diff:budget -- --staged` checks the index against HEAD without using HEAD's message. `--commit <sha>` checks an actual commit against its first parent (root commits against the empty tree). `--range <base>..<head>` checks **every** commit reachable from head but not base, including merged branches, and separately checks the net endpoint diff. An intermediate oversized commit still fails when later changes reduce the net diff. Use full fetched history; missing HEAD/base/endpoints are usage errors, not skipped checks.
+
+| Scope | Added + deleted lines | Files |
+|---|---:|---:|
+| Staged / single commit | 500 | 12 |
+| Net range | 1,500 | No separate cap |
+| Documentation-only net range | 1,200 | No separate cap |
+
+Documentation-only means all counted old/new paths are under `docs/`, or root `README*` / `AGENTS.md`. Exclusions are root `package-lock.json`, `fixtures/`, `artifacts/`, `dist/`, `docs/validation/`, any `__snapshots__/` directory, and actual Git numstat binaries. Text SVGs count. A rename counts once, including zero-line renames; both endpoints must be excluded to exclude a rename. Git paths are parsed with NUL separators. Merge commits use the first-parent diff, not Git's combined-diff display.
+
+An over-budget commit needs both nonempty trailers in its actual Git trailer block:
+
+```text
+Large-Commit-Reason: Explain the scope and why it cannot be split
+Large-Commit-Approved-By: Record the reviewer
+```
+
+This records review context; it does not authenticate the reviewer. A valid exception prints a warning and remains visible in JSON. Missing/empty trailers or text outside the trailer block do not grant an exception. The **range endpoint** needs its own two trailers to waive the net range budget; an intermediate approved commit cannot waive the range, and endpoint approval cannot waive other oversized commits.
+
+`npm run hooks:install` explicitly sets this repository's local `core.hooksPath` to `.githooks` (replacing an existing setting) and makes `commit-msg` executable with LF line endings. Installation is opt-in; dependency installation and CI do not install hooks. The hook uses `--staged --message-file "$1"`, since pre-commit cannot see the pending message. Manual `--staged` still enforces ordinary limits without a message. Local hooks can be bypassed and amend/merge preparation can differ from the final commit: CI checks the real commits and is authoritative.
+
+Exit codes: 0 passed (possibly with exception warnings), 1 budget exceeded, 2 invalid usage/missing revisions, 3 Git/I/O/tool failure. Optional `--output artifacts/remediation/diff-budget/result.json` writes JSON only to a Git-ignored path in the current repository; failures cannot silently pass. Run the maintained temporary-repository and hook/CI contracts with `npx vitest run tests/config/diff-budget.test.ts`. For script-only changes, run relevant configuration contracts, script lint and typecheck locally; full CI coverage remains required.
+
+The gate takes effect for the full range selected by CI when this workflow lands. Existing branch history has no automatic exemption or grandfathered baseline; introducing the gate does not establish that this large remediation branch passes it. Report actual failures and arrange any reviewed exception explicitly. Local contract results do not establish a hosted CI pass.
+
 ## Coverage ownership
 
 | Behavior | Maintained regression entry points |

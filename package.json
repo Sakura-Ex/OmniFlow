@@ -18,6 +18,8 @@
     "test:coverage": "vitest run --coverage",
     "typecheck:compat": "tsc -p scripts/compat/tsconfig.json --noEmit",
     "test:compat": "vitest run --config scripts/compat/vitest.config.mjs",
+    "diff:budget": "node scripts/validation/diff-budget.mjs",
+    "hooks:install": "node scripts/validation/install-hooks.mjs",
     "quality:check": "node scripts/quality-gate.mjs",
     "quality:prune": "node scripts/validation/type-diagnostic-ratchet.mjs prune",
     "coverage:gate:backend": "node scripts/validation/coverage-gate.mjs --scope backend --expected-baseline-sha256 958f3b616f33e34b79a49ef03698e11c69b4f2afe2e3e3f1ccc7851f509cc760 --expected-policy-sha256 1125d887fb773036ca493f5d40a99d884054880ef78191a345b73e69cba2ba22",
