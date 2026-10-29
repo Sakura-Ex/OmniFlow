@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { db } from '@/common/db/omniflowDb'
 import exampleJson from '../../../fixtures/recipes/basic-library.json?raw'
+import exampleFixture from '../../../fixtures/recipes/basic-library.json'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
@@ -26,8 +27,8 @@ it('rechecks library sources before insertion but permits unrelated library addi
   const accept = { 'crush-ore': 'accept', 'electric-smelting': 'accept' } as const
   await commitRecipeImport(previewRecipeImport(parseRecipePackage(exampleJson).package!, [], await readRecipeLibrary()), accept, false)
   const plan = previewRecipeInstantiation(currentLibraryEntries(await readRecipeLibrary()), { x: 0, y: 0 })
-  const changed = JSON.parse(exampleJson)
-  changed.recipes[0].duration_seconds = 10
+  const changed = structuredClone(exampleFixture)
+  changed.recipes = changed.recipes.map((recipe, index) => index === 0 ? { ...recipe, duration_seconds: 10 } : recipe)
   await commitRecipeImport(previewRecipeImport(parseRecipePackage(JSON.stringify(changed)).package!, [], await readRecipeLibrary()), accept, false)
   const before = captureDocument()
   const commit = vi.fn((action: () => void) => action())
@@ -49,8 +50,8 @@ it('keeps inserted recipes independent of later library updates and reopens with
   const plan = previewRecipeInstantiation(currentLibraryEntries(await readRecipeLibrary()), { x: 0, y: 0 })
   await commitRecipeInstantiation(plan, action => action())
   const saved = captureDocument()
-  const changed = JSON.parse(exampleJson)
-  changed.recipes[0].duration_seconds = 10
+  const changed = structuredClone(exampleFixture)
+  changed.recipes = changed.recipes.map((recipe, index) => index === 0 ? { ...recipe, duration_seconds: 10 } : recipe)
   await commitRecipeImport(previewRecipeImport(parseRecipePackage(JSON.stringify(changed)).package!, [], await readRecipeLibrary()), accept, false)
   expect(captureDocument()).toEqual(saved)
   await db.recipeLibraryEntries.clear(); await db.recipeLibraryHeads.clear(); await db.recipeLibraryImports.clear()

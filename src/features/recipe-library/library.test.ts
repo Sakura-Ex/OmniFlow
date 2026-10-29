@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as idGenerator from '@/common/utils/id'
 import { db } from '@/common/db/omniflowDb'
 import examplePackage from '../../../fixtures/recipes/basic-library.json?raw'
+import exampleFixture from '../../../fixtures/recipes/basic-library.json'
 import { parseRecipePackage } from './recipePackage'
 import { commitRecipeImport, currentLibraryEntries, libraryEntryHistory, previewLibraryHistoryRestore, previewRecipeImport, readRecipeLibrary } from './library'
 import { captureDocument } from '@/features/file-io/captureDocument'
@@ -58,7 +59,7 @@ describe('local library import transactions', () => {
     for (const entry of snapshot.entries) entry.name = 'Changed after preview'
     const decisions = { 'crush-ore': decision, 'electric-smelting': decision }
     expect(await commitRecipeImport(preview, decisions, false)).toEqual(expected)
-    expect(await Promise.all(expected.map(id => id ? db.recipeLibraryEntries.get(id).then(entry => entry?.name) : undefined)))
+    expect(await Promise.all(expected.map(id => id ? db.recipeLibraryEntries.get(id).then(entry => entry?.name) : Promise.resolve(undefined))))
       .toEqual(previewedNames)
     expect(await db.recipeLibraryEntries.count()).toBe(2)
   })
@@ -73,8 +74,8 @@ describe('local library import transactions', () => {
       commitRecipeImport(other, accept, false),
     ])
     expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(2)
-    expect(results.filter(result => result.status === 'rejected')).toEqual([
-      expect.objectContaining({ reason: expect.objectContaining({ message: '配方库已改变，请重新预览后再保存或恢复。' }) }),
+    expect(results.filter(result => result.status === 'rejected')).toMatchObject([
+      { reason: { message: '配方库已改变，请重新预览后再保存或恢复。' } },
     ])
     expect(await db.recipeLibraryEntries.count()).toBe(2)
     expect(await db.recipeLibraryHeads.count()).toBe(2)
@@ -85,8 +86,8 @@ describe('local library import transactions', () => {
     const canvas = captureDocument()
     const first = previewRecipeImport(parse(), [], await readRecipeLibrary())
     const ids = await commitRecipeImport(first, accept, false)
-    const changed = JSON.parse(examplePackage)
-    changed.recipes[0].duration_seconds = 7
+    const changed = structuredClone(exampleFixture)
+    changed.recipes = changed.recipes.map((recipe, index) => index === 0 ? { ...recipe, duration_seconds: 7 } : recipe)
     await commitRecipeImport(previewRecipeImport(parse(JSON.stringify(changed)), [], await readRecipeLibrary()), accept, false)
     const snapshot = await readRecipeLibrary()
     const active = currentLibraryEntries(snapshot).find(entry => entry.recipeId === 'crush-ore')!
@@ -108,11 +109,11 @@ describe('local library import transactions', () => {
 
   it('rejects a historical restore preview after another import switches active content', async () => {
     const ids = await commitRecipeImport(previewRecipeImport(parse(), [], await readRecipeLibrary()), accept, false)
-    const changed = JSON.parse(examplePackage)
-    changed.recipes[0].duration_seconds = 7
+    const changed = structuredClone(exampleFixture)
+    changed.recipes = changed.recipes.map((recipe, index) => index === 0 ? { ...recipe, duration_seconds: 7 } : recipe)
     await commitRecipeImport(previewRecipeImport(parse(JSON.stringify(changed)), [], await readRecipeLibrary()), accept, false)
     const preview = previewLibraryHistoryRestore(ids[0], await readRecipeLibrary())
-    changed.recipes[0].duration_seconds = 9
+    changed.recipes = changed.recipes.map((recipe, index) => index === 0 ? { ...recipe, duration_seconds: 9 } : recipe)
     await commitRecipeImport(previewRecipeImport(parse(JSON.stringify(changed)), [], await readRecipeLibrary()), accept, false)
     const before = await readRecipeLibrary()
     await expect(commitRecipeImport(preview, { 'crush-ore': 'accept' }, false)).rejects.toThrow('配方库已改变')
@@ -131,8 +132,8 @@ describe('local library import transactions', () => {
   })
 
   it('compares only a recipe dependency closure when a later package adds another recipe', async () => {
-    const input = JSON.parse(examplePackage)
-    input.recipes = [input.recipes[0]]
+    const input = structuredClone(exampleFixture)
+    input.recipes = input.recipes.slice(0, 1)
     const first = previewRecipeImport(parse(JSON.stringify(input)), [], await readRecipeLibrary())
     await commitRecipeImport(first, accept, false)
     const next = previewRecipeImport(parse(), [], await readRecipeLibrary())
@@ -143,8 +144,8 @@ describe('local library import transactions', () => {
   it('requires a conflict decision and keeps the earlier immutable content after replacement', async () => {
     const first = previewRecipeImport(parse(), [], await readRecipeLibrary())
     const oldIds = await commitRecipeImport(first, accept, false)
-    const changed = JSON.parse(examplePackage)
-    changed.recipes[0].duration_seconds = 7
+    const changed = structuredClone(exampleFixture)
+    changed.recipes = changed.recipes.map((recipe, index) => index === 0 ? { ...recipe, duration_seconds: 7 } : recipe)
     const next = previewRecipeImport(parse(JSON.stringify(changed)), [], await readRecipeLibrary())
     expect(next.rows[0].status).toBe('conflict')
     await expect(commitRecipeImport(next, {}, false)).rejects.toThrow('请决定')
@@ -192,7 +193,7 @@ it.each(['name', 'tags', 'createdAt', 'environment', 'recipe', 'registry'] as co
   await commitRecipeImport(plan, accept, false)
   const original = plan.rows[0]!.candidate
   const damaged = { ...original, [field]: null }
-  await db.recipeLibraryEntries.put(damaged as never)
+  await db.recipeLibraryEntries.put(damaged)
   const snapshot = await readRecipeLibrary()
   expect(snapshot.entries).toHaveLength(1)
   expect(currentLibraryEntries(snapshot)).toHaveLength(1)
@@ -260,7 +261,7 @@ it.each([
   await new Promise<void>((resolve, reject) => {
     const transaction = db.backendDB().transaction(table, 'readwrite')
     transaction.oncomplete = () => resolve()
-    transaction.onabort = () => reject(transaction.error)
+    transaction.onabort = () => reject(transaction.error ?? new Error('Raw library write aborted without an IndexedDB error'))
     transaction.objectStore(table).put(damaged)
   })
   const inspected = await readRecipeLibrary()
@@ -271,7 +272,7 @@ it.each([
   const retained = await new Promise<unknown>((resolve, reject) => {
     const request = db.backendDB().transaction(table).objectStore(table).get(key)
     request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error)
+    request.onerror = () => reject(request.error ?? new Error('Raw library read failed without an IndexedDB error'))
   })
   expect(retained).toEqual(damaged)
 })
