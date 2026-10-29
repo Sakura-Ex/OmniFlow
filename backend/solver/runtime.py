@@ -8,8 +8,8 @@ from time import perf_counter
 from collections.abc import Callable
 
 from pydantic import BaseModel, ValidationError
-from backend.solver import LPRequest, LPResponse, SolverLimits, solve_lp
-from backend.solver.schema import Diagnostic, Timings, Identifier, Index, SolverOptions, Status
+from .schema import LPRequest, LPResponse, Diagnostic, Timings, Identifier, Index, SolverOptions, Status
+from .service import SolverLimits, _invalid_request, _solve_validated
 
 logger = logging.getLogger(__name__)
 
@@ -39,7 +39,7 @@ class SolverRuntime:
     """Use a finite queue and dedicated worker slots; timeouts never free running slots."""
 
     def __init__(self, *, workers: int = 2, queue_size: int = 8,
-                 limits: SolverLimits | None = None, solver: Callable = solve_lp):
+                 limits: SolverLimits | None = None, solver: Callable = _solve_validated):
         if workers < 1 or queue_size < 0:
             raise ValueError("Runtime limits must have positive workers and nonnegative queue size")
         self.limits = limits or SolverLimits()
@@ -170,10 +170,11 @@ class SolverRuntime:
 
     def _execute(self, job: Job) -> LPResponse:
         """Validate inside the fixed worker pool and pass only the remaining budget."""
+        validation_started = perf_counter()
         try:
             request = LPRequest.model_validate(job.payload)
-        except ValidationError:
-            return solve_lp(job.payload, limits=self.limits)
+        except ValidationError as error:
+            return _invalid_request(error, started=validation_started)
         remaining_ms = (job.deadline - perf_counter()) * 1000
         if remaining_ms <= 0:
             return self.outcome(job.request, "request_budget_exhausted", job.started, job.queue_ms)

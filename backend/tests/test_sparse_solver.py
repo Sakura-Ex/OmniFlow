@@ -356,6 +356,28 @@ def test_budget_expiry_between_stages_preserves_verified_solution(monkeypatch):
     assert optimizer.call_count == 1
 
 
+def test_budget_includes_public_input_validation(monkeypatch):
+    """Starting the validated core must not restart the public request deadline."""
+    now = [100.0]
+    monkeypatch.setattr(service, "perf_counter", lambda: now[0])
+    validate = LPRequest.model_validate
+
+    def delayed(cls, payload, **kwargs):
+        request = validate(payload, **kwargs)
+        now[0] += 11
+        return request
+
+    monkeypatch.setattr(LPRequest, "model_validate", classmethod(delayed))
+    optimizer = Mock()
+    monkeypatch.setattr(service, "linprog", optimizer)
+    result = solve_lp(request_fixture())
+    assert result.status == "limit_reached"
+    assert result.solution is None
+    assert result.timings.total_ms == 11000
+    assert result.diagnostics[0].code == "time_budget_exhausted"
+    optimizer.assert_not_called()
+
+
 def test_budget_includes_model_construction(monkeypatch):
     """The budget starts before parsing and sparse construction, not just linprog."""
     now = [100.0]

@@ -311,7 +311,36 @@ def solve_lp(payload: LPRequest | Mapping[str, Any], *, limits: SolverLimits | N
     """
     started = perf_counter()
     server_limits = limits or SolverLimits()
-    request: LPRequest | None = None
+    try:
+        # Public callers may supply mutable or constructed models, so validate their wire data.
+        data = payload.model_dump() if isinstance(payload, LPRequest) else payload
+        request = LPRequest.model_validate(data)
+    except ValidationError as error:
+        return _invalid_request(error, started=started)
+    return _solve_validated(request, limits=server_limits, started=started)
+
+
+def _invalid_request(error: ValidationError, *, started: float) -> LPResponse:
+    """Report request validation errors without echoing untrusted metadata."""
+    return LPResponse(
+        request_id=None, document_revision=None, compiler_fingerprint=None,
+        status="invalid_model", solution=None, objective_results=[], model_stats=None,
+        diagnostics=[Diagnostic(code=item["type"], message=item["msg"], path=list(item["loc"]))
+                     for item in error.errors(include_input=False, include_context=False, include_url=False)],
+        timings=Timings(queue_ms=0, solve_ms=0, total_ms=max(0, (perf_counter() - started) * 1000)),
+    )
+
+
+def _solve_validated(request: LPRequest, *, limits: SolverLimits | None = None,
+                     started: float | None = None) -> LPResponse:
+    """Solve a schema-validated request; retain semantic checks and one shared budget.
+
+    Internal callers own schema validation and must not pass mutated wire data.
+    Public entry validation time is charged through ``started``; runtime callers
+    supply the remaining budget after validating inside their bounded worker.
+    """
+    started = perf_counter() if started is None else started
+    server_limits = limits or SolverLimits()
     model: CompiledModel | None = None
     stages: list[ObjectiveResult] = []
     diagnostics: list[Diagnostic] = []
@@ -327,18 +356,15 @@ def solve_lp(payload: LPRequest | Mapping[str, Any], *, limits: SolverLimits | N
                 values=retained[0].tolist(), feasibility=retained[1],
             )
         return LPResponse(
-            request_id=request.request_id if request else None,
-            document_revision=request.document_revision if request else None,
-            compiler_fingerprint=request.compiler_fingerprint if request else None,
+            request_id=request.request_id,
+            document_revision=request.document_revision,
+            compiler_fingerprint=request.compiler_fingerprint,
             status=status, solution=solution, objective_results=stages, diagnostics=diagnostics,
             model_stats=model.stats if model else None,
             timings=Timings(queue_ms=0, solve_ms=solve_ms, total_ms=max(0, (perf_counter() - started) * 1000)),
         )
 
     try:
-        # Revalidate even constructed Pydantic objects; callers cannot bypass wire invariants.
-        data = payload.model_dump() if isinstance(payload, LPRequest) else payload
-        request = LPRequest.model_validate(data)
         model = _compile(request, server_limits)
     except ValidationError as error:
         diagnostics.extend(Diagnostic(

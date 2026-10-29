@@ -10,6 +10,62 @@ from backend.solver import solve_lp, SolverLimits
 from backend.solver.runtime import SolverRuntime
 
 
+@pytest.mark.parametrize("invalid", [None, "schema", "semantics"])
+def test_default_runtime_validates_once_without_request_serialization(monkeypatch, production_graph, invalid):
+    """Validate raw worker input once, then solve or report its original diagnostics."""
+    from backend.solver import LPRequest, LPResponse
+
+    payload = copy.deepcopy(production_graph)
+    if invalid == "schema":
+        payload["variables"][0]["lower"] = "not-a-number"
+    elif invalid == "semantics":
+        payload["variables"][0]["upper"] = -1
+    original_payload = copy.deepcopy(payload)
+    validate = LPRequest.model_validate
+    calls = []
+
+    def counted(cls, data, **kwargs):
+        calls.append(data)
+        return validate(data, **kwargs)
+
+    def forbidden_dump(*args, **kwargs):
+        raise AssertionError("The runtime must not serialize its validated request")
+
+    monkeypatch.setattr(LPRequest, "model_validate", classmethod(counted))
+    monkeypatch.setattr(LPRequest, "model_dump", forbidden_dump)
+
+    async def scenario():
+        runtime = SolverRuntime(workers=1)
+        await runtime.start()
+        try:
+            result, http = await runtime.submit(payload)
+            assert http == 200
+            assert result.status == ("success" if invalid is None else "invalid_model")
+            assert result.request_id == (None if invalid == "schema" else "production")
+            if invalid is None:
+                assert not result.diagnostics
+                assert len(result.objective_results) == 1
+                assert result.objective_results[0].status == "optimal"
+                assert result.objective_results[0].proven_optimal
+                assert result.solution is not None
+                assert result.solution.values == pytest.approx([10, 10, 10])
+                assert result.solution.feasibility.passed
+            else:
+                assert result.solution is None
+                assert not result.objective_results
+                assert [(item.code, item.path) for item in result.diagnostics] == [
+                    ("float_type", ["variables", 0, "lower"]) if invalid == "schema"
+                    else ("inverted_bounds", ["variables", 0])]
+            LPResponse.model_validate_json(result.model_dump_json())
+            assert len(calls) == 1
+            assert calls[0] is payload
+            assert payload == original_payload
+        finally:
+            await runtime.close()
+
+    asyncio.run(scenario())
+
+
 def test_queue_overload_cancellation_and_slot_retention(production_graph):
     """A timed-out native call retains its slot; queued cancellation frees admission."""
     async def scenario():
