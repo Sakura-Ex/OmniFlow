@@ -3,6 +3,7 @@ import { validateRecipeResourceCategories } from '@/common/utils/recipeResources
 import { db } from '@/common/db/omniflowDb'
 import type { RecipeLibraryEntry, RecipeLibraryHead } from '@/common/types/recipeLibrary'
 import { generateId } from '@/common/utils/id'
+import { errorMessage } from '@/common/utils/errorMessage'
 import type { ParsedRecipePackage, RecipeImportIssue } from './recipePackage'
 import { recipeLibraryDependencies } from './libraryDependencies'
 import { decodeLibraryRecipeContent, encodeLibraryRecipeContent, libraryEntryMetadataSchema, storedLibraryEntrySchema } from './libraryRecipeContent'
@@ -135,7 +136,6 @@ function decodeStoredLibraryEntry(value: unknown): RecipeLibraryEntry {
 export async function readRecipeLibrary(): Promise<InspectedRecipeLibrarySnapshot> {
   const raw = await db.transaction('r', db.recipeLibraryEntries, db.recipeLibraryHeads, readRawLibrary)
   const entries: RecipeLibraryEntry[] = [], heads: RecipeLibraryHead[] = [], issues: RecipeLibraryIssue[] = []
-  const detail = (cause: unknown) => cause instanceof Error ? cause.message : String(cause)
   const sourceKeys = new Set(raw.heads.flatMap(row => typeof row.key === 'string' ? [row.key] : []))
   for (const row of raw.entries) {
     const metadata = libraryEntryMetadataSchema.safeParse(row.value)
@@ -144,7 +144,7 @@ export async function readRecipeLibrary(): Promise<InspectedRecipeLibrarySnapsho
       const entry = decodeStoredLibraryEntry(row.value)
       entries.push(entry)
       sourceKeys.add(sourceKey(entry.sourceId, entry.recipeId))
-    } catch (cause) { issues.push({ kind: 'entry', key: String(row.key), message: detail(cause) }) }
+    } catch (cause) { issues.push({ kind: 'entry', key: String(row.key), message: errorMessage(cause) }) }
   }
   const byId = new Map(entries.map(entry => [entry.id, entry]))
   for (const row of raw.heads) {
@@ -152,7 +152,7 @@ export async function readRecipeLibrary(): Promise<InspectedRecipeLibrarySnapsho
       const head = headSchema.parse(row.value), entry = byId.get(head.entryId)
       if (!entry || head.key !== sourceKey(entry.sourceId, entry.recipeId)) throw new Error('当前引用缺失、损坏或与配方来源不一致。')
       heads.push(head)
-    } catch (cause) { issues.push({ kind: 'head', key: String(row.key), message: detail(cause) }) }
+    } catch (cause) { issues.push({ kind: 'head', key: String(row.key), message: errorMessage(cause) }) }
   }
   const activeKeys = new Set(heads.map(head => head.key))
   for (const entry of entries) if (!activeKeys.has(sourceKey(entry.sourceId, entry.recipeId))) {

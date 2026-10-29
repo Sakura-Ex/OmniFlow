@@ -12,6 +12,20 @@ const eslint = new ESLint({ cwd: root, overrideConfigFile: true, overrideConfig:
 
 describe('ESLint architecture boundaries', () => {
   it.each([
+    ['src/common/types/lp.ts', '@/common/utils/errorMessage', false],
+    ['src/common/types/lp.ts', '@/common/utils/id', true],
+    ['src/common/types/lp.ts', '@/common/utils/resourceId', true],
+    ['src/common/types/resource.ts', '@/common/utils/errorMessage', true],
+    ['src/common/types/recipe.ts', '@/common/utils/errorMessage', true],
+  ])('limits LP diagnostic conversion to its exact dependency: %s → %s', async (filePath, specifier, forbidden) => {
+    const [result] = await eslint.lintText(`import '${specifier}'\n`, { filePath })
+    expect(result?.messages.some(message => message.fatal)).toBe(false)
+    const boundaryRules = result?.messages.map(message => message.ruleId).filter(ruleId => ruleId?.startsWith('boundaries/'))
+    if (forbidden) expect(boundaryRules).toContain('boundaries/element-types')
+    else expect(boundaryRules).toEqual([])
+  })
+
+  it.each([
     ['src/common/types/resource.ts', "import type { UnitSystem } from '@/common/units/UnitSystem'; export type Allowed = UnitSystem", false],
     ['src/common/types/resource.ts', "import '@/common/units/UnitSystem'", true],
     ['src/common/types/recipe.ts', "import type { UnitSystem } from '@/common/units/UnitSystem'; export type Allowed = UnitSystem", true],

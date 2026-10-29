@@ -79,6 +79,23 @@ describe('LP model validation before transport', () => {
     expect(LPRequestSchema.safeParse(request).success).toBe(false)
   })
 
+  it.each([
+    { name: 'duplicate sum overflow', values: [1e308, 1e308], coefficient: 1, scale: 1,
+      path: ['equalities', 'entries'], message: 'Duplicate coefficients: overflow' },
+    { name: 'normalization overflow', values: [1], coefficient: 1e308, scale: 1e-308,
+      path: ['objectives', 0, 'normalization_scale'], message: 'Objective normalization: overflow' },
+    { name: 'normalization underflow', values: [1], coefficient: 1e-308, scale: 1e308,
+      path: ['objectives', 0, 'normalization_scale'], message: 'Objective normalization: underflow to zero' },
+  ])('preserves the diagnostic message and location for $name', ({ values, coefficient, scale, path, message }) => {
+    const request = requestFixture()
+    request.equalities = { row_ids: ['row'], rhs: [0], entries: values.map(value => ({ row: 0, col: 0, value })) }
+    request.objectives = [{ id: 'objective', priority: 0, coefficients: [{ col: 0, value: coefficient }],
+      normalization_scale: scale, abs_tolerance: 0, rel_tolerance: 0 }]
+    const result = LPRequestSchema.safeParse(request)
+    expect(result.success).toBe(false)
+    expect(result.error?.issues).toEqual([{ code: 'custom', message, path }])
+  })
+
   it('keeps additive cancellation and fractional coefficients legal', () => {
     const request = requestFixture()
     request.equalities.entries = [1e16, 1, -1e16].map(value => ({ row: 0, col: 0, value }))

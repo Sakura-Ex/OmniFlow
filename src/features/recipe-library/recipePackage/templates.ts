@@ -7,7 +7,8 @@ import { runModifierPipeline } from '@/features/modifier/modifier.pipeline'
 import type { ParsedLibraryRecipe, RecipeImportIssue, RecipeLibraryRegistry } from '../recipePackage'
 import { recipeSchema, type PackageInput } from './document'
 import type { PackageEnvironment } from './environment'
-import { errorMessage, importIssue, issuePointer } from './issues'
+import { errorMessage } from '@/common/utils/errorMessage'
+import { importIssue, issuePointer } from './issues'
 
 /** Recipe fields after strict schema validation, before type and unit resolution. */
 type RecipeInput = z.infer<typeof recipeSchema>

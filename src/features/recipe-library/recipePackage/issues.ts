@@ -18,9 +18,3 @@ export const importIssue = (code: string, path: string, message: string, recipeK
 export const issuePointer = (path: PropertyKey[]): string => path.length
   ? '/' + path.map(part => String(part).replaceAll('~', '~0').replaceAll('/', '~1')).join('/')
   : ''
-
-/** Retain the original message from schema, unit and recipe-type failures.
- * @param error - Value thrown by the underlying validator.
- * @returns Unmodified error message or string representation.
- */
-export const errorMessage = (error: unknown): string => error instanceof Error ? error.message : String(error)

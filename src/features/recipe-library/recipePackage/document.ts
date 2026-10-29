@@ -1,7 +1,8 @@
 import { z } from 'zod'
 import { ResourceCategorySchema } from '@/common/schemas/resource.schema'
 import type { RecipeImportIssue, RecipePackageContext } from '../recipePackage'
-import { errorMessage, importIssue, issuePointer } from './issues'
+import { errorMessage } from '@/common/utils/errorMessage'
+import { importIssue, issuePointer } from './issues'
 
 /** Shared parser limits, bounded before expensive recipe expansion. */
 export const RECIPE_PACKAGE_LIMITS = { bytes: 5 * 1024 * 1024, recipes: 2000, portsPerRecipe: 256, totalPorts: 50000, definitions: 10000 } as const

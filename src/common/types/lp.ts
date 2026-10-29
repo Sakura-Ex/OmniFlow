@@ -1,5 +1,6 @@
 import { divideFinite, sumFinite } from '@/common/numeric/finiteArithmetic'
 import { z } from 'zod'
+import { errorMessage } from '@/common/utils/errorMessage'
 
 /** Independent LP contract; the graph-based calculation API is replaced in PR-07. */
 export const LP_SCHEMA_VERSION = 'omniflow.lp.v2' as const
@@ -66,7 +67,7 @@ export const LPRequestSchema = z.object({
     return [...groups.values()].map(values => {
       try { return sumFinite(values, 'Duplicate coefficients') }
       catch (error) {
-        issue(error instanceof Error ? error.message : String(error), path)
+        issue(errorMessage(error), path)
         return 0
       }
     })
@@ -103,7 +104,7 @@ export const LPRequestSchema = z.object({
     for (const value of coefficients) {
       try { divideFinite(value, item.normalization_scale, 'Objective normalization') }
       catch (error) {
-        issue(error instanceof Error ? error.message : String(error), ['objectives', i, 'normalization_scale'])
+        issue(errorMessage(error), ['objectives', i, 'normalization_scale'])
       }
     }
   })

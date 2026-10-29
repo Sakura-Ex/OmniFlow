@@ -6,7 +6,8 @@ import { documentKey } from '@/common/utils/saveBaseline'
 import { DEFAULT_RESOURCE_CATEGORIES, DEFAULT_OVERRIDES } from '@/features/resource-registry/registry.defaults'
 import type { RecipeImportIssue, RecipeLibraryRegistry, RecipePackageContext } from '../recipePackage'
 import type { PackageInput } from './document'
-import { errorMessage, importIssue } from './issues'
+import { errorMessage } from '@/common/utils/errorMessage'
+import { importIssue } from './issues'
 
 /** Package-local definitions and unit lookup shared by all template builders. */
 export interface PackageEnvironment {

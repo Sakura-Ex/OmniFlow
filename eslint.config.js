@@ -64,7 +64,7 @@ export default defineConfig([
           { pattern: 'src/common/numeric/**', mode: 'full', type: 'common-numeric' },
           { pattern: 'src/common/units/**', mode: 'full', capture: ['path'], type: 'common-units' },
           { pattern: 'src/common/types/**', mode: 'full', capture: ['path'], type: 'common-types' },
-          { pattern: 'src/common/utils/**', mode: 'full', type: 'common-utils' },
+          { pattern: 'src/common/utils/**', mode: 'full', capture: ['path'], type: 'common-utils' },
           { pattern: 'src/common/db/**', mode: 'full', type: 'common-db' },
           { pattern: 'src/common/schemas/**', mode: 'full', type: 'common-schemas' },
           { pattern: 'src/data/**', mode: 'full', capture: ['path'], type: 'data' },
@@ -110,6 +110,8 @@ export default defineConfig([
           { from: ['common-types', 'common-units', 'feature-modifier', 'feature-calculation'], allow: ['common-numeric'] },
           { from: 'common-units', allow: ['common-types', 'common-units'] },
           { from: 'common-types', allow: ['common-types'] },
+          // LP validation shares only the diagnostic message conversion utility.
+          { from: [['common-types', { path: 'lp.ts' }]], allow: [['common-utils', { path: 'errorMessage.ts' }]] },
           { from: 'common-utils', allow: ['common-units', 'common-types', 'common-utils'] },
           { from: 'common-db', allow: ['common-types', 'common-schemas', 'common-db'] },
           { from: 'common-schemas', allow: ['common-types', 'common-schemas', 'common-utils'] },
