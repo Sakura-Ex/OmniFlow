@@ -1,5 +1,6 @@
 import { useTranslation } from '@/common/i18n'
 import type { ModifierCardRenderProps } from '../../modifier.ui.types'
+import { DEFAULT_GT_PARALLEL_LIMIT, GT_PARALLEL_LIMITS } from './gtParallel'
 
 /**
  * Card body for the GT Parallel modifier.
@@ -17,8 +18,8 @@ export function ParallelCardBody({ state, onChange, Select }: ModifierCardRender
     <>
       <Select
         label={t('editor.parallelLimit')}
-        value={String(state.parallelLimit ?? 4)}
-        options={['1', '4', '16', '64', '256', '1024', '4096', '16384', '65536', '262144', '1048576']}
+        value={String(state.parallelLimit ?? DEFAULT_GT_PARALLEL_LIMIT)}
+        options={GT_PARALLEL_LIMITS.map(String)}
         onChange={(v) => onChange('parallelLimit', v)}
       />
     </>

@@ -198,8 +198,15 @@ describe('final GT operating eligibility', () => {
   })
 
   it('rejects a negative energy multiplier before a later overwrite can mask it', () => {
-    const steps = [energy(-1, 'negative'), oc, energy(1, 'restore')]
+    const steps = [energy(-1, 'negative'), oc, energy(-1, 'still-negative')]
     expect(() => runModifierPipeline({ ...gt, active_modifiers: steps })).toThrow('Invalid energy_multiplier.multiplier')
+  })
+
+  it.each(['1', '1024', '1048576'])('accepts the complete GT parallel picker contract: %s', parallelLimit => {
+    const result = runModifierPipeline({ ...gt, recipe_type_parameters: { eu_per_tick: 0 },
+      active_modifiers: [{ instance_id: 'parallel', definition_id: 'gt_parallel', uiState: { parallelLimit } }],
+    })
+    expect(result.actual_parallel).toBe(Number(parallelLimit))
   })
 
   it('rejects a nonfinite probability boost instead of silently ignoring it', () => {

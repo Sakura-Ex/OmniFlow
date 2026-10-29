@@ -4,6 +4,11 @@ import type { RecipeModifierDefinition, PipelineContext } from '../../modifier.t
 import type { Resource } from '@/common/types/resource'
 import { computePowerPool, toGtHatches, toFiniteNumber } from '@/data/recipeTypes/gtPower'
 
+/** User-selectable GT parallel limits shared by calculation and presentation. */
+export const GT_PARALLEL_LIMITS = [1, 4, 16, 64, 256, 1024, 4096, 16384, 65536, 262144, 1048576] as const
+/** Default selection for a new GT parallel modifier. */
+export const DEFAULT_GT_PARALLEL_LIMIT = 4
+
 /**
  * Evaluate how many parallel operations are possible given the machine's energy pool.
  *
@@ -22,7 +27,7 @@ function evaluateGtParallel(
   const hatches = toGtHatches(uiState.energyHatches)
   const { totalEuPerTick, highestTier } = computePowerPool(hatches)
 
-  const parallelLimit = Math.max(1, Math.min(1048576, Math.floor(toFiniteNumber(uiState.parallelLimit, 4))))
+  const parallelLimit = toFiniteNumber(uiState.parallelLimit, DEFAULT_GT_PARALLEL_LIMIT)
   // Zero-demand recipes use the explicit user limit instead of a power-derived bound.
   if (baseEuPerTick === 0) return { canStart: true, actualParallel: parallelLimit, totalEuPerTick, highestTier }
   if (baseEuPerTick < 0 || totalEuPerTick <= 0) {
@@ -55,8 +60,8 @@ export const gtParallelModifier: RecipeModifierDefinition = {
       key: 'parallelLimit',
       label: 'Parallel Limit',
       type: 'select',
-      options: ['4', '16', '64', '256'],
-      defaultValue: '4',
+      options: GT_PARALLEL_LIMITS.map(String),
+      defaultValue: String(DEFAULT_GT_PARALLEL_LIMIT),
     },
   ],
   evaluate: (ctx: PipelineContext, uiState: Record<string, unknown>) => {
