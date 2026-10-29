@@ -7,13 +7,32 @@ npm ci
 python -m venv .venv
 .venv/Scripts/python.exe -m pip install -r backend/requirements-dev.txt
 npm run lint
+# Windows: use the installed environment for real Python coverage contracts.
+$env:COVERAGE_TEST_PYTHON = (Resolve-Path .venv/Scripts/python.exe).Path
 npm test
 npm run build
 .venv/Scripts/python.exe -m pytest backend/tests -q
 git diff --check
 ```
 
-On macOS/Linux use `python3` to create the environment and `.venv/bin/python` thereafter. Runtime-only setup and the first calculation are in the [README](../README.md). [CI](ci.md) runs frontend lint/build/tests and backend tests; no coverage percentage or automated browser runner is configured.
+On macOS/Linux use `python3` to create the environment and `.venv/bin/python` thereafter. Runtime-only setup and the first calculation are in the [README](../README.md). [CI](ci.md) runs blocking quality, type, build and coverage gates; full type-aware audits remain advisory. Browser checks remain manual.
+
+## Test runner and local gates
+
+`npm test` and `npm run test:coverage` discover all maintained tests under `src/`, `tests/config/` and `tests/coverage-contracts/` through the same Vitest 5 projects. The source project runs first; infrastructure runs after it. Per-file isolation remains enabled. To diagnose one group, use `npm run test:source` or `npm run test:infra`; `test:watch` uses both projects too.
+
+| Project | Test / hook timeout | Maximum workers |
+|---|---|---|
+| source | 5s / 10s | 4, capped by available CPUs |
+| infrastructure | 60s / 30s | 2, capped by available CPUs |
+
+Infrastructure contracts invoke real Git, TypeScript, ESLint, PowerShell and Python tools, including nested coverage runs. Their budget does not relax source test timeouts. Avoid a global CLI `--maxWorkers` or `--testTimeout` when running both projects: Vitest applies these overrides to every project. On Windows, set `COVERAGE_TEST_PYTHON` as above; on macOS/Linux the contracts use `python` from PATH unless overridden.
+
+`npm run quality:check` runs the strict diagnostic ratchet, source lint, changed-file type-aware lint and maintained configuration guardrails, with optional related tests supplied by repeated `--test <path>`. It retains separate infrastructure and boundary-test steps so temporary boundary fixtures cannot affect source scans. It is not the full product test suite. Changing `package.json` triggers a full source type-aware check; pre-existing audit debt can therefore block this gate and must be reported rather than suppressed.
+
+The diagnostic baseline is trusted against `QUALITY_BASE_REF` (or `HEAD` locally). Git trust rejects new/replaced allowances and permits only strict monotonic pruning; an explicit hash cannot bypass it. The obsolete package-script pin has been removed. `--expected-baseline-sha256` remains available for deliberate bootstrap when the baseline is absent from the trusted commit. Never replace the trusted base to make a regression pass.
+
+`npm run coverage:gate` instruments the full source and infrastructure test inventory, then checks the trusted frontend baseline and incremental coverage policy. It uses the project budgets without global worker/timeout overrides. `test:coverage` produces coverage reports without evaluating that baseline/policy. Coverage includes all `src/**/*.{ts,tsx}` except test and declaration files. `coverage:gate:backend` runs real pytest instrumentation; on Windows pass `-- --python .venv/Scripts/python.exe`. Coverage baseline/policy pins and failure checks are unchanged. Evidence goes under `artifacts/quality/`, `artifacts/coverage/` or `artifacts/coverage-gate/`.
 
 ## Coverage ownership
 

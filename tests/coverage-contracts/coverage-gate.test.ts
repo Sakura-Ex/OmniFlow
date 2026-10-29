@@ -5,8 +5,9 @@ import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import {
   baselinePath, changedLines, evaluateCoverage, measureFile, percentage,
-  runCoverageGate, sha256, verifyBaseline, verifyPolicy, policyPath, coverageExecutionBudget,
+  runCoverageGate, sha256, verifyBaseline, verifyPolicy, policyPath,
 } from '../../scripts/validation/coverage-gate.mjs'
+import { testExecutionBudget } from '../../scripts/validation/test-execution-budget.mts'
 import { isSource, layerFor, policy } from '../../scripts/validation/coverage-policy.mjs'
 
 const repository = fileURLToPath(new URL('../../', import.meta.url))
@@ -153,10 +154,10 @@ describe('actual Git change and baseline contracts', () => {
 
 describe('gate decisions and fail-closed execution', () => {
   it('bounds worker contention on large hosts and respects small CI CPU allocations', () => {
-    expect(coverageExecutionBudget(1)).toEqual({ availableParallelism: 1, maxWorkers: 1 })
-    expect(coverageExecutionBudget(2)).toEqual({ availableParallelism: 2, maxWorkers: 2 })
-    expect(coverageExecutionBudget(32)).toEqual({ availableParallelism: 32, maxWorkers: 4 })
-    expect(() => coverageExecutionBudget(0)).toThrow(/Invalid/)
+    expect(testExecutionBudget(1)).toEqual({ availableParallelism: 1, sourceMaxWorkers: 1, infrastructureMaxWorkers: 1 })
+    expect(testExecutionBudget(2)).toEqual({ availableParallelism: 2, sourceMaxWorkers: 2, infrastructureMaxWorkers: 2 })
+    expect(testExecutionBudget(32)).toEqual({ availableParallelism: 32, sourceMaxWorkers: 4, infrastructureMaxWorkers: 2 })
+    expect(() => testExecutionBudget(0)).toThrow(/Invalid/)
   })
   it('requires every current source report even when summary coverage appears perfect', () => {
     const root = project()
@@ -221,9 +222,9 @@ describe('gate decisions and fail-closed execution', () => {
     expect(Object.values(evidence)).toHaveLength(1)
     expect(result.coverageSha256).toHaveLength(64)
     const execution = JSON.parse(fs.readFileSync(path.join(root, 'artifacts/coverage-gate/latest/execution.json'), 'utf8'))
-    expect(execution.executionBudget.maxWorkers).toBeGreaterThanOrEqual(1)
-    expect(execution.executionBudget.maxWorkers).toBeLessThanOrEqual(4)
-    expect(execution.command).toContain(`--maxWorkers=${execution.executionBudget.maxWorkers}`)
+    expect(execution.executionBudget).toEqual(testExecutionBudget())
+    // CLI overrides apply to every project and would erase the separate budgets.
+    expect(execution.command.some((argument: string) => argument.startsWith('--maxWorkers'))).toBe(false)
     expect(execution.command.some((argument: string) => /timeout|exclude|isolate/i.test(argument))).toBe(false)
   })
 })

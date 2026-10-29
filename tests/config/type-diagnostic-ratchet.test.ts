@@ -118,12 +118,14 @@ describe('strict diagnostic ratchet', () => {
     const untouched = gitProject().root
     const bytes = JSON.stringify(baseline())
     expect(() => verifyTrust(root, 'HEAD', bytes)).toThrow('absent')
+    expect(() => verifyTrust(root, 'HEAD', bytes, '0'.repeat(64))).toThrow('absent')
     expect(verifyTrust(root, 'HEAD', bytes, sha256(bytes)).trust).toBe('explicit-bootstrap-hash')
     fs.mkdirSync(path.dirname(path.join(root, baselinePath)), { recursive: true })
     fs.writeFileSync(path.join(root, baselinePath), bytes)
     git('add', '.')
     git('-c', 'user.name=Ratchet Test', '-c', 'user.email=ratchet@example.invalid', 'commit', '-m', 'baseline')
     expect(verifyTrust(root, 'HEAD', bytes).trust).toBe('git')
+    expect(verifyTrust(root, 'HEAD', bytes, '0'.repeat(64)).trust).toBe('git')
     // The real baseline commit must not advance another copy's refs or index,
     // nor write its baseline. Reuse this trust round trip to check isolation.
     for (const other of [untouched, repositoryTemplate]) {

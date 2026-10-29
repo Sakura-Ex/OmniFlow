@@ -3,7 +3,7 @@ import path from 'node:path'
 import { createHash } from 'node:crypto'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { availableParallelism } from 'node:os'
+import { testExecutionBudget } from './test-execution-budget.mts'
 import { isSource, isBackendSource, layerFor, policy } from './coverage-policy.mjs'
 
 import { measurePythonFile, pythonHelper } from './python-coverage.mjs'
@@ -197,14 +197,6 @@ function snapshot(root) {
   return Object.fromEntries(names.map(file => [file, fs.existsSync(path.join(root, file)) && fs.statSync(path.join(root, file)).isFile() ? sha256(fs.readFileSync(path.join(root, file))) : null]))
 }
 
-export function coverageExecutionBudget(logicalParallelism = availableParallelism()) {
-  if (!Number.isSafeInteger(logicalParallelism) || logicalParallelism < 1) fail('Invalid available CPU parallelism')
-  // Instrumentation, jsdom and compiler/lint contract tests compete for startup
-  // CPU and memory. Bound concurrent files without relaxing isolation/timeouts
-  // or excluding tests; small CI runners must not exceed their available CPUs.
-  return { availableParallelism: logicalParallelism, maxWorkers: Math.min(4, logicalParallelism) }
-}
-
 export function runCoverageGate({ root = process.cwd(), base = process.env.COVERAGE_BASE_REF || 'HEAD', expectedHash, expectedPolicyHash, scope = 'frontend', python = 'python', mode = 'gate', output = scope === 'backend' ? 'artifacts/coverage-gate/backend-latest' : 'artifacts/coverage-gate/latest' } = {}) {
   root = path.resolve(root); output = path.resolve(root, output)
   const artifactRoot = path.join(root, 'artifacts') + path.sep
@@ -227,8 +219,8 @@ export function runCoverageGate({ root = process.cwd(), base = process.env.COVER
     const trust = mode === 'gate' ? verifyBaseline(root, base, expectedHash, scope) : { commit: git(root, ['rev-parse', '--verify', `${base}^{commit}`]).trim() }
     const policyTrust = verifyPolicy(root, base, expectedPolicyHash)
     const before = snapshot(root)
-    const executionBudget = coverageExecutionBudget()
-    let args = [path.join(root, 'node_modules/vitest/vitest.mjs'), 'run', '--coverage', `--maxWorkers=${executionBudget.maxWorkers}`, '--coverage.reporter=json', '--coverage.reporter=json-summary', `--coverage.reportsDirectory=${coverageDirectory}`, '--reporter=default', '--reporter=json', `--outputFile.json=${path.join(coverageDirectory, 'tests.json')}`]
+    const executionBudget = testExecutionBudget()
+    let args = [path.join(root, 'node_modules/vitest/vitest.mjs'), 'run', '--coverage', '--coverage.reporter=json', '--coverage.reporter=json-summary', `--coverage.reportsDirectory=${coverageDirectory}`, '--reporter=default', '--reporter=json', `--outputFile.json=${path.join(coverageDirectory, 'tests.json')}`]
     const command = scope === 'backend' ? python : process.execPath
     if (scope === 'backend') args = ['-I', '-m', 'pytest', '--cov', '--cov-branch', `--cov-report=json:${path.join(coverageDirectory, 'coverage.json')}`, `--cov-report=xml:${path.join(coverageDirectory, 'coverage.xml')}`, `--cov-report=html:${path.join(coverageDirectory, 'html')}`, `--junitxml=${path.join(coverageDirectory, 'tests.xml')}`]
     const log = fs.openSync(path.join(output, 'coverage.log'), 'w')
