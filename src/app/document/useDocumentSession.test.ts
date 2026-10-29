@@ -110,7 +110,9 @@ it('defers full document capture and recovery until node dragging ends', async (
   useCanvasStore.getState().setNodes([node(60, false)])
   await vi.advanceTimersByTimeAsync(1000)
   expect(saveDocumentRecovery).toHaveBeenCalledOnce()
-  expect(vi.mocked(saveDocumentRecovery).mock.calls[0][0].document.ui.nodes[0]?.position).toEqual({ x: 60, y: 0 })
+  expect(vi.mocked(saveDocumentRecovery).mock.calls.map(([record]) =>
+    record.document.ui.nodes.map(({ id, position }) => ({ id, position })),
+  )).toEqual([[{ id: 'drag-target', position: { x: 60, y: 0 } }]])
   expect(session.confirmReplace()).toBe(false)
 })
 
