@@ -102,7 +102,7 @@ describe('installation, operation and startup', () => {
           input.edges.push(...template.edges.map(edge => ({ ...edge, id: edge.id + suffix, source: edge.source + suffix, target: edge.target + suffix })))
           input.recipes[`r${suffix}`] = structuredClone(fixtureValue(template.recipes.r))
           for (const [key, config] of Object.entries(template.configuration!.ports)) {
-            const [node, port] = JSON.parse(key)
+            const [node, port] = JSON.parse(key) as [string, string]
             input.configuration!.ports[JSON.stringify([node + suffix, port])] = structuredClone(config)
           }
         }
@@ -161,6 +161,30 @@ describe('installation, operation and startup', () => {
         expect(buildStartupChecklist(model, Object.fromEntries(ids.map((id, i) => [id, { operating_equivalent: i === 2 ? 0 : 1, planned_installed: 1 }])), {}).cycles).toEqual(canonical(activePair))
         expect(buildStartupChecklist(model, Object.fromEntries(ids.map(id => [id, { operating_equivalent: 0, planned_installed: 1 }])), {}).cycles).toEqual([])
       }
+    }
+  })
+  it('orders disjoint active cycles by UTF-16 members regardless of node and edge enumeration', () => {
+    const input = compilerFixture()
+    const recipe = structuredClone(fixtureValue(input.recipes.r))
+    fixtureValue(recipe.outputs[0]).id = 'ore'
+    const ids = ['\uE000', 'a-2', 'z', 'Z', 'a', '\u{10000}', 'a-1']
+    input.nodes = ids.map(id => ({ id, type: 'recipeNode', position: { x: 0, y: 0 }, data: {} }))
+    input.recipes = Object.fromEntries(ids.map(id => [id, structuredClone(recipe)]))
+    input.configuration!.ports = {}
+    const links: [string, string][] = [
+      ['z', 'a'], ['a', 'z'], ['a-2', 'a-1'], ['a-1', 'a-2'],
+      ['\uE000', '\u{10000}'], ['\u{10000}', '\uE000'], ['Z', 'Z'],
+    ]
+    input.edges = links.map(([source, target], index) => ({ id: 'cycle-' + index, source, target, sourceHandle: 'out', targetHandle: 'in' }))
+    const results = Object.fromEntries(ids.map(id => [id, { operating_equivalent: 1 }]))
+    for (const reverse of [false, true]) {
+      const model = compileNetwork({ ...input,
+        nodes: reverse ? [...input.nodes].reverse() : input.nodes,
+        edges: reverse ? [...input.edges].reverse() : input.edges,
+      })
+      expect(buildStartupChecklist(model, results, input.recipes).cycles).toEqual([
+        ['Z'], ['a', 'z'], ['a-1', 'a-2'], ['\u{10000}', '\uE000'],
+      ])
     }
   })
   it.each(installationInputs(compilerFixture))('projects actual solver evidence for $id', ({ id, input }) => {

@@ -1,4 +1,5 @@
 import { buildResourceId } from '@/common/utils/resourceId'
+import { compareCodeUnits } from '@/common/utils/compareCodeUnits'
 import { stronglyConnectedComponents } from '@/common/utils/stronglyConnectedComponents'
 import type { CompiledNetwork } from './networkCompiler'
 import type { LPResponse } from '@/common/types/lp'
@@ -58,7 +59,7 @@ export function createMachineInstallationProjector(model: CompiledNetwork, respo
  * @returns Separate startup checklist requiring user confirmation.
  */
 export function buildStartupChecklist(model: CompiledNetwork, results: Record<string, CalculationNodeResult>, recipes: Record<string, RecipeNodeData>): StartupChecklist {
-  const active = new Set(model.provenance.variables.flatMap(origin => origin.nodeId && (origin.kind === 'operation' ? (results[origin.nodeId]?.operating_equivalent ?? 0) > 0 : origin.kind === 'splitter' && model.ports.some(port => port.nodeId === origin.nodeId && port.direction === 'input' && (results[origin.nodeId!]?.port_throughputs?.[port.portId] ?? 0) > 0)) ? [origin.nodeId] : []))
+  const active = new Set(model.provenance.variables.flatMap(origin => origin.nodeId && (origin.kind === 'operation' ? (results[origin.nodeId]?.operating_equivalent ?? 0) > 0 : origin.kind === 'splitter' && model.ports.some(port => port.nodeId === origin.nodeId && port.direction === 'input' && (results[origin.nodeId]?.port_throughputs?.[port.portId] ?? 0) > 0)) ? [origin.nodeId] : []))
   const adjacency = new Map([...active].map(id => [id, new Set<string>()]))
   for (const net of model.nets.filter(net => net.semantics === 'flow')) {
     const ports = model.ports.filter(port => port.netId === net.id && active.has(port.nodeId) && port.coefficient > 0)
@@ -66,8 +67,8 @@ export function buildStartupChecklist(model: CompiledNetwork, results: Record<st
   }
   const cycles = stronglyConnectedComponents(adjacency)
     .filter(members => members.length > 1 || adjacency.get(members[0])!.has(members[0]))
-    .map(members => members.sort())
-    .sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)
+    .map(members => members.sort(compareCodeUnits))
+    .sort((a, b) => compareCodeUnits(a[0], b[0]))
   const units = new UnitSystem(model.environment)
   const catalysts = Object.entries(model.recipes).flatMap(([nodeId, payload]) => active.has(nodeId) ? payload.bom_occupancy.map(entry => {
     const resource = entry.resource

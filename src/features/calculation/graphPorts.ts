@@ -12,6 +12,7 @@ import { defaultResourceUnit, DEFAULT_UNIT_SNAPSHOT } from '@/common/units/defau
 import { splitterPorts } from './splitter'
 import type { NetworkConfiguration } from './networkConfig'
 import { portKey } from '@/common/utils/portAddress'
+import { compareCodeUnits } from '@/common/utils/compareCodeUnits'
 
 /** A port address always includes direction and persistent identity. */
 export interface GraphPort {
@@ -51,7 +52,7 @@ export function graphPorts(nodes: Node[], recipes: Record<string, RecipeNodeData
     const semantics = configuration?.ports[portKey(p.nodeId, p.portId)]?.semantics.kind ?? 'flow'
     const rateUnit = semantics === 'flow' ? units.rateQuantity(1, expression, 'rate_per_sec', 1).unit : units.expression(expression)
     const rateDimensions = units.registry.normalize(rateUnit.expression).dimensions
-    const signature = JSON.stringify(Object.entries(rateDimensions).filter(([, e]) => e).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0))
+    const signature = JSON.stringify(Object.entries(rateDimensions).filter(([, e]) => e).sort(([a], [b]) => compareCodeUnits(a, b)))
     if (dimensions.has(p.resourceId) && dimensions.get(p.resourceId) !== signature) throw new Error(`Incompatible units at ${p.nodeId}/${p.portId} for ${p.resourceId}`)
     dimensions.set(p.resourceId, signature)
   }

@@ -7,7 +7,7 @@
     "configHash": "bfdd43b704182a229586121f6b2d8e1c4e277b9137800aa2c21e7662b5f0345f",
     "fingerprintVersion": 2
   },
-  "total": 1005,
+  "total": 998,
   "diagnostics": [
     {
       "fingerprint": "0071f053cdbf7d7985945be29bf956b98ab4c782284b977ec5d3e32946f71648",
@@ -271,23 +271,6 @@
         "ArrowFunction:()"
       ],
       "span": "value.recipes.a",
-      "count": 1
-    },
-    {
-      "fingerprint": "053efc279f42fb084679e57468a823527fbda4b6e4c2d74d6ca22bc00f834329",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/calculation/ports.test.ts",
-      "category": "Error",
-      "message": "'copiedRecipe' is possibly 'undefined'.",
-      "context": "expect(copiedRecipe.base_inputs![0].portId).not.toBe('process')",
-      "scope": [
-        "Call:describe('independent persistent port identities (T07/T08/T22)')",
-        "ArrowFunction:()",
-        "Call:it('rebuilds copied identities and remaps internal edges without dragging in outside nodes')",
-        "ArrowFunction:()"
-      ],
-      "span": "copiedRecipe",
       "count": 1
     },
     {
@@ -705,23 +688,6 @@
         "ArrowFunction:(input)"
       ],
       "span": "input.recipes.r",
-      "count": 1
-    },
-    {
-      "fingerprint": "0e8a1de827e015014b17686cf60dd3ea3b5b2d28bdce9ef32bad68a66f84e1ba",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/ports.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(copied.edges[0].target).toBe(copied.nodes[0].id)",
-      "scope": [
-        "Call:describe('independent persistent port identities (T07/T08/T22)')",
-        "ArrowFunction:()",
-        "Call:it('rebuilds copied identities and remaps internal edges without dragging in outside nodes')",
-        "ArrowFunction:()"
-      ],
-      "span": "copied.edges[0]",
       "count": 1
     },
     {
@@ -2059,23 +2025,6 @@
       "count": 1
     },
     {
-      "fingerprint": "25bd8171227e837e0fae3173d108ed2550d50dcb9662acd649445c2c45a96a5d",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/ports.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(copiedRecipe.base_inputs![0].portId).not.toBe('process')",
-      "scope": [
-        "Call:describe('independent persistent port identities (T07/T08/T22)')",
-        "ArrowFunction:()",
-        "Call:it('rebuilds copied identities and remaps internal edges without dragging in outside nodes')",
-        "ArrowFunction:()"
-      ],
-      "span": "copiedRecipe.base_inputs![0]",
-      "count": 1
-    },
-    {
       "fingerprint": "2623b9b0b87de3f3e4f144fbcb2180944d61562e5397f548215357ee50c894ec",
       "tool": "typescript",
       "code": 2532,
@@ -2516,23 +2465,6 @@
         "ArrowFunction:(sum,port)"
       ],
       "span": "x[port.variable]",
-      "count": 1
-    },
-    {
-      "fingerprint": "2ce5c43fc5d33e3fdaeec46bf5d1cd8640e7351fd99ea2da18a71bacc7728b6e",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/ports.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(copied.edges[0].targetHandle).toBe(copiedRecipe.base_inputs![0].portId)",
-      "scope": [
-        "Call:describe('independent persistent port identities (T07/T08/T22)')",
-        "ArrowFunction:()",
-        "Call:it('rebuilds copied identities and remaps internal edges without dragging in outside nodes')",
-        "ArrowFunction:()"
-      ],
-      "span": "copiedRecipe.base_inputs![0]",
       "count": 1
     },
     {
@@ -4455,23 +4387,6 @@
       "count": 1
     },
     {
-      "fingerprint": "4bb065a7b9385d1775009e314e501f9a38a2e852b9c9fabcf35e8a9594e639d8",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/ports.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(copied.edges[0].targetHandle).toBe(copiedRecipe.base_inputs![0].portId)",
-      "scope": [
-        "Call:describe('independent persistent port identities (T07/T08/T22)')",
-        "ArrowFunction:()",
-        "Call:it('rebuilds copied identities and remaps internal edges without dragging in outside nodes')",
-        "ArrowFunction:()"
-      ],
-      "span": "copied.edges[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "4c14f9c611fa764051ff97ec4c79e3f149082d66ea3a3a17655a12d980a8c6d8",
       "tool": "typescript",
       "code": 2532,
@@ -4545,23 +4460,6 @@
         "ArrowFunction:(term)"
       ],
       "span": "original.provenance.variables[term.col]",
-      "count": 1
-    },
-    {
-      "fingerprint": "4dd0afe4a42190d689fbf388aca2f3c77a3f6fde4e0b5150723354e9006f3302",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/ports.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(copied.edges[0].target).toBe(copied.nodes[0].id)",
-      "scope": [
-        "Call:describe('independent persistent port identities (T07/T08/T22)')",
-        "ArrowFunction:()",
-        "Call:it('rebuilds copied identities and remaps internal edges without dragging in outside nodes')",
-        "ArrowFunction:()"
-      ],
-      "span": "copied.nodes[0]",
       "count": 1
     },
     {
@@ -7647,23 +7545,6 @@
         "FunctionDeclaration:chainFixture"
       ],
       "span": "input.configuration!.ports[portKey('s', 's')]",
-      "count": 1
-    },
-    {
-      "fingerprint": "83fd4640ea74c87adfd85545fcb788513eb8ed36f358cf1bac170b693293ed0c",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/calculation/ports.test.ts",
-      "category": "Error",
-      "message": "'copiedRecipe' is possibly 'undefined'.",
-      "context": "expect(copied.edges[0].targetHandle).toBe(copiedRecipe.base_inputs![0].portId)",
-      "scope": [
-        "Call:describe('independent persistent port identities (T07/T08/T22)')",
-        "ArrowFunction:()",
-        "Call:it('rebuilds copied identities and remaps internal edges without dragging in outside nodes')",
-        "ArrowFunction:()"
-      ],
-      "span": "copiedRecipe",
       "count": 1
     },
     {

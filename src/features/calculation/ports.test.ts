@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { Edge } from 'reactflow'
 import type { GraphNode as Node } from '@/common/types/graphNode'
 import type { RecipeNodeData } from '@/common/types/recipe'
+import type { UnitExpression } from '@/common/types/units'
 import { normalizeGraph } from '@/features/canvas/graphDocument'
 import { cloneSubgraph } from '@/features/canvas/cloneSubgraph'
 import { buildTopologicalNets } from './topology'
@@ -79,7 +80,7 @@ describe('independent persistent port identities (T07/T08/T22)', () => {
     const reordered = structuredClone(graph)
     reordered.recipes.r.base_inputs!.reverse()
     reordered.nodes.reverse()
-    const after = buildTopologicalNets(JSON.parse(JSON.stringify(reordered.nodes)), [...edges].reverse(), new Map(Object.entries(reordered.recipes)))
+    const after = buildTopologicalNets(JSON.parse(JSON.stringify(reordered.nodes)) as Node[], [...edges].reverse(), new Map(Object.entries(reordered.recipes)))
     expect(Object.fromEntries(after.lookup)).toEqual(Object.fromEntries(before.lookup))
   })
   it('checks resource identity after handle resolution, including deleted ports', () => {
@@ -103,11 +104,13 @@ describe('independent persistent port identities (T07/T08/T22)', () => {
     const copied = cloneSubgraph(graph.nodes.slice(0, 2), edges)
     expect(copied.nodes).toHaveLength(2)
     expect(copied.edges).toHaveLength(1)
-    const copiedRecipe = Object.values(copied.recipes)[0]
-    expect(copiedRecipe.base_inputs![0].portId).not.toBe('process')
-    expect(copied.edges[0].targetHandle).toBe(copiedRecipe.base_inputs![0].portId)
-    expect(fixtureValue(copied.edges[0]).sourceHandle).toBe(fixtureValue(endpointNode(copied.nodes[1]).data.ports[0]).portId)
-    expect(copied.edges[0].target).toBe(copied.nodes[0].id)
+    const copiedRecipe = fixtureValue(Object.values(copied.recipes)[0])
+    const copiedInput = fixtureValue(copiedRecipe.base_inputs[0])
+    const copiedEdge = fixtureValue(copied.edges[0])
+    expect(copiedInput.portId).not.toBe('process')
+    expect(copiedEdge.targetHandle).toBe(copiedInput.portId)
+    expect(copiedEdge.sourceHandle).toBe(fixtureValue(endpointNode(copied.nodes[1]).data.ports[0]).portId)
+    expect(copiedEdge.target).toBe(fixtureValue(copied.nodes[0]).id)
   })
   it('normalizes legacy omissions while copying without changing the input', () => {
     const legacy: Node[] = [
@@ -147,6 +150,36 @@ describe('independent persistent port identities (T07/T08/T22)', () => {
     expect(copiedModel.ports.find(port => port.portId === `dynamic:${instance.instance_id}:water`)?.coefficient).toBe(7)
     expect(copied.edges.find(edge => edge.source === copied.nodeIds.r)?.sourceHandle).toBe(`dynamic:${instance.instance_id}:water`)
     expect(fixtureValue(fixtureValue(graph.recipes.r).active_modifiers?.[0]).instance_id).toBe('dyn')
+  })
+  it('accepts reordered compound dimensions and rejects changed powers independently of node order', () => {
+    const environment = { ...DEFAULT_UNIT_SNAPSHOT, definitions: [
+      ...DEFAULT_UNIT_SNAPSHOT.definitions, ...['10', '2', '\uE000', '\u{10000}'].map(id => ({ id, symbol: id })),
+    ] }
+    const expression: UnitExpression = [
+      { baseUnitId: '2', exponent: 1 }, { baseUnitId: '\uE000', exponent: 2 },
+      { baseUnitId: '10', exponent: -1 }, { baseUnitId: '\u{10000}', exponent: 1 },
+    ]
+    const endpoints: Node[] = [
+      { id: 'source', type: 'sourceNode', position: { x: 0, y: 0 }, data: { ports: [
+        { portId: 'out', category: 'item', id: 'compound', amount: 1, unit: expression },
+      ] } },
+      { id: 'target', type: 'targetNode', position: { x: 0, y: 0 }, data: { ports: [
+        { portId: 'in', category: 'item', id: 'compound', amount: 1, unit: [...expression].reverse() },
+      ] } },
+    ]
+    const before = structuredClone(endpoints)
+    for (const ordered of [endpoints, [...endpoints].reverse()]) {
+      expect(graphPorts(ordered, {}, environment).map(port => [port.nodeId, port.portId, port.resourceId])).toEqual(
+        ordered === endpoints
+          ? [['source', 'out', 'item:compound'], ['target', 'in', 'item:compound']]
+          : [['target', 'in', 'item:compound'], ['source', 'out', 'item:compound']],
+      )
+    }
+    expect(endpoints).toEqual(before)
+    const target = fixtureValue(endpointNode(endpoints[1]).data.ports?.[0])
+    target.unit = [{ baseUnitId: '2', exponent: 2 }, ...expression.slice(1)]
+    expect(() => graphPorts(endpoints, {}, environment)).toThrow('Incompatible units at target/in for item:compound')
+    expect(() => graphPorts([...endpoints].reverse(), {}, environment)).toThrow('Incompatible units at source/out for item:compound')
   })
   it('rejects incompatible quantities for the same resource even on disconnected nets', () => {
     const graph = normalizeGraph(nodes, edges)
