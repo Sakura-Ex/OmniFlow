@@ -305,6 +305,39 @@ def test_timeout_can_return_new_verified_incumbent(monkeypatch):
     assert not result.objective_results[0].proven_optimal
 
 
+
+def test_later_timeout_keeps_better_new_incumbent_without_running_next_layer(monkeypatch):
+    """A better feasible timeout vector may replace retained, but cannot own a lock."""
+    request = request_fixture()
+    request["objectives"][1]["abs_tolerance"] = 0.5
+    request["objectives"].append({
+        "id": "never-run", "priority": 30, "coefficients": [],
+        "normalization_scale": 1, "abs_tolerance": 0, "rel_tolerance": 0,
+    })
+    actual = service.linprog
+    calls = []
+
+    def optimize(*args, **kwargs):
+        calls.append(1)
+        if len(calls) == 1:
+            return actual(*args, **kwargs)
+        return SimpleNamespace(status=1, success=False, x=[10000, 0.5])
+
+    monkeypatch.setattr(service, "linprog", optimize)
+    result = solve_lp(request)
+    assert len(calls) == 2
+    assert result.status == "limit_reached"
+    assert result.solution.values == [10000, 0.5]
+    assert result.solution.feasibility.passed
+    first, interrupted = result.objective_results
+    assert first.proven_optimal and first.lock_upper == -0.5
+    assert interrupted.status == "limit_reached"
+    assert not interrupted.proven_optimal and interrupted.lock_upper is None
+    assert interrupted.value == interrupted.normalized_value == 10000
+    assert interrupted.feasibility.passed
+    locks = [row for row in result.solution.feasibility.row_residuals if row.kind == "objective_lock"]
+    assert [(row.row_id, row.rhs, row.passed) for row in locks] == [("delivery-first", -0.5, True)]
+
 def test_timeout_never_publishes_unverified_incumbent(monkeypatch):
     """A returned vector alone does not prove feasibility after a time limit."""
     monkeypatch.setattr(service, "linprog", Mock(return_value=SimpleNamespace(status=1, success=False, x=[1, 1])))
@@ -355,6 +388,43 @@ def test_budget_expiry_between_stages_preserves_verified_solution(monkeypatch):
     assert result.objective_results[0].lock_upper is None
     assert optimizer.call_count == 1
 
+
+
+@pytest.mark.parametrize("phase", ["optimality", "new_lock"])
+def test_expiry_during_evidence_stops_next_stage_with_truthful_completion(monkeypatch, phase):
+    """Distinguish interrupted optimality checks from already completed lock evidence."""
+    now = [100.0]
+    monkeypatch.setattr(service, "perf_counter", lambda: now[0])
+    native = Mock(wraps=service.linprog)
+    monkeypatch.setattr(service, "linprog", native)
+    actual = service.verify_optimality if phase == "optimality" else service._candidate
+
+    def expire(*args, **kwargs):
+        value = actual(*args, **kwargs)
+        if phase == "optimality":
+            now[0] = 111.0
+            args[-1]()  # The verifier's shared deadline callback interrupts proof.
+        elif args[2]:
+            now[0] = 111.0  # A newly added lock has already passed back-substitution.
+        return value
+
+    monkeypatch.setattr(service, "verify_optimality" if phase == "optimality" else "_candidate", expire)
+    result = solve_lp(request_fixture())
+    assert native.call_count == 1
+    assert result.status == "limit_reached"
+    assert result.solution.values == [20000, 1]
+    assert result.solution.feasibility.passed
+    assert len(result.objective_results) == 1
+    stage = result.objective_results[0]
+    completed = phase == "new_lock"
+    assert stage.status == ("optimal" if completed else "limit_reached")
+    assert stage.proven_optimal is completed
+    assert stage.lock_upper == (-1.0 if completed else None)
+    assert stage.value == stage.normalized_value == -1.0
+    locks = [row for row in result.solution.feasibility.row_residuals if row.kind == "objective_lock"]
+    assert [(row.row_id, row.rhs, row.passed) for row in locks] == (
+        [("delivery-first", -1.0, True)] if completed else [])
+    assert any(item.code == "time_budget_exhausted" for item in result.diagnostics)
 
 def test_budget_includes_public_input_validation(monkeypatch):
     """Starting the validated core must not restart the public request deadline."""

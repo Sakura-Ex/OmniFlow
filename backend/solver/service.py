@@ -13,8 +13,8 @@ from scipy.optimize import linprog
 from scipy.sparse import coo_matrix, csr_matrix, vstack
 
 from .numerics import (
-    NATIVE_OPTIONS, NumericalFailure, condition_objective, condition_rows,
-    explicit_bounds, primal_passes, verify_optimality,
+    NumericalFailure, condition_objective, condition_rows,
+    explicit_bounds, native_options, primal_passes, verify_optimality,
 )
 from .schema import (
     BoundSlack, Diagnostic, FeasibilityEvidence, LPRequest, LPResponse, ModelStats,
@@ -22,6 +22,38 @@ from .schema import (
 )
 
 logger = logging.getLogger(__name__)
+
+type _Candidate = tuple[np.ndarray, FeasibilityEvidence]
+type _TerminalStageStatus = Literal["infeasible", "unbounded", "limit_reached", "solver_error"]
+
+
+@dataclass(frozen=True)
+class _CompletedStage:
+    """Carry a verified optimum with representable objective and lock evidence."""
+
+    candidate: _Candidate
+    value: float
+    normalized_value: float
+    lock_upper: float
+
+
+@dataclass(frozen=True)
+class _IncumbentStage:
+    """Carry a verified interrupted-stage candidate without an optimality claim."""
+
+    candidate: _Candidate
+    value: float
+    normalized_value: float
+
+
+@dataclass(frozen=True)
+class _FailedStage:
+    """Stop a stage without publishable candidate evidence."""
+
+    status: _TerminalStageStatus
+
+
+type _StageOutcome = _CompletedStage | _IncumbentStage | _FailedStage
 
 
 @dataclass(frozen=True)
@@ -129,9 +161,10 @@ def _matrix(entries: list[tuple[int, int, float]], shape: tuple[int, int]) -> cs
     reduced = _sum_entries(entries)
     coordinates = sorted(reduced)
     return coo_matrix((
-        [reduced[key] for key in coordinates],
-        ([key[0] for key in coordinates], [key[1] for key in coordinates]),
-    ), shape=shape, dtype=float).tocsr()
+        np.asarray([reduced[key] for key in coordinates], dtype=np.float64),
+        (np.asarray([key[0] for key in coordinates], dtype=np.intp),
+         np.asarray([key[1] for key in coordinates], dtype=np.intp)),
+    ), shape=shape, dtype=np.float64).tocsr()
 
 
 def _validate_rows(rows: SparseRows, columns: int, name: str) -> None:
@@ -275,7 +308,7 @@ def _verify(model: CompiledModel, x: np.ndarray, locks: list[ObjectiveLock], lim
     )
 
 
-def _candidate(model: CompiledModel, candidate: Any, locks: list[ObjectiveLock], limits: SolverLimits) -> tuple[np.ndarray, FeasibilityEvidence] | None:
+def _candidate(model: CompiledModel, candidate: Any, locks: list[ObjectiveLock], limits: SolverLimits) -> _Candidate | None:
     """Accept only finite, correctly sized vectors with complete residual evidence."""
     if candidate is None:
         return None
@@ -344,7 +377,7 @@ def _solve_validated(request: LPRequest, *, limits: SolverLimits | None = None,
     model: CompiledModel | None = None
     stages: list[ObjectiveResult] = []
     diagnostics: list[Diagnostic] = []
-    retained: tuple[np.ndarray, FeasibilityEvidence] | None = None
+    retained: _Candidate | None = None
     solve_ms = 0.0
 
     def response(status: Status) -> LPResponse:
@@ -386,6 +419,32 @@ def _solve_validated(request: LPRequest, *, limits: SolverLimits | None = None,
             raise TimeoutError("Request budget exhausted")
 
     locks: list[ObjectiveLock] = []
+
+    def finalize_stage(objective: CompiledObjective, status: StageStatus,
+                       candidate: _Candidate | None) -> _StageOutcome:
+        """Finalize objective evidence once; only completed stages own a lock."""
+        nonlocal retained
+        if status != "optimal" and status != "limit_reached":
+            return _FailedStage(status)
+        if candidate is None:
+            return _FailedStage("solver_error" if status == "optimal" else status)
+        spec = objective.spec
+        try:
+            raw_value, normalized_value = _values(objective, candidate[0])
+            if status == "optimal" and perf_counter() >= deadline:
+                status = "limit_reached"
+            if status == "optimal":
+                tolerance = _finite(spec.abs_tolerance + _product(spec.rel_tolerance, abs(normalized_value))) if spec else 0.0
+                lock_upper = _finite(normalized_value + tolerance)
+                retained = candidate
+                return _CompletedStage(candidate, raw_value, normalized_value, lock_upper)
+            if retained is None or normalized_value <= _values(objective, retained[0])[1]:
+                retained = candidate
+            return _IncumbentStage(candidate, raw_value, normalized_value)
+        except (ValueError, OverflowError, FloatingPointError):
+            diagnostics.append(Diagnostic(code="nonfinite_objective", message="The objective value or lock could not be represented finitely", objective_id=spec.id if spec else None))
+            return _FailedStage("solver_error")
+
     for objective in model.objectives:
         remaining = deadline - perf_counter()
         if remaining <= 0:
@@ -422,13 +481,16 @@ def _solve_validated(request: LPRequest, *, limits: SolverLimits | None = None,
                 else:
                     optimizer_started = perf_counter()
                     try:
-                        result = linprog(
+                        # scipy-stubs 1.17.1.4 omits supported CSR inputs and
+                        # forwarded HiGHS options (including threads). Remove
+                        # this call-only bridge when its overloads cover both.
+                        result = linprog(  # type: ignore[call-overload]
                             c, A_eq=eq if eq.shape[0] else None,
                             b_eq=eq_rhs if eq.shape[0] else None,
                             A_ub=ub if ub.shape[0] else None,
                             b_ub=ub_rhs if ub.shape[0] else None,
                             bounds=[(variable.lower, variable.upper) for variable in request.variables],
-                            method="highs", options={**NATIVE_OPTIONS, "time_limit": remaining, "threads": server_limits.max_threads},
+                            method="highs", options=native_options(time_limit=remaining, threads=server_limits.max_threads),
                         )
                     finally:
                         solve_ms += max(0, (perf_counter() - optimizer_started) * 1000)
@@ -463,50 +525,39 @@ def _solve_validated(request: LPRequest, *, limits: SolverLimits | None = None,
             stage_status = "solver_error"
             candidate = None
 
-        raw_value = normalized_value = lock_upper = None
-        if candidate is not None:
-            try:
-                raw_value, normalized_value = _values(objective, candidate[0])
-                if stage_status == "optimal" and perf_counter() >= deadline:
-                    stage_status = "limit_reached"
-                if stage_status == "optimal":
-                    tolerance = _finite(spec.abs_tolerance + _product(spec.rel_tolerance, abs(normalized_value))) if spec else 0.0
-                    lock_upper = normalized_value + tolerance
-                    if not isfinite(lock_upper):
-                        raise ValueError("Objective lock overflow")
-                if retained is None or stage_status == "optimal" or normalized_value <= _values(objective, retained[0])[1]:
-                    retained = candidate
-            except (ValueError, OverflowError, FloatingPointError):
-                stage_status = "solver_error"
-                raw_value = normalized_value = lock_upper = None
-                candidate = None
-                diagnostics.append(Diagnostic(code="nonfinite_objective", message="The objective value or lock could not be represented finitely", objective_id=spec.id if spec else None))
-        if stage_status == "infeasible" and locks:
-            stage_status = "solver_error"
+        outcome = finalize_stage(objective, stage_status, candidate)
+        if isinstance(outcome, _FailedStage) and outcome.status == "infeasible" and locks:
+            outcome = _FailedStage("solver_error")
             diagnostics.append(Diagnostic(code="objective_lock_infeasible", message="A later stage contradicted an already verified feasible solution", objective_id=spec.id if spec else None))
+        stage_status = ("optimal" if isinstance(outcome, _CompletedStage) else
+                        "limit_reached" if isinstance(outcome, _IncumbentStage) else outcome.status)
         stages.append(ObjectiveResult(
             objective_id=spec.id if spec else None, priority=spec.priority if spec else None,
-            status=stage_status, proven_optimal=stage_status == "optimal",
-            value=raw_value, normalized_value=normalized_value,
+            status=stage_status, proven_optimal=isinstance(outcome, _CompletedStage),
+            value=None if isinstance(outcome, _FailedStage) else outcome.value,
+            normalized_value=None if isinstance(outcome, _FailedStage) else outcome.normalized_value,
             normalization_scale=spec.normalization_scale if spec else 1.0,
             abs_tolerance=spec.abs_tolerance if spec else 0.0,
             rel_tolerance=spec.rel_tolerance if spec else 0.0,
-            lock_upper=lock_upper, elapsed_ms=max(0, (perf_counter() - stage_started) * 1000),
-            feasibility=candidate[1] if candidate else None,
+            lock_upper=outcome.lock_upper if isinstance(outcome, _CompletedStage) else None,
+            elapsed_ms=max(0, (perf_counter() - stage_started) * 1000),
+            feasibility=None if isinstance(outcome, _FailedStage) else outcome.candidate[1],
         ))
-        if stage_status != "optimal":
+        if isinstance(outcome, _CompletedStage):
+            if spec:
+                locks.append(ObjectiveLock(spec.id, objective.normalized, outcome.lock_upper))
+            retained = _candidate(model, outcome.candidate[0], locks, server_limits)
+            if retained is None:
+                diagnostics.append(Diagnostic(code="invalid_objective_lock", message="The verified optimum did not satisfy its objective lock", objective_id=spec.id if spec else None))
+                return response("solver_error")
+        else:
+            terminal_status = outcome.status if isinstance(outcome, _FailedStage) else "limit_reached"
             if not diagnostics or diagnostics[-1].objective_id != (spec.id if spec else None):
-                diagnostics.append(Diagnostic(code=stage_status, message=f"Optimization stopped with {stage_status}", objective_id=spec.id if spec else None))
-            if stage_status == "limit_reached" and retained is not None:
+                diagnostics.append(Diagnostic(code=terminal_status, message=f"Optimization stopped with {terminal_status}", objective_id=spec.id if spec else None))
+            if terminal_status == "limit_reached" and retained is not None:
                 # Reverify the retained vector against all locks active in the interrupted stage.
                 retained = _candidate(model, retained[0], locks, server_limits)
-            return response(stage_status)
-        if spec:
-            locks.append(ObjectiveLock(spec.id, objective.normalized, lock_upper))
-        retained = _candidate(model, retained[0], locks, server_limits)
-        if retained is None:
-            diagnostics.append(Diagnostic(code="invalid_objective_lock", message="The verified optimum did not satisfy its objective lock", objective_id=spec.id if spec else None))
-            return response("solver_error")
+            return response(terminal_status)
     if perf_counter() > deadline:
         diagnostics.append(Diagnostic(code="time_budget_exhausted", message="The total request budget expired during final validation"))
         return response("limit_reached")

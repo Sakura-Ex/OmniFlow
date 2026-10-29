@@ -7,23 +7,47 @@ infeasible/unbounded classifications have no independent ray/Farkas verification
 from collections import deque
 from collections.abc import Callable, Sequence
 from math import fsum, isfinite, nextafter, inf
-from typing import Any
+from typing import Any, TypedDict
 
 import numpy as np
 from scipy.sparse import csr_matrix, vstack
 
 from .schema import Diagnostic, Variable
 
+
+class _NativeThresholds(TypedDict):
+    """Type the numerical policy forwarded unchanged to HiGHS."""
+
+    small_matrix_value: float
+    large_matrix_value: float
+    infinite_bound: float
+    infinite_cost: float
+    primal_feasibility_tolerance: float
+    dual_feasibility_tolerance: float
+
+
+class _NativeOptions(_NativeThresholds):
+    """Add the per-call budget and server-owned native thread limit."""
+
+    time_limit: float
+    threads: int
+
+
 # Explicitly forwarded to HiGHS; do not rely on installation-specific defaults.
 SMALL_MATRIX = 1e-9
 INFINITE_BOUND = 1e20
-NATIVE_OPTIONS = {
+NATIVE_OPTIONS: _NativeThresholds = {
     "small_matrix_value": SMALL_MATRIX, "large_matrix_value": 1e15,
     "infinite_bound": INFINITE_BOUND, "infinite_cost": 1e20,
     "primal_feasibility_tolerance": 1e-7, "dual_feasibility_tolerance": 1e-7,
 }
 PRIMAL_PRECISION = 1e-7
 OPTIMALITY_PRECISION = 1e-7
+
+
+def native_options(*, time_limit: float, threads: int) -> _NativeOptions:
+    """Combine native numerical policy with the remaining budget and thread cap."""
+    return {**NATIVE_OPTIONS, "time_limit": time_limit, "threads": threads}
 
 
 class NumericalFailure(ValueError):

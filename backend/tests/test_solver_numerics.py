@@ -4,6 +4,7 @@ from copy import deepcopy
 import json
 import random
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
@@ -320,12 +321,17 @@ def test_numerical_outcomes_cross_real_http_contract(client, payload, expected, 
     pytest.param(1.0, 1e308, 1e308, "nonfinite_objective", id="lock-overflow"),
     pytest.param(1.0, 1e-320, 0.0, "invalid_objective_lock", id="lock-evidence-underflow"),
 ])
-def test_unrepresentable_objective_evidence_never_publishes_solution(fixed, cost, tolerance, code):
+def test_unrepresentable_objective_evidence_never_publishes_solution(monkeypatch, fixed, cost, tolerance, code):
     """Real native optima cannot publish unrepresentable original-unit evidence."""
     request = interval_model(cost=cost, upper=fixed)
     request["variables"][0]["lower"] = fixed
     request["objectives"][0]["abs_tolerance"] = tolerance
+    request["objectives"].append(dict(id="never-run", priority=1, coefficients=[],
+                                      normalization_scale=1, abs_tolerance=0, rel_tolerance=0))
+    native = Mock(wraps=service.linprog)
+    monkeypatch.setattr(service, "linprog", native)
     result = solve_lp(request)
+    assert native.call_count == 1
     assert result.status == "solver_error"
     assert result.solution is None
     assert [item.code for item in result.diagnostics] == [code]
