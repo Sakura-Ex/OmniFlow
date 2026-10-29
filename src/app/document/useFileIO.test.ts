@@ -203,21 +203,17 @@ it('leaves the document, unsaved edits and history intact when example loading i
   expect(action.storage.setItem).not.toHaveBeenCalled()
 })
 
-it('rejects unknown and invalid examples before replacement without leaving partial data', () => {
+it('reports an unknown example without changing the current document', () => {
   const action = setup(), before = captureDocument()
   vi.spyOn(console, 'error').mockImplementation(() => {})
   expect(action.handleLoadExample('unknown-example')).toBe(false)
-  const invalid = exampleDocuments.createExampleDocument('starter')
-  fixtureValue(invalid.ui.nodes[0]).id = ''
-  vi.spyOn(exampleDocuments, 'createExampleDocument').mockReturnValueOnce(invalid)
-  expect(action.handleLoadExample('starter')).toBe(false)
   expect(captureDocument()).toEqual(before)
   expect(action.confirmReplace).not.toHaveBeenCalled()
   expect(action.commitEdit).not.toHaveBeenCalled()
   expect(action.onLoaded).not.toHaveBeenCalled()
   expect(action.history.canUndo()).toBe(false)
   expect(action.storage.setItem).not.toHaveBeenCalled()
-  expect(alert).toHaveBeenCalledTimes(2)
+  expect(alert).toHaveBeenCalledOnce()
 })
 
 it('rolls back an example replacement failure without changing the save baseline or history', () => {
@@ -484,6 +480,44 @@ it('binds Save As to an independent document and updates that target without wri
   action.handleNewCanvas()
   await action.handleSaveCanvas()
   expect(action.storage.setItem).toHaveBeenCalledOnce()
+})
+
+it('saves captured UI inputs and validates localStorage only when loading', async () => {
+  const action = setup(), original = localRecord()
+  await action.handleSaveCanvas()
+  expect(action.storage.setItem).toHaveBeenCalledWith('test-document', JSON.stringify(original.document))
+  vi.mocked(createLocalDocument).mockResolvedValue(original)
+  await action.handleSaveAs(original.name)
+  vi.mocked(updateLocalDocument).mockResolvedValue(original)
+  await action.handleSaveCanvas()
+  expect(action.onSaved).toHaveBeenCalledTimes(3)
+  action.storage.getItem.mockReturnValue(JSON.stringify({ ...original.document, version: 2 }))
+  expect(action.handleLoadCanvas()).toBe(false)
+  expect(action.commitEdit).not.toHaveBeenCalled()
+  expect(action.onLoaded).not.toHaveBeenCalled()
+})
+
+it('exports the captured snapshot without acknowledging a save', async () => {
+  const action = setup(), snapshot = captureDocument()
+  const createObjectURL = vi.fn<(blob: Blob) => string>(() => 'blob:export')
+  const revokeObjectURL = vi.fn()
+  vi.stubGlobal('URL', { createObjectURL, revokeObjectURL })
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  action.handleExportJson()
+  expect(createObjectURL).toHaveBeenCalledOnce()
+  const exported = fixtureValue(createObjectURL.mock.calls[0])[0]
+  expect(exported.type).toBe('application/json')
+  const text = await new Promise<string | ArrayBuffer | null>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result)
+    reader.onerror = () => reject(new Error('Cannot read exported JSON', { cause: reader.error }))
+    reader.readAsText(exported)
+  })
+  expect(text).toBe(JSON.stringify(snapshot, null, 2))
+  expect(click).toHaveBeenCalledOnce()
+  expect(revokeObjectURL).toHaveBeenCalledWith('blob:export')
+  expect(action.onSaved).not.toHaveBeenCalled()
+  expect(document.querySelector('a[download]')).toBeNull()
 })
 
 it('acknowledges only the captured Save As contents and rejects an overlapping save', async () => {

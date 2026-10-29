@@ -1,7 +1,8 @@
 import 'fake-indexeddb/auto'
 import Dexie from 'dexie'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { db, type StoredLocalDocumentRecord } from '@/common/db/omniflowDb'
+import { db } from '@/common/db/omniflowDb'
+import { fixtureValue } from '../../../fixtures/assertions'
 import { documentKey } from '@/common/utils/saveBaseline'
 import { encodeCanvasDocument } from './canvasDocument'
 import { createBlankDocument } from './createBlankDocument'
@@ -47,12 +48,33 @@ it('creates independent named copies and captures detached input before the firs
   expect((await readLocalDocument(second.id))!.document).toEqual(original)
 })
 
-it('rejects invalid names and unsupported canvas formats without creating records', async () => {
+it('rejects invalid user-provided names without creating records', async () => {
   await expect(createLocalDocument('   ', document())).rejects.toThrow()
   await expect(createLocalDocument('x'.repeat(201), document())).rejects.toThrow()
-  const old = { ...document(), version: 2 }
-  await expect(createLocalDocument('Old', old as unknown as ReturnType<typeof document>)).rejects.toThrow()
   expect(await db.localDocuments.count()).toBe(0)
+})
+
+it('writes detached snapshots and validates the stored baseline before replacing them', async () => {
+  const initial = document(), next = document()
+  const expected = structuredClone(initial)
+  next.ui.nodeDisplayMode = 'compact'
+  const saved = await createLocalDocument('Direct snapshot', initial)
+  initial.ui.nodeDisplayMode = 'detailed'
+  expect((await db.localDocuments.get(saved.id))?.document).toEqual(expected)
+  await updateLocalDocument(saved.id, documentKey(saved.document), next)
+  expect((await db.localDocuments.get(saved.id))?.document).toEqual(next)
+})
+
+it.each(['unsupported format', 'invalid canvas'])('rejects %s from storage without overwriting or hiding the damaged copy', async damage => {
+  const saved = await createLocalDocument('External record', document())
+  const damaged = { ...saved, document: damage === 'unsupported format' ? { ...saved.document, version: 2 } : {} }
+  await db.localDocuments.put(damaged)
+  await expect(readLocalDocument(saved.id)).rejects.toThrow()
+  expect((await listLocalDocuments()).issues).toEqual([expect.objectContaining({ id: saved.id })])
+  await expect(updateLocalDocument(saved.id, documentKey(saved.document), document())).rejects.toThrow()
+  await expect(markLocalDocumentOpened(saved.id)).rejects.toThrow()
+  await expect(hideLocalDocumentFromRecent(saved.id)).rejects.toThrow()
+  expect(await db.localDocuments.get(saved.id)).toEqual(damaged)
 })
 
 it('updates against the persisted baseline, preserving identity and detached contents', async () => {
@@ -109,11 +131,13 @@ it('lists valid records in update order while individually reporting retained da
   const first = await createLocalDocument('First', document()), second = await createLocalDocument('Second', document())
   await db.localDocuments.put({ ...first, updatedAt: '2026-01-01T00:00:00.000Z' })
   await db.localDocuments.put({ ...second, updatedAt: '2026-02-01T00:00:00.000Z' })
-  const damaged = { id: 'broken', name: 'Broken', document: {} } as StoredLocalDocumentRecord
+  const damaged = { ...first, id: 'broken', name: '', document: {} }
   await db.localDocuments.add(damaged)
   const listed = await listLocalDocuments()
   expect(listed.records.map(record => record.id)).toEqual([second.id, first.id])
-  expect(listed.issues).toEqual([{ id: 'broken', message: expect.any(String) }])
+  expect(listed.issues).toHaveLength(1)
+  expect(fixtureValue(listed.issues[0]).id).toBe('broken')
+  expect(fixtureValue(listed.issues[0]).message).toContain('name')
   expect(await db.localDocuments.get('broken')).toEqual(damaged)
   await expect(readLocalDocument('broken')).rejects.toThrow()
 })
@@ -124,7 +148,10 @@ it.each(['item:custom', 'item_custom'])('keeps original old DB data after valida
   await db.localDocuments.put(saved)
   if (category.includes(':')) {
     await expect(readLocalDocument(saved.id)).rejects.toThrow(/category/)
-    expect((await listLocalDocuments()).issues).toEqual([expect.objectContaining({ id: saved.id, message: expect.stringContaining(category) })])
+    const { issues } = await listLocalDocuments()
+    expect(issues).toHaveLength(1)
+    expect(fixtureValue(issues[0]).id).toBe(saved.id)
+    expect(fixtureValue(issues[0]).message).toContain(category)
   } else expect((await listLocalDocuments()).records).toHaveLength(1)
   expect(await db.localDocuments.get(saved.id)).toEqual(saved)
 })

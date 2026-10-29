@@ -137,7 +137,7 @@ export function useFileIO({
     if (target) {
       const identity = getDocumentIdentity(), generation = ++saveGeneration.current
       let snapshot: PersistedCanvasDocument
-      try { snapshot = serializeGraph(); readCanvasDocument(snapshot) }
+      try { snapshot = serializeGraph() }
       catch (error) { alert(String(error)); return }
       saveBusy.current = true
       return updateLocalDocument(target.id, documentKey(target.document), snapshot).then(record => {
@@ -154,7 +154,6 @@ export function useFileIO({
     }
     try {
       const payload = serializeGraph()
-      readCanvasDocument(payload)
       localStorage.setItem(storageKey, JSON.stringify(payload))
       onSaved(payload)
       alert(t('canvas.canvas_saved_locally'))
@@ -171,7 +170,7 @@ export function useFileIO({
         alert(t('canvas.no_saved_canvas_found'))
         return false
       }
-      const payload = JSON.parse(raw)
+      const payload: unknown = JSON.parse(raw)
       return loadGraph(payload)
     } catch (error) {
       console.error('load canvas failed', error)
@@ -208,7 +207,6 @@ export function useFileIO({
 
   const handleExportJson = useCallback(() => {
     const payload = serializeGraph()
-    readCanvasDocument(payload)
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
@@ -240,7 +238,8 @@ export function useFileIO({
     reader.onload = () => {
       if (!isCurrent()) return
       try {
-        const payload = JSON.parse(String(reader.result ?? ''))
+        if (typeof reader.result !== 'string') throw new Error('Expected imported file text')
+        const payload: unknown = JSON.parse(reader.result)
         // Reading may outlive a document switch or a newly opened editor draft.
         // Recheck both before asking and when the guard eventually accepts.
         requestDocumentEdit(() => {
