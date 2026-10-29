@@ -16,7 +16,12 @@ const json = value => `${JSON.stringify(value, null, 2)}\n`
 const fail = message => { throw new Error(message) }
 
 function normalize(value, root) {
-  if (typeof value === 'string') return slash(value).replaceAll(`${slash(root)}/`, '<root>/')
+  if (typeof value === 'string') {
+    const text = slash(value)
+    const directory = slash(root)
+    if (!directory) return text
+    return text === directory ? '<root>' : text.replaceAll(`${directory}/`, '<root>/')
+  }
   if (Array.isArray(value)) return value.map(item => normalize(item, root))
   if (value && typeof value === 'object') return Object.fromEntries(sorted(Object.keys(value)).map(key => [key, normalize(value[key], root)]))
   return value
@@ -133,10 +138,19 @@ export function validateBaseline(value) {
   return value
 }
 
+// One verified transition for the checkout-root normalization fix. Keep Git
+// trust strictly monotonic; remove this bridge once supported trusted refs have
+// acquired the portable hash through a genuine diagnostic prune (docs/testing.md).
+const legacyConfigHash = '05acd280a68af100dbc443245b1b633c365fb24f0abf15bae023129724b4fb7c'
+const portableConfigHash = 'bfdd43b704182a229586121f6b2d8e1c4e277b9137800aa2c21e7662b5f0345f'
+
 export function compareDiagnostics(baseline, current) {
   validateBaseline(baseline)
   validateBaseline(current)
-  if (JSON.stringify(normalize(baseline.metadata, '')) !== JSON.stringify(normalize(current.metadata, ''))) fail('Tool/configuration metadata changed; baseline requires explicit review')
+  const previousMetadata = { ...baseline.metadata }
+  if (previousMetadata.version === '6.0.3' && previousMetadata.configHash === legacyConfigHash
+    && current.metadata.configHash === portableConfigHash) previousMetadata.configHash = portableConfigHash
+  if (JSON.stringify(normalize(previousMetadata, '')) !== JSON.stringify(normalize(current.metadata, ''))) fail('Tool/configuration metadata changed; baseline requires explicit review')
   const previous = new Map(baseline.diagnostics.map(entry => [entry.fingerprint, entry.count]))
   return current.diagnostics.flatMap(entry => {
     const added = entry.count - (previous.get(entry.fingerprint) ?? 0)

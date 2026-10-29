@@ -70,6 +70,125 @@ function baseline(entries = [finding('const value: string = 1')]) {
 }
 
 describe('strict diagnostic ratchet', () => {
+  it('keeps real Git baselines portable between roots with spaces and inherited paths', () => {
+    const { root, git } = gitProject()
+    fs.writeFileSync(path.join(root, 'tsconfig.base.json'), JSON.stringify({
+      compilerOptions: { paths: { '@/*': ['./*'] } },
+    }))
+    const configFile = path.join(root, 'tsconfig.audit.json')
+    const config = JSON.parse(fs.readFileSync(configFile, 'utf8'))
+    config.extends = './tsconfig.base.json'
+    fs.writeFileSync(configFile, JSON.stringify(config))
+    runRatchet({ root, command: 'bootstrap' })
+    git('add', '.')
+    git('-c', 'user.name=Ratchet Test', '-c', 'user.email=ratchet@example.invalid', 'commit', '-m', 'portable baseline')
+    const moved = fs.mkdtempSync(path.join(os.tmpdir(), 'omniflow ratchet moved '))
+    temporary.push(moved)
+    fs.cpSync(root, moved, { recursive: true })
+    const original = collectDiagnostics(root)
+    const relocated = collectDiagnostics(moved)
+    expect(relocated.diagnostics).toEqual(original.diagnostics)
+    expect(relocated.metadata).toEqual(original.metadata)
+    expect(runRatchet({ root: moved })).toMatchObject({ status: 'pass', baselineTotal: 1, currentTotal: 1 })
+    const changed = JSON.parse(fs.readFileSync(path.join(moved, 'tsconfig.base.json'), 'utf8'))
+    changed.compilerOptions.paths['@/*'] = ['./different/*']
+    fs.writeFileSync(path.join(moved, 'tsconfig.base.json'), JSON.stringify(changed))
+    expect(() => runRatchet({ root: moved })).toThrow('metadata')
+  })
+
+  it('accepts only the verified forward config hash pair with otherwise identical metadata', () => {
+    const old = baseline()
+    old.metadata.version = '6.0.3'
+    old.metadata.configHash = '05acd280a68af100dbc443245b1b633c365fb24f0abf15bae023129724b4fb7c'
+    const portable = structuredClone(old)
+    portable.metadata.configHash = 'bfdd43b704182a229586121f6b2d8e1c4e277b9137800aa2c21e7662b5f0345f'
+    expect(compareDiagnostics(old, portable)).toEqual([])
+    expect(() => compareDiagnostics(portable, old)).toThrow('metadata')
+    for (const metadata of [
+      { ...portable.metadata, configHash: 'b'.repeat(64) },
+      { ...portable.metadata, version: '6.0.4' },
+      { ...portable.metadata, fingerprintVersion: 3 },
+    ]) expect(() => compareDiagnostics(old, { ...portable, metadata })).toThrow()
+    const otherLegacy = structuredClone(old)
+    otherLegacy.metadata.configHash = 'c'.repeat(64)
+    expect(() => compareDiagnostics(otherLegacy, portable)).toThrow('metadata')
+    const replacement = baseline([finding('const value: string = 2')])
+    replacement.metadata = portable.metadata
+    expect(compareDiagnostics(old, replacement)).toHaveLength(1)
+    const increased = { ...portable, total: 2, diagnostics: [{ ...portable.diagnostics[0], count: 2 }] }
+    expect(compareDiagnostics(old, increased)).toEqual([expect.objectContaining({ count: 1 })])
+    const incompatibleOld = { ...old, metadata: { ...old.metadata, version: '6.0.4' } }
+    const incompatibleNew = { ...portable, metadata: { ...portable.metadata, version: '6.0.4' } }
+    expect(() => compareDiagnostics(incompatibleOld, incompatibleNew)).toThrow('metadata')
+  })
+
+  it('checks the old trusted hash at a new root and migrates only through a real strict prune', () => {
+    const { root, git } = gitProject()
+    // Use the actual maintained config bytes: the pinned portable hash must be
+    // derived by the real compiler, not injected as the current result.
+    for (const config of ['tsconfig.audit.json', 'tsconfig.app.json']) {
+      fs.copyFileSync(path.resolve(config), path.join(root, config))
+    }
+    fs.mkdirSync(path.join(root, 'src'))
+    fs.writeFileSync(path.join(root, 'src/value.ts'), 'export const value: string = 1\n')
+    const moved = fs.mkdtempSync(path.join(os.tmpdir(), 'omniflow legacy config moved '))
+    temporary.push(moved)
+    const dependencies = path.resolve('node_modules')
+    const linkDependencies = (directory: string) => fs.symlinkSync(dependencies, path.join(directory, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir')
+    linkDependencies(root)
+    const current = collectDiagnostics(root)
+    expect(current.metadata.configHash).toBe('bfdd43b704182a229586121f6b2d8e1c4e277b9137800aa2c21e7662b5f0345f')
+    expect(current.total).toBe(1)
+    const old = structuredClone(current)
+    old.metadata.configHash = '05acd280a68af100dbc443245b1b633c365fb24f0abf15bae023129724b4fb7c'
+    const bytes = JSON.stringify(old, null, 2) + '\n'
+    const filename = path.join(root, baselinePath)
+    fs.mkdirSync(path.dirname(filename), { recursive: true })
+    fs.writeFileSync(filename, bytes)
+    git('add', '--', 'tsconfig.audit.json', 'tsconfig.app.json', 'src', baselinePath)
+    git('-c', 'user.name=Ratchet Test', '-c', 'user.email=ratchet@example.invalid', 'commit', '-m', 'trusted legacy config baseline')
+    const base = git('rev-parse', 'HEAD').trim()
+    fs.cpSync(root, moved, { recursive: true, filter: file => path.basename(file) !== 'node_modules' })
+    linkDependencies(moved)
+    const movedFilename = path.join(moved, baselinePath)
+    expect(collectDiagnostics(moved)).toEqual(current)
+    const report = runRatchet({ root: moved, base })
+    expect(report).toMatchObject({ status: 'pass', commit: base, baselineTotal: 1, currentTotal: 1,
+      baselineChange: { status: 'unchanged' }, metadata: current.metadata })
+    expect(fs.readFileSync(movedFilename, 'utf8')).toBe(bytes)
+    expect(() => runRatchet({ root: moved, base, command: 'prune' })).toThrow('strict reduction')
+    const canonicalBytes = JSON.stringify(current, null, 2) + '\n'
+    expect(() => verifyTrust(moved, base, canonicalBytes, sha256(canonicalBytes))).toThrow('Baseline changed')
+    for (const tampered of [
+      { ...current, diagnostics: [{ ...current.diagnostics[0], count: 2 }], total: 2 },
+      { ...current, diagnostics: [{ ...finding('const value: string = 2'), count: 1 }] },
+    ]) expect(() => verifyTrust(moved, base, JSON.stringify(tampered))).toThrow('Baseline changed')
+    const audit = path.join(moved, 'tsconfig.audit.json')
+    const configBytes = fs.readFileSync(audit, 'utf8')
+    const config = JSON.parse(configBytes)
+    config.compilerOptions.noUnusedLocals = false
+    for (const changedConfig of [JSON.stringify(config), configBytes + '\n// content change\n']) {
+      fs.writeFileSync(audit, changedConfig)
+      expect(() => runRatchet({ root: moved, base })).toThrow('metadata')
+    }
+    fs.writeFileSync(audit, configBytes)
+    const valueFile = path.join(moved, 'src/value.ts')
+    fs.writeFileSync(valueFile, 'export const replacement: string = 1\n')
+    expect(runRatchet({ root: moved, base })).toMatchObject({ status: 'regression', newDiagnosticCount: 1 })
+    expect(() => runRatchet({ root: moved, base, command: 'prune' })).toThrow('new fingerprints')
+    fs.writeFileSync(valueFile, 'export const value: string = "fixed"\n')
+    expect(runRatchet({ root: moved, base, command: 'prune' })).toMatchObject({ status: 'pruned', removedDiagnosticCount: 1 })
+    const pruned = JSON.parse(fs.readFileSync(movedFilename, 'utf8'))
+    expect(pruned.metadata).toEqual(current.metadata)
+    expect(runRatchet({ root: moved, base })).toMatchObject({ status: 'pass', commit: base,
+      baselineChange: { status: 'monotonic-prune', removedDiagnosticCount: 1 } })
+    fs.writeFileSync(valueFile, 'export const value: string = 1\n')
+    expect(runRatchet({ root: moved, base })).toMatchObject({ status: 'regression', newDiagnosticCount: 1 })
+    fs.writeFileSync(movedFilename, canonicalBytes)
+    expect(() => runRatchet({ root: moved, base, expectedHash: sha256(canonicalBytes) })).toThrow('Baseline changed')
+    expect(gitAt(moved)('rev-parse', 'HEAD').trim()).toBe(base)
+  })
+
   it('rejects a replacement finding even when the total stays constant', () => {
     const old = baseline()
     const current = baseline([finding('const value: string = 2')])
