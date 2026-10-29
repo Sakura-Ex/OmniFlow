@@ -98,6 +98,22 @@ it('subscribes to every document owner while ignoring derived-only canvas change
   expect(useCanvasStore.getState().isDirty).toBe(true)
 })
 
+it('defers full document capture and recovery until node dragging ends', async () => {
+  const session = createDocumentSession()
+  const node = (x: number, dragging: boolean) => ({
+    id: 'drag-target', type: 'sourceNode' as const, position: { x, y: 0 }, dragging, data: { ports: [] },
+  })
+  for (let frame = 1; frame <= 60; frame++) useCanvasStore.getState().setNodes([node(frame, true)])
+  expect(useCanvasStore.getState().isDirty).toBe(true)
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(saveDocumentRecovery).not.toHaveBeenCalled()
+  useCanvasStore.getState().setNodes([node(60, false)])
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(saveDocumentRecovery).toHaveBeenCalledOnce()
+  expect(vi.mocked(saveDocumentRecovery).mock.calls[0][0].document.ui.nodes[0]?.position).toEqual({ x: 60, y: 0 })
+  expect(session.confirmReplace()).toBe(false)
+})
+
 it('does not clear newer edits when an earlier captured save finishes', () => {
   const session = createDocumentSession()
   useSettingsStore.getState().setTps(initialSettings.tps + 1)

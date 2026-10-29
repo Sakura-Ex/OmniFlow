@@ -24,6 +24,13 @@ export function useDocumentSession() {
   const [capture] = useState(createDocumentCapture)
   const baseline = useRef(capture().key)
   const update = useCallback(() => {
+    // Drag positions arrive at frame rate. Mark the document dirty immediately, but
+    // wait for drag completion before encoding the complete graph and scheduling recovery.
+    const canvas = useCanvasStore.getState()
+    if (canvas.nodes.some(node => node.dragging)) {
+      if (!canvas.isDirty) useCanvasStore.setState({ isDirty: true })
+      return
+    }
     const captured = capture()
     const dirty = baseline.current !== captured.key
     recovery.current?.observe(captured)
