@@ -482,7 +482,7 @@ it('binds Save As to an independent document and updates that target without wri
   expect(action.storage.setItem).toHaveBeenCalledOnce()
 })
 
-it('saves captured UI inputs and validates localStorage only when loading', async () => {
+it('saves captured UI inputs and rejects unsupported persisted formats on load', async () => {
   const action = setup(), original = localRecord()
   await action.handleSaveCanvas()
   expect(action.storage.setItem).toHaveBeenCalledWith('test-document', JSON.stringify(original.document))

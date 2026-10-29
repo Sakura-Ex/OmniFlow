@@ -154,6 +154,7 @@ export function useFileIO({
     }
     try {
       const payload = serializeGraph()
+      readCanvasDocument(payload)
       localStorage.setItem(storageKey, JSON.stringify(payload))
       onSaved(payload)
       alert(t('canvas.canvas_saved_locally'))
@@ -207,6 +208,7 @@ export function useFileIO({
 
   const handleExportJson = useCallback(() => {
     const payload = serializeGraph()
+    readCanvasDocument(payload)
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
