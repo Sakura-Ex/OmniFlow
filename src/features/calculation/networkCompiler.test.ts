@@ -4,7 +4,8 @@ import { graphPorts } from './graphPorts'
 import { recirculationFixture } from '../../../fixtures/compiler/numericalCases'
 import numericalModels from '../../../fixtures/compiler/numerical-models.json'
 import { fixtureValue } from '../../../fixtures/assertions'
-import { endpointNode } from '../../../fixtures/graphNodes'
+import { endpointNode, splitterNode } from '../../../fixtures/graphNodes'
+import { GraphNodeSchema } from '@/common/schemas/graphNode.schema'
 import { compilerFixture, compilerCases } from '../../../fixtures/compiler/cases'
 import fixtures from '../../../fixtures/compiler/models.json'
 import { describe, expect, it, vi } from 'vitest'
@@ -298,3 +299,108 @@ it('retains node, port, resource and arithmetic cause for quantity conversion fa
   })
 })
 
+describe('public compiler port quantity and policy boundaries', () => {
+  it.each([undefined, null, 3])('rejects endpoint installation scaling without treating it as a machine (installed=%s)', installed => {
+    const input = compilerFixture()
+    const source = endpointNode(fixtureValue(input.nodes.find(node => node.id === 's')))
+    fixtureValue(source.data.ports[0]).scaling = 'per_installed_machine'
+    // ResourceSchema permits this persisted declaration; endpoints never own machines.
+    expect(GraphNodeSchema.safeParse(source).success).toBe(true)
+    if (installed !== undefined) input.configuration!.machines.s = { installed, operatingUpper: null }
+    const before = structuredClone(input)
+    expect(() => compileNetwork(input)).toThrow(installed === 3
+      ? 'Configuration references missing machine: s'
+      : `Fixed installation required for fixed load: ${portKey('s', 's')}`)
+    expect(input).toEqual(before)
+  })
+
+  it('accepts zero installed load without requiring fixed installation', () => {
+    const input = compilerFixture()
+    const source = endpointNode(fixtureValue(input.nodes.find(node => node.id === 's')))
+    Object.assign(fixtureValue(source.data.ports[0]), { amount: 0, scaling: 'per_installed_machine' })
+    const model = compileNetwork(input)
+    expect(model.ports.find(port => port.key === portKey('s', 's'))).toMatchObject({ constant: 0, coefficient: 1 })
+    expect(model.request.variables.find(variable => variable.id === `source:${portKey('s', 's')}`)).toMatchObject({ lower: 0, upper: 10 })
+  })
+
+  it.each([-1, NaN, Infinity])('rejects an invalid endpoint quantity through direct compilation (%s)', amount => {
+    const input = compilerFixture()
+    fixtureValue(endpointNode(fixtureValue(input.nodes.find(node => node.id === 's'))).data.ports[0]).amount = amount
+    expect(() => compileNetwork(input)).toThrow()
+  })
+
+  it('rejects a blank endpoint resource with its persistent address', () => {
+    const input = compilerFixture()
+    fixtureValue(endpointNode(fixtureValue(input.nodes.find(node => node.id === 's'))).data.ports[0]).id = ' '
+    expect(() => compileNetwork(input)).toThrow(`Invalid quantity/resource: ${portKey('s', 's')}`)
+  })
+
+  it.each(['node', 'recipe', 'endpoint', 'splitter'] as const)('retains upstream duplicate %s rejection', kind => {
+    const input = kind === 'splitter' ? splitterFixture() : compilerFixture()
+    let message: string
+    switch (kind) {
+      case 'node':
+        input.nodes.push(structuredClone(fixtureValue(input.nodes[0])))
+        message = 'Duplicate node identity'
+        break
+      case 'recipe':
+        fixtureValue(input.recipes.r).outputs[0]!.portId = 'in'
+        message = 'Duplicate portId: in'
+        break
+      case 'endpoint': {
+        const source = endpointNode(fixtureValue(input.nodes.find(node => node.id === 's')))
+        source.data.ports.push(structuredClone(fixtureValue(source.data.ports[0])))
+        message = 'Duplicate portId: s'
+        break
+      }
+      case 'splitter':
+        splitterNode(fixtureValue(input.nodes.find(node => node.id === 'f'))).data.outputs[0]!.portId = 'in'
+        message = 'Splitter port identities must be unique'
+        break
+    }
+    expect(() => compileNetwork(input)).toThrow(message)
+  })
+
+  it.each(['spill', 'forbid_spill'] as const)('accepts splitter output %s while preserving allocation rows', kind => {
+    const input = splitterFixture(), baseline = compileNetwork(input)
+    const key = portKey('f', 'b')
+    input.configuration!.ports[key] = { scopeId: 'document', busId: 'default', semantics: { kind: 'flow' }, boundary: kind === 'spill' ? { kind, capacity: 3 } : { kind } }
+    const before = structuredClone(input), model = compileNetwork(input)
+    expect(model.ports.filter(port => port.nodeId === 'f').map(port => [port.portId, port.coefficient, port.variable])).toEqual([['in', 1, 0], ['a', 0.4, 0], ['b', 0.6, 0]])
+    expect(model.request.equalities.entries.filter(entry => entry.col === 0)).toEqual(baseline.request.equalities.entries.filter(entry => entry.col === 0))
+    if (kind === 'spill') {
+      expect(model.request.variables.find(variable => variable.id === `spill:${key}`)).toMatchObject({ lower: 0, upper: 3 })
+      expect(model.provenance.variables).toContainEqual(expect.objectContaining({ kind: 'spill', nodeId: 'f', portKeys: [key] }))
+    } else {
+      expect(model.request.variables).toEqual(baseline.request.variables)
+      expect(model.request.equalities).toEqual(baseline.request.equalities)
+      expect(model.request.inequalities).toEqual(baseline.request.inequalities)
+      expect(model.request.objectives).toEqual(baseline.request.objectives)
+    }
+    expect(input).toEqual(before)
+  })
+
+  it.each([
+    { portId: 'in', semantics: { kind: 'flow' as const }, boundary: { kind: 'spill' as const, capacity: null } },
+    { portId: 'a', semantics: { kind: 'flow' as const }, boundary: { kind: 'source' as const, capacity: null } },
+    { portId: 'a', semantics: { kind: 'flow' as const }, boundary: { kind: 'delivery' as const, mode: 'exact' as const, amount: 1, capacity: null } },
+    { portId: 'a', semantics: { kind: 'capacity' as const, available: 1 } },
+    { portId: 'a', semantics: { kind: 'state' as const, actual: 1 } },
+  ])('rejects incompatible splitter policy at $portId ($semantics.kind)', ({ portId, semantics, ...policy }) => {
+    const input = splitterFixture(), key = portKey('f', portId)
+    input.configuration!.ports[key] = { scopeId: 'document', busId: 'default', semantics, ...policy }
+    expect(NetworkConfigurationSchema.safeParse(input.configuration).success).toBe(true)
+    expect(() => compileNetwork(input)).toThrow(`Splitter allocation ports require flow semantics and only output spill policies: ${key}`)
+  })
+})
+it.each(['sourceNode', 'targetNode'] as const)('keeps canonical non-flow endpoint quantity independent of rate conversion (%s)', type => {
+  const input = compilerFixture(), baseline = compileNetwork(input), key = portKey('state', 'level')
+  input.nodes.push({ id: 'state', type, position: { x: 0, y: 0 }, data: { ports: [{ portId: 'level', category: 'fluid', id: 'level', amount: 2000, unit: [{ baseUnitId: 'L', prefixId: 'milli', exponent: 1 }] }] } })
+  input.configuration!.ports[key] = { scopeId: 'document', busId: 'default', semantics: { kind: 'state', actual: 0, minimum: 0, maximum: 0 } }
+  const before = structuredClone(input), model = compileNetwork(input)
+  expect(model.ports.find(port => port.key === key)).toMatchObject({ coefficient: 2, variable: null, constant: 0, semantics: 'state', unit: [{ baseUnitId: 'L', exponent: 1 }] })
+  expect(model.request.variables).toEqual(baseline.request.variables)
+  expect(model.request.equalities).toEqual(baseline.request.equalities)
+  expect(model.request.inequalities).toEqual(baseline.request.inequalities)
+  expect(input).toEqual(before)
+})

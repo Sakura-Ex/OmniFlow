@@ -98,7 +98,6 @@ export function collectPorts(input: Pick<NetworkCompileInput, 'nodes' | 'recipes
     }
     for (const graphPort of graph) {
       const key = portKey(node.id, graphPort.portId)
-      if (portIndex.has(key)) throw new Error(`Duplicate port identity: ${key}`)
       const policy = configuration.ports[key]
       const semantics = policy?.semantics.kind ?? 'flow'
       const quantity = node.type === 'recipeNode' ? graphPort.port.quantity_amount : multiplyFinite(graphPort.port.amount, units.registry.normalize(graphPort.port.unit ?? defaultResourceUnit(graphPort.port.category, graphPort.port.id)).scale, `Port ${key} quantity`)
