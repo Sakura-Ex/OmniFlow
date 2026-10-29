@@ -9,6 +9,7 @@ import { changeRecipeType } from './recipeTypeTransition'
 import { captureRecipeTypeUtilityOverrides } from './recipeTypeUtilities'
 import { recipeTypeRegistry } from '@/data/recipeTypes'
 import { UnitSystem } from '@/common/units/UnitSystem'
+import { GT_PARALLEL_LIMITS } from './modifiers/gregtech/gtParallel'
 
 const recipe: RecipeNodeData = {
   recipe_id: 'r', machine_name: 'Machine', system: 'custom', recipe_type_id: 'custom_generic', recipe_type_parameters: {}, duration_seconds: 4,
@@ -202,11 +203,11 @@ describe('final GT operating eligibility', () => {
     expect(() => runModifierPipeline({ ...gt, active_modifiers: steps })).toThrow('Invalid energy_multiplier.multiplier')
   })
 
-  it.each(['1', '1024', '1048576'])('accepts the complete GT parallel picker contract: %s', parallelLimit => {
+  it.each(GT_PARALLEL_LIMITS)('accepts the complete GT parallel picker contract: %s', parallelLimit => {
     const result = runModifierPipeline({ ...gt, recipe_type_parameters: { eu_per_tick: 0 },
-      active_modifiers: [{ instance_id: 'parallel', definition_id: 'gt_parallel', uiState: { parallelLimit } }],
+      active_modifiers: [{ instance_id: 'parallel', definition_id: 'gt_parallel', uiState: { parallelLimit: String(parallelLimit) } }],
     })
-    expect(result.actual_parallel).toBe(Number(parallelLimit))
+    expect(result.actual_parallel).toBe(parallelLimit)
   })
 
   it('rejects a nonfinite probability boost instead of silently ignoring it', () => {
