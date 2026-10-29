@@ -12,6 +12,14 @@ export function stripState<T extends { selected?: boolean; dragging?: boolean }>
   })
 }
 
+/** Detect a live drag transaction before document-wide derivation runs.
+ * @param nodes - Current renderer nodes.
+ * @returns Whether at least one node is moving.
+ */
+export function hasDraggingNode(nodes: readonly { dragging?: boolean }[]): boolean {
+  return nodes.some(node => node.dragging)
+}
+
 /**
  * Deep-clone a value via JSON serialisation/deserialisation.
  * @param obj - The value to clone.

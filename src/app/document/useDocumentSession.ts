@@ -9,6 +9,7 @@ import { useSettingsStore } from '@/features/settings/settings.store'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
 import { useNodeDisplayStore } from '@/features/settings/nodeDisplay.store'
 import { createRecoveryWriter } from './recoveryWriter'
+import { hasDraggingNode } from '@/features/canvas/canvas.utils'
 
 /** Coordinate saved identity and leave protection across all document owners.
  * @returns Save acknowledgement and explicit document-replacement guard.
@@ -27,7 +28,7 @@ export function useDocumentSession() {
     // Drag positions arrive at frame rate. Mark the document dirty immediately, but
     // wait for drag completion before encoding the complete graph and scheduling recovery.
     const canvas = useCanvasStore.getState()
-    if (canvas.nodes.some(node => node.dragging)) {
+    if (hasDraggingNode(canvas.nodes)) {
       if (!canvas.isDirty) useCanvasStore.setState({ isDirty: true })
       return
     }

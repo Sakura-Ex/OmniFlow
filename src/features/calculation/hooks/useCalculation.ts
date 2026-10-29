@@ -9,6 +9,7 @@ import { requestCalculation } from '../calculationTransport'
 import { compileNetwork } from '../networkCompiler'
 import { mapCalculationResult } from '../calculationResult'
 import { calculationDocumentKey, CalculationSession, sameCalculationInputs, type CalculationInputs } from '../calculationSession'
+import { hasDraggingNode } from '@/features/canvas/canvas.utils'
 
 /**
  * Compile one snapshot, cancel obsolete work, and apply only matching verified results.
@@ -37,6 +38,7 @@ export function useCalculation() {
     const activeSession = session.current
     let key = capture()
     const changed = () => {
+      if (hasDraggingNode(useCanvasStore.getState().nodes)) return
       const next = capture()
       if (key === next) return
       key = next
