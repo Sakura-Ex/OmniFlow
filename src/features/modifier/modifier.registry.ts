@@ -9,7 +9,7 @@ import { timeMultiplierModifier } from './modifiers/timeMultiplier'
 
 /**
  * Central registry mapping modifier IDs to their {@link RecipeModifierDefinition} definitions.
- * All built-in modifiers are registered here at import time.
+ * These statically imported built-ins are internal code, not an external plugin loading boundary.
  */
 export const modifierRegistry: Record<string, RecipeModifierDefinition> = {
   [baseChassisEfficiencyModifier.id]: baseChassisEfficiencyModifier,

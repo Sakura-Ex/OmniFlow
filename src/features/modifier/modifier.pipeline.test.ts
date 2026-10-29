@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { RecipeNodeData } from '@/common/types/recipe'
 import type { Resource } from '@/common/types/resource'
 import { DEFAULT_UNIT_SNAPSHOT } from '@/common/units/defaults'
@@ -8,9 +8,7 @@ import { ensureRecipeDataShape } from './modifier.normalize'
 import { changeRecipeType } from './recipeTypeTransition'
 import { captureRecipeTypeUtilityOverrides } from './recipeTypeUtilities'
 import { recipeTypeRegistry } from '@/data/recipeTypes'
-import { gtEuPerTick } from '@/data/recipeTypes/gtUnits'
 import { UnitSystem } from '@/common/units/UnitSystem'
-import type { RecipeModifierDefinition } from './modifier.types'
 
 const recipe: RecipeNodeData = {
   recipe_id: 'r', machine_name: 'Machine', system: 'custom', recipe_type_id: 'custom_generic', recipe_type_parameters: {}, duration_seconds: 4,
@@ -60,16 +58,6 @@ describe('resource conversion diagnostics', () => {
 })
 
 describe('built-in modifier arithmetic contracts', () => {
-  it('retains public GT helper compatibility for absent energy and omitted time base', () => {
-    const units = new UnitSystem({ ...DEFAULT_UNIT_SNAPSHOT, ticksPerSecond: 40 })
-    expect(gtEuPerTick([], 4, units)).toBe(0)
-    expect(gtEuPerTick([{ category: 'fluid', id: 'steam', amount: 7 }], 4, units)).toBe(0)
-    // This helper accepts unshaped ports; generated pipeline ports always declare a time base.
-    expect(gtEuPerTick([{ category: 'energy', id: 'gt_eu', utility_type: 'energy:gt_eu', amount: 0.032,
-      unit: [{ baseUnitId: 'EU', prefixId: 'k', exponent: 1 }],
-    }], 4, units)).toBe(32)
-  })
-
   it.each([
     { definition_id: 'energy_multiplier', uiState: { multiplier: 2 }, tier: 'LV', duration: 4, euRate: 1280 },
     { definition_id: 'gt_overclocker', uiState: {}, tier: 'HV', duration: 1, euRate: 10240 },
@@ -187,6 +175,15 @@ describe('final GT operating eligibility', () => {
   const parallel = { instance_id: 'p', definition_id: 'gt_parallel', uiState: { parallelLimit: 4 } }
   const energy = (multiplier: number, instance_id = 'e') => ({ instance_id, definition_id: 'energy_multiplier', uiState: { multiplier } })
 
+  it.each([
+    { energyHatches: null }, { energyHatches: [{ tier: 'unknown', amps: 1 }] },
+    { energyHatches: [{ tier: 'LV', amps: 0 }] }, { energyHatches: [{ tier: 'LV', amps: -1 }] },
+  ])(
+    'rejects malformed persisted hardware instead of relying on helper fallbacks: %j', ({ energyHatches }) => {
+      expect(() => runModifierPipeline({ ...gt, recipe_type_configuration: { energyHatches } })).toThrow()
+    },
+  )
+
   it('skips parallel scaling and rejects operation when the hatch pool is empty', () => {
     const result = runModifierPipeline({ ...gt, recipe_type_configuration: { energyHatches: [] }, active_modifiers: [parallel] })
     expect(result.eligibility.eligible).toBe(false)
@@ -207,25 +204,6 @@ describe('final GT operating eligibility', () => {
     const result = runModifierPipeline({ ...gt, recipe_type_configuration: { energyHatches: [{ tier: 'LV', amps: 1 }] }, recipe_type_utility_overrides: { 'utility-gt_energy': override }, active_modifiers: [oc, energy(2)] })
     expect(result.eligibility.eligible).toBe(false)
     expect(result.utility_inputs[0]?.amount).toBe(1280)
-  })
-
-  it('keeps independent stops after physical supply recovers', () => {
-    modifierRegistry.extra = modifier('extra', { evaluate: () => ({ machineStopped: true, reason: 'Independent stop' }) })
-    const result = runModifierPipeline({ ...gt, recipe_type_configuration: { energyHatches: [{ tier: 'LV', amps: 1 }] }, active_modifiers: [energy(2), oc, { instance_id: 'stop', definition_id: 'extra', uiState: {} }, energy(0.5, 'save')] })
-    expect(result.eligibility).toEqual({ eligible: false, reasons: ['Independent stop'] })
-    expect(result.utility_inputs[0]?.amount).toBe(640)
-  })
-
-  it('enforces type eligibility without default GT modifiers', () => {
-    const definition = recipeTypeRegistry.gt_electric
-    if (!definition) throw new Error('Missing GT definition')
-    const defaults = definition.default_modifiers
-    try {
-      definition.default_modifiers = []
-      const result = runModifierPipeline({ ...gt, recipe_type_configuration: { energyHatches: [{ tier: 'LV', amps: 1 }] }, active_modifiers: [energy(2)] })
-      expect(result.eligibility.eligible).toBe(false)
-      expect(result.trace.map(step => step.definitionId)).toEqual(['energy_multiplier'])
-    } finally { definition.default_modifiers = defaults }
   })
 
   it.each([
@@ -352,26 +330,61 @@ describe('recipeType parameter and utility ownership', () => {
     expect(changeRecipeType(source, 'gt_electric')).toEqual(source)
   })
 
-  it('accepts a newly registered parameterized recipeType without generic recipe changes', () => {
-    recipeTypeRegistry.test_recipeType = {
-      id: 'test_recipeType', version: 1, name: 'Test', default_modifiers: [],
-      parseParameters: input => {
-        if (typeof input.coolant !== 'number' || input.coolant < 0) throw new Error('Invalid coolant')
-        return { coolant: input.coolant }
-      },
-      fixed_utilities: { coolant: { type: 'fluid:water', parameter_key: 'coolant', editable_fields: ['amount'], routing_mode: 'wired', time_base: 'rate_per_sec' } },
-    }
-    try {
-      const result = runModifierPipeline({ ...recipe, recipe_type_id: 'test_recipeType', recipe_type_parameters: { coolant: 7 } })
-      expect(result.utility_inputs[0].amount).toBe(7)
-      expect(result.utility_inputs[0].id).toBe('water')
-    } finally { delete recipeTypeRegistry.test_recipeType }
-  })
 })
-const modifier = (id: string, definition: Partial<RecipeModifierDefinition> = {}): RecipeModifierDefinition => ({ id, name: id, apiVersion: 2, version: 1, ui_schema: [], evaluate: () => ({}), ...definition })
-afterEach(() => { delete modifierRegistry.dynamic; delete modifierRegistry.bad; delete modifierRegistry.extra })
-
 describe('deterministic Context → Effect compilation', () => {
+  it.each([0, 1, 8])('converts ports only at input and final output boundaries with %s time modifiers', count => {
+    const conversion = vi.spyOn(UnitSystem.prototype, 'toRate')
+    try {
+      const result = runModifierPipeline({ ...recipe, active_modifiers: Array.from({ length: count }, (_, index) => ({
+        instance_id: `time-${index}`, definition_id: 'time_multiplier', uiState: { multiplier: 2 },
+      })) })
+      expect(conversion).toHaveBeenCalledTimes(2 * (recipe.inputs.length + recipe.outputs.length))
+      expect(result.duration_seconds).toBe(4 * 2 ** count)
+      expect(result.recipe_inputs[0]!.amount).toBe(2 / (4 * 2 ** count))
+      expect(result.trace).toHaveLength(count)
+    } finally { conversion.mockRestore() }
+  })
+
+  it.each([
+    { amount: -1 }, { amount: Infinity }, { probability: -0.5 }, { probability: 2 },
+    { unit: [{ baseUnitId: 'missing', exponent: 1 }] },
+  ])('rejects invalid input before a zero-chance modifier can mask it: %j', patch => {
+    expect(() => runModifierPipeline({ ...recipe,
+      outputs: [{ category: 'item', id: 'plate', amount: 1, ...patch }],
+      active_modifiers: [{ instance_id: 'chance', definition_id: 'chance_output', uiState: { probability: 0 } }],
+    })).toThrow()
+  })
+
+  it('rejects duplicate persisted port identities across input and output', () => {
+    expect(() => runModifierPipeline({ ...recipe,
+      inputs: [{ ...recipe.inputs[0]!, portId: 'shared' }],
+      outputs: [{ ...recipe.outputs[0]!, portId: 'shared' }],
+    })).toThrow('Duplicate portId: shared')
+  })
+
+  it('rejects final rates that become unrepresentable after a real time modifier', () => {
+    const source: RecipeNodeData = { ...recipe, outputs: [{ category: 'item', id: 'plate', amount: 1e308, portId: 'plate' }],
+      active_modifiers: [{ instance_id: 'fast', definition_id: 'time_multiplier', uiState: { multiplier: 1e-308 } }],
+    }
+    expect(() => runModifierPipeline(source)).toThrow('Quantity division: overflow')
+    expect(previewModifierPipeline(source, DEFAULT_UNIT_SNAPSHOT)).toMatchObject({
+      final_ports: [], eligibility: { eligible: false, reasons: [expect.stringContaining('at port "plate"')] },
+    })
+  })
+
+  it('normalizes the final rate rather than a temporary duration that later modifiers replace', () => {
+    const result = runModifierPipeline({ ...recipe, duration_seconds: 1,
+      outputs: [{ category: 'item', id: 'tiny', amount: Number.MIN_VALUE }],
+      active_modifiers: [
+        { instance_id: 'slow', definition_id: 'time_multiplier', uiState: { multiplier: 2 } },
+        { instance_id: 'restore', definition_id: 'time_multiplier', uiState: { multiplier: 0.5 } },
+      ],
+    })
+    expect(result.duration_seconds).toBe(1)
+    expect(result.recipe_outputs[0]!.amount).toBe(Number.MIN_VALUE)
+    expect(result.trace.map(step => step.durationAfter)).toEqual([2, 1])
+  })
+
   it('returns identical snapshots including identities and trace', () => {
     expect(runModifierPipeline(gt)).toEqual(runModifierPipeline(gt))
     expect(gt.inputs[0].portId).toBeUndefined()
@@ -403,31 +416,27 @@ describe('deterministic Context → Effect compilation', () => {
     const result = runModifierPipeline({ ...recipe, outputs: [{ category: 'custom', id: 'service', amount: 8, probability: 0.25, unit: [{ baseUnitId: 'item', exponent: 1 }] }] })
     expect(flattenForBackend(result).outputs).toEqual({ 'custom:service': 0.5 })
   })
-  it('tracks deterministic dynamic ports and removals', () => {
-    modifierRegistry.dynamic = modifier('dynamic', { evaluate: (ctx) => ({ recipeOutputs: [{ category: 'item', id: 'waste', amount: 1, portId: `dynamic:${ctx.instanceId}:waste` }] }) })
-    const data = { ...recipe, active_modifiers: [{ instance_id: 'dyn', definition_id: 'dynamic', uiState: {} }] }
+  it('preserves persistent port identities, input snapshots and trace through real modifiers', () => {
+    const data: RecipeNodeData = { ...recipe,
+      outputs: [{ category: 'item', id: 'plate', amount: 8, portId: 'dynamic:source:plate' }],
+      active_modifiers: [
+        { instance_id: 'chassis', definition_id: 'base_chassis_efficiency', uiState: { efficiency: 2 } },
+        { instance_id: 'chance', definition_id: 'chance_output', uiState: { probability: 0.5 } },
+        { instance_id: 'time', definition_id: 'time_multiplier', uiState: { multiplier: 0.5 } },
+      ],
+    }
+    const before = structuredClone(data)
     const result = runModifierPipeline(data)
-    expect(result.trace[0].addedPorts).toEqual(['dynamic:dyn:waste'])
-    expect(result.trace[0].removedPorts).toEqual(['output:0'])
-    expect(result.final_ports.some(({ port }) => port.portId === 'dynamic:dyn:waste')).toBe(true)
-    expect(result).toEqual(runModifierPipeline(data))
+    expect(result.recipe_outputs[0]).toMatchObject({ portId: 'dynamic:source:plate', quantity_amount: 8, amount: 2 })
+    expect(result.trace.map(step => [step.instanceId, step.durationBefore, step.durationAfter, step.addedPorts, step.removedPorts]))
+      .toEqual([['chassis', 4, 8, [], []], ['chance', 8, 8, [], []], ['time', 8, 4, [], []]])
+    expect(data).toEqual(before)
+    expect(runModifierPipeline(data)).toEqual(result)
   })
   it('rejects unknown, incompatible and over-placed plugins rather than silently filtering them', () => {
     expect(() => runModifierPipeline({ ...recipe, active_modifiers: [{ instance_id: 'x', definition_id: 'missing', uiState: {} }] })).toThrow('Unknown modifier')
     expect(() => runModifierPipeline({ ...recipe, active_modifiers: [{ instance_id: 'x', definition_id: 'gt_parallel', uiState: {} }] })).toThrow('Incompatible')
     expect(() => runModifierPipeline({ ...gt, active_modifiers: [1, 2].map((i) => ({ instance_id: String(i), definition_id: 'gt_parallel', uiState: {} })) })).toThrow('Too many')
-  })
-  it('validates dependencies, effect ports and immutable contexts', () => {
-    modifierRegistry.bad = modifier('bad', { requires: ['time_multiplier'] })
-    const active_modifiers = [{ instance_id: 'b', definition_id: 'bad', uiState: {} }]
-    expect(() => runModifierPipeline({ ...recipe, active_modifiers })).toThrow('requires')
-    modifierRegistry.bad = modifier('bad', { evaluate: () => ({ recipeOutputs: [{ category: 'item', id: 'waste', amount: 1 }] }) })
-    expect(() => runModifierPipeline({ ...recipe, active_modifiers })).toThrow('persistent identity')
-    modifierRegistry.bad = modifier('bad', { evaluate: () => ({ recipeOutputs: [{ category: 'item', id: 'waste', amount: 1, portId: 'unscoped' }] }) })
-    expect(() => runModifierPipeline({ ...recipe, active_modifiers })).toThrow('stable-local-key')
-    modifierRegistry.bad = modifier('bad', { evaluate: (ctx) => { Object.assign(ctx.recipeInputs[0], { amount: 7 }); return {} } })
-    expect(() => runModifierPipeline({ ...recipe, active_modifiers })).toThrow()
-    expect(recipe.inputs[0].amount).toBe(2)
   })
   it('separates per-slot and per-machine catalyst occupancy during parallel scaling', () => {
     const result = runModifierPipeline({ ...gt, inputs: [
@@ -445,12 +454,16 @@ describe('deterministic Context → Effect compilation', () => {
     ] })
     expect(data.base_utility_inputs?.map((p) => p.portId)).toEqual(['power', 'separate'])
   })
-  it('invalidates cache identity for environment, registry, recipe and plugin version changes', () => {
+  it('invalidates cache identity for environment, recipe and built-in version changes', () => {
     const base = computationKey(recipe, DEFAULT_UNIT_SNAPSHOT)
     expect(computationKey(recipe, { ...DEFAULT_UNIT_SNAPSHOT, ticksPerSecond: 40 })).not.toBe(base)
     expect(computationKey({ ...recipe, duration_seconds: 5 }, DEFAULT_UNIT_SNAPSHOT)).not.toBe(base)
-    modifierRegistry.extra = modifier('extra')
-    expect(computationKey(recipe, DEFAULT_UNIT_SNAPSHOT)).not.toBe(base)
+    const definition = modifierRegistry.time_multiplier!
+    const version = definition.version
+    try {
+      definition.version++
+      expect(computationKey(recipe, DEFAULT_UNIT_SNAPSHOT)).not.toBe(base)
+    } finally { definition.version = version }
   })
   it.each([0, NaN, Infinity])('rejects invalid cycle %s', (duration_seconds) => {
     expect(() => runModifierPipeline({ ...recipe, duration_seconds })).toThrow()

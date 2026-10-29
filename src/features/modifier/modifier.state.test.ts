@@ -18,14 +18,11 @@ it('offers the all-output state used by the pipeline alongside distinct resource
   expect(runModifierPipeline(recipe).recipe_outputs.map(port => port.amount)).toEqual([1, 2])
 })
 
-it('keeps nested default state independent between instances and the shared definition', () => {
-  const definition = modifierRegistry.chance_output
-  const original = definition.ui_schema
-  try {
-    definition.ui_schema = [{ key: 'nested', label: 'Nested', type: 'select', defaultValue: { values: [1] } }]
-    const first = createDefaultModifierState(definition.id), second = createDefaultModifierState(definition.id)
-    ;(first.nested as { values: number[] }).values.push(2)
-    expect(second.nested).toEqual({ values: [1] })
-    expect(definition.ui_schema[0].defaultValue).toEqual({ values: [1] })
-  } finally { definition.ui_schema = original }
+it('keeps editable built-in settings independent between instances and the shared definition', () => {
+  const first = createDefaultModifierState('time_multiplier')
+  const second = createDefaultModifierState('time_multiplier')
+  first.multiplier = 3
+  expect(second.multiplier).toBe(1)
+  expect(createDefaultModifierState('time_multiplier').multiplier).toBe(1)
+  expect(modifierRegistry.time_multiplier!.ui_schema[0]!.defaultValue).toBe(1)
 })

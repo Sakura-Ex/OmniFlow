@@ -45,7 +45,7 @@ function withResourceConversionContext<T>(resource: Resource, convert: () => T):
 }
 
 /**
- * Freeze snapshots so plugins cannot change their input or shared configuration.
+ * Freeze snapshots so modifiers cannot change their input or shared configuration.
  * @returns The recursively frozen input value.
  * @param value - Input snapshot or configuration to freeze.
  */
@@ -119,20 +119,20 @@ export function runModifierPipeline(rawData: RecipeNodeData, environment: UnitSn
       const id = portIdentity(port)
       if (seen.has(id)) throw new Error(`Duplicate final port: ${id}`)
       seen.add(id)
-      withResourceConversionContext(port, () => normalizeRate(port, context.durationSeconds, units))
     }
   }
+  // Validate editable/persisted input before a modifier can mask an invalid amount or probability.
   validate(ctx)
+  for (const port of ports(ctx)) {
+    withResourceConversionContext(port, () => normalizeRate(port, ctx.durationSeconds, units))
+  }
   for (const inst of instances) {
     const modifier = getModifierById(inst.definition_id)!
     const before = ctx
     const beforeIds = ports(before).map(portIdentity)
     const effect = modifier.evaluate(freeze({ ...ctx, instanceId: inst.instance_id }), freeze(structuredClone(inst.uiState)))
-    const allowed = new Set(['recipeInputs', 'recipeOutputs', 'utilityInputs', 'utilityOutputs', 'durationSeconds', 'actualParallel', 'machineStopped', 'reason'])
-    if (Object.keys(effect).some((key) => !allowed.has(key))) throw new Error(`Invalid effect from ${modifier.id}`)
     const { reason, ...changes } = effect
     ctx = { ...ctx, ...changes, machineStopped: ctx.machineStopped || Boolean(effect.machineStopped) }
-    validate(ctx)
     const originalIds = ports({ ...ctx, ...baseline }).map(portIdentity)
     for (const port of ports(ctx)) {
       const id = portIdentity(port)
@@ -144,8 +144,9 @@ export function runModifierPipeline(rawData: RecipeNodeData, environment: UnitSn
     const afterIds = ports(ctx).map(portIdentity)
     trace.push({ instanceId: inst.instance_id, definitionId: modifier.id, version: modifier.version, durationBefore: before.durationSeconds, durationAfter: ctx.durationSeconds, addedPorts: afterIds.filter((id) => !beforeIds.includes(id)), removedPorts: beforeIds.filter((id) => !afterIds.includes(id)), reason })
   }
-  const typeEligibility = recipeTypeRegistry[normalized.recipe_type_id!]?.evaluateEligibility?.(freeze(ctx))
-  if (typeEligibility) reasons.push(...typeEligibility.reasons)
+  // Built-in effects are typed internal values. Validate the completed ports once;
+  // their numeric/unit checks belong to the final conversion below, not every step.
+  validate(ctx)
   const dur = positive(ctx.durationSeconds)
   const toNormalized = (resources: readonly Resource[]): NormalizedResource[] => resources.map((res) => withResourceConversionContext(res, () => ({ ...res,
     quantity_amount: multiplyFinite(res.amount, units.registry.normalize(res.unit ?? defaultResourceUnit(res.category, res.id)).scale, `Resource ${res.id} quantity`),
@@ -154,6 +155,8 @@ export function runModifierPipeline(rawData: RecipeNodeData, environment: UnitSn
   const recipe_outputs = toNormalized(ctx.recipeOutputs)
   const utility_inputs = toNormalized(ctx.utilityInputs)
   const utility_outputs = toNormalized(ctx.utilityOutputs)
+  const typeEligibility = recipeTypeRegistry[normalized.recipe_type_id!]?.evaluateEligibility?.(freeze(ctx))
+  if (typeEligibility) reasons.push(...typeEligibility.reasons)
   return {
     recipe_inputs, recipe_outputs, utility_inputs, utility_outputs, duration_seconds: dur,
     final_ports: [

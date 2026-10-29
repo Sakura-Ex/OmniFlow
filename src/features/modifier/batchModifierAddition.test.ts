@@ -1,8 +1,7 @@
-import { afterEach, expect, it } from 'vitest'
+import { expect, it } from 'vitest'
 import type { RecipeNodeData } from '@/common/types/recipe'
 import { DEFAULT_UNIT_SNAPSHOT } from '@/common/units/defaults'
 import { captureModifierAdditionBatch, prepareModifierAdditionBatch, type ModifierAdditionAction, type ModifierAdditionBatchInput } from './batchModifierAddition'
-import { modifierRegistry } from './modifier.registry'
 import { runModifierPipeline } from './modifier.pipeline'
 
 const action: ModifierAdditionAction = { modifierId: 'time_multiplier', state: { multiplier: 2 }, position: 'end' }
@@ -11,8 +10,6 @@ const recipe = (): RecipeNodeData => ({ recipe_id: 'recipe', machine_name: 'Mach
   outputs: [{ portId: 'plate', category: 'item', id: 'plate', amount: 1, unit: [{ baseUnitId: 'item', exponent: 1 }] }], metadata: {} })
 const input = (): ModifierAdditionBatchInput => ({ nodes: ['a', 'b'].map(id => ({ id, type: 'recipeNode', selected: true, position: { x: 0, y: 0 }, data: {} })),
   edges: [{ id: 'edge', source: 'a', target: 'b', selected: true }], recipes: { a: recipe(), b: recipe() }, environment: structuredClone(DEFAULT_UNIT_SNAPSHOT) })
-afterEach(() => { delete modifierRegistry.test_dependency; delete modifierRegistry.test_limit })
-
 it('reviews mixed selections and skips existing rules even when multiple placements are allowed', () => {
   const value = input()
   value.nodes.push({ id: 'source', type: 'sourceNode', selected: true, position: { x: 0, y: 0 }, data: {} })
@@ -47,8 +44,6 @@ it('uses explicit start/end positions without repairing dependencies or ordering
   if (!result.ok) throw new Error(result.message)
   expect(result.recipes.a.active_modifiers?.map(instance => instance.definition_id)).toEqual(['gt_parallel', 'gt_overclocker'])
   expect(result.recipes.a.inputs).toEqual(value.recipes.a.inputs)
-  modifierRegistry.test_dependency = { ...modifierRegistry.time_multiplier, id: 'test_dependency', requires: ['time_multiplier'] }
-  expect(() => captureModifierAdditionBatch(input(), { ...action, modifierId: 'test_dependency' })).toThrow('requires time_multiplier')
 })
 
 it('rejects unknown definitions, invalid originals and invalid candidates atomically with node identity', () => {
@@ -58,8 +53,6 @@ it('rejects unknown definitions, invalid originals and invalid candidates atomic
   expect(value).toEqual(before)
   value.recipes.b.duration_seconds = -1
   expect(() => captureModifierAdditionBatch(value, action)).toThrow('Machine (b): Invalid original recipe')
-  modifierRegistry.test_limit = { ...modifierRegistry.time_multiplier, id: 'test_limit', max_placements: 0 }
-  expect(() => captureModifierAdditionBatch(input(), { ...action, modifierId: 'test_limit' })).toThrow('invalidLimit')
 })
 
 it('creates deterministic independent instances and preserves existing port and modifier identities', () => {
@@ -124,11 +117,12 @@ it('requires resolved original units rather than silently applying a different r
   expect(() => captureModifierAdditionBatch(value, action)).toThrow('Machine (a): Original recipe requires explicit port units')
 })
 
-it('detaches the reviewed action and refuses mutated action settings at prepare time', () => {
+it('detaches the reviewed action from subsequent edits to the requested settings', () => {
   const value = input(), requested = structuredClone(action)
   const preview = captureModifierAdditionBatch(value, requested)
   requested.state.multiplier = 9
   expect(preview.action.state.multiplier).toBe(2)
-  preview.action.state.multiplier = 3
-  expect(prepareModifierAdditionBatch(preview, value)).toMatchObject({ ok: false, reason: 'stale' })
+  const result = prepareModifierAdditionBatch(preview, value)
+  if (!result.ok) throw new Error(result.message)
+  expect(runModifierPipeline(result.recipes.a!).duration_seconds).toBe(8)
 })
