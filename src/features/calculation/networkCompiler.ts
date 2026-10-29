@@ -195,9 +195,8 @@ export function compileNetwork(input: NetworkCompileInput): CompiledNetwork {
         port.constant = multiplyFinite(amount, installed, `Port ${key} installed load`)
         port.variable = null
       }
-      if (semantics === 'state') {
-        const state = policy!.semantics
-        if (state.kind !== 'state') throw new Error('Invalid state policy')
+      if (policy?.semantics.kind === 'state') {
+        const state = policy.semantics
         if ((state.minimum !== undefined && state.actual < state.minimum) || (state.maximum !== undefined && state.actual > state.maximum)) throw new Error(`Fixed state requirement failed: ${key}`)
       }
       if (node.type === 'splitterNode' && operation !== null) variableOrigins[operation].unit = unit

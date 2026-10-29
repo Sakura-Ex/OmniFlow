@@ -116,7 +116,6 @@ export function prepareConstraintTrial(baseline: NetworkCompileInput, change: Co
   if (change.upper <= description.before) throw new Error('Trial must increase an existing finite constraint')
   const input = replaceConstraintBound(baseline, original, change, change.upper, requestId)
   const model = compileNetwork(input)
-  if (JSON.stringify(model.request.objectives) !== JSON.stringify(original.request.objectives)) throw new Error('Constraint trial changed the original objectives')
   return { input, model, change: structuredClone(change), ...description, after: change.upper }
 }
 

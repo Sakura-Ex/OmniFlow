@@ -49,7 +49,6 @@ export function prepareParameterScanPoint(baseline: NetworkCompileInput, paramet
   const description = describeConstraintBound(baseline, original, parameter)
   const input = replaceConstraintBound(baseline, original, parameter, value, requestId)
   const model = compileNetwork(input)
-  if (JSON.stringify(model.request.objectives) !== JSON.stringify(original.request.objectives)) throw new Error('Parameter scan changed the original objectives')
   return { input, model, change: { ...parameter, upper: value }, ...description, after: value }
 }
 
@@ -90,7 +89,6 @@ export async function runParameterScan(options: {
       result.points.push({ status: 'invalid_input', value, input: candidate, model: null, response: null, error: String(error) })
       continue
     }
-    if (JSON.stringify(model.request.objectives) !== JSON.stringify(original.request.objectives)) throw new Error('Parameter scan changed the original objectives')
     const remaining = Math.floor(deadline - now())
     if (remaining <= 0) return { ...result, status: 'budget_exhausted' }
     const request = { ...model.request, solver_options: { ...model.request.solver_options, time_limit_ms: remaining } }

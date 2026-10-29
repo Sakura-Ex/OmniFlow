@@ -201,6 +201,25 @@ describe('strict final-port network compiler', () => {
     const copied = remapNetworkConfiguration(input.configuration!, {}, { [portKey('r', 'capacity')]: portKey('copy', 'new') })
     expect(copied.ports[portKey('copy', 'new')]).toBeDefined()
   })
+
+  it.each([400, 500, 600])('accepts fixed state within inclusive limits without adding LP rows (actual=%s)', actual => {
+    const input = compilerFixture(), baseline = compileNetwork(input)
+    const key = portKey('r', 'temperature')
+    input.recipes.r.inputs.push({ portId: 'temperature', category: 'item', id: 'temperature', amount: 500 })
+    input.configuration!.ports[key] = { scopeId: 'document', busId: 'default', semantics: { kind: 'state', actual, minimum: 400, maximum: 600 } }
+    const model = compileNetwork(input)
+    expect(model.ports.find(port => port.key === key)).toMatchObject({ semantics: 'state', coefficient: 500 })
+    expect(model.request.equalities).toEqual(baseline.request.equalities)
+    expect(model.request.inequalities).toEqual(baseline.request.inequalities)
+    expect(model.request.objectives).toEqual(baseline.request.objectives)
+  })
+
+  it.each([399, 601])('rejects fixed state outside its declared limits (actual=%s)', actual => {
+    const input = compilerFixture(), key = portKey('r', 'temperature')
+    input.recipes.r.inputs.push({ portId: 'temperature', category: 'item', id: 'temperature', amount: 500 })
+    input.configuration!.ports[key] = { scopeId: 'document', busId: 'default', semantics: { kind: 'state', actual, minimum: 400, maximum: 600 } }
+    expect(() => compileNetwork(input)).toThrow(`Fixed state requirement failed: ${key}`)
+  })
 })
 
 it.each([false, true])('retains the shared-Net residual before sparse zero removal (reverse=%s)', reverse => {

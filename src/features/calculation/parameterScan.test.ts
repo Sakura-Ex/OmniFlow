@@ -38,11 +38,14 @@ it('produces the same candidate from scanning and expansion for every adjustable
     { input: pool, parameter: { kind: 'capacity', portKey: portKey('r', 'a') } },
   ]
   for (const { input, parameter } of cases) {
-    const original = structuredClone(input), objectives = compileNetwork(input).request.objectives
+    const original = structuredClone(input), baseline = compileNetwork(input)
     const trial = prepareConstraintTrial(input, { ...parameter, upper: 20 }, 'same-candidate')
     const scan = prepareParameterScanPoint(input, parameter, 20, 'same-candidate')
     expect(scan).toEqual(trial)
-    expect(scan.model.request.objectives).toEqual(objectives)
+    expect(scan.model.request.objectives).toEqual(baseline.request.objectives)
+    expect(scan.model.request.equalities).toEqual(baseline.request.equalities)
+    expect(scan.model.request.inequalities.entries).toEqual(baseline.request.inequalities.entries)
+    expect(scan.model.provenance).toEqual(baseline.provenance)
     expect(input).toEqual(original)
   }
 })
@@ -148,6 +151,10 @@ it('captures each sample from the original inputs, binds unique requests and ret
   expect(solve.mock.calls.map(([request]) => request.request_id)).toEqual(['scan:0', 'scan:1', 'scan:2'])
   expect(solve.mock.calls.map(([request]) => request.variables.find(variable => variable.id === `source:${portKey('s', 's')}`)!.upper)).toEqual([0, 10, 20])
   expect(result.points.every(point => point.input.recipes.r.duration_seconds === original.recipes.r.duration_seconds)).toBe(true)
+  expect(solve.mock.calls.map(([request]) => request.objectives)).toEqual(Array(3).fill([
+    { id: 'priority:0', priority: 0, coefficients: [{ col: 2, value: -1 }], normalization_scale: 1, abs_tolerance: 1e-8, rel_tolerance: 1e-9 },
+    { id: 'priority:10', priority: 10, coefficients: [{ col: 0, value: 1 }], normalization_scale: 1, abs_tolerance: 1e-8, rel_tolerance: 1e-9 },
+  ]))
   result.points[0].input.recipes.r.duration_seconds = 500
   expect(result.points[1].input.recipes.r.duration_seconds).toBe(1)
 })
