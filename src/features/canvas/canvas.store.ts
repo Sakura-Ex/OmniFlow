@@ -1,4 +1,5 @@
 import { mapGraphNodeData } from '@/common/utils/graphNode'
+import { parsePortKey } from '@/common/utils/portAddress'
 import type { GraphNodeOf } from '@/common/types/graphNode'
 import { validateNodeGroups, type NodeGroup } from './nodeGroups'
 import { stripCalculationResults } from '@/common/utils/calculationState'
@@ -171,7 +172,7 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
       return mapGraphNodeData(node, data => ({ ...data, ...result }))
     })
     if (!membershipChanged) return { nodes: projectedNodes }
-    const ports = Object.fromEntries(Object.entries(state.networkConfiguration.ports).filter(([key]) => { try { return ids.has(JSON.parse(key)[0]) } catch { return true } }))
+    const ports = Object.fromEntries(Object.entries(state.networkConfiguration.ports).filter(([key]) => ids.has(parsePortKey(key)[0])))
     const machines = Object.fromEntries(Object.entries(state.networkConfiguration.machines).filter(([id]) => ids.has(id)))
     return { groups: state.groups.map(group => ({ ...group, nodeIds: group.nodeIds.filter(id => ids.has(id)) })), nodes: projectedNodes, networkConfiguration: { ...state.networkConfiguration, ports, machines } }
   }),
@@ -230,7 +231,11 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
         recipeStore.removeRecipe(id)
       }
       const removed = new Set(toRemove)
-      const networkConfiguration = { ...state.networkConfiguration, machines: Object.fromEntries(Object.entries(state.networkConfiguration.machines).filter(([id]) => !removed.has(id))), ports: Object.fromEntries(Object.entries(state.networkConfiguration.ports).filter(([key]) => { try { return !removed.has(JSON.parse(key)[0]) } catch { return true } })) }
+      const networkConfiguration = {
+        ...state.networkConfiguration,
+        machines: Object.fromEntries(Object.entries(state.networkConfiguration.machines).filter(([id]) => !removed.has(id))),
+        ports: Object.fromEntries(Object.entries(state.networkConfiguration.ports).filter(([key]) => !removed.has(parsePortKey(key)[0]))),
+      }
       return {
         groups: state.groups.map(group => ({ ...group, nodeIds: group.nodeIds.filter(id => !removed.has(id)) })),
         networkConfiguration,
