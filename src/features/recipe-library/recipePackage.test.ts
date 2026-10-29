@@ -2,7 +2,7 @@ import examplePackage from '../../../fixtures/recipes/basic-library.json?raw'
 import { assert, describe, expect, it } from 'vitest'
 import { instantiateLibraryRecipe, parseRecipePackage } from './recipePackage'
 import { runModifierPipeline } from '@/features/modifier/modifier.pipeline'
-import type { RecipeLibraryRegistry } from './recipePackage'
+import type { RecipeLibraryRegistry, RecipePackageContext } from './recipePackage'
 
 const recipe = () => ({ id: 'smelt', recipeType: { id: 'custom_generic' }, duration_seconds: 2, inputs: [{ resource: 'item:example:ore', amount: 1 }], outputs: [{ resource: 'item:example:ingot', amount: 1 }] })
 const pack = (recipes: unknown[] = [recipe()], patch: Record<string, unknown> = {}) => JSON.stringify({ format: 'omniflow.recipe-library', schema_version: 1, source: { id: 'example:recipes' }, recipes, ...patch })
@@ -142,6 +142,115 @@ describe('recipe packages', () => {
     expect(parseRecipePackage(pack([recipe(), { ...recipe(), id: 'second' }]), { limits: { recipes: 1 } }).issues[0].code).toBe('LIMIT_EXCEEDED')
     expect(parseRecipePackage(pack(), { limits: { portsPerRecipe: 1 } }).issues[0].code).toBe('LIMIT_EXCEEDED')
     expect(parseRecipePackage(pack(), { limits: { totalPorts: 1 } }).issues[0].code).toBe('LIMIT_EXCEEDED')
+  })
+
+  it('aggregates package checks before attempting environment or individual recipe validation', () => {
+    const result = parseRecipePackage(pack([recipe(), recipe()], {
+      dependencies: [{ id: 'base', version: '2' }, { id: 'base', version: '2' }],
+      definitions: { units: [{ id: 'broken', symbol: '?', derived: [{ baseUnitId: 'missing', exponent: 1 }] }] },
+    }), { dependencies: { base: '1' }, limits: { recipes: 1, portsPerRecipe: 1, totalPorts: 3 } })
+    expect(result).toEqual({ issues: [
+      { code: 'LIMIT_EXCEEDED', path: '/recipes', message: 'Package exceeds 1 recipes', severity: 'error' },
+      { code: 'MISSING_DEPENDENCY', path: '/dependencies/0', message: 'Missing dependency base at revision 2', severity: 'error' },
+      { code: 'DUPLICATE_DEPENDENCY', path: '/dependencies/1/id', message: 'Duplicate dependency: base', severity: 'error' },
+      { code: 'MISSING_DEPENDENCY', path: '/dependencies/1', message: 'Missing dependency base at revision 2', severity: 'error' },
+      { code: 'LIMIT_EXCEEDED', path: '/recipes/0', message: 'Recipe exceeds 1 ports', severity: 'error' },
+      { code: 'DUPLICATE_RECIPE', path: '/recipes/1/id', message: 'Duplicate source recipe identity: smelt', severity: 'error' },
+      { code: 'LIMIT_EXCEEDED', path: '/recipes/1', message: 'Recipe exceeds 1 ports', severity: 'error' },
+      { code: 'LIMIT_EXCEEDED', path: '/recipes', message: 'Package exceeds 3 total ports', severity: 'error' },
+    ] })
+  })
+
+  it('retains all environment diagnostics and blocks recipe expansion on definition errors', () => {
+    const result = parseRecipePackage(pack([{ ...recipe(), recipeType: { id: 'missing' } }], {
+      definitions: {
+        units: [{ id: 'EU', symbol: 'changed' }],
+        categories: [{ id: 'custom', displayName: 'Custom', base_unit: 'missing', themeColor: 'red', preferred_time_base: 'per_cycle' }],
+        resources: [{ id: 'absent:ore', unit: 'missing' }],
+      },
+    }))
+    expect(result).toEqual({ issues: [
+      { code: 'DEFINITION_CONFLICT', path: '/definitions/units/0', message: 'Definition conflicts with available identity: EU', severity: 'error' },
+      { code: 'INVALID_CATEGORY_UNIT', path: '/definitions/categories', message: 'custom: Unknown or ambiguous unit: missing', severity: 'error' },
+      { code: 'UNKNOWN_CATEGORY', path: '/definitions/resources/0', message: 'Unknown category: absent', severity: 'error' },
+      { code: 'INVALID_RESOURCE_UNIT', path: '/definitions/resources/0/unit', message: 'Unknown or ambiguous unit: missing', severity: 'error' },
+    ] })
+  })
+
+  it('isolates rejected templates while aggregating errors from both port directions', () => {
+    const good = { ...recipe(), id: 'good' }
+    const bad = {
+      ...recipe(), id: 'bad',
+      inputs: [{ resource: 'item:retained', amount: 1 }, { resource: 'missing:ore', amount: 1 }],
+      outputs: [{ resource: 'item:ingot', amount: 1, unit: [{ baseUnitId: 'EU', exponent: 1 }] }],
+    }
+    const result = parseRecipePackage(pack([bad, good]))
+    expect(result.issues).toEqual([
+      { code: 'UNKNOWN_CATEGORY', path: '/recipes/0/inputs/1/resource', message: 'Unknown category: missing', recipeKey: '["example:recipes","bad"]', severity: 'error' },
+      { code: 'INVALID_PORT_UNIT', path: '/recipes/0/outputs/0/unit', message: 'Incompatible units', recipeKey: '["example:recipes","bad"]', severity: 'error' },
+    ])
+    expect(result.package?.recipes).toEqual(parseRecipePackage(pack([good])).package?.recipes)
+    expect(result.package?.registry.entries['item:retained']).toEqual({ fullId: 'item:retained' })
+  })
+
+  it('resolves dependencies, prefixes and package TPS without changing the supplied context', () => {
+    const initial = parseRecipePackage(pack()).package!
+    const context: RecipePackageContext = {
+      environment: { ...initial.environment, ticksPerSecond: 40 }, registry: initial.registry,
+      dependencies: { base: '1' }, limits: { definitions: 1 },
+    }
+    const before = structuredClone(context)
+    const text = pack([{ ...recipe(), inputs: [{ resource: 'item:ore', amount: 2, unit: [{ baseUnitId: 'item', prefixId: 'dozen', exponent: 1 }], time_base: 'rate_per_tick' }] }], {
+      dependencies: [{ id: 'base', version: '1' }],
+      definitions: { ticksPerSecond: 60, prefixes: [{ id: 'dozen', symbol: 'doz', scale: 12 }] },
+    })
+    const result = parseRecipePackage(text, context)
+    expect(result.issues).toEqual([])
+    expect(context).toEqual(before)
+    expect(result.package?.dependencies).toEqual([{ id: 'base', version: '1' }])
+    expect(result.package?.environment.ticksPerSecond).toBe(60)
+    const parsedPackage = result.package
+    assert.isDefined(parsedPackage)
+    const entry = parsedPackage.recipes[0]
+    assert.isDefined(entry)
+    const payload = runModifierPipeline(entry.recipe, parsedPackage.environment)
+    expect(payload.recipe_inputs[0]?.amount).toBe(1440)
+    expect(payload.recipe_outputs[0]?.amount).toBe(0.5)
+  })
+
+  it('accepts native rates without time_base and rejects double time declarations per entry', () => {
+    const native = { resource: 'energy:power', amount: 32, unit: [{ baseUnitId: 'W', exponent: 1 }] }
+    const result = parseRecipePackage(pack([
+      { ...recipe(), id: 'bad', inputs: [{ ...native, time_base: 'rate_per_sec' }] },
+      { ...recipe(), id: 'good', inputs: [native] },
+    ], { definitions: { resources: [{ id: 'energy:power', unit: 'W' }] } }))
+    expect(result.issues).toEqual([
+      { code: 'INVALID_PORT_UNIT', path: '/recipes/0/inputs/0/unit', message: 'A native rate unit already declares time; omit time_base', recipeKey: '["example:recipes","bad"]', severity: 'error' },
+    ])
+    expect(result.package?.recipes.map(entry => entry.id)).toEqual(['good'])
+    const parsedPackage = result.package
+    assert.isDefined(parsedPackage)
+    const entry = parsedPackage.recipes[0]
+    assert.isDefined(entry)
+    expect(entry.recipe.base_inputs?.[0]).toMatchObject({ unit: native.unit, time_base: 'rate_per_sec' })
+    expect(runModifierPipeline(entry.recipe, parsedPackage.environment).recipe_inputs[0]?.amount).toBe(32)
+  })
+
+  it('counts every definition family and accepts the exact UTF-8 byte boundary', () => {
+    const text = pack(undefined, { source: { id: 'example:recipes', name: '配方' } })
+    const bytes = new TextEncoder().encode(text).byteLength
+    expect(parseRecipePackage(text, { limits: { bytes } }).issues).toEqual([])
+    expect(parseRecipePackage(text, { limits: { bytes: bytes - 1 } })).toEqual({ issues: [
+      { code: 'LIMIT_EXCEEDED', path: '', message: `Package exceeds ${bytes - 1} UTF-8 bytes`, severity: 'error' },
+    ] })
+    expect(parseRecipePackage(pack(undefined, { definitions: {
+      units: [{ id: 'widget', symbol: 'w' }], prefixes: [{ id: 'dozen', symbol: 'doz', scale: 12 }],
+      categories: [{ id: 'custom', displayName: 'Widgets', base_unit: 'widget', themeColor: 'red', preferred_time_base: 'per_cycle' }],
+      resources: [{ id: 'custom:widget' }], recipeTypes: [{ id: 'executable' }],
+    } }), { limits: { definitions: 4 } })).toEqual({ issues: [
+      { code: 'LIMIT_EXCEEDED', path: '/definitions', message: 'Package exceeds 4 definitions', severity: 'error' },
+      { code: 'UNSUPPORTED_RECIPE_TYPES', path: '/definitions/recipeTypes', message: 'Custom executable recipe types are not supported; use a registered recipe type', severity: 'error' },
+    ] })
   })
 })
 
