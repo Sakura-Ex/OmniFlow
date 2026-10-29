@@ -202,6 +202,43 @@ describe('recipe packages', () => {
     expect(result.package!.source.version).toBeUndefined()
   })
 
+  it('isolates finite GT utility rate overflow after resolving valid package declarations', () => {
+    const initial = parseRecipePackage(pack()).package
+    assert.isDefined(initial)
+    const context = { environment: initial.environment, registry: initial.registry }
+    const before = structuredClone({ initial, context })
+    const overflowing = {
+      ...recipe(), id: 'overflow',
+      recipeType: { id: 'gt_electric', parameters: { eu_per_tick: 1e308 } },
+      inputs: [{ resource: 'item:overflow:ore', amount: 1 }],
+      outputs: [{ resource: 'item:overflow:ingot', amount: 1 }],
+    }
+    const sibling = { ...recipe(), recipeType: { id: 'gt_electric', parameters: { eu_per_tick: 32 } } }
+    const declarations = [overflowing, sibling]
+    const text = pack(declarations)
+    const control = parseRecipePackage(pack([
+      { ...overflowing, recipeType: { id: 'gt_electric', parameters: { eu_per_tick: 32 } } }, sibling,
+    ]), context)
+    expect(control.issues).toEqual([])
+    assert.isDefined(control.package)
+    expect(control.package.recipes.map(entry => entry.id)).toEqual(['overflow', 'smelt'])
+
+    // The finite type parameter passes parsing; only EU/tick -> EU/s exceeds binary64 range.
+    const result = parseRecipePackage(text, context)
+    expect(result.issues).toEqual([{
+      code: 'INVALID_RECIPE', severity: 'error', path: '/recipes/0', recipeKey: '["example:recipes","overflow"]',
+      message: 'Resource "energy:gt_eu" at port "utility-gt_energy": Error: Rate normalization: overflow',
+    }])
+    assert.isDefined(result.package)
+    expect(result.package).toEqual({
+      ...control.package, recipes: control.package.recipes.filter(entry => entry.id === sibling.id),
+    })
+    expect(result.package.registry.entries['item:overflow:ore']).toEqual({ fullId: 'item:overflow:ore' })
+    expect(result.package.registry.entries['item:overflow:ingot']).toEqual({ fullId: 'item:overflow:ingot' })
+    expect(parseRecipePackage(text, context)).toEqual(result)
+    expect({ initial, context }).toEqual(before)
+  })
+
   it('scopes every material, utility and modifier identity to a new node without changing the template', () => {
     const result = parseRecipePackage(pack([{ ...recipe(), recipeType: { id: 'gt_electric', parameters: { eu_per_tick: 32 } } }]))
     const entry = result.package!.recipes[0], original = structuredClone(entry)
