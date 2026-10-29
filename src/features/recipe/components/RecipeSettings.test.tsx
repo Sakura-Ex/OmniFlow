@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { act } from 'react'
-import { FormProvider, useFieldArray, useForm } from 'react-hook-form'
-import { mount, required } from '../../../../tests/helpers/reactDom'
+import { act, useEffect } from 'react'
+import { FormProvider, useFieldArray, useForm, useWatch } from 'react-hook-form'
+import { change, key, mount, required } from '../../../../tests/helpers/reactDom'
 import { setLocale, t } from '@/common/i18n'
 import type { ActiveModifier } from '@/common/types/recipe'
 import type { Resource } from '@/common/types/resource'
@@ -14,13 +14,71 @@ const initial: ActiveModifier[] = [
   { instance_id: 'time', definition_id: 'time_multiplier', uiState: { multiplier: 2.5 } },
 ]
 let current: ActiveModifier[]
-function Harness({ utilities = [], recipeTypeId = 'gt_electric' }: { utilities?: Resource[]; recipeTypeId?: string }) {
+let latest: RecipeFormData
+/**
+ * Mount the settings against a real React Hook Form instance.
+ * @param root0 - Test fixture props.
+ * @param root0.inputs - Initial recipe inputs.
+ * @param root0.utilities - Initial utility inputs.
+ * @param root0.recipeTypeId - Recipe type under test.
+ * @param root0.typeConfiguration - Initial recipe type hardware configuration.
+ * @returns Settings wrapped by the owning form provider.
+ */
+function Harness({
+  inputs = [],
+  utilities = [],
+  recipeTypeId = 'gt_electric',
+  typeConfiguration = {},
+}: {
+  inputs?: Resource[]
+  utilities?: Resource[]
+  recipeTypeId?: string
+  typeConfiguration?: Record<string, unknown>
+}) {
   const form = useForm<RecipeFormData>({ defaultValues: {
     machine_name: 'Keyboard recipe', base_duration_seconds: 1, recipe_type_id: recipeTypeId,
-    base_inputs: [], base_outputs: [], base_utility_inputs: utilities, base_utility_outputs: [],
-    recipe_type_parameters: {}, recipe_type_configuration: {}, active_modifiers: initial,
+    base_inputs: inputs, base_outputs: [], base_utility_inputs: utilities, base_utility_outputs: [],
+    recipe_type_parameters: {}, recipe_type_configuration: typeConfiguration, active_modifiers: initial,
   } })
-  current = form.watch('active_modifiers')
+  const machineName = useWatch({ control: form.control, name: 'machine_name' })
+  const baseDuration = useWatch({ control: form.control, name: 'base_duration_seconds' })
+  const watchedRecipeTypeId = useWatch({ control: form.control, name: 'recipe_type_id' })
+  const baseInputs = useWatch({ control: form.control, name: 'base_inputs' })
+  const baseOutputs = useWatch({ control: form.control, name: 'base_outputs' })
+  const baseUtilityInputs = useWatch({ control: form.control, name: 'base_utility_inputs' })
+  const baseUtilityOutputs = useWatch({ control: form.control, name: 'base_utility_outputs' })
+  const recipeTypeParameters = useWatch({ control: form.control, name: 'recipe_type_parameters' })
+  const recipeTypeConfiguration = useWatch({
+    control: form.control,
+    name: 'recipe_type_configuration',
+  })
+  const activeModifiers = useWatch({ control: form.control, name: 'active_modifiers' })
+  useEffect(() => {
+    latest = {
+      machine_name: machineName,
+      base_duration_seconds: baseDuration,
+      recipe_type_id: watchedRecipeTypeId,
+      base_inputs: baseInputs,
+      base_outputs: baseOutputs,
+      base_utility_inputs: baseUtilityInputs,
+      base_utility_outputs: baseUtilityOutputs,
+      recipe_type_parameters: recipeTypeParameters,
+      recipe_type_configuration: recipeTypeConfiguration,
+      active_modifiers: activeModifiers,
+    }
+    current = activeModifiers
+  }, [
+    activeModifiers,
+    baseDuration,
+    baseInputs,
+    baseOutputs,
+    baseUtilityInputs,
+    baseUtilityOutputs,
+    machineName,
+    recipeTypeConfiguration,
+    recipeTypeParameters,
+    watchedRecipeTypeId,
+  ])
   const inputFields = useFieldArray({ control: form.control, name: 'base_inputs' })
   const outputFields = useFieldArray({ control: form.control, name: 'base_outputs' })
   const utilityInputFields = useFieldArray({ control: form.control, name: 'base_utility_inputs' })
@@ -99,4 +157,56 @@ it('retains pointer sorting through the same handle and form update', async () =
   await pointer(document, 'pointerup', 160)
   expect(current).toEqual([initial[1], initial[0]])
   expect(document.querySelector('[class*=dragPreview]')).toBeNull()
+})
+
+it('applies a category time-basis default when the input category changes', () => {
+  mount(<Harness inputs={[
+    { _uid: 'input', portId: 'input', category: 'item', id: 'ore', amount: 1, time_base: 'per_cycle' },
+  ]} />)
+  const inputSection = `section[aria-label="${t('canvas.inputs')}"]`
+  const category = required<HTMLInputElement>(
+    `${inputSection} input[aria-label="${t('editor.category')}"]`,
+  )
+  change(category, 'energy')
+  key(category, 'ArrowDown')
+  key(category, 'Enter')
+  expect(latest.base_inputs[0]).toMatchObject({
+    category: 'energy',
+    time_base: 'rate_per_tick',
+  })
+})
+
+it('merges a hardware parameter update into the existing recipe type configuration', () => {
+  mount(<Harness typeConfiguration={{
+    energyHatches: [{ tier: 'LV', amps: 1 }],
+    retainedSetting: 'keep',
+  }} />)
+  const amps = required<HTMLInputElement>('[class*=hatch-row] input[type="number"]')
+  change(amps, '3')
+  expect(latest.recipe_type_configuration).toEqual({
+    energyHatches: [{ tier: 'LV', amps: 3 }],
+    retainedSetting: 'keep',
+  })
+})
+
+it('updates machine main data through the owning form', () => {
+  mount(<Harness />)
+  const label = Array.from(document.querySelectorAll('label')).find(
+    (element) => element.textContent === t('canvas.machine_name'),
+  )
+  const input = label?.querySelector<HTMLInputElement>('input[type="text"]')
+  if (!input) throw new Error('Missing machine name input')
+  change(input, 'Renamed machine')
+  expect(latest.machine_name).toBe('Renamed machine')
+})
+
+it('rerenders section labels when the locale changes', () => {
+  mount(<Harness />)
+  expect(
+    required(`section[aria-label="${t('canvas.modifiers')}"]`),
+  ).toBeDefined()
+  act(() => setLocale('zh-CN'))
+  expect(
+    required(`section[aria-label="${t('canvas.modifiers')}"]`),
+  ).toBeDefined()
 })
