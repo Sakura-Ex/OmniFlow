@@ -36,7 +36,7 @@ describe('actual graph node type contract', () => {
 import '@/features/canvas/canvas.validators';
 import '@/features/calculation/graphPorts';
 import '@/features/calculation/networkCompiler';`
-    const affected = ['common/utils/graphNode.ts', 'features/canvas/canvas.validators.ts', 'features/calculation/graphPorts.ts', 'features/calculation/networkCompiler.ts']
+    const affected = ['common/utils/graphNode.ts', 'features/canvas/canvas.validators.ts', 'features/calculation/graphPorts.ts', 'features/calculation/networkCompiler/ports.ts']
     const exhaustiveness = (diagnostics: ReturnType<typeof diagnose>) => diagnostics.filter(item =>
       [2366, 2454].includes(item.code) && affected.some(file => item.file?.replaceAll('\\', '/').endsWith(file)))
     // The normal source is checked by the strict type gate; compile only the
@@ -51,7 +51,7 @@ import '@/features/calculation/networkCompiler';`
       .toEqual([
         { file: 'src/common/utils/graphNode.ts', code: 2366 },
         { file: 'src/features/calculation/graphPorts.ts', code: 2366 },
-        { file: 'src/features/calculation/networkCompiler.ts', code: 2454 },
+        { file: 'src/features/calculation/networkCompiler/ports.ts', code: 2454 },
         { file: 'src/features/canvas/canvas.validators.ts', code: 2366 },
       ])
   })

@@ -1,0 +1,3498 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`compileNetwork frozen contracts from 4b15231 > T14-fractional-operation-and-catalyst preserves ports, nets, LP, provenance and fingerprint without changing inputs 1`] = `
+{
+  "fingerprint": "network-v1:a3edaec2",
+  "nets": [
+    {
+      "id": "["wired","item:ore","[\\"r\\",\\"in\\"]"]",
+      "ports": [
+        "["r","in"]",
+        "["s","s"]",
+      ],
+      "resourceId": "item:ore",
+      "semantics": "flow",
+    },
+    {
+      "id": "["wired","item:catalyst","[\\"r\\",\\"catalyst\\"]"]",
+      "ports": [
+        "["r","catalyst"]",
+      ],
+      "resourceId": "item:catalyst",
+      "semantics": "flow",
+    },
+    {
+      "id": "["wired","item:plate","[\\"r\\",\\"out\\"]"]",
+      "ports": [
+        "["r","out"]",
+        "["t","t"]",
+      ],
+      "resourceId": "item:plate",
+      "semantics": "flow",
+    },
+  ],
+  "ports": [
+    {
+      "coefficient": 1,
+      "constant": 0,
+      "direction": "input",
+      "key": "["r","in"]",
+      "netId": "["wired","item:ore","[\\"r\\",\\"in\\"]"]",
+      "nodeId": "r",
+      "port": {
+        "_uid": undefined,
+        "amount": 1,
+        "amount_mutable": undefined,
+        "category": "item",
+        "consumable": undefined,
+        "displayUnit": undefined,
+        "id": "ore",
+        "is_utility": false,
+        "occupancy_basis": undefined,
+        "portId": "in",
+        "probability": undefined,
+        "quantity_amount": 1,
+        "routing_locked": false,
+        "routing_mode": "wired",
+        "scaling": undefined,
+        "time_base": "per_cycle",
+        "unit": undefined,
+        "utility_type": undefined,
+      },
+      "portId": "in",
+      "resourceId": "item:ore",
+      "semantics": "flow",
+      "unit": [
+        {
+          "baseUnitId": "item",
+          "exponent": 1,
+        },
+        {
+          "baseUnitId": "s",
+          "exponent": -1,
+        },
+      ],
+      "variable": 0,
+    },
+    {
+      "coefficient": 0,
+      "constant": 0,
+      "direction": "input",
+      "key": "["r","catalyst"]",
+      "netId": "["wired","item:catalyst","[\\"r\\",\\"catalyst\\"]"]",
+      "nodeId": "r",
+      "port": {
+        "_uid": undefined,
+        "amount": 0,
+        "amount_mutable": undefined,
+        "category": "item",
+        "consumable": false,
+        "displayUnit": undefined,
+        "id": "catalyst",
+        "is_utility": false,
+        "occupancy_basis": undefined,
+        "portId": "catalyst",
+        "probability": undefined,
+        "quantity_amount": 1,
+        "routing_locked": false,
+        "routing_mode": "wired",
+        "scaling": undefined,
+        "time_base": "per_cycle",
+        "unit": undefined,
+        "utility_type": undefined,
+      },
+      "portId": "catalyst",
+      "resourceId": "item:catalyst",
+      "semantics": "flow",
+      "unit": [
+        {
+          "baseUnitId": "item",
+          "exponent": 1,
+        },
+        {
+          "baseUnitId": "s",
+          "exponent": -1,
+        },
+      ],
+      "variable": 0,
+    },
+    {
+      "coefficient": 1,
+      "constant": 0,
+      "direction": "output",
+      "key": "["r","out"]",
+      "netId": "["wired","item:plate","[\\"r\\",\\"out\\"]"]",
+      "nodeId": "r",
+      "port": {
+        "_uid": undefined,
+        "amount": 1,
+        "amount_mutable": undefined,
+        "category": "item",
+        "consumable": undefined,
+        "displayUnit": undefined,
+        "id": "plate",
+        "is_utility": false,
+        "occupancy_basis": undefined,
+        "portId": "out",
+        "probability": undefined,
+        "quantity_amount": 1,
+        "routing_locked": false,
+        "routing_mode": "wired",
+        "scaling": undefined,
+        "time_base": "per_cycle",
+        "unit": undefined,
+        "utility_type": undefined,
+      },
+      "portId": "out",
+      "resourceId": "item:plate",
+      "semantics": "flow",
+      "unit": [
+        {
+          "baseUnitId": "item",
+          "exponent": 1,
+        },
+        {
+          "baseUnitId": "s",
+          "exponent": -1,
+        },
+      ],
+      "variable": 0,
+    },
+    {
+      "coefficient": 1,
+      "constant": 0,
+      "direction": "output",
+      "key": "["s","s"]",
+      "netId": "["wired","item:ore","[\\"r\\",\\"in\\"]"]",
+      "nodeId": "s",
+      "port": {
+        "amount": 10,
+        "category": "item",
+        "id": "ore",
+        "portId": "s",
+      },
+      "portId": "s",
+      "resourceId": "item:ore",
+      "semantics": "flow",
+      "unit": [
+        {
+          "baseUnitId": "item",
+          "exponent": 1,
+        },
+        {
+          "baseUnitId": "s",
+          "exponent": -1,
+        },
+      ],
+      "variable": 1,
+    },
+    {
+      "coefficient": 1,
+      "constant": 0,
+      "direction": "input",
+      "key": "["t","t"]",
+      "netId": "["wired","item:plate","[\\"r\\",\\"out\\"]"]",
+      "nodeId": "t",
+      "port": {
+        "amount": 10,
+        "category": "item",
+        "id": "plate",
+        "portId": "t",
+      },
+      "portId": "t",
+      "resourceId": "item:plate",
+      "semantics": "flow",
+      "unit": [
+        {
+          "baseUnitId": "item",
+          "exponent": 1,
+        },
+        {
+          "baseUnitId": "s",
+          "exponent": -1,
+        },
+      ],
+      "variable": 2,
+    },
+  ],
+  "provenance": {
+    "rows": {
+      "flow:0": {
+        "kind": "conservation",
+        "netId": "["wired","item:ore","[\\"r\\",\\"in\\"]"]",
+        "portKeys": [
+          "["r","in"]",
+          "["s","s"]",
+        ],
+      },
+      "flow:1": {
+        "kind": "conservation",
+        "netId": "["wired","item:catalyst","[\\"r\\",\\"catalyst\\"]"]",
+        "portKeys": [
+          "["r","catalyst"]",
+        ],
+      },
+      "flow:2": {
+        "kind": "conservation",
+        "netId": "["wired","item:plate","[\\"r\\",\\"out\\"]"]",
+        "portKeys": [
+          "["r","out"]",
+          "["t","t"]",
+        ],
+      },
+    },
+    "variables": [
+      {
+        "kind": "operation",
+        "nodeId": "r",
+        "portKeys": [
+          "["r","in"]",
+          "["r","catalyst"]",
+          "["r","out"]",
+        ],
+        "unit": "operating_equivalent",
+      },
+      {
+        "kind": "source",
+        "netId": "["wired","item:ore","[\\"r\\",\\"in\\"]"]",
+        "nodeId": "s",
+        "portKeys": [
+          "["s","s"]",
+        ],
+        "unit": [
+          {
+            "baseUnitId": "item",
+            "exponent": 1,
+          },
+          {
+            "baseUnitId": "s",
+            "exponent": -1,
+          },
+        ],
+      },
+      {
+        "kind": "delivery",
+        "netId": "["wired","item:plate","[\\"r\\",\\"out\\"]"]",
+        "nodeId": "t",
+        "portKeys": [
+          "["t","t"]",
+        ],
+        "unit": [
+          {
+            "baseUnitId": "item",
+            "exponent": 1,
+          },
+          {
+            "baseUnitId": "s",
+            "exponent": -1,
+          },
+        ],
+      },
+    ],
+  },
+  "request": {
+    "compiler_fingerprint": "network-v1:a3edaec2",
+    "document_revision": 1,
+    "equalities": {
+      "entries": [
+        {
+          "col": 0,
+          "row": 0,
+          "value": -1,
+        },
+        {
+          "col": 1,
+          "row": 0,
+          "value": 1,
+        },
+        {
+          "col": 0,
+          "row": 2,
+          "value": 1,
+        },
+        {
+          "col": 2,
+          "row": 2,
+          "value": -1,
+        },
+      ],
+      "rhs": [
+        0,
+        0,
+        0,
+      ],
+      "row_ids": [
+        "flow:0",
+        "flow:1",
+        "flow:2",
+      ],
+    },
+    "inequalities": {
+      "entries": [],
+      "rhs": [],
+      "row_ids": [],
+    },
+    "objectives": [
+      {
+        "abs_tolerance": 1e-8,
+        "coefficients": [
+          {
+            "col": 0,
+            "value": 1,
+          },
+        ],
+        "id": "priority:10",
+        "normalization_scale": 1,
+        "priority": 10,
+        "rel_tolerance": 1e-9,
+      },
+    ],
+    "request_id": "compiler-test",
+    "schema_version": "omniflow.lp.v2",
+    "solver_options": {
+      "time_limit_ms": 10000,
+    },
+    "variables": [
+      {
+        "id": "operation:r",
+        "lower": 0,
+        "upper": null,
+      },
+      {
+        "id": "source:["s","s"]",
+        "lower": 0,
+        "upper": 10,
+      },
+      {
+        "id": "delivery:["t","t"]",
+        "lower": 1.2,
+        "upper": 1.2,
+      },
+    ],
+  },
+}
+`;
+
+exports[`compileNetwork frozen contracts from 4b15231 > T18-dispatchable-power-100-capacity-60-… preserves ports, nets, LP, provenance and fingerprint without changing inputs 1`] = `
+{
+  "fingerprint": "network-v1:fa1bccf9",
+  "nets": [
+    {
+      "id": "["wired","energy:power","[\\"r\\",\\"out\\"]"]",
+      "ports": [
+        "["r","out"]",
+        "["t","t"]",
+      ],
+      "resourceId": "energy:power",
+      "semantics": "flow",
+    },
+  ],
+  "ports": [
+    {
+      "coefficient": 1,
+      "constant": 0,
+      "direction": "output",
+      "key": "["r","out"]",
+      "netId": "["wired","energy:power","[\\"r\\",\\"out\\"]"]",
+      "nodeId": "r",
+      "port": {
+        "_uid": undefined,
+        "amount": 1,
+        "amount_mutable": undefined,
+        "category": "energy",
+        "consumable": undefined,
+        "displayUnit": undefined,
+        "id": "power",
+        "is_utility": false,
+        "occupancy_basis": undefined,
+        "portId": "out",
+        "probability": undefined,
+        "quantity_amount": 1,
+        "routing_locked": false,
+        "routing_mode": "wired",
+        "scaling": undefined,
+        "time_base": "rate_per_sec",
+        "unit": [
+          {
+            "baseUnitId": "EU",
+            "exponent": 1,
+          },
+        ],
+        "utility_type": undefined,
+      },
+      "portId": "out",
+      "resourceId": "energy:power",
+      "semantics": "flow",
+      "unit": [
+        {
+          "baseUnitId": "EU",
+          "exponent": 1,
+        },
+        {
+          "baseUnitId": "s",
+          "exponent": -1,
+        },
+      ],
+      "variable": 0,
+    },
+    {
+      "coefficient": 1,
+      "constant": 0,
+      "direction": "input",
+      "key": "["t","t"]",
+      "netId": "["wired","energy:power","[\\"r\\",\\"out\\"]"]",
+      "nodeId": "t",
+      "port": {
+        "amount": 60,
+        "category": "energy",
+        "id": "power",
+        "portId": "t",
+        "unit": [
+          {
+            "baseUnitId": "EU",
+            "exponent": 1,
+          },
+        ],
+      },
+      "portId": "t",
+      "resourceId": "energy:power",
+      "semantics": "flow",
+      "unit": [
+        {
+          "baseUnitId": "EU",
+          "exponent": 1,
+        },
+        {
+          "baseUnitId": "s",
+          "exponent": -1,
+        },
+      ],
+      "variable": 1,
+    },
+  ],
+  "provenance": {
+    "rows": {
+      "flow:0": {
+        "kind": "conservation",
+        "netId": "["wired","energy:power","[\\"r\\",\\"out\\"]"]",
+        "portKeys": [
+          "["r","out"]",
+          "["t","t"]",
+        ],
+      },
+    },
+    "variables": [
+      {
+        "kind": "operation",
+        "nodeId": "r",
+        "portKeys": [
+          "["r","out"]",
+        ],
+        "unit": "operating_equivalent",
+      },
+      {
+        "kind": "delivery",
+        "netId": "["wired","energy:power","[\\"r\\",\\"out\\"]"]",
+        "nodeId": "t",
+        "portKeys": [
+          "["t","t"]",
+        ],
+        "unit": [
+          {
+            "baseUnitId": "EU",
+            "exponent": 1,
+          },
+          {
+            "baseUnitId": "s",
+            "exponent": -1,
+          },
+        ],
+      },
+    ],
+  },
+  "request": {
+    "compiler_fingerprint": "network-v1:fa1bccf9",
+    "document_revision": 1,
+    "equalities": {
+      "entries": [
+        {
+          "col": 0,
+          "row": 0,
+          "value": 1,
+        },
+        {
+          "col": 1,
+          "row": 0,
+          "value": -1,
+        },
+      ],
+      "rhs": [
+        0,
+      ],
+      "row_ids": [
+        "flow:0",
+      ],
+    },
+    "inequalities": {
+      "entries": [],
+      "rhs": [],
+      "row_ids": [],
+    },
+    "objectives": [
+      {
+        "abs_tolerance": 1e-8,
+        "coefficients": [
+          {
+            "col": 0,
+            "value": 1,
+          },
+        ],
+        "id": "priority:10",
+        "normalization_scale": 1,
+        "priority": 10,
+        "rel_tolerance": 1e-9,
+      },
+    ],
+    "request_id": "compiler-test",
+    "schema_version": "omniflow.lp.v2",
+    "solver_options": {
+      "time_limit_ms": 10000,
+    },
+    "variables": [
+      {
+        "id": "operation:r",
+        "lower": 0,
+        "upper": 100,
+      },
+      {
+        "id": "delivery:["t","t"]",
+        "lower": 60,
+        "upper": 60,
+      },
+    ],
+  },
+}
+`;
+
+exports[`compileNetwork frozen contracts from 4b15231 > T24-idle-automatic-installation preserves ports, nets, LP, provenance and fingerprint without changing inputs 1`] = `
+{
+  "fingerprint": "network-v1:c9e1b0be",
+  "nets": [
+    {
+      "id": "["wired","item:ore","[\\"r\\",\\"in\\"]"]",
+      "ports": [
+        "["r","in"]",
+        "["s","s"]",
+      ],
+      "resourceId": "item:ore",
+      "semantics": "flow",
+    },
+    {
+      "id": "["wired","item:catalyst","[\\"r\\",\\"catalyst\\"]"]",
+      "ports": [
+        "["r","catalyst"]",
+      ],
+      "resourceId": "item:catalyst",
+      "semantics": "flow",
+    },
+    {
+      "id": "["wired","item:plate","[\\"r\\",\\"out\\"]"]",
+      "ports": [
+        "["r","out"]",
+      ],
+      "resourceId": "item:plate",
+      "semantics": "flow",
+    },
+  ],
+  "ports": [
+    {
+      "coefficient": 1,
+      "constant": 0,
+      "direction": "input",
+      "key": "["r","in"]",
+      "netId": "["wired","item:ore","[\\"r\\",\\"in\\"]"]",
+      "nodeId": "r",
+      "port": {
+        "_uid": undefined,
+        "amount": 1,
+        "amount_mutable": undefined,
+        "category": "item",
+        "consumable": undefined,
+        "displayUnit": undefined,
+        "id": "ore",
+        "is_utility": false,
+        "occupancy_basis": undefined,
+        "portId": "in",
+        "probability": undefined,
+        "quantity_amount": 1,
+        "routing_locked": false,
+        "routing_mode": "wired",
+        "scaling": undefined,
+        "time_base": "per_cycle",
+        "unit": undefined,
+        "utility_type": undefined,
+      },
+      "portId": "in",
+      "resourceId": "item:ore",
+      "semantics": "flow",
+      "unit": [
+        {
+          "baseUnitId": "item",
+          "exponent": 1,
+        },
+        {
+          "baseUnitId": "s",
+          "exponent": -1,
+        },
+      ],
+      "variable": 0,
+    },
+    {
+      "coefficient": 0,
+      "constant": 0,
+      "direction": "input",
+      "key": "["r","catalyst"]",
+      "netId": "["wired","item:catalyst","[\\"r\\",\\"catalyst\\"]"]",
+      "nodeId": "r",
+      "port": {
+        "_uid": undefined,
+        "amount": 0,
+        "amount_mutable": undefined,
+        "category": "item",
+        "consumable": undefined,
+        "displayUnit": undefined,
+        "id": "catalyst",
+        "is_utility": false,
+        "occupancy_basis": undefined,
+        "portId": "catalyst",
+        "probability": 0,
+        "quantity_amount": 1,
+        "routing_locked": false,
+        "routing_mode": "wired",
+        "scaling": undefined,
+        "time_base": "per_cycle",
+        "unit": undefined,
+        "utility_type": undefined,
+      },
+      "portId": "catalyst",
+      "resourceId": "item:catalyst",
+      "semantics": "flow",
+      "unit": [
+        {
+          "baseUnitId": "item",
+          "exponent": 1,
+        },
+        {
+          "baseUnitId": "s",
+          "exponent": -1,
+        },
+      ],
+      "variable": 0,
+    },
+    {
+      "coefficient": 1,
+      "constant": 0,
+      "direction": "output",
+      "key": "["r","out"]",
+      "netId": "["wired","item:plate","[\\"r\\",\\"out\\"]"]",
+      "nodeId": "r",
+      "port": {
+        "_uid": undefined,
+        "amount": 1,
+        "amount_mutable": undefined,
+        "category": "item",
+        "consumable": undefined,
+        "displayUnit": undefined,
+        "id": "plate",
+        "is_utility": false,
+        "occupancy_basis": undefined,
+        "portId": "out",
+        "probability": undefined,
+        "quantity_amount": 1,
+        "routing_locked": false,
+        "routing_mode": "wired",
+        "scaling": undefined,
+        "time_base": "per_cycle",
+        "unit": undefined,
+        "utility_type": undefined,
+      },
+      "portId": "out",
+      "resourceId": "item:plate",
+      "semantics": "flow",
+      "unit": [
+        {
+          "baseUnitId": "item",
+          "exponent": 1,
+        },
+        {
+          "baseUnitId": "s",
+          "exponent": -1,
+        },
+      ],
+      "variable": 0,
+    },
+    {
+      "coefficient": 1,
+      "constant": 0,
+      "direction": "output",
+      "key": "["s","s"]",
+      "netId": "["wired","item:ore","[\\"r\\",\\"in\\"]"]",
+      "nodeId": "s",
+      "port": {
+        "amount": 10,
+        "category": "item",
+        "id": "ore",
+        "portId": "s",
+      },
+      "portId": "s",
+      "resourceId": "item:ore",
+      "semantics": "flow",
+      "unit": [
+        {
+          "baseUnitId": "item",
+          "exponent": 1,
+        },
+        {
+          "baseUnitId": "s",
+          "exponent": -1,
+        },
+      ],
+      "variable": 1,
+    },
+  ],
+  "provenance": {
+    "rows": {
+      "flow:0": {
+        "kind": "conservation",
+        "netId": "["wired","item:ore","[\\"r\\",\\"in\\"]"]",
+        "portKeys": [
+          "["r","in"]",
+          "["s","s"]",
+        ],
+      },
+      "flow:1": {
+        "kind": "conservation",
+        "netId": "["wired","item:catalyst","[\\"r\\",\\"catalyst\\"]"]",
+        "portKeys": [
+          "["r","catalyst"]",
+        ],
+      },
+      "flow:2": {
+        "kind": "conservation",
+        "netId": "["wired","item:plate","[\\"r\\",\\"out\\"]"]",
+        "portKeys": [
+          "["r","out"]",
+        ],
+      },
+    },
+    "variables": [
+      {
+        "kind": "operation",
+        "nodeId": "r",
+        "portKeys": [
+          "["r","in"]",
+          "["r","catalyst"]",
+          "["r","out"]",
+        ],
+        "unit": "operating_equivalent",
+      },
+      {
+        "kind": "source",
+        "netId": "["wired","item:ore","[\\"r\\",\\"in\\"]"]",
+        "nodeId": "s",
+        "portKeys": [
+          "["s","s"]",
+        ],
+        "unit": [
+          {
+            "baseUnitId": "item",
+            "exponent": 1,
+          },
+          {
+            "baseUnitId": "s",
+            "exponent": -1,
+          },
+        ],
+      },
+    ],
+  },
+  "request": {
+    "compiler_fingerprint": "network-v1:c9e1b0be",
+    "document_revision": 1,
+    "equalities": {
+      "entries": [
+        {
+          "col": 0,
+          "row": 0,
+          "value": -1,
+        },
+        {
+          "col": 1,
+          "row": 0,
+          "value": 1,
+        },
+        {
+          "col": 0,
+          "row": 2,
+          "value": 1,
+        },
+      ],
+      "rhs": [
+        0,
+        0,
+        0,
+      ],
+      "row_ids": [
+        "flow:0",
+        "flow:1",
+        "flow:2",
+      ],
+    },
+    "inequalities": {
+      "entries": [],
+      "rhs": [],
+      "row_ids": [],
+    },
+    "objectives": [
+      {
+        "abs_tolerance": 1e-8,
+        "coefficients": [
+          {
+            "col": 0,
+            "value": 1,
+          },
+        ],
+        "id": "priority:10",
+        "normalization_scale": 1,
+        "priority": 10,
+        "rel_tolerance": 1e-9,
+      },
+    ],
+    "request_id": "compiler-test",
+    "schema_version": "omniflow.lp.v2",
+    "solver_options": {
+      "time_limit_ms": 10000,
+    },
+    "variables": [
+      {
+        "id": "operation:r",
+        "lower": 0,
+        "upper": null,
+      },
+      {
+        "id": "source:["s","s"]",
+        "lower": 0,
+        "upper": 10,
+      },
+    ],
+  },
+}
+`;
+
+exports[`compileNetwork frozen contracts from 4b15231 > T24-idle-fixed-installation preserves ports, nets, LP, provenance and fingerprint without changing inputs 1`] = `
+{
+  "fingerprint": "network-v1:64bc275b",
+  "nets": [
+    {
+      "id": "["wired","item:ore","[\\"r\\",\\"in\\"]"]",
+      "ports": [
+        "["r","in"]",
+        "["s","s"]",
+      ],
+      "resourceId": "item:ore",
+      "semantics": "flow",
+    },
+    {
+      "id": "["wired","item:catalyst","[\\"r\\",\\"catalyst\\"]"]",
+      "ports": [
+        "["r","catalyst"]",
+      ],
+      "resourceId": "item:catalyst",
+      "semantics": "flow",
+    },
+    {
+      "id": "["wired","item:plate","[\\"r\\",\\"out\\"]"]",
+      "ports": [
+        "["r","out"]",
+      ],
+      "resourceId": "item:plate",
+      "semantics": "flow",
+    },
+  ],
+  "ports": [
+    {
+      "coefficient": 1,
+      "constant": 0,
+      "direction": "input",
+      "key": "["r","in"]",
+      "netId": "["wired","item:ore","[\\"r\\",\\"in\\"]"]",
+      "nodeId": "r",
+      "port": {
+        "_uid": undefined,
+        "amount": 1,
+        "amount_mutable": undefined,
+        "category": "item",
+        "consumable": undefined,
+        "displayUnit": undefined,
+        "id": "ore",
+        "is_utility": false,
+        "occupancy_basis": undefined,
+        "portId": "in",
+        "probability": undefined,
+        "quantity_amount": 1,
+        "routing_locked": false,
+        "routing_mode": "wired",
+        "scaling": undefined,
+        "time_base": "per_cycle",
+        "unit": undefined,
+        "utility_type": undefined,
+      },
+      "portId": "in",
+      "resourceId": "item:ore",
+      "semantics": "flow",
+      "unit": [
+        {
+          "baseUnitId": "item",
+          "exponent": 1,
+        },
+        {
+          "baseUnitId": "s",
+          "exponent": -1,
+        },
+      ],
+      "variable": 0,
+    },
+    {
+      "coefficient": 0,
+      "constant": 0,
+      "direction": "input",
+      "key": "["r","catalyst"]",
+      "netId": "["wired","item:catalyst","[\\"r\\",\\"catalyst\\"]"]",
+      "nodeId": "r",
+      "port": {
+        "_uid": undefined,
+        "amount": 0,
+        "amount_mutable": undefined,
+        "category": "item",
+        "consumable": undefined,
+        "displayUnit": undefined,
+        "id": "catalyst",
+        "is_utility": false,
+        "occupancy_basis": undefined,
+        "portId": "catalyst",
+        "probability": 0,
+        "quantity_amount": 1,
+        "routing_locked": false,
+        "routing_mode": "wired",
+        "scaling": undefined,
+        "time_base": "per_cycle",
+        "unit": undefined,
+        "utility_type": undefined,
+      },
+      "portId": "catalyst",
+      "resourceId": "item:catalyst",
+      "semantics": "flow",
+      "unit": [
+        {
+          "baseUnitId": "item",
+          "exponent": 1,
+        },
+        {
+          "baseUnitId": "s",
+          "exponent": -1,
+        },
+      ],
+      "variable": 0,
+    },
+    {
+      "coefficient": 1,
+      "constant": 0,
+      "direction": "output",
+      "key": "["r","out"]",
+      "netId": "["wired","item:plate","[\\"r\\",\\"out\\"]"]",
+      "nodeId": "r",
+      "port": {
+        "_uid": undefined,
+        "amount": 1,
+        "amount_mutable": undefined,
+        "category": "item",
+        "consumable": undefined,
+        "displayUnit": undefined,
+        "id": "plate",
+        "is_utility": false,
+        "occupancy_basis": undefined,
+        "portId": "out",
+        "probability": undefined,
+        "quantity_amount": 1,
+        "routing_locked": false,
+        "routing_mode": "wired",
+        "scaling": undefined,
+        "time_base": "per_cycle",
+        "unit": undefined,
+        "utility_type": undefined,
+      },
+      "portId": "out",
+      "resourceId": "item:plate",
+      "semantics": "flow",
+      "unit": [
+        {
+          "baseUnitId": "item",
+          "exponent": 1,
+        },
+        {
+          "baseUnitId": "s",
+          "exponent": -1,
+        },
+      ],
+      "variable": 0,
+    },
+    {
+      "coefficient": 1,
+      "constant": 0,
+      "direction": "output",
+      "key": "["s","s"]",
+      "netId": "["wired","item:ore","[\\"r\\",\\"in\\"]"]",
+      "nodeId": "s",
+      "port": {
+        "amount": 10,
+        "category": "item",
+        "id": "ore",
+        "portId": "s",
+      },
+      "portId": "s",
+      "resourceId": "item:ore",
+      "semantics": "flow",
+      "unit": [
+        {
+          "baseUnitId": "item",
+          "exponent": 1,
+        },
+        {
+          "baseUnitId": "s",
+          "exponent": -1,
+        },
+      ],
+      "variable": 1,
+    },
+  ],
+  "provenance": {
+    "rows": {
+      "flow:0": {
+        "kind": "conservation",
+        "netId": "["wired","item:ore","[\\"r\\",\\"in\\"]"]",
+        "portKeys": [
+          "["r","in"]",
+          "["s","s"]",
+        ],
+      },
+      "flow:1": {
+        "kind": "conservation",
+        "netId": "["wired","item:catalyst","[\\"r\\",\\"catalyst\\"]"]",
+        "portKeys": [
+          "["r","catalyst"]",
+        ],
+      },
+      "flow:2": {
+        "kind": "conservation",
+        "netId": "["wired","item:plate","[\\"r\\",\\"out\\"]"]",
+        "portKeys": [
+          "["r","out"]",
+        ],
+      },
+    },
+    "variables": [
+      {
+        "kind": "operation",
+        "nodeId": "r",
+        "portKeys": [
+          "["r","in"]",
+          "["r","catalyst"]",
+          "["r","out"]",
+        ],
+        "unit": "operating_equivalent",
+      },
+      {
+        "kind": "source",
+        "netId": "["wired","item:ore","[\\"r\\",\\"in\\"]"]",
+        "nodeId": "s",
+        "portKeys": [
+          "["s","s"]",
+        ],
+        "unit": [
+          {
+            "baseUnitId": "item",
+            "exponent": 1,
+          },
+          {
+            "baseUnitId": "s",
+            "exponent": -1,
+          },
+        ],
+      },
+    ],
+  },
+  "request": {
+    "compiler_fingerprint": "network-v1:64bc275b",
+    "document_revision": 1,
+    "equalities": {
+      "entries": [
+        {
+          "col": 0,
+          "row": 0,
+          "value": -1,
+        },
+        {
+          "col": 1,
+          "row": 0,
+          "value": 1,
+        },
+        {
+          "col": 0,
+          "row": 2,
+          "value": 1,
+        },
+      ],
+      "rhs": [
+        0,
+        0,
+        0,
+      ],
+      "row_ids": [
+        "flow:0",
+        "flow:1",
+        "flow:2",
+      ],
+    },
+    "inequalities": {
+      "entries": [],
+      "rhs": [],
+      "row_ids": [],
+    },
+    "objectives": [
+      {
+        "abs_tolerance": 1e-8,
+        "coefficients": [
+          {
+            "col": 0,
+            "value": 1,
+          },
+        ],
+        "id": "priority:10",
+        "normalization_scale": 1,
+        "priority": 10,
+        "rel_tolerance": 1e-9,
+      },
+    ],
+    "request_id": "compiler-test",
+    "schema_version": "omniflow.lp.v2",
+    "solver_options": {
+      "time_limit_ms": 10000,
+    },
+    "variables": [
+      {
+        "id": "operation:r",
+        "lower": 0,
+        "upper": 3,
+      },
+      {
+        "id": "source:["s","s"]",
+        "lower": 0,
+        "upper": 10,
+      },
+    ],
+  },
+}
+`;
+
+exports[`compileNetwork frozen contracts from 4b15231 > fixed capacity and state preserves ports, nets, LP, provenance and fingerprint without changing inputs 1`] = `
+{
+  "fingerprint": "network-v1:29c00766",
+  "nets": [
+    {
+      "id": "["wired","item:ore","[\\"r\\",\\"in\\"]"]",
+      "ports": [
+        "["r","in"]",
+        "["s","s"]",
+      ],
+      "resourceId": "item:ore",
+      "semantics": "flow",
+    },
+    {
+      "id": "["wired","fluid:service","[\\"r\\",\\"service\\"]"]",
+      "ports": [
+        "["r","service"]",
+      ],
+      "resourceId": "fluid:service",
+      "semantics": "capacity",
+    },
+    {
+      "id": "["wired","item:temperature","[\\"r\\",\\"temperature\\"]"]",
+      "ports": [
+        "["r","temperature"]",
+      ],
+      "resourceId": "item:temperature",
+      "semantics": "state",
+    },
+    {
+      "id": "["wired","item:plate","[\\"r\\",\\"out\\"]"]",
+      "ports": [
+        "["r","out"]",
+        "["t","t"]",
+      ],
+      "resourceId": "item:plate",
+      "semantics": "flow",
+    },
+  ],
+  "ports": [
+    {
+      "coefficient": 0.1,
+      "constant": 0,
+      "direction": "input",
+      "key": "["r","in"]",
+      "netId": "["wired","item:ore","[\\"r\\",\\"in\\"]"]",
+      "nodeId": "r",
+      "port": {
+        "_uid": undefined,
+        "amount": 0.1,
+        "amount_mutable": undefined,
+        "category": "item",
+        "consumable": undefined,
+        "displayUnit": undefined,
+        "id": "ore",
+        "is_utility": false,
+        "occupancy_basis": undefined,
+        "portId": "in",
+        "probability": undefined,
+        "quantity_amount": 1,
+        "routing_locked": false,
+        "routing_mode": "wired",
+        "scaling": undefined,
+        "time_base": "per_cycle",
+        "unit": undefined,
+        "utility_type": undefined,
+      },
+      "portId": "in",
+      "resourceId": "item:ore",
+      "semantics": "flow",
+      "unit": [
+        {
+          "baseUnitId": "item",
+          "exponent": 1,
+        },
+        {
+          "baseUnitId": "s",
+          "exponent": -1,
+        },
+      ],
+      "variable": 0,
+    },
+    {
+      "coefficient": 2,
+      "constant": 6,
+      "direction": "input",
+      "key": "["r","service"]",
+      "netId": "["wired","fluid:service","[\\"r\\",\\"service\\"]"]",
+      "nodeId": "r",
+      "port": {
+        "_uid": undefined,
+        "amount": 0,
+        "amount_mutable": undefined,
+        "category": "fluid",
+        "consumable": false,
+        "displayUnit": undefined,
+        "id": "service",
+        "is_utility": false,
+        "occupancy_basis": undefined,
+        "portId": "service",
+        "probability": undefined,
+        "quantity_amount": 2,
+        "routing_locked": false,
+        "routing_mode": "wired",
+        "scaling": "per_installed_machine",
+        "time_base": "per_cycle",
+        "unit": [
+          {
+            "baseUnitId": "L",
+            "exponent": 1,
+            "prefixId": "milli",
+          },
+        ],
+        "utility_type": undefined,
+      },
+      "portId": "service",
+      "resourceId": "fluid:service",
+      "semantics": "capacity",
+      "unit": [
+        {
+          "baseUnitId": "L",
+          "exponent": 1,
+        },
+      ],
+      "variable": null,
+    },
+    {
+      "coefficient": 500,
+      "constant": 0,
+      "direction": "input",
+      "key": "["r","temperature"]",
+      "netId": "["wired","item:temperature","[\\"r\\",\\"temperature\\"]"]",
+      "nodeId": "r",
+      "port": {
+        "_uid": undefined,
+        "amount": 50,
+        "amount_mutable": undefined,
+        "category": "item",
+        "consumable": undefined,
+        "displayUnit": undefined,
+        "id": "temperature",
+        "is_utility": false,
+        "occupancy_basis": undefined,
+        "portId": "temperature",
+        "probability": undefined,
+        "quantity_amount": 500,
+        "routing_locked": false,
+        "routing_mode": "wired",
+        "scaling": undefined,
+        "time_base": "per_cycle",
+        "unit": undefined,
+        "utility_type": undefined,
+      },
+      "portId": "temperature",
+      "resourceId": "item:temperature",
+      "semantics": "state",
+      "unit": [
+        {
+          "baseUnitId": "item",
+          "exponent": 1,
+        },
+      ],
+      "variable": 0,
+    },
+    {
+      "coefficient": 0.1,
+      "constant": 0,
+      "direction": "output",
+      "key": "["r","out"]",
+      "netId": "["wired","item:plate","[\\"r\\",\\"out\\"]"]",
+      "nodeId": "r",
+      "port": {
+        "_uid": undefined,
+        "amount": 0.1,
+        "amount_mutable": undefined,
+        "category": "item",
+        "consumable": undefined,
+        "displayUnit": undefined,
+        "id": "plate",
+        "is_utility": false,
+        "occupancy_basis": undefined,
+        "portId": "out",
+        "probability": undefined,
+        "quantity_amount": 1,
+        "routing_locked": false,
+        "routing_mode": "wired",
+        "scaling": undefined,
+        "time_base": "per_cycle",
+        "unit": undefined,
+        "utility_type": undefined,
+      },
+      "portId": "out",
+      "resourceId": "item:plate",
+      "semantics": "flow",
+      "unit": [
+        {
+          "baseUnitId": "item",
+          "exponent": 1,
+        },
+        {
+          "baseUnitId": "s",
+          "exponent": -1,
+        },
+      ],
+      "variable": 0,
+    },
+    {
+      "coefficient": 1,
+      "constant": 0,
+      "direction": "output",
+      "key": "["s","s"]",
+      "netId": "["wired","item:ore","[\\"r\\",\\"in\\"]"]",
+      "nodeId": "s",
+      "port": {
+        "amount": 10,
+        "category": "item",
+        "id": "ore",
+        "portId": "s",
+      },
+      "portId": "s",
+      "resourceId": "item:ore",
+      "semantics": "flow",
+      "unit": [
+        {
+          "baseUnitId": "item",
+          "exponent": 1,
+        },
+        {
+          "baseUnitId": "s",
+          "exponent": -1,
+        },
+      ],
+      "variable": 1,
+    },
+    {
+      "coefficient": 1,
+      "constant": 0,
+      "direction": "input",
+      "key": "["t","t"]",
+      "netId": "["wired","item:plate","[\\"r\\",\\"out\\"]"]",
+      "nodeId": "t",
+      "port": {
+        "amount": 10,
+        "category": "item",
+        "id": "plate",
+        "portId": "t",
+      },
+      "portId": "t",
+      "resourceId": "item:plate",
+      "semantics": "flow",
+      "unit": [
+        {
+          "baseUnitId": "item",
+          "exponent": 1,
+        },
+        {
+          "baseUnitId": "s",
+          "exponent": -1,
+        },
+      ],
+      "variable": 2,
+    },
+  ],
+  "provenance": {
+    "rows": {
+      "capacity:0": {
+        "kind": "capacity",
+        "netId": "["wired","fluid:service","[\\"r\\",\\"service\\"]"]",
+        "portKeys": [
+          "["r","service"]",
+        ],
+      },
+      "flow:0": {
+        "kind": "conservation",
+        "netId": "["wired","item:ore","[\\"r\\",\\"in\\"]"]",
+        "portKeys": [
+          "["r","in"]",
+          "["s","s"]",
+        ],
+      },
+      "flow:1": {
+        "kind": "conservation",
+        "netId": "["wired","item:plate","[\\"r\\",\\"out\\"]"]",
+        "portKeys": [
+          "["r","out"]",
+          "["t","t"]",
+        ],
+      },
+    },
+    "variables": [
+      {
+        "kind": "operation",
+        "nodeId": "r",
+        "portKeys": [
+          "["r","in"]",
+          "["r","service"]",
+          "["r","temperature"]",
+          "["r","out"]",
+        ],
+        "unit": "operating_equivalent",
+      },
+      {
+        "kind": "source",
+        "netId": "["wired","item:ore","[\\"r\\",\\"in\\"]"]",
+        "nodeId": "s",
+        "portKeys": [
+          "["s","s"]",
+        ],
+        "unit": [
+          {
+            "baseUnitId": "item",
+            "exponent": 1,
+          },
+          {
+            "baseUnitId": "s",
+            "exponent": -1,
+          },
+        ],
+      },
+      {
+        "kind": "delivery",
+        "netId": "["wired","item:plate","[\\"r\\",\\"out\\"]"]",
+        "nodeId": "t",
+        "portKeys": [
+          "["t","t"]",
+        ],
+        "unit": [
+          {
+            "baseUnitId": "item",
+            "exponent": 1,
+          },
+          {
+            "baseUnitId": "s",
+            "exponent": -1,
+          },
+        ],
+      },
+    ],
+  },
+  "request": {
+    "compiler_fingerprint": "network-v1:29c00766",
+    "document_revision": 1,
+    "equalities": {
+      "entries": [
+        {
+          "col": 0,
+          "row": 0,
+          "value": -0.1,
+        },
+        {
+          "col": 1,
+          "row": 0,
+          "value": 1,
+        },
+        {
+          "col": 0,
+          "row": 1,
+          "value": 0.1,
+        },
+        {
+          "col": 2,
+          "row": 1,
+          "value": -1,
+        },
+      ],
+      "rhs": [
+        0,
+        0,
+      ],
+      "row_ids": [
+        "flow:0",
+        "flow:1",
+      ],
+    },
+    "inequalities": {
+      "entries": [],
+      "rhs": [
+        -1,
+      ],
+      "row_ids": [
+        "capacity:0",
+      ],
+    },
+    "objectives": [
+      {
+        "abs_tolerance": 1e-8,
+        "coefficients": [
+          {
+            "col": 2,
+            "value": -1,
+          },
+        ],
+        "id": "priority:0",
+        "normalization_scale": 1,
+        "priority": 0,
+        "rel_tolerance": 1e-9,
+      },
+      {
+        "abs_tolerance": 1e-8,
+        "coefficients": [
+          {
+            "col": 0,
+            "value": 1,
+          },
+        ],
+        "id": "priority:10",
+        "normalization_scale": 1,
+        "priority": 10,
+        "rel_tolerance": 1e-9,
+      },
+    ],
+    "request_id": "compiler-test",
+    "schema_version": "omniflow.lp.v2",
+    "solver_options": {
+      "time_limit_ms": 10000,
+    },
+    "variables": [
+      {
+        "id": "operation:r",
+        "lower": 0,
+        "upper": 2,
+      },
+      {
+        "id": "source:["s","s"]",
+        "lower": 0,
+        "upper": 10,
+      },
+      {
+        "id": "delivery:["t","t"]",
+        "lower": 0,
+        "upper": null,
+      },
+    ],
+  },
+}
+`;
+
+exports[`compileNetwork frozen contracts from 4b15231 > ratio deliveries and default minimizati… preserves ports, nets, LP, provenance and fingerprint without changing inputs 1`] = `
+{
+  "fingerprint": "network-v1:f8bb6f33",
+  "nets": [
+    {
+      "id": "["wired","item:ore","[\\"r\\",\\"in\\"]"]",
+      "ports": [
+        "["r","in"]",
+        "["s","s"]",
+      ],
+      "resourceId": "item:ore",
+      "semantics": "flow",
+    },
+    {
+      "id": "["wired","item:plate","[\\"r\\",\\"out\\"]"]",
+      "ports": [
+        "["r","out"]",
+        "["t","t"]",
+        "["u","u"]",
+      ],
+      "resourceId": "item:plate",
+      "semantics": "flow",
+    },
+  ],
+  "ports": [
+    {
+      "coefficient": 1,
+      "constant": 0,
+      "direction": "input",
+      "key": "["r","in"]",
+      "netId": "["wired","item:ore","[\\"r\\",\\"in\\"]"]",
+      "nodeId": "r",
+      "port": {
+        "_uid": undefined,
+        "amount": 1,
+        "amount_mutable": undefined,
+        "category": "item",
+        "consumable": undefined,
+        "displayUnit": undefined,
+        "id": "ore",
+        "is_utility": false,
+        "occupancy_basis": undefined,
+        "portId": "in",
+        "probability": undefined,
+        "quantity_amount": 1,
+        "routing_locked": false,
+        "routing_mode": "wired",
+        "scaling": undefined,
+        "time_base": "per_cycle",
+        "unit": undefined,
+        "utility_type": undefined,
+      },
+      "portId": "in",
+      "resourceId": "item:ore",
+      "semantics": "flow",
+      "unit": [
+        {
+          "baseUnitId": "item",
+          "exponent": 1,
+        },
+        {
+          "baseUnitId": "s",
+          "exponent": -1,
+        },
+      ],
+      "variable": 0,
+    },
+    {
+      "coefficient": 1,
+      "constant": 0,
+      "direction": "output",
+      "key": "["r","out"]",
+      "netId": "["wired","item:plate","[\\"r\\",\\"out\\"]"]",
+      "nodeId": "r",
+      "port": {
+        "_uid": undefined,
+        "amount": 1,
+        "amount_mutable": undefined,
+        "category": "item",
+        "consumable": undefined,
+        "displayUnit": undefined,
+        "id": "plate",
+        "is_utility": false,
+        "occupancy_basis": undefined,
+        "portId": "out",
+        "probability": undefined,
+        "quantity_amount": 1,
+        "routing_locked": false,
+        "routing_mode": "wired",
+        "scaling": undefined,
+        "time_base": "per_cycle",
+        "unit": undefined,
+        "utility_type": undefined,
+      },
+      "portId": "out",
+      "resourceId": "item:plate",
+      "semantics": "flow",
+      "unit": [
+        {
+          "baseUnitId": "item",
+          "exponent": 1,
+        },
+        {
+          "baseUnitId": "s",
+          "exponent": -1,
+        },
+      ],
+      "variable": 0,
+    },
+    {
+      "coefficient": 1,
+      "constant": 0,
+      "direction": "output",
+      "key": "["s","s"]",
+      "netId": "["wired","item:ore","[\\"r\\",\\"in\\"]"]",
+      "nodeId": "s",
+      "port": {
+        "amount": 10,
+        "category": "item",
+        "id": "ore",
+        "portId": "s",
+      },
+      "portId": "s",
+      "resourceId": "item:ore",
+      "semantics": "flow",
+      "unit": [
+        {
+          "baseUnitId": "item",
+          "exponent": 1,
+        },
+        {
+          "baseUnitId": "s",
+          "exponent": -1,
+        },
+      ],
+      "variable": 1,
+    },
+    {
+      "coefficient": 1,
+      "constant": 0,
+      "direction": "input",
+      "key": "["t","t"]",
+      "netId": "["wired","item:plate","[\\"r\\",\\"out\\"]"]",
+      "nodeId": "t",
+      "port": {
+        "amount": 10,
+        "category": "item",
+        "id": "plate",
+        "portId": "t",
+      },
+      "portId": "t",
+      "resourceId": "item:plate",
+      "semantics": "flow",
+      "unit": [
+        {
+          "baseUnitId": "item",
+          "exponent": 1,
+        },
+        {
+          "baseUnitId": "s",
+          "exponent": -1,
+        },
+      ],
+      "variable": 2,
+    },
+    {
+      "coefficient": 1,
+      "constant": 0,
+      "direction": "input",
+      "key": "["u","u"]",
+      "netId": "["wired","item:plate","[\\"r\\",\\"out\\"]"]",
+      "nodeId": "u",
+      "port": {
+        "amount": 1,
+        "category": "item",
+        "id": "plate",
+        "portId": "u",
+      },
+      "portId": "u",
+      "resourceId": "item:plate",
+      "semantics": "flow",
+      "unit": [
+        {
+          "baseUnitId": "item",
+          "exponent": 1,
+        },
+        {
+          "baseUnitId": "s",
+          "exponent": -1,
+        },
+      ],
+      "variable": 3,
+    },
+  ],
+  "provenance": {
+    "rows": {
+      "flow:0": {
+        "kind": "conservation",
+        "netId": "["wired","item:ore","[\\"r\\",\\"in\\"]"]",
+        "portKeys": [
+          "["r","in"]",
+          "["s","s"]",
+        ],
+      },
+      "flow:1": {
+        "kind": "conservation",
+        "netId": "["wired","item:plate","[\\"r\\",\\"out\\"]"]",
+        "portKeys": [
+          "["r","out"]",
+          "["t","t"]",
+          "["u","u"]",
+        ],
+      },
+      "ratio:2": {
+        "kind": "ratio",
+        "portKeys": [
+          "["t","t"]",
+          "["u","u"]",
+        ],
+      },
+    },
+    "variables": [
+      {
+        "kind": "operation",
+        "nodeId": "r",
+        "portKeys": [
+          "["r","in"]",
+          "["r","out"]",
+        ],
+        "unit": "operating_equivalent",
+      },
+      {
+        "kind": "source",
+        "netId": "["wired","item:ore","[\\"r\\",\\"in\\"]"]",
+        "nodeId": "s",
+        "portKeys": [
+          "["s","s"]",
+        ],
+        "unit": [
+          {
+            "baseUnitId": "item",
+            "exponent": 1,
+          },
+          {
+            "baseUnitId": "s",
+            "exponent": -1,
+          },
+        ],
+      },
+      {
+        "kind": "delivery",
+        "netId": "["wired","item:plate","[\\"r\\",\\"out\\"]"]",
+        "nodeId": "t",
+        "portKeys": [
+          "["t","t"]",
+        ],
+        "unit": [
+          {
+            "baseUnitId": "item",
+            "exponent": 1,
+          },
+          {
+            "baseUnitId": "s",
+            "exponent": -1,
+          },
+        ],
+      },
+      {
+        "kind": "delivery",
+        "netId": "["wired","item:plate","[\\"r\\",\\"out\\"]"]",
+        "nodeId": "u",
+        "portKeys": [
+          "["u","u"]",
+        ],
+        "unit": [
+          {
+            "baseUnitId": "item",
+            "exponent": 1,
+          },
+          {
+            "baseUnitId": "s",
+            "exponent": -1,
+          },
+        ],
+      },
+    ],
+  },
+  "request": {
+    "compiler_fingerprint": "network-v1:f8bb6f33",
+    "document_revision": 1,
+    "equalities": {
+      "entries": [
+        {
+          "col": 0,
+          "row": 0,
+          "value": -1,
+        },
+        {
+          "col": 1,
+          "row": 0,
+          "value": 1,
+        },
+        {
+          "col": 0,
+          "row": 1,
+          "value": 1,
+        },
+        {
+          "col": 2,
+          "row": 1,
+          "value": -1,
+        },
+        {
+          "col": 3,
+          "row": 1,
+          "value": -1,
+        },
+        {
+          "col": 2,
+          "row": 2,
+          "value": 1,
+        },
+        {
+          "col": 3,
+          "row": 2,
+          "value": -0.3333333333333333,
+        },
+      ],
+      "rhs": [
+        0,
+        0,
+        0,
+      ],
+      "row_ids": [
+        "flow:0",
+        "flow:1",
+        "ratio:2",
+      ],
+    },
+    "inequalities": {
+      "entries": [],
+      "rhs": [],
+      "row_ids": [],
+    },
+    "objectives": [
+      {
+        "abs_tolerance": 1e-8,
+        "coefficients": [
+          {
+            "col": 2,
+            "value": -1,
+          },
+          {
+            "col": 3,
+            "value": -1,
+          },
+        ],
+        "id": "priority:0",
+        "normalization_scale": 1,
+        "priority": 0,
+        "rel_tolerance": 1e-9,
+      },
+      {
+        "abs_tolerance": 1e-8,
+        "coefficients": [
+          {
+            "col": 0,
+            "value": 1,
+          },
+        ],
+        "id": "priority:1",
+        "normalization_scale": 1,
+        "priority": 1,
+        "rel_tolerance": 1e-9,
+      },
+    ],
+    "request_id": "compiler-test",
+    "schema_version": "omniflow.lp.v2",
+    "solver_options": {
+      "time_limit_ms": 10000,
+    },
+    "variables": [
+      {
+        "id": "operation:r",
+        "lower": 0,
+        "upper": null,
+      },
+      {
+        "id": "source:["s","s"]",
+        "lower": 0,
+        "upper": 10,
+      },
+      {
+        "id": "delivery:["t","t"]",
+        "lower": 0,
+        "upper": null,
+      },
+      {
+        "id": "delivery:["u","u"]",
+        "lower": 0,
+        "upper": null,
+      },
+    ],
+  },
+}
+`;
+
+exports[`compileNetwork frozen contracts from 4b15231 > recipe input supply preserves ports, nets, LP, provenance and fingerprint without changing inputs 1`] = `
+{
+  "fingerprint": "network-v1:775878ce",
+  "nets": [
+    {
+      "id": "["wired","item:ore","[\\"r\\",\\"in\\"]"]",
+      "ports": [
+        "["r","in"]",
+      ],
+      "resourceId": "item:ore",
+      "semantics": "flow",
+    },
+    {
+      "id": "["wired","item:plate","[\\"r\\",\\"out\\"]"]",
+      "ports": [
+        "["r","out"]",
+        "["t","t"]",
+      ],
+      "resourceId": "item:plate",
+      "semantics": "flow",
+    },
+  ],
+  "ports": [
+    {
+      "coefficient": 1,
+      "constant": 0,
+      "direction": "input",
+      "key": "["r","in"]",
+      "netId": "["wired","item:ore","[\\"r\\",\\"in\\"]"]",
+      "nodeId": "r",
+      "port": {
+        "_uid": undefined,
+        "amount": 1,
+        "amount_mutable": undefined,
+        "category": "item",
+        "consumable": undefined,
+        "displayUnit": undefined,
+        "id": "ore",
+        "is_utility": false,
+        "occupancy_basis": undefined,
+        "portId": "in",
+        "probability": undefined,
+        "quantity_amount": 1,
+        "routing_locked": false,
+        "routing_mode": "wired",
+        "scaling": undefined,
+        "time_base": "per_cycle",
+        "unit": undefined,
+        "utility_type": undefined,
+      },
+      "portId": "in",
+      "resourceId": "item:ore",
+      "semantics": "flow",
+      "unit": [
+        {
+          "baseUnitId": "item",
+          "exponent": 1,
+        },
+        {
+          "baseUnitId": "s",
+          "exponent": -1,
+        },
+      ],
+      "variable": 0,
+    },
+    {
+      "coefficient": 1,
+      "constant": 0,
+      "direction": "output",
+      "key": "["r","out"]",
+      "netId": "["wired","item:plate","[\\"r\\",\\"out\\"]"]",
+      "nodeId": "r",
+      "port": {
+        "_uid": undefined,
+        "amount": 1,
+        "amount_mutable": undefined,
+        "category": "item",
+        "consumable": undefined,
+        "displayUnit": undefined,
+        "id": "plate",
+        "is_utility": false,
+        "occupancy_basis": undefined,
+        "portId": "out",
+        "probability": undefined,
+        "quantity_amount": 1,
+        "routing_locked": false,
+        "routing_mode": "wired",
+        "scaling": undefined,
+        "time_base": "per_cycle",
+        "unit": undefined,
+        "utility_type": undefined,
+      },
+      "portId": "out",
+      "resourceId": "item:plate",
+      "semantics": "flow",
+      "unit": [
+        {
+          "baseUnitId": "item",
+          "exponent": 1,
+        },
+        {
+          "baseUnitId": "s",
+          "exponent": -1,
+        },
+      ],
+      "variable": 0,
+    },
+    {
+      "coefficient": 1,
+      "constant": 0,
+      "direction": "input",
+      "key": "["t","t"]",
+      "netId": "["wired","item:plate","[\\"r\\",\\"out\\"]"]",
+      "nodeId": "t",
+      "port": {
+        "amount": 10,
+        "category": "item",
+        "id": "plate",
+        "portId": "t",
+      },
+      "portId": "t",
+      "resourceId": "item:plate",
+      "semantics": "flow",
+      "unit": [
+        {
+          "baseUnitId": "item",
+          "exponent": 1,
+        },
+        {
+          "baseUnitId": "s",
+          "exponent": -1,
+        },
+      ],
+      "variable": 2,
+    },
+  ],
+  "provenance": {
+    "rows": {
+      "flow:0": {
+        "kind": "conservation",
+        "netId": "["wired","item:ore","[\\"r\\",\\"in\\"]"]",
+        "portKeys": [
+          "["r","in"]",
+        ],
+      },
+      "flow:1": {
+        "kind": "conservation",
+        "netId": "["wired","item:plate","[\\"r\\",\\"out\\"]"]",
+        "portKeys": [
+          "["r","out"]",
+          "["t","t"]",
+        ],
+      },
+    },
+    "variables": [
+      {
+        "kind": "operation",
+        "nodeId": "r",
+        "portKeys": [
+          "["r","in"]",
+          "["r","out"]",
+        ],
+        "unit": "operating_equivalent",
+      },
+      {
+        "kind": "source",
+        "netId": "["wired","item:ore","[\\"r\\",\\"in\\"]"]",
+        "nodeId": "r",
+        "portKeys": [
+          "["r","in"]",
+        ],
+        "unit": [
+          {
+            "baseUnitId": "item",
+            "exponent": 1,
+          },
+          {
+            "baseUnitId": "s",
+            "exponent": -1,
+          },
+        ],
+      },
+      {
+        "kind": "delivery",
+        "netId": "["wired","item:plate","[\\"r\\",\\"out\\"]"]",
+        "nodeId": "t",
+        "portKeys": [
+          "["t","t"]",
+        ],
+        "unit": [
+          {
+            "baseUnitId": "item",
+            "exponent": 1,
+          },
+          {
+            "baseUnitId": "s",
+            "exponent": -1,
+          },
+        ],
+      },
+    ],
+  },
+  "request": {
+    "compiler_fingerprint": "network-v1:775878ce",
+    "document_revision": 1,
+    "equalities": {
+      "entries": [
+        {
+          "col": 0,
+          "row": 0,
+          "value": -1,
+        },
+        {
+          "col": 1,
+          "row": 0,
+          "value": 1,
+        },
+        {
+          "col": 0,
+          "row": 1,
+          "value": 1,
+        },
+        {
+          "col": 2,
+          "row": 1,
+          "value": -1,
+        },
+      ],
+      "rhs": [
+        0,
+        0,
+      ],
+      "row_ids": [
+        "flow:0",
+        "flow:1",
+      ],
+    },
+    "inequalities": {
+      "entries": [],
+      "rhs": [],
+      "row_ids": [],
+    },
+    "objectives": [
+      {
+        "abs_tolerance": 1e-8,
+        "coefficients": [
+          {
+            "col": 2,
+            "value": -1,
+          },
+        ],
+        "id": "priority:0",
+        "normalization_scale": 1,
+        "priority": 0,
+        "rel_tolerance": 1e-9,
+      },
+      {
+        "abs_tolerance": 1e-8,
+        "coefficients": [
+          {
+            "col": 0,
+            "value": 1,
+          },
+        ],
+        "id": "priority:10",
+        "normalization_scale": 1,
+        "priority": 10,
+        "rel_tolerance": 1e-9,
+      },
+    ],
+    "request_id": "compiler-test",
+    "schema_version": "omniflow.lp.v2",
+    "solver_options": {
+      "time_limit_ms": 10000,
+    },
+    "variables": [
+      {
+        "id": "operation:r",
+        "lower": 0,
+        "upper": null,
+      },
+      {
+        "id": "source:["r","in"]",
+        "lower": 0,
+        "upper": 2.5,
+      },
+      {
+        "id": "delivery:["t","t"]",
+        "lower": 0,
+        "upper": null,
+      },
+    ],
+  },
+}
+`;
+
+exports[`compileNetwork frozen contracts from 4b15231 > recirculation preserves ports, nets, LP, provenance and fingerprint without changing inputs 1`] = `
+{
+  "fingerprint": "network-v1:433a2a0",
+  "nets": [
+    {
+      "id": "["wired","item:ore","[\\"r\\",\\"feed-0\\"]"]",
+      "ports": [
+        "["r","feed-0"]",
+        "["r","feed-1"]",
+        "["r","return"]",
+        "["s","s"]",
+      ],
+      "resourceId": "item:ore",
+      "semantics": "flow",
+    },
+    {
+      "id": "["wired","item:plate","[\\"r\\",\\"out\\"]"]",
+      "ports": [
+        "["r","out"]",
+        "["t","t"]",
+      ],
+      "resourceId": "item:plate",
+      "semantics": "flow",
+    },
+  ],
+  "ports": [
+    {
+      "coefficient": 10,
+      "constant": 0,
+      "direction": "input",
+      "key": "["r","feed-0"]",
+      "netId": "["wired","item:ore","[\\"r\\",\\"feed-0\\"]"]",
+      "nodeId": "r",
+      "port": {
+        "_uid": undefined,
+        "amount": 10,
+        "amount_mutable": undefined,
+        "category": "item",
+        "consumable": undefined,
+        "displayUnit": undefined,
+        "id": "ore",
+        "is_utility": false,
+        "occupancy_basis": undefined,
+        "portId": "feed-0",
+        "probability": undefined,
+        "quantity_amount": 10,
+        "routing_locked": false,
+        "routing_mode": "wired",
+        "scaling": undefined,
+        "time_base": "per_cycle",
+        "unit": undefined,
+        "utility_type": undefined,
+      },
+      "portId": "feed-0",
+      "resourceId": "item:ore",
+      "semantics": "flow",
+      "unit": [
+        {
+          "baseUnitId": "item",
+          "exponent": 1,
+        },
+        {
+          "baseUnitId": "s",
+          "exponent": -1,
+        },
+      ],
+      "variable": 0,
+    },
+    {
+      "coefficient": 0.25,
+      "constant": 0,
+      "direction": "input",
+      "key": "["r","feed-1"]",
+      "netId": "["wired","item:ore","[\\"r\\",\\"feed-0\\"]"]",
+      "nodeId": "r",
+      "port": {
+        "_uid": undefined,
+        "amount": 0.25,
+        "amount_mutable": undefined,
+        "category": "item",
+        "consumable": undefined,
+        "displayUnit": undefined,
+        "id": "ore",
+        "is_utility": false,
+        "occupancy_basis": undefined,
+        "portId": "feed-1",
+        "probability": undefined,
+        "quantity_amount": 0.25,
+        "routing_locked": false,
+        "routing_mode": "wired",
+        "scaling": undefined,
+        "time_base": "per_cycle",
+        "unit": undefined,
+        "utility_type": undefined,
+      },
+      "portId": "feed-1",
+      "resourceId": "item:ore",
+      "semantics": "flow",
+      "unit": [
+        {
+          "baseUnitId": "item",
+          "exponent": 1,
+        },
+        {
+          "baseUnitId": "s",
+          "exponent": -1,
+        },
+      ],
+      "variable": 0,
+    },
+    {
+      "coefficient": 1,
+      "constant": 0,
+      "direction": "output",
+      "key": "["r","out"]",
+      "netId": "["wired","item:plate","[\\"r\\",\\"out\\"]"]",
+      "nodeId": "r",
+      "port": {
+        "_uid": undefined,
+        "amount": 1,
+        "amount_mutable": undefined,
+        "category": "item",
+        "consumable": undefined,
+        "displayUnit": undefined,
+        "id": "plate",
+        "is_utility": false,
+        "occupancy_basis": undefined,
+        "portId": "out",
+        "probability": undefined,
+        "quantity_amount": 1,
+        "routing_locked": false,
+        "routing_mode": "wired",
+        "scaling": undefined,
+        "time_base": "per_cycle",
+        "unit": undefined,
+        "utility_type": undefined,
+      },
+      "portId": "out",
+      "resourceId": "item:plate",
+      "semantics": "flow",
+      "unit": [
+        {
+          "baseUnitId": "item",
+          "exponent": 1,
+        },
+        {
+          "baseUnitId": "s",
+          "exponent": -1,
+        },
+      ],
+      "variable": 0,
+    },
+    {
+      "coefficient": 10,
+      "constant": 0,
+      "direction": "output",
+      "key": "["r","return"]",
+      "netId": "["wired","item:ore","[\\"r\\",\\"feed-0\\"]"]",
+      "nodeId": "r",
+      "port": {
+        "_uid": undefined,
+        "amount": 10,
+        "amount_mutable": undefined,
+        "category": "item",
+        "consumable": undefined,
+        "displayUnit": undefined,
+        "id": "ore",
+        "is_utility": false,
+        "occupancy_basis": undefined,
+        "portId": "return",
+        "probability": undefined,
+        "quantity_amount": 10,
+        "routing_locked": false,
+        "routing_mode": "wired",
+        "scaling": undefined,
+        "time_base": "per_cycle",
+        "unit": undefined,
+        "utility_type": undefined,
+      },
+      "portId": "return",
+      "resourceId": "item:ore",
+      "semantics": "flow",
+      "unit": [
+        {
+          "baseUnitId": "item",
+          "exponent": 1,
+        },
+        {
+          "baseUnitId": "s",
+          "exponent": -1,
+        },
+      ],
+      "variable": 0,
+    },
+    {
+      "coefficient": 1,
+      "constant": 0,
+      "direction": "output",
+      "key": "["s","s"]",
+      "netId": "["wired","item:ore","[\\"r\\",\\"feed-0\\"]"]",
+      "nodeId": "s",
+      "port": {
+        "amount": 10,
+        "category": "item",
+        "id": "ore",
+        "portId": "s",
+      },
+      "portId": "s",
+      "resourceId": "item:ore",
+      "semantics": "flow",
+      "unit": [
+        {
+          "baseUnitId": "item",
+          "exponent": 1,
+        },
+        {
+          "baseUnitId": "s",
+          "exponent": -1,
+        },
+      ],
+      "variable": 1,
+    },
+    {
+      "coefficient": 1,
+      "constant": 0,
+      "direction": "input",
+      "key": "["t","t"]",
+      "netId": "["wired","item:plate","[\\"r\\",\\"out\\"]"]",
+      "nodeId": "t",
+      "port": {
+        "amount": 10,
+        "category": "item",
+        "id": "plate",
+        "portId": "t",
+      },
+      "portId": "t",
+      "resourceId": "item:plate",
+      "semantics": "flow",
+      "unit": [
+        {
+          "baseUnitId": "item",
+          "exponent": 1,
+        },
+        {
+          "baseUnitId": "s",
+          "exponent": -1,
+        },
+      ],
+      "variable": 2,
+    },
+  ],
+  "provenance": {
+    "rows": {
+      "flow:0": {
+        "kind": "conservation",
+        "netId": "["wired","item:ore","[\\"r\\",\\"feed-0\\"]"]",
+        "portKeys": [
+          "["r","feed-0"]",
+          "["r","feed-1"]",
+          "["r","return"]",
+          "["s","s"]",
+        ],
+      },
+      "flow:1": {
+        "kind": "conservation",
+        "netId": "["wired","item:plate","[\\"r\\",\\"out\\"]"]",
+        "portKeys": [
+          "["r","out"]",
+          "["t","t"]",
+        ],
+      },
+    },
+    "variables": [
+      {
+        "kind": "operation",
+        "nodeId": "r",
+        "portKeys": [
+          "["r","feed-0"]",
+          "["r","feed-1"]",
+          "["r","out"]",
+          "["r","return"]",
+        ],
+        "unit": "operating_equivalent",
+      },
+      {
+        "kind": "source",
+        "netId": "["wired","item:ore","[\\"r\\",\\"feed-0\\"]"]",
+        "nodeId": "s",
+        "portKeys": [
+          "["s","s"]",
+        ],
+        "unit": [
+          {
+            "baseUnitId": "item",
+            "exponent": 1,
+          },
+          {
+            "baseUnitId": "s",
+            "exponent": -1,
+          },
+        ],
+      },
+      {
+        "kind": "delivery",
+        "netId": "["wired","item:plate","[\\"r\\",\\"out\\"]"]",
+        "nodeId": "t",
+        "portKeys": [
+          "["t","t"]",
+        ],
+        "unit": [
+          {
+            "baseUnitId": "item",
+            "exponent": 1,
+          },
+          {
+            "baseUnitId": "s",
+            "exponent": -1,
+          },
+        ],
+      },
+    ],
+  },
+  "request": {
+    "compiler_fingerprint": "network-v1:433a2a0",
+    "document_revision": 1,
+    "equalities": {
+      "entries": [
+        {
+          "col": 0,
+          "row": 0,
+          "value": -0.25,
+        },
+        {
+          "col": 1,
+          "row": 0,
+          "value": 1,
+        },
+        {
+          "col": 0,
+          "row": 1,
+          "value": 1,
+        },
+        {
+          "col": 2,
+          "row": 1,
+          "value": -1,
+        },
+      ],
+      "rhs": [
+        0,
+        0,
+      ],
+      "row_ids": [
+        "flow:0",
+        "flow:1",
+      ],
+    },
+    "inequalities": {
+      "entries": [],
+      "rhs": [],
+      "row_ids": [],
+    },
+    "objectives": [
+      {
+        "abs_tolerance": 1e-8,
+        "coefficients": [
+          {
+            "col": 2,
+            "value": -1,
+          },
+        ],
+        "id": "priority:0",
+        "normalization_scale": 1,
+        "priority": 0,
+        "rel_tolerance": 1e-9,
+      },
+      {
+        "abs_tolerance": 1e-8,
+        "coefficients": [
+          {
+            "col": 0,
+            "value": 1,
+          },
+        ],
+        "id": "priority:10",
+        "normalization_scale": 1,
+        "priority": 10,
+        "rel_tolerance": 1e-9,
+      },
+    ],
+    "request_id": "compiler-test",
+    "schema_version": "omniflow.lp.v2",
+    "solver_options": {
+      "time_limit_ms": 10000,
+    },
+    "variables": [
+      {
+        "id": "operation:r",
+        "lower": 0,
+        "upper": null,
+      },
+      {
+        "id": "source:["s","s"]",
+        "lower": 0,
+        "upper": 10,
+      },
+      {
+        "id": "delivery:["t","t"]",
+        "lower": 0,
+        "upper": null,
+      },
+    ],
+  },
+}
+`;
+
+exports[`compileNetwork frozen contracts from 4b15231 > retains full arithmetic error context and cause chain 1`] = `"Port ["r","feed-0"]: "Resource \\"item:ore\\" at port \\"feed-0\\": Error: Quantity division: underflow to zero""`;
+
+exports[`compileNetwork frozen contracts from 4b15231 > splitter 40:60 preserves ports, nets, LP, provenance and fingerprint without changing inputs 1`] = `
+{
+  "fingerprint": "network-v1:169d3812",
+  "nets": [
+    {
+      "id": "["wired","item:ore","[\\"f\\",\\"in\\"]"]",
+      "ports": [
+        "["f","in"]",
+        "["s","s"]",
+      ],
+      "resourceId": "item:ore",
+      "semantics": "flow",
+    },
+    {
+      "id": "["wired","item:ore","[\\"f\\",\\"a\\"]"]",
+      "ports": [
+        "["f","a"]",
+        "["t","t"]",
+      ],
+      "resourceId": "item:ore",
+      "semantics": "flow",
+    },
+    {
+      "id": "["wired","item:ore","[\\"f\\",\\"b\\"]"]",
+      "ports": [
+        "["f","b"]",
+        "["u","u"]",
+      ],
+      "resourceId": "item:ore",
+      "semantics": "flow",
+    },
+  ],
+  "ports": [
+    {
+      "coefficient": 1,
+      "constant": 0,
+      "direction": "input",
+      "key": "["f","in"]",
+      "netId": "["wired","item:ore","[\\"f\\",\\"in\\"]"]",
+      "nodeId": "f",
+      "port": {
+        "amount": 1,
+        "category": "item",
+        "id": "ore",
+        "portId": "in",
+      },
+      "portId": "in",
+      "resourceId": "item:ore",
+      "semantics": "flow",
+      "unit": [
+        {
+          "baseUnitId": "item",
+          "exponent": 1,
+        },
+        {
+          "baseUnitId": "s",
+          "exponent": -1,
+        },
+      ],
+      "variable": 0,
+    },
+    {
+      "coefficient": 0.4,
+      "constant": 0,
+      "direction": "output",
+      "key": "["f","a"]",
+      "netId": "["wired","item:ore","[\\"f\\",\\"a\\"]"]",
+      "nodeId": "f",
+      "port": {
+        "amount": 0.4,
+        "category": "item",
+        "id": "ore",
+        "portId": "a",
+        "ratio": 0.4,
+      },
+      "portId": "a",
+      "resourceId": "item:ore",
+      "semantics": "flow",
+      "unit": [
+        {
+          "baseUnitId": "item",
+          "exponent": 1,
+        },
+        {
+          "baseUnitId": "s",
+          "exponent": -1,
+        },
+      ],
+      "variable": 0,
+    },
+    {
+      "coefficient": 0.6,
+      "constant": 0,
+      "direction": "output",
+      "key": "["f","b"]",
+      "netId": "["wired","item:ore","[\\"f\\",\\"b\\"]"]",
+      "nodeId": "f",
+      "port": {
+        "amount": 0.6,
+        "category": "item",
+        "id": "ore",
+        "portId": "b",
+        "ratio": 0.6,
+      },
+      "portId": "b",
+      "resourceId": "item:ore",
+      "semantics": "flow",
+      "unit": [
+        {
+          "baseUnitId": "item",
+          "exponent": 1,
+        },
+        {
+          "baseUnitId": "s",
+          "exponent": -1,
+        },
+      ],
+      "variable": 0,
+    },
+    {
+      "coefficient": 1,
+      "constant": 0,
+      "direction": "output",
+      "key": "["s","s"]",
+      "netId": "["wired","item:ore","[\\"f\\",\\"in\\"]"]",
+      "nodeId": "s",
+      "port": {
+        "amount": 1,
+        "category": "item",
+        "id": "ore",
+        "portId": "s",
+      },
+      "portId": "s",
+      "resourceId": "item:ore",
+      "semantics": "flow",
+      "unit": [
+        {
+          "baseUnitId": "item",
+          "exponent": 1,
+        },
+        {
+          "baseUnitId": "s",
+          "exponent": -1,
+        },
+      ],
+      "variable": 1,
+    },
+    {
+      "coefficient": 1,
+      "constant": 0,
+      "direction": "input",
+      "key": "["t","t"]",
+      "netId": "["wired","item:ore","[\\"f\\",\\"a\\"]"]",
+      "nodeId": "t",
+      "port": {
+        "amount": 1,
+        "category": "item",
+        "id": "ore",
+        "portId": "t",
+      },
+      "portId": "t",
+      "resourceId": "item:ore",
+      "semantics": "flow",
+      "unit": [
+        {
+          "baseUnitId": "item",
+          "exponent": 1,
+        },
+        {
+          "baseUnitId": "s",
+          "exponent": -1,
+        },
+      ],
+      "variable": 2,
+    },
+    {
+      "coefficient": 1,
+      "constant": 0,
+      "direction": "input",
+      "key": "["u","u"]",
+      "netId": "["wired","item:ore","[\\"f\\",\\"b\\"]"]",
+      "nodeId": "u",
+      "port": {
+        "amount": 1,
+        "category": "item",
+        "id": "ore",
+        "portId": "u",
+      },
+      "portId": "u",
+      "resourceId": "item:ore",
+      "semantics": "flow",
+      "unit": [
+        {
+          "baseUnitId": "item",
+          "exponent": 1,
+        },
+        {
+          "baseUnitId": "s",
+          "exponent": -1,
+        },
+      ],
+      "variable": 3,
+    },
+  ],
+  "provenance": {
+    "rows": {
+      "flow:0": {
+        "kind": "conservation",
+        "netId": "["wired","item:ore","[\\"f\\",\\"in\\"]"]",
+        "portKeys": [
+          "["f","in"]",
+          "["s","s"]",
+        ],
+      },
+      "flow:1": {
+        "kind": "conservation",
+        "netId": "["wired","item:ore","[\\"f\\",\\"a\\"]"]",
+        "portKeys": [
+          "["f","a"]",
+          "["t","t"]",
+        ],
+      },
+      "flow:2": {
+        "kind": "conservation",
+        "netId": "["wired","item:ore","[\\"f\\",\\"b\\"]"]",
+        "portKeys": [
+          "["f","b"]",
+          "["u","u"]",
+        ],
+      },
+    },
+    "variables": [
+      {
+        "kind": "splitter",
+        "nodeId": "f",
+        "portKeys": [
+          "["f","in"]",
+          "["f","a"]",
+          "["f","b"]",
+        ],
+        "unit": [
+          {
+            "baseUnitId": "item",
+            "exponent": 1,
+          },
+          {
+            "baseUnitId": "s",
+            "exponent": -1,
+          },
+        ],
+      },
+      {
+        "kind": "source",
+        "netId": "["wired","item:ore","[\\"f\\",\\"in\\"]"]",
+        "nodeId": "s",
+        "portKeys": [
+          "["s","s"]",
+        ],
+        "unit": [
+          {
+            "baseUnitId": "item",
+            "exponent": 1,
+          },
+          {
+            "baseUnitId": "s",
+            "exponent": -1,
+          },
+        ],
+      },
+      {
+        "kind": "delivery",
+        "netId": "["wired","item:ore","[\\"f\\",\\"a\\"]"]",
+        "nodeId": "t",
+        "portKeys": [
+          "["t","t"]",
+        ],
+        "unit": [
+          {
+            "baseUnitId": "item",
+            "exponent": 1,
+          },
+          {
+            "baseUnitId": "s",
+            "exponent": -1,
+          },
+        ],
+      },
+      {
+        "kind": "delivery",
+        "netId": "["wired","item:ore","[\\"f\\",\\"b\\"]"]",
+        "nodeId": "u",
+        "portKeys": [
+          "["u","u"]",
+        ],
+        "unit": [
+          {
+            "baseUnitId": "item",
+            "exponent": 1,
+          },
+          {
+            "baseUnitId": "s",
+            "exponent": -1,
+          },
+        ],
+      },
+    ],
+  },
+  "request": {
+    "compiler_fingerprint": "network-v1:169d3812",
+    "document_revision": 1,
+    "equalities": {
+      "entries": [
+        {
+          "col": 0,
+          "row": 0,
+          "value": -1,
+        },
+        {
+          "col": 1,
+          "row": 0,
+          "value": 1,
+        },
+        {
+          "col": 0,
+          "row": 1,
+          "value": 0.4,
+        },
+        {
+          "col": 2,
+          "row": 1,
+          "value": -1,
+        },
+        {
+          "col": 0,
+          "row": 2,
+          "value": 0.6,
+        },
+        {
+          "col": 3,
+          "row": 2,
+          "value": -1,
+        },
+      ],
+      "rhs": [
+        0,
+        0,
+        0,
+      ],
+      "row_ids": [
+        "flow:0",
+        "flow:1",
+        "flow:2",
+      ],
+    },
+    "inequalities": {
+      "entries": [],
+      "rhs": [],
+      "row_ids": [],
+    },
+    "objectives": [
+      {
+        "abs_tolerance": 1e-8,
+        "coefficients": [
+          {
+            "col": 2,
+            "value": -1,
+          },
+          {
+            "col": 3,
+            "value": -1,
+          },
+        ],
+        "id": "priority:0",
+        "normalization_scale": 1,
+        "priority": 0,
+        "rel_tolerance": 1e-9,
+      },
+    ],
+    "request_id": "splitter-test",
+    "schema_version": "omniflow.lp.v2",
+    "solver_options": {
+      "time_limit_ms": 10000,
+    },
+    "variables": [
+      {
+        "id": "splitter:f",
+        "lower": 0,
+        "upper": null,
+      },
+      {
+        "id": "source:["s","s"]",
+        "lower": 0,
+        "upper": 10,
+      },
+      {
+        "id": "delivery:["t","t"]",
+        "lower": 0,
+        "upper": null,
+      },
+      {
+        "id": "delivery:["u","u"]",
+        "lower": 0,
+        "upper": null,
+      },
+    ],
+  },
+}
+`;
+
+exports[`compileNetwork frozen contracts from 4b15231 > wired recipe preserves ports, nets, LP, provenance and fingerprint without changing inputs 1`] = `
+{
+  "fingerprint": "network-v1:569329b8",
+  "nets": [
+    {
+      "id": "["wired","item:ore","[\\"r\\",\\"in\\"]"]",
+      "ports": [
+        "["r","in"]",
+        "["s","s"]",
+      ],
+      "resourceId": "item:ore",
+      "semantics": "flow",
+    },
+    {
+      "id": "["wired","item:plate","[\\"r\\",\\"out\\"]"]",
+      "ports": [
+        "["r","out"]",
+        "["t","t"]",
+      ],
+      "resourceId": "item:plate",
+      "semantics": "flow",
+    },
+  ],
+  "ports": [
+    {
+      "coefficient": 1,
+      "constant": 0,
+      "direction": "input",
+      "key": "["r","in"]",
+      "netId": "["wired","item:ore","[\\"r\\",\\"in\\"]"]",
+      "nodeId": "r",
+      "port": {
+        "_uid": undefined,
+        "amount": 1,
+        "amount_mutable": undefined,
+        "category": "item",
+        "consumable": undefined,
+        "displayUnit": undefined,
+        "id": "ore",
+        "is_utility": false,
+        "occupancy_basis": undefined,
+        "portId": "in",
+        "probability": undefined,
+        "quantity_amount": 1,
+        "routing_locked": false,
+        "routing_mode": "wired",
+        "scaling": undefined,
+        "time_base": "per_cycle",
+        "unit": undefined,
+        "utility_type": undefined,
+      },
+      "portId": "in",
+      "resourceId": "item:ore",
+      "semantics": "flow",
+      "unit": [
+        {
+          "baseUnitId": "item",
+          "exponent": 1,
+        },
+        {
+          "baseUnitId": "s",
+          "exponent": -1,
+        },
+      ],
+      "variable": 0,
+    },
+    {
+      "coefficient": 1,
+      "constant": 0,
+      "direction": "output",
+      "key": "["r","out"]",
+      "netId": "["wired","item:plate","[\\"r\\",\\"out\\"]"]",
+      "nodeId": "r",
+      "port": {
+        "_uid": undefined,
+        "amount": 1,
+        "amount_mutable": undefined,
+        "category": "item",
+        "consumable": undefined,
+        "displayUnit": undefined,
+        "id": "plate",
+        "is_utility": false,
+        "occupancy_basis": undefined,
+        "portId": "out",
+        "probability": undefined,
+        "quantity_amount": 1,
+        "routing_locked": false,
+        "routing_mode": "wired",
+        "scaling": undefined,
+        "time_base": "per_cycle",
+        "unit": undefined,
+        "utility_type": undefined,
+      },
+      "portId": "out",
+      "resourceId": "item:plate",
+      "semantics": "flow",
+      "unit": [
+        {
+          "baseUnitId": "item",
+          "exponent": 1,
+        },
+        {
+          "baseUnitId": "s",
+          "exponent": -1,
+        },
+      ],
+      "variable": 0,
+    },
+    {
+      "coefficient": 1,
+      "constant": 0,
+      "direction": "output",
+      "key": "["s","s"]",
+      "netId": "["wired","item:ore","[\\"r\\",\\"in\\"]"]",
+      "nodeId": "s",
+      "port": {
+        "amount": 10,
+        "category": "item",
+        "id": "ore",
+        "portId": "s",
+      },
+      "portId": "s",
+      "resourceId": "item:ore",
+      "semantics": "flow",
+      "unit": [
+        {
+          "baseUnitId": "item",
+          "exponent": 1,
+        },
+        {
+          "baseUnitId": "s",
+          "exponent": -1,
+        },
+      ],
+      "variable": 1,
+    },
+    {
+      "coefficient": 1,
+      "constant": 0,
+      "direction": "input",
+      "key": "["t","t"]",
+      "netId": "["wired","item:plate","[\\"r\\",\\"out\\"]"]",
+      "nodeId": "t",
+      "port": {
+        "amount": 10,
+        "category": "item",
+        "id": "plate",
+        "portId": "t",
+      },
+      "portId": "t",
+      "resourceId": "item:plate",
+      "semantics": "flow",
+      "unit": [
+        {
+          "baseUnitId": "item",
+          "exponent": 1,
+        },
+        {
+          "baseUnitId": "s",
+          "exponent": -1,
+        },
+      ],
+      "variable": 2,
+    },
+  ],
+  "provenance": {
+    "rows": {
+      "flow:0": {
+        "kind": "conservation",
+        "netId": "["wired","item:ore","[\\"r\\",\\"in\\"]"]",
+        "portKeys": [
+          "["r","in"]",
+          "["s","s"]",
+        ],
+      },
+      "flow:1": {
+        "kind": "conservation",
+        "netId": "["wired","item:plate","[\\"r\\",\\"out\\"]"]",
+        "portKeys": [
+          "["r","out"]",
+          "["t","t"]",
+        ],
+      },
+    },
+    "variables": [
+      {
+        "kind": "operation",
+        "nodeId": "r",
+        "portKeys": [
+          "["r","in"]",
+          "["r","out"]",
+        ],
+        "unit": "operating_equivalent",
+      },
+      {
+        "kind": "source",
+        "netId": "["wired","item:ore","[\\"r\\",\\"in\\"]"]",
+        "nodeId": "s",
+        "portKeys": [
+          "["s","s"]",
+        ],
+        "unit": [
+          {
+            "baseUnitId": "item",
+            "exponent": 1,
+          },
+          {
+            "baseUnitId": "s",
+            "exponent": -1,
+          },
+        ],
+      },
+      {
+        "kind": "delivery",
+        "netId": "["wired","item:plate","[\\"r\\",\\"out\\"]"]",
+        "nodeId": "t",
+        "portKeys": [
+          "["t","t"]",
+        ],
+        "unit": [
+          {
+            "baseUnitId": "item",
+            "exponent": 1,
+          },
+          {
+            "baseUnitId": "s",
+            "exponent": -1,
+          },
+        ],
+      },
+    ],
+  },
+  "request": {
+    "compiler_fingerprint": "network-v1:569329b8",
+    "document_revision": 1,
+    "equalities": {
+      "entries": [
+        {
+          "col": 0,
+          "row": 0,
+          "value": -1,
+        },
+        {
+          "col": 1,
+          "row": 0,
+          "value": 1,
+        },
+        {
+          "col": 0,
+          "row": 1,
+          "value": 1,
+        },
+        {
+          "col": 2,
+          "row": 1,
+          "value": -1,
+        },
+      ],
+      "rhs": [
+        0,
+        0,
+      ],
+      "row_ids": [
+        "flow:0",
+        "flow:1",
+      ],
+    },
+    "inequalities": {
+      "entries": [],
+      "rhs": [],
+      "row_ids": [],
+    },
+    "objectives": [
+      {
+        "abs_tolerance": 1e-8,
+        "coefficients": [
+          {
+            "col": 2,
+            "value": -1,
+          },
+        ],
+        "id": "priority:0",
+        "normalization_scale": 1,
+        "priority": 0,
+        "rel_tolerance": 1e-9,
+      },
+      {
+        "abs_tolerance": 1e-8,
+        "coefficients": [
+          {
+            "col": 0,
+            "value": 1,
+          },
+        ],
+        "id": "priority:10",
+        "normalization_scale": 1,
+        "priority": 10,
+        "rel_tolerance": 1e-9,
+      },
+    ],
+    "request_id": "compiler-test",
+    "schema_version": "omniflow.lp.v2",
+    "solver_options": {
+      "time_limit_ms": 10000,
+    },
+    "variables": [
+      {
+        "id": "operation:r",
+        "lower": 0,
+        "upper": null,
+      },
+      {
+        "id": "source:["s","s"]",
+        "lower": 0,
+        "upper": 10,
+      },
+      {
+        "id": "delivery:["t","t"]",
+        "lower": 0,
+        "upper": null,
+      },
+    ],
+  },
+}
+`;
