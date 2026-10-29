@@ -7,7 +7,7 @@
     "configHash": "bfdd43b704182a229586121f6b2d8e1c4e277b9137800aa2c21e7662b5f0345f",
     "fingerprintVersion": 2
   },
-  "total": 1037,
+  "total": 1036,
   "diagnostics": [
     {
       "fingerprint": "0071f053cdbf7d7985945be29bf956b98ab4c782284b977ec5d3e32946f71648",
@@ -9281,21 +9281,6 @@
         "ArrowFunction:()"
       ],
       "span": "frames[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "9d2165b39e0ece6a83f5c0914dc836a5589bb71313b55a80de7ba2deb128b319",
-      "tool": "typescript",
-      "code": 2345,
-      "file": "src/features/recipe-library/RecipeLibraryPanel.test.tsx",
-      "category": "Error",
-      "message": "Argument of type '{ id: string; createdAt: string; sourceId?: string | undefined; sourceVersion?: string; sourceName?: string; recipeId?: string | undefined; name?: string | undefined; tags?: string[] | undefined; recipe?: RecipeNodeData | undefined; environment?: UnitSnapshot | undefined; registry?: Pick<...> | undefined; contentKey...' is not assignable to parameter of type 'RecipeLibraryEntry'.\n  Types of property 'sourceId' are incompatible.\n    Type 'string | undefined' is not assignable to type 'string'.\n      Type 'undefined' is not assignable to type 'string'.",
-      "context": "catalog.entries.push({ ...structuredClone(catalog.entries[0]), id: 'previous', createdAt: '2026-10-01T00:00:00.000Z' })",
-      "scope": [
-        "Call:it('acknowledges restored history before a failed catalog refresh')",
-        "ArrowFunction:()"
-      ],
-      "span": "{ ...structuredClone(catalog.entries[0]), id: 'previous', createdAt: '2026-10-01T00:00:00.000Z' }",
       "count": 1
     },
     {
