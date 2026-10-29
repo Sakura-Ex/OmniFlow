@@ -29,6 +29,14 @@ function readLocalDocumentRecord(value: unknown): LocalDocumentRecord {
   return { ...parsed, document: encodeCanvasDocument(readCanvasDocument(parsed.document).document) }
 }
 
+/** Validate an encoder result before it crosses into persistent storage.
+ * @param document - Current compact snapshot emitted by the document encoder.
+ * @returns Canonical snapshot that the persistent reader can reconstruct.
+ */
+function capturedLocalDocument(document: PersistedCanvasDocument): PersistedCanvasDocument {
+  return encodeCanvasDocument(readCanvasDocument(document).document)
+}
+
 /** Save a new independent named copy, capturing all input before awaiting storage.
  * @param name - User-provided name, trimmed and bounded to 200 characters.
  * @param document - Internal compact snapshot produced by captureDocument/encodeCanvasDocument.
@@ -38,7 +46,7 @@ export async function createLocalDocument(name: string, document: PersistedCanva
   const now = new Date().toISOString()
   const captured = {
     id: generateId(), name: nameSchema.parse(name), createdAt: now, updatedAt: now, openedAt: now,
-    document: structuredClone(document),
+    document: capturedLocalDocument(document),
   }
   await db.localDocuments.add(captured)
   return captured
@@ -74,7 +82,7 @@ export async function listLocalDocuments(): Promise<{ records: LocalDocumentReco
  * @returns Updated record; conflicts and missing records leave storage unchanged.
  */
 export async function updateLocalDocument(id: string, expectedDocumentKey: string, document: PersistedCanvasDocument): Promise<LocalDocumentRecord> {
-  const captured = structuredClone(document)
+  const captured = capturedLocalDocument(document)
   return db.transaction('rw', db.localDocuments, async () => {
     const stored = await db.localDocuments.get(id)
     if (!stored) throw new Error('Local document no longer exists')

@@ -65,6 +65,26 @@ it('writes detached snapshots and validates the stored baseline before replacing
   expect((await db.localDocuments.get(saved.id))?.document).toEqual(next)
 })
 
+it('rejects an encoder result that cannot be read back without overwriting a good copy', async () => {
+  const saved = await createLocalDocument('Valid', document())
+  const invalid = encodeCanvasDocument({
+    ...createBlankDocument(),
+    networkConfiguration: {
+      version: 1,
+      ports: {
+        [JSON.stringify(['missing', 'port'])]: {
+          scopeId: 'document', busId: 'default', semantics: { kind: 'capacity', available: Number.NaN },
+        },
+      },
+      machines: {},
+    },
+  })
+  await expect(createLocalDocument('Invalid', invalid)).rejects.toThrow()
+  await expect(updateLocalDocument(saved.id, documentKey(saved.document), invalid)).rejects.toThrow()
+  expect(await db.localDocuments.count()).toBe(1)
+  expect((await readLocalDocument(saved.id))?.document).toEqual(saved.document)
+})
+
 it.each(['unsupported format', 'invalid canvas'])('rejects %s from storage without overwriting or hiding the damaged copy', async damage => {
   const saved = await createLocalDocument('External record', document())
   const damaged = { ...saved, document: damage === 'unsupported format' ? { ...saved.document, version: 2 } : {} }
