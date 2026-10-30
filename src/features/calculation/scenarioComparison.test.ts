@@ -1,8 +1,12 @@
 import { expect, it, vi } from 'vitest'
 import { compilerFixture } from '../../../fixtures/compiler/cases'
+import { installationInputs } from '../../../fixtures/compiler/installationCases'
+import solverResponses from '../../../fixtures/compiler/installation-responses.json'
+import { fixtureValue } from '../../../fixtures/assertions'
 import responses from '../../../fixtures/diagnostics/responses.json'
 import { LPResponseSchema, type LPRequest, type LPResponse } from '@/common/types/lp'
 import { compileNetwork } from './networkCompiler'
+import { readCalculationResponse } from './calculationClient'
 import { compareScenarioObjectives, compareScenarioQuantities, compareScenarioInstallations, runScenarioComparison } from './scenarioComparison'
 
 const response = () => LPResponseSchema.parse(responses[0].response)
@@ -21,6 +25,21 @@ it('evaluates each final vector with its own columns and compares stable objecti
   expect(result.map(item => item.conclusion)).toEqual(['improved', 'worsened'])
   after.status = 'limit_reached'
   expect(compareScenarioObjectives({ model, response: before }, { model: candidate, response: after }).every(item => item.conclusion === 'unproven')).toBe(true)
+})
+
+it('keeps proven idle objectives unchanged when fixed installation differs', async () => {
+  const inputs = installationInputs(compilerFixture)
+  const baselineId = 'T24-idle-automatic-installation', candidateId = 'T24-idle-fixed-installation'
+  const baseline = compileNetwork(fixtureValue(inputs.find(item => item.id === baselineId)).input)
+  const candidate = compileNetwork(fixtureValue(inputs.find(item => item.id === candidateId)).input)
+  const before = await readCalculationResponse(Response.json(fixtureValue(solverResponses.find(item => item.id === baselineId)).response), baseline.request)
+  const after = await readCalculationResponse(Response.json(fixtureValue(solverResponses.find(item => item.id === candidateId)).response), candidate.request)
+  expect(baseline.configuration.machines.r).toBeUndefined()
+  expect(candidate.configuration.machines.r).toMatchObject({ installed: 3 })
+  expect(before.status).toBe('success'); expect(after.status).toBe('success')
+  expect(compareScenarioObjectives({ model: baseline, response: before }, { model: candidate, response: after })).toEqual([
+    { id: 'priority:10', baseline: 0, candidate: 0, delta: 0, conclusion: 'unchanged' },
+  ])
 })
 
 it('withholds differences for changed objective weights, priorities, resources and unit environments', () => {
