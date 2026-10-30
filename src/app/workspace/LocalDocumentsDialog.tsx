@@ -57,7 +57,7 @@ export function LocalDocumentsDialog({ mode, onSaveAs, onOpen, onOpenSavedSlot, 
     }
     // Each mounted dialog owns one task; the application remounts when switching tasks.
   }, [mode])
-  const run = async (action: (current: () => boolean) => Promise<void>) => {
+  const run = async (action: (current: () => boolean) => void | Promise<void>) => {
     const state = lifetime.current
     if (!state.active || state.busy) return
     state.busy = true
@@ -80,7 +80,7 @@ export function LocalDocumentsDialog({ mode, onSaveAs, onOpen, onOpenSavedSlot, 
     <p>{t(mode === 'saveAs' ? 'localDocument.saveScope' : mode === 'recent' ? 'localDocument.recentScope' : 'localDocument.openScope')}</p>
     {error && <p role="alert">{error}</p>}
     {mode === 'saveAs' ? <label>{t('localDocument.name')}<input autoFocus value={name} maxLength={200} disabled={busy} onChange={event => setName(event.target.value)}/></label> : <>
-      {mode === 'open' && onOpenSavedSlot && <p><button disabled={busy} onClick={() => { void run(async current => { const opened = onOpenSavedSlot(); if (current() && opened) onClose() }) }}>{t('localDocument.openSavedSlot')}</button> {t('localDocument.savedSlotScope')}</p>}
+      {mode === 'open' && onOpenSavedSlot && <p><button disabled={busy} onClick={() => { void run(current => { const opened = onOpenSavedSlot(); if (current() && opened) onClose() }) }}>{t('localDocument.openSavedSlot')}</button> {t('localDocument.savedSlotScope')}</p>}
       <button disabled={busy || loading} onClick={() => { if (!lifetime.current.busy) { setLoading(true); setError(''); void readRecords() } }}>{t('localDocument.refresh')}</button>
       {loading && <p role="status">{t('localDocument.loading')}</p>}
       {issues > 0 && <p role="alert">{t('localDocument.damaged', { count: issues })}</p>}

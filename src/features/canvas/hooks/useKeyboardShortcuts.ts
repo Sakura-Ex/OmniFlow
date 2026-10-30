@@ -8,8 +8,8 @@ type UseKeyboardShortcutsParams = {
   handleSelectAll: () => void
   handleClearSelection: () => void
   handleCopy: () => Promise<unknown>
-  handleCut: () => Promise<void>
-  handlePaste: () => Promise<void>
+  handleCut: () => void
+  handlePaste: () => void
   handleDuplicate: () => void
   onDelete: () => void
   isEditing: boolean

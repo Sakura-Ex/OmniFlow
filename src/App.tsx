@@ -210,7 +210,7 @@ export default function App() {
   const getViewportCenter = useCallback((): { x: number; y: number } => {
     const instance = reactFlowRef.current
     if (!instance) return { x: 300, y: 200 }
-    const container = document.querySelector('.react-flow') as HTMLElement | null
+    const container = document.querySelector<HTMLElement>('.react-flow')
     if (!container) return { x: 300, y: 200 }
     const rect = container.getBoundingClientRect()
     return instance.screenToFlowPosition({
@@ -371,8 +371,8 @@ export default function App() {
     handleSelectAll: () => guard.request(handleSelectAll),
     handleClearSelection: () => guard.request(handleClearSelection),
     handleCopy,
-    handleCut: async () => { guard.request(() => { void handleCut() }) },
-    handlePaste: async () => { guard.request(() => { void handlePaste() }) },
+    handleCut: () => { guard.request(() => { void handleCut() }) },
+    handlePaste: () => { guard.request(() => { void handlePaste() }) },
     handleDuplicate: () => guard.request(handleDuplicate),
     onDelete: () => guard.request(handleDeleteSelected),
     isEditing: workspace.recipeWindow || guard.asking || showSettings || showShortcuts || traceMode !== null || openMenu !== null,
@@ -546,8 +546,8 @@ export default function App() {
           undo={() => guard.request(undo)}
           redo={() => guard.request(redo)}
           handleCopy={handleCopy}
-          handleCut={async () => { guard.request(() => { void handleCut() }) }}
-          handlePaste={async () => { guard.request(() => { void handlePaste() }) }}
+          handleCut={() => { guard.request(() => { void handleCut() }) }}
+          handlePaste={() => { guard.request(() => { void handlePaste() }) }}
           handleDuplicate={() => guard.request(handleDuplicate)}
           handleSelectAll={() => guard.request(handleSelectAll)}
           handleClearSelection={() => guard.request(handleClearSelection)}

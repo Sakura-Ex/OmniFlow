@@ -20,7 +20,7 @@ export function runAuthorizedDocumentOperation<T>(request: RequestDocumentEdit, 
       if (settled) return
       settled = true
       clean()
-      reject(error)
+      reject(error instanceof Error ? error : new Error(String(error)))
     }
     const verify = () => {
       if (settled) return false

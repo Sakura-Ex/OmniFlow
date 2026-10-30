@@ -30,7 +30,7 @@ function MenuHarness(props: { initial?: string | null; overrides?: Partial<MenuB
   const noop = vi.fn(), asyncNoop = async () => {}
   return <MenuBar
     handleSaveCanvas={noop} handleLoadCanvas={noop} handleExportJson={noop} handleImportClick={noop}
-    undo={noop} redo={noop} handleCopy={asyncNoop} handleCut={asyncNoop} handlePaste={asyncNoop}
+    undo={noop} redo={noop} handleCopy={asyncNoop} handleCut={noop} handlePaste={noop}
     handleDuplicate={noop} handleSelectAll={noop} handleClearSelection={noop}
     handleDeleteSelected={noop} handleDeleteSelectedNodes={noop} handleDeleteSelectedEdges={noop} handleClear={noop}
     handleAddSplitter={noop} handleAddSource={noop} handleAddFurnace={noop} handleAddTarget={noop} handleAddCustomRecipe={noop}
