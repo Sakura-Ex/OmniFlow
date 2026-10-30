@@ -1,5 +1,5 @@
 import type { RecipeNodeData } from '@/common/types/recipe'
-import { portKey } from '@/common/utils/portAddress'
+import { parsePortKey, portKey } from '@/common/utils/portAddress'
 import { cloneNodeGroups } from '@/features/canvas/nodeGroups'
 import { mapGraphNodeData } from '@/common/utils/graphNode'
 import { stripCalculationResults } from '@/common/utils/calculationState'
@@ -17,7 +17,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { MutableRefObject } from 'react'
 import type { Edge } from 'reactflow'
 import type { GraphNode as Node } from '@/common/types/graphNode'
-import { stripState } from '@/features/canvas/canvas.utils'
+import { deepClone, stripState } from '@/features/canvas/canvas.utils'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { ClipboardSession, clipboardWriter, type ClipboardWriteTicket } from '../clipboardSession'
 
@@ -153,12 +153,12 @@ export function useClipboard({
           const configuration = useCanvasStore.getState().networkConfiguration
           const ids = new Set(selectedNodes.map((node) => node.id))
           const nodeIds = Object.fromEntries(selectedNodes.map((node) => [node.id, node.id]))
-          const addresses = Object.fromEntries(Object.keys(configuration.ports).filter((key) => ids.has(JSON.parse(key)[0])).map((key) => [key, key]))
+          const addresses = Object.fromEntries(Object.keys(configuration.ports).filter((key) => ids.has(parsePortKey(key)[0])).map((key) => [key, key]))
           return remapNetworkConfiguration(configuration, nodeIds, addresses)
         })(),
         environment: useSettingsStore.getState().units,
         registry: clipboardResourceDependencies(enrichedNodes, useSettingsStore.getState().units, { categories, overrides, entries }),
-        ui: { groups: useCanvasStore.getState().groups.map(group => ({ ...group, nodeIds: group.nodeIds.filter(id => selectedNodes.some(node => node.id === id)) })).filter(group => group.nodeIds.length), nodes: stripState(JSON.parse(JSON.stringify(enrichedNodes))), edges: stripState(JSON.parse(JSON.stringify(selectedEdges))) },
+        ui: { groups: useCanvasStore.getState().groups.map(group => ({ ...group, nodeIds: group.nodeIds.filter(id => selectedNodes.some(node => node.id === id)) })).filter(group => group.nodeIds.length), nodes: stripState(deepClone(enrichedNodes)), edges: stripState(deepClone(selectedEdges)) },
         domain: { recipes: copiedRecipes },
       })
     } catch (error) {
@@ -190,7 +190,7 @@ export function useClipboard({
     const cloned = cloneSubgraph(payload.ui.nodes, payload.ui.edges, offset)
     const { nodes: nextNodes, edges: nextEdges } = cloned
     for (const address of Object.keys(payload.networkConfiguration.ports)) {
-      const [nodeId, portId] = JSON.parse(address) as [string, string]
+      const [nodeId, portId] = parsePortKey(address)
       if (cloned.nodeIds[nodeId]) cloned.portAddresses[address] = portKey(cloned.nodeIds[nodeId], cloned.remapPort(nodeId, portId)!)
     }
     const copied = remapNetworkConfiguration(payload.networkConfiguration, cloned.nodeIds, cloned.portAddresses)

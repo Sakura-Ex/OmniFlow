@@ -253,6 +253,39 @@ it('preserves ordinary copy fallback when the system clipboard is unavailable', 
   expect(useCanvasStore.getState().nodes).toHaveLength(6)
 })
 
+it.each(['fallback paste', 'duplicate'] as const)('cleans optional undefined styles and isolates %s from its source', async operation => {
+  const canvas = useCanvasStore.getState()
+  const nodes = canvas.nodes.map(node => ({ ...node, style: { color: '#123456', backgroundColor: undefined } }))
+  const edges = canvas.edges.map(edge => ({ ...edge, style: { stroke: '#654321', strokeWidth: undefined } }))
+  const before = structuredClone({ nodes, edges })
+  useCanvasStore.setState({ nodes, edges })
+  // These optional React Flow style fields can be present with undefined values.
+  // Use the in-memory payload so a system JSON write cannot hide lost cleaning.
+  vi.stubGlobal('navigator', {})
+  mount(<Harness />)
+  if (operation === 'fallback paste') {
+    click(button('Copy'))
+    await act(async () => { await fixtureValue(commands.mock.lastCall)[0] })
+    click(button('Paste'))
+    await act(async () => { await fixtureValue(commands.mock.lastCall)[0] })
+  } else click(button('Duplicate'))
+
+  const copiedNodes = useCanvasStore.getState().nodes.slice(nodes.length)
+  const copiedEdges = useCanvasStore.getState().edges.slice(edges.length)
+  expect(copiedNodes).toHaveLength(nodes.length)
+  expect(copiedEdges).toHaveLength(edges.length)
+  for (const node of copiedNodes) expect(node.style).toStrictEqual({ color: '#123456' })
+  for (const edge of copiedEdges) expect(edge.style).toStrictEqual({ stroke: '#654321' })
+  const nodeStyle = fixtureValue(fixtureValue(copiedNodes[0]).style)
+  const edgeStyle = fixtureValue(fixtureValue(copiedEdges[0]).style)
+  expect(nodeStyle).not.toBe(fixtureValue(nodes[0]).style)
+  expect(edgeStyle).not.toBe(fixtureValue(edges[0]).style)
+  nodeStyle.color = '#abcdef'
+  edgeStyle.stroke = '#fedcba'
+  expect({ nodes, edges }).toStrictEqual(before)
+  expect(alert).not.toHaveBeenCalled()
+})
+
 it('duplicates authoritative recipes, edges and boundary addresses as one reversible edit through real renders', () => {
   mount(<Harness />)
   click(button('Duplicate'))
