@@ -17,6 +17,10 @@ let pending: (() => void) | undefined, cancelled: (() => void) | undefined
 const request = vi.fn<(action: () => void, cancel?: () => void) => void>(action => action())
 const render = () => mount(<RecoverySnapshotsDialog request={(action, cancel) => { let accepted = false; request(() => { accepted = true; action() }, () => cancel?.('cancelled')); return accepted ? 'accepted' : 'pending' }} getDocumentIdentity={() => identity} onApply={onApply} onClose={onClose} />)
 const ready = async () => { const root = render(); await eventually(() => expect(document.querySelector('option[value=source]')).not.toBeNull()); change(required<HTMLSelectElement>('select'), 'source'); return root }
+/**
+ * Create a promise that the test settles explicitly to model pending recovery work.
+ * @returns Unsettled promise paired with its external resolver.
+ */
 function deferred<T>() { let resolve!: (value: T) => void; const promise = new Promise<T>(done => { resolve = done }); return { promise, resolve } }
 beforeEach(() => {
   vi.clearAllMocks(); identity = Symbol('document'); pending = undefined; cancelled = undefined

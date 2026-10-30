@@ -3,6 +3,10 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { button, click, mount } from '../../tests/helpers/reactDom'
 import { useTheme } from './useTheme'
 
+/**
+ * Render the active theme and toggle it through the production hook.
+ * @returns The current theme label wrapped in a toggle button.
+ */
 function ThemeConsumer() {
   const { theme, toggleTheme } = useTheme()
   return <button onClick={toggleTheme}>{theme}</button>

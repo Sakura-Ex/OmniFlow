@@ -65,6 +65,10 @@ it.each([
   ['item:custom:ore', 'item', 'custom:ore'],
   ['ore', 'item', 'ore'],
 ])('selects %s without confusing equal category and resource names', (suggestion, category, id) => {
+  /**
+   * Host one resource row whose item state updates through the production callbacks.
+   * @returns Interactive row bound to local item state.
+   */
   function Editor() {
     const [item, setItem] = useState({ category: 'fluid', id: 'water', amount: 1 })
     return <ResourceDefinitionRow item={item} index={0} columns={RECIPE_INPUT_COLUMNS}

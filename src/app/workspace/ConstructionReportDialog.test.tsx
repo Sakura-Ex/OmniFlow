@@ -72,6 +72,11 @@ it('distinguishes ungrouped objects from a literal null group ID and combines fi
   const ungrouped = JSON.parse(await readBlob(blobs[1]!)) as { machines: Array<{ nodeId: string }>; selection: { groupId: null } }; expect(ungrouped.selection.groupId).toBeNull(); expect(ungrouped.machines.map(item => item.nodeId)).toEqual(['b'])
 })
 
+/**
+ * Read an exported blob as text through the real FileReader used by the dialog.
+ * @param blob - Document blob created by the export action.
+ * @returns Text content resolved from the reader.
+ */
 function readBlob(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()

@@ -15,7 +15,10 @@ import { useCalculation } from './useCalculation'
 vi.mock('../calculationTransport', () => ({ requestCalculation: vi.fn() }))
 const canvas = useCanvasStore.getState(), recipes = useRecipeStore.getState(), settings = useSettingsStore.getState()
 
-/** The network adapter is the only substitute; compiler, acceptance tokens, stores and projection stay real. */
+/**
+ * The network adapter is the only substitute; compiler, acceptance tokens, stores and projection stay real.
+ * @returns Calculate and reset buttons plus the projected hook state.
+ */
 function Controls() {
   const { handleCalculate, resetSystemStats, systemOutputs, error } = useCalculation()
   return createElement('div', null,
@@ -23,10 +26,20 @@ function Controls() {
     createElement('button', { onClick: resetSystemStats }, 'Reset'),
     createElement('output', null, JSON.stringify({ systemOutputs, error })))
 }
+/**
+ * Build a syntactically complete limit-reached response for the submitted request.
+ * @param request - Request echoed into the accepted response envelope.
+ * @param amount - Value repeated in the three solution entries.
+ * @returns Response accepted by the real hook validation.
+ */
 function response(request: LPRequest, amount = 10): LPResponse {
   return { schema_version: 'omniflow.lp.v2', request_id: request.request_id, document_revision: request.document_revision, compiler_fingerprint: request.compiler_fingerprint,
     status: 'limit_reached', solution: { variable_ids: request.variables.map(variable => variable.id), values: [amount, amount, amount], feasibility: { passed: true, absolute_tolerance: 1e-8, relative_tolerance: 1e-8, max_violation: 0, row_residuals: [], bound_slacks: [] } }, objective_results: [], diagnostics: [], model_stats: null, timings: { queue_ms: 0, solve_ms: 0, total_ms: 0 } }
 }
+/**
+ * Create a response promise that the test settles explicitly to model pending work.
+ * @returns Unsettled promise paired with its external resolver.
+ */
 function deferred() { let resolve!: (value: LPResponse) => void; const promise = new Promise<LPResponse>(done => { resolve = done }); return { promise, resolve } }
 beforeEach(() => {
   const input = compilerFixture()

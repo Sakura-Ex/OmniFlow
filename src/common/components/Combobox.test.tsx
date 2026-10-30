@@ -37,6 +37,10 @@ it('routes arrows, filtering and Enter through the input, skipping disabled opti
   expect(input.getAttribute('aria-expanded')).toBe('false')
 })
 it('restores custom drafts with Escape, closes on outside pointer and removes listeners on unmount', () => {
+  /**
+   * Mount a custom-value combobox whose draft is owned by React state.
+   * @returns The combobox bound to local state and an outside pointer target.
+   */
   function Controlled() { const [value, setValue] = useState('original'); return <><Combobox value={value} onChange={setValue} options={options} allowCustom /><button>Outside</button></> }
   const add = vi.spyOn(document, 'addEventListener')
   const remove = vi.spyOn(document, 'removeEventListener')

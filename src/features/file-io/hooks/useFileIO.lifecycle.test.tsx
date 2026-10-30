@@ -20,9 +20,16 @@ class ControlledReader {
   onload: (() => void) | null = null
   onerror: (() => void) | null = null
   onabort: (() => void) | null = null
+  /** Record this reader as the pending read so a test can settle it explicitly. */
   readAsText() { readers.push(this) }
+  /** Reject the pending read through its error callback inside `act`. */
   fail() { act(() => this.onerror?.()) }
+  /** Report an intentional abort through its abort callback inside `act`. */
   abort() { act(() => this.onabort?.()) }
+  /**
+   * Deliver the given text as a successful read inside `act`.
+   * @param text - Canvas JSON returned as the reader result.
+   */
   finish(text: string) { this.result = text; act(() => this.onload?.()) }
 }
 
@@ -38,7 +45,12 @@ beforeEach(() => {
 })
 afterEach(() => { act(() => useCanvasStore.setState(original, true)); vi.restoreAllMocks() })
 
-/** Render the file input with live document refs and the actual history transaction. */
+/**
+ * Render the file input with live document refs and the actual history transaction.
+ * @param root0 - Component props.
+ * @param root0.identity - Document identity token used to reject stale reads.
+ * @returns The file input wired to the hook under test.
+ */
 function Harness({ identity }: { identity: object }) {
   const canvas = useCanvasStore()
   const nodesRef = useRef(canvas.nodes), edgesRef = useRef(canvas.edges), fileInputRef = useRef<HTMLInputElement>(null)
@@ -55,7 +67,10 @@ function Harness({ identity }: { identity: object }) {
   return <input type="file" ref={fileInputRef} onChange={io.handleImportJson} />
 }
 
-/** Select a file through the mounted DOM input and React event delegation. */
+/**
+ * Select a file through the mounted DOM input and React event delegation.
+ * @returns The reader created for the selected file.
+ */
 function selectFile() {
   const input = required<HTMLInputElement>('input[type=file]')
   Object.defineProperty(input, 'files', { configurable: true, value: [new File(['{}'], 'canvas.json')] })

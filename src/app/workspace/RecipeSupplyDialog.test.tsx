@@ -22,6 +22,11 @@ const choose = async () => {
   expect(button('library.previewNodes').disabled).toBe(false)
 }
 const generate = async () => { click(button('library.previewNodes')); await eventually(() => expect(button('library.previewNodes').disabled).toBe(false)) }
+/**
+ * Build a minimal library entry whose single output uses the given category.
+ * @param category - Resource category of the entry's output.
+ * @returns Detached library entry suitable for supply previews.
+ */
 function entry(category = 'item'): RecipeLibraryEntry {
   return { id: category === 'item' ? 'entry' : 'other', sourceId: 'source', recipeId: category, name: 'Supplier', tags: [], contentKey: category, createdAt: '2026-01-01T00:00:00.000Z', environment: createBlankDocument().environment, registry: createBlankDocument().registry,
     recipe: { recipe_id: category, machine_name: 'Supplier', system: 'custom', recipe_type_id: 'custom_generic', recipe_type_parameters: {}, duration_seconds: 1, inputs: [], outputs: [{ category, id: 'dust', portId: 'out', amount: 1 }], metadata: {} } }
