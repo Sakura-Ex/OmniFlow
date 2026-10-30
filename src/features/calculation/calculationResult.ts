@@ -14,34 +14,38 @@ export function mapCalculationResult(model: CompiledNetwork, response: LPRespons
   const nodeResults: Record<string, CalculationNodeResult> = {}
   const inputs: Record<string, number> = {}, outputs: Record<string, number> = {}, spills: Record<string, number> = {}
   const nets: NetSummary[] = model.nets.map(net => ({ id: net.id, resourceId: net.resourceId, portKeys: net.ports, source: 0, delivery: 0, spill: 0 }))
-  const projectInstallation = response.solution ? createMachineInstallationProjector(model, response) : null
-  response.solution?.values.forEach((value, index) => {
-    // Response validation binds vector length and order to the compiled variables.
-    const origin = model.provenance.variables[index]!
-    if (origin.kind === 'operation' && origin.nodeId) {
-      nodeResults[origin.nodeId] = projectInstallation!(value, index)
+  if (response.solution) {
+    const netById = new Map(nets.map(net => [net.id, net]))
+    const portByKey = new Map(model.ports.map(port => [port.key, port]))
+    const projectInstallation = createMachineInstallationProjector(model, response)
+    response.solution.values.forEach((value, index) => {
+      // Response validation binds vector length and order to the compiled variables.
+      const origin = model.provenance.variables[index]!
+      if (origin.kind === 'operation' && origin.nodeId) {
+        nodeResults[origin.nodeId] = projectInstallation(value, index)
+      }
+      if (!['source', 'delivery', 'spill'].includes(origin.kind)) return
+      const net = netById.get(origin.netId!)
+      if (!net) throw new Error('Boundary variable has no compiled Net origin')
+      const kind = origin.kind as 'source' | 'delivery' | 'spill'
+      net[kind] += value
+      const aggregate = kind === 'source' ? inputs : kind === 'delivery' ? outputs : spills
+      aggregate[net.resourceId] = (aggregate[net.resourceId] ?? 0) + value
+      for (const key of origin.portKeys) {
+        const port = portByKey.get(key)!
+        if (port.variable !== index) continue
+        const node = nodeResults[port.nodeId] ?? { actual_amounts: {} }
+        node.actual_amounts = { ...node.actual_amounts, [port.portId]: value }
+        nodeResults[port.nodeId] = node
+      }
+    })
+    for (const port of model.ports) {
+      if (port.semantics === 'state') continue
+      const throughput = port.constant + (port.variable === null ? 0 : port.coefficient * response.solution.values[port.variable]!)
+      const result = nodeResults[port.nodeId] ?? {}
+      result.port_throughputs = { ...result.port_throughputs, [port.portId]: throughput }
+      nodeResults[port.nodeId] = result
     }
-    if (!['source', 'delivery', 'spill'].includes(origin.kind)) return
-    const net = nets.find(item => item.id === origin.netId)
-    if (!net) throw new Error('Boundary variable has no compiled Net origin')
-    const kind = origin.kind as 'source' | 'delivery' | 'spill'
-    net[kind] += value
-    const aggregate = kind === 'source' ? inputs : kind === 'delivery' ? outputs : spills
-    aggregate[net.resourceId] = (aggregate[net.resourceId] ?? 0) + value
-    for (const key of origin.portKeys) {
-      const port = model.ports.find(item => item.key === key)!
-      if (port.variable !== index) continue
-      const node = nodeResults[port.nodeId] ?? { actual_amounts: {} }
-      node.actual_amounts = { ...node.actual_amounts, [port.portId]: value }
-      nodeResults[port.nodeId] = node
-    }
-  })
-  if (response.solution) for (const port of model.ports) {
-    if (port.semantics === 'state') continue
-    const throughput = port.constant + (port.variable === null ? 0 : port.coefficient * response.solution.values[port.variable])
-    const result = nodeResults[port.nodeId] ?? {}
-    result.port_throughputs = { ...result.port_throughputs, [port.portId]: throughput }
-    nodeResults[port.nodeId] = result
   }
   const bom = response.solution ? computeCapexList(model.recipes, nodeResults, model.environment) : {}
   const startup = response.solution ? buildStartupChecklist(model, nodeResults, model.recipeDefinitions) : undefined

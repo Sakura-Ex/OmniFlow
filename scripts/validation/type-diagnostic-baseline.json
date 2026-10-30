@@ -7,7 +7,7 @@
     "configHash": "bfdd43b704182a229586121f6b2d8e1c4e277b9137800aa2c21e7662b5f0345f",
     "fingerprintVersion": 2
   },
-  "total": 998,
+  "total": 967,
   "diagnostics": [
     {
       "fingerprint": "0071f053cdbf7d7985945be29bf956b98ab4c782284b977ec5d3e32946f71648",
@@ -402,40 +402,6 @@
         "ArrowFunction:()"
       ],
       "span": "header",
-      "count": 1
-    },
-    {
-      "fingerprint": "09f34382a9374cbd19ac2d0e19345f0134bc82494ed2456515b766f80305767d",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/features/calculation/installation.test.ts",
-      "category": "Error",
-      "message": "Type 'RecipeNodeData | undefined' is not assignable to type 'RecipeNodeData'.\n  Type 'undefined' is not assignable to type 'RecipeNodeData'.",
-      "context": "input.recipes.idle = structuredClone(input.recipes.r)",
-      "scope": [
-        "Call:describe('installation, operation and startup')",
-        "ArrowFunction:()",
-        "Call:it('projects each startup declaration in canonical units while retaining per-node startup and global BOM semantics')",
-        "ArrowFunction:()"
-      ],
-      "span": "input.recipes.idle",
-      "count": 1
-    },
-    {
-      "fingerprint": "0a046e55c71316514a5afd54960e86bc2c5752df2ffda5953ec3ba03bf695b57",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/installation.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(result.node_results!.r.port_throughputs!.out).toBe(1.2)",
-      "scope": [
-        "Call:describe('installation, operation and startup')",
-        "ArrowFunction:()",
-        "Call:it('T14 uses 1.2 operation, two installed, 60% utilization and two catalysts')",
-        "ArrowFunction:()"
-      ],
-      "span": "result.node_results!.r",
       "count": 1
     },
     {
@@ -871,23 +837,6 @@
       "count": 1
     },
     {
-      "fingerprint": "1139299d7cc8dbb74a9e57b7a352a7b5d81fff1a21da755ba6a2300c07cb5c8d",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/features/calculation/installation.test.ts",
-      "category": "Error",
-      "message": "Type '{ id: string; amount: number; portId?: string; unit?: UnitExpression; displayUnit?: UnitExpression; occupancy_basis?: \"per_machine\" | \"per_parallel_slot\" | \"global\"; ... 11 more ...; _uid?: string; }' is not assignable to type 'Resource'.\n  Types of property 'category' are incompatible.\n    Type 'string | undefined' is not assignable to type 'string'.\n      Type 'undefined' is not assignable to type 'string'.",
-      "context": "input.recipes.r.outputs[0] = { ...input.recipes.r.outputs[0], id: 'ore', amount: 2 }",
-      "scope": [
-        "Call:describe('installation, operation and startup')",
-        "ArrowFunction:()",
-        "Call:it('T12 identifies an active self-reproducing cycle and declared preheat without claiming startup')",
-        "ArrowFunction:()"
-      ],
-      "span": "input.recipes.r.outputs[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "116454d2793bec9315f63f93940d509575f1c26a2afc9541fec8cf7306d40c23",
       "tool": "typescript",
       "code": 2345,
@@ -1201,23 +1150,6 @@
       "count": 1
     },
     {
-      "fingerprint": "1680ff68aae5c3c29a58700b76be6c3bacb03907d53f5319c33f8b52edf732b7",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/installation.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(compileNetwork(input).request.variables[0].upper).toBeNull()",
-      "scope": [
-        "Call:describe('installation, operation and startup')",
-        "ArrowFunction:()",
-        "Call:it('T19 rejects automatic fixed loads and explicit automatic override clears legacy limit')",
-        "ArrowFunction:()"
-      ],
-      "span": "compileNetwork(input).request.variables[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "16ab79386cb7cd8b26748c6ea347c24f7c1364f560303833aa36c3541f41509b",
       "tool": "typescript",
       "code": 2345,
@@ -1435,23 +1367,6 @@
         "VariableDeclaration:address"
       ],
       "span": "origin",
-      "count": 1
-    },
-    {
-      "fingerprint": "1accf6e9f8756b7c428aefc19244e61ded272013fdd328fa33bd0330f0f651c5",
-      "tool": "typescript",
-      "code": 2345,
-      "file": "src/features/calculation/calculationResult.test.ts",
-      "category": "Error",
-      "message": "Argument of type '{ r: { inputs: { amount: number; portId?: string | undefined; category?: string | undefined; id?: string | undefined; }[]; recipe_id: string; machine_name: string; system: string; recipe_type_id: string; recipe_type_parameters: {}; duration_seconds: number; outputs: never[]; metadata: {}; }; }' is not assignable to parameter of type 'Record<string, RecipeNodeData>'.\n  Property 'r' is incompatible with index signature.\n    Type '{ inputs: { amount: number; portId?: string | undefined; category?: string | undefined; id?: string | undefined; }[]; recipe_id: string; machine_name: string; system: string; recipe_type_id: string; recipe_type_parameters: {}; duration_seconds: number; outputs: never[]; metadata: {}; }' is not assignable to type 'RecipeNodeData'.\n      Types of property 'inputs' are incompatible.\n        Type '{ amount: number; portId?: string | undefined; category?: string | undefined; id?: string | undefined; }[]' is not assignable to type 'Resource[]'.\n          Type '{ amount: number; portId?: string | undefined; category?: string | undefined; id?: string | undefined; }' is not assignable to type 'Resource'.\n            Types of property 'category' are incompatible.\n              Type 'string | undefined' is not assignable to type 'string'.\n                Type 'undefined' is not assignable to type 'string'.",
-      "context": "expect(calculationDocumentKey(displayNodes, edges, changedInput, configuration(), DEFAULT_UNIT_SNAPSHOT)).not.toBe(key)",
-      "scope": [
-        "Call:describe('calculation lifecycle')",
-        "ArrowFunction:()",
-        "Call:it('retains physical identity after dragging or display-unit changes and invalidates input and target changes')",
-        "ArrowFunction:()"
-      ],
-      "span": "changedInput",
       "count": 1
     },
     {
@@ -2087,21 +2002,6 @@
         "ArrowFunction:()"
       ],
       "span": "document.domain.recipes.r",
-      "count": 1
-    },
-    {
-      "fingerprint": "271405d7841773ec88b053d3bf685364939acb6d8da535086b8f19ab59a54350",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/calculationResult.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "const throughput = port.constant + (port.variable === null ? 0 : port.coefficient * response.solution.values[port.variable])",
-      "scope": [
-        "FunctionDeclaration:mapCalculationResult",
-        "VariableDeclaration:throughput"
-      ],
-      "span": "response.solution.values[port.variable]",
       "count": 1
     },
     {
@@ -4370,23 +4270,6 @@
       "count": 1
     },
     {
-      "fingerprint": "4baca999630e729b9286cd1def05b09b0626098856dc9f8e02276dbd1af8841e",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/calculation/installation.test.ts",
-      "category": "Error",
-      "message": "'model.recipes.r' is possibly 'undefined'.",
-      "context": "expect(model.recipes.r.bom_occupancy.map(entry => entry.amount)).toEqual([8, 1])",
-      "scope": [
-        "Call:describe('installation, operation and startup')",
-        "ArrowFunction:()",
-        "Call:it('uses the captured unit scale and does not apply parallel slot scaling twice')",
-        "ArrowFunction:()"
-      ],
-      "span": "model.recipes.r",
-      "count": 1
-    },
-    {
       "fingerprint": "4c14f9c611fa764051ff97ec4c79e3f149082d66ea3a3a17655a12d980a8c6d8",
       "tool": "typescript",
       "code": 2532,
@@ -6093,23 +5976,6 @@
       "count": 1
     },
     {
-      "fingerprint": "683426fd775482a8b481bdf9a07efb764c5cb2466deb23823b2492062f254c04",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/calculation/installation.test.ts",
-      "category": "Error",
-      "message": "'input.recipes.r' is possibly 'undefined'.",
-      "context": "input.recipes.r.inputs = [{ category: 'item', id: 'shared', portId: 'global', amount: 3, consumable: false, occupancy_basis: 'global' }]",
-      "scope": [
-        "Call:describe('installation, operation and startup')",
-        "ArrowFunction:()",
-        "Call:it('counts explicit global occupancy once and retains final per-slot amounts')",
-        "ArrowFunction:()"
-      ],
-      "span": "input.recipes.r",
-      "count": 1
-    },
-    {
       "fingerprint": "688f810f0ffca6fa12c0d119648a6e253a094c9dbd33562cb84957e28484b481",
       "tool": "typescript",
       "code": 18048,
@@ -6156,23 +6022,6 @@
         "ArrowFunction:()"
       ],
       "span": "recipe.inputs[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "69dc5e27a47d77ec9d9cb5cee0bbac9cb16072cdb6ecf0e782eb401944b0350d",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/features/calculation/installation.test.ts",
-      "category": "Error",
-      "message": "Type 'RecipeNodeData | undefined' is not assignable to type 'RecipeNodeData'.\n  Type 'undefined' is not assignable to type 'RecipeNodeData'.",
-      "context": "input.recipes.active = structuredClone(input.recipes.r)",
-      "scope": [
-        "Call:describe('installation, operation and startup')",
-        "ArrowFunction:()",
-        "Call:it('projects each startup declaration in canonical units while retaining per-node startup and global BOM semantics')",
-        "ArrowFunction:()"
-      ],
-      "span": "input.recipes.active",
       "count": 1
     },
     {
@@ -7660,23 +7509,6 @@
       "count": 1
     },
     {
-      "fingerprint": "873e75b6d1e6f10987449e77bc5fe1de3d8f3cd2620d5565385e4b64d581f23d",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/installation.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "input.recipes.r.inputs[0].scaling = 'per_installed_machine'",
-      "scope": [
-        "Call:describe('installation, operation and startup')",
-        "ArrowFunction:()",
-        "Call:it('T19 rejects automatic fixed loads and explicit automatic override clears legacy limit')",
-        "ArrowFunction:()"
-      ],
-      "span": "input.recipes.r.inputs[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "876015b227391281cfea00a8c6070ef653a14181e05ea34bfdd6e224ebb6d502",
       "tool": "typescript",
       "code": 2532,
@@ -8178,24 +8010,6 @@
       "count": 1
     },
     {
-      "fingerprint": "9122fed54a5de9dbc78ca4c96f295aa8d751df0171ca566253961f63af821fc1",
-      "tool": "typescript",
-      "code": 2345,
-      "file": "src/features/calculation/installation.test.ts",
-      "category": "Error",
-      "message": "Argument of type 'RecipeNodeData | undefined' is not assignable to parameter of type 'RecipeNodeData'.\n  Type 'undefined' is not assignable to type 'RecipeNodeData'.",
-      "context": "const payload = runModifierPipeline(input.recipes.r)",
-      "scope": [
-        "Call:describe('installation, operation and startup')",
-        "ArrowFunction:()",
-        "Call:it('counts explicit global occupancy once and retains final per-slot amounts')",
-        "ArrowFunction:()",
-        "VariableDeclaration:payload"
-      ],
-      "span": "input.recipes.r",
-      "count": 1
-    },
-    {
       "fingerprint": "915793a1493b8c8a9f774a5bfaa2469f5ea21dbe8fa0e0d3f21c9b6a3889c3d8",
       "tool": "typescript",
       "code": 2322,
@@ -8480,23 +8294,6 @@
         "ArrowFunction:(ratio,index)"
       ],
       "span": "weights[index]",
-      "count": 1
-    },
-    {
-      "fingerprint": "97b953457aac0567ac7ecb0bf1f02941c7069efc5e645333b0ec73cd5f667990",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/calculation/installation.test.ts",
-      "category": "Error",
-      "message": "'input.recipes.r' is possibly 'undefined'.",
-      "context": "input.recipes.r.inputs.push(",
-      "scope": [
-        "Call:describe('installation, operation and startup')",
-        "ArrowFunction:()",
-        "Call:it('uses the captured unit scale and does not apply parallel slot scaling twice')",
-        "ArrowFunction:()"
-      ],
-      "span": "input.recipes.r",
       "count": 1
     },
     {
@@ -9348,23 +9145,6 @@
       "count": 1
     },
     {
-      "fingerprint": "a5653a46936f9c3f7213fdfb8948656d358167f9aae9ff992af6b77cd124c3b3",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/calculationResult.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(useCanvasStore.getState().nodes[1].data.actual_amounts).toEqual({ in: 10 })",
-      "scope": [
-        "Call:describe('compiled result presentation')",
-        "ArrowFunction:()",
-        "Call:it('keeps 10/s input and delivery gross totals and endpoint identities on one Net')",
-        "ArrowFunction:()"
-      ],
-      "span": "useCanvasStore.getState().nodes[1]",
-      "count": 2
-    },
-    {
       "fingerprint": "a56e976519d8a2c96bacb97f70b357539973cf5f1e7d7ee3923dcfb1a93eac07",
       "tool": "typescript",
       "code": 2532,
@@ -9607,23 +9387,6 @@
       "count": 1
     },
     {
-      "fingerprint": "abfa5605b2d86179d7849152eff74b98062e2b054d17b01842232a08fd81fdd1",
-      "tool": "typescript",
-      "code": 2769,
-      "file": "src/features/calculation/installation.test.ts",
-      "category": "Error",
-      "message": "No overload matches this call.\n  Overload 1 of 4, '(target: {}, source: { system: string; recipe_type_id: string; recipe_type_parameters: { eu_per_tick: number; }; metadata: {}; recipe_type_configuration: { energyHatches: { tier: string; amps: number; }[]; }; active_modifiers: { ...; }[]; }): { ...; }', gave the following error.\n    Argument of type 'RecipeNodeData | undefined' is not assignable to parameter of type '{}'.\n      Type 'undefined' is not assignable to type '{}'.\n  Overload 2 of 4, '(target: object, ...sources: any[]): any', gave the following error.\n    Argument of type 'RecipeNodeData | undefined' is not assignable to parameter of type 'object'.\n      Type 'undefined' is not assignable to type 'object'.",
-      "context": "Object.assign(input.recipes.r, { system: 'gregtech', recipe_type_id: 'gt_electric', recipe_type_parameters: { eu_per_tick: 32 }, metadata: {}, recipe_type_configuration: { energyHatches: [{ tier: 'HV', amps: 1 }] },",
-      "scope": [
-        "Call:describe('installation, operation and startup')",
-        "ArrowFunction:()",
-        "Call:it('uses the captured unit scale and does not apply parallel slot scaling twice')",
-        "ArrowFunction:()"
-      ],
-      "span": "input.recipes.r",
-      "count": 1
-    },
-    {
       "fingerprint": "ac081cdd9e7ee073a14cc6cf125fbb8d28b96b21863ae978338a064a3629f164",
       "tool": "typescript",
       "code": 2532,
@@ -9780,23 +9543,6 @@
         "PropertyAssignment:ports"
       ],
       "span": "origin",
-      "count": 1
-    },
-    {
-      "fingerprint": "afcc709e78e86c5b9ad464c9197f948c0a01790f363efb42e39c841bcca2183a",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/features/calculation/calculationResult.test.ts",
-      "category": "Error",
-      "message": "Type '{ targetHandle: string; id?: string | undefined; source?: string | undefined; target?: string | undefined; sourceHandle?: string | undefined; }' is not assignable to type 'Edge'.\n  Type '{ targetHandle: string; id?: string | undefined; source?: string | undefined; target?: string | undefined; sourceHandle?: string | undefined; }' is not assignable to type 'BezierEdgeType<any>'.\n    Type '{ targetHandle: string; id?: string | undefined; source?: string | undefined; target?: string | undefined; sourceHandle?: string | undefined; }' is not assignable to type '{ id: string; type?: string | undefined; source: string; target: string; sourceHandle?: string | null | undefined; targetHandle?: string | null | undefined; style?: CSSProperties | undefined; ... 15 more ...; reconnectable?: boolean | ... 1 more ... | undefined; }'.\n      Types of property 'id' are incompatible.\n        Type 'string | undefined' is not assignable to type 'string'.\n          Type 'undefined' is not assignable to type 'string'.",
-      "context": "expect(calculationDocumentKey(nodes, [{ ...edges[0], targetHandle: 'other' }], recipes, configuration(), DEFAULT_UNIT_SNAPSHOT)).not.toBe(key)",
-      "scope": [
-        "Call:describe('calculation lifecycle')",
-        "ArrowFunction:()",
-        "Call:it('retains physical identity after dragging or display-unit changes and invalidates input and target changes')",
-        "ArrowFunction:()"
-      ],
-      "span": "{ ...edges[0], targetHandle: 'other' }",
       "count": 1
     },
     {
@@ -10153,26 +9899,6 @@
       "count": 1
     },
     {
-      "fingerprint": "b5bb030b1c100d2099fc9e4ef9c333f215a8b3c243bbaddb3c8e111172ab6053",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/installation.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "bound_slacks: model.request.variables.map((variable, index) => ({ variable_id: variable.id, value: values[index], lower_slack: values[index], upper_slack: variable.upper === null ? null : variable.upper - values[index], tolerance: 1e-7, violation: 0, passed: true })),",
-      "scope": [
-        "FunctionDeclaration:response",
-        "PropertyAssignment:solution",
-        "PropertyAssignment:feasibility",
-        "PropertyAssignment:bound_slacks",
-        "Call:model.request.variables.map()",
-        "ArrowFunction:(variable,index)",
-        "PropertyAssignment:upper_slack"
-      ],
-      "span": "values[index]",
-      "count": 1
-    },
-    {
       "fingerprint": "b6382fc22dedcedee252d55e83dcc5b2323a93c441fbec7917a608de19ce9194",
       "tool": "typescript",
       "code": 2345,
@@ -10202,23 +9928,6 @@
         "ArrowFunction:(response)"
       ],
       "span": "response.solution!.feasibility.row_residuals[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "b677f55753349c6c6381ca54c2837fa3a828a03876f4db1b80e639b3b5a4a8fc",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/installation.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(solved.solution!.feasibility.bound_slacks[0].upper_slack).toBe(40)",
-      "scope": [
-        "Call:describe('installation, operation and startup')",
-        "ArrowFunction:()",
-        "Call:it.each(installationInputs(compilerFixture))('projects actual solver evidence for $id')",
-        "ArrowFunction:({ id, input })"
-      ],
-      "span": "solved.solution!.feasibility.bound_slacks[0]",
       "count": 1
     },
     {
@@ -10266,23 +9975,6 @@
         "ArrowFunction:()"
       ],
       "span": "preview.targets[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "b6ec99f517321f7d2e81fc328bc543995bf89e2b242370207fef652ad6f904e4",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/calculation/installation.test.ts",
-      "category": "Error",
-      "message": "'input.recipes.r' is possibly 'undefined'.",
-      "context": "input.recipes.r.inputs[0].scaling = 'per_installed_machine'",
-      "scope": [
-        "Call:describe('installation, operation and startup')",
-        "ArrowFunction:()",
-        "Call:it('T19 rejects automatic fixed loads and explicit automatic override clears legacy limit')",
-        "ArrowFunction:()"
-      ],
-      "span": "input.recipes.r",
       "count": 1
     },
     {
@@ -10477,23 +10169,6 @@
       "count": 1
     },
     {
-      "fingerprint": "ba2916865d73c4685487dc6ecd9734c7e3936ab7d743e8b4a031edde8e828a49",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/calculation/installation.test.ts",
-      "category": "Error",
-      "message": "'input.recipes.r' is possibly 'undefined'.",
-      "context": "input.recipes.r.inputs.push(",
-      "scope": [
-        "Call:describe('installation, operation and startup')",
-        "ArrowFunction:()",
-        "Call:it('projects each startup declaration in canonical units while retaining per-node startup and global BOM semantics')",
-        "ArrowFunction:()"
-      ],
-      "span": "input.recipes.r",
-      "count": 1
-    },
-    {
       "fingerprint": "ba34c9cdcc249f5fe31aa5d5461baf0627b64d6020dcdb6a91b3977b31c43661",
       "tool": "typescript",
       "code": 2532,
@@ -10525,23 +10200,6 @@
         "ArrowFunction:()"
       ],
       "span": "values",
-      "count": 1
-    },
-    {
-      "fingerprint": "ba76252ccdc60997714bce5c0826398f4e62447db4c21544720145382c4e95f3",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/calculationResult.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "target.ports['[\"t\",\"in\"]'].boundary = { kind: 'delivery', mode: 'exact', amount: 11, capacity: null }",
-      "scope": [
-        "Call:describe('calculation lifecycle')",
-        "ArrowFunction:()",
-        "Call:it('retains physical identity after dragging or display-unit changes and invalidates input and target changes')",
-        "ArrowFunction:()"
-      ],
-      "span": "target.ports['[\"t\",\"in\"]']",
       "count": 1
     },
     {
@@ -10732,23 +10390,6 @@
       "count": 1
     },
     {
-      "fingerprint": "bdba8c8b99bdf5fa7c9109327c91d27ad08c88447a0c8cb8c06c03bb913f3a92",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/calculation/installation.test.ts",
-      "category": "Error",
-      "message": "'model.recipes.r' is possibly 'undefined'.",
-      "context": "expect(model.recipes.r.actual_parallel).toBe(4)",
-      "scope": [
-        "Call:describe('installation, operation and startup')",
-        "ArrowFunction:()",
-        "Call:it('uses the captured unit scale and does not apply parallel slot scaling twice')",
-        "ArrowFunction:()"
-      ],
-      "span": "model.recipes.r",
-      "count": 1
-    },
-    {
       "fingerprint": "bdd1eab70a2b095e10e7726e0ec97103e1c8ae42e6229534dc6fe09600963e23",
       "tool": "typescript",
       "code": 18048,
@@ -10864,23 +10505,6 @@
       ],
       "span": "input.configuration!.ports[portKey('t', 't')]",
       "count": 1
-    },
-    {
-      "fingerprint": "beadddbfc46f11acaf182e3bbfafacc74c12b222b15b8c2a5115e6976986d5e2",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/calculation/installation.test.ts",
-      "category": "Error",
-      "message": "'input.recipes.r' is possibly 'undefined'.",
-      "context": "input.recipes.r.mode = 'limit'; input.recipes.r.manual_machines = 3",
-      "scope": [
-        "Call:describe('installation, operation and startup')",
-        "ArrowFunction:()",
-        "Call:it('T19 rejects automatic fixed loads and explicit automatic override clears legacy limit')",
-        "ArrowFunction:()"
-      ],
-      "span": "input.recipes.r",
-      "count": 2
     },
     {
       "fingerprint": "beb92ab40ddab44416573685f42babecfbb5b9ea4d00c4b01f35bd7c350ad74d",
@@ -11334,23 +10958,6 @@
       "count": 1
     },
     {
-      "fingerprint": "c743a663bbccb7228846261012e7b30ed927b846c7c8fbdb28270b0b9ee9a880",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/calculation/installation.test.ts",
-      "category": "Error",
-      "message": "'input.recipes.r' is possibly 'undefined'.",
-      "context": "input.recipes.r.metadata.startup_requirement = 'Seed ore and preheat'",
-      "scope": [
-        "Call:describe('installation, operation and startup')",
-        "ArrowFunction:()",
-        "Call:it('T12 identifies an active self-reproducing cycle and declared preheat without claiming startup')",
-        "ArrowFunction:()"
-      ],
-      "span": "input.recipes.r",
-      "count": 1
-    },
-    {
       "fingerprint": "c81f178760578bf64ca85b721ff883afb9452cbdabf9ac363e019938fd6c42f2",
       "tool": "typescript",
       "code": 2322,
@@ -11522,23 +11129,6 @@
         "ArrowFunction:()"
       ],
       "span": "input.recipes.r.inputs[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "ca0fb55c15605173e6361ffb4c50e12120009e2bced590acede4d3ee898a516e",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/installation.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(result.node_results!.r.operating_equivalent).toBe(0)",
-      "scope": [
-        "Call:describe('installation, operation and startup')",
-        "ArrowFunction:()",
-        "Call:it.each(installationInputs(compilerFixture))('projects actual solver evidence for $id')",
-        "ArrowFunction:({ id, input })"
-      ],
-      "span": "result.node_results!.r",
       "count": 1
     },
     {
@@ -11715,23 +11305,6 @@
         "ArrowFunction:()"
       ],
       "span": "configuration.ports[portKey('a', 'p')]",
-      "count": 1
-    },
-    {
-      "fingerprint": "cbd59be31da7c56c2960dff1e99bb5e5d10a6ef38f15be5d72d2f284467d20e4",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/installation.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(result.startup!.catalysts[0].canonicalAmount).toBe(2)",
-      "scope": [
-        "Call:describe('installation, operation and startup')",
-        "ArrowFunction:()",
-        "Call:it('T14 uses 1.2 operation, two installed, 60% utilization and two catalysts')",
-        "ArrowFunction:()"
-      ],
-      "span": "result.startup!.catalysts[0]",
       "count": 1
     },
     {
@@ -13747,23 +13320,6 @@
       "count": 1
     },
     {
-      "fingerprint": "e9e3c4d23b20cf6e34acbc8447bfad77a3039120cd5073e8340a214e0c633dde",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/calculation/installation.test.ts",
-      "category": "Error",
-      "message": "'input.recipes.r' is possibly 'undefined'.",
-      "context": "input.recipes.r.inputs.push({ category: 'item', id: 'catalyst', portId: 'seed', amount: 1, consumable: false })",
-      "scope": [
-        "Call:describe('installation, operation and startup')",
-        "ArrowFunction:()",
-        "Call:it('T14 uses 1.2 operation, two installed, 60% utilization and two catalysts')",
-        "ArrowFunction:()"
-      ],
-      "span": "input.recipes.r",
-      "count": 1
-    },
-    {
       "fingerprint": "e9eee12f45d6bd6cbd72c3a79076da8ac0ff2c18ebc541f37fada9184df2d362",
       "tool": "typescript",
       "code": 2532,
@@ -14005,23 +13561,6 @@
       "count": 1
     },
     {
-      "fingerprint": "ee878ecd9e2547646ee4634a18f94171d1af3d03302d4ea5fe13e2e1e0b15f32",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/calculation/installation.test.ts",
-      "category": "Error",
-      "message": "'input.recipes.r' is possibly 'undefined'.",
-      "context": "input.recipes.r.outputs[0] = { ...input.recipes.r.outputs[0], id: 'ore', amount: 2 }",
-      "scope": [
-        "Call:describe('installation, operation and startup')",
-        "ArrowFunction:()",
-        "Call:it('T12 identifies an active self-reproducing cycle and declared preheat without claiming startup')",
-        "ArrowFunction:()"
-      ],
-      "span": "input.recipes.r",
-      "count": 2
-    },
-    {
       "fingerprint": "ee8bff9bb5cbee2e9170c93fb08bd63c7fad6c9a2e8ba7253abfe27105e5691c",
       "tool": "typescript",
       "code": 18048,
@@ -14196,23 +13735,6 @@
         "Call:describe('strict final-port network compiler')",
         "ArrowFunction:()",
         "Call:it('does not extend input supply assumptions to other same-resource ports or illegal node roles')",
-        "ArrowFunction:()"
-      ],
-      "span": "input.recipes.r",
-      "count": 1
-    },
-    {
-      "fingerprint": "efbab57914aa38605e241b5b33e57517f3804cf1761f068a188a11d857398a75",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/calculation/installation.test.ts",
-      "category": "Error",
-      "message": "'input.recipes.r' is possibly 'undefined'.",
-      "context": "input.recipes.r.inputs.push({ category: 'item', id: 'catalyst', portId: 'seed', amount: 1, probability: 0 })",
-      "scope": [
-        "Call:describe('installation, operation and startup')",
-        "ArrowFunction:()",
-        "Call:it('T24 excludes idle automatic occupancy but charges fixed installed occupancy')",
         "ArrowFunction:()"
       ],
       "span": "input.recipes.r",

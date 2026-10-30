@@ -1,5 +1,8 @@
 import { fixtureValue } from '../../../fixtures/assertions'
 import type { GraphNode } from '@/common/types/graphNode'
+import { compilerFixture } from '../../../fixtures/compiler/cases'
+import { portKey } from '@/common/utils/portAddress'
+import type { CompiledNetwork } from './networkCompiler'
 import { endpointNode } from '../../../fixtures/graphNodes'
 import { describe, expect, it } from 'vitest'
 import type { LPResponse } from '@/common/types/lp'
@@ -32,11 +35,87 @@ describe('compiled result presentation', () => {
     useCanvasStore.setState({ nodes, edges })
     useCanvasStore.getState().setCalculationResult(mapped)
     expect(useCanvasStore.getState().calculationStatus).toBe('feasible')
-    expect(useCanvasStore.getState().nodes[1].data.actual_amounts).toEqual({ in: 10 })
+    expect(fixtureValue(useCanvasStore.getState().nodes[1]).data.actual_amounts).toEqual({ in: 10 })
     useCanvasStore.getState().invalidateCalculation()
     expect(useCanvasStore.getState().calculationStatus).toBe('stale')
-    expect(useCanvasStore.getState().nodes[1].data.actual_amounts).toEqual({ in: 10 })
+    expect(fixtureValue(useCanvasStore.getState().nodes[1]).data.actual_amounts).toEqual({ in: 10 })
     expect(useCanvasStore.getState().systemInputs).toEqual({ 'item:water': 10 })
+  })
+
+  it('retains shared boundary ownership, exact quantities, ordering and call isolation', () => {
+    const input = compilerFixture()
+    input.configuration!.ports[portKey('r', 'in')] = { scopeId: 'document', busId: 'default', semantics: { kind: 'flow' }, boundary: { kind: 'source', capacity: null } }
+    input.configuration!.ports[portKey('r', 'out')] = { scopeId: 'document', busId: 'default', semantics: { kind: 'flow' }, boundary: { kind: 'spill', capacity: null } }
+    const recipe = fixtureValue(input.recipes.r)
+    recipe.inputs.push({ portId: 'state', category: 'item', id: 'temperature', amount: 300 })
+    input.configuration!.ports[portKey('r', 'state')] = { scopeId: 'document', busId: 'default', semantics: { kind: 'state', actual: 300 } }
+    const model = compileNetwork(input)
+    // Isolated projection vector, not solver/response-verifier evidence.
+    const values = model.provenance.variables.map(origin => origin.kind === 'operation' ? 1.25 : origin.kind === 'spill' ? 0.25 : origin.kind === 'delivery' ? 1 : origin.nodeId === 'r' ? 0.5 : 0.75)
+    const solved = { status: 'limit_reached', solution: { values, feasibility: { bound_slacks: [], row_residuals: [] } }, diagnostics: [] } as unknown as LPResponse
+    const before = structuredClone({ model, solved })
+    const result = mapCalculationResult(model, solved)
+    expect(result).toEqual({
+      bom: {}, startup: { status: 'needs_confirmation', catalysts: [], cycles: [], preheat: [] }, status: 'limit_reached',
+      node_results: {
+        r: { operating_equivalent: 1.25, recommended_installed: 2, fixed_installed: null, planned_installed: 2,
+          existing_installed: null, additional_installed: null, utilization: 0.625, port_throughputs: { in: 1.25, out: 1.25 } },
+        s: { actual_amounts: { s: 0.75 }, port_throughputs: { s: 0.75 } },
+        t: { actual_amounts: { t: 1 }, port_throughputs: { t: 1 } },
+      },
+      system_inputs: { 'item:ore': 1.25 }, system_outputs: { 'item:plate': 1 }, system_spills: { 'item:plate': 0.25 },
+      net_summaries: model.nets.map(net => ({ id: net.id, resourceId: net.resourceId, portKeys: net.ports,
+        source: net.resourceId === 'item:ore' ? 1.25 : 0, delivery: net.resourceId === 'item:plate' ? 1 : 0, spill: net.resourceId === 'item:plate' ? 0.25 : 0 })),
+      message: '已验证可行方案；达到求解限制，尚未证明最优。', has_verified_solution: true, errors: [],
+    })
+    expect(Object.keys(result)).toEqual(['bom', 'startup', 'status', 'node_results', 'system_inputs', 'system_outputs', 'system_spills', 'net_summaries', 'message', 'has_verified_solution', 'errors'])
+    expect(Object.keys(fixtureValue(result.node_results))).toEqual(['r', 's', 't'])
+    expect(Object.keys(fixtureValue(result.node_results?.r))).toEqual(['operating_equivalent', 'recommended_installed', 'fixed_installed', 'planned_installed', 'existing_installed', 'additional_installed', 'utilization', 'port_throughputs'])
+    for (const [i, net] of fixtureValue(result.net_summaries).entries()) expect(net.portKeys).toBe(fixtureValue(model.nets[i]).ports)
+    fixtureValue(result.net_summaries)[0]!.source = 999
+    expect(mapCalculationResult(model, solved).system_inputs).toEqual({ 'item:ore': 1.25 })
+    expect(fixtureValue(mapCalculationResult(model, solved).net_summaries)[0]!.source).toBe(1.25)
+    expect({ model, solved }).toEqual(before)
+  })
+
+  it('retains no-solution summaries and diagnostic locations without reading ports', () => {
+    const model = compileNetwork({ nodes, edges, recipes: {}, configuration: configuration(), requestId: 'absent', documentRevision: 1 })
+    const rowId = fixtureValue(model.request.equalities.row_ids[0])
+    const variable = fixtureValue(model.request.variables[0])
+    const diagnostics: LPResponse['diagnostics'] = [
+      { code: 'row', message: 'row issue', path: ['raw-row'], row_id: rowId, variable_id: null, objective_id: null },
+      { code: 'variable', message: 'variable issue', path: ['raw-variable'], row_id: null, variable_id: variable.id, objective_id: null },
+      { code: 'raw', message: 'raw issue', path: ['raw', 2], row_id: null, variable_id: null, objective_id: null },
+    ]
+    const absent = { status: 'infeasible', solution: null, diagnostics } as LPResponse
+    Object.defineProperty(model, 'ports', { get() { throw new Error('No-solution mapping must not prepare port indexes') } })
+    expect(mapCalculationResult(model, absent)).toEqual({
+      bom: {}, startup: undefined, status: 'infeasible', node_results: {}, system_inputs: {}, system_outputs: {}, system_spills: {},
+      net_summaries: model.nets.map(net => ({ id: net.id, resourceId: net.resourceId, portKeys: net.ports, source: 0, delivery: 0, spill: 0 })),
+      message: 'row issue\nvariable issue\nraw issue', has_verified_solution: false,
+      errors: [
+        { node_id: undefined, path: fixtureValue(model.provenance.rows[rowId]).portKeys, code: 'row', message: 'row issue' },
+        { node_id: 's', path: [portKey('s', 'out')], code: 'variable', message: 'variable issue' },
+        { node_id: undefined, path: ['raw', 2], code: 'raw', message: 'raw issue' },
+      ],
+    })
+  })
+
+  it.each([false, true])('retains empty output with solution=%s', withSolution => {
+    const model = compileNetwork({ nodes: [], edges: [], recipes: {}, requestId: 'empty', documentRevision: 0 })
+    const solved = { status: 'limit_reached', solution: withSolution ? { values: [], feasibility: { row_residuals: [], bound_slacks: [] } } : null, diagnostics: [] } as unknown as LPResponse
+    expect(mapCalculationResult(model, solved)).toEqual({
+      bom: {}, startup: withSolution ? { status: 'needs_confirmation', catalysts: [], cycles: [], preheat: [] } : undefined,
+      status: 'limit_reached', node_results: {}, system_inputs: {}, system_outputs: {}, system_spills: {}, net_summaries: [],
+      message: withSolution ? '已验证可行方案；达到求解限制，尚未证明最优。' : '', has_verified_solution: withSolution, errors: [],
+    })
+  })
+
+  it('keeps the existing missing-Net origin error', () => {
+    const model: CompiledNetwork = compileNetwork({ nodes, edges, recipes: {}, configuration: configuration(), requestId: 'missing-net', documentRevision: 1 })
+    fixtureValue(model.provenance.variables[0]).netId = 'missing'
+    const solved = { status: 'limit_reached', solution: { values: [10, 10], feasibility: { row_residuals: [], bound_slacks: [] } }, diagnostics: [] } as unknown as LPResponse
+    expect(() => mapCalculationResult(model, solved)).toThrow('Boundary variable has no compiled Net origin')
   })
   it('cleans removed node configuration and clears all policies on reset', () => {
     useCanvasStore.setState({ nodes, edges, networkConfiguration: configuration() })
@@ -84,12 +163,12 @@ describe('calculation lifecycle', () => {
     }
     const displayRecipes = { r: { ...recipe, inputs: recipe.inputs.map(port => ({ ...port, displayUnit: [{ baseUnitId: 'count', prefixId: 'kilo', exponent: 1 }] })) } }
     expect(calculationDocumentKey(displayNodes, edges.map(edge => ({ ...edge, selected: true, style: { stroke: 'red' } })), displayRecipes, configuration(), DEFAULT_UNIT_SNAPSHOT)).toBe(key)
-    const changedInput = { r: { ...recipe, inputs: [{ ...recipe.inputs[0], amount: 2 }] } }
+    const changedInput = { r: { ...recipe, inputs: [{ ...fixtureValue(recipe.inputs[0]), amount: 2 }] } }
     expect(calculationDocumentKey(displayNodes, edges, changedInput, configuration(), DEFAULT_UNIT_SNAPSHOT)).not.toBe(key)
     const target = configuration()
-    target.ports['["t","in"]'].boundary = { kind: 'delivery', mode: 'exact', amount: 11, capacity: null }
+    fixtureValue(target.ports['["t","in"]']).boundary = { kind: 'delivery', mode: 'exact', amount: 11, capacity: null }
     expect(calculationDocumentKey(nodes, edges, recipes, target, DEFAULT_UNIT_SNAPSHOT)).not.toBe(key)
-    expect(calculationDocumentKey(nodes, [{ ...edges[0], targetHandle: 'other' }], recipes, configuration(), DEFAULT_UNIT_SNAPSHOT)).not.toBe(key)
+    expect(calculationDocumentKey(nodes, [{ ...fixtureValue(edges[0]), targetHandle: 'other' }], recipes, configuration(), DEFAULT_UNIT_SNAPSHOT)).not.toBe(key)
   })
 })
 
