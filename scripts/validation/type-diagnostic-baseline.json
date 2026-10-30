@@ -7,7 +7,7 @@
     "configHash": "bfdd43b704182a229586121f6b2d8e1c4e277b9137800aa2c21e7662b5f0345f",
     "fingerprintVersion": 2
   },
-  "total": 963,
+  "total": 942,
   "diagnostics": [
     {
       "fingerprint": "0071f053cdbf7d7985945be29bf956b98ab4c782284b977ec5d3e32946f71648",
@@ -121,21 +121,6 @@
         "VariableDeclaration:data"
       ],
       "span": "splitterFixture().nodes[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "02378b590c475df1b1afe6bd462a8bc8c525680d42312933dcb9d5097c8d7158",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/calculation/constraintTrialChoices.ts",
-      "category": "Error",
-      "message": "'origin' is possibly 'undefined'.",
-      "context": "choices.push({ id: variable.id, kind: origin.kind, change: { kind: 'boundary', portKey: address, upper: boundary.capacity }, nodeIds: origin.nodeId ? [origin.nodeId] : [], resourceId: port?.resourceId, unit })",
-      "scope": [
-        "FunctionDeclaration:constraintTrialChoices",
-        "PropertyAssignment:kind"
-      ],
-      "span": "origin",
       "count": 1
     },
     {
@@ -452,20 +437,6 @@
       ],
       "span": "recipe",
       "count": 1
-    },
-    {
-      "fingerprint": "0b82696b244ff1d8fa46428d39129a232319820909d5644492dc40f10aea52ad",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/calculation/constraintTrialChoices.ts",
-      "category": "Error",
-      "message": "'origin' is possibly 'undefined'.",
-      "context": "if (origin.kind === 'operation' && origin.nodeId) {",
-      "scope": [
-        "FunctionDeclaration:constraintTrialChoices"
-      ],
-      "span": "origin",
-      "count": 2
     },
     {
       "fingerprint": "0b90a80efaeeea9645a63109197832f3adeaec369ff083dfe1c43f6d0e460b58",
@@ -1352,21 +1323,6 @@
         "ArrowFunction:()"
       ],
       "span": "document.ui.nodes[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "1a2916b0559982f65f8d44955479afc171646c9cbc6f06ce31743092fcaaa396",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/calculation/constraintTrialChoices.ts",
-      "category": "Error",
-      "message": "'origin' is possibly 'undefined'.",
-      "context": "const address = origin.portKeys[0], boundary = model.configuration.ports[address]?.boundary",
-      "scope": [
-        "FunctionDeclaration:constraintTrialChoices",
-        "VariableDeclaration:address"
-      ],
-      "span": "origin",
       "count": 1
     },
     {
@@ -2974,22 +2930,6 @@
       "count": 1
     },
     {
-      "fingerprint": "36f5b6c5d4e11f160b2a5edcc6f583e71d3442e2ed4168603b7f48c8258f94cc",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/calculation/constraintTrialChoices.ts",
-      "category": "Error",
-      "message": "'origin' is possibly 'undefined'.",
-      "context": "if (upper !== null && upper !== undefined) choices.push({ id: variable.id, kind: 'operation', change: { kind: 'operation', nodeId: origin.nodeId, upper }, nodeIds: [origin.nodeId], unit: 'operating_equivalent' })",
-      "scope": [
-        "FunctionDeclaration:constraintTrialChoices",
-        "PropertyAssignment:change",
-        "PropertyAssignment:nodeId"
-      ],
-      "span": "origin",
-      "count": 1
-    },
-    {
       "fingerprint": "3721b25e2b2e240fd90b290d207647b578793cf5392c474fb8916a426edc5088",
       "tool": "typescript",
       "code": 2532,
@@ -3448,24 +3388,6 @@
       "count": 1
     },
     {
-      "fingerprint": "3feb80239108b420ad98896da21ee7d9c92cea7035b3275a9dc01725d1af1c80",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/calculation/constraintTrialChoices.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "objective.coefficients.some(term => ['source', 'spill'].includes(model.provenance.variables[term.col].kind))).map(objective => ({",
-      "scope": [
-        "FunctionDeclaration:costAnalysisTargets",
-        "Call:model.request.objectives.filter()",
-        "ArrowFunction:(objective)",
-        "Call:objective.coefficients.some()",
-        "ArrowFunction:(term)"
-      ],
-      "span": "model.provenance.variables[term.col]",
-      "count": 1
-    },
-    {
       "fingerprint": "400d03b6175321e3fd9fee7c1ccae172f81c9cbdb69b866ee01120cc0f8ce778",
       "tool": "typescript",
       "code": 2322,
@@ -3480,22 +3402,6 @@
         "PropertyAssignment:issues"
       ],
       "span": "{ ...report.issues[0], resourceId: 'fluid:water', unitLabel: 'm^3/s' }",
-      "count": 1
-    },
-    {
-      "fingerprint": "4053ad692898208407989ac8a37a5a27ae3c391e340e1c033ae4d606679d174d",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/calculation/constraintTrialChoices.ts",
-      "category": "Error",
-      "message": "'origin' is possibly 'undefined'.",
-      "context": "choices.push({ id: variable.id, kind: 'splitter', change: { kind: 'splitter', nodeId: origin.nodeId, upper: variable.upper }, nodeIds: [origin.nodeId], resourceId: port?.resourceId, unit })",
-      "scope": [
-        "FunctionDeclaration:constraintTrialChoices",
-        "PropertyAssignment:change",
-        "PropertyAssignment:nodeId"
-      ],
-      "span": "origin",
       "count": 1
     },
     {
@@ -3969,21 +3875,6 @@
       ],
       "span": "entry",
       "count": 1
-    },
-    {
-      "fingerprint": "48714bd8f2c20b585961c27a8eb0064b5b61d4e9ce1a146621b866972e2a3d4d",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/calculation/constraintTrialChoices.ts",
-      "category": "Error",
-      "message": "'origin' is possibly 'undefined'.",
-      "context": "choices.push({ id: variable.id, kind: origin.kind, change: { kind: 'boundary', portKey: address, upper: boundary.capacity }, nodeIds: origin.nodeId ? [origin.nodeId] : [], resourceId: port?.resourceId, unit })",
-      "scope": [
-        "FunctionDeclaration:constraintTrialChoices",
-        "PropertyAssignment:nodeIds"
-      ],
-      "span": "origin",
-      "count": 2
     },
     {
       "fingerprint": "4883fc47272a6fdb0e13bcdda36a6386105c4667bc5c1d194267bf0a95637755",
@@ -7105,20 +6996,6 @@
       "count": 1
     },
     {
-      "fingerprint": "7f78dcadba7cb38f7ead87a90cb3fa9bac6631478f6ca268b48306d16ac93029",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/calculation/constraintTrialChoices.ts",
-      "category": "Error",
-      "message": "'origin' is possibly 'undefined'.",
-      "context": "} else if (origin.kind === 'source' || origin.kind === 'delivery' || origin.kind === 'spill') {",
-      "scope": [
-        "FunctionDeclaration:constraintTrialChoices"
-      ],
-      "span": "origin",
-      "count": 3
-    },
-    {
       "fingerprint": "8041900164fb7b843427e4d6840a086ceef405ebca65cb9cb94426e95c2b20ab",
       "tool": "typescript",
       "code": 2345,
@@ -7882,21 +7759,6 @@
       "count": 1
     },
     {
-      "fingerprint": "8ebc9f0febffd406fe46a3dc0c21c868265fe45f6008634e7b4c0306e4cfbf4b",
-      "tool": "typescript",
-      "code": 2538,
-      "file": "src/features/calculation/constraintTrialChoices.ts",
-      "category": "Error",
-      "message": "Type 'undefined' cannot be used as an index type.",
-      "context": "const address = origin.portKeys[0], boundary = model.configuration.ports[address]?.boundary",
-      "scope": [
-        "FunctionDeclaration:constraintTrialChoices",
-        "VariableDeclaration:boundary"
-      ],
-      "span": "address",
-      "count": 1
-    },
-    {
       "fingerprint": "8eecb2e7aefc7fb2b8219a8291d677dd141631b588a28bea36e4edc099dd21be",
       "tool": "typescript",
       "code": 2532,
@@ -7911,21 +7773,6 @@
         "ArrowFunction:()"
       ],
       "span": "input.recipes.r.inputs[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "8ff3bc9f4c3b66fbd91875eabdc7a6ec48c41907a73b54db759a30ad86c349cc",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/calculation/constraintTrialChoices.ts",
-      "category": "Error",
-      "message": "'origin' is possibly 'undefined'.",
-      "context": "const upper = model.configuration.machines[origin.nodeId]?.operatingUpper",
-      "scope": [
-        "FunctionDeclaration:constraintTrialChoices",
-        "VariableDeclaration:upper"
-      ],
-      "span": "origin",
       "count": 1
     },
     {
@@ -8619,21 +8466,6 @@
         "ArrowFunction:()"
       ],
       "span": "trial.input.configuration!.ports[portKey('r', 'b')]",
-      "count": 1
-    },
-    {
-      "fingerprint": "9d5f12e95a30cdf74d118bd747473559a6563637c61a10825d9f71b69bd5e613",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/calculation/constraintTrialChoices.ts",
-      "category": "Error",
-      "message": "'origin' is possibly 'undefined'.",
-      "context": "choices.push({ id: variable.id, kind: 'splitter', change: { kind: 'splitter', nodeId: origin.nodeId, upper: variable.upper }, nodeIds: [origin.nodeId], resourceId: port?.resourceId, unit })",
-      "scope": [
-        "FunctionDeclaration:constraintTrialChoices",
-        "PropertyAssignment:nodeIds"
-      ],
-      "span": "origin",
       "count": 1
     },
     {
@@ -9563,42 +9395,6 @@
       "count": 1
     },
     {
-      "fingerprint": "b05a994e3be13f52f505274b8a186dc2a499940cddf6742a80cb890d6f0e2ea5",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/calculation/constraintTrialChoices.ts",
-      "category": "Error",
-      "message": "'origin' is possibly 'undefined'.",
-      "context": "return model.ports.filter(port => origin.portKeys.includes(port.key)).map(port => port.resourceId)",
-      "scope": [
-        "FunctionDeclaration:costAnalysisTargets",
-        "Call:model.request.objectives.filter(objective => objective.coefficients.length > 0 && objective.coefficients.every(term => term.value > 0) && objective.coefficients.some(term => ['source', 'spill'].includes(model.provenance.variables[term.col].kind))).map()",
-        "ArrowFunction:(objective)",
-        "PropertyAssignment:resources",
-        "Call:objective.coefficients.flatMap()",
-        "ArrowFunction:(term)",
-        "Call:model.ports.filter()",
-        "ArrowFunction:(port)"
-      ],
-      "span": "origin",
-      "count": 1
-    },
-    {
-      "fingerprint": "b0723b3023deb2324e0f73a562607106edd28e689ac842865c62d16fe7e0211d",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/calculation/constraintTrialChoices.ts",
-      "category": "Error",
-      "message": "'origin' is possibly 'undefined'.",
-      "context": "if (upper !== null && upper !== undefined) choices.push({ id: variable.id, kind: 'operation', change: { kind: 'operation', nodeId: origin.nodeId, upper }, nodeIds: [origin.nodeId], unit: 'operating_equivalent' })",
-      "scope": [
-        "FunctionDeclaration:constraintTrialChoices",
-        "PropertyAssignment:nodeIds"
-      ],
-      "span": "origin",
-      "count": 1
-    },
-    {
       "fingerprint": "b07951085cec79e9594f11cf0897644ec1f16e66316272e1ae90f15cb8c21739",
       "tool": "typescript",
       "code": 2532,
@@ -10480,22 +10276,6 @@
       "count": 1
     },
     {
-      "fingerprint": "beee76dd8177e18cc26b2889c064877aeff511fe0533de178f8a6870f0953fea",
-      "tool": "typescript",
-      "code": 2322,
-      "file": "src/features/calculation/constraintTrialChoices.ts",
-      "category": "Error",
-      "message": "Type 'string | undefined' is not assignable to type 'string'.\n  Type 'undefined' is not assignable to type 'string'.",
-      "context": "choices.push({ id: variable.id, kind: origin.kind, change: { kind: 'boundary', portKey: address, upper: boundary.capacity }, nodeIds: origin.nodeId ? [origin.nodeId] : [], resourceId: port?.resourceId, unit })",
-      "scope": [
-        "FunctionDeclaration:constraintTrialChoices",
-        "PropertyAssignment:change",
-        "PropertyAssignment:portKey"
-      ],
-      "span": "portKey",
-      "count": 1
-    },
-    {
       "fingerprint": "bf5fdc886313b52cbe9086ee31ff5bec4cbba572d01a10cc4af39a5d31c16d58",
       "tool": "typescript",
       "code": 2345,
@@ -11007,20 +10787,6 @@
       ],
       "span": "first.registry.overrides['energy:thermal_rf']",
       "count": 1
-    },
-    {
-      "fingerprint": "c98cd8cec14c3d75de1c7179b5c42820ebf09bd6aa2a1d9024087b850688a1ff",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/calculation/constraintTrialChoices.ts",
-      "category": "Error",
-      "message": "'origin' is possibly 'undefined'.",
-      "context": "} else if (origin.kind === 'splitter' && origin.nodeId) {",
-      "scope": [
-        "FunctionDeclaration:constraintTrialChoices"
-      ],
-      "span": "origin",
-      "count": 2
     },
     {
       "fingerprint": "c990b04055d9dc0829c0d80a34ff28ff594a4d9175ce7984d22ea11fb0aca625",
@@ -14227,23 +13993,6 @@
         "ArrowFunction:()"
       ],
       "span": "saved.domain.recipes.cooling",
-      "count": 1
-    },
-    {
-      "fingerprint": "f82c98b384705a72853f94fa89671a5ddf66a4f6d0be6432edefaf7741df39a4",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/calculation/constraintTrialChoices.ts",
-      "category": "Error",
-      "message": "'origin' is possibly 'undefined'.",
-      "context": "const port = model.ports.find(item => origin.portKeys.includes(item.key))",
-      "scope": [
-        "FunctionDeclaration:constraintTrialChoices",
-        "VariableDeclaration:port",
-        "Call:model.ports.find()",
-        "ArrowFunction:(item)"
-      ],
-      "span": "origin",
       "count": 1
     },
     {

@@ -35,11 +35,12 @@ export function capacityAnalysisTargets(model: CompiledNetwork) {
  * @returns Cost-layer identities, priorities and participating resource labels.
  */
 export function costAnalysisTargets(model: CompiledNetwork) {
+  // LPRequestSchema bounds objective columns; assembleModel keeps provenance in the same column order.
   return model.request.objectives.filter(objective => objective.coefficients.length > 0 && objective.coefficients.every(term => term.value > 0) &&
-    objective.coefficients.some(term => ['source', 'spill'].includes(model.provenance.variables[term.col].kind))).map(objective => ({
+    objective.coefficients.some(term => ['source', 'spill'].includes(model.provenance.variables[term.col]!.kind))).map(objective => ({
     id: objective.id, priority: objective.priority,
     resources: [...new Set(objective.coefficients.flatMap(term => {
-      const origin = model.provenance.variables[term.col]
+      const origin = model.provenance.variables[term.col]!
       return model.ports.filter(port => origin.portKeys.includes(port.key)).map(port => port.resourceId)
     }))],
   }))
@@ -77,7 +78,8 @@ export function constraintTrialChoices(input: NetworkCompileInput): { model: Com
   const units = new UnitSystem(model.environment)
   const choices: ConstraintTrialChoice[] = []
   for (const [index, variable] of model.request.variables.entries()) {
-    const origin = model.provenance.variables[index]
+    // assembleModel creates each variable and its provenance together, in column order.
+    const origin = model.provenance.variables[index]!
     if (variable.upper === null) continue
     const port = model.ports.find(item => origin.portKeys.includes(item.key))
     const unit = port ? units.expression(port.unit).toString() : ''
@@ -87,7 +89,8 @@ export function constraintTrialChoices(input: NetworkCompileInput): { model: Com
     } else if (origin.kind === 'splitter' && origin.nodeId) {
       choices.push({ id: variable.id, kind: 'splitter', change: { kind: 'splitter', nodeId: origin.nodeId, upper: variable.upper }, nodeIds: [origin.nodeId], resourceId: port?.resourceId, unit })
     } else if (origin.kind === 'source' || origin.kind === 'delivery' || origin.kind === 'spill') {
-      const address = origin.portKeys[0], boundary = model.configuration.ports[address]?.boundary
+      // assembleModel records exactly [port.key] for source, delivery and spill variables.
+      const address = origin.portKeys[0]!, boundary = model.configuration.ports[address]?.boundary
       if (!boundary || boundary.kind === 'forbid_spill' || boundary.capacity === null || (boundary.kind === 'delivery' && boundary.mode === 'exact')) continue
       choices.push({ id: variable.id, kind: origin.kind, change: { kind: 'boundary', portKey: address, upper: boundary.capacity }, nodeIds: origin.nodeId ? [origin.nodeId] : [], resourceId: port?.resourceId, unit })
     }
