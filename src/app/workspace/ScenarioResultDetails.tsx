@@ -39,7 +39,7 @@ export function ScenarioResultDetails({ baseline, candidate }: { baseline: Scena
           const display = (value: number | null | undefined) => value == null ? t('scenario.unknown') : metric === 'utilization' ? `${number(value * 100)}%` : number(value)
           return <tr key={`${item.nodeId}:${metric}`}><th>{names(name(baseline, item.nodeId), name(candidate, item.nodeId))} · {t(`trial.installation.${metric}`)}</th>
             <td>{item.baselinePresent ? display(item.baseline?.[metric]) : t('scenario.absent')}</td><td>{item.candidatePresent ? display(item.candidate?.[metric]) : t('scenario.absent')}</td>
-            <td>{item.comparable ? metric === 'utilization' && item.delta?.[metric] != null ? t('scenario.percentagePoints', { value: number(item.delta[metric]! * 100) }) : display(item.delta?.[metric]) : item.baselinePresent && item.candidatePresent ? t('scenario.quantityDifferent') : t('scenario.notCompared')}</td></tr>
+            <td>{item.comparable ? metric === 'utilization' && item.delta?.[metric] != null ? t('scenario.percentagePoints', { value: number(item.delta[metric] * 100) }) : display(item.delta?.[metric]) : item.baselinePresent && item.candidatePresent ? t('scenario.quantityDifferent') : t('scenario.notCompared')}</td></tr>
         }))}
       </tbody></table>
     </>}

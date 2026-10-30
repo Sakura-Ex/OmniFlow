@@ -70,7 +70,7 @@ export function ConstructionReportDialog({ onClose }: { onClose: () => void }) {
       <label>{t('build.groupFilter')}<select aria-label={t('build.groupFilter')} value={groupFilter} onChange={event => setGroupFilter(event.target.value)}>
         <option value="">{t('build.allGroups')}</option><option value="null">{t('build.ungrouped')}</option>
         {groups.map(group => <option key={group.id} value={JSON.stringify(group.id)}>{group.name} · {group.id}</option>)}
-        {groupMissing && <option value={groupFilter} disabled>{t('build.missingGroupOption', { id: groupId! })}</option>}
+        {groupMissing && <option value={groupFilter} disabled>{t('build.missingGroupOption', { id: groupId })}</option>}
       </select></label>
       {groupMissing && <p role="alert">{t('build.missingGroup')}</p>}
       <p>{t('build.groupScope')}</p>

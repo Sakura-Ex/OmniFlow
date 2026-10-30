@@ -190,7 +190,7 @@ export function ConstraintTrialDialog({ limitId, request, onClose }: {
     </section>}
     {candidate && <section aria-label={t('trial.comparison')}>
       {searchCombinations && <h3>{t('trial.planNumber', { number: selectedTrial + 1, count: candidate.trial.changes.length })}</h3>}
-      <p>{t('trial.status', { before: t(`trial.status.${result!.baseline!.status}`), after: t(`trial.status.${candidate.response.status}`) })}</p>
+      <p>{t('trial.status', { before: t(`trial.status.${result.baseline!.status}`), after: t(`trial.status.${candidate.response.status}`) })}</p>
       <ul>{candidate.trial.changes.map((item, index) => {
         const change = item.change
         const nodeId = 'nodeId' in change ? change.nodeId : prepared.model?.ports.find(port => port.key === change.portKey)?.nodeId
@@ -214,7 +214,7 @@ export function ConstraintTrialDialog({ limitId, request, onClose }: {
       <table><thead><tr><th>{t('trial.quantity')}</th><th>{t('trial.baseline')}</th><th>{t('trial.candidate')}</th></tr></thead><tbody>
         {quantities.map((origin, index) => {
           const label = origin.unit === 'operating_equivalent' ? t('problem.equivalentMachines') : origin.unit ?? t('problem.unknownUnit')
-          return <tr key={index}><th>{origin.nodeId ? name(origin.nodeId) : ''} · {t(`trial.quantityKind.${origin.kind}`)} {origin.resourceId} ({label})</th><td>{number(result!.baseline?.solution?.values[index])}</td><td>{number(candidate.response.solution?.values[index])}</td></tr>
+          return <tr key={index}><th>{origin.nodeId ? name(origin.nodeId) : ''} · {t(`trial.quantityKind.${origin.kind}`)} {origin.resourceId} ({label})</th><td>{number(result.baseline?.solution?.values[index])}</td><td>{number(candidate.response.solution?.values[index])}</td></tr>
         })}
       </tbody></table><p>{t('trial.jointCaveat')}</p>
     </section>}
