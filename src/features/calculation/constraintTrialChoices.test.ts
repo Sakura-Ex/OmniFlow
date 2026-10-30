@@ -1,5 +1,8 @@
 import { expect, it } from 'vitest'
 import { compilerFixture } from '../../../fixtures/compiler/cases'
+import { splitterFixture } from '../../../fixtures/compiler/splitterCases'
+import { fixtureValue } from '../../../fixtures/assertions'
+import { splitterNode } from '../../../fixtures/graphNodes'
 import { constraintTrialChoices, constraintTrialInstallation } from './constraintTrialChoices'
 import { portKey } from '@/common/utils/portAddress'
 import { installationInputs } from '../../../fixtures/compiler/installationCases'
@@ -33,6 +36,32 @@ it('offers finite adjustable constraints and excludes exact delivery and unbound
   const choice = constraintTrialChoices(input).choices.find(item => item.kind === 'operation')!
   expect(choice.change).toEqual({ kind: 'operation', nodeId: 'r', upper: 2 })
   expect(choice.unit).toBe('operating_equivalent')
+})
+
+it('lists finite splitter throughput and each explicit boundary in compiled column order', () => {
+  const input = splitterFixture()
+  splitterNode(input.nodes.find(node => node.id === 'f')).data.capacity = 2.5
+  const configuration = fixtureValue(input.configuration)
+  const source = portKey('s', 's'), delivery = portKey('t', 't'), spill = portKey('u', 'u')
+  fixtureValue(configuration.ports[delivery]).boundary = { kind: 'delivery', mode: 'at_least', amount: 0.5, capacity: 1 }
+  fixtureValue(configuration.ports[spill]).boundary = { kind: 'spill', capacity: 3 }
+  const before = structuredClone(input)
+
+  const { model, choices } = constraintTrialChoices(input)
+
+  expect(choices).toEqual([
+    { id: 'splitter:f', kind: 'splitter', change: { kind: 'splitter', nodeId: 'f', upper: 2.5 }, nodeIds: ['f'], resourceId: 'item:ore', unit: '个/s' },
+    { id: `source:${source}`, kind: 'source', change: { kind: 'boundary', portKey: source, upper: 10 }, nodeIds: ['s'], resourceId: 'item:ore', unit: '个/s' },
+    { id: `delivery:${delivery}`, kind: 'delivery', change: { kind: 'boundary', portKey: delivery, upper: 1 }, nodeIds: ['t'], resourceId: 'item:ore', unit: '个/s' },
+    { id: `spill:${spill}`, kind: 'spill', change: { kind: 'boundary', portKey: spill, upper: 3 }, nodeIds: ['u'], resourceId: 'item:ore', unit: '个/s' },
+  ])
+  expect(model.request.variables).toEqual([
+    { id: 'splitter:f', lower: 0, upper: 2.5 },
+    { id: `source:${source}`, lower: 0, upper: 10 },
+    { id: `delivery:${delivery}`, lower: 0.5, upper: 1 },
+    { id: `spill:${spill}`, lower: 0, upper: 3 },
+  ])
+  expect(input).toEqual(before)
 })
 
 it('offers one entry per shared capacity pool in quantity units', () => {

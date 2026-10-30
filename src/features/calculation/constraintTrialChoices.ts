@@ -88,11 +88,13 @@ export function constraintTrialChoices(input: NetworkCompileInput): { model: Com
       if (upper !== null && upper !== undefined) choices.push({ id: variable.id, kind: 'operation', change: { kind: 'operation', nodeId: origin.nodeId, upper }, nodeIds: [origin.nodeId], unit: 'operating_equivalent' })
     } else if (origin.kind === 'splitter' && origin.nodeId) {
       choices.push({ id: variable.id, kind: 'splitter', change: { kind: 'splitter', nodeId: origin.nodeId, upper: variable.upper }, nodeIds: [origin.nodeId], resourceId: port?.resourceId, unit })
-    } else if (origin.kind === 'source' || origin.kind === 'delivery' || origin.kind === 'spill') {
-      // assembleModel records exactly [port.key] for source, delivery and spill variables.
+    } else {
+      // Supported graph entry points ensure nonempty node IDs, retained by collectPorts.
+      // assembleModel adds only source/delivery/spill variables beyond operations and splitters.
+      // Each boundary origin carries port.nodeId and exactly [port.key] from assembleModel.
       const address = origin.portKeys[0]!, boundary = model.configuration.ports[address]?.boundary
       if (!boundary || boundary.kind === 'forbid_spill' || boundary.capacity === null || (boundary.kind === 'delivery' && boundary.mode === 'exact')) continue
-      choices.push({ id: variable.id, kind: origin.kind, change: { kind: 'boundary', portKey: address, upper: boundary.capacity }, nodeIds: origin.nodeId ? [origin.nodeId] : [], resourceId: port?.resourceId, unit })
+      choices.push({ id: variable.id, kind: boundary.kind, change: { kind: 'boundary', portKey: address, upper: boundary.capacity }, nodeIds: [origin.nodeId!], resourceId: port?.resourceId, unit })
     }
   }
   for (const [id, origin] of Object.entries(model.provenance.rows)) {
