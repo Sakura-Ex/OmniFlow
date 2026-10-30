@@ -11,8 +11,9 @@ import { ModifierCardShell } from '@/features/recipe/components/ModifierCardShel
 import { BatchModifiersEditor } from './BatchModifiersEditor'
 
 const hooks = vi.hoisted(() => ({ slots: [] as unknown[], cursor: 0, draft: null as EditorDraft | null, commit: null as ((action: () => void) => void) | null }))
+const isUpdater = (value: unknown): value is (...args: unknown[]) => unknown => typeof value === 'function'
 vi.mock('react', async original => ({ ...await original<typeof import('react')>(),
-  useState: (initial: unknown) => { const index = hooks.cursor++; if (!(index in hooks.slots)) hooks.slots[index] = typeof initial === 'function' ? initial() : initial; return [hooks.slots[index], (value: unknown) => { hooks.slots[index] = typeof value === 'function' ? value(hooks.slots[index]) : value }] },
+  useState: (initial: unknown) => { const index = hooks.cursor++; if (!(index in hooks.slots)) hooks.slots[index] = isUpdater(initial) ? initial() : initial; return [hooks.slots[index], (value: unknown) => { hooks.slots[index] = isUpdater(value) ? value(hooks.slots[index]) : value }] },
   useMemo: (calculate: () => unknown) => calculate(),
 }))
 vi.mock('@/common/components/DocumentEditContext', () => ({ useDocumentEdit: () => hooks.commit }))
@@ -49,7 +50,8 @@ const render = () => { hooks.cursor = 0; return elements(BatchModifiersEditor({ 
 const choose = (value: string) => render().find(control => control.props['aria-label'] === 'batchModifier.modifier')!.props.onChange!(value)
 const card = () => render().find(control => control.type === ModifierCardShell) as unknown as ReactElement<Parameters<typeof ModifierCardShell>[0]>
 const apply = () => render().find(control => control.type === 'form')!.props.onSubmit!({ preventDefault: vi.fn() })
-const button = () => render().find(control => control.type === 'button' && String(control.props.children).startsWith('batchModifier.apply'))!
+const startsWithText = (node: ReactNode, prefix: string): boolean => typeof node === 'string' ? node.startsWith(prefix) : Array.isArray(node) ? node.some((child: ReactNode) => startsWithText(child, prefix)) : false
+const button = () => render().find(control => control.type === 'button' && startsWithText(control.props.children, 'batchModifier.apply'))!
 beforeEach(() => {
   hooks.slots = []; hooks.cursor = 0; hooks.draft = null; identity = {}
   useCanvasStore.getState().resetCanvas(); useRecipeStore.setState({ recipes: {} })

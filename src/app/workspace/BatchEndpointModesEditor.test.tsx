@@ -11,8 +11,9 @@ import { portKey } from '@/common/utils/portAddress'
 import { BatchEndpointModesEditor } from './BatchEndpointModesEditor'
 
 const hooks = vi.hoisted(() => ({ slots: [] as unknown[], cursor: 0, draft: null as EditorDraft | null, commit: null as ((action: () => void) => void) | null }))
+const isUpdater = (value: unknown): value is (...args: unknown[]) => unknown => typeof value === 'function'
 vi.mock('react', async original => ({ ...await original<typeof import('react')>(),
-  useState: (initial: unknown) => { const index = hooks.cursor++; if (!(index in hooks.slots)) hooks.slots[index] = typeof initial === 'function' ? initial() : initial; return [hooks.slots[index], (value: unknown) => { hooks.slots[index] = typeof value === 'function' ? value(hooks.slots[index]) : value }] },
+  useState: (initial: unknown) => { const index = hooks.cursor++; if (!(index in hooks.slots)) hooks.slots[index] = isUpdater(initial) ? initial() : initial; return [hooks.slots[index], (value: unknown) => { hooks.slots[index] = isUpdater(value) ? value(hooks.slots[index]) : value }] },
   useMemo: (calculate: () => unknown) => calculate(),
 }))
 vi.mock('@/common/components/DocumentEditContext', () => ({ useDocumentEdit: () => hooks.commit }))
@@ -49,7 +50,8 @@ const getDocumentIdentity = () => identity
 const render = () => { hooks.cursor = 0; return elements(BatchEndpointModesEditor({ selection, getDocumentIdentity })) }
 const mode = (value: string) => render().find(control => control.props['aria-label'] === 'batchEndpoint.mode')!.props.onChange!(value)
 const apply = () => render().find(control => control.type === 'form')!.props.onSubmit!({ preventDefault: vi.fn() })
-const applyButton = () => render().find(control => control.type === 'button' && String(control.props.children).startsWith('batchEndpoint.apply'))!
+const startsWithText = (node: ReactNode, prefix: string): boolean => typeof node === 'string' ? node.startsWith(prefix) : Array.isArray(node) ? node.some((child: ReactNode) => startsWithText(child, prefix)) : false
+const applyButton = () => render().find(control => control.type === 'button' && startsWithText(control.props.children, 'batchEndpoint.apply'))!
 const boundary = (id: string) => useCanvasStore.getState().networkConfiguration.ports[portKey(id, 'p')].boundary
 beforeEach(() => {
   hooks.slots = []; hooks.cursor = 0; hooks.draft = null; identity = {}
@@ -154,7 +156,7 @@ it('follows authoritative changes after a no-op choice before capturing the next
 
 it('retains the draft and rolls back the whole configuration after transaction failure', () => {
   const before = structuredClone(useCanvasStore.getState().networkConfiguration)
-  hooks.commit = vi.fn(action => history.commit(() => { action(); throw new Error('transaction failed') }))
+  hooks.commit = vi.fn((action: () => void) => history.commit(() => { action(); throw new Error('transaction failed') }))
   mode('spill'); apply(); render()
   expect(useCanvasStore.getState().networkConfiguration).toEqual(before)
   expect(hooks.draft?.dirty).toBe(true)
