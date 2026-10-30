@@ -60,7 +60,8 @@ export class UnitRegistry {
    */
   normalize(expression: UnitExpression, ancestors: string[] = [], allowOffset = false): NormalizedUnit {
     let scale = 1
-    const dimensions: Record<string, number> = Object.create(null)
+    const dimensions: Record<string, number> = {}
+    Object.setPrototypeOf(dimensions, null)
     for (const factor of expression) {
       if (!Number.isSafeInteger(factor.exponent)) throw new Error('Unit powers must be integers')
       const def = this.definitions.find((d) => d.id === factor.baseUnitId)

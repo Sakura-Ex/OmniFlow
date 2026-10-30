@@ -3,6 +3,9 @@ import { describe, expect, it } from 'vitest'
 import baseline from '../../../fixtures/canvas/baseline.json'
 import { readCanvasDocument, validateCanvasDocument, encodeCanvasDocument } from './canvasDocument'
 import { UnitSystem } from '@/common/units/UnitSystem'
+import { DEFAULT_UNIT_SNAPSHOT } from '@/common/units/defaults'
+import { UnitSnapshotSchema } from '@/common/schemas/units.schema'
+import { ResourceSchema } from '@/common/schemas/resource.schema'
 import { runModifierPipeline } from '@/features/modifier/modifier.pipeline'
 import { createExampleDocument } from './exampleDocuments'
 
@@ -73,6 +76,42 @@ describe('current document validation', () => {
     const units = new UnitSystem(restored.environment)
     expect(units.unit('custom').conversionScale(units.unit('J'))).toBe(2)
     expect(runModifierPipeline(restored.domain.recipes['node-2'], restored.environment).final_ports.every(({ port }) => Number.isFinite(port.quantity_amount))).toBe(true)
+  })
+
+  it('reconstructs JSON expressions, prefixes, derived relations and environment', () => {
+    const units = new UnitSystem(DEFAULT_UNIT_SNAPSHOT)
+    const rawSnapshot: unknown = JSON.parse(JSON.stringify(units.snapshot))
+    // JSON omits the undefined derived fields added to atomic definitions by the registry.
+    expect(rawSnapshot).toStrictEqual(DEFAULT_UNIT_SNAPSHOT)
+    const restored = new UnitSystem(UnitSnapshotSchema.parse(rawSnapshot))
+    expect(restored.snapshot).toEqual(units.snapshot)
+    expect(restored.ticksToSeconds(20)).toBe(1)
+    const quantitySchema = ResourceSchema.pick({ unit: true }).required()
+    const cases = [
+      {
+        expression: units.unit('g').withPrefix('k').expression,
+        expectedExpression: [{ baseUnitId: 'g', prefixId: 'k', exponent: 1 }],
+        normalized: { scale: 1000, dimensions: { g: 1 } },
+      },
+      {
+        expression: units.unit('m').divide(units.unit('s')).expression,
+        expectedExpression: [{ baseUnitId: 'm', exponent: 1 }, { baseUnitId: 's', exponent: -1 }],
+        normalized: { scale: 1, dimensions: { m: 1, s: -1 } },
+      },
+      {
+        expression: units.unit('EU').divide(units.unit('tick')).expression,
+        expectedExpression: [{ baseUnitId: 'EU', exponent: 1 }, { baseUnitId: 'tick', exponent: -1 }],
+        normalized: { scale: 20, dimensions: { EU: 1, s: -1 } },
+      },
+    ]
+    for (const { expression, expectedExpression, normalized } of cases) {
+      const rawQuantity: unknown = JSON.parse(JSON.stringify({ value: 1.25, unit: expression }))
+      expect(rawQuantity).toStrictEqual({ value: 1.25, unit: expectedExpression })
+      const quantity = quantitySchema.parse(rawQuantity)
+      const actual = restored.registry.normalize(quantity.unit)
+      expect(actual).toEqual(units.registry.normalize(expression))
+      expect(actual).toEqual(normalized)
+    }
   })
 
   it('resolves optional current units against the owning registry and rejects undeclared atoms', () => {

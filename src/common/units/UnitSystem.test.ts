@@ -18,6 +18,12 @@ describe('composable unit algebra', () => {
     expect(Quantity.of(3, m).pow(2).value).toBe(9)
     expect(units.registry.normalize(m.divide(m).expression)).toEqual({ scale: 1, dimensions: {} })
   })
+  it.each(['__proto__', 'constructor', 'toString'])('normalizes and cancels the registered unit ID %s', (id) => {
+    const custom = new UnitSystem({ ...DEFAULT_UNIT_SNAPSHOT, definitions: [...DEFAULT_UNIT_SNAPSHOT.definitions, { id, symbol: id }] })
+    const unit = custom.unit(id)
+    expect(custom.registry.normalize(unit.pow(2).expression)).toEqual({ scale: 1, dimensions: { [id]: 2 } })
+    expect(custom.registry.normalize(unit.divide(unit).expression)).toEqual({ scale: 1, dimensions: {} })
+  })
   it('expands explicit derived relations without guessing cross-resource relationships', () => {
     expect(units.unit('W').conversionScale(units.unit('J').divide(s))).toBe(1)
     expect(() => Quantity.of(1, g).add(Quantity.of(1, s))).toThrow('Incompatible')
@@ -85,13 +91,6 @@ describe('single rate adapter', () => {
   })
   it.each([0, -1, NaN, Infinity])('rejects invalid cycles %s', (duration) => {
     expect(() => units.toRate(2, g.expression, 'per_cycle', duration)).toThrow()
-  })
-  it('reconstructs JSON expressions, prefixes, derived relations and environment', () => {
-    const restored = new UnitSystem(JSON.parse(JSON.stringify(units.snapshot)))
-    for (const expression of [g.withPrefix('k').expression, m.divide(s).expression, units.unit('EU').divide(units.unit('tick')).expression]) {
-      const quantity = JSON.parse(JSON.stringify({ value: 1.25, unit: expression }))
-      expect(restored.registry.normalize(quantity.unit)).toEqual(units.registry.normalize(expression))
-    }
   })
 })
 
