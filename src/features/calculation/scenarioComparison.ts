@@ -56,7 +56,7 @@ export function compareScenarioObjectives(baseline: ScenarioCalculation, candida
     const tolerance = objective ? 2 * (objective.abs_tolerance + objective.rel_tolerance * Math.max(Math.abs(before ?? 0), Math.abs(after ?? 0))) : 0
     const proven = baseline.response.status === 'success' && candidate.response.status === 'success' && delta !== null
     return { id, baseline: before, candidate: after, delta,
-      conclusion: !comparable ? 'incomparable' : !proven ? 'unproven' : delta! < -tolerance ? 'improved' : delta! > tolerance ? 'worsened' : 'unchanged' }
+      conclusion: !comparable ? 'incomparable' : !proven ? 'unproven' : delta < -tolerance ? 'improved' : delta > tolerance ? 'worsened' : 'unchanged' }
   })
 }
 
@@ -174,7 +174,7 @@ export function compareScenarioQuantities(baseline: ScenarioCalculation, candida
     const left = before.get(id), right = after.get(id)
     const comparable = sameEnvironment && !!left && !!right && left.meaning === right.meaning
     return { id, baseline: left?.quantity ?? null, candidate: right?.quantity ?? null, comparable,
-      delta: comparable ? quantityDelta(left!.quantity.value, right!.quantity.value) : null }
+      delta: comparable ? quantityDelta(left.quantity.value, right.quantity.value) : null }
   })
 }
 

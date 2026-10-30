@@ -7,7 +7,7 @@
     "configHash": "bfdd43b704182a229586121f6b2d8e1c4e277b9137800aa2c21e7662b5f0345f",
     "fingerprintVersion": 2
   },
-  "total": 938,
+  "total": 937,
   "diagnostics": [
     {
       "fingerprint": "0071f053cdbf7d7985945be29bf956b98ab4c782284b977ec5d3e32946f71648",
@@ -12757,24 +12757,6 @@
         "ArrowFunction:()"
       ],
       "span": "useRecipeStore.getState().recipes.r",
-      "count": 1
-    },
-    {
-      "fingerprint": "e848ea33bb41026d1bdb4be5df1e9b53c880982382cc7d721ab82ca8aa9b8882",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/calculation/scenarioComparison.test.ts",
-      "category": "Error",
-      "message": "'candidate.recipes.r' is possibly 'undefined'.",
-      "context": "candidate.recipes.r.duration_seconds = 100",
-      "scope": [
-        "Call:it('captures both inputs before dispatch, validates separate responses and preserves original inputs')",
-        "ArrowFunction:()",
-        "VariableDeclaration:solve",
-        "Call:vi.fn()",
-        "ArrowFunction:(request: LPRequest)"
-      ],
-      "span": "candidate.recipes.r",
       "count": 1
     },
     {

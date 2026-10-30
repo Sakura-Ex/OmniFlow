@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest'
 import { compilerFixture } from '../../../fixtures/compiler/cases'
 import responses from '../../../fixtures/diagnostics/responses.json'
-import { LPResponseSchema, type LPRequest } from '@/common/types/lp'
+import { LPResponseSchema, type LPRequest, type LPResponse } from '@/common/types/lp'
 import { compileNetwork } from './networkCompiler'
 import { compareScenarioObjectives, compareScenarioQuantities, compareScenarioInstallations, runScenarioComparison } from './scenarioComparison'
 
@@ -47,11 +47,15 @@ it('keeps missing solutions unknown and never treats them as zero', () => {
 it('captures both inputs before dispatch, validates separate responses and preserves original inputs', async () => {
   const baseline = compilerFixture(), candidate = compilerFixture(), original = structuredClone(baseline)
   const expected = compileNetwork(candidate).fingerprint
-  const solve = vi.fn(async (request: LPRequest) => {
-    candidate.recipes.r.duration_seconds = 100
-    return infeasible(request)
-  })
-  const result = await runScenarioComparison({ baseline, candidate, requestPrefix: 'compare', budgetMs: 1000, isCurrent: () => true, solve })
+  const solve = vi.fn((request: LPRequest) => new Promise<LPResponse>(resolve => {
+    candidate.recipes.r!.duration_seconds = 100
+    resolve(infeasible(request))
+  }))
+  const pending = runScenarioComparison({ baseline, candidate, requestPrefix: 'compare', budgetMs: 1000, isCurrent: () => true, solve })
+  expect(candidate.recipes.r).toMatchObject({ duration_seconds: 100 })
+  expect(solve).toHaveBeenCalledTimes(1)
+  expect(solve.mock.results[0]?.value).toBeInstanceOf(Promise)
+  const result = await pending
   expect(solve.mock.calls.map(([request]) => request.request_id)).toEqual(['compare:0', 'compare:1'])
   expect(result.candidate?.model.fingerprint).toBe(expected)
   expect(result.objectives.every(item => item.delta === null)).toBe(true)
@@ -62,12 +66,20 @@ it('discards cancelled responses and bounds total time', async () => {
   const input = compilerFixture()
   const options = { baseline: input, candidate: input, requestPrefix: 'compare', budgetMs: 1000 }
   let current = true
-  const solve = vi.fn(async (request: LPRequest) => { current = false; return infeasible(request) })
-  expect(await runScenarioComparison({ ...options, isCurrent: () => current, solve })).toEqual({ status: 'cancelled', objectives: [] })
+  const solve = vi.fn((request: LPRequest) => new Promise<LPResponse>(resolve => {
+    current = false
+    resolve(infeasible(request))
+  }))
+  const cancelled = runScenarioComparison({ ...options, isCurrent: () => current, solve })
+  expect(current).toBe(false)
+  expect(await cancelled).toEqual({ status: 'cancelled', objectives: [] })
   expect(solve).toHaveBeenCalledTimes(1)
   let clock = 0
   const partial = await runScenarioComparison({ ...options, now: () => clock, isCurrent: () => true,
-    solve: async request => { if (request.request_id.endsWith(':1')) clock = 1001; return infeasible(request) } })
+    solve: request => new Promise<LPResponse>(resolve => {
+      if (request.request_id.endsWith(':1')) clock = 1001
+      resolve(infeasible(request))
+    }) })
   expect(partial.status).toBe('budget_exhausted')
   expect(partial.baseline).toBeDefined(); expect(partial.candidate).toBeUndefined()
 })
