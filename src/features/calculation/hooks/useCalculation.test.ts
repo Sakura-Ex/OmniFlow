@@ -37,7 +37,7 @@ beforeEach(() => {
 })
 afterEach(() => { act(() => { useCanvasStore.setState(canvas, true); useRecipeStore.setState(recipes, true); useSettingsStore.setState(settings, true) }) })
 it('compiles real stores and publishes accepted projections through a real React subscription', async () => {
-  vi.mocked(requestCalculation).mockImplementation(async request => response(request))
+  vi.mocked(requestCalculation).mockImplementation(request => Promise.resolve(response(request)))
   mount(createElement(Controls)); click(button('Calculate'))
   await eventually(() => expect(useCanvasStore.getState().calculationStatus).toBe('feasible'))
   expect(useCanvasStore.getState().systemInputs).toEqual({ 'item:ore': 10 }); expect(useCanvasStore.getState().systemOutputs).toEqual({ 'item:plate': 10 })
@@ -86,7 +86,7 @@ it('unsubscribes stores on unmount and presents transport failures without accep
 
 it.each(JSON.parse(rejectionJson) as Array<{ id: string; http_status: number; response: { diagnostics: Array<{ message: string }> } }>)('presents $id through the real response reader as input failure', async fixture => {
   const transport = await vi.importActual<typeof import('../calculationTransport')>('../calculationTransport')
-  const send: typeof fetch = async () => Response.json(fixture.response, { status: fixture.http_status })
+  const send: typeof fetch = () => Promise.resolve(Response.json(fixture.response, { status: fixture.http_status }))
   vi.mocked(requestCalculation).mockImplementation((request, options) => transport.requestCalculation(request, {
     ...options, backendUrl: 'http://solver.invalid', fetch: send,
   }))
@@ -113,6 +113,9 @@ it.each([
   await eventually(() => expect(useCanvasStore.getState().error).toContain('underflow to zero'))
   const state = useCanvasStore.getState()
   expect(requestCalculation).not.toHaveBeenCalled()
-  expect(state.calculationIssues).toEqual([{ node_id: nodeId, path: [portKey(nodeId, portId)], code: 'compile_error', message: expect.stringContaining('underflow to zero') }])
+  const issues = state.calculationIssues
+  expect(issues).toHaveLength(1)
+  expect(issues[0]).toMatchObject({ node_id: nodeId, path: [portKey(nodeId, portId)], code: 'compile_error' })
+  expect(issues[0]?.message).toContain('underflow to zero')
   expect(document.querySelector('output')?.textContent).toContain('underflow to zero')
 })

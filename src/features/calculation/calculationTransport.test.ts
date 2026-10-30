@@ -9,9 +9,12 @@ const request = (id = 'queued/request') => LPRequestSchema.parse({ ...fixtureVal
 const backendUrl = 'http://solver.test'
 const evidence = (id = 'queued/request') => LPResponseSchema.parse({ ...fixtureValue(responses[0]).original,
   request_id: id, document_revision: request().document_revision, compiler_fingerprint: request().compiler_fingerprint, model_stats: null })
-const pendingFetch = () => vi.fn<typeof fetch>((_url, init) => init?.method === 'DELETE'
-  ? Promise.resolve(Response.json({ cancelled: true }))
-  : new Promise((_resolve, reject) => init?.signal?.addEventListener('abort', () => reject(init.signal!.reason), { once: true })))
+const pendingFetch = () => vi.fn<typeof fetch>((_url, init) => {
+  const signal = init?.signal
+  return init?.method === 'DELETE'
+    ? Promise.resolve(Response.json({ cancelled: true }))
+    : new Promise((_resolve, reject) => signal?.addEventListener('abort', () => reject(signal.reason instanceof Error ? signal.reason : new Error(String(signal.reason))), { once: true }))
+})
 
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
 

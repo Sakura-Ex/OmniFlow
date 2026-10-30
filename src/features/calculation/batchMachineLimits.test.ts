@@ -142,8 +142,11 @@ describe('batch operating upper bounds', () => {
     current.recipes.r.inputs = []
     current.edges = [] // Unselected connectivity changes do not change the reviewed machine field.
     current.configuration.minimizeMachines = { priority: 20, weight: 2, scale: 3 }
-    const address = Object.keys(current.configuration.ports)[0]
-    current.configuration.ports[address].boundary = { kind: 'source', capacity: 123 }
+    const [address] = Object.keys(current.configuration.ports)
+    if (address === undefined) throw new Error('Expected a configured port address')
+    const port = current.configuration.ports[address]
+    if (port === undefined) throw new Error(`Expected configured port ${address}`)
+    port.boundary = { kind: 'source', capacity: 123 }
     const result = prepareMachineLimitBatch(preview, 1, current)
     if (!result.ok) throw new Error(result.message)
     expect(result.configuration.minimizeMachines).toEqual(current.configuration.minimizeMachines)

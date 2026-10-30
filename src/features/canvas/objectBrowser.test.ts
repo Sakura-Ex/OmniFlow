@@ -126,7 +126,7 @@ it('keeps explicit utility input/output resources searchable when a recipe canno
 it('retains real type-generated utility resources from authoritative recipes after modifier failure', () => {
   const data = input()
   const machine = ensureRecipeDataShape({ ...recipe, recipe_type_id: 'gt_electric', recipe_type_parameters: { eu_per_tick: 32 } })
-  machine.active_modifiers!.push({ instance_id: 'bad', definition_id: 'missing-modifier', uiState: {} })
+  machine.active_modifiers.push({ instance_id: 'bad', definition_id: 'missing-modifier', uiState: {} })
   data.recipes['press-42'] = machine
   const objects = deriveBrowserObjects(data)
   expect(objects[0].hasIssue).toBe(true)

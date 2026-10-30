@@ -23,7 +23,7 @@ describe('resource network overview', () => {
     for (const policy of [undefined, { installed: 3, operatingUpper: 2, existing: 0 }, { installed: null, operatingUpper: null }, { installed: 0, operatingUpper: 3 }]) {
       input.configuration.machines = policy ? { r: policy } : {}
       const network = inspectResourceNetworks(input).networkByPort.get(portKey('r', 'in'))!
-      const limit = network.limits[0]
+      const limit = fixtureValue(network.limits[0])
       expect(limit.kind).toBe('machine')
       if (limit.kind !== 'machine') throw new Error('Expected machine')
       const model = compileNetwork({ ...input, requestId: 'limits', documentRevision: 1 })
