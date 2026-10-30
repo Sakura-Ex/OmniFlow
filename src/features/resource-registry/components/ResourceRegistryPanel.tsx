@@ -84,11 +84,7 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
 
   const [tab, setTab] = useState<ResourceRegistryTab>('categories')
 
-  const [draft, setDraft] = useState<DraftState>(() => ({
-    categories: JSON.parse(JSON.stringify(categories)),
-    overrides: JSON.parse(JSON.stringify(overrides)),
-    entries: JSON.parse(JSON.stringify(entries)),
-  }))
+  const [draft, setDraft] = useState<DraftState>(() => JSON.parse(JSON.stringify({ categories, overrides, entries })) as DraftState)
 
   const [newCatIds, setNewCatIds] = useState<Record<string, string>>({})
   const [ovEdits, setOvEdits] = useState<Record<string, { cat: string; asset: string }>>({})

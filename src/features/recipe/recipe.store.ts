@@ -81,7 +81,7 @@ function stripComputed(recipe: RecipeNodeData): RecipeNodeData {
   void _computed
   const metadata = { ...rest.metadata }
   delete metadata._calculated_preview
-  return { ...rest, metadata, inputs: rest.base_inputs ?? rest.inputs, outputs: rest.base_outputs ?? rest.outputs } as RecipeNodeData
+  return { ...rest, metadata, inputs: rest.base_inputs ?? rest.inputs, outputs: rest.base_outputs ?? rest.outputs }
 }
 
 /**

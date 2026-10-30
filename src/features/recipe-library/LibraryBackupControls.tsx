@@ -31,7 +31,7 @@ export function LibraryBackupControls({ onRestored, onBusyChange }: { onRestored
       if (state.busy) { state.busy = false; notifyBusy.current?.(false) }
     }
   }, [])
-  const run = async (action: () => Promise<void>) => {
+  const run = async (action: () => void | Promise<void>) => {
     const state = lifetime.current
     if (!state.active || state.busy) return
     state.busy = true; notifyBusy.current?.(true)
@@ -67,7 +67,7 @@ export function LibraryBackupControls({ onRestored, onBusyChange }: { onRestored
         <p>{t('library.partialBackup', { count: partialExport.review.snapshot.entries.length })}</p>
         <ul>{partialExport.review.excluded.map((issue, index) => <li key={index}><code>{issue.key}</code>: {issue.message}</li>)}</ul>
         {partialExport.review.orphanIds.length > 0 && <p>{t('library.orphansExcluded')}: {partialExport.review.orphanIds.join(', ')}</p>}
-        <button type="button" onClick={() => void run(async () => { download(partialExport.content) })}>{t('library.downloadHealthy')}</button>
+        <button type="button" onClick={() => void run(() => { download(partialExport.content) })}>{t('library.downloadHealthy')}</button>
         <button type="button" onClick={() => setPartialExport(undefined)}>{t('library.cancelPreview')}</button>
       </div>}
       <label>{t('library.backupFile')}<input type="file" accept=".json,application/json" onChange={event => {

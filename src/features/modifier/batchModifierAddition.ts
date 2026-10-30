@@ -63,7 +63,8 @@ function inspect(input: ModifierAdditionBatchInput, requested: ModifierAdditionA
   if (action.position !== 'start' && action.position !== 'end') throw new Error('Choose the start or end of the modifier sequence')
   if (!action.state || typeof action.state !== 'object' || Array.isArray(action.state)) throw new Error('Invalid modifier state')
   const targets: ModifierAdditionBatchPreview['targets'] = [], skipped: ModifierAdditionBatchPreview['skipped'] = []
-  const recipes: Record<string, RecipeNodeData> = Object.create(null)
+  const recipes: Record<string, RecipeNodeData> = {}
+  Object.setPrototypeOf(recipes, null)
   const selected = input.nodes.filter(node => node.selected)
   if (new Set(selected.map(node => node.id)).size !== selected.length) throw new Error('Duplicate selected node identity')
   const reviewed = selected.map(node => {
