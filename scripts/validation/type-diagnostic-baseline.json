@@ -7,7 +7,7 @@
     "configHash": "bfdd43b704182a229586121f6b2d8e1c4e277b9137800aa2c21e7662b5f0345f",
     "fingerprintVersion": 2
   },
-  "total": 933,
+  "total": 923,
   "diagnostics": [
     {
       "fingerprint": "0071f053cdbf7d7985945be29bf956b98ab4c782284b977ec5d3e32946f71648",
@@ -273,21 +273,6 @@
         "ArrowFunction:(type,mode,boundary)"
       ],
       "span": "result.ports[portKey('endpoint', 'port')]",
-      "count": 1
-    },
-    {
-      "fingerprint": "069cf960d91a2c8f240de6f7358982a6bc18f1ab6adc161063af803aacf4edaf",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/app/workspace/useWorkspace.test.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(fitView.mock.calls[0][0].nodes.map((node: { id: string }) => node.id)).toEqual(['a', 'b'])",
-      "scope": [
-        "Call:it('guards whole-group selection and locates every member without mutating the document')",
-        "ArrowFunction:()"
-      ],
-      "span": "fitView.mock.calls[0]",
       "count": 1
     },
     {
@@ -1483,23 +1468,6 @@
         "ArrowFunction:()"
       ],
       "span": "value.nodes[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "1ddf5d6d1b348b44042599c3f992b73151ad11352f962f0dddde1b8199642b03",
-      "tool": "typescript",
-      "code": 2339,
-      "file": "src/features/calculation/networkOverview.test.ts",
-      "category": "Error",
-      "message": "Property 'values' does not exist on type 'NetworkNodeLimits'.\n  Property 'values' does not exist on type '{ nodeId: string; kind: \"splitter\"; capacity: number | null; branches: { portId: string; ratio: number; }[]; }'.",
-      "context": "expect(limit.values.existing).toBe(policy && 'existing' in policy ? policy.existing : undefined)",
-      "scope": [
-        "Call:describe('resource network overview')",
-        "ArrowFunction:()",
-        "Call:it('shows the same effective machine bounds as compilation, including explicit null and zero overrides')",
-        "ArrowFunction:()"
-      ],
-      "span": "values",
       "count": 1
     },
     {
@@ -4736,23 +4704,6 @@
       "count": 1
     },
     {
-      "fingerprint": "54576b11cf9d896aaa90dbbfa5d4af7e377b30a54d03ad46ccc5fa62744144e2",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/calculation/networkOverview.test.ts",
-      "category": "Error",
-      "message": "'limit' is possibly 'undefined'.",
-      "context": "expect(limit.kind).toBe('machine')",
-      "scope": [
-        "Call:describe('resource network overview')",
-        "ArrowFunction:()",
-        "Call:it('shows the same effective machine bounds as compilation, including explicit null and zero overrides')",
-        "ArrowFunction:()"
-      ],
-      "span": "limit",
-      "count": 1
-    },
-    {
       "fingerprint": "548a93ed4f1d49c3b7a35e452a9be504c9b720bc7f8d970e7f5c156cfa7d4c87",
       "tool": "typescript",
       "code": 2345,
@@ -6484,23 +6435,6 @@
         "ArrowFunction:()"
       ],
       "span": "target.entries['custom:ore']",
-      "count": 1
-    },
-    {
-      "fingerprint": "77527c7ad422d482767256a438a6cf106180d54db6fad0b3573846c520413d6c",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/calculation/networkOverview.test.ts",
-      "category": "Error",
-      "message": "'limit' is possibly 'undefined'.",
-      "context": "expect(limit.values.installed).toBe(policy ? policy.installed : 5)",
-      "scope": [
-        "Call:describe('resource network overview')",
-        "ArrowFunction:()",
-        "Call:it('shows the same effective machine bounds as compilation, including explicit null and zero overrides')",
-        "ArrowFunction:()"
-      ],
-      "span": "limit",
       "count": 1
     },
     {
@@ -9066,23 +9000,6 @@
       "count": 1
     },
     {
-      "fingerprint": "abcc64e088d644a11a523809630678a10575a839ac30213adc312a589f526ff1",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/calculation/networkOverview.test.ts",
-      "category": "Error",
-      "message": "'limit' is possibly 'undefined'.",
-      "context": "expect(limit.values.effectiveUpper).toBe(model.request.variables.find(variable => variable.id === 'operation:r')!.upper)",
-      "scope": [
-        "Call:describe('resource network overview')",
-        "ArrowFunction:()",
-        "Call:it('shows the same effective machine bounds as compilation, including explicit null and zero overrides')",
-        "ArrowFunction:()"
-      ],
-      "span": "limit",
-      "count": 1
-    },
-    {
       "fingerprint": "ac081cdd9e7ee073a14cc6cf125fbb8d28b96b21863ae978338a064a3629f164",
       "tool": "typescript",
       "code": 2532,
@@ -9846,23 +9763,6 @@
       "count": 1
     },
     {
-      "fingerprint": "ba4b7bfa17d5c1103490a522a06baf2838602471cbfcd8ce48f2eefa453334a5",
-      "tool": "typescript",
-      "code": 2339,
-      "file": "src/features/calculation/networkOverview.test.ts",
-      "category": "Error",
-      "message": "Property 'values' does not exist on type 'NetworkNodeLimits'.\n  Property 'values' does not exist on type '{ nodeId: string; kind: \"splitter\"; capacity: number | null; branches: { portId: string; ratio: number; }[]; }'.",
-      "context": "expect(limit.values.installed).toBe(policy ? policy.installed : 5)",
-      "scope": [
-        "Call:describe('resource network overview')",
-        "ArrowFunction:()",
-        "Call:it('shows the same effective machine bounds as compilation, including explicit null and zero overrides')",
-        "ArrowFunction:()"
-      ],
-      "span": "values",
-      "count": 1
-    },
-    {
       "fingerprint": "baac62c351657cee424842fb7afac3480f977a8f107f1bb91f97e1f2446911da",
       "tool": "typescript",
       "code": 2532,
@@ -10400,23 +10300,6 @@
       "count": 1
     },
     {
-      "fingerprint": "c3a5200bac8f727d046acd2430ce3fc5f42b0efbb6590d0eb5f714853e56557f",
-      "tool": "typescript",
-      "code": 2339,
-      "file": "src/features/calculation/networkOverview.test.ts",
-      "category": "Error",
-      "message": "Property 'values' does not exist on type 'NetworkNodeLimits'.\n  Property 'values' does not exist on type '{ nodeId: string; kind: \"splitter\"; capacity: number | null; branches: { portId: string; ratio: number; }[]; }'.",
-      "context": "expect(limit.values.effectiveUpper).toBe(model.request.variables.find(variable => variable.id === 'operation:r')!.upper)",
-      "scope": [
-        "Call:describe('resource network overview')",
-        "ArrowFunction:()",
-        "Call:it('shows the same effective machine bounds as compilation, including explicit null and zero overrides')",
-        "ArrowFunction:()"
-      ],
-      "span": "values",
-      "count": 1
-    },
-    {
       "fingerprint": "c3a8081ef98cfdc9577bea9b0527c4bae685e280cb7971b7254e3be40fde9f7d",
       "tool": "typescript",
       "code": 18048,
@@ -10855,23 +10738,6 @@
         "ArrowFunction:()"
       ],
       "span": "expanded.registry.categories.item",
-      "count": 1
-    },
-    {
-      "fingerprint": "cb70c467b72e516f8ef978cb408aae0a250728e2a3bfcc0581aa369d92636085",
-      "tool": "typescript",
-      "code": 2538,
-      "file": "src/features/calculation/batchMachineLimits.test.ts",
-      "category": "Error",
-      "message": "Type 'undefined' cannot be used as an index type.",
-      "context": "current.configuration.ports[address].boundary = { kind: 'source', capacity: 123 }",
-      "scope": [
-        "Call:describe('batch operating upper bounds')",
-        "ArrowFunction:()",
-        "Call:it('accepts unrelated edits and retains fresh policies without requiring a feasible graph')",
-        "ArrowFunction:()"
-      ],
-      "span": "address",
       "count": 1
     },
     {
@@ -13130,23 +12996,6 @@
       "count": 1
     },
     {
-      "fingerprint": "ee8bff9bb5cbee2e9170c93fb08bd63c7fad6c9a2e8ba7253abfe27105e5691c",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/calculation/networkOverview.test.ts",
-      "category": "Error",
-      "message": "'limit' is possibly 'undefined'.",
-      "context": "if (limit.kind !== 'machine') throw new Error('Expected machine')",
-      "scope": [
-        "Call:describe('resource network overview')",
-        "ArrowFunction:()",
-        "Call:it('shows the same effective machine bounds as compilation, including explicit null and zero overrides')",
-        "ArrowFunction:()"
-      ],
-      "span": "limit",
-      "count": 1
-    },
-    {
       "fingerprint": "eeb2b1000eaa48aef6058de0f83297066d4dbfebec1bd5113b089fe64b28d454",
       "tool": "typescript",
       "code": 2322,
@@ -13985,23 +13834,6 @@
         "PropertyAssignment:id"
       ],
       "span": "document.ui.nodes[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "fa913abee8aceafbc533533de04ec9f1a00768c686fc6c8a84deae75ef41d0b8",
-      "tool": "typescript",
-      "code": 18048,
-      "file": "src/features/calculation/networkOverview.test.ts",
-      "category": "Error",
-      "message": "'limit' is possibly 'undefined'.",
-      "context": "expect(limit.values.existing).toBe(policy && 'existing' in policy ? policy.existing : undefined)",
-      "scope": [
-        "Call:describe('resource network overview')",
-        "ArrowFunction:()",
-        "Call:it('shows the same effective machine bounds as compilation, including explicit null and zero overrides')",
-        "ArrowFunction:()"
-      ],
-      "span": "limit",
       "count": 1
     },
     {
