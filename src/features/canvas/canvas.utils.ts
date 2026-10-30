@@ -22,9 +22,14 @@ export function hasDraggingNode(nodes: readonly { dragging?: boolean }[]): boole
 
 /**
  * Deep-clone a value via JSON serialisation/deserialisation.
+ *
+ * The result is the JSON projection of `obj`, so restoring the declared `T` here
+ * is the boundary of that encoding contract rather than a disguise for a type
+ * error: functions, `undefined` values, dates and other non-JSON data do not
+ * survive this clone.
  * @param obj - The value to clone.
  * @returns A deeply-cloned copy.
  */
 export function deepClone<T>(obj: T): T {
-  return JSON.parse(JSON.stringify(obj))
+  return JSON.parse(JSON.stringify(obj)) as T
 }

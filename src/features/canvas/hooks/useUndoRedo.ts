@@ -101,7 +101,7 @@ export function restoreRecipes(nodes: Node[]): void {
  */
 export function captureSnapshot(nodes: Node[], edges: Edge[]): Snapshot {
   const { categories, overrides, entries } = useGlobalResourceTable.getState()
-  return { nodeDisplayMode: useNodeDisplayStore.getState().mode, groups: structuredClone(useCanvasStore.getState().groups), nodes: captureNodes(nodes), edges: stripState(deepClone(edges)) as Edge[],
+  return { nodeDisplayMode: useNodeDisplayStore.getState().mode, groups: structuredClone(useCanvasStore.getState().groups), nodes: captureNodes(nodes), edges: stripState(deepClone(edges)),
     networkConfiguration: structuredClone(useCanvasStore.getState().networkConfiguration),
     environment: structuredClone(useSettingsStore.getState().units),
     registry: structuredClone({ categories, overrides, entries }) }

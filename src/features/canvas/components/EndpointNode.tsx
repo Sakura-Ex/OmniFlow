@@ -90,7 +90,7 @@ function EndpointResourceRow(props: EndpointResourceRowProps) {
   const relation = boundary?.kind === 'delivery' ? boundary.mode === 'exact' ? '=' : '≥' : '≤'
   const outcome = target && hasGoal ? !verified || actual === undefined ? 'unverified' : met ? 'met' : 'unmet' : undefined
   const outcomeDescription = outcome === 'met' ? t('canvas.targetMet') : outcome === 'unmet' ? t('canvas.targetUnmet') : outcome === 'unverified' ? t('canvas.targetUnverified') : ''
-  const title = `${actualDescription}${outcomeDescription ? ` · ${outcomeDescription}` : ''}${editable ? `；${fieldLabel} ${display(quantity!)} ${suffix}` : ''}${verified && insufficient ? t('canvas.shortfall', { p0: display(missing), p1: suffix }) : ''}`
+  const title = `${actualDescription}${outcomeDescription ? ` · ${outcomeDescription}` : ''}${editable ? `；${fieldLabel} ${display(quantity)} ${suffix}` : ''}${verified && insufficient ? t('canvas.shortfall', { p0: display(missing), p1: suffix }) : ''}`
   const confirm = () => {
     if (cancelBlur.current) { cancelBlur.current = false; return }
     if (draft === null || !boundary || !editable) return
@@ -108,7 +108,7 @@ function EndpointResourceRow(props: EndpointResourceRowProps) {
     <span aria-hidden="true">{relation}</span><input type="text" inputMode="decimal"
       aria-invalid={invalid || undefined} aria-label={`${name} ${fieldLabel} ${suffix}`}
       aria-describedby={invalid ? errorId : undefined}
-      value={draft ?? String(units.fromRate(quantity!, expression, 'rate_per_sec'))}
+      value={draft ?? String(units.fromRate(quantity, expression, 'rate_per_sec'))}
       onChange={event => { cancelBlur.current = false; setInvalid(false); setDraft(event.target.value) }} onBlur={confirm}
       onKeyDown={event => {
         if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur() }
