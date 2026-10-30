@@ -98,7 +98,11 @@ it('reports exclusions and downloads only after explicit partial-backup confirma
   expect(downloaded).toBeDefined()
   const text = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader()
-    reader.onload = () => resolve(String(reader.result)); reader.onerror = reject
+    reader.onload = () => {
+      if (typeof reader.result === 'string') resolve(reader.result)
+      else reject(new Error('Expected text from FileReader.readAsText'))
+    }
+    reader.onerror = () => { reject(reader.error ?? new Error('Failed to read the exported document')) }
     reader.readAsText(downloaded!)
   })
   expect(parseLibraryBackup(text).entries.map(entry => entry.id)).toEqual([healthy.entries[1]!.id])

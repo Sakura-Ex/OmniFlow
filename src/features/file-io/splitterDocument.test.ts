@@ -98,11 +98,11 @@ describe('fixed allocation splitter document semantics', () => {
       restoreSnapshot(before)
       useCanvasStore.getState().setNodes(before.nodes)
       useCanvasStore.getState().setEdges(before.edges)
-      expect(fixtureValue(splitterNode(useCanvasStore.getState().nodes.find(node => node.id === 'f')!).data.outputs[0]).ratio).toBe(0.4)
+      expect(fixtureValue(splitterNode(useCanvasStore.getState().nodes.find(node => node.id === 'f')).data.outputs[0]).ratio).toBe(0.4)
       restoreSnapshot(after)
       useCanvasStore.getState().setNodes(after.nodes)
       useCanvasStore.getState().setEdges(after.edges)
-      expect(fixtureValue(splitterNode(useCanvasStore.getState().nodes.find(node => node.id === 'f')!).data.outputs[0]).ratio).toBe(0.25)
+      expect(fixtureValue(splitterNode(useCanvasStore.getState().nodes.find(node => node.id === 'f')).data.outputs[0]).ratio).toBe(0.25)
       expect(useCanvasStore.getState().edges).toHaveLength(3)
     } finally { restoreSnapshot(original); useCanvasStore.getState().setNodes(original.nodes); useCanvasStore.getState().setEdges(original.edges) }
   })

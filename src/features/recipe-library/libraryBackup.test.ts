@@ -116,9 +116,10 @@ describe('library backup and recovery', () => {
       commitRecipeImport(importing, accept, false),
     ])
     expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(2)
-    expect(results.filter(result => result.status === 'rejected')).toEqual([
-      expect.objectContaining({ reason: expect.objectContaining({ message: '配方库已改变，请重新预览后再保存或恢复。' }) }),
-    ])
+    const rejected = results.filter(result => result.status === 'rejected')
+    expect(rejected).toHaveLength(1)
+    const reason: unknown = rejected[0]?.reason
+    expect(reason).toMatchObject({ message: '配方库已改变，请重新预览后再保存或恢复。' })
     expect(await db.recipeLibraryEntries.count()).toBe(2)
     expect(await db.recipeLibraryHeads.count()).toBe(2)
     expect(await db.recipeLibraryImports.count()).toBe(1)

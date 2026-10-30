@@ -59,7 +59,7 @@ function Harness({ identity }: { identity: object }) {
 function selectFile() {
   const input = required<HTMLInputElement>('input[type=file]')
   Object.defineProperty(input, 'files', { configurable: true, value: [new File(['{}'], 'canvas.json')] })
-  act(() => input.dispatchEvent(new Event('change', { bubbles: true })))
+  void act(() => input.dispatchEvent(new Event('change', { bubbles: true })))
   expect(input.value).toBe('')
   return fixtureValue(readers.at(-1))
 }

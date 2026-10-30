@@ -49,7 +49,7 @@ it('restores custom drafts with Escape, closes on outside pointer and removes li
   expect(input.value).toBe('original')
   expect(document.querySelector('[role=listbox]')).toBeNull()
   click(input)
-  act(() => button('Outside').dispatchEvent(new Event('pointerdown', { bubbles: true })))
+  void act(() => button('Outside').dispatchEvent(new Event('pointerdown', { bubbles: true })))
   expect(input.getAttribute('aria-expanded')).toBe('false')
   click(input)
   const pointer = add.mock.calls.filter(([name]) => name === 'pointerdown').at(-1)!

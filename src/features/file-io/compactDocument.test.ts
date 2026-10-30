@@ -185,7 +185,7 @@ it.each(['inputs', 'outputs', 'base_inputs', 'base_outputs', 'base_utility_input
   recipe[group] = [{ portId: 'bad', category: 'item:custom', id: 'ore', amount: 1 }]
   expect(() => encodeCanvasDocument(document)).toThrow(/category/)
   expect(() => runModifierPipeline(recipe, document.environment)).toThrow(/category/)
-  expect(recipe[group]![0]!.category).toBe('item:custom')
+  expect(recipe[group][0]!.category).toBe('item:custom')
 })
 
 it.each(['sourceNode', 'targetNode', 'splitterNode'] as const)('validates %s category fields on JSON read and export while preserving namespace IDs', type => {
