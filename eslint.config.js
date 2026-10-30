@@ -56,6 +56,8 @@ export default defineConfig([
       'boundaries/elements': [
           { pattern: 'src/{App,main}.tsx', mode: 'full', type: 'app-shell' },
           { pattern: 'src/app/**', mode: 'full', capture: ['path'], type: 'app-shell' },
+          // Ambient declarations describe the application's build environment and import nothing.
+          { pattern: 'src/*.d.ts', mode: 'full', type: 'app-shell' },
           { pattern: 'fixtures/**/*.{ts,json}', mode: 'full', type: 'test-fixtures' },
           { pattern: 'tests/helpers/**/*.ts', mode: 'full', type: 'test-fixtures' },
           { pattern: 'package.json', mode: 'full', type: 'package-metadata' },

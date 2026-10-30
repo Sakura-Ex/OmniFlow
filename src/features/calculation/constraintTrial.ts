@@ -68,7 +68,7 @@ export interface ConstraintTrial {
   before: number
   after: number
   resourceId?: string
-  unit: string | 'operating_equivalent'
+  unit: string
 }
 
 /** One candidate may change several distinct bounds together. */
@@ -147,7 +147,7 @@ export function compareTrialObjectives(request: LPRequest, baseline: LPResponse,
     const tolerance = 2 * (objective.abs_tolerance + objective.rel_tolerance * Math.max(Math.abs(before ?? 0), Math.abs(after ?? 0)))
     const proven = baseline.status === 'success' && candidate.status === 'success' && delta !== null
     return { id: objective.id, priority: objective.priority, baseline: before, candidate: after, delta,
-      conclusion: !proven ? 'unproven' : delta! < -tolerance ? 'improved' : delta! > tolerance ? 'worsened' : 'unchanged' }
+      conclusion: !proven ? 'unproven' : delta < -tolerance ? 'improved' : delta > tolerance ? 'worsened' : 'unchanged' }
   })
 }
 

@@ -51,7 +51,8 @@ export function captureEndpointModeBatch(input: EndpointModeBatchInput, mode: En
   if (new Set(input.nodes.map(node => node.id)).size !== input.nodes.length) throw new Error('Duplicate node identity')
   const units = new UnitSystem(input.environment)
   const targets: EndpointModeBatchPreview['targets'] = [], skipped: EndpointModeBatchPreview['skipped'] = []
-  const unitDefaults: Record<string, string | undefined> = Object.create(null)
+  const unitDefaults: Record<string, string | undefined> = {}
+  Object.setPrototypeOf(unitDefaults, null)
   const selected = input.nodes.filter(node => node.selected)
   const selectedEdgeIds = input.edges.filter(edge => edge.selected).map(edge => edge.id)
   const reviewed = selected.map(node => {
@@ -73,7 +74,8 @@ export function captureEndpointModeBatch(input: EndpointModeBatchInput, mode: En
     const reason = !ports.length ? 'empty'
         : policies.some(policy => policy && policy.semantics.kind !== 'flow') ? 'nonFlow' : null
     if (reason) { skipped.push({ nodeId: node.id, reason }); return reviewedNode }
-    const boundaries: Record<string, Boundary> = Object.create(null)
+    const boundaries: Record<string, Boundary> = {}
+    Object.setPrototypeOf(boundaries, null)
     for (const port of ports) {
       if (!port.category?.trim() || !port.id?.trim() || !Number.isFinite(port.amount) || port.amount < 0) throw new Error('Invalid endpoint resource or amount')
       const id = portIdentity(port), resource = buildResourceId(port.category, port.id)

@@ -10,6 +10,7 @@ import { compileNetwork } from '../networkCompiler'
 import { mapCalculationResult } from '../calculationResult'
 import { calculationDocumentKey, CalculationSession, sameCalculationInputs, type CalculationInputs } from '../calculationSession'
 import { hasDraggingNode } from '@/features/canvas/canvas.utils'
+import { parsePortKey } from '@/common/utils/portAddress'
 
 /**
  * Compile one snapshot, cancel obsolete work, and apply only matching verified results.
@@ -81,7 +82,7 @@ export function useCalculation() {
       if (!pending.isCurrent() || capture() !== key) return
       const message = failure instanceof Error ? failure.message : String(failure)
       const addresses = message.match(/\["(?:[^"\\]|\\.)*","(?:[^"\\]|\\.)*"\]/g) ?? []
-      useCanvasStore.getState().setCalculationResult({ status: performance.now() >= deadline ? 'limit_reached' : 'solver_error', message: performance.now() >= deadline ? '请求总预算已用尽，尚未取得已验证方案。' : message, errors: addresses.map(address => ({ node_id: JSON.parse(address)[0] as string, path: [address], code: 'compile_error', message })) })
+      useCanvasStore.getState().setCalculationResult({ status: performance.now() >= deadline ? 'limit_reached' : 'solver_error', message: performance.now() >= deadline ? '请求总预算已用尽，尚未取得已验证方案。' : message, errors: addresses.map(address => ({ node_id: parsePortKey(address)[0], path: [address], code: 'compile_error', message })) })
     }
   }, [capture])
   return { systemInputs, systemOutputs, lastSystemInputs, lastSystemOutputs, globalInputIds, globalOutputIds, capexList, error, resetSystemStats, handleCalculate }
