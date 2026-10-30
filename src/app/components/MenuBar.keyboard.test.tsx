@@ -1,0 +1,120 @@
+// @vitest-environment jsdom
+import { act, useRef, useState } from 'react'
+import { beforeEach, expect, it, vi } from 'vitest'
+import { key, mount, required } from '../../../tests/helpers/reactDom'
+import { MenuBar, type MenuBarProps } from './MenuBar'
+
+vi.mock('@/common/i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
+
+let frames: FrameRequestCallback[]
+beforeEach(() => {
+  frames = []
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => frames.push(callback))
+})
+
+/** Commit controlled menu state before delivering the scheduled item focus. */
+function flushFrames() {
+  act(() => { for (const callback of frames.splice(0)) callback(0) })
+}
+
+/** Exercise real refs and state while supplying the shell's required commands.
+ * @param props - Initial open menu and optional command capabilities.
+ * @param props.initial - Menu open on the first render.
+ * @param props.overrides - Command availability and selection context.
+ * @returns The controlled menu under test.
+ */
+function MenuHarness(props: { initial?: string | null; overrides?: Partial<MenuBarProps> }) {
+  const { initial = null, overrides = {} } = props
+  const [openMenu, setOpenMenu] = useState(initial)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const noop = vi.fn(), asyncNoop = async () => {}
+  return <MenuBar
+    handleSaveCanvas={noop} handleLoadCanvas={noop} handleExportJson={noop} handleImportClick={noop}
+    undo={noop} redo={noop} handleCopy={asyncNoop} handleCut={asyncNoop} handlePaste={asyncNoop}
+    handleDuplicate={noop} handleSelectAll={noop} handleClearSelection={noop}
+    handleDeleteSelected={noop} handleDeleteSelectedNodes={noop} handleDeleteSelectedEdges={noop} handleClear={noop}
+    handleAddSplitter={noop} handleAddSource={noop} handleAddFurnace={noop} handleAddTarget={noop} handleAddCustomRecipe={noop}
+    handleAutoFillSelected={noop} handleFitView={noop} handleCalculate={asyncNoop} onOpenSettings={noop}
+    handleMenuAction={action => { action(); setOpenMenu(null) }}
+    {...overrides} menuRef={menuRef} openMenu={openMenu} setOpenMenu={setOpenMenu}
+  />
+}
+
+const trigger = (id: string) => required<HTMLButtonElement>(`#canvas-menu-trigger-${id}`)
+const menu = (id: string) => required<HTMLDivElement>(`#canvas-menu-${id}`)
+
+it.each([
+  ['file', 'ArrowLeft', 'help'],
+  ['help', 'ArrowRight', 'file'],
+  ['arrange', 'Home', 'file'],
+  ['arrange', 'End', 'help'],
+])('keeps the selected trigger and open menu aligned: %s %s -> %s', (from, pressed, to) => {
+  mount(<MenuHarness initial={from} />)
+  act(() => trigger(from).focus())
+  key(trigger(from), pressed)
+  expect(document.activeElement).toBe(trigger(to))
+  expect(trigger(to).getAttribute('aria-expanded')).toBe('true')
+  expect(menu(to)).toBeTruthy()
+  expect(document.querySelector(`#canvas-menu-${from}`)).toBeNull()
+})
+
+it.each([
+  ['file', 'ArrowLeft', 'help', 'action.shortcuts'],
+  ['help', 'ArrowRight', 'file', 'action.open'],
+  ['file', 'ArrowRight', 'edit', 'action.cut'],
+])('switches from menu items to the same focused destination: %s %s -> %s', (from, pressed, to, first) => {
+  mount(<MenuHarness initial={from} overrides={{ onOpenShortcuts: vi.fn(), canUndo: false, canRedo: false }} />)
+  const origin = required<HTMLButtonElement>(`#canvas-menu-${from} button:not(:disabled)`)
+  act(() => origin.focus())
+  key(origin, pressed)
+  expect(document.activeElement).toBe(trigger(to))
+  expect(trigger(to).getAttribute('aria-expanded')).toBe('true')
+  flushFrames()
+  expect(document.activeElement).toBe(required(`#canvas-menu-${to} button:not(:disabled)`))
+  expect(document.activeElement?.textContent).toContain(first)
+})
+
+it('keeps Settings a direct destination when moving from an open menu', () => {
+  mount(<MenuHarness initial="layout" overrides={{ onToggleObjects: vi.fn() }} />)
+  const origin = required<HTMLButtonElement>('#canvas-menu-layout button:not(:disabled)')
+  act(() => origin.focus())
+  key(origin, 'ArrowRight')
+  flushFrames()
+  expect(document.activeElement).toBe(trigger('settings'))
+  expect(document.querySelector('[role="menu"]')).toBeNull()
+})
+
+it('selects and wraps only enabled items, including first and last entry focus', () => {
+  mount(<MenuHarness />)
+  act(() => trigger('file').focus())
+  key(trigger('file'), 'ArrowDown')
+  flushFrames()
+  const first = required<HTMLButtonElement>('#canvas-menu-file button:not(:disabled)')
+  const enabled = menu('file').querySelectorAll<HTMLButtonElement>('button:not(:disabled)')
+  const last = enabled[enabled.length - 1]!
+  expect(first.textContent).toContain('action.open')
+  expect(last.textContent).toContain('action.export')
+  expect(document.activeElement).toBe(first)
+  key(first, 'ArrowUp')
+  expect(document.activeElement).toBe(last)
+  key(last, 'ArrowDown')
+  expect(document.activeElement).toBe(first)
+  key(trigger('file'), 'ArrowUp')
+  flushFrames()
+  expect(document.activeElement).toBe(last)
+})
+
+it('leaves focus on the trigger with no enabled items and still allows horizontal navigation', () => {
+  mount(<MenuHarness />)
+  act(() => trigger('help').focus())
+  key(trigger('help'), 'ArrowDown')
+  flushFrames()
+  expect(menu('help').querySelectorAll('button:not(:disabled)')).toHaveLength(0)
+  expect(document.activeElement).toBe(trigger('help'))
+  for (const pressed of ['ArrowDown', 'ArrowUp', 'Home', 'End']) key(menu('help'), pressed)
+  expect(document.activeElement).toBe(trigger('help'))
+  key(menu('help'), 'ArrowRight')
+  flushFrames()
+  expect(document.activeElement?.textContent).toContain('action.open')
+  expect(trigger('file').getAttribute('aria-expanded')).toBe('true')
+})

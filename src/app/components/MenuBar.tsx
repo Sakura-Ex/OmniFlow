@@ -258,8 +258,10 @@ export function MenuBar(props: MenuBarProps) {
       else {
         const index = menuIds.indexOf(id)
         const next = event.key === 'Home' ? 0 : event.key === 'End' ? menuIds.length - 1 : (index + (event.key === 'ArrowRight' ? 1 : -1) + menuIds.length) % menuIds.length
-        triggers.current[menuIds[next]]?.focus()
-        if (openMenu) switchMenu(menuIds[next])
+        // The fixed nonempty menu tuple and member ID keep this index in bounds.
+        const nextId = menuIds[next]!
+        triggers.current[nextId]?.focus()
+        if (openMenu) switchMenu(nextId)
       }
     }
   }
@@ -274,8 +276,10 @@ export function MenuBar(props: MenuBarProps) {
     if (event.key === 'Escape') closeMenu()
     else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
       const index = (menuIds.indexOf(id) + (event.key === 'ArrowRight' ? 1 : -1) + menuIds.length) % menuIds.length
-      triggers.current[menuIds[index]]?.focus()
-      switchMenu(menuIds[index], true)
+      // Wrapping a member index stays within the fixed nonempty menu tuple.
+      const nextId = menuIds[index]!
+      triggers.current[nextId]?.focus()
+      switchMenu(nextId, true)
     } else {
       const items = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')]
       const current = items.indexOf(document.activeElement as HTMLButtonElement)

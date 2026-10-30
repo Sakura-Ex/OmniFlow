@@ -7,7 +7,7 @@
     "configHash": "bfdd43b704182a229586121f6b2d8e1c4e277b9137800aa2c21e7662b5f0345f",
     "fingerprintVersion": 2
   },
-  "total": 937,
+  "total": 933,
   "diagnostics": [
     {
       "fingerprint": "0071f053cdbf7d7985945be29bf956b98ab4c782284b977ec5d3e32946f71648",
@@ -5148,22 +5148,6 @@
       "count": 1
     },
     {
-      "fingerprint": "5a343f52b2f8c3d6dcfa8c7c21b9f729f18768d08981aabb8cae91ae0580ca62",
-      "tool": "typescript",
-      "code": 2538,
-      "file": "src/app/components/MenuBar.tsx",
-      "category": "Error",
-      "message": "Type 'undefined' cannot be used as an index type.",
-      "context": "triggers.current[menuIds[next]]?.focus()",
-      "scope": [
-        "FunctionDeclaration:MenuBar",
-        "VariableDeclaration:onTriggerKeyDown",
-        "ArrowFunction:(event: KeyboardEvent<HTMLButtonElement>,id: typeof menuIds[number])"
-      ],
-      "span": "menuIds[next]",
-      "count": 1
-    },
-    {
       "fingerprint": "5a9c5b8810173e4ff239a42b6ddb11f431f5f502f5887e2885048611277a41dc",
       "tool": "typescript",
       "code": 2532,
@@ -5569,22 +5553,6 @@
         "ArrowFunction:()"
       ],
       "span": "input.recipes.r",
-      "count": 1
-    },
-    {
-      "fingerprint": "629157c6e8cb9441b4fa01cc9a48b83252467250710db25493926726012e59d2",
-      "tool": "typescript",
-      "code": 2345,
-      "file": "src/app/components/MenuBar.tsx",
-      "category": "Error",
-      "message": "Argument of type 'string | undefined' is not assignable to parameter of type 'string'.\n  Type 'undefined' is not assignable to type 'string'.",
-      "context": "switchMenu(menuIds[index], true)",
-      "scope": [
-        "FunctionDeclaration:MenuBar",
-        "VariableDeclaration:onMenuKeyDown",
-        "ArrowFunction:(event: KeyboardEvent<HTMLDivElement>,id: typeof menuIds[number])"
-      ],
-      "span": "menuIds[index]",
       "count": 1
     },
     {
@@ -6314,22 +6282,6 @@
         "ArrowFunction:()"
       ],
       "span": "draft.machines.machine",
-      "count": 1
-    },
-    {
-      "fingerprint": "715c6cf939bf88bf3a393c733680755db3ddbd8602d8d8048bdd126a53a0a460",
-      "tool": "typescript",
-      "code": 2345,
-      "file": "src/app/components/MenuBar.tsx",
-      "category": "Error",
-      "message": "Argument of type 'string | undefined' is not assignable to parameter of type 'string'.\n  Type 'undefined' is not assignable to type 'string'.",
-      "context": "if (openMenu) switchMenu(menuIds[next])",
-      "scope": [
-        "FunctionDeclaration:MenuBar",
-        "VariableDeclaration:onTriggerKeyDown",
-        "ArrowFunction:(event: KeyboardEvent<HTMLButtonElement>,id: typeof menuIds[number])"
-      ],
-      "span": "menuIds[next]",
       "count": 1
     },
     {
@@ -8291,22 +8243,6 @@
         "ArrowFunction:()"
       ],
       "span": "result.recipes.a",
-      "count": 1
-    },
-    {
-      "fingerprint": "9a665e1f3e7c3dc247e4f7f2ecc2cd712e6b9345e22084ed9337cf83afee85c9",
-      "tool": "typescript",
-      "code": 2538,
-      "file": "src/app/components/MenuBar.tsx",
-      "category": "Error",
-      "message": "Type 'undefined' cannot be used as an index type.",
-      "context": "triggers.current[menuIds[index]]?.focus()",
-      "scope": [
-        "FunctionDeclaration:MenuBar",
-        "VariableDeclaration:onMenuKeyDown",
-        "ArrowFunction:(event: KeyboardEvent<HTMLDivElement>,id: typeof menuIds[number])"
-      ],
-      "span": "menuIds[index]",
       "count": 1
     },
     {
