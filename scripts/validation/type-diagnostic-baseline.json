@@ -7,7 +7,7 @@
     "configHash": "bfdd43b704182a229586121f6b2d8e1c4e277b9137800aa2c21e7662b5f0345f",
     "fingerprintVersion": 2
   },
-  "total": 967,
+  "total": 963,
   "diagnostics": [
     {
       "fingerprint": "0071f053cdbf7d7985945be29bf956b98ab4c782284b977ec5d3e32946f71648",
@@ -3499,21 +3499,6 @@
       "count": 1
     },
     {
-      "fingerprint": "40548acaf6aee0c0e54d9a109d26d92330ad69a29dbe8117f59c81805dce0512",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/canvas/components/ObjectBrowser.test.tsx",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "onGroup.mock.calls[0][1]()",
-      "scope": [
-        "Call:it('preserves the explicit rename target and its input on cancellation, clearing only on success')",
-        "ArrowFunction:()"
-      ],
-      "span": "onGroup.mock.calls[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "405614d8e68830b78e90b028b6e621db00d7333b331f18d01f24b84d1f53c269",
       "tool": "typescript",
       "code": 2322,
@@ -4795,20 +4780,6 @@
         "ArrowFunction:()"
       ],
       "span": "parseRecipePackage(pack(), { limits: { totalPorts: 1 } }).issues[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "53934097693a4f8896f7a71eab803f3d653ab2853f70aedd8a8feb6c893cbe45",
-      "tool": "typescript",
-      "code": 2345,
-      "file": "src/features/canvas/components/ObjectBrowser.test.tsx",
-      "category": "Error",
-      "message": "Argument of type 'string | undefined' is not assignable to parameter of type 'string'.\n  Type 'undefined' is not assignable to type 'string'.",
-      "context": "for (const [id, category] of [['a', 'item'], ['b', 'fluid']]) canvas.addRecipeNode(id, { recipe_type_id: 'custom_generic', recipe_type_parameters: {}, recipe_id: id, machine_name: `Machine ${id}`, system: 'custom', mode: 'auto', duration_seconds: 1,",
-      "scope": [
-        "FunctionDeclaration:seedFilterObjects"
-      ],
-      "span": "id",
       "count": 1
     },
     {
@@ -8968,21 +8939,6 @@
       "count": 1
     },
     {
-      "fingerprint": "a1ee5bdcd7ff63cd7d8a3f501a2edcaef72e1f67114a0e5b1384c09acb29ee3e",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/canvas/components/ObjectBrowser.test.tsx",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "expect(onGroup.mock.calls[0][0]).toEqual({ kind: 'rename', groupId: 'group', name: 'Edited name' })",
-      "scope": [
-        "Call:it('preserves the explicit rename target and its input on cancellation, clearing only on success')",
-        "ArrowFunction:()"
-      ],
-      "span": "onGroup.mock.calls[0]",
-      "count": 1
-    },
-    {
       "fingerprint": "a1eea380658b25a1166370f5e135d8f4dda0381f52ea8b558cd6bd383d5287ca",
       "tool": "typescript",
       "code": 18048,
@@ -10582,21 +10538,6 @@
         "FunctionDeclaration:installationInputs"
       ],
       "span": "idle.recipes.r",
-      "count": 1
-    },
-    {
-      "fingerprint": "c0647a7c72146471d7a739365e73f392a3eece80dd516e90f1a356efc64167ef",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/canvas/components/ObjectBrowser.test.tsx",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "onGroup.mock.calls[0][1]()",
-      "scope": [
-        "Call:it('retains an inline create name until the guarded command actually succeeds')",
-        "ArrowFunction:()"
-      ],
-      "span": "onGroup.mock.calls[0]",
       "count": 1
     },
     {
