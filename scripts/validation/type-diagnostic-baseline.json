@@ -7,7 +7,7 @@
     "configHash": "bfdd43b704182a229586121f6b2d8e1c4e277b9137800aa2c21e7662b5f0345f",
     "fingerprintVersion": 2
   },
-  "total": 942,
+  "total": 938,
   "diagnostics": [
     {
       "fingerprint": "0071f053cdbf7d7985945be29bf956b98ab4c782284b977ec5d3e32946f71648",
@@ -6934,20 +6934,6 @@
       "count": 1
     },
     {
-      "fingerprint": "7e66c322cecf8725ea4d28144424b7ba944b184c6fa38c6fb86c22b1f1eb7b2c",
-      "tool": "typescript",
-      "code": 2345,
-      "file": "src/features/canvas/productionLayout.ts",
-      "category": "Error",
-      "message": "Argument of type 'number | undefined' is not assignable to parameter of type 'number'.\n  Type 'undefined' is not assignable to type 'number'.",
-      "context": "ranks[target] = Math.max(ranks[target], ranks[index] + 1)",
-      "scope": [
-        "FunctionDeclaration:arrangeProduction"
-      ],
-      "span": "ranks[target]",
-      "count": 1
-    },
-    {
       "fingerprint": "7e7f991fbc7e9433b8f8f81dbd64abaec638412d2bc41938baefdb45f8b35eaf",
       "tool": "typescript",
       "code": 2532,
@@ -8981,20 +8967,6 @@
         "ArrowFunction:(point)"
       ],
       "span": "point.input.recipes.r",
-      "count": 1
-    },
-    {
-      "fingerprint": "a6029aee21062402747ff5422fa90a37f591f8cb0278efbf1491f11931563977",
-      "tool": "typescript",
-      "code": 2538,
-      "file": "src/features/canvas/productionLayout.ts",
-      "category": "Error",
-      "message": "Type 'undefined' cannot be used as an index type.",
-      "context": "ranks[target] = Math.max(ranks[target], ranks[index] + 1)",
-      "scope": [
-        "FunctionDeclaration:arrangeProduction"
-      ],
-      "span": "index",
       "count": 1
     },
     {
@@ -11449,20 +11421,6 @@
       "count": 1
     },
     {
-      "fingerprint": "d24f43b163c3aaaea4d2915f74bc8aeb99543d13867872b2e86653ab9f8e1cff",
-      "tool": "typescript",
-      "code": 2532,
-      "file": "src/features/canvas/productionLayout.ts",
-      "category": "Error",
-      "message": "Object is possibly 'undefined'.",
-      "context": "if (--indegree[target] === 0) queue.push(target)",
-      "scope": [
-        "FunctionDeclaration:arrangeProduction"
-      ],
-      "span": "indegree[target]",
-      "count": 1
-    },
-    {
       "fingerprint": "d2f3bb2383810544bed7f2e361c337acc45c18aaf53ddfc6da6d1ecc84f6c2dc",
       "tool": "typescript",
       "code": 2532,
@@ -13185,20 +13143,6 @@
         "ArrowFunction:(request)"
       ],
       "span": "request.objectives[0].coefficients[0]",
-      "count": 1
-    },
-    {
-      "fingerprint": "ebc70d0e33639de1f52e13a56da08b8747783ad5c84bc709c4a8ec3e2a0d0481",
-      "tool": "typescript",
-      "code": 2538,
-      "file": "src/features/canvas/productionLayout.ts",
-      "category": "Error",
-      "message": "Type 'undefined' cannot be used as an index type.",
-      "context": "for (const target of successors[index]) {",
-      "scope": [
-        "FunctionDeclaration:arrangeProduction"
-      ],
-      "span": "index",
       "count": 1
     },
     {

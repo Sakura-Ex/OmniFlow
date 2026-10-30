@@ -72,12 +72,13 @@ export function arrangeProduction<T extends Node>(nodes: T[], edges: Edge[], mea
     const source = componentOf.get(edge.source)!, target = componentOf.get(edge.target)!
     if (source !== target && !successors[source].has(target)) { successors[source].add(target); indegree[target]++ }
   }
+  // Queue entries and successors are component indices, so the parallel arrays
+  // contain every indexed slot throughout this traversal.
   const queue = indegree.flatMap((degree, index) => degree === 0 ? [index] : [])
-  for (let cursor = 0; cursor < queue.length; cursor++) {
-    const index = queue[cursor]
-    for (const target of successors[index]) {
-      ranks[target] = Math.max(ranks[target], ranks[index] + 1)
-      if (--indegree[target] === 0) queue.push(target)
+  for (const index of queue) {
+    for (const target of successors[index]!) {
+      ranks[target] = Math.max(ranks[target]!, ranks[index]! + 1)
+      if (--indegree[target]! === 0) queue.push(target)
     }
   }
   const originMain = Math.min(...selected.map(node => node.position[axis.main]))
