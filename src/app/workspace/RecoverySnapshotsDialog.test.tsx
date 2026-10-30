@@ -23,7 +23,7 @@ beforeEach(() => {
   source = { id: 'source', createdAt: '2026-10-01T00:00:00.000Z', updatedAt: '2026-10-02T00:00:00.000Z', reason: 'automatic', revision: 3, document: encodeCanvasDocument(createBlankDocument()) }
   vi.mocked(captureDocument).mockReset().mockReturnValue(encodeCanvasDocument(createBlankDocument()))
   vi.mocked(listDocumentRecovery).mockReset().mockResolvedValue({ records: [source], issues: [] })
-  vi.mocked(getDocumentRecovery).mockReset().mockImplementation(async () => structuredClone(source))
+  vi.mocked(getDocumentRecovery).mockReset().mockImplementation(() => Promise.resolve(structuredClone(source)))
   vi.mocked(saveDocumentRecovery).mockReset().mockResolvedValue('saved')
   request.mockReset().mockImplementation(action => action())
 })

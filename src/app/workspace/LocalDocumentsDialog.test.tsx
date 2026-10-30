@@ -59,7 +59,7 @@ it('blocks duplicate/open cancel while busy and ignores completion after real un
   let resolve!: (value: boolean) => void
   const pending = new Promise<boolean>(done => { resolve = done }); onOpen.mockReturnValueOnce(pending)
   click(button('localDocument.openSelected')); click(button('localDocument.openSelected'))
-  act(() => required('dialog').dispatchEvent(new Event('cancel', { cancelable: true })))
+  void act(() => required('dialog').dispatchEvent(new Event('cancel', { cancelable: true })))
   expect(onOpen).toHaveBeenCalledOnce(); expect(onClose).not.toHaveBeenCalled()
   root.unmount(); await act(async () => { resolve(true); await pending })
   expect(onClose).not.toHaveBeenCalled(); expect(modal.close).toHaveBeenCalledOnce()

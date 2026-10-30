@@ -30,7 +30,10 @@ it('validates finite ranges/counts, dispatches explicit parameters and clears re
 it.each(['range', 'document', 'cancel', 'unmount'] as const)('invalidates active work on %s and rejects late completion', async reason => {
   let resolve!: (result: ParameterScanRun) => void
   const run = new Promise<ParameterScanRun>(done => { resolve = done }); vi.mocked(runParameterScan).mockReturnValueOnce(run)
-  const fetcher = vi.fn<typeof fetch>((_url, init) => init?.method === 'DELETE' ? Promise.resolve(Response.json({ cancelled: true })) : new Promise((_resolve, reject) => init?.signal?.addEventListener('abort', () => reject(init.signal!.reason), { once: true })))
+  const fetcher = vi.fn<typeof fetch>((_url, init) => init?.method === 'DELETE' ? Promise.resolve(Response.json({ cancelled: true })) : new Promise((_resolve, reject) => {
+    const signal = init?.signal
+    signal?.addEventListener('abort', () => reject(signal.reason instanceof Error ? signal.reason : new Error(String(signal.reason))), { once: true })
+  }))
   vi.stubGlobal('fetch', fetcher)
   const root = render(); selectBound(); click(button('scan.run')); expect(button('scan.run').disabled).toBe(true)
   const options = vi.mocked(runParameterScan).mock.calls[0]![0]

@@ -22,7 +22,7 @@ it('opens on mount, cancels without loading, and closes on unmount', () => {
   const root = mount(<ExampleDialog onLoad={onLoad} onClose={onClose} />)
   expect(modal.show).toHaveBeenCalledOnce()
   const cancel = new Event('cancel', { cancelable: true })
-  act(() => required('dialog').dispatchEvent(cancel))
+  void act(() => required('dialog').dispatchEvent(cancel))
   expect(cancel.defaultPrevented).toBe(true)
   expect(onClose).toHaveBeenCalledOnce(); expect(onLoad).not.toHaveBeenCalled()
   root.unmount(); expect(modal.close).toHaveBeenCalledOnce()

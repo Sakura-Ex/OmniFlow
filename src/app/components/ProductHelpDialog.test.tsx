@@ -10,7 +10,9 @@ import { click, modal, mount, required } from '../../../tests/helpers/reactDom'
 vi.mock('@/common/i18n', () => ({ useTranslation: () => ({ t: (key: string, params?: { version: string }) => params ? `${key}: ${params.version}` : key.endsWith('.body') ? `${key}\nStep two\nStep three` : key }) }))
 
 beforeEach(() => {
-  const nativeFocus = HTMLElement.prototype.focus
+  const value: unknown = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'focus')?.value
+  if (typeof value !== 'function') throw new Error('HTMLElement.prototype.focus must be callable')
+  const nativeFocus = value
   // jsdom has no layout: native closed-dialog descendants cannot receive focus.
   // Preserve that constraint while React commits autoFocus before the effect opens it.
   vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function (this: HTMLElement, options?: FocusOptions) {
@@ -53,7 +55,7 @@ it.each(helpPages)('%s opens through the dialog shim, dispatches cancel and clos
   expect(modal.show).toHaveBeenCalledExactlyOnceWith(dialog)
   expect(dialog.open).toBe(true)
   const cancel = new Event('cancel', { cancelable: true })
-  act(() => dialog.dispatchEvent(cancel))
+  void act(() => dialog.dispatchEvent(cancel))
   expect(cancel.defaultPrevented).toBe(true)
   expect(onClose).toHaveBeenCalledOnce()
   expect(modal.close).not.toHaveBeenCalled()

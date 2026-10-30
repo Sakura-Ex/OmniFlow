@@ -74,7 +74,7 @@ beforeEach(() => {
   const input = compilerFixture()
   useCanvasStore.setState({ nodes: input.nodes, edges: input.edges, networkConfiguration: input.configuration!, documentRevision: 1, isDirty: false })
   useRecipeStore.setState({ recipes: input.recipes })
-  vi.mocked(requestCalculation).mockReset().mockImplementation(async request => response(request))
+  vi.mocked(requestCalculation).mockReset().mockImplementation(request => Promise.resolve(response(request)))
   onClose.mockReset(); commit.mockClear()
 })
 afterEach(() => act(() => {

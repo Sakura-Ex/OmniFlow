@@ -3,6 +3,7 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { act } from 'react'
 import { button, click, change, eventually, mount, required, key, modal } from '../../../tests/helpers/reactDom'
 import type { RecipeLibraryEntry } from '@/common/types/recipeLibrary'
+import type { RecipeInstantiationPlan } from '@/features/recipe-library/instantiation'
 import { createBlankDocument } from '@/features/file-io/createBlankDocument'
 import { readRecipeLibrary, type InspectedRecipeLibrarySnapshot } from '@/features/recipe-library/library'
 import { getRecipeSupplyTarget, previewRecipeSupply, connectRecipeSupply } from '@/features/recipe-library/recipeSupply'
@@ -12,7 +13,7 @@ vi.mock('@/common/i18n', () => ({ useTranslation: () => ({ locale: 'en', t: (key
 vi.mock('@/features/recipe-library/library', async original => ({ ...await original<typeof import('@/features/recipe-library/library')>(), readRecipeLibrary: vi.fn(), currentLibraryEntries: (snapshot: { entries: RecipeLibraryEntry[] }) => snapshot.entries }))
 vi.mock('@/features/recipe-library/recipeSupply', () => ({ getRecipeSupplyTarget: vi.fn(), previewRecipeSupply: vi.fn(), connectRecipeSupply: vi.fn() }))
 const address = { nodeId: 'target', portId: 'in' }, getPosition = () => ({ x: 100, y: 200 })
-const onClose = vi.fn(), onInstantiate = vi.fn()
+const onClose = vi.fn(), onInstantiate = vi.fn<(plan: RecipeInstantiationPlan) => Promise<void>>()
 const render = () => mount(<RecipeSupplyDialog address={address} getPosition={getPosition} onClose={onClose} onInstantiate={onInstantiate} />)
 const choose = async () => {
   await eventually(() => expect(required<HTMLInputElement>('[aria-label="supply.candidate"]').disabled).toBe(false))
@@ -78,7 +79,7 @@ it.each(['initial', 'preview'] as const)('ignores delayed %s reads after unmount
   if (phase === 'initial') vi.mocked(readRecipeLibrary).mockReturnValueOnce(read)
   const root = render()
   if (phase === 'preview') { await choose(); vi.mocked(readRecipeLibrary).mockReturnValueOnce(read); click(button('library.previewNodes')); click(button('library.previewNodes')); expect(readRecipeLibrary).toHaveBeenCalledTimes(2) }
-  act(() => required('dialog').dispatchEvent(new Event('cancel', { cancelable: true })))
+  void act(() => required('dialog').dispatchEvent(new Event('cancel', { cancelable: true })))
   root.unmount(); await act(async () => { resolve({ entries: [entry()], heads: [], issues: [], storage: { entryIds: ['entry'], sourceKeys: [] } }); await read })
   expect(previewRecipeSupply).not.toHaveBeenCalled(); expect(modal.close).toHaveBeenCalledOnce()
 })
@@ -91,6 +92,6 @@ it('renders preview quantity units without exposing generated identities', async
     { category: 'energy', id: 'power', amount: 15, time_base: 'rate_per_sec', portId: 'power', unit: [{ baseUnitId: 'W', exponent: 1 }] },
   ]
   vi.mocked(previewRecipeSupply).mockReturnValue(planned); render(); await choose(); await generate()
-  const text = document.body.textContent!
+  const text = document.body.textContent
   expect(text).toContain('2 kg/s'); expect(text).toContain('3 g/s'); expect(text).toContain('15 W'); expect(text).not.toContain('W/s'); expect(text).not.toContain(node.id)
 })
