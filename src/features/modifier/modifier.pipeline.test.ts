@@ -1,6 +1,6 @@
 import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 import type { RecipeNodeData } from '@/common/types/recipe'
-import type { Resource, ComputedNodePayload, NormalizedResource } from '@/common/types/resource'
+import type { Resource, ComputedNodePayload, NormalizedResource, TimeBase } from '@/common/types/resource'
 import { DEFAULT_UNIT_SNAPSHOT } from '@/common/units/defaults'
 import { modifierRegistry } from './modifier.registry'
 import { runModifierPipeline, flattenForBackend, computationKey, previewModifierPipeline } from './modifier.pipeline'
@@ -11,7 +11,7 @@ import { recipeTypeRegistry } from '@/data/recipeTypes'
 import { UnitSystem } from '@/common/units/UnitSystem'
 import { validateModifierState } from './modifier.validation'
 import type { ModifierPipelinePayload, PipelineResource } from './modifier.pipeline'
-import type { RecipeModifierDefinition } from './modifier.types'
+import type { RecipeModifierDefinition, PipelineContext, RuntimeUtilityResource } from './modifier.types'
 import { GT_PARALLEL_LIMITS } from './modifiers/gregtech/gtParallel'
 
 const recipe: RecipeNodeData = {
@@ -719,4 +719,73 @@ it.each([0, 2000])('retains canonical quantity %s across all groups independentl
   expect(result.utility_inputs.map(p => [p.quantity_amount, p.amount])).toEqual([[amount / 1000, 0]])
   expect(result.utility_outputs.map(p => [p.quantity_amount, p.amount])).toEqual([[amount / 1000, amount / 1000 * 20]])
   expect(result.final_ports.map(({ port: p }) => p.quantity_amount)).toEqual(Array.from({ length: 4 }, () => amount / 1000))
+})
+
+
+describe('runtime utility time bases', () => {
+  it('requires resolved time bases in context, baseline and replacement effects only', () => {
+    /** Replacement effects share the runtime utility contract with their context. */
+    type Effect = ReturnType<RecipeModifierDefinition['evaluate']>
+    expectTypeOf<PipelineContext['utilityInputs'][number]['time_base']>().toEqualTypeOf<TimeBase>()
+    expectTypeOf<PipelineContext['utilityOutputs'][number]['time_base']>().toEqualTypeOf<TimeBase>()
+    expectTypeOf<PipelineContext['baseline']['utilityInputs'][number]['time_base']>().toEqualTypeOf<TimeBase>()
+    expectTypeOf<PipelineContext['baseline']['utilityOutputs'][number]['time_base']>().toEqualTypeOf<TimeBase>()
+    expectTypeOf<NonNullable<Effect['utilityInputs']>[number]['time_base']>().toEqualTypeOf<TimeBase>()
+    expectTypeOf<NonNullable<Effect['utilityOutputs']>[number]['time_base']>().toEqualTypeOf<TimeBase>()
+    expectTypeOf<RuntimeUtilityResource>().toExtend<Resource>()
+    expectTypeOf<Resource>().not.toExtend<RuntimeUtilityResource>()
+    const external: Resource = { category: 'fluid', id: 'water', amount: 12 }
+    expect(external).not.toHaveProperty('time_base')
+  })
+
+  it.each([20, 40])('preserves custom cycle semantics and GT tick declarations through all modifiers at %s TPS', ticksPerSecond => {
+    const source: RecipeNodeData = { ...gt,
+      base_utility_inputs: [
+        { category: 'fluid', id: 'water', portId: 'custom-water', amount: 12 },
+        { category: 'item', id: 'tool', portId: 'custom-tool', amount: 2, consumable: false },
+      ],
+      base_utility_outputs: [{ category: 'fluid', id: 'water', portId: 'custom-output', amount: 16, probability: 0.2 }],
+      active_modifiers: [
+        { instance_id: 'chassis', definition_id: 'base_chassis_efficiency', uiState: { efficiency: 2 } },
+        { instance_id: 'parallel', definition_id: 'gt_parallel', uiState: { parallelLimit: '4' } },
+        { instance_id: 'energy', definition_id: 'energy_multiplier', uiState: { multiplier: 0.5 } },
+        { instance_id: 'oc', definition_id: 'gt_overclocker', uiState: {} },
+        { instance_id: 'chance', definition_id: 'chance_output', uiState: { probability: 0.5 } },
+        { instance_id: 'boost', definition_id: 'gt_probability_output', uiState: { 'boost:fluid:water': 0.1 } },
+        { instance_id: 'time', definition_id: 'time_multiplier', uiState: { multiplier: 2 } },
+      ],
+    }
+    const before = structuredClone(source)
+    const encoded = JSON.stringify(source)
+    const environment = { ...DEFAULT_UNIT_SNAPSHOT, ticksPerSecond }
+    const shaped = ensureRecipeDataShape(source)
+    const key = computationKey(shaped, environment)
+    const spies = Object.values(modifierRegistry).map(definition => vi.spyOn(definition, 'evaluate'))
+    try {
+      const result = runModifierPipeline(source, environment)
+      for (const spy of spies) {
+        expect(spy).toHaveBeenCalledTimes(1)
+        for (const [context] of spy.mock.calls) {
+          for (const ports of [context.utilityInputs, context.utilityOutputs, context.baseline.utilityInputs, context.baseline.utilityOutputs]) {
+            for (const port of ports) expect(port.time_base).toBe(port.utility_type === 'energy:gt_eu' ? 'rate_per_tick' : 'per_cycle')
+          }
+        }
+      }
+      expect(result.duration_seconds).toBe(8)
+      expect(result.actual_parallel).toBe(4)
+      expect(result.utility_inputs.find(port => port.id === 'gt_eu')).toMatchObject({ amount: 512 * ticksPerSecond, time_base: 'rate_per_tick' })
+      expect(result.utility_inputs.find(port => port.id === 'water')).toMatchObject({ amount: 12, quantity_amount: 96, time_base: 'per_cycle' })
+      expect(result.utility_outputs).toMatchObject([{ amount: 3.2, quantity_amount: 64, probability: 0.4, time_base: 'per_cycle' }])
+      expect(result.bom_occupancy).toMatchObject([{ amount: 4, resource: { portId: 'custom-tool', time_base: 'per_cycle' } }])
+      expect(result.cache_key).toBe(key)
+      expect(previewModifierPipeline(source, environment)).toEqual(result)
+      expect(source).toEqual(before)
+      expect(JSON.stringify(source)).toBe(encoded)
+      expect(ensureRecipeDataShape(source)).toEqual(shaped)
+      expect(shaped.base_utility_inputs.find(port => port.id === 'water')).not.toHaveProperty('time_base')
+      expect(shaped.base_utility_outputs[0]).not.toHaveProperty('time_base')
+    } finally {
+      for (const spy of spies) spy.mockRestore()
+    }
+  })
 })

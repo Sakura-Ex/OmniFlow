@@ -1,5 +1,5 @@
 import type { UnitSystem } from '@/common/units/UnitSystem'
-import type { Resource } from '@/common/types/resource'
+import type { Resource, TimeBase } from '@/common/types/resource'
 
 /** Supported UI control types for modifier configuration fields. */
 type ModifierUIControlType = 'toggle' | 'select' | 'number' | 'slider'
@@ -24,6 +24,13 @@ interface ModifierUIConfig {
   step?: number
 }
 
+/** Runtime utility with its effective time base resolved at pipeline entry.
+ * Persisted/external Resource declarations remain optional; effects preserve this contract.
+ */
+export interface RuntimeUtilityResource extends Resource {
+  time_base: TimeBase
+}
+
 /** Read-only snapshot. Plugins return effects; only the pipeline applies changes. */
 export interface PipelineContext {
   readonly instanceId: string
@@ -34,9 +41,9 @@ export interface PipelineContext {
   /** Recipe product outputs after modifier transformations. */
   readonly recipeOutputs: readonly Readonly<Resource>[]
   /** Utility inputs (e.g. energy, fluids) after modifier transformations. */
-  readonly utilityInputs: readonly Readonly<Resource>[]
+  readonly utilityInputs: readonly Readonly<RuntimeUtilityResource>[]
   /** Utility outputs (e.g. byproduct energy, waste) after modifier transformations. */
-  readonly utilityOutputs: readonly Readonly<Resource>[]
+  readonly utilityOutputs: readonly Readonly<RuntimeUtilityResource>[]
   /** Current duration in seconds after modifier transformations. */
   readonly durationSeconds: number
   /** Explicit eligibility state; port evidence remains available when stopped. */
@@ -47,8 +54,8 @@ export interface PipelineContext {
   readonly baseline: {
     readonly recipeInputs: readonly Readonly<Resource>[]
     readonly recipeOutputs: readonly Readonly<Resource>[]
-    readonly utilityInputs: readonly Readonly<Resource>[]
-    readonly utilityOutputs: readonly Readonly<Resource>[]
+    readonly utilityInputs: readonly Readonly<RuntimeUtilityResource>[]
+    readonly utilityOutputs: readonly Readonly<RuntimeUtilityResource>[]
     readonly durationSeconds: number
   }
 }
@@ -80,8 +87,8 @@ export interface RecipeModifierDefinition {
 interface ModifierEffect {
   recipeInputs?: readonly Readonly<Resource>[]
   recipeOutputs?: readonly Readonly<Resource>[]
-  utilityInputs?: readonly Readonly<Resource>[]
-  utilityOutputs?: readonly Readonly<Resource>[]
+  utilityInputs?: readonly Readonly<RuntimeUtilityResource>[]
+  utilityOutputs?: readonly Readonly<RuntimeUtilityResource>[]
   durationSeconds?: number
   actualParallel?: number
   machineStopped?: boolean

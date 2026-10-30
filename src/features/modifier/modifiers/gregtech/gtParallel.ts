@@ -75,7 +75,7 @@ export const gtParallelModifier: RecipeModifierDefinition = {
     if (result.actualParallel <= 1) return { actualParallel: 1 }
 
     const p = result.actualParallel
-    const mul = (r: Resource) =>
+    const mul = <T extends Resource>(r: T): T =>
       r.scaling === 'per_running_machine' || r.scaling === 'per_installed_machine' || (r.consumable === false && r.occupancy_basis !== 'per_parallel_slot' && r.scaling !== 'per_parallel_slot') ? { ...r } : { ...r, amount: multiplyFinite(r.amount, p, `Parallel ${r.id} amount`) }
 
     return {

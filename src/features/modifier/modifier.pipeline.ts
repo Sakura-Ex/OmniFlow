@@ -6,7 +6,7 @@ import type { RecipeNodeData } from '@/common/types/recipe'
 import type { Resource, ComputedNodePayload } from '@/common/types/resource'
 import type { UnitSnapshot } from '@/common/types/units'
 import type { ModifierTrace } from '@/common/types/computation'
-import type { PipelineContext } from './modifier.types'
+import type { PipelineContext, RuntimeUtilityResource } from './modifier.types'
 import { ensureRecipeDataShape } from './modifier.normalize'
 import { getModifierById, modifierRegistry } from './modifier.registry'
 import { validateModifierSequence, validateModifierState } from './modifier.validation'
@@ -111,11 +111,16 @@ export function runModifierPipeline(rawData: RecipeNodeData, environment: UnitSn
   const units = new UnitSystem(environment)
   validateRecipeResourceCategories(rawData)
   const normalized = ensureRecipeDataShape(rawData)
+  // Resolve only runtime copies: custom utilities already default to per-cycle in
+  // normalizeRate; type-generated utilities retain their declared base (e.g. GT ticks).
+  // Keep shaped editing data untouched so cache identity and persistence stay stable.
+  const runtimeUtilities = (resources: readonly Resource[]): RuntimeUtilityResource[] =>
+    structuredClone(resources).map(resource => ({ ...resource, time_base: resource.time_base ?? 'per_cycle' }))
   const baseline = {
     recipeInputs: structuredClone(normalized.base_inputs ?? []),
     recipeOutputs: structuredClone(normalized.base_outputs ?? []),
-    utilityInputs: structuredClone(normalized.base_utility_inputs ?? []),
-    utilityOutputs: structuredClone(normalized.base_utility_outputs ?? []),
+    utilityInputs: runtimeUtilities(normalized.base_utility_inputs),
+    utilityOutputs: runtimeUtilities(normalized.base_utility_outputs),
     durationSeconds: positive(normalized.base_duration_seconds ?? normalized.duration_seconds),
   }
   let ctx: PipelineContext = { ...baseline, baseline, units, instanceId: '', actualParallel: 1, machineStopped: false, typeConfiguration: structuredClone(normalized.recipe_type_configuration ?? {}) }

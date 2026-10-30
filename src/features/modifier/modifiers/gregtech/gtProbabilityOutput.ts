@@ -47,7 +47,7 @@ export const gtProbabilityOutputModifier: RecipeModifierDefinition = {
     const tierDiff = Math.max(0, machineTierIdx - recipeTierIdx)
     if (tierDiff === 0) return {}
 
-    const applyBoost = (resources: readonly Resource[]): Resource[] =>
+    const applyBoost = <T extends Resource>(resources: readonly T[]): T[] =>
       resources.map((r) => {
         const p = r.probability
         if (typeof p !== 'number' || p <= 0 || p >= 1) return { ...r }

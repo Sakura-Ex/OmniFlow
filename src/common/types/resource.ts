@@ -64,7 +64,10 @@ export interface Resource {
   id: string
   /** Quantity of the resource. */
   amount: number
-  /** Time base the amount is expressed in. Defaults to rate-per-sec. */
+  /** Time base the amount is expressed in.
+   * When omitted, the consumer or recipe type determines the default
+   * (e.g. per-cycle for custom pipeline utilities, per-tick for generated GT energy).
+   */
   time_base?: TimeBase
   /** Whether the resource is consumed on use. */
   consumable?: boolean

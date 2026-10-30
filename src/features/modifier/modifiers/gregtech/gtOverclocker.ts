@@ -161,8 +161,8 @@ export const gtOverclockerModifier: RecipeModifierDefinition = {
       utilityInputs: ctx.utilityInputs.map((r) =>
         r.utility_type === 'energy:gt_eu'
           ? { ...r, amount: ctx.units.fromRate(
-            multiplyFinite(ctx.units.toRate(r.amount, r.unit ?? [{ baseUnitId: 'EU', exponent: 1 }], r.time_base ?? 'rate_per_tick', ctx.durationSeconds), powIntegerFinite(4, result.actualOverclockCount, 'Overclock rate factor'), `Overclock ${r.id} rate`),
-            r.unit ?? [{ baseUnitId: 'EU', exponent: 1 }], r.time_base ?? 'rate_per_tick', result.finalDurationSeconds
+            multiplyFinite(ctx.units.toRate(r.amount, r.unit ?? [{ baseUnitId: 'EU', exponent: 1 }], r.time_base, ctx.durationSeconds), powIntegerFinite(4, result.actualOverclockCount, 'Overclock rate factor'), `Overclock ${r.id} rate`),
+            r.unit ?? [{ baseUnitId: 'EU', exponent: 1 }], r.time_base, result.finalDurationSeconds
           ) }
           : { ...r }
       ),
