@@ -173,6 +173,8 @@ it('reports tradeoffs across all priorities and withholds ranking for incomplete
   after.solution!.values = [10, 10, 10]
   const comparison = compareTrialObjectives(model.request, before, after)
   expect(comparison.map(item => item.conclusion)).toEqual(['improved', 'worsened'])
+  after.solution!.values = [5, 5, 5]
+  expect(compareTrialObjectives(model.request, before, after).map(item => item.conclusion)).toEqual(['unchanged', 'unchanged'])
   after.status = 'limit_reached'
   expect(compareTrialObjectives(model.request, before, after).every(item => item.conclusion === 'unproven')).toBe(true)
 })
