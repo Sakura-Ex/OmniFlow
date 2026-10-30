@@ -49,8 +49,35 @@ afterEach(() => {
   useRecipeStore.setState(initial.recipes, true)
   useSettingsStore.setState(initial.settings, true)
   useGlobalResourceTable.setState(initial.registry, true)
-  vi.unstubAllGlobals()
 })
+
+const originalActEnvironment = Object.getOwnPropertyDescriptor(globalThis, 'IS_REACT_ACT_ENVIRONMENT')
+const originalNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+
+for (const cycle of [1, 2]) {
+  it(`preserves the act environment and navigator through automatic unmount (cycle ${cycle})`, ({ onTestFinished }) => {
+    expect(Object.getOwnPropertyDescriptor(globalThis, 'navigator')).toEqual(originalNavigator)
+    const clipboard = { readText: vi.fn<Clipboard['readText']>().mockResolvedValue('') }
+    vi.stubGlobal('navigator', { clipboard })
+    const cleanup = vi.fn<(environment: unknown, port: Clipboard | undefined) => void>()
+    /** Observe the real root's cleanup before the helper restores global ports.
+     * @returns A visible marker for the mounted root.
+     */
+    function CleanupProbe() {
+      useLayoutEffect(() => () => { cleanup(Reflect.get(globalThis, 'IS_REACT_ACT_ENVIRONMENT'), navigator.clipboard) }, [])
+      return createElement('span', null, 'Mounted cleanup probe')
+    }
+    mount(createElement(CleanupProbe))
+    expect(document.body.textContent).toContain('Mounted cleanup probe')
+    // This runs after every afterEach, before the next beforeEach can reset the flag.
+    onTestFinished(() => {
+      expect(Object.getOwnPropertyDescriptor(globalThis, 'IS_REACT_ACT_ENVIRONMENT')).toEqual(originalActEnvironment)
+      expect(Object.getOwnPropertyDescriptor(globalThis, 'navigator')).toEqual(originalNavigator)
+      expect(document.body.childNodes).toHaveLength(0)
+      expect(cleanup.mock.calls).toEqual([[true, clipboard]])
+    })
+  })
+}
 
 /** Use the real copy contract to prepare a valid delayed external read.
  * @param requestDocumentEdit - Application draft-resolution boundary.

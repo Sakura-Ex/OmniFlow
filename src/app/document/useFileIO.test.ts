@@ -3,7 +3,7 @@ import { runAuthorizedDocumentOperation } from './authorizedDocumentOperation'
 import { fixtureValue } from '../../../fixtures/assertions'
 import { mount } from '../../../tests/helpers/reactDom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { createElement, type ChangeEvent } from 'react'
+import { createElement, useLayoutEffect, type ChangeEvent } from 'react'
 import type { Edge } from 'reactflow'
 import type { GraphNode as Node } from '@/common/types/graphNode'
 import { createHistory } from '@/common/utils/history'
@@ -39,8 +39,36 @@ beforeEach(() => {
 afterEach(() => {
   useSettingsStore.setState(initialSettings, true)
   useGlobalResourceTable.setState(initialRegistry, true)
-  vi.unstubAllGlobals(); vi.restoreAllMocks()
+  vi.restoreAllMocks()
 })
+
+const originalActEnvironment = Object.getOwnPropertyDescriptor(globalThis, 'IS_REACT_ACT_ENVIRONMENT')
+const originalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+
+for (const cycle of [1, 2]) {
+  it(`preserves the act environment and localStorage through automatic unmount (cycle ${cycle})`, ({ onTestFinished }) => {
+    expect(Object.getOwnPropertyDescriptor(globalThis, 'localStorage')).toEqual(originalStorage)
+    const storage = { getItem: vi.fn<Storage['getItem']>().mockReturnValue(null) }
+    vi.stubGlobal('localStorage', storage)
+    const cleanup = vi.fn<(environment: unknown, port: Storage | undefined) => void>()
+    /** Observe the real root's cleanup before the helper restores global ports.
+     * @returns A visible marker for the mounted root.
+     */
+    function CleanupProbe() {
+      useLayoutEffect(() => () => { cleanup(Reflect.get(globalThis, 'IS_REACT_ACT_ENVIRONMENT'), localStorage) }, [])
+      return createElement('span', null, 'Mounted cleanup probe')
+    }
+    mount(createElement(CleanupProbe))
+    expect(document.body.textContent).toContain('Mounted cleanup probe')
+    // This runs after every afterEach, before the next beforeEach can reset the flag.
+    onTestFinished(() => {
+      expect(Object.getOwnPropertyDescriptor(globalThis, 'IS_REACT_ACT_ENVIRONMENT')).toEqual(originalActEnvironment)
+      expect(Object.getOwnPropertyDescriptor(globalThis, 'localStorage')).toEqual(originalStorage)
+      expect(document.body.childNodes).toHaveLength(0)
+      expect(cleanup.mock.calls).toEqual([[true, storage]])
+    })
+  })
+}
 
 const setup = (requestDocumentEdit: (action: () => void, cancel?: () => void) => void = action => action()) => {
   let identity = {}
