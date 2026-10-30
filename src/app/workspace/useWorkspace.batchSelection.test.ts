@@ -8,6 +8,7 @@ import { createEditorGuard } from './editorGuard'
 import { commitMachineLimitBatch, readMachineLimitBatchInput } from './machineLimitActions'
 
 const hooks = vi.hoisted(() => ({ slots: [] as unknown[], cursor: 0, changed: false, effects: [] as (() => void)[] }))
+const isUpdater = vi.hoisted(() => (value: unknown): value is (...args: unknown[]) => unknown => typeof value === 'function')
 vi.mock('react', async original => {
   const effect = (callback: () => void | (() => void), dependencies: unknown[]) => {
     const index = hooks.cursor++, previous = hooks.slots[index] as { dependencies: unknown[]; cleanup?: () => void } | undefined
@@ -20,8 +21,8 @@ vi.mock('react', async original => {
   return { ...await original<typeof import('react')>(), useCallback: (callback: unknown) => callback,
     useState: (initial: unknown) => {
       const index = hooks.cursor++
-      if (!(index in hooks.slots)) hooks.slots[index] = typeof initial === 'function' ? initial() : initial
-      return [hooks.slots[index], (value: unknown) => { const next = typeof value === 'function' ? value(hooks.slots[index]) : value; if (next !== hooks.slots[index]) hooks.changed = true; hooks.slots[index] = next }]
+      if (!(index in hooks.slots)) hooks.slots[index] = isUpdater(initial) ? initial() : initial
+      return [hooks.slots[index], (value: unknown) => { const next = isUpdater(value) ? value(hooks.slots[index]) : value; if (next !== hooks.slots[index]) hooks.changed = true; hooks.slots[index] = next }]
     },
     useRef: (current: unknown) => { const index = hooks.cursor++; if (!(index in hooks.slots)) hooks.slots[index] = { current }; return hooks.slots[index] },
     useEffect: effect, useLayoutEffect: effect,

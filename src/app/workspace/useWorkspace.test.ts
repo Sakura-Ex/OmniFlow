@@ -9,11 +9,12 @@ import { compatiblePropertySection, useWorkspace, workspaceSelection } from './u
 import { useWorkspacePreferences } from './workspacePreferences'
 
 const lifecycle = vi.hoisted(() => ({ cleanups: [] as (() => void)[], effects: [] as (() => void | (() => void))[], layouts: [] as (() => void | (() => void))[] }))
+const isUpdater = vi.hoisted(() => (value: unknown): value is (...args: unknown[]) => unknown => typeof value === 'function')
 vi.mock('react', async original => ({
   ...await original<typeof import('react')>(),
   useCallback: (callback: unknown) => callback,
   useRef: (current: unknown) => ({ current }),
-  useState: (initial: unknown) => [typeof initial === 'function' ? initial() : initial, vi.fn()],
+  useState: (initial: unknown) => [isUpdater(initial) ? initial() : initial, vi.fn()],
   useLayoutEffect: (effect: () => void | (() => void)) => { lifecycle.layouts.push(effect); const cleanup = effect(); if (cleanup) lifecycle.cleanups.push(cleanup) },
   useEffect: (effect: () => void | (() => void)) => { lifecycle.effects.push(effect); const cleanup = effect(); if (cleanup) lifecycle.cleanups.push(cleanup) },
 }))
@@ -51,7 +52,7 @@ const modelKey = () => {
 it('locates several objects and returns to the original actual view without changing the graph or selection', () => {
   const original: Viewport = { x: 46, y: -17, zoom: .65 }
   const getViewport = vi.fn(() => original)
-  const fitView = vi.fn()
+  const fitView = vi.fn<(options: { nodes: Array<{ id: string }> }) => void>()
   const setViewport = vi.fn()
   const flow = { current: { getViewport, fitView, setViewport } as unknown as ReactFlowInstance }
   const canvas = useCanvasStore.getState()
@@ -235,7 +236,7 @@ it('guards whole-group selection and locates every member without mutating the d
   canvas.setGroups([{ id: 'group', name: 'Area', nodeIds: ['a', 'b'] }])
   const before = captureDocument(), beforeKey = modelKey()
   const requests: (() => void)[] = []
-  const fitView = vi.fn(), setViewport = vi.fn()
+  const fitView = vi.fn<(options: { nodes: Array<{ id: string }> }) => void>(), setViewport = vi.fn()
   const original = { x: 25, y: 30, zoom: 0.5 }
   const flow = { current: { fitView, setViewport, getViewport: () => original } as unknown as ReactFlowInstance }
   const workspace = useWorkspace({ nodes: canvas.nodes, edges: canvas.edges, flow, request: action => requests.push(action), activate: vi.fn() })
@@ -244,7 +245,7 @@ it('guards whole-group selection and locates every member without mutating the d
   requests.shift()!()
   expect(useCanvasStore.getState().nodes.every(node => node.selected)).toBe(true)
   workspace.locateMany(['a', 'b'])
-  expect(fitView.mock.calls[0][0].nodes.map((node: { id: string }) => node.id)).toEqual(['a', 'b'])
+  expect(fitView.mock.calls[0]?.[0].nodes.map((node: { id: string }) => node.id)).toEqual(['a', 'b'])
   workspace.returnView()
   expect(setViewport).toHaveBeenCalledWith(original)
   expect(captureDocument()).toEqual(before)
