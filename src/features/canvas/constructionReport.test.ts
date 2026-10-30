@@ -57,7 +57,8 @@ describe('construction report', () => {
     expect(report.occupancy.find(row => row.resourceId === 'item:invalid')?.canonicalAmount).toBe(3)
     input.environment.ticksPerSecond = 50
     expect(report.environment.ticksPerSecond).toBe(20)
-    expect(JSON.parse(constructionReportJSON(report))).toEqual(report)
+    const json: unknown = JSON.parse(constructionReportJSON(report))
+    expect(json).toEqual(report)
   })
 
   it('retains limited-solution status and refuses unsupported or invalid numbers', () => {
@@ -115,7 +116,9 @@ describe('construction report', () => {
     expect(selected.machines.map(row => row.nodeId)).toEqual(['b'])
     expect(selected.occupancy).toEqual(report.occupancy)
     expect(selected.occupancyScope).toBe('document')
-    expect(JSON.parse(constructionReportJSON(selected)).selection).toEqual({ query: 'MILL', mode: 'unknown' })
+    const json: unknown = JSON.parse(constructionReportJSON(selected))
+    expect(json).toEqual(selected)
+    expect(json).toHaveProperty('selection', { query: 'MILL', mode: 'unknown' })
     expect(csvRows(constructionReportCSV(selected)).find(row => row[1] === 'occupancyScope')?.at(-1)).toBe('document')
     expect(report.machines).toHaveLength(2)
   })
@@ -177,11 +180,12 @@ describe('construction report', () => {
     const report = filterConstructionReport(buildConstructionReport({ status: 'success', bom: { 'item:mass': 1 }, node_results: {
       a: { planned_installed: 2, operating_equivalent: 1 / 3 },
     } }, evidence(), groups), { query: 'furnace', mode: 'all', groupId: '-area' })
-    const json = JSON.parse(constructionReportJSON(report))
-    expect(json.groupScope).toBe('current-document')
-    expect(json.groups).toEqual(groups.map(({ id, name }) => ({ id, name })))
-    expect(json.selection.groupId).toBe('-area')
-    expect(json.machines[0].groupId).toBe('-area')
+    const json: unknown = JSON.parse(constructionReportJSON(report))
+    expect(json).toEqual(report)
+    expect(json).toHaveProperty('groupScope', 'current-document')
+    expect(json).toHaveProperty('groups', groups.map(({ id, name }) => ({ id, name })))
+    expect(json).toHaveProperty('selection', { query: 'furnace', mode: 'all', groupId: '-area' })
+    expect(json).toHaveProperty('machines.0.groupId', '-area')
     const rows = csvRows(constructionReportCSV(report)), header = rows[0]
     expect(rows.every(row => row.length === header.length)).toBe(true)
     const machine = rows.find(row => row[0] === 'machine')!
@@ -189,7 +193,8 @@ describe('construction report', () => {
     expect(machine[header.indexOf('groupName')]).toBe("' \t=Group,\"line\"\nnext")
     expect(machine[header.indexOf('operating')]).toBe('0.3333333333333333')
     expect(rows.find(row => row[1] === 'groupScope')?.at(-1)).toBe('current-document')
-    expect(JSON.parse(rows.find(row => row[1] === 'groups')!.at(-1)!)).toEqual(report.groups)
+    const exportedGroups: unknown = JSON.parse(rows.find(row => row[1] === 'groups')!.at(-1)!)
+    expect(exportedGroups).toEqual(report.groups)
     expect(rows.find(row => row[0] === 'occupancy')?.[header.indexOf('groupId')]).toBe('')
     expect(rows.find(row => row[0] === 'occupancy')?.[header.indexOf('groupName')]).toBe('')
   })
