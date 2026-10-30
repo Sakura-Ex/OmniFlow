@@ -59,13 +59,13 @@ afterEach(() => {
 async function deferredPaste(requestDocumentEdit: (action: () => void) => void = action => action()) {
   let identity = {}
   const reads: Array<(text: string) => void> = []
-  const writeText = vi.fn()
+  const writeText = vi.fn<Clipboard['writeText']>().mockResolvedValue(undefined)
   vi.stubGlobal('navigator', { clipboard: { writeText, readText: () => new Promise<string>(resolve => { reads.push(resolve) }) } })
   const nodesRef = { current: [{ id: 'local', type: 'sourceNode' as const, position: { x: 0, y: 0 }, selected: true, data: { ports: [{ portId: 'p', category: 'item', id: 'ore', amount: 1 }] } }] as Node[] }
   const setNodes = vi.fn(), takeSnapshot = vi.fn()
   const operations = createClipboard({ nodesRef, edgesRef: { current: [] }, setNodes, setEdges: vi.fn(), commitEdit: action => { takeSnapshot(); action() }, onDeleteSelected: vi.fn(), getDocumentIdentity: () => identity, requestDocumentEdit })
   await operations.handleCopy()
-  return { ...operations, nodesRef, setNodes, takeSnapshot, reads, text: fixtureValue(writeText.mock.calls[0])[0] as string, switchDocument: () => { identity = {} } }
+  return { ...operations, nodesRef, setNodes, takeSnapshot, reads, text: fixtureValue(writeText.mock.calls[0])[0], switchDocument: () => { identity = {} } }
 }
 
 it('does not paste into a replacement document with identical model inputs', async () => {
@@ -129,7 +129,7 @@ it('ignores an older clipboard read after a newer paste completes', async () => 
 })
 
 it('rejects malformed external clipboard data before taking history or mutating the canvas', async () => {
-  vi.stubGlobal('navigator', { clipboard: { readText: async () => JSON.stringify({ nodes: [{}], edges: [] }) } })
+  vi.stubGlobal('navigator', { clipboard: { readText: () => Promise.resolve(JSON.stringify({ nodes: [{}], edges: [] })) } })
   vi.stubGlobal('alert', vi.fn())
   const setNodes = vi.fn(), takeSnapshot = vi.fn()
   const { handlePaste } = useClipboard({ nodesRef: { current: [] }, edgesRef: { current: [] }, setNodes, setEdges: vi.fn(), takeSnapshot, onDeleteSelected: vi.fn() })
@@ -158,31 +158,33 @@ it('rejects cutting part of a fixed-ratio group before writing clipboard or dele
 })
 
 it('copies solved splitter configuration without carrying transient throughput into the new document', async () => {
-  const writeText = vi.fn()
+  const writeText = vi.fn<Clipboard['writeText']>().mockResolvedValue(undefined)
   vi.stubGlobal('navigator', { clipboard: { writeText } })
   const data = { ...createSplitterData({ category: 'item', id: 'ore' }), port_throughputs: { old: 10 }, actual_amounts: { old: 10 } }
   const node = { id: 'f', type: 'splitterNode' as const, position: { x: 0, y: 0 }, selected: true, data }
   const { handleCopy } = useClipboard({ nodesRef: { current: [node] }, edgesRef: { current: [] }, setNodes: vi.fn(), setEdges: vi.fn(), takeSnapshot: vi.fn(), onDeleteSelected: vi.fn() })
   await handleCopy()
-  const copied = JSON.parse(fixtureValue(writeText.mock.calls[0])[0])
-  expect(copied.ui.nodes[0].data.port_throughputs).toBeUndefined()
-  expect(copied.ui.nodes[0].data.actual_amounts).toBeUndefined()
+  const copied: unknown = JSON.parse(fixtureValue(writeText.mock.calls[0])[0])
+  expect(copied).toMatchObject({ ui: { nodes: [{ id: 'f', type: 'splitterNode', data: { capacity: null } }] } })
+  expect(copied).not.toHaveProperty('ui.nodes.0.data.port_throughputs')
+  expect(copied).not.toHaveProperty('ui.nodes.0.data.actual_amounts')
   expect(() => readClipboardDocument(copied, useSettingsStore.getState().units)).not.toThrow()
   expect(data.port_throughputs.old).toBe(10)
 })
 
 it('reads a newer system clipboard document ahead of an existing internal copy', async () => {
   vi.stubGlobal('alert', vi.fn())
-  const writeText = vi.fn()
-  const readText = vi.fn()
+  const writeText = vi.fn<Clipboard['writeText']>().mockResolvedValue(undefined)
+  const readText = vi.fn<Clipboard['readText']>()
   vi.stubGlobal('navigator', { clipboard: { writeText, readText } })
   const nodesRef = { current: [{ id: 'local', type: 'sourceNode' as const, position: { x: 0, y: 0 }, selected: true, data: { label: 'Internal copy', ports: [{ portId: 'p', category: 'item', id: 'ore', amount: 1 }] } }] as Node[] }
   const takeSnapshot = vi.fn()
   const { handleCopy, handlePaste } = useClipboard({ nodesRef, edgesRef: { current: [] }, setNodes: vi.fn(), setEdges: vi.fn(), takeSnapshot, onDeleteSelected: vi.fn() })
   await handleCopy()
-  const external = JSON.parse(fixtureValue(writeText.mock.calls[0])[0])
-  external.ui.nodes[0].data.label = 'System copy'
-  readText.mockResolvedValue(JSON.stringify(external))
+  const text = fixtureValue(writeText.mock.calls[0])[0]
+  const copied: unknown = JSON.parse(text)
+  expect(copied).toHaveProperty('ui.nodes.0.data.label', 'Internal copy')
+  readText.mockResolvedValue(text.replace('"label":"Internal copy"', '"label":"System copy"'))
   await handlePaste()
   expect(vi.mocked(alert).mock.calls).toEqual([])
   expect(readText).toHaveBeenCalledOnce()
@@ -275,7 +277,7 @@ function createTransfer(source: ParsedCanvasDocument) {
   useRecipeStore.setState({ recipes: {} })
   useSettingsStore.getState().setEnvironment(source.environment)
   useGlobalResourceTable.getState().restore(createBlankDocument().registry)
-  vi.stubGlobal('navigator', { clipboard: { readText: async () => JSON.stringify(encodeCanvasDocument(source)) } })
+  vi.stubGlobal('navigator', { clipboard: { readText: () => Promise.resolve(JSON.stringify(encodeCanvasDocument(source))) } })
   vi.stubGlobal('alert', vi.fn())
   const nodesRef = { current: [] as Node[] }, edgesRef = { current: [] as import('reactflow').Edge[] }
   const history = createHistory({
@@ -298,7 +300,7 @@ function createTransfer(source: ParsedCanvasDocument) {
 it.each([2, 3, 4, 5, 6, 7, 8])('rejects unsupported clipboard document version %s without committing an edit', async version => {
   const source = sourceDocument(), action = createTransfer(source)
   const before = captureDocument()
-  vi.stubGlobal('navigator', { clipboard: { readText: async () => JSON.stringify({ ...encodeCanvasDocument(source), version }) } })
+  vi.stubGlobal('navigator', { clipboard: { readText: () => Promise.resolve(JSON.stringify({ ...encodeCanvasDocument(source), version })) } })
   await action.handlePaste()
   expect(alert).toHaveBeenCalled()
   expect(action.commitEdit).not.toHaveBeenCalled()
@@ -358,10 +360,11 @@ it('copies only related declarations and duplicates within a document without pr
   useGlobalResourceTable.getState().restore(source.registry)
   useCanvasStore.getState().setNodes(source.ui.nodes)
   action.nodesRef.current = source.ui.nodes
-  const writeText = vi.fn()
+  const writeText = vi.fn<Clipboard['writeText']>().mockResolvedValue(undefined)
   vi.stubGlobal('navigator', { clipboard: { writeText } })
   await action.handleCopy()
-  const copied = readClipboardDocument(JSON.parse(fixtureValue(writeText.mock.calls[0])[0]), source.environment)
+  const raw: unknown = JSON.parse(fixtureValue(writeText.mock.calls[0])[0])
+  const copied = readClipboardDocument(raw, source.environment)
   expect(Object.keys(copied.registry.categories)).toEqual(['custom'])
   expect(Object.keys(copied.registry.entries)).toEqual(['custom:ore'])
   expect(Object.keys(copied.registry.overrides)).toEqual(['custom:ore'])
@@ -381,10 +384,11 @@ it('carries declarations for recipe-type generated utility ports when copying a 
   const nodes = [{ id: 'electric', type: 'recipeNode' as const, selected: true, position: { x: 0, y: 0 }, data: recipe }]
   useCanvasStore.getState().setNodes(nodes)
   action.nodesRef.current = nodes
-  const writeText = vi.fn()
+  const writeText = vi.fn<Clipboard['writeText']>().mockResolvedValue(undefined)
   vi.stubGlobal('navigator', { clipboard: { writeText } })
   await action.handleCopy()
-  const copied = readClipboardDocument(JSON.parse(fixtureValue(writeText.mock.calls[0])[0]), source.environment)
+  const raw: unknown = JSON.parse(fixtureValue(writeText.mock.calls[0])[0])
+  const copied = readClipboardDocument(raw, source.environment)
   expect(fixtureValue(copied.registry.entries['energy:gt_eu']).displayName).toBe('Named electric utility')
   expect(copied.registry.categories.energy).toEqual(source.registry.categories.energy)
   expect(copied.registry.categories.custom).toBeUndefined()
