@@ -22,7 +22,7 @@ import { applyDocumentSnapshot } from '@/features/file-io/replaceDocument'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { saveDocumentRecovery } from '@/features/file-io/documentRecovery'
 vi.mock('@/features/calculation/calculationTransport', () => ({ requestCalculation: vi.fn() }))
-vi.mock('@/features/file-io/documentRecovery', () => ({ saveDocumentRecovery: vi.fn(async () => 'saved') }))
+vi.mock('@/features/file-io/documentRecovery', () => ({ saveDocumentRecovery: vi.fn(() => Promise.resolve('saved')) }))
 const initial = { canvas: useCanvasStore.getState(), recipes: useRecipeStore.getState(), settings: useSettingsStore.getState(), display: useNodeDisplayStore.getState(), registry: useGlobalResourceTable.getState() }
 beforeEach(() => {
   vi.useFakeTimers()

@@ -22,7 +22,7 @@ beforeEach(() => {
   identity = Symbol('document'); guard = createEditorGuard()
   apply = vi.fn(); commit = vi.fn(action => action()); pendingReads.length = 0
   sourceRead.mockReset().mockImplementation((_plan, transaction) => new Promise<void>((resolve, reject) => {
-    pendingReads.push(() => { try { transaction(apply); resolve() } catch (error) { reject(error) } })
+    pendingReads.push(() => { try { transaction(apply); resolve() } catch (error) { reject(error instanceof Error ? error : new Error(String(error))) } })
   }))
 })
 

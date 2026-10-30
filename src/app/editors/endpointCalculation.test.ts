@@ -37,7 +37,7 @@ beforeEach(() => {
 })
 afterEach(() => { act(() => { useCanvasStore.setState(canvas, true); useRecipeStore.setState(recipes, true); useSettingsStore.setState(settings, true) }) })
 it.each(['s', 't'])('edits endpoint %s after a real accepted projection and invalidates the result', async id => {
-  vi.mocked(requestCalculation).mockImplementation(async request => response(request))
+  vi.mocked(requestCalculation).mockImplementation(request => Promise.resolve(response(request)))
   mount(createElement(Controls)); click(button('Calculate'))
   await eventually(() => expect(useCanvasStore.getState().calculationStatus).toBe('feasible'))
   const node = useCanvasStore.getState().nodes.find(item => item.id === id)!

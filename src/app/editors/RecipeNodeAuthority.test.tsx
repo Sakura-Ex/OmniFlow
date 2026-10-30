@@ -34,7 +34,7 @@ it('shows missing authority without promoting a complete view, then recovers whe
   expect(() => captureNodes(useCanvasStore.getState().nodes)).toThrow('Missing recipe: r')
   expect(useRecipeStore.getState().recipes.r).toBeUndefined()
 
-  act(() => useRecipeStore.getState().setRecipe('r', { ...recipe, machine_name: 'Authoritative machine' }))
+  act(() => { void useRecipeStore.getState().setRecipe('r', { ...recipe, machine_name: 'Authoritative machine' }) })
   expect(document.querySelector('[role="status"]')).toBeNull()
   expect(document.body.textContent).toContain('Authoritative machine')
   expect(document.body.textContent).not.toContain('Stale view machine')

@@ -4,7 +4,7 @@ import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { useProblemLocation } from './useProblemLocation'
 
-const state = vi.hoisted(() => ({ value: null as unknown }))
+const state = vi.hoisted<{ value: unknown }>(() => ({ value: null }))
 vi.mock('@/features/canvas/canvas.store', async original => {
   const module = await original<typeof import('@/features/canvas/canvas.store')>()
   return { ...module, useCanvasStore: Object.assign((selector: (value: ReturnType<typeof module.useCanvasStore.getState>) => unknown) => selector(module.useCanvasStore.getState()), module.useCanvasStore) }

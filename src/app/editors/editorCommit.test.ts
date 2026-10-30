@@ -7,8 +7,18 @@ import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { captureSnapshot, restoreSnapshot } from '@/features/canvas/hooks/useUndoRedo'
 import { createHistory } from '@/common/utils/history'
 import { commitEndpointEditor, commitRecipeEditor, nodeEditorBaseline } from './editorCommit'
+import type { EditorSaveResult } from './editorCommit'
 import type { RecipeNodeData } from '@/common/types/recipe'
 import { useSettingsStore } from '@/features/settings/settings.store'
+
+/** Assert that a save result failed validation and carries a cause.
+ * @param result - Save outcome returned by an editor commit.
+ */
+function expectInvalidCause(result: EditorSaveResult): void {
+  expect(result).toMatchObject({ ok: false, reason: 'invalid' })
+  if (result.ok || result.reason !== 'invalid') throw new Error('Expected an invalid save result with a cause')
+  expect(result.cause).toBeInstanceOf(Error)
+}
 
 /** Create a minimal editable machine with stable port identities.
  * @returns A valid recipe fixture.
@@ -97,12 +107,14 @@ describe('node editor document transactions', () => {
     draft.base_inputs![0]!.category = 'item:custom'
     const baseline = nodeEditorBaseline('r')
     const commit = vi.fn()
-    expect(commitRecipeEditor('r', draft, baseline, commit, setNodes)).toMatchObject({ ok: false, reason: 'invalid', cause: expect.any(Error) })
+    const result = commitRecipeEditor('r', draft, baseline, commit, setNodes)
+    expectInvalidCause(result)
     expect(draft.base_inputs![0]!.category).toBe('item:custom')
     expect(nodeEditorBaseline('r')).toBe(baseline)
     useCanvasStore.getState().setNodes([{ id: 's', type: 'sourceNode', position: { x: 0, y: 0 }, data: { ports: [{ portId: 'p', category: 'item', id: 'ore', amount: 1 }] } }])
     const patch = { ports: [{ portId: 'p', category: 'item:custom', id: 'ore', amount: 1 }] }
-    expect(commitEndpointEditor('s', patch, nodeEditorBaseline('s'), commit, setNodes)).toMatchObject({ ok: false, reason: 'invalid', cause: expect.any(Error) })
+    const endpointResult = commitEndpointEditor('s', patch, nodeEditorBaseline('s'), commit, setNodes)
+    expectInvalidCause(endpointResult)
     expect(patch.ports[0]!.category).toBe('item:custom')
     expect(commit).not.toHaveBeenCalled()
   })
@@ -110,7 +122,7 @@ describe('node editor document transactions', () => {
   it('rejects invalid recipe inputs before entering the transaction', () => {
     const commit = vi.fn()
     const result = commitRecipeEditor('r', { ...recipe(), duration_seconds: NaN }, nodeEditorBaseline('r'), commit, setNodes)
-    expect(result).toMatchObject({ ok: false, reason: 'invalid', cause: expect.any(Error) })
+    expectInvalidCause(result)
     expect(commit).not.toHaveBeenCalled()
   })
 
@@ -118,7 +130,8 @@ describe('node editor document transactions', () => {
     useCanvasStore.getState().setNodes([{ id: 's', type: 'sourceNode', position: { x: 0, y: 0 }, data: { ports: [{ portId: 'p', category: 'item', id: 'ore', amount: 1 }] } }])
     const baseline = nodeEditorBaseline('s')
     const commit = vi.fn()
-    expect(commitEndpointEditor('s', { ports: [{ portId: 'p', category: 'item', id: 'ore', amount: NaN }] }, baseline, commit, setNodes)).toMatchObject({ ok: false, reason: 'invalid', cause: expect.any(Error) })
+    const result = commitEndpointEditor('s', { ports: [{ portId: 'p', category: 'item', id: 'ore', amount: NaN }] }, baseline, commit, setNodes)
+    expectInvalidCause(result)
     expect(commit).not.toHaveBeenCalled()
     const edits = history()
     const cause = new Error('write failed: private storage path')
