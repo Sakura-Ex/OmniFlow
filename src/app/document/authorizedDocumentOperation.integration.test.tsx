@@ -38,6 +38,13 @@ const initial = { canvas: useCanvasStore.getState(), recipes: useRecipeStore.get
 let guard: ReturnType<typeof useEditorGuard>, io: ReturnType<typeof useFileIO>, canvasOperations: ReturnType<typeof useCanvasOperations>, commit: (action: () => void) => void
 let identity = {}, failCommit = false
 const applied = vi.fn(), closed = vi.fn()
+/** Mount real document owners with optional editor, library and recovery views.
+ * @param props - Views to include in the integration root.
+ * @param props.recovery - Show the recovery dialog.
+ * @param props.editing - Show the recipe editor.
+ * @param props.library - Show the recipe library.
+ * @returns Document controls sharing the real guard and history transaction.
+ */
 function Harness({ recovery = false, editing = false, library = false }: { recovery?: boolean; editing?: boolean; library?: boolean }) {
   const canvas = useCanvasStore()
   const currentGuard = useEditorGuard()
@@ -60,10 +67,21 @@ function Harness({ recovery = false, editing = false, library = false }: { recov
     <button onClick={currentIO.handleExportJson}>Export document</button>
     {recovery ? <RecoverySnapshotsDialog request={currentGuard.request} operationSignal={currentGuard.getSignal()} getDocumentIdentity={() => identity} onApply={applied} onClose={closed} /> : null}</>
 }
+/** Register a dirty editor whose save outcome controls deferred authorization.
+ * @param save - Validation or asynchronous save result for this draft.
+ * @returns The registered editor with observable dirty state.
+ */
 function draft(save: () => boolean | Promise<boolean> = () => false) {
   const editor = { dirty: true, discard: () => { editor.dirty = false }, save }
   act(() => guard.register(editor))
   return editor
+}
+/** Run an action immediately while adopting its result and rejecting synchronous failures.
+ * @param action - The original async callback body, including any returned thenable.
+ * @returns Its completion without deferring the action to another microtask.
+ */
+function immediatePromise<T>(action: () => T | PromiseLike<T>): Promise<T> {
+  return new Promise<T>(resolve => { resolve(action()) })
 }
 beforeEach(async () => {
   await Promise.all([db.localDocuments.clear(), db.documentRecovery.clear(), db.recipeLibraryEntries.clear(), db.recipeLibraryHeads.clear(), db.recipeLibraryImports.clear()])
@@ -74,6 +92,9 @@ afterEach(() => {
   vi.restoreAllMocks()
   act(() => { useCanvasStore.setState(initial.canvas, true); useRecipeStore.setState(initial.recipes, true); useSettingsStore.setState(initial.settings, true); useGlobalResourceTable.setState(initial.registry, true) })
 })
+/** Start a real local open and retain its completion until draft arbitration finishes.
+ * @returns The mounted view, source record and still-pending operation observation.
+ */
 async function pendingOpen() {
   const view = mount(<Harness />)
   const record = await createLocalDocument('stored source', captureDocument())
@@ -83,9 +104,12 @@ async function pendingOpen() {
   await eventually(() => expect(guard.getSnapshot().asking).toBe(true))
   return { view, record, result, outcome: () => outcome }
 }
-/** Dispatch a file selection and await the real reader without replacing its behavior. */
-async function importDocument(document: ReturnType<typeof captureDocument>) {
-  const read = FileReader.prototype.readAsText
+/** Dispatch a file selection and await the real reader without replacing its behavior.
+ * @param document - Raw JSON payload, including deliberately malformed import fixtures.
+ */
+async function importDocument(document: unknown) {
+  const readerPrototype: { readAsText: (this: FileReader, file: Blob, encoding?: string) => void } = FileReader.prototype
+  const read = readerPrototype.readAsText
   let finished!: () => void
   const loaded = new Promise<void>(resolve => { finished = resolve })
   const observe = vi.spyOn(FileReader.prototype, 'readAsText').mockImplementation(function (this: FileReader, file) {
@@ -212,6 +236,9 @@ it('settles reset during a real database read and ignores its late completion', 
     } finally { release(); await lock }
   })
 })
+/** Persist the fixture library and preview insertion from its real current entries.
+ * @returns A detached plan for the reviewed library sources.
+ */
 async function libraryPlan() {
   const imported = parseRecipePackage(exampleJson).package
   if (!imported) throw new Error('missing fixture package')
@@ -241,6 +268,9 @@ it('rolls back insertion after a write failure and commits a valid retry once', 
   await act(async () => { await instantiateLibrarySelection(plan, { guard, getDocumentIdentity: () => identity, commit }) })
   expect(useCanvasStore.getState().nodes).toHaveLength(plan.nodes.length)
 })
+/** Store and select the reviewed recovery snapshot through the real dialog.
+ * @returns The mounted recovery view for lifetime checks.
+ */
 async function recoveryReady() {
   const now = '2026-10-27T00:00:00.000Z'
   await saveDocumentRecovery({ id: 'reviewed', createdAt: now, updatedAt: now, reason: 'automatic', revision: 1, document: captureDocument() })
@@ -249,6 +279,9 @@ async function recoveryReady() {
   change(required<HTMLSelectElement>('select'), 'reviewed')
   return view
 }
+/** Find the recovery dialog's final action without substituting its handler.
+ * @returns The restore button.
+ */
 function restoreButton() { const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('footer button')); const last = buttons.at(-1); if (!last) throw new Error('no restore button'); return last }
 it.each(['reset', 'unmount'] as const)('does not back up or apply a recovery read that outlives %s', async mode => {
   const view = await recoveryReady(), before = captureDocument()
@@ -369,7 +402,7 @@ it('keeps namespaced resource identity and category units from the recipe editor
   expect(required<HTMLInputElement>(`${inputSection} input[aria-label="${t('editor.category')}"]`).value).toBe('物品')
   expect(required(`${inputSection} button[aria-label="${t('editor.editUnit')}"]`).getAttribute('title')).toBe('个')
   expect(required(`section[aria-label="${t('canvas.outputs')}"] button[aria-label="${t('editor.editUnit')}"]`).getAttribute('title')).toBe('mB')
-  await act(async () => click(button(t('editor.saveRecipe'))))
+  await act(() => immediatePromise(() => click(button(t('editor.saveRecipe')))))
   const savedRecipe = fixtureValue(useRecipeStore.getState().recipes.r)
   expect(savedRecipe.base_inputs).toEqual([expect.objectContaining({ category: 'item', id: 'custom:ore', unit: [{ baseUnitId: 'item', exponent: 1 }] })])
   expect(savedRecipe.base_outputs).toEqual([expect.objectContaining({ category: 'item_custom', id: 'ore', unit: [{ baseUnitId: 'mB', exponent: 1 }] })])
@@ -392,13 +425,16 @@ it('keeps namespaced resource identity and category units from the recipe editor
   const exportedBlob = fixtureValue(downloaded)
   const exported = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader()
-    reader.onload = () => resolve(String(reader.result))
-    reader.onerror = () => reject(reader.error)
+    reader.onload = () => {
+      if (typeof reader.result === 'string') resolve(reader.result)
+      else reject(new Error('Expected text from FileReader.readAsText'))
+    }
+    reader.onerror = () => { reject(reader.error ?? new Error('Failed to read the exported document')) }
     reader.readAsText(exportedBlob)
   })
-  const exportedDocument = JSON.parse(exported) as ReturnType<typeof captureDocument>
+  const exportedDocument: unknown = JSON.parse(exported)
   expect(fixtureValue(readCanvasDocument(exportedDocument).document.domain.recipes.r).inputs[0]).toMatchObject({ category: 'item', id: 'custom:ore' })
-  await act(async () => { io.handleNewCanvas() })
+  await act(() => immediatePromise(() => { io.handleNewCanvas() }))
   expect(useRecipeStore.getState().recipes).toEqual({})
   await importDocument(exportedDocument)
   const imported = captureDocument()
@@ -412,17 +448,18 @@ it('keeps namespaced resource identity and category units from the recipe editor
   // The product imports recipe packages; it has no canvas-to-package export action.
   // Use the actual restored recipe as the package author's source, retaining its units.
   const recipe = fixtureValue(useRecipeStore.getState().dumpAll().r)
-  const packageText = JSON.stringify({ format: 'omniflow.recipe-library', schema_version: 1, source: { id: 'namespaced-roundtrip' },
+  const packageSource = { format: 'omniflow.recipe-library', schema_version: 1, source: { id: 'namespaced-roundtrip' },
     definitions: { categories: [{ id: 'item_custom', displayName: 'Custom fluid', base_unit: 'mB', themeColor: 'blue', preferred_time_base: 'per_cycle' }] },
     recipes: [{ id: 'ore', name: 'Namespaced recipe', recipeType: { id: 'custom_generic' }, duration_seconds: recipe.duration_seconds,
       inputs: recipe.inputs.map(port => ({ resource: `${port.category}:${port.id}`, amount: port.amount, unit: port.unit })),
-      outputs: recipe.outputs.map(port => ({ resource: `${port.category}:${port.id}`, amount: port.amount, unit: port.unit })) }] })
+      outputs: recipe.outputs.map(port => ({ resource: `${port.category}:${port.id}`, amount: port.amount, unit: port.unit })) }] }
+  const packageText = JSON.stringify(packageSource)
   // Remove the original recipe before asking the library to recreate it.
-  await act(async () => {
+  await act(() => immediatePromise(() => {
     useRecipeStore.setState({ recipes: {} })
     useCanvasStore.getState().setNodes(useCanvasStore.getState().nodes.filter(node => node.type !== 'recipeNode'))
-  })
-  await act(async () => view.render(<Harness library />))
+  }))
+  await act(() => immediatePromise(() => view.render(<Harness library />)))
   const packageLabel = fixtureValue(Array.from(document.querySelectorAll('label')).find(label => label.textContent === t('library.json')))
   const textarea = packageLabel.querySelector('textarea')
   if (!textarea) throw new Error('Missing package JSON input')
@@ -462,12 +499,15 @@ it('keeps namespaced resource identity and category units from the recipe editor
 
   // Explicit old declarations remain diagnosable and unchanged instead of being
   // reinterpreted as the already-valid item/custom:ore resource.
-  const damaged = structuredClone(exportedDocument)
+  const damaged = structuredClone(imported)
   damaged.registry.categories.push({ id: 'item:custom', displayName: 'Retained invalid source', base_unit: 'g', themeColor: 'red', preferred_time_base: 'per_cycle' })
   const badRecord = { ...saved, id: 'invalid-category-source', document: damaged }
   await db.localDocuments.add(badRecord)
   await expect(readLocalDocument(badRecord.id)).rejects.toThrow('item:custom')
-  expect((await listLocalDocuments()).issues).toEqual([expect.objectContaining({ id: badRecord.id, message: expect.stringContaining('item:custom') })])
+  const issues = (await listLocalDocuments()).issues
+  expect(issues).toHaveLength(1)
+  expect(fixtureValue(issues[0]).id).toBe(badRecord.id)
+  expect(fixtureValue(issues[0]).message).toContain('item:custom')
   expect(await db.localDocuments.get(badRecord.id)).toEqual(badRecord)
   const unchangedCanvas = captureDocument()
   const diagnostic = vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -476,8 +516,8 @@ it('keeps namespaced resource identity and category units from the recipe editor
   expect(alert).toHaveBeenCalledWith(t('canvas.import_failed_check_the_json_file_format'))
   expect(diagnostic.mock.calls.flat().map(String).join(' ')).toContain('item:custom')
   expect(captureDocument()).toEqual(unchangedCanvas)
-  const malformedPackage = JSON.parse(packageText)
-  malformedPackage.definitions.categories[0].id = 'item:custom'
+  const malformedPackage = structuredClone(packageSource)
+  fixtureValue(malformedPackage.definitions.categories[0]).id = 'item:custom'
   const retainedText = JSON.stringify(malformedPackage)
   act(() => {
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(textarea, retainedText)
