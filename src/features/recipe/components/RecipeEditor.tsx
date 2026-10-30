@@ -121,12 +121,12 @@ export function RecipeEditor({ node, onClose, onSave, presentation = 'sidebar' }
   const watchedRecipeTypeId = useWatch({ control: methods.control, name: 'recipe_type_id' })
   const watchedMachineName = useWatch({ control: methods.control, name: 'machine_name' })
   const watchedBaseDuration = useWatch({ control: methods.control, name: 'base_duration_seconds' })
-  const watchedBaseInputs = useWatch({ control: methods.control, name: 'base_inputs' }) as Resource[]
-  const watchedBaseOutputs = useWatch({ control: methods.control, name: 'base_outputs' }) as Resource[]
-  const watchedBaseUtilityInputs = useWatch({ control: methods.control, name: 'base_utility_inputs' }) as Resource[]
-  const watchedBaseUtilityOutputs = useWatch({ control: methods.control, name: 'base_utility_outputs' }) as Resource[]
-  const watchedActiveModifiers = useWatch({ control: methods.control, name: 'active_modifiers' }) as ActiveModifier[]
-  const watchedTypeConfiguration = useWatch({ control: methods.control, name: 'recipe_type_configuration' }) as Record<string, unknown>
+  const watchedBaseInputs = useWatch({ control: methods.control, name: 'base_inputs' })
+  const watchedBaseOutputs = useWatch({ control: methods.control, name: 'base_outputs' })
+  const watchedBaseUtilityInputs = useWatch({ control: methods.control, name: 'base_utility_inputs' })
+  const watchedBaseUtilityOutputs = useWatch({ control: methods.control, name: 'base_utility_outputs' })
+  const watchedActiveModifiers = useWatch({ control: methods.control, name: 'active_modifiers' })
+  const watchedTypeConfiguration = useWatch({ control: methods.control, name: 'recipe_type_configuration' })
 
   const liveData = useMemo(() => {
     if (!node) return null

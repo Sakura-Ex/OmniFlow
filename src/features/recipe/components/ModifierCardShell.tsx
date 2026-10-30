@@ -154,7 +154,7 @@ export function ModifierCardShell({
         if (readOnly) {
           return <Field key={control.key} label={label}><span className={styles.readOnlyValue}>{Number(currentValue ?? 0)}</span></Field>
         }
-        return <Input key={control.key} label={label} value={Number(currentValue ?? 0)} min={control.min as number | undefined} max={control.max as number | undefined} step={control.step as number | undefined} onChange={(v) => onChange(control.key, v)} />
+        return <Input key={control.key} label={label} value={Number(currentValue ?? 0)} min={control.min} max={control.max} step={control.step} onChange={(v) => onChange(control.key, v)} />
       })}
     </div>
   )
