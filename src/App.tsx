@@ -1,11 +1,5 @@
-import { useShellCommands } from '@/app/commands/useShellCommands'
-import { useViewCommands } from '@/app/commands/useViewCommands'
-import { createAddCommands } from '@/app/commands/addCommands'
-import { createHistoryCommands } from '@/app/commands/historyCommands'
-import { createClipboardCommands } from '@/app/commands/clipboardCommands'
-import { useArrangeCommands } from '@/app/commands/useArrangeCommands'
-import { useSelectCommands } from '@/app/commands/useSelectCommands'
-import { useFileCommands } from '@/app/commands/useFileCommands'
+import { dispatchCommand } from '@/app/commands/command'
+import { useApplicationCommands } from '@/app/commands/useApplicationCommands'
 import { runAuthorizedDocumentOperation } from '@/app/document/authorizedDocumentOperation'
 import type { GraphNode as RFNode } from '@/common/types/graphNode'
 import { PanelTabs } from '@/app/workspace/PanelTabs'
@@ -59,7 +53,6 @@ import { useClickOutside } from '@/hooks/useClickOutside'
 import { useCanvasOperations } from '@/features/canvas/hooks/useCanvasOperations'
 import { useClipboard } from '@/features/file-io/hooks/useClipboard'
 import { useFileIO } from '@/features/file-io/hooks/useFileIO'
-import { createCanvasMutationCommands } from '@/app/commands/canvasMutationCommands'
 import { useKeyboardShortcuts } from '@/app/commands/useKeyboardShortcuts'
 import { useNodeEditor } from '@/app/editors/useNodeEditor'
 import type { EditorFailure } from '@/app/editors/editorCommit'
@@ -265,34 +258,13 @@ export default function App() {
     })
   }, [])
 
-  const {
-    isValidConnection,
-    onConnect,
-    onEdgeDoubleClick,
-    handleAddSource,
-    handleAddSplitter,
-    handleAddFurnace,
-    handleAddCustomRecipe,
-    handleAddTarget,
-    handleClear,
-    handleDeleteSelected,
-    handleDeleteSelectedEdges,
-    handleDeleteSelectedNodes,
-    handleSelectAll,
-    handleClearSelection,
-  } = useCanvasOperations({
+  const canvasOperations = useCanvasOperations({
     setNodes,
     setEdges,
     takeSnapshot,
     getViewportCenter,
   })
-  const addCommands = createAddCommands({
-    handleAddFurnace,
-    handleAddSource,
-    handleAddTarget,
-    handleAddSplitter,
-    handleAddCustomRecipe,
-  })
+  const { isValidConnection, onConnect, onEdgeDoubleClick, handleDeleteSelected } = canvasOperations
 
   const backgroundDotColor = 'var(--canvas-dot)'
 
@@ -306,15 +278,7 @@ export default function App() {
     recoveryError,
     retryRecovery,
   } = useDocumentSession()
-  const {
-    handleCopy,
-    handlePaste,
-    handleCut,
-    handleDuplicate,
-    pasteReview,
-    pasteNotice,
-    dismissPasteNotice,
-  } = useClipboard({
+  const clipboard = useClipboard({
     nodesRef,
     edgesRef,
     setNodes: _setNodes,
@@ -346,23 +310,6 @@ export default function App() {
     await applyLibrarySelection(plan, { guard, getDocumentIdentity, commit: commitEdit })
     void reactFlowRef.current?.fitView({ nodes: plan.nodes, padding: 0.3, maxZoom: 1 })
   }
-  const {
-    commands: arrangeCommands,
-    layoutFailure,
-    clearLayoutFailure,
-    requestGroup,
-  } = useArrangeCommands({
-    nodes,
-    groups,
-    request: guard.request,
-    getDocumentIdentity,
-    commitEdit,
-    getMeasuredNodes: () => reactFlowRef.current?.getNodes(),
-    promptGroupName: initialName => window.prompt(t('workspace.groupName'), initialName),
-    onGroupRejected: reason => {
-      if (reason === 'conflict' || reason === 'missing') window.alert(t(`workspace.${reason}`))
-    },
-  })
   const workspace = useWorkspace({
     nodes,
     edges,
@@ -379,33 +326,6 @@ export default function App() {
         handleEditEndpoint(node.id, node.type === 'sourceNode' ? 'source' : 'target', node.data)
     },
   })
-  const {
-    commands: shellCommands,
-    showSettings,
-    showShortcuts,
-    helpPage,
-    openSettings,
-    closeSettings,
-    closeShortcuts,
-    closeHelp,
-  } = useShellCommands({
-    request: guard.request,
-    objects: workspace.objects,
-    properties: workspace.properties,
-    toggleObjects: workspace.toggleObjects,
-    toggleProperties: () =>
-      workspace.properties
-        ? workspace.closeProperties()
-        : workspace.openProperties(
-            nodes.filter(n => n.selected).length === 1 && !edges.some(edge => edge.selected)
-              ? nodes.find(n => n.selected)!.id
-              : null,
-          ),
-    calculate: handleCalculate,
-    isCalculating: calculationStatus === 'running',
-  })
-  const openPlanning = (id?: string) =>
-    id ? workspace.openProperties(id, 'boundaries') : openSettings()
   const propertyNode = nodes.find(node => node.id === workspace.target.id)
 
   const { updateNodeData, autoFillEndpoints, handleAutoFillSelected } = useNodeOperations({
@@ -468,7 +388,7 @@ export default function App() {
     requestDocumentEdit: (action, cancel) =>
       guard.request(action, reason => {
         if (reason === 'cancelled' || reason === 'save-failed' || reason === 'discard-failed')
-          closeLocalDocuments()
+          file.closeLocalDocuments()
         cancel?.()
       }),
     runDocumentOperation: operation =>
@@ -478,7 +398,7 @@ export default function App() {
             action,
             reason => {
               if (reason === 'cancelled' || reason === 'save-failed' || reason === 'discard-failed')
-                closeLocalDocuments()
+                file.closeLocalDocuments()
               cancel?.(reason)
             },
             signal,
@@ -492,84 +412,6 @@ export default function App() {
       ),
     normalizeCanvasNode,
     resetSystemStats,
-  })
-
-  const canvasMutationCommands = createCanvasMutationCommands({
-    nodes,
-    edges,
-    request: guard.request,
-    handleDeleteSelected,
-    handleDeleteSelectedNodes,
-    handleDeleteSelectedEdges,
-    handleAutoFillSelected,
-    handleClear,
-    confirmReplace,
-    invalidateDocumentIdentity,
-    resetGuard,
-    resetWorkspace,
-  })
-  const historyCommands = createHistoryCommands({ ...history, request: guard.request })
-  const clipboardCommands = createClipboardCommands({
-    nodes,
-    request: guard.request,
-    handleCopy,
-    handleCut,
-    handlePaste,
-    handleDuplicate,
-  })
-  const {
-    commands: selectCommands,
-    traceMode,
-    traceViewport,
-    includeGlobalBus,
-    closeTrace,
-  } = useSelectCommands({
-    nodes,
-    edges,
-    request: guard.request,
-    handleSelectAll,
-    handleClearSelection,
-    handleInvertSelection: () => {
-      setNodes(nodes.map(node => ({ ...node, selected: !node.selected })))
-      setEdges(edges.map(edge => ({ ...edge, selected: !edge.selected })))
-    },
-    getViewport: () => reactFlowRef.current?.getViewport() ?? { x: 0, y: 0, zoom: 1 },
-  })
-  useKeyboardShortcuts({
-    historyCommands,
-    selectCommands,
-    clipboardCommands,
-    deleteCommand: canvasMutationCommands.delete,
-    isEditing:
-      workspace.recipeWindow ||
-      guard.asking ||
-      showSettings ||
-      showShortcuts ||
-      traceMode !== null ||
-      openMenu !== null,
-  })
-
-  const {
-    commands: viewCommands,
-    showResults,
-    showConstructionReport,
-    showParameterScan,
-    problemBrowserRequest,
-    openResults,
-    closeConstructionReport,
-    closeParameterScan,
-  } = useViewCommands({
-    nodes,
-    edges,
-    request: guard.request,
-    canReturn: workspace.canReturn,
-    returnView: workspace.returnView,
-    fitView: options => {
-      void reactFlowRef.current?.fitView(options)
-    },
-    zoomTo: zoom => {
-      void reactFlowRef.current?.zoomTo(zoom)
-    },
   })
 
   const handleMenuAction = useCallback((action: () => void) => {
@@ -602,22 +444,59 @@ export default function App() {
   const handleNewDocument = useCallback(() => {
     if (handleNewCanvas()) void reactFlowRef.current?.setViewport({ x: 0, y: 0, zoom: 1 })
   }, [handleNewCanvas])
-  const {
-    commands: fileCommands,
-    localDocumentMode,
-    showExamples,
-    showScenarios,
-    showRecovery,
-    closeLocalDocuments,
-    closeExamples,
-    closeScenarios,
-    closeRecovery,
-  } = useFileCommands({
+  const { registry, file, select, arrange, view, shell, bindings } = useApplicationCommands({
+    nodes,
+    edges,
+    groups,
+    setNodes,
+    setEdges,
     request: guard.request,
-    newDocument: handleNewDocument,
-    save: handleSaveCanvas,
-    importJson: handleImportClick,
-    exportJson: handleExportJson,
+    resetGuard,
+    operations: canvasOperations,
+    autoFillSelected: handleAutoFillSelected,
+    history,
+    clipboard,
+    document: { confirmReplace, invalidateDocumentIdentity, getDocumentIdentity },
+    file: {
+      newDocument: handleNewDocument,
+      save: handleSaveCanvas,
+      importJson: handleImportClick,
+      exportJson: handleExportJson,
+    },
+    workspace,
+    flow: {
+      getViewport: () => reactFlowRef.current?.getViewport() ?? { x: 0, y: 0, zoom: 1 },
+      getMeasuredNodes: () => reactFlowRef.current?.getNodes(),
+      fitView: options => {
+        void reactFlowRef.current?.fitView(options)
+      },
+      zoomTo: zoom => {
+        void reactFlowRef.current?.zoomTo(zoom)
+      },
+    },
+    promptGroupName: initialName => window.prompt(t('workspace.groupName'), initialName),
+    onGroupRejected: reason => {
+      if (reason === 'conflict' || reason === 'missing') window.alert(t(`workspace.${reason}`))
+    },
+    calculate: handleCalculate,
+    isCalculating: calculationStatus === 'running',
+  })
+  const openPlanning = (id?: string) => {
+    if (id) workspace.openProperties(id, 'boundaries')
+    else void dispatchCommand(registry.settings)
+  }
+  useKeyboardShortcuts({
+    historyCommands: bindings.history,
+    selectCommands: bindings.select,
+    clipboardCommands: bindings.clipboard,
+    deleteCommand: bindings.mutations.delete,
+    isEditing:
+      workspace.recipeWindow ||
+      guard.asking ||
+      shell.showSettings ||
+      shell.showShortcuts ||
+      select.traceMode !== null ||
+      openMenu !== null,
   })
   const locateBrowserMembers = (ids: string[]) => {
     const measured = reactFlowRef.current?.getNodes() ?? []
@@ -679,10 +558,10 @@ export default function App() {
     <DocumentEditProvider value={commitEdit}>
       <main className="app-shell" data-theme={theme}>
         <section className="canvas-shell">
-          {showSettings && (
-            <SettingsPage theme={theme} toggleTheme={toggleTheme} onClose={closeSettings} />
+          {shell.showSettings && (
+            <SettingsPage theme={theme} toggleTheme={toggleTheme} onClose={shell.closeSettings} />
           )}
-          {pasteReview && <ClipboardPasteDialog {...pasteReview} />}
+          {clipboard.pasteReview && <ClipboardPasteDialog {...clipboard.pasteReview} />}
           {guard.asking && (
             <DraftLeaveDialog
               saving={guard.saving}
@@ -691,34 +570,36 @@ export default function App() {
               onCancel={guard.cancel}
             />
           )}
-          {showScenarios && (
+          {file.showScenarios && (
             <ScenarioDialog
               request={guard.request}
-              onClose={closeScenarios}
+              onClose={file.closeScenarios}
               onApply={snapshot => applySavedDocument(snapshot.document)}
             />
           )}
-          {showRecovery && (
+          {file.showRecovery && (
             <RecoverySnapshotsDialog
               operationSignal={guard.getSignal()}
               request={guard.request}
               getDocumentIdentity={getDocumentIdentity}
               onApply={applySavedDocument}
-              onClose={closeRecovery}
+              onClose={file.closeRecovery}
             />
           )}
-          {localDocumentMode && (
+          {file.localDocumentMode && (
             <LocalDocumentsDialog
-              key={localDocumentMode}
-              mode={localDocumentMode}
+              key={file.localDocumentMode}
+              mode={file.localDocumentMode}
               onSaveAs={handleSaveAs}
               onOpen={handleOpenLocalDocument}
               onOpenSavedSlot={handleLoadCanvas}
-              onClose={closeLocalDocuments}
+              onClose={file.closeLocalDocuments}
             />
           )}
-          {helpPage && <ProductHelpDialog page={helpPage} onClose={closeHelp} />}
-          {showConstructionReport && <ConstructionReportDialog onClose={closeConstructionReport} />}
+          {shell.helpPage && <ProductHelpDialog page={shell.helpPage} onClose={shell.closeHelp} />}
+          {view.showConstructionReport && (
+            <ConstructionReportDialog onClose={view.closeConstructionReport} />
+          )}
           {supplyTarget && (
             <RecipeSupplyDialog
               address={supplyTarget}
@@ -727,9 +608,9 @@ export default function App() {
               onClose={() => setSupplyTarget(null)}
             />
           )}
-          {showExamples && (
+          {file.showExamples && (
             <ExampleDialog
-              onClose={closeExamples}
+              onClose={file.closeExamples}
               onLoad={id => {
                 const loaded = handleLoadExample(id)
                 if (loaded) setLoadedGraphToFit(useCanvasStore.getState().nodes)
@@ -737,7 +618,7 @@ export default function App() {
               }}
             />
           )}
-          {showParameterScan && <ParameterScanDialog onClose={closeParameterScan} />}
+          {view.showParameterScan && <ParameterScanDialog onClose={view.closeParameterScan} />}
           {trialLimit !== null && (
             <ConstraintTrialDialog
               limitId={trialLimit || undefined}
@@ -745,16 +626,16 @@ export default function App() {
               onClose={() => setTrialLimit(null)}
             />
           )}
-          {traceMode && (
+          {select.traceMode && (
             <NetworkTraceDialog
-              mode={traceMode}
-              includeGlobalBus={includeGlobalBus}
-              viewport={traceViewport}
+              mode={select.traceMode}
+              includeGlobalBus={select.includeGlobalBus}
+              viewport={select.traceViewport}
               request={guard.request}
-              onClose={closeTrace}
+              onClose={select.closeTrace}
             />
           )}
-          {showShortcuts && <ShortcutHelp onClose={closeShortcuts} />}
+          {shell.showShortcuts && <ShortcutHelp onClose={shell.closeShortcuts} />}
           <input
             ref={fileInputRef}
             type="file"
@@ -801,7 +682,7 @@ export default function App() {
                   onLocate={workspace.locate}
                   onReturn={workspace.returnView}
                   canReturn={workspace.canReturn}
-                  onGroup={(action, onApplied) => requestGroup(action, { onApplied })}
+                  onGroup={(action, onApplied) => arrange.requestGroup(action, { onApplied })}
                   onSelectMany={workspace.selectMany}
                   onLocateMany={locateBrowserMembers}
                 />
@@ -822,34 +703,37 @@ export default function App() {
             <div className={workspaceStyles.canvas}>
               <div className={workspaceStyles.canvasOverlay}>
                 <MenuBar
-                  fileCommands={fileCommands}
+                  fileCommands={bindings.file}
+                  historyCommands={bindings.history}
+                  clipboardCommands={bindings.clipboard}
+                  selectCommands={bindings.select}
+                  canvasMutationCommands={bindings.mutations}
+                  addCommands={bindings.add}
+                  arrangeCommands={bindings.arrange}
+                  viewCommands={bindings.view}
+                  shellCommands={bindings.shell}
                   isDirty={isDirty}
                   documentName={activeDocumentName}
-                  arrangeCommands={arrangeCommands}
                   status={{ kind: calculationStatus }}
-                  shellCommands={shellCommands}
                   menuRef={menuRef}
                   openMenu={openMenu}
                   setOpenMenu={setOpenMenu}
                   handleMenuAction={handleMenuAction}
-                  historyCommands={historyCommands}
-                  clipboardCommands={clipboardCommands}
-                  selectCommands={selectCommands}
-                  canvasMutationCommands={canvasMutationCommands}
-                  addCommands={addCommands}
-                  viewCommands={viewCommands}
                 />
 
                 <div className="canvas-notices">
-                  {pasteNotice && (
+                  {clipboard.pasteNotice && (
                     <div className={workspaceStyles.clipboardNotice} role="status">
                       <span>
                         {t('clipboard.added', {
-                          units: pasteNotice.addedUnits.join(', ') || '—',
-                          prefixes: pasteNotice.addedPrefixes.join(', ') || '—',
+                          units: clipboard.pasteNotice.addedUnits.join(', ') || '—',
+                          prefixes: clipboard.pasteNotice.addedPrefixes.join(', ') || '—',
                         })}
                       </span>
-                      <button aria-label={t('clipboard.dismiss')} onClick={dismissPasteNotice}>
+                      <button
+                        aria-label={t('clipboard.dismiss')}
+                        onClick={clipboard.dismissPasteNotice}
+                      >
                         <Icon name="close" />
                       </button>
                     </div>
@@ -862,10 +746,10 @@ export default function App() {
                       <button onClick={retryRecovery}>{t('recovery.retry')}</button>
                     </div>
                   )}
-                  {layoutFailure && (
+                  {arrange.layoutFailure && (
                     <div className="toast-error" role="status">
-                      {t(`layout.failure.${layoutFailure}`)}
-                      <button aria-label={t('canvas.close')} onClick={clearLayoutFailure}>
+                      {t(`layout.failure.${arrange.layoutFailure}`)}
+                      <button aria-label={t('canvas.close')} onClick={arrange.clearLayoutFailure}>
                         <Icon name="close" />
                       </button>
                     </div>
@@ -886,14 +770,14 @@ export default function App() {
                     </div>
                   )}
                   <ProblemBrowser
-                    key={problemBrowserRequest}
-                    openRequest={problemBrowserRequest}
+                    key={view.problemBrowserRequest}
+                    openRequest={view.problemBrowserRequest}
                     onLocate={locateProblem}
                     onTrial={id => setTrialLimit(id ?? '')}
                   />
                 </div>
               </div>
-              <CoreResultSummary showDetails={showResults} onShowDetails={openResults} />
+              <CoreResultSummary showDetails={view.showResults} onShowDetails={view.openResults} />
               {networkInspection.address && (
                 <NetworkOverviewPanel
                   inspection={networkInspection}
