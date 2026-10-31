@@ -1,5 +1,5 @@
 import { assert, expect, it } from 'vitest'
-import { endpointNode } from '../../../fixtures/graphNodes'
+import { endpointNode, splitterNode } from '../../../fixtures/graphNodes'
 import type { Resource } from '@/common/types/resource'
 import { UnitSystem } from '@/common/units/UnitSystem'
 import { mergeResourceRegistries } from '@/features/resource-registry/resourceDependencies'
@@ -7,6 +7,7 @@ import { encodeCanvasDocument, readCanvasDocument } from './canvasDocument'
 import { createBlankDocument } from './createBlankDocument'
 import { createExampleDocument } from './exampleDocuments'
 import { planClipboardPaste, resolveClipboardPaste } from './clipboardPastePlan'
+import { clipboardResourceDependencies } from './clipboardDependencies'
 
 /** Build real codec inputs without relying on the current application's stores.
  * @param port - Declared quantity and structured unit.
@@ -193,4 +194,85 @@ it('persists prefix isolation on fixed utility overrides rather than only expand
   const reopened = readCanvasDocument(encodeCanvasDocument(result.document)).document
   expect(result.addedPrefixes).toEqual(['k:clipboard'])
   expect(reopened.domain.recipes['node-2']?.recipe_type_utility_overrides?.['utility-gt_energy']?.unit).toEqual([{ baseUnitId: 'EU', prefixId: 'k:clipboard', exponent: 1 }])
+})
+
+
+it('imports new dictionary declarations while retaining existing receiver presentation and source quantities', () => {
+  const source = sourceDocument(), target = structuredClone(createBlankDocument())
+  source.registry.categories.bulk = { ...source.registry.categories.item!, id: 'bulk', base_unit: 'kg', displayName: 'Bulk' }
+  source.registry.overrides['bulk:ore'] = { unit_override: 'kg' }
+  source.registry.overrides['bulk:dust'] = {}
+  source.registry.entries['bulk:ore'] = { fullId: 'bulk:ore', displayName: 'Ore cargo' }
+  endpointNode(source.ui.nodes[0]).data.ports.push(...['ore', 'dust'].map(id => ({ portId: id + '-bulk', category: 'bulk', id, amount: 3,
+    unit: [{ baseUnitId: 'g', prefixId: 'k', exponent: 1 }] })))
+  target.registry.categories.item = { ...target.registry.categories.item!, base_unit: 'mB', displayName: 'Receiver' }
+  const plan = planClipboardPaste(encodeCanvasDocument(source), target)
+  expect(plan.requiresConfirmation).toBe(false)
+  const result = resolveClipboardPaste(plan)
+  const reopened = readCanvasDocument(encodeCanvasDocument(result.document)).document
+  expect(reopened.registry.categories.item).toEqual(target.registry.categories.item)
+  expect(reopened.registry.categories.bulk).toEqual(source.registry.categories.bulk)
+  expect(reopened.registry.overrides['bulk:ore']).toEqual({ unit_override: 'kg' })
+  expect(reopened.registry.overrides['bulk:dust']).toEqual({})
+  expect(reopened.registry.entries['bulk:ore']?.displayName).toBe('Ore cargo')
+  expect(endpointNode(reopened.ui.nodes[0]).data.ports.slice(1).map(port => ({ amount: port.amount, unit: port.unit }))).toEqual([
+    { amount: 3, unit: [{ baseUnitId: 'g', prefixId: 'k', exponent: 1 }] },
+    { amount: 3, unit: [{ baseUnitId: 'g', prefixId: 'k', exponent: 1 }] },
+  ])
+})
+
+it('retains ordinary GT overrides and custom occupied utilities through copy dependency selection and paste', () => {
+  const source = createExampleDocument('simple')
+  const recipe = source.domain.recipes['node-2']
+  assert.isDefined(recipe)
+  recipe.recipe_type_utility_overrides = { ...recipe.recipe_type_utility_overrides, 'utility-gt_energy': { amount: 0 } }
+  recipe.base_utility_inputs = [...recipe.base_utility_inputs!, { portId: 'tool', category: 'item', id: 'tool', amount: 2,
+    unit: [{ baseUnitId: 'item', exponent: 1 }], consumable: false, is_utility: true }]
+  source.registry.entries['item:tool'] = { fullId: 'item:tool', displayName: 'Reusable tool' }
+  source.registry.entries['item:unrelated'] = { fullId: 'item:unrelated', displayName: 'Unused' }
+  const copied = clipboardResourceDependencies(source.ui.nodes, source.environment, source.registry)
+  expect(copied.entries['item:tool']?.displayName).toBe('Reusable tool')
+  expect(copied.entries['item:unrelated']).toBeUndefined()
+  const plan = planClipboardPaste(encodeCanvasDocument(source), structuredClone(createBlankDocument()))
+  expect(plan.requiresConfirmation).toBe(false)
+  const result = resolveClipboardPaste(plan)
+  const reopened = readCanvasDocument(encodeCanvasDocument(result.document)).document
+  expect(result.replacedUnits).toEqual([])
+  expect(result.unitIds).toEqual({})
+  expect(reopened.domain.recipes['node-2']?.recipe_type_utility_overrides?.['utility-gt_energy']).toEqual({ amount: 0 })
+  expect(reopened.domain.recipes['node-2']?.base_utility_inputs?.find(port => port.id === 'tool')).toMatchObject({ amount: 2, consumable: false, unit: [{ baseUnitId: 'item', exponent: 1 }] })
+})
+
+it('isolates splitter derived and prefix units while preserving capacity, allocation and port identities', () => {
+  const source = structuredClone(createBlankDocument()), target = structuredClone(createBlankDocument())
+  source.environment.definitions = [...source.environment.definitions, { id: 'mass', symbol: 'mass', derived: [{ baseUnitId: 'g', prefixId: 'k', exponent: 1 }] }]
+  const unit = [{ baseUnitId: 'mass', exponent: 1 }]
+  const displayUnit = [{ baseUnitId: 'g', prefixId: 'k', exponent: 1 }, { baseUnitId: 's', exponent: -1 }]
+  source.ui.nodes = [{ id: 'splitter', type: 'splitterNode', position: { x: 0, y: 0 }, data: {
+    capacity: 15, input: { portId: 'in', category: 'item', id: 'ore', amount: 7, unit, displayUnit },
+    outputs: [{ portId: 'a', category: 'item', id: 'ore', amount: 3, unit, displayUnit, ratio: 0.4 },
+      { portId: 'b', category: 'item', id: 'ore', amount: 4, unit, displayUnit, ratio: 0.6 }],
+  } }]
+  target.environment = { ...source.environment, prefixes: source.environment.prefixes.map(prefix => prefix.id === 'k' ? { ...prefix, scale: 2048 } : prefix) }
+  const result = resolveClipboardPaste(planClipboardPaste(encodeCanvasDocument(source), target), { prefixes: { k: 'rename' } })
+  const data = splitterNode(readCanvasDocument(encodeCanvasDocument(result.document)).document.ui.nodes[0]).data
+  expect(result.addedUnits).toEqual(['mass:clipboard'])
+  expect(result.addedPrefixes).toEqual(['k:clipboard'])
+  expect(data.capacity).toBe(15)
+  expect(data.outputs.map(port => port.ratio)).toEqual([0.4, 0.6])
+  const ports = [data.input, ...data.outputs]
+  expect(ports.map(port => [port.portId, port.amount])).toEqual([['in', 7], ['a', 3], ['b', 4]])
+  expect(ports.every(port => port.unit?.[0]?.baseUnitId === 'mass:clipboard' && port.displayUnit?.[0]?.prefixId === 'k:clipboard')).toBe(true)
+  expect(new UnitSystem(result.document.environment).toRate(7, data.input.unit!, 'rate_per_sec', 1)).toBe(7000)
+})
+
+it.each(['unit', 'prefix'] as const)('rejects an unresolved registry %s dependency at its dependency owner', missing => {
+  const source = sourceDocument()
+  source.registry.categories.item = { ...source.registry.categories.item!, base_unit: 'kg' }
+  if (missing === 'unit') source.environment.definitions = source.environment.definitions.filter(unit => unit.id !== 'g')
+  else source.environment.prefixes = source.environment.prefixes.filter(prefix => prefix.id !== 'k')
+  const saved = encodeCanvasDocument(source)
+  // Explicit item ports remain valid; this failure belongs to the captured dictionary's actual default dependency.
+  expect(readCanvasDocument(saved).document.ui.nodes).toHaveLength(1)
+  expect(() => planClipboardPaste(saved, structuredClone(createBlankDocument()))).toThrow(missing === 'unit' ? 'Unknown unit: g' : 'Unknown prefix: k')
 })
