@@ -19,13 +19,13 @@ wire_data = response.model_dump(mode="json")
 - 共享数学模型：[`fixtures/lp/models.json`](../fixtures/lp/models.json)，由 pytest 真实求解、由 Vitest 校验契约。
 - 六状态响应：[`fixtures/lp/responses.json`](../fixtures/lp/responses.json)。真实模型使用 SciPy，T21 超时和执行异常使用确定性替身，计时归零。运行 `python -m fixtures.lp.generate_responses` 可刷新。
 
-协议版本 `omniflow.lp.v1`，显式携带 `request_id`、`document_revision`、`compiler_fingerprint`。解析成功则原样回传身份；结构解析失败时身份为 `null`。当前客户端运行时校验响应，核对请求 ID、修订号、指纹及变量身份，并由 CalculationSession 丢弃编辑或新请求之后到达的旧响应。本数学服务不拥有画布状态。
+线格式版本采用 Namespaced Schema ID `omniflow.<domain>.<artifact>.v<major>`，当前为 `omniflow.solver.lp.v2`（旧标识 `omniflow.lp.v1`/`v2` 不再接受）。它显式携带 `request_id`、`document_revision`、`compiler_fingerprint`。解析成功则原样回传身份；结构解析失败时身份为 `null`。当前客户端运行时校验响应，核对请求 ID、修订号、指纹及变量身份，并由 CalculationSession 丢弃编辑或新请求之后到达的旧响应。本数学服务不拥有画布状态。
 
 变量必须提供 `lower`、`upper`，无界端为 JSON `null`；支持负下界、自由变量和小数。没有隐含巨大上界。等式为 `A_eq x = rhs`，不等式为 `A_ub x <= rhs`，稀疏索引从 0 开始。
 
 变量 ID、跨等式及不等式的行 ID、目标 ID 分别唯一。不同身份类别可重名，残差 `kind` 区分原始行和目标锁。重复矩阵坐标及目标列**相加**，Python 使用 `math.fsum`，只移除合并后严格为零的系数。零系数等式的 rhs 非零、或零系数不等式 rhs 为负，直接返回带 row_id 的 `infeasible`，微小矛盾也不会被删掉。
 
-数值必须有限，拒绝字符串、布尔值、NaN、Infinity；索引和修订号要求 JavaScript 安全整数。重复项合并溢出、归一化溢出或把非零系数下溢为零都返回 `invalid_model`。未知字段及协议版本也明确拒绝。
+数值必须有限，拒绝字符串、布尔值、NaN、Infinity；索引和修订号要求 JavaScript 安全整数。中间结果溢出、重复项合并溢出、归一化溢出，或**非零数学结果四舍五入为 0**，都返回 `invalid_model`；可表示的次正规数按原值保留，不视为下溢。批量求和保留舍入误差：前端使用补偿求和（FastTwoSum）并在末尾执行一次 ties-to-even，后端重复项合并使用 `math.fsum`；不按 epsilon 删除项。未知字段及线格式版本也明确拒绝。
 
 ## 分层目标
 
@@ -79,7 +79,7 @@ COO 直接转 CSR，目标锁通过稀疏 vstack 添加，无稠密矩阵中间�
 
 ## HTTP 与领域调用边界
 
-- 前后端使用 `omniflow.lp.v1`。`{nodes, edges}` 不是合法 LP 请求。文件格式、插件 API 和 LP 协议独立校验版本，不能互换。
+- 前后端使用 `omniflow.solver.lp.v2`。`{nodes, edges}` 不是合法 LP 请求。文件格式、插件 API 和 LP 线格式独立校验版本，不能互换。
 - 两条 POST 路由返回同一完整 LPResponse。数学终态通常为 HTTP 200，invalid_model 为 422，solver_error 为 500；503/409 的运行池失败同样保持 LP envelope。JSON 解析错误不回显输入内容。
 - `/api/debug` 当前执行同一次求解并返回阶段/残差证据，不是独立矩阵构建器，也不是无求解成本的 inspect 接口。
 - 同级目标聚合、领域诊断、来源映射、安装与 BOM、启动检查由前端领域模块负责，遵守[技术设计手册](technical-design-handbook.md)。后端不解释端口或资源身份。
