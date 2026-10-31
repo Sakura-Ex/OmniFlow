@@ -1,4 +1,5 @@
 import type { ActiveModifier } from '@/common/types/recipe'
+import { errorMessage } from '@/common/utils/errorMessage'
 import type { RecipeModifierDefinition } from './modifier.types'
 import { getModifierById } from './modifier.registry'
 
@@ -65,7 +66,7 @@ export function validateModifierInstances(instances: readonly ActiveModifier[]):
     try {
       validateModifierState(definition, instance.uiState)
     } catch (cause) {
-      throw new Error(`Invalid modifier state: ${instance.instance_id} (${instance.definition_id}): ${cause instanceof Error ? cause.message : String(cause)}`, { cause })
+      throw new Error(`Invalid modifier state: ${instance.instance_id} (${instance.definition_id}): ${errorMessage(cause)}`, { cause })
     }
   }
 }

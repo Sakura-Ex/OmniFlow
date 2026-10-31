@@ -170,6 +170,8 @@ describe('current document validation', () => {
     }
     recipe.active_modifiers = [{ instance_id: 'missing', definition_id: 'unknown_modifier', uiState: {} }]
     expect(() => validateCanvasDocument(expanded)).toThrow('Unknown modifier: unknown_modifier')
+    delete recipe.active_modifiers
+    expect(() => validateCanvasDocument(expanded)).not.toThrow()
   })
 
   it('validates toggle modifier state at document ingress', () => {

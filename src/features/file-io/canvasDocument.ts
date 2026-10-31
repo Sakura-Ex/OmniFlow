@@ -1,6 +1,7 @@
 import { buildResourceId, validateResourceRegistryIdentity } from '@/common/utils/resourceId'
 import { NodeGroupSchema, validateNodeGroups, type NodeGroup } from '@/features/canvas/nodeGroups'
 import { stripCalculationResults } from '@/common/utils/calculationState'
+import { errorMessage } from '@/common/utils/errorMessage'
 import { NetworkConfigurationSchema, type NetworkConfiguration } from '@/common/schemas/network.schema'
 import { identityRecord, NodeIdentitySchema } from '@/common/schemas/nodeIdentity.schema'
 import { SplitterNodeDataSchema } from '@/common/schemas/splitter.schema'
@@ -89,7 +90,7 @@ export function validateCanvasDocument(input: unknown): { document: ParsedCanvas
   }
   for (const [id, recipe] of Object.entries(recipes)) {
     try { validateModifierInstances(recipe.active_modifiers ?? []) }
-    catch (cause) { throw new Error(`recipe ${JSON.stringify(id)}: ${cause instanceof Error ? cause.message : String(cause)}`, { cause }) }
+    catch (cause) { throw new Error(`recipe ${JSON.stringify(id)}: ${errorMessage(cause)}`, { cause }) }
   }
   const nodes = parsed.ui.nodes.map((node): Node => {
     if (node.type === 'splitterNode') {

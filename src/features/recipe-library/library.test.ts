@@ -182,6 +182,8 @@ it('rejects library content whose modifier state is not executable', async () =>
   const candidate = previewRecipeImport(parse(), [], await readRecipeLibrary()).rows[0]!.candidate
   const content = { name: candidate.name, tags: candidate.tags, recipe: candidate.recipe, environment: candidate.environment, registry: candidate.registry }
   expect(() => libraryEntryContentKey(content)).not.toThrow()
+  delete content.recipe.active_modifiers
+  expect(() => libraryEntryContentKey(content)).not.toThrow()
   const invalid = structuredClone(content)
   invalid.recipe.active_modifiers = [{ instance_id: 'chance', definition_id: 'chance_output', uiState: { probability: 'invalid' } }]
   expect(() => libraryEntryContentKey(invalid)).toThrow(/chance.*chance_output.*probability/)
