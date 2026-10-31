@@ -85,7 +85,7 @@ it('validates finite ranges/counts, dispatches explicit parameters and clears re
   field(1, '20')
   expect(document.querySelector('[aria-label="scan.results"]')).toBeNull()
 })
-it.each(['range', 'document', 'cancel', 'unmount'] as const)(
+it.each(['range', 'document', 'cancel', 'close', 'escape', 'unmount'] as const)(
   'invalidates active work on %s and rejects late completion',
   async reason => {
     let resolve!: (result: ParameterScanRun) => void
@@ -127,7 +127,29 @@ it.each(['range', 'document', 'cancel', 'unmount'] as const)(
       act(() => useCanvasStore.setState({ isDirty: !originalCanvas.isDirty }))
     }
     if (reason === 'cancel') click(button('trial.cancel'))
-    if (reason === 'unmount') root.unmount()
+    if (reason === 'close' || reason === 'escape') {
+      const latestClose = vi.fn()
+      root.render(<ParameterScanDialog onClose={latestClose} />)
+      expect(modal.show).toHaveBeenCalledOnce()
+      expect(button('common.close').disabled).toBe(false)
+      if (reason === 'close') click(button('common.close'))
+      else {
+        const cancel = new Event('cancel', { cancelable: true })
+        void act(() => required('dialog').dispatchEvent(cancel))
+        expect(cancel.defaultPrevented).toBe(true)
+      }
+      expect(latestClose).toHaveBeenCalledOnce()
+      expect(onClose).not.toHaveBeenCalled()
+      expect(required<HTMLDialogElement>('dialog').open).toBe(true)
+      expect(modal.close).not.toHaveBeenCalled()
+    }
+    if (reason === 'unmount') {
+      modal.close.mockImplementationOnce(() => {
+        expect(options.isCurrent()).toBe(false)
+        expect(signal.aborted).toBe(true)
+      })
+      root.unmount()
+    }
     await rejection
     expect(signal.aborted).toBe(true)
     expect(options.isCurrent()).toBe(false)
@@ -145,3 +167,46 @@ it.each(['range', 'document', 'cancel', 'unmount'] as const)(
     if (reason === 'unmount') expect(modal.close).toHaveBeenCalledOnce()
   },
 )
+it('restores origin focus after aborting and unsubscribing, and ignores late errors after unmount', async () => {
+  const trigger = document.body.appendChild(document.createElement('button'))
+  trigger.focus()
+  let subscriptions = 0
+  const subscribe = useCanvasStore.subscribe
+  const subscription = vi.spyOn(useCanvasStore, 'subscribe').mockImplementation(listener => {
+    ++subscriptions
+    const stop = subscribe(listener)
+    return () => {
+      --subscriptions
+      stop()
+    }
+  })
+  let reject!: (error: Error) => void
+  const run = new Promise<ParameterScanRun>((_resolve, fail) => {
+    reject = fail
+  })
+  vi.mocked(runParameterScan).mockReturnValueOnce(run)
+  try {
+    const root = render()
+    selectBound()
+    click(button('scan.run'))
+    const options = vi.mocked(runParameterScan).mock.calls[0]![0]
+    expect(options.isCurrent()).toBe(true)
+    expect(subscriptions).toBeGreaterThan(0)
+    modal.close.mockImplementationOnce(() => {
+      expect(options.isCurrent()).toBe(false)
+      expect(subscriptions).toBe(0)
+    })
+    required<HTMLSelectElement>('select').focus()
+    root.unmount()
+    expect(modal.close).toHaveBeenCalledOnce()
+    expect(document.activeElement).toBe(trigger)
+    expect(onClose).not.toHaveBeenCalled()
+    await act(async () => {
+      reject(new Error('late scan failure'))
+      await run.catch(() => {})
+    })
+    expect(document.querySelector('[role=alert]')).toBeNull()
+  } finally {
+    subscription.mockRestore()
+  }
+})

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { act } from 'react'
-import { button, change, click, mount, required } from '../../../tests/helpers/reactDom'
+import { button, change, click, modal, mount, required } from '../../../tests/helpers/reactDom'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { ConstructionReportDialog } from './ConstructionReportDialog'
@@ -139,6 +139,47 @@ it('reports download failure while revoking its URL and removing the anchor', ()
   expect(revoke).toHaveBeenCalledOnce()
   expect(document.querySelector('a[download]')).toBeNull()
   expect(document.body.textContent).toContain('Error: download failed')
+})
+it.each(['result', 'evidence', 'groups', 'status'] as const)(
+  'rechecks %s at export time before a store-driven rerender',
+  changed => {
+    render()
+    const state = useCanvasStore.getState()
+    const exportButton = button('build.exportJSON')
+    expect(exportButton.disabled).toBe(false)
+    act(() => {
+      useCanvasStore.setState({
+        ...(changed === 'result' && { lastCalculationResult: { ...state.lastCalculationResult! } }),
+        ...(changed === 'evidence' && { resultEvidence: { ...state.resultEvidence! } }),
+        ...(changed === 'groups' && { groups: [...state.groups] }),
+        ...(changed === 'status' && { calculationStatus: 'running' }),
+      })
+      exportButton.click()
+    })
+    expect(blobs).toHaveLength(0)
+    expect(download).not.toHaveBeenCalled()
+  },
+)
+it('retains report controls across callback updates and releases the modal without owner callbacks', () => {
+  const onClose = vi.fn()
+  const root = mount(<ConstructionReportDialog onClose={onClose} />)
+  const search = required<HTMLInputElement>('input')
+  change(search, 'FURN')
+  const latestClose = vi.fn()
+  root.render(<ConstructionReportDialog onClose={latestClose} />)
+  expect(required('input')).toBe(search)
+  expect(search.value).toBe('FURN')
+  expect(modal.show).toHaveBeenCalledOnce()
+  const cancel = new Event('cancel', { cancelable: true })
+  void act(() => required('dialog').dispatchEvent(cancel))
+  expect(cancel.defaultPrevented).toBe(true)
+  expect(latestClose).toHaveBeenCalledOnce()
+  expect(required<HTMLDialogElement>('dialog').open).toBe(true)
+  click(button('common.close'))
+  root.unmount()
+  expect(modal.close).toHaveBeenCalledOnce()
+  expect(latestClose).toHaveBeenCalledTimes(2)
+  expect(onClose).not.toHaveBeenCalled()
 })
 it('follows live group rename/membership and refuses a deleted selected group', () => {
   useCanvasStore.setState({

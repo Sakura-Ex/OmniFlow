@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useModalDialog } from '@/common/components/useModalDialog'
 import { useTranslation } from '@/common/i18n'
 import { generateId } from '@/common/utils/id'
 import { requestCalculation } from '@/features/calculation/calculationTransport'
@@ -47,7 +48,6 @@ export function ParameterScanDialog({ onClose }: { onClose: () => void }) {
   const [running, setRunning] = useState(false)
   const [result, setResult] = useState<ParameterScanRun | null>(null)
   const [error, setError] = useState('')
-  const dialog = useRef<HTMLDialogElement>(null)
   const lifecycle = useRef({
     active: false,
     generation: 0,
@@ -59,11 +59,8 @@ export function ParameterScanDialog({ onClose }: { onClose: () => void }) {
     () => false,
   )
   useEffect(() => {
-    const element = dialog.current,
-      focus = document.activeElement,
-      state = lifecycle.current
+    const state = lifecycle.current
     state.active = true
-    element?.showModal()
     const stop = subscribeInputs(() => {
       if (isTrialInputCurrent(input)) return
       ++state.generation
@@ -77,10 +74,10 @@ export function ParameterScanDialog({ onClose }: { onClose: () => void }) {
       ++state.generation
       state.controller?.abort()
       stop()
-      element?.close()
-      if (focus instanceof HTMLElement && focus.isConnected) focus.focus({ preventScroll: true })
     }
   }, [input])
+  // Register owner invalidation first so it runs before modal release and focus restoration.
+  const dialog = useModalDialog({ onRequestClose: () => dismiss() })
   const reset = () => {
     ++lifecycle.current.generation
     lifecycle.current.controller?.abort()
@@ -143,15 +140,7 @@ export function ParameterScanDialog({ onClose }: { onClose: () => void }) {
     }
   }
   return (
-    <dialog
-      ref={dialog}
-      className={styles.dialog}
-      aria-labelledby="parameter-scan-title"
-      onCancel={event => {
-        event.preventDefault()
-        dismiss()
-      }}
-    >
+    <dialog {...dialog} className={styles.dialog} aria-labelledby="parameter-scan-title">
       <h2 id="parameter-scan-title">{t('scan.title')}</h2>
       <p>{t('scan.scope')}</p>
       {!current && <p role="alert">{t('scan.stale')}</p>}

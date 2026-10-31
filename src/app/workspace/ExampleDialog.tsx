@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
+import { useModalDialog } from '@/common/components/useModalDialog'
 import { useTranslation } from '@/common/i18n'
 import { EXAMPLE_DOCUMENTS } from '@/features/file-io/exampleDocuments'
 import styles from './ConstraintTrialDialog.module.css'
@@ -17,19 +18,10 @@ export function ExampleDialog({
   onLoad: (id: string) => boolean
 }) {
   const { t } = useTranslation()
-  const dialog = useRef<HTMLDialogElement>(null)
+  const dialog = useModalDialog({ onRequestClose: onClose })
   const [selectedId, setSelectedId] = useState<string>(EXAMPLE_DOCUMENTS[0]?.id ?? '')
   const [error, setError] = useState('')
   const selected = EXAMPLE_DOCUMENTS.find(example => example.id === selectedId)
-  useEffect(() => {
-    const element = dialog.current,
-      focus = document.activeElement
-    element?.showModal()
-    return () => {
-      element?.close()
-      if (focus instanceof HTMLElement && focus.isConnected) focus.focus({ preventScroll: true })
-    }
-  }, [])
   const load = () => {
     if (!selected) return
     setError('')
@@ -40,15 +32,7 @@ export function ExampleDialog({
     }
   }
   return (
-    <dialog
-      ref={dialog}
-      className={styles.dialog}
-      aria-labelledby="example-title"
-      onCancel={event => {
-        event.preventDefault()
-        onClose()
-      }}
-    >
+    <dialog {...dialog} className={styles.dialog} aria-labelledby="example-title">
       <h2 id="example-title">{t('example.title')}</h2>
       <p>{t('example.scope')}</p>
       <label>

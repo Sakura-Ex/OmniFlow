@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
+import { useModalDialog } from '@/common/components/useModalDialog'
 import { useTranslation } from '@/common/i18n'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import {
@@ -17,7 +18,7 @@ import styles from './ConstraintTrialDialog.module.css'
  */
 export function ConstructionReportDialog({ onClose }: { onClose: () => void }) {
   const { t, locale } = useTranslation()
-  const dialog = useRef<HTMLDialogElement>(null)
+  const dialog = useModalDialog({ onRequestClose: onClose })
   const result = useCanvasStore(state => state.lastCalculationResult)
   const evidence = useCanvasStore(state => state.resultEvidence)
   const status = useCanvasStore(state => state.calculationStatus)
@@ -59,15 +60,6 @@ export function ConstructionReportDialog({ onClose }: { onClose: () => void }) {
       ? `${group.name} · ${id}`
       : group.name
   }
-  useEffect(() => {
-    const element = dialog.current,
-      focus = document.activeElement
-    element?.showModal()
-    return () => {
-      element?.close()
-      if (focus instanceof HTMLElement && focus.isConnected) focus.focus({ preventScroll: true })
-    }
-  }, [])
   const download = (format: 'json' | 'csv') => {
     const state = useCanvasStore.getState()
     if (
@@ -105,15 +97,7 @@ export function ConstructionReportDialog({ onClose }: { onClose: () => void }) {
     }
   }
   return (
-    <dialog
-      ref={dialog}
-      className={styles.dialog}
-      aria-labelledby="construction-report-title"
-      onCancel={event => {
-        event.preventDefault()
-        onClose()
-      }}
-    >
+    <dialog {...dialog} className={styles.dialog} aria-labelledby="construction-report-title">
       <h2 id="construction-report-title">{t('build.title')}</h2>
       <p role="status">{t(`shell.${status}`)}</p>
       {!current && result ? (
