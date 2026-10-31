@@ -42,6 +42,21 @@ jobs:
         env:
           COVERAGE_BASE_REF: ${{ github.event.pull_request.base.sha || (github.event.before != '0000000000000000000000000000000000000000' && github.event.before) || 'HEAD^' }}
         run: npm run coverage:gate
+      - name: Advisory review metrics
+        if: always()
+        continue-on-error: true
+        run: >-
+          npm run metrics:review -- --root . --dist dist
+          --tests artifacts/coverage-gate/latest/coverage/tests.json
+          --test-summary artifacts/coverage-gate/latest/summary.json
+          --test-origin current-ci --stage ci
+          --budget scripts/validation/bundle-budget.json
+          --output artifacts/metrics/latest.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: review-metrics
+          path: artifacts/metrics/latest.json
       - run: npm run test:compat
       # Strict TypeScript debt remains advisory; L1 ESLint blocks in quality:check.
       - name: Strict type audit
