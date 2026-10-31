@@ -1,0 +1,48 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { afterEach } from 'vitest'
+
+const repository = path.resolve(import.meta.dirname, '../..')
+const roots: string[] = []
+afterEach(() => {
+  for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true })
+})
+
+export function fixture(files: Record<string, string> = {}) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'omniflow metrics '))
+  roots.push(root)
+  const write = (name: string, value: string) => {
+    const file = path.join(root, name)
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    fs.writeFileSync(file, value)
+  }
+  write(
+    'scripts/validation/structure-ratchet.mjs',
+    fs.readFileSync(path.join(repository, 'scripts/validation/structure-ratchet.mjs'), 'utf8'),
+  )
+  write(
+    'tsconfig.app.json',
+    JSON.stringify({
+      compilerOptions: {
+        target: 'es2023',
+        module: 'esnext',
+        moduleResolution: 'bundler',
+        jsx: 'preserve',
+        types: [],
+      },
+      include: ['src'],
+    }),
+  )
+  write('src/app/components/MenuBar.tsx', 'export type MenuBarProps = { save: () => void }')
+  for (const [name, text] of Object.entries(files)) write(name, text)
+  return { root, write }
+}
+
+export const html =
+  '<script type="module" src="/assets/entry.js"></script><link rel="stylesheet" href="/assets/entry.css">'
+export const buildFiles = {
+  'dist/index.html': html,
+  'dist/assets/entry.js': 'console.log("initial")',
+  'dist/assets/entry.css': 'body{color:red}',
+}
