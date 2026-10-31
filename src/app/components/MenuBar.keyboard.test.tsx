@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { createFileCommands } from '../commands/fileCommands'
+import { createEditorGuard } from '../workspace/editorGuard'
 import { act, useRef, useState } from 'react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { key, mount, required } from '../../../tests/helpers/reactDom'
@@ -33,10 +35,13 @@ function MenuHarness(props: { initial?: string | null; overrides?: Partial<MenuB
     asyncNoop = async () => {}
   return (
     <MenuBar
-      handleSaveCanvas={noop}
-      handleLoadCanvas={noop}
-      handleExportJson={noop}
-      handleImportClick={noop}
+      fileCommands={createFileCommands({
+        request: createEditorGuard().request,
+        save: noop,
+        openLocalDocuments: noop,
+        exportJson: noop,
+        importJson: noop,
+      })}
       undo={noop}
       redo={noop}
       handleCopy={asyncNoop}

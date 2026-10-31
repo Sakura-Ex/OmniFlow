@@ -1,4 +1,5 @@
 import { useRef } from 'react'
+import { dispatchCommand, isCommandAvailable, type Command } from '../commands/command'
 import type { ComponentProps, KeyboardEvent, RefObject } from 'react'
 import { Icon } from '@/common/components/Icon'
 import { useTranslation } from '@/common/i18n'
@@ -12,16 +13,13 @@ import type { NetworkTraceMode } from '@/features/calculation/networkTrace'
 
 /** Optional capabilities stay visibly unavailable until a real handler is supplied. */
 export type MenuBarProps = {
+  fileCommands: readonly (Command | null)[]
   isDirty?: boolean
   documentName?: string | null
   menuRef: RefObject<HTMLDivElement | null>
   openMenu: string | null
   setOpenMenu: (menu: string | null) => void
   handleMenuAction: (action: () => void) => void
-  handleSaveCanvas: () => void
-  handleLoadCanvas: () => void
-  handleExportJson: () => void
-  handleImportClick: () => void
   undo: () => void
   redo: () => void
   handleCopy: () => Promise<unknown>
@@ -43,10 +41,6 @@ export type MenuBarProps = {
   handleFitView: () => void
   handleCalculate: () => Promise<void>
   onOpenSettings: () => void
-  onNewCanvas?: () => void
-  onSaveAs?: () => void
-  onOpenRecent?: () => void
-  onOpenExample?: () => void
   onManualLayout?: (action: ManualLayoutAction) => void
   onProductionLayout?: (direction: ProductionLayoutDirection, byGroup?: boolean) => void
   onTraceSelection?: (mode: NetworkTraceMode) => void
@@ -60,8 +54,6 @@ export type MenuBarProps = {
   handleInvertSelection?: () => void
   handleFocusSelection?: () => void
   handleZoom100?: () => void
-  onOpenScenarios?: () => void
-  onOpenRecovery?: () => void
   onOpenParameterScan?: () => void
   onOpenConstructionReport?: () => void
   onOpenProblems?: () => void
@@ -129,22 +121,17 @@ export function MenuBar(props: MenuBarProps) {
     hasCanvasContent = true,
   } = props
   const menus: Record<(typeof menuIds)[number], (MenuAction | null)[]> = {
-    file: [
-      { label: t('action.new'), icon: 'plus', action: props.onNewCanvas },
-      { label: t('action.open'), icon: 'folder', action: props.handleLoadCanvas },
-      { label: t('action.recent'), icon: 'clock', action: props.onOpenRecent },
-      null,
-      { label: t('action.save'), icon: 'save', action: props.handleSaveCanvas },
-      { label: t('action.saveAs'), icon: 'save', action: props.onSaveAs },
-      { label: t('scenario.title'), icon: 'folder', action: props.onOpenScenarios },
-      { label: t('recovery.title'), icon: 'clock', action: props.onOpenRecovery },
-      null,
-      { label: t('action.import'), icon: 'upload', action: props.handleImportClick },
-      { label: t('action.export'), icon: 'download', action: props.handleExportJson },
-      { label: t('action.extractSelection'), icon: 'duplicate' },
-      null,
-      { label: t('action.example'), icon: 'folder', action: props.onOpenExample },
-    ],
+    file: props.fileCommands.map(command =>
+      command === null
+        ? null
+        : {
+            label: t(command.labelKey),
+            icon: command.icon,
+            action: command.run ? () => dispatchCommand(command) : undefined,
+            disabled: !isCommandAvailable(command),
+            shortcut: command.shortcut ? shortcut(command.shortcut) : undefined,
+          },
+    ),
     edit: [
       {
         label: t('action.undo'),

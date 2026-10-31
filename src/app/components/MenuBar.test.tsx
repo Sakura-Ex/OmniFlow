@@ -1,3 +1,5 @@
+import { createFileCommands } from '../commands/fileCommands'
+import { createEditorGuard } from '../workspace/editorGuard'
 import { afterEach, expect, it, vi } from 'vitest'
 import { isValidElement, type ReactElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -109,10 +111,13 @@ function productionCommands(
     openMenu: 'arrange',
     setOpenMenu: noop,
     handleMenuAction,
-    handleSaveCanvas: noop,
-    handleLoadCanvas: noop,
-    handleExportJson: noop,
-    handleImportClick: noop,
+    fileCommands: createFileCommands({
+      request: createEditorGuard().request,
+      save: noop,
+      openLocalDocuments: noop,
+      exportJson: noop,
+      importJson: noop,
+    }),
     undo: noop,
     redo: noop,
     handleCopy: asyncNoop,
@@ -178,7 +183,13 @@ it('keeps all production layout commands unavailable when no application handler
 
 it('opens recovery snapshots immediately after scenarios in the File menu', () => {
   const onOpenRecovery = vi.fn()
-  const menu = productionCommands(0, undefined, { openMenu: 'file', onOpenRecovery })
+  const menu = productionCommands(0, undefined, {
+    openMenu: 'file',
+    fileCommands: createFileCommands({
+      request: createEditorGuard().request,
+      openRecovery: onOpenRecovery,
+    }),
+  })
   const commands = menu.controls.filter(
     control => control.type === 'button' && control.props.role === 'menuitem',
   )

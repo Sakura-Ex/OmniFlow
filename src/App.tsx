@@ -1,3 +1,4 @@
+import { useFileCommands } from '@/app/commands/useFileCommands'
 import { runAuthorizedDocumentOperation } from '@/app/document/authorizedDocumentOperation'
 import type { GraphNode as RFNode } from '@/common/types/graphNode'
 import { PanelTabs } from '@/app/workspace/PanelTabs'
@@ -495,7 +496,7 @@ export default function App() {
     requestDocumentEdit: (action, cancel) =>
       guard.request(action, reason => {
         if (reason === 'cancelled' || reason === 'save-failed' || reason === 'discard-failed')
-          setLocalDocumentMode(null)
+          closeLocalDocuments()
         cancel?.()
       }),
     runDocumentOperation: operation =>
@@ -505,7 +506,7 @@ export default function App() {
             action,
             reason => {
               if (reason === 'cancelled' || reason === 'save-failed' || reason === 'discard-failed')
-                setLocalDocumentMode(null)
+                closeLocalDocuments()
               cancel?.(reason)
             },
             signal,
@@ -565,11 +566,6 @@ export default function App() {
   useClickOutside(menuRef, () => setOpenMenu(null))
 
   const [problemBrowserRequest, setProblemBrowserRequest] = useState(0)
-  const [showScenarios, setShowScenarios] = useState(false)
-  const [showRecovery, setShowRecovery] = useState(false)
-  const [localDocumentMode, setLocalDocumentMode] = useState<'saveAs' | 'open' | 'recent' | null>(
-    null,
-  )
   const applySavedDocument = (document: PersistedCanvasDocument) => {
     nodesRef.current = applyDocumentSnapshot(document, commitEdit, {
       setNodes,
@@ -583,13 +579,32 @@ export default function App() {
     closeNetworkInspection()
     clearProblemLocation()
   }
-  const [showExamples, setShowExamples] = useState(false)
   const [showConstructionReport, setShowConstructionReport] = useState(false)
   const [helpPage, setHelpPage] = useState<'guide' | 'about' | null>(null)
   const [loadedGraphToFit, setLoadedGraphToFit] = useState<RFNode[] | null>(null)
   const [showParameterScan, setShowParameterScan] = useState(false)
   const [trialLimit, setTrialLimit] = useState<string | null>(null)
   const [supplyTarget, setSupplyTarget] = useState<RecipeSupplyAddress | null>(null)
+  const handleNewDocument = useCallback(() => {
+    if (handleNewCanvas()) void reactFlowRef.current?.setViewport({ x: 0, y: 0, zoom: 1 })
+  }, [handleNewCanvas])
+  const {
+    commands: fileCommands,
+    localDocumentMode,
+    showExamples,
+    showScenarios,
+    showRecovery,
+    closeLocalDocuments,
+    closeExamples,
+    closeScenarios,
+    closeRecovery,
+  } = useFileCommands({
+    request: guard.request,
+    newDocument: handleNewDocument,
+    save: handleSaveCanvas,
+    importJson: handleImportClick,
+    exportJson: handleExportJson,
+  })
   const locateBrowserMembers = (ids: string[]) => {
     const measured = reactFlowRef.current?.getNodes() ?? []
     const selectedIds = new Set(ids)
@@ -669,7 +684,7 @@ export default function App() {
           {showScenarios && (
             <ScenarioDialog
               request={guard.request}
-              onClose={() => setShowScenarios(false)}
+              onClose={closeScenarios}
               onApply={snapshot => applySavedDocument(snapshot.document)}
             />
           )}
@@ -679,7 +694,7 @@ export default function App() {
               request={guard.request}
               getDocumentIdentity={getDocumentIdentity}
               onApply={applySavedDocument}
-              onClose={() => setShowRecovery(false)}
+              onClose={closeRecovery}
             />
           )}
           {localDocumentMode && (
@@ -689,7 +704,7 @@ export default function App() {
               onSaveAs={handleSaveAs}
               onOpen={handleOpenLocalDocument}
               onOpenSavedSlot={handleLoadCanvas}
-              onClose={() => setLocalDocumentMode(null)}
+              onClose={closeLocalDocuments}
             />
           )}
           {helpPage && <ProductHelpDialog page={helpPage} onClose={() => setHelpPage(null)} />}
@@ -706,7 +721,7 @@ export default function App() {
           )}
           {showExamples && (
             <ExampleDialog
-              onClose={() => setShowExamples(false)}
+              onClose={closeExamples}
               onLoad={id => {
                 const loaded = handleLoadExample(id)
                 if (loaded) setLoadedGraphToFit(useCanvasStore.getState().nodes)
@@ -799,6 +814,7 @@ export default function App() {
             <div className={workspaceStyles.canvas}>
               <div className={workspaceStyles.canvasOverlay}>
                 <MenuBar
+                  fileCommands={fileCommands}
                   isDirty={isDirty}
                   documentName={activeDocumentName}
                   canUndo={canUndo}
@@ -844,19 +860,8 @@ export default function App() {
                             : null,
                         )
                   }
-                  onNewCanvas={() =>
-                    guard.request(() => {
-                      if (handleNewCanvas())
-                        void reactFlowRef.current?.setViewport({ x: 0, y: 0, zoom: 1 })
-                    })
-                  }
                   showEdgeLabels={showEdgeLabels}
                   onToggleEdgeLabels={() => useEdgeDisplayStore.getState().toggle()}
-                  onOpenExample={() => guard.request(() => setShowExamples(true))}
-                  onOpenScenarios={() => setShowScenarios(true)}
-                  onOpenRecovery={() => setShowRecovery(true)}
-                  onSaveAs={() => guard.request(() => setLocalDocumentMode('saveAs'))}
-                  onOpenRecent={() => guard.request(() => setLocalDocumentMode('recent'))}
                   onOpenConstructionReport={() =>
                     guard.request(() => setShowConstructionReport(true))
                   }
@@ -895,14 +900,6 @@ export default function App() {
                   openMenu={openMenu}
                   setOpenMenu={setOpenMenu}
                   handleMenuAction={handleMenuAction}
-                  handleSaveCanvas={() =>
-                    guard.request(() => {
-                      void handleSaveCanvas()
-                    })
-                  }
-                  handleLoadCanvas={() => guard.request(() => setLocalDocumentMode('open'))}
-                  handleExportJson={handleExportJson}
-                  handleImportClick={() => guard.request(handleImportClick)}
                   undo={() => guard.request(undo)}
                   redo={() => guard.request(redo)}
                   handleCopy={handleCopy}
