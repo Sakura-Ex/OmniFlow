@@ -6,7 +6,7 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import ts from 'typescript'
 import {
   baselinePath, collectDiagnostics, compareDiagnostics, fingerprintDiagnostic,
-  candidateFingerprintVersion, fingerprintDiagnosticV3, runRatchet, sha256, validateBaseline, verifyTrust,
+  runRatchet, sha256, validateBaseline, verifyTrust,
 } from '../../scripts/validation/type-diagnostic-ratchet.mjs'
 import { canonicalSyntax } from '../../scripts/validation/diagnostic-syntax-identity.mjs'
 
@@ -57,22 +57,16 @@ function gitProject() {
   return { root, git }
 }
 
-function finding(text: string, offset = 0) {
-  const file = ts.createSourceFile('/project/example.ts', text, ts.ScriptTarget.Latest)
-  return fingerprintDiagnostic({ file, start: offset + text.slice(offset).indexOf('value'), length: 5,
-    code: 2322, category: ts.DiagnosticCategory.Error, messageText: 'Type number is not assignable to string.' }, '/project')
-}
-
 function baseline(entries = [finding('const value: string = 1')]) {
   const grouped = new Map<string, ReturnType<typeof finding> & { count: number }>()
   for (const entry of entries) grouped.set(entry.fingerprint, { ...entry, count: (grouped.get(entry.fingerprint)?.count ?? 0) + 1 })
   return { schemaVersion: 1, metadata: { tool: 'typescript', version: ts.version, config: 'tsconfig.audit.json',
-    configHash: 'a'.repeat(64), fingerprintVersion: 2 }, total: entries.length, diagnostics: [...grouped.values()] }
+    configHash: 'a'.repeat(64), fingerprintVersion: 3 }, total: entries.length, diagnostics: [...grouped.values()] }
 }
 
-function candidateFinding(text: string, needle = 'value', last = false) {
+function finding(text: string, needle = 'value', last = false) {
   const file = ts.createSourceFile('/project/example.ts', text, ts.ScriptTarget.Latest, true)
-  return fingerprintDiagnosticV3({ file, start: last ? text.lastIndexOf(needle) : text.indexOf(needle), length: needle.length,
+  return fingerprintDiagnostic({ file, start: last ? text.lastIndexOf(needle) : text.indexOf(needle), length: needle.length,
     code: 2322, category: ts.DiagnosticCategory.Error, messageText: 'Type number is not assignable to string.' }, '/project')
 }
 
@@ -93,7 +87,7 @@ function actualFindings(text: string, tsx = false) {
   return { root, diagnostics: program.getSemanticDiagnostics(file) }
 }
 
-describe('candidate v3 syntax identity (not enabled for baseline checks)', () => {
+describe('v3 syntax identity', () => {
   it.each([
     ['const value: string = 1', '// unrelated\nconst value:\n string =\n 1;'],
     ["it('label', x => { const value: string = x })", 'it("label", (x) => {\nconst value: string = x;\n});'],
@@ -101,14 +95,14 @@ describe('candidate v3 syntax identity (not enabled for baseline checks)', () =>
     ["const value = accepts('a', { a: 1 })", 'const value = accepts(\n "a",\n {\n a: 1,\n },\n);'],
     ['const value = ((left + right)) * scale', 'const value = (left + right) * scale;'],
   ])('keeps local context, scope and span stable across formatting', (before, after) => {
-    expect(candidateFinding(after)).toEqual(candidateFinding(before))
+    expect(finding(after)).toEqual(finding(before))
   })
 
   it('normalizes diagnostic spans with the same syntax rule as context and owners', () => {
     const before = "const result = source['a b'].map(x => x)"
     const after = 'const result = source["a b"]\n .map((x) => x);'
-    const original = candidateFinding(before, "source['a b'].map(x => x)")
-    const formatted = candidateFinding(after, 'source["a b"]\n .map((x) => x)')
+    const original = finding(before, "source['a b'].map(x => x)")
+    const formatted = finding(after, 'source["a b"]\n .map((x) => x)')
     expect(formatted).toEqual(original)
   })
 
@@ -125,7 +119,7 @@ describe('candidate v3 syntax identity (not enabled for baseline checks)', () =>
     ['const value = +input', 'const value = -input'],
     ['const value = input++', 'const value = input--'],
   ])('retains changed expressions, types, operators and literal contents', (before, after) => {
-    expect(candidateFinding(after).fingerprint).not.toBe(candidateFinding(before).fingerprint)
+    expect(finding(after).fingerprint).not.toBe(finding(before).fingerprint)
   })
 
   it.each([
@@ -149,8 +143,8 @@ describe('candidate v3 syntax identity (not enabled for baseline checks)', () =>
 
   it('retains optional-chain propagation across otherwise removable parentheses', () => {
     expect(syntax('const value = (input?.member).name')).not.toBe(syntax('const value = input?.member.name'))
-    expect(candidateFinding('const value = (input?.member).name').fingerprint)
-      .not.toBe(candidateFinding('const value = input?.member.name').fingerprint)
+    expect(finding('const value = (input?.member).name').fingerprint)
+      .not.toBe(finding('const value = input?.member.name').fingerprint)
     expect(syntax('const value = (input?.member)')).toBe(syntax('const value = input?.member'))
   })
 
@@ -175,8 +169,8 @@ describe('candidate v3 syntax identity (not enabled for baseline checks)', () =>
     const second = actualFindings('export const value = <MissingComponent\n padding="long attribute">\n {" "}\n</MissingComponent>', true)
     expect(first.diagnostics.map(diagnostic => diagnostic.code)).toEqual([2304, 2304])
     expect(second.diagnostics.map(diagnostic => diagnostic.code)).toEqual([2304, 2304])
-    expect(first.diagnostics.map(diagnostic => fingerprintDiagnosticV3(diagnostic, first.root)))
-      .toEqual(second.diagnostics.map(diagnostic => fingerprintDiagnosticV3(diagnostic, second.root)))
+    expect(first.diagnostics.map(diagnostic => fingerprintDiagnostic(diagnostic, first.root)))
+      .toEqual(second.diagnostics.map(diagnostic => fingerprintDiagnostic(diagnostic, second.root)))
   })
 
   it('retains call-owner type arguments for identical real errors inside callbacks', () => {
@@ -185,8 +179,8 @@ describe('candidate v3 syntax identity (not enabled for baseline checks)', () =>
     const second = actualFindings(declaration + 'factory<string>(() => { const value: string = 1 })')
     expect(first.diagnostics.map(diagnostic => diagnostic.code)).toEqual([2322])
     expect(second.diagnostics.map(diagnostic => diagnostic.code)).toEqual([2322])
-    const before = fingerprintDiagnosticV3(first.diagnostics[0], first.root)
-    const after = fingerprintDiagnosticV3(second.diagnostics[0], second.root)
+    const before = fingerprintDiagnostic(first.diagnostics[0], first.root)
+    const after = fingerprintDiagnostic(second.diagnostics[0], second.root)
     expect(after.context).toBe(before.context)
     expect(after.span).toBe(before.span)
     expect(after.message).toBe(before.message)
@@ -195,35 +189,33 @@ describe('candidate v3 syntax identity (not enabled for baseline checks)', () =>
   })
 
   it('retains named owners and callback labels without sibling positions', () => {
-    expect(candidateFinding('function B() { const value: string = 1 }').fingerprint)
-      .not.toBe(candidateFinding('function A() { const value: string = 1 }').fingerprint)
-    expect(candidateFinding("it('other', () => { const value: string = 1 })").fingerprint)
-      .not.toBe(candidateFinding("it('label', () => { const value: string = 1 })").fingerprint)
-    expect(candidateFinding("it('unrelated', () => {}); it('label', () => { const value: string = 1 })"))
-      .toEqual(candidateFinding("it('label', () => { const value: string = 1 })"))
+    expect(finding('function B() { const value: string = 1 }').fingerprint)
+      .not.toBe(finding('function A() { const value: string = 1 }').fingerprint)
+    expect(finding("it('other', () => { const value: string = 1 })").fingerprint)
+      .not.toBe(finding("it('label', () => { const value: string = 1 })").fingerprint)
+    expect(finding("it('unrelated', () => {}); it('label', () => { const value: string = 1 })"))
+      .toEqual(finding("it('label', () => { const value: string = 1 })"))
   })
 
   it('does not attach unrelated sibling statements or branch bodies to an error', () => {
-    expect(candidateFinding('function A() { const value: string = 1; accepts(1) }'))
-      .toEqual(candidateFinding('function A() { accepts(2); const value: string = 1; accepts(3) }'))
-    expect(candidateFinding('if (value === 1) { accepts(1) }'))
-      .toEqual(candidateFinding('if (value === 1) { accepts(2); accepts(3) }'))
+    expect(finding('function A() { const value: string = 1; accepts(1) }'))
+      .toEqual(finding('function A() { accepts(2); const value: string = 1; accepts(3) }'))
+    expect(finding('if (value === 1) { accepts(1) }'))
+      .toEqual(finding('if (value === 1) { accepts(2); accepts(3) }'))
   })
 
-  it('dual-computes real diagnostics while v2 collection remains the default', () => {
+  it('uses format-stable v3 as the only current collection and baseline identity', () => {
     const before = actualFindings("declare function it(label: string, fn: (input: number) => void): void\nit('label', input => { const value: string = input })")
     const after = actualFindings('declare function it(label: string, fn: (input: number) => void): void;\nit("label", (input) => {\n const value: string = input;\n});')
     expect(before.diagnostics).toHaveLength(1)
     expect(after.diagnostics).toHaveLength(1)
-    const legacy = fingerprintDiagnostic(before.diagnostics[0], before.root)
-    const candidate = fingerprintDiagnosticV3(before.diagnostics[0], before.root)
-    expect(candidate).toEqual(fingerprintDiagnosticV3(after.diagnostics[0], after.root))
-    expect(legacy.fingerprint).not.toBe(fingerprintDiagnostic(after.diagnostics[0], after.root).fingerprint)
+    const original = fingerprintDiagnostic(before.diagnostics[0], before.root)
+    expect(original).toEqual(fingerprintDiagnostic(after.diagnostics[0], after.root))
     const collected = collectDiagnostics(before.root)
-    expect(collected.metadata.fingerprintVersion).toBe(2)
-    expect(collected.diagnostics).toEqual([{ ...legacy, count: 1 }])
-    expect(candidateFingerprintVersion).toBe(3)
-    expect(() => validateBaseline({ ...collected, metadata: { ...collected.metadata, fingerprintVersion: 3 } })).toThrow('incompatible')
+    expect(collected.metadata.fingerprintVersion).toBe(3)
+    expect(collected.diagnostics).toEqual([{ ...original, count: 1 }])
+    expect(validateBaseline(collected)).toBe(collected)
+    expect(() => validateBaseline({ ...collected, metadata: { ...collected.metadata, fingerprintVersion: 2 } })).toThrow('incompatible')
   })
 
   it('uses the full diagnostic range for owners while retaining parameter-only owners', () => {
@@ -232,10 +224,10 @@ describe('candidate v3 syntax identity (not enabled for baseline checks)', () =>
     const second = actualFindings(declaration + 'update((prev) => ({\n ...prev,\n id: 1,\n}))')
     expect(first.diagnostics.map(diagnostic => diagnostic.code)).toEqual([2345])
     expect(second.diagnostics.map(diagnostic => diagnostic.code)).toEqual([2345])
-    const original = fingerprintDiagnosticV3(first.diagnostics[0], first.root)
-    expect(fingerprintDiagnosticV3(second.diagnostics[0], second.root)).toEqual(original)
+    const original = fingerprintDiagnostic(first.diagnostics[0], first.root)
+    expect(fingerprintDiagnostic(second.diagnostics[0], second.root)).toEqual(original)
     expect(original.scope.some(owner => owner.startsWith('Parameter:'))).toBe(false)
-    const parameter = candidateFinding('const callback = (value: string) => value')
+    const parameter = finding('const callback = (value: string) => value')
     expect(parameter.scope.some(owner => owner.startsWith('Parameter:'))).toBe(true)
   })
 
@@ -245,31 +237,36 @@ describe('candidate v3 syntax identity (not enabled for baseline checks)', () =>
     const replaced = actualFindings('declare function accepts(x: string): void\nexport function A() { accepts(2) }')
     expect(before.diagnostics).toHaveLength(1)
     expect(duplicated.diagnostics).toHaveLength(2)
-    const fingerprint = fingerprintDiagnosticV3(before.diagnostics[0], before.root).fingerprint
-    expect(duplicated.diagnostics.map(diagnostic => fingerprintDiagnosticV3(diagnostic, duplicated.root).fingerprint))
+    const fingerprint = fingerprintDiagnostic(before.diagnostics[0], before.root).fingerprint
+    expect(duplicated.diagnostics.map(diagnostic => fingerprintDiagnostic(diagnostic, duplicated.root).fingerprint))
       .toEqual([fingerprint, fingerprint])
     expect(replaced.diagnostics).toHaveLength(1)
-    expect(fingerprintDiagnosticV3(replaced.diagnostics[0], replaced.root).fingerprint).not.toBe(fingerprint)
+    expect(fingerprintDiagnostic(replaced.diagnostics[0], replaced.root).fingerprint).not.toBe(fingerprint)
   })
 
-  it('keeps the future exact-hash migration behind existing Git trust until separately approved', () => {
+  it('rejects unapproved v2 trusted baselines regardless of explicit hashes', () => {
     const { root, git } = gitProject()
     const previous = baseline()
+    previous.metadata.fingerprintVersion = 2
     const oldBytes = JSON.stringify(previous)
     const filename = path.join(root, baselinePath)
     fs.mkdirSync(path.dirname(filename), { recursive: true })
     fs.writeFileSync(filename, oldBytes)
     git('add', '.')
-    git('-c', 'user.name=Ratchet Test', '-c', 'user.email=ratchet@example.invalid', 'commit', '-m', 'trusted v2')
-    const candidate = { ...previous, metadata: { ...previous.metadata, fingerprintVersion: 3 },
-      diagnostics: [{ ...candidateFinding('const value: string = 1'), count: 1 }] }
-    for (const submitted of [candidate, { ...candidate, total: 2 },
-      { ...candidate, metadata: { ...candidate.metadata, version: 'other' } },
-      { ...candidate, diagnostics: [{ ...candidateFinding('const value: string = 2'), count: 1 }] }]) {
+    git('-c', 'user.name=Ratchet Test', '-c', 'user.email=ratchet@example.invalid', 'commit', '-m', 'unapproved v2')
+    const current = baseline()
+    for (const submitted of [current, baseline([finding('const value: string = 1'), finding('const value: string = 1')]),
+      { ...current, metadata: { ...current.metadata, version: 'other' } },
+      { ...current, metadata: { ...current.metadata, configHash: 'b'.repeat(64) } },
+      baseline([finding('const value: string = 2')]), baseline([])]) {
       const bytes = JSON.stringify(submitted)
-      expect(() => verifyTrust(root, 'HEAD', bytes, sha256(bytes))).toThrow()
+      for (const hash of [undefined, sha256(bytes), sha256(oldBytes),
+        '2b434d8f308a1846664564eb4ccf8d27b23b4249ac68af687444558e1b70ba32']) {
+        expect(() => verifyTrust(root, 'HEAD', bytes, hash)).toThrow('Unapproved v2')
+      }
     }
-    expect(verifyTrust(root, 'HEAD', oldBytes).trust).toBe('git')
+    expect(() => verifyTrust(root, 'HEAD', oldBytes, sha256(oldBytes))).toThrow('incompatible')
+    expect(() => runRatchet({ root, expectedHash: sha256(oldBytes) })).toThrow('incompatible')
     expect(fs.readFileSync(filename, 'utf8')).toBe(oldBytes)
   })
 })
@@ -312,7 +309,7 @@ describe('strict diagnostic ratchet', () => {
     for (const metadata of [
       { ...portable.metadata, configHash: 'b'.repeat(64) },
       { ...portable.metadata, version: '6.0.4' },
-      { ...portable.metadata, fingerprintVersion: 3 },
+      { ...portable.metadata, fingerprintVersion: 2 },
     ]) expect(() => compareDiagnostics(old, { ...portable, metadata })).toThrow()
     const otherLegacy = structuredClone(old)
     otherLegacy.metadata.configHash = 'c'.repeat(64)
@@ -433,8 +430,9 @@ describe('strict diagnostic ratchet', () => {
     expect(current.diagnostics[0].context).toBe(old.diagnostics[0].context)
     const added = compareDiagnostics(old, current)
     expect(added).toHaveLength(1)
-    expect(added[0].scope).toContain('FunctionDeclaration:B')
-    expect(old.diagnostics[0].scope).toContain('FunctionDeclaration:A')
+    expect(added[0].scope).not.toEqual(old.diagnostics[0].scope)
+    expect(added[0].scope.some(owner => owner.startsWith('FunctionDeclaration:'))).toBe(true)
+    expect(old.diagnostics[0].scope.some(owner => owner.startsWith('FunctionDeclaration:'))).toBe(true)
   })
 
   it('requires explicit initial trust and detects baseline changes against Git', () => {

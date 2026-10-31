@@ -9,10 +9,7 @@ import { diagnosticSyntaxIdentity } from './diagnostic-syntax-identity.mjs'
 export const baselinePath = 'scripts/validation/type-diagnostic-baseline.json'
 const configPath = 'tsconfig.audit.json'
 const schemaVersion = 1
-const fingerprintVersion = 2
-// Temporary explicit replay API; switch/remove the v2 path only after reviewed
-// migration of the trusted baseline. Normal collect/check/prune remain v2.
-export const candidateFingerprintVersion = 3
+const fingerprintVersion = 3
 export const sha256 = value => createHash('sha256').update(value).digest('hex')
 const slash = value => value.replaceAll('\\', '/')
 const sorted = values => [...values].sort((a, b) => a < b ? -1 : a > b ? 1 : 0)
@@ -31,58 +28,7 @@ function normalize(value, root) {
   return value
 }
 
-function declarationScope(file, position) {
-  const scope = []
-  const namedKinds = new Set([
-    ts.SyntaxKind.FunctionDeclaration, ts.SyntaxKind.FunctionExpression,
-    ts.SyntaxKind.ClassDeclaration, ts.SyntaxKind.ClassExpression,
-    ts.SyntaxKind.InterfaceDeclaration, ts.SyntaxKind.TypeAliasDeclaration,
-    ts.SyntaxKind.ModuleDeclaration, ts.SyntaxKind.EnumDeclaration,
-    ts.SyntaxKind.EnumMember, ts.SyntaxKind.MethodDeclaration, ts.SyntaxKind.MethodSignature,
-    ts.SyntaxKind.GetAccessor, ts.SyntaxKind.SetAccessor, ts.SyntaxKind.PropertyDeclaration,
-    ts.SyntaxKind.PropertySignature, ts.SyntaxKind.PropertyAssignment,
-    ts.SyntaxKind.VariableDeclaration, ts.SyntaxKind.Parameter, ts.SyntaxKind.BindingElement,
-  ])
-  const text = node => node.getText(file).replace(/\s+/g, ' ').trim()
-  function visit(node) {
-    if (position < node.getStart(file) || position >= node.getEnd()) return
-    if (namedKinds.has(node.kind) && node.name) scope.push(`${ts.SyntaxKind[node.kind]}:${text(node.name)}`)
-    else if (ts.isArrowFunction(node) || ts.isFunctionExpression(node)) {
-      scope.push(`${ts.SyntaxKind[node.kind]}:(${node.parameters.map(text).join(',')})`)
-    } else if (ts.isConstructorDeclaration(node)) scope.push('Constructor')
-    // Test callbacks and other unnamed call-owned scopes retain the callee and
-    // preceding argument labels, rather than their position among sibling calls.
-    if (ts.isCallExpression(node)) {
-      const argument = node.arguments.findIndex(item => position >= item.getStart(file) && position < item.getEnd())
-      if (argument >= 0 && (ts.isArrowFunction(node.arguments[argument]) || ts.isFunctionExpression(node.arguments[argument]))) {
-        scope.push(`Call:${text(node.expression)}(${node.arguments.slice(0, argument).map(text).join(',')})`)
-      }
-    }
-    ts.forEachChild(node, visit)
-  }
-  visit(file)
-  return scope
-}
-
 export function fingerprintDiagnostic(diagnostic, root) {
-  const file = diagnostic.file
-  const start = diagnostic.start ?? 0
-  const line = file?.getLineAndCharacterOfPosition(start).line
-  // Source context, not a line number, survives unrelated inserted/deleted lines.
-  const context = file ? file.text.split(/\r?\n/)[line].trim().replace(/\s+/g, ' ') : ''
-  const identity = {
-    tool: 'typescript', code: diagnostic.code,
-    file: file ? slash(path.relative(root, file.fileName)) : '<project>',
-    category: ts.DiagnosticCategory[diagnostic.category],
-    message: normalize(ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'), root),
-    context,
-    scope: file ? declarationScope(file, start) : [],
-    span: file ? file.text.slice(start, start + (diagnostic.length ?? 0)).replace(/\s+/g, ' ').trim() : '',
-  }
-  return { fingerprint: sha256(JSON.stringify(identity)), ...identity }
-}
-
-export function fingerprintDiagnosticV3(diagnostic, root) {
   const identity = {
     tool: 'typescript', code: diagnostic.code,
     file: diagnostic.file ? slash(path.relative(root, diagnostic.file.fileName)) : '<project>',
@@ -177,7 +123,15 @@ function git(root, args) {
   return execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] })
 }
 
+// Reviewed identity-only relabeling of the same 923 diagnostic instances. Hash
+// canonical LF text only: JSON reserialization, metadata edits and other v2
+// baselines are not migrations. Remove when supported trusted refs contain v3
+// (docs/testing.md); no historical fingerprint calculator is retained.
+const migrationOldSha256 = 'a0c671e1de0f2999af4102d52eb40e90e3975b68676dd7e98dfa736c8b1feef9'
+const migrationNewSha256 = '2b434d8f308a1846664564eb4ccf8d27b23b4249ac68af687444558e1b70ba32'
+
 export function verifyTrust(root, base, bytes, expectedHash) {
+  const submitted = validateBaseline(JSON.parse(bytes))
   const commit = git(root, ['rev-parse', '--verify', `${base}^{commit}`]).trim()
   const present = git(root, ['ls-tree', '--name-only', commit, '--', baselinePath]).trim() === baselinePath
   const hash = sha256(bytes)
@@ -185,11 +139,20 @@ export function verifyTrust(root, base, bytes, expectedHash) {
   if (present) {
     const trusted = git(root, ['show', `${commit}:${baselinePath}`])
     // Git checkout may change LF to CRLF; compare canonical text bytes.
-    if (bytes.replaceAll('\r\n', '\n') !== trusted.replaceAll('\r\n', '\n')) {
-      const previous = validateBaseline(JSON.parse(trusted))
-      const submitted = validateBaseline(JSON.parse(bytes))
-      if (submitted.total >= previous.total || compareDiagnostics(previous, submitted).length) fail(`Baseline changed relative to trusted commit ${commit}; only strict monotonic pruning is allowed`)
-      baselineChange = { status: 'monotonic-prune', removedDiagnosticCount: previous.total - submitted.total }
+    const canonicalTrusted = trusted.replaceAll('\r\n', '\n')
+    const canonicalSubmitted = bytes.replaceAll('\r\n', '\n')
+    const previousValue = JSON.parse(trusted)
+    if (previousValue?.metadata?.fingerprintVersion === 2) {
+      if (sha256(canonicalTrusted) !== migrationOldSha256 || sha256(canonicalSubmitted) !== migrationNewSha256) {
+        fail(`Unapproved v2 baseline identity transition relative to trusted commit ${commit}; only the reviewed canonical v2/v3 hash pair is allowed`)
+      }
+      baselineChange = { status: 'fingerprint-migration', removedDiagnosticCount: 0 }
+    } else {
+      const previous = validateBaseline(previousValue)
+      if (canonicalSubmitted !== canonicalTrusted) {
+        if (submitted.total >= previous.total || compareDiagnostics(previous, submitted).length) fail(`Baseline changed relative to trusted commit ${commit}; only strict monotonic pruning is allowed`)
+        baselineChange = { status: 'monotonic-prune', removedDiagnosticCount: previous.total - submitted.total }
+      }
     }
   } else if (!expectedHash || expectedHash !== hash) {
     fail(`Baseline absent at trusted commit ${commit}; initial bootstrap check requires explicit --expected-baseline-sha256 ${hash}`)
@@ -214,6 +177,7 @@ export function runRatchet({ root = process.cwd(), command = 'check', base = 'HE
   const trust = verifyTrust(root, base, bytes, expectedHash)
   if (command === 'prune') {
     if (trust.trust !== 'git') fail('Prune requires a baseline already present in the trusted Git commit')
+    if (trust.baselineChange.status === 'fingerprint-migration') fail('Prune requires a trusted Git commit containing the v3 baseline; identity migration is check-only')
     const current = collectDiagnostics(root)
     if (compareDiagnostics(baseline, current).length) fail('Prune refused: current diagnostics contain new fingerprints or increased multiplicities')
     if (current.total >= baseline.total) fail('Prune requires a strict reduction in diagnostic multiplicities')

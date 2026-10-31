@@ -129,7 +129,7 @@ function localContext(route, file) {
   return canonicalSyntax(route.at(-1), file)
 }
 
-/** Candidate-only syntax identity. The v2 CLI/baseline remains authoritative. */
+/** Format-stable TypeScript syntax identity for diagnostic fingerprints. */
 export function diagnosticSyntaxIdentity(diagnostic) {
   const file = diagnostic.file
   if (!file) return { context: '', scope: [], span: '' }
