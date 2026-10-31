@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useModalDialog } from '@/common/components/useModalDialog'
 import { useTranslation } from '@/common/i18n'
 import type { ClipboardPasteReview } from '@/features/file-io/hooks/useClipboard'
 import type {
@@ -33,17 +33,10 @@ function expressionLabel(expression: UnitExpression, environment: UnitSnapshot):
  */
 export function ClipboardPasteDialog(props: ClipboardPasteReview) {
   const { t } = useTranslation()
-  const dialog = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    const element = dialog.current,
-      focus = document.activeElement
-    element?.showModal()
-    element?.querySelector<HTMLButtonElement>('footer button')?.focus({ preventScroll: true })
-    return () => {
-      element?.close()
-      if (focus instanceof HTMLElement && focus.isConnected) focus.focus({ preventScroll: true })
-    }
-  }, [])
+  const { ref, onCancel: handleCancel } = useModalDialog({
+    onRequestClose: props.onCancel,
+    initialFocus: dialog => dialog.querySelector<HTMLButtonElement>('footer button'),
+  })
   const { plan, choices, resolved, error, changed, onChange, onConfirm, onCancel } = props
   const definition = (
     value: UnitDefinition | PrefixDefinition,
@@ -84,13 +77,10 @@ export function ClipboardPasteDialog(props: ClipboardPasteReview) {
   }
   return (
     <dialog
-      ref={dialog}
+      ref={ref}
       className={`${styles.leaveDialog} ${styles.clipboardDialog}`}
       aria-labelledby="clipboard-paste-title"
-      onCancel={event => {
-        event.preventDefault()
-        onCancel()
-      }}
+      onCancel={handleCancel}
     >
       <h3 id="clipboard-paste-title">{t('clipboard.reviewTitle')}</h3>
       <p>{t('clipboard.reviewDescription')}</p>

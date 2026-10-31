@@ -16,7 +16,8 @@ import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
 import { useUndoRedo } from '@/features/canvas/hooks/useUndoRedo'
-import { useClipboard } from '@/features/file-io/hooks/useClipboard'
+import { useClipboard, type ClipboardPasteReview } from '@/features/file-io/hooks/useClipboard'
+import { planClipboardPaste } from '@/features/file-io/clipboardPastePlan'
 import { captureDocument } from '@/features/file-io/captureDocument'
 import { createBlankDocument } from '@/features/file-io/createBlankDocument'
 import { encodeCanvasDocument } from '@/features/file-io/canvasDocument'
@@ -179,7 +180,131 @@ afterEach(() => {
     useCanvasStore.setState(initial.canvas, true)
   })
   setLocale('zh-CN')
+  vi.restoreAllMocks()
 })
+
+/** Build presentation props with the real planner and current document owners.
+ * @returns A pending conflict without replacing clipboard lifecycle logic.
+ */
+function reviewProps(): ClipboardPasteReview {
+  const { categories, overrides, entries } = useGlobalResourceTable.getState()
+  return {
+    plan: planClipboardPaste(encodeCanvasDocument(sourceDocument()), {
+      environment: useSettingsStore.getState().units,
+      registry: { categories, overrides, entries },
+    }),
+    choices: {},
+    error: '',
+    changed: false,
+    onChange: vi.fn(),
+    onConfirm: vi.fn(),
+    onCancel: vi.fn(),
+  }
+}
+
+it('focuses the first footer button with preventScroll after opening', () => {
+  const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+  const view = mount(<ClipboardPasteDialog {...reviewProps()} />)
+  const dialog = required<HTMLDialogElement>('dialog')
+  const cancel = button('Cancel paste')
+  expect(dialog.open).toBe(true)
+  expect(modal.show).toHaveBeenCalledExactlyOnceWith(dialog)
+  expect(focus).toHaveBeenCalledExactlyOnceWith({ preventScroll: true })
+  expect(focus.mock.contexts[0]).toBe(cancel)
+  expect(fixtureValue(modal.show.mock.invocationCallOrder[0])).toBeLessThan(
+    fixtureValue(focus.mock.invocationCallOrder[0]),
+  )
+  expect(document.activeElement).toBe(cancel)
+  view.unmount()
+})
+
+it('retains the current choice control and another editor caret across review prop updates', () => {
+  const review = reviewProps()
+  const render = (props: ClipboardPasteReview) => (
+    <>
+      <input aria-label="Current draft" defaultValue="retained draft" />
+      <ClipboardPasteDialog {...props} />
+    </>
+  )
+  const view = mount(render(review))
+  const dialog = required('dialog')
+  const select = required<HTMLSelectElement>('dialog select')
+  const refocus = vi.spyOn(button('Cancel paste'), 'focus')
+  act(() => select.focus())
+  const updated = {
+    ...review,
+    choices: { units: { cargo: 'current' as const } },
+    onChange: vi.fn(),
+    onCancel: vi.fn(),
+    onConfirm: vi.fn(),
+  }
+  view.render(render(updated))
+  expect(required('dialog select')).toBe(select)
+  expect(select.value).toBe('current')
+  expect(document.activeElement).toBe(select)
+  const input = required<HTMLInputElement>('input')
+  act(() => {
+    input.focus()
+    input.setSelectionRange(2, 6)
+  })
+  view.render(render({ ...updated, changed: true, onCancel: vi.fn() }))
+  expect(required('dialog')).toBe(dialog)
+  expect(required('input')).toBe(input)
+  expect(document.activeElement).toBe(input)
+  expect(input.value).toBe('retained draft')
+  expect([input.selectionStart, input.selectionEnd]).toEqual([2, 6])
+  expect(refocus).not.toHaveBeenCalled()
+  expect(modal.show).toHaveBeenCalledOnce()
+  expect(modal.close).not.toHaveBeenCalled()
+  view.unmount()
+})
+
+it('routes repeated native cancel and the footer to the current owner without closing itself', () => {
+  const review = reviewProps()
+  const view = mount(<ClipboardPasteDialog {...review} />)
+  const onCancel = vi.fn()
+  view.render(<ClipboardPasteDialog {...review} onCancel={onCancel} />)
+  const dialog = required<HTMLDialogElement>('dialog')
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const event = new Event('cancel', { cancelable: true })
+    void act(() => dialog.dispatchEvent(event))
+    expect(event.defaultPrevented).toBe(true)
+    expect(dialog.open).toBe(true)
+  }
+  click(button('Cancel paste'))
+  expect(onCancel).toHaveBeenCalledTimes(3)
+  expect(review.onCancel).not.toHaveBeenCalled()
+  expect(review.onConfirm).not.toHaveBeenCalled()
+  expect(modal.show).toHaveBeenCalledOnce()
+  expect(modal.close).not.toHaveBeenCalled()
+  view.unmount()
+  expect(onCancel).toHaveBeenCalledTimes(3)
+  expect(modal.close).toHaveBeenCalledExactlyOnceWith(dialog)
+})
+
+it.each([false, true])(
+  'cleans up without owner actions and restores only a connected origin (%s)',
+  removed => {
+    const origin = document.body.appendChild(document.createElement('button'))
+    origin.focus()
+    const review = reviewProps()
+    const view = mount(<ClipboardPasteDialog {...review} />)
+    const dialog = required<HTMLDialogElement>('dialog')
+    const focus = vi.spyOn(origin, 'focus')
+    if (removed) origin.remove()
+    view.unmount()
+    expect(dialog.open).toBe(false)
+    expect(modal.close).toHaveBeenCalledExactlyOnceWith(dialog)
+    expect(review.onCancel).not.toHaveBeenCalled()
+    expect(review.onConfirm).not.toHaveBeenCalled()
+    expect(review.onChange).not.toHaveBeenCalled()
+    if (removed) expect(focus).not.toHaveBeenCalled()
+    else {
+      expect(focus).toHaveBeenCalledExactlyOnceWith({ preventScroll: true })
+      expect(document.activeElement).toBe(origin)
+    }
+  },
+)
 
 /** Open the actual native modal after the external read completes. */
 async function openReview() {
