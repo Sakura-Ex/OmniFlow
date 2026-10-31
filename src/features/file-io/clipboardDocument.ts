@@ -2,7 +2,8 @@ import type { UnitSnapshot } from '@/common/types/units'
 import { UnitSystem } from '@/common/units/UnitSystem'
 import { readCanvasDocument } from './canvasDocument'
 
-/** Validate clipboard documents without changing the receiving environment.
+/** Transitional reader for existing hook callers; migrate them to clipboardPastePlan, then remove this environment gate.
+ * Validate clipboard documents without changing the receiving environment.
  * @param input - Untrusted clipboard JSON.
  * @param environment - Receiving canvas environment.
  * @returns Validated nodes with authoritative recipe data.
