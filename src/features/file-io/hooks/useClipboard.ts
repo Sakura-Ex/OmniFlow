@@ -6,14 +6,15 @@ import { stripCalculationResults } from '@/common/utils/calculationState'
 import { t } from '@/common/i18n'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { remapNetworkConfiguration } from '@/features/calculation/networkConfig'
-import { readClipboardDocument } from '../clipboardDocument'
+import { planClipboardPaste, resolveClipboardPaste, type ClipboardPastePlan, type ClipboardPasteChoices, type ResolvedClipboardPaste } from '../clipboardPastePlan'
+import type { RunDocumentOperation } from '@/common/types/documentOperation'
+import { documentKey } from '@/common/utils/saveBaseline'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
-import { mergeResourceRegistries } from '@/features/resource-registry/resourceDependencies'
 import { clipboardResourceDependencies } from '../clipboardDependencies'
 import { encodeCanvasDocument, type ParsedCanvasDocument, type PersistedCanvasDocument } from '../canvasDocument'
 import { cloneSubgraph } from '@/features/canvas/cloneSubgraph'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { MutableRefObject } from 'react'
 import type { Edge } from 'reactflow'
 import type { GraphNode as Node } from '@/common/types/graphNode'
@@ -34,6 +35,39 @@ type UseClipboardParams = {
   onDeleteSelected: () => void
   getDocumentIdentity: () => unknown
   requestDocumentEdit: (action: () => void) => void
+  runDocumentOperation: RunDocumentOperation
+}
+
+/** Presentation of one pending paste; the hook owns decisions and resolution. */
+export interface ClipboardPasteReview {
+  plan: ClipboardPastePlan
+  choices: ClipboardPasteChoices
+  resolved?: ResolvedClipboardPaste
+  error: string
+  changed: boolean
+  onChange: (choices: ClipboardPasteChoices) => void
+  onConfirm: () => void
+  onCancel: () => void
+}
+
+/** Read only the receiving document owners, never selection or calculation state.
+ * @returns Current target inputs for the pure domain planner.
+ */
+function pasteTarget() {
+  const { categories, overrides, entries } = useGlobalResourceTable.getState()
+  return { environment: useSettingsStore.getState().units, registry: { categories, overrides, entries } }
+}
+
+/** Compare the effects an author reviewed, excluding unrelated target declarations.
+ * @param plan - Relevant definitions and TPS.
+ * @param resolved - Actual additions, overwrites and identity mappings.
+ * @returns Stable identity of the review summary.
+ */
+function reviewKey(plan: ClipboardPastePlan, resolved: ResolvedClipboardPaste): string {
+  return documentKey({ conflicts: plan.conflicts, tpsChange: plan.tpsChange,
+    addedUnits: resolved.addedUnits, addedPrefixes: resolved.addedPrefixes,
+    replacedUnits: resolved.replacedUnits, replacedPrefixes: resolved.replacedPrefixes,
+    unitIds: resolved.unitIds, prefixIds: resolved.prefixIds })
 }
 
 /** Authoritative state captured by one cut operation. */
@@ -102,6 +136,7 @@ function sameCutSnapshot(left: ClipboardCutSnapshot, right: ClipboardCutSnapshot
  * @param root0.onDeleteSelected - Callback that deletes the currently selected items.
  * @param root0.getDocumentIdentity - Read the stable identity of the current document session.
  * @param root0.requestDocumentEdit - Resolve current editor drafts before accepting an asynchronous edit.
+ * @param root0.runDocumentOperation - Application authorization and cancellation boundary.
  * @returns An object with {@link handleCopy}, {@link handlePaste},
  *          {@link handleCut} and {@link handleDuplicate}.
  */
@@ -112,13 +147,25 @@ export function useClipboard({
   setEdges,
   commitEdit,
   onDeleteSelected,
-  getDocumentIdentity, requestDocumentEdit,
+  getDocumentIdentity, requestDocumentEdit, runDocumentOperation,
 }: UseClipboardParams) {
   const [session] = useState(() => new ClipboardSession<unknown, ClipboardCutSnapshot>(sameCutSnapshot))
+  const [pasteReview, setPasteReview] = useState<ClipboardPasteReview | null>(null)
+  const [pasteNotice, setPasteNotice] = useState<Pick<ResolvedClipboardPaste, 'addedUnits' | 'addedPrefixes'> | null>(null)
+  const pending = useRef<{ controller: AbortController; refresh?: () => void; isCurrent: () => boolean } | null>(null)
   useEffect(() => {
     session.attach()
-    return () => session.detach()
+    const refresh = () => {
+      const operation = pending.current
+      if (operation && !operation.isCurrent()) operation.controller.abort()
+      else operation?.refresh?.()
+    }
+    const stop = [useSettingsStore.subscribe(refresh), useGlobalResourceTable.subscribe(refresh)]
+    return () => { session.detach(); pending.current?.controller.abort(); stop.forEach(dispose => dispose()) }
   }, [session])
+  useEffect(() => {
+    if (pending.current && !pending.current.isCurrent()) pending.current.controller.abort()
+  })
 
   const collectSelection = useCallback(() => {
     const selectedNodes = nodesRef.current.filter((node) => node.selected)
@@ -185,8 +232,6 @@ export function useClipboard({
 
   const pastePayload = useCallback((payload: ParsedCanvasDocument, offset: number) => {
     if (!payload.ui.nodes.length) return
-    const registry = clipboardResourceDependencies(payload.ui.nodes, payload.environment, payload.registry)
-    const mergedRegistry = mergeResourceRegistries(useGlobalResourceTable.getState(), registry)
     const cloned = cloneSubgraph(payload.ui.nodes, payload.ui.edges, offset)
     const { nodes: nextNodes, edges: nextEdges } = cloned
     for (const address of Object.keys(payload.networkConfiguration.ports)) {
@@ -202,7 +247,8 @@ export function useClipboard({
     const mergedEdges = [...clearedEdges, ...nextEdges]
 
     commitEdit(() => {
-      useGlobalResourceTable.getState().restore(mergedRegistry)
+      useSettingsStore.getState().setEnvironment(payload.environment)
+      useGlobalResourceTable.getState().restore(payload.registry)
       useCanvasStore.getState().setNetworkConfiguration({ ...current, ports: { ...current.ports, ...copied.ports }, machines: { ...current.machines, ...copied.machines } })
       nextNodes.forEach((node) => {
         if (node.type === 'recipeNode' && node.data) {
@@ -220,37 +266,125 @@ export function useClipboard({
   }, [edgesRef, nodesRef, setEdges, setNodes, commitEdit])
 
   const handlePaste = useCallback(async () => {
+    pending.current?.controller.abort()
     const paste = session.beginPaste(getDocumentIdentity())
-    const isCurrent = () => session.isPasteCurrent(paste, getDocumentIdentity())
-    let payload: unknown
-    let text: string | undefined
+    const controller = new AbortController()
+    const isCurrent = () => !controller.signal.aborted && session.isPasteCurrent(paste, getDocumentIdentity())
+    const operation: NonNullable<typeof pending.current> = { controller, isCurrent }
+    pending.current = operation
+    let choices: ClipboardPasteChoices = {}, accepted: string | undefined
+    let previous: ClipboardPastePlan | undefined
+    const updatePlan = (input: unknown) => {
+      const plan = planClipboardPaste(input, pasteTarget())
+      if (previous) {
+        const retain = (kind: 'unit' | 'prefix', values: Readonly<Record<string, 'current' | 'source' | 'rename'>> | undefined) =>
+          Object.fromEntries(plan.conflicts.filter(conflict => conflict.kind === kind && previous?.conflicts.some(old =>
+            old.kind === kind && old.id === conflict.id && documentKey(old) === documentKey(conflict)))
+            .flatMap(conflict => {
+              const choice = values?.[conflict.id]
+              return choice ? [[conflict.id, choice] as const] : []
+            }))
+        choices = { units: retain('unit', choices.units), prefixes: retain('prefix', choices.prefixes),
+          acceptTargetTps: documentKey(previous.tpsChange) === documentKey(plan.tpsChange) && choices.acceptTargetTps }
+      }
+      previous = plan
+      return plan
+    }
     try {
-      if (navigator.clipboard?.readText) text = await navigator.clipboard.readText()
-    } catch {
-      // A denied/unavailable system clipboard may use this tab's explicit copy.
-    }
-    if (!isCurrent()) return
-    if (text === undefined) payload = session.fallback()
-    else {
-      if (!text.trim()) { alert(t('shell.clipboardEmpty')); return }
-      try { payload = JSON.parse(text) }
-      catch (error) { alert(error instanceof Error ? error.message : String(error)); return }
-    }
-    if (!payload) return
-    const captured = payload
-    requestDocumentEdit(() => {
-      // Keep the ownership check, edit and completion synchronous and non-reentrant.
+      let payload: unknown, text: string | undefined
+      try { if (navigator.clipboard?.readText) text = await navigator.clipboard.readText() }
+      catch { /* Only unavailable/denied system reads may use the explicit tab-local copy. */ }
       if (!isCurrent()) return
-      let parsed: ParsedCanvasDocument
-      // A draft save may have changed the receiving unit environment.
-      try { parsed = readClipboardDocument(captured, useSettingsStore.getState().units) }
-      catch (error) { alert(error instanceof Error ? error.message : String(error)); return }
-      try {
-        pastePayload(parsed, session.nextPasteOffset(30))
-        session.completePaste()
-      } catch (error) { alert(error instanceof Error ? error.message : String(error)) }
-    })
-  }, [pastePayload, getDocumentIdentity, requestDocumentEdit, session])
+      if (text === undefined) payload = session.fallback()
+      else {
+        if (!text.trim()) { alert(t('shell.clipboardEmpty')); return }
+        payload = JSON.parse(text)
+      }
+      if (!payload || !updatePlan(payload).document.ui.nodes.length) return
+      const input = payload
+      const result = await runDocumentOperation({
+        signal: controller.signal,
+        authorizeFirst: true,
+        verify: () => {
+          if (!isCurrent()) { controller.abort(); throw new DOMException('Paste cancelled', 'AbortError') }
+        },
+        prepare: async ready => {
+          while (isCurrent()) {
+            const plan = updatePlan(input)
+            const complete = plan.conflicts.every(conflict => (conflict.kind === 'unit' ? choices.units : choices.prefixes)?.[conflict.id])
+              && (!plan.tpsChange || choices.acceptTargetTps)
+            let resolved: ResolvedClipboardPaste | undefined
+            if (complete) {
+              try { resolved = resolveClipboardPaste(plan, choices) }
+              catch (error) { if (!plan.requiresConfirmation) throw error }
+            }
+            if (!plan.requiresConfirmation || (resolved && accepted === reviewKey(plan, resolved))) {
+              const final = resolved ?? resolveClipboardPaste(plan, choices)
+              ready(() => {
+                pastePayload(final.document, session.nextPasteOffset(30))
+                session.completePaste()
+                setPasteNotice(final.addedUnits.length || final.addedPrefixes.length
+                  ? { addedUnits: final.addedUnits, addedPrefixes: final.addedPrefixes } : null)
+              })
+              return
+            }
+            await new Promise<void>(resume => {
+              let displayedKey: string | undefined, changed = false
+              const finish = () => {
+                controller.signal.removeEventListener('abort', finish)
+                operation.refresh = undefined
+                if (pending.current === operation) setPasteReview(null)
+                resume()
+              }
+              const refresh = (targetChanged = false) => {
+                if (!isCurrent()) { controller.abort(); return }
+                try {
+                  const latest = updatePlan(input)
+                  let preview: ResolvedClipboardPaste | undefined, error = ''
+                  const complete = latest.conflicts.every(conflict => (conflict.kind === 'unit' ? choices.units : choices.prefixes)?.[conflict.id])
+                    && (!latest.tpsChange || choices.acceptTargetTps)
+                  if (complete) {
+                    try { preview = resolveClipboardPaste(latest, choices) }
+                    catch (failure) { error = failure instanceof Error ? failure.message : String(failure) }
+                  }
+                  const key = documentKey({ conflicts: latest.conflicts, tps: latest.tpsChange,
+                    missingUnits: latest.missingUnits, missingPrefixes: latest.missingPrefixes,
+                    effects: preview ? reviewKey(latest, preview) : null })
+                  if (targetChanged && displayedKey !== undefined && displayedKey !== key) changed = true
+                  displayedKey = key
+                  setPasteReview({ plan: latest, choices, resolved: preview, error, changed,
+                    onChange: next => { choices = next; refresh() },
+                    onConfirm: () => {
+                      // Re-read synchronously; a click may precede React's next rendering of store changes.
+                      const fresh = updatePlan(input)
+                      if (!preview || documentKey(fresh.conflicts) !== documentKey(latest.conflicts)
+                        || documentKey(fresh.tpsChange) !== documentKey(latest.tpsChange)) { refresh(); return }
+                      const final = resolveClipboardPaste(fresh, choices)
+                      if (reviewKey(fresh, final) !== reviewKey(latest, preview)) { refresh(); return }
+                      accepted = reviewKey(fresh, final)
+                      finish()
+                    },
+                    onCancel: () => controller.abort() })
+                } catch (failure) {
+                  if (isCurrent()) alert(failure instanceof Error ? failure.message : String(failure))
+                  controller.abort()
+                }
+              }
+              operation.refresh = () => refresh(true)
+              controller.signal.addEventListener('abort', finish, { once: true })
+              refresh()
+            })
+          }
+        },
+      })
+      if (result.status === 'cancelled') controller.abort()
+    } catch (error) {
+      if (isCurrent()) alert(error instanceof Error ? error.message : String(error))
+    } finally {
+      controller.abort()
+      if (pending.current === operation) { pending.current = null; setPasteReview(null) }
+    }
+  }, [getDocumentIdentity, pastePayload, runDocumentOperation, session])
 
   const handleCut = useCallback(async () => {
     const identity = getDocumentIdentity()
@@ -290,12 +424,13 @@ export function useClipboard({
     if (!payload) return
     session.retainCopy(duplicate, payload)
     try {
-      pastePayload(readClipboardDocument(payload, useSettingsStore.getState().units), session.nextPasteOffset(20))
+      pastePayload(resolveClipboardPaste(planClipboardPaste(payload, pasteTarget())).document, session.nextPasteOffset(20))
       session.recordDuplicate()
     } catch (error) { alert(error instanceof Error ? error.message : String(error)) }
   }, [buildCopyPayload, pastePayload, session])
 
   return {
+    pasteReview, pasteNotice, dismissPasteNotice: () => setPasteNotice(null),
     handleCopy,
     handlePaste,
     handleCut,

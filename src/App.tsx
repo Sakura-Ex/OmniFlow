@@ -68,6 +68,7 @@ import type { RecipeInstantiationPlan } from '@/features/recipe-library/instanti
 import { instantiateLibrarySelection as applyLibrarySelection } from '@/app/document/instantiateLibrarySelection'
 import { useEditorGuard } from '@/app/workspace/useEditorGuard'
 import { DraftLeaveDialog } from '@/app/workspace/DraftLeaveDialog'
+import { ClipboardPasteDialog } from '@/app/workspace/ClipboardPasteDialog'
 import { NetworkTraceDialog } from '@/app/workspace/NetworkTraceDialog'
 import { NetworkOverviewPanel } from '@/app/workspace/NetworkOverviewPanel'
 import { RecipeSupplyDialog } from '@/app/workspace/RecipeSupplyDialog'
@@ -244,7 +245,7 @@ export default function App() {
 
   const guard = useEditorGuard()
   const { markSaved, confirmReplace, getDocumentIdentity, markOpened, invalidateDocumentIdentity, recoveryError, retryRecovery } = useDocumentSession()
-  const { handleCopy, handlePaste, handleCut, handleDuplicate } = useClipboard({
+  const { handleCopy, handlePaste, handleCut, handleDuplicate, pasteReview, pasteNotice, dismissPasteNotice } = useClipboard({
     nodesRef,
     edgesRef,
     setNodes: _setNodes,
@@ -253,6 +254,9 @@ export default function App() {
     onDeleteSelected: handleDeleteSelected,
     getDocumentIdentity,
     requestDocumentEdit: guard.request,
+    runDocumentOperation: operation => runAuthorizedDocumentOperation(guard.request, { ...operation,
+      signal: operation.signal ? AbortSignal.any([operation.signal, guard.getSignal()]) : guard.getSignal(),
+    }),
   })
 
   const {
@@ -440,6 +444,7 @@ export default function App() {
     <main className="app-shell" data-theme={theme}>
       <section className="canvas-shell">
         {showSettings && <SettingsPage theme={theme} toggleTheme={toggleTheme} onClose={() => setShowSettings(false)} />}
+        {pasteReview && <ClipboardPasteDialog {...pasteReview} />}
         {guard.asking && <DraftLeaveDialog saving={guard.saving} onSave={guard.save} onDiscard={guard.discard} onCancel={guard.cancel} />}
         {showScenarios && <ScenarioDialog request={guard.request} onClose={() => setShowScenarios(false)} onApply={snapshot => applySavedDocument(snapshot.document)} />}
         {showRecovery && <RecoverySnapshotsDialog operationSignal={guard.getSignal()} request={guard.request} getDocumentIdentity={getDocumentIdentity} onApply={applySavedDocument} onClose={() => setShowRecovery(false)} />}
@@ -567,6 +572,10 @@ export default function App() {
         />
 
         <div className="canvas-notices">
+        {pasteNotice && <div className={workspaceStyles.clipboardNotice} role="status">
+          <span>{t('clipboard.added', { units: pasteNotice.addedUnits.join(', ') || '—', prefixes: pasteNotice.addedPrefixes.join(', ') || '—' })}</span>
+          <button aria-label={t('clipboard.dismiss')} onClick={dismissPasteNotice}><Icon name="close" /></button>
+        </div>}
         {recoveryError && <div className="toast-error" role="alert">
           <span>{t('recovery.autoFailed')} {recoveryError}</span>
           <button onClick={retryRecovery}>{t('recovery.retry')}</button>

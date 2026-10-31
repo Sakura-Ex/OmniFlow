@@ -3,7 +3,8 @@ import { createElement, useLayoutEffect } from 'react'
 import { mount } from '../../../../tests/helpers/reactDom'
 import { fixtureValue } from '../../../../fixtures/assertions'
 import { createSplitterData } from '@/features/calculation/splitter'
-import { readClipboardDocument } from '../clipboardDocument'
+import { readCanvasDocument } from '../canvasDocument'
+import type { AuthorizedDocumentOperation, DocumentOperationResult } from '@/common/types/documentOperation'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
@@ -21,13 +22,13 @@ import { useClipboard as useActualClipboard } from './useClipboard'
  * @param parameters - Hook dependencies.
  * @returns Mounted clipboard commands.
  */
-function createClipboard(parameters: Parameters<typeof useActualClipboard>[0]) {
+function createClipboard(parameters: Omit<Parameters<typeof useActualClipboard>[0], 'runDocumentOperation'>) {
   let commands!: ReturnType<typeof useActualClipboard>
   /** Publish commands after React commits the mounted hook.
    * @returns No visible content.
    */
   function ClipboardHarness() {
-    const current = useActualClipboard(parameters)
+    const current = useActualClipboard({ ...parameters, runDocumentOperation })
     useLayoutEffect(() => { commands = current }, [current])
     return null
   }
@@ -42,6 +43,16 @@ const documentIdentity = {}
  */
 type ClipboardTestParameters = Omit<Parameters<typeof createClipboard>[0], 'commitEdit' | 'getDocumentIdentity' | 'requestDocumentEdit'> & Partial<Pick<Parameters<typeof createClipboard>[0], 'commitEdit' | 'getDocumentIdentity' | 'requestDocumentEdit'>> & { takeSnapshot?: () => void }
 const useClipboard = ({ takeSnapshot, ...parameters }: ClipboardTestParameters) => createClipboard({ getDocumentIdentity: () => documentIdentity, requestDocumentEdit: action => action(), commitEdit: action => { takeSnapshot?.(); action() }, ...parameters })
+
+/** Exercise preparation with an immediate authorized commit; application arbitration has its own real integration suite.
+ * @param operation - Feature preparation at the injected application boundary.
+ * @returns The synchronous commit result.
+ */
+async function runDocumentOperation<T>(operation: AuthorizedDocumentOperation<T>): Promise<DocumentOperationResult<T>> {
+  let value!: T
+  await operation.prepare(commit => { operation.verify(); value = commit() })
+  return { status: 'committed', value }
+}
 
 const initial = { canvas: useCanvasStore.getState(), recipes: useRecipeStore.getState(), registry: useGlobalResourceTable.getState(), settings: useSettingsStore.getState() }
 afterEach(() => {
@@ -105,45 +116,6 @@ it('does not paste into a replacement document with identical model inputs', asy
   expect(action.takeSnapshot).not.toHaveBeenCalled()
 })
 
-it.each([false, true])('waits for the application to resolve a new paste draft (accepted: %s)', async accepted => {
-  const guard = deferredDocumentEdit(), action = await deferredPaste(guard.request)
-  const pending = action.handlePaste()
-
-  fixtureValue(action.reads[0])(action.text)
-  await pending
-  expect(guard.request).toHaveBeenCalledOnce()
-  expect(action.takeSnapshot).not.toHaveBeenCalled()
-  if (accepted) guard.accept()
-  expect(action.takeSnapshot).toHaveBeenCalledTimes(accepted ? 1 : 0)
-})
-
-it('rechecks paste identity when a delayed guard action is accepted', async () => {
-  const guard = deferredDocumentEdit(), action = await deferredPaste(guard.request)
-  const pending = action.handlePaste()
-
-  fixtureValue(action.reads[0])(action.text)
-  await pending
-  action.switchDocument()
-  guard.accept()
-  expect(action.takeSnapshot).not.toHaveBeenCalled()
-})
-
-it('validates the receiving environment again after the application resolves a draft', async () => {
-  const previous = useSettingsStore.getState().units
-  vi.stubGlobal('alert', vi.fn())
-  try {
-    const guard = deferredDocumentEdit(), action = await deferredPaste(guard.request)
-    const pending = action.handlePaste()
-    fixtureValue(action.reads[0])(action.text)
-    await pending
-    useSettingsStore.getState().setTps(previous.ticksPerSecond + 1)
-    guard.accept()
-    expect(alert).toHaveBeenCalledWith(expect.stringContaining('TPS'))
-    expect(action.takeSnapshot).not.toHaveBeenCalled()
-    expect(action.setNodes).not.toHaveBeenCalled()
-  } finally { useSettingsStore.getState().setEnvironment(previous) }
-})
-
 it('ignores an older clipboard read after a newer paste completes', async () => {
   const action = await deferredPaste()
   const first = action.handlePaste(), second = action.handlePaste()
@@ -195,7 +167,7 @@ it('copies solved splitter configuration without carrying transient throughput i
   expect(copied).toMatchObject({ ui: { nodes: [{ id: 'f', type: 'splitterNode', data: { capacity: null } }] } })
   expect(copied).not.toHaveProperty('ui.nodes.0.data.port_throughputs')
   expect(copied).not.toHaveProperty('ui.nodes.0.data.actual_amounts')
-  expect(() => readClipboardDocument(copied, useSettingsStore.getState().units)).not.toThrow()
+  expect(() => readCanvasDocument(copied).document).not.toThrow()
   expect(data.port_throughputs.old).toBe(10)
 })
 
@@ -272,13 +244,6 @@ it('duplicates selected group membership with independent identities and one und
   } finally { useCanvasStore.setState(previous, true) }
 })
 
-/** Hold a requested edit until the application resolves a draft.
- * @returns A controlled application boundary and its acceptance action.
- */
-function deferredDocumentEdit() {
-  let pending: (() => void) | undefined
-  return { request: vi.fn((action: () => void) => { pending = action }), accept: () => pending?.() }
-}
 
 /** Make a subgraph with relevant metadata and unrelated declarations in the same unit environment.
  * @returns A complete validated-shape source document.
@@ -356,19 +321,18 @@ it('pastes only relevant category, entry and unit overrides and restores them wi
   expect(useCanvasStore.getState().nodes).toHaveLength(1)
 })
 
-it.each(['category', 'override'] as const)('rejects a %s conflict before any write or history entry', async kind => {
+it.each(['category', 'override'] as const)('keeps current %s presentation and still pastes structured units', async kind => {
   const source = sourceDocument(), action = createTransfer(source)
   const target = createBlankDocument().registry
   if (kind === 'category') target.categories.custom = { ...fixtureValue(source.registry.categories.custom), base_unit: 'mB' }
   else target.overrides['custom:ore'] = { unit_override: 'EU' }
   useGlobalResourceTable.getState().restore(target)
-  const before = captureDocument()
   await action.handlePaste()
-  expect(alert).toHaveBeenCalledWith(expect.stringContaining('当前文档不同'))
-  expect(captureDocument()).toEqual(before)
-  expect(action.commitEdit).not.toHaveBeenCalled()
-  expect(action.history.canUndo()).toBe(false)
-  expect(action.history.canRedo()).toBe(false)
+  expect(alert).not.toHaveBeenCalled()
+  expect(useCanvasStore.getState().nodes).toHaveLength(1)
+  expect(useGlobalResourceTable.getState()[kind === 'category' ? 'categories' : 'overrides'][kind === 'category' ? 'custom' : 'custom:ore'])
+    .toEqual(target[kind === 'category' ? 'categories' : 'overrides'][kind === 'category' ? 'custom' : 'custom:ore'])
+  expect(action.commitEdit).toHaveBeenCalledOnce()
 })
 
 it('rolls back registry and graph together when a paste write fails', async () => {
@@ -391,7 +355,7 @@ it('copies only related declarations and duplicates within a document without pr
   vi.stubGlobal('navigator', { clipboard: { writeText } })
   await action.handleCopy()
   const raw: unknown = JSON.parse(fixtureValue(writeText.mock.calls[0])[0])
-  const copied = readClipboardDocument(raw, source.environment)
+  const copied = readCanvasDocument(raw).document
   expect(Object.keys(copied.registry.categories)).toEqual(['custom'])
   expect(Object.keys(copied.registry.entries)).toEqual(['custom:ore'])
   expect(Object.keys(copied.registry.overrides)).toEqual(['custom:ore'])
@@ -415,7 +379,7 @@ it('carries declarations for recipe-type generated utility ports when copying a 
   vi.stubGlobal('navigator', { clipboard: { writeText } })
   await action.handleCopy()
   const raw: unknown = JSON.parse(fixtureValue(writeText.mock.calls[0])[0])
-  const copied = readClipboardDocument(raw, source.environment)
+  const copied = readCanvasDocument(raw).document
   expect(fixtureValue(copied.registry.entries['energy:gt_eu']).displayName).toBe('Named electric utility')
   expect(copied.registry.categories.energy).toEqual(source.registry.categories.energy)
   expect(copied.registry.categories.custom).toBeUndefined()

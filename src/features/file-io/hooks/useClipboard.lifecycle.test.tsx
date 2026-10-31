@@ -6,13 +6,23 @@ import { compilerFixture } from '../../../../fixtures/compiler/cases'
 import { fixtureValue } from '../../../../fixtures/assertions'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
-import { useSettingsStore } from '@/features/settings/settings.store'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
 import { useUndoRedo } from '@/features/canvas/hooks/useUndoRedo'
 import { portKey } from '@/common/utils/portAddress'
 import { useClipboard } from './useClipboard'
-import { readClipboardDocument } from '../clipboardDocument'
+import { readCanvasDocument } from '../canvasDocument'
+import type { AuthorizedDocumentOperation, DocumentOperationResult } from '@/common/types/documentOperation'
 import { captureDocument } from '../captureDocument'
+
+/** Exercise preparation with an immediate authorized commit; application arbitration has its own real integration suite.
+ * @param operation - Feature preparation at the injected application boundary.
+ * @returns The synchronous commit result.
+ */
+async function runDocumentOperation<T>(operation: AuthorizedDocumentOperation<T>): Promise<DocumentOperationResult<T>> {
+  let value!: T
+  await operation.prepare(commit => { operation.verify(); value = commit() })
+  return { status: 'committed', value }
+}
 
 const initial = { canvas: useCanvasStore.getState(), recipes: useRecipeStore.getState(), registry: useGlobalResourceTable.getState() }
 const identity = {}
@@ -52,7 +62,7 @@ function Harness({ documentIdentity = identity, requestDocumentEdit = action => 
   }, [canvas.nodes, canvas.edges, documentIdentity])
   const history = useUndoRedo({ setNodes: canvas.setNodes, setEdges: canvas.setEdges })
   const clipboard = useClipboard({ nodesRef, edgesRef, setNodes: canvas.setNodes, setEdges: canvas.setEdges, commitEdit: history.commitEdit,
-    onDeleteSelected: () => history.commitEdit(() => useCanvasStore.getState().deleteSelected()), getDocumentIdentity: () => currentIdentity.current, requestDocumentEdit })
+    onDeleteSelected: () => history.commitEdit(() => useCanvasStore.getState().deleteSelected()), getDocumentIdentity: () => currentIdentity.current, requestDocumentEdit, runDocumentOperation })
   return <>
     <button onClick={() => commands(clipboard.handleCopy())}>Copy</button>
     <button onClick={() => commands(clipboard.handleCut())}>Cut</button>
@@ -185,7 +195,7 @@ it('serializes an earlier copy before a later cut so neither system nor fallback
     await fixtureValue(commands.mock.lastCall)[0]
   })
   expect(useCanvasStore.getState().nodes).toHaveLength(0)
-  expect(fixtureValue(readClipboardDocument(JSON.parse(systemText), useSettingsStore.getState().units).domain.recipes.r).machine_name).toBe('Newer cut')
+  expect(fixtureValue(readCanvasDocument(JSON.parse(systemText)).document.domain.recipes.r).machine_name).toBe('Newer cut')
   vi.stubGlobal('navigator', { clipboard: { readText: () => Promise.reject(new Error('denied')) } })
   click(button('Paste'))
   await act(async () => { await fixtureValue(commands.mock.lastCall)[0] })
@@ -240,7 +250,7 @@ it.each([false, true])('keeps write ordering across remount even if the older wr
     await fixtureValue(commands.mock.lastCall)[0]
   })
   expect(useCanvasStore.getState().nodes).toHaveLength(0)
-  expect(fixtureValue(readClipboardDocument(JSON.parse(systemText), useSettingsStore.getState().units).domain.recipes.r).machine_name).toBe('New mount cut')
+  expect(fixtureValue(readCanvasDocument(JSON.parse(systemText)).document.domain.recipes.r).machine_name).toBe('New mount cut')
 })
 
 it('preserves ordinary copy fallback when the system clipboard is unavailable', async () => {
@@ -321,7 +331,7 @@ it('retains a copied payload and paste offsets across rerenders but clears the b
   const view = mount(<Harness />)
   click(button('Copy'))
   await act(async () => { await fixtureValue(commands.mock.lastCall)[0] })
-  const copied = readClipboardDocument(JSON.parse(fixtureValue(writeText.mock.calls[0])[0]), useSettingsStore.getState().units)
+  const copied = readCanvasDocument(JSON.parse(fixtureValue(writeText.mock.calls[0])[0])).document
   expect(fixtureValue(copied.domain.recipes.r).machine_name).toBe('Authoritative recipe')
   view.render(<Harness />)
   click(button('Paste'))

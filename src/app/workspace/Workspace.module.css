@@ -33,3 +33,19 @@
 .browserBody { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .browserBody[hidden] { display: none; }
 .batchChoice { display: grid; gap: 6px; padding: 12px 16px; font-size: 12px; color: var(--muted); }
+
+.clipboardDialog { width: min(640px, calc(100vw - 32px)); max-width: calc(100vw - 32px); max-height: calc(100dvh - 32px); overflow: auto; box-sizing: border-box; }
+.clipboardDialog fieldset { min-width: 0; margin: 16px 0; border: 1px solid var(--border); border-radius: 6px; }
+.clipboardDialog legend, .clipboardDialog p, .clipboardDialog dd { overflow-wrap: anywhere; }
+.clipboardDialog dl { display: grid; gap: 8px; }
+.clipboardDialog dt { color: var(--muted); }
+.clipboardDialog dd { margin: 4px 0 0; white-space: pre-wrap; }
+.clipboardDialog select { display: block; width: 100%; margin-top: 6px; padding: 6px; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 6px; }
+.clipboardTps { display: flex; align-items: flex-start; gap: 8px; }
+.clipboardNotice { display: flex; align-items: center; gap: 8px; padding: 10px; color: var(--text); background: var(--panel); border: 1px solid var(--border); border-radius: 8px; overflow-wrap: anywhere; }
+.clipboardNotice button { flex-shrink: 0; }
+
+.clipboardComparison { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.clipboardComparison h4 { margin: 8px 0; }
+.clipboardDefinition { font-size: 13px; }
+@media (max-width: 560px) { .clipboardComparison { grid-template-columns: 1fr; gap: 0; } }
