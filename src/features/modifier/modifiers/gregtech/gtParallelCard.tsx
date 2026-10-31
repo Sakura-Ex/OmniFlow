@@ -25,7 +25,7 @@ export function ParallelCardBody({ state, onChange, Select }: ModifierCardRender
         options={raw.invalid ? [...options, INVALID_MODIFIER_OPTION] : options}
         invalidLabel={raw.invalid ? raw.text : undefined}
         aria-invalid={raw.invalid || undefined}
-        onChange={(v) => onChange('parallelLimit', v)}
+        onChange={v => onChange('parallelLimit', v)}
       />
     </>
   )

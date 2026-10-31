@@ -19,7 +19,13 @@ const context: PipelineContext = {
   durationSeconds: 1,
   machineStopped: false,
   typeConfiguration: {},
-  baseline: { recipeInputs: [], recipeOutputs: [], utilityInputs: [], utilityOutputs: [], durationSeconds: 1 },
+  baseline: {
+    recipeInputs: [],
+    recipeOutputs: [],
+    utilityInputs: [],
+    utilityOutputs: [],
+    durationSeconds: 1,
+  },
 }
 
 /** Evaluate chance output scaling without ingress validation.
@@ -35,9 +41,12 @@ const evaluate = (targetResourceId: unknown) => {
 }
 
 describe('chance output target fallback', () => {
-  it.each([0, Number.NaN])('treats falsy number %s as no target and scales everything', targetResourceId => {
-    expect(evaluate(targetResourceId)).toEqual({ outputs: [4, 2, 3], utilities: [5] })
-  })
+  it.each([0, Number.NaN])(
+    'treats falsy number %s as no target and scales everything',
+    targetResourceId => {
+      expect(evaluate(targetResourceId)).toEqual({ outputs: [4, 2, 3], utilities: [5] })
+    },
+  )
 
   it('keeps the original truthiness of Infinity by matching its string identity', () => {
     expect(evaluate(Number.POSITIVE_INFINITY)).toEqual({ outputs: [8, 4, 3], utilities: [10] })

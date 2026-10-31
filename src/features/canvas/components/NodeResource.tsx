@@ -12,8 +12,28 @@ import styles from './NodeResource.module.css'
  * @param props.className - Additional category-specific styling.
  * @returns A fixed-height category separator.
  */
-export function NodeCategoryHeading({ as: Tag = 'li', label, color, separated = false, className }: { as?: 'li' | 'div'; label: string; color?: string; separated?: boolean; className?: string }) {
-  return <Tag className={`${styles.category}${separated ? ` ${styles.categorySeparated}` : ''}${className ? ` ${className}` : ''}`} style={color ? { '--port-color': color } as CSSProperties : undefined} title={label}>{label}</Tag>
+export function NodeCategoryHeading({
+  as: Tag = 'li',
+  label,
+  color,
+  separated = false,
+  className,
+}: {
+  as?: 'li' | 'div'
+  label: string
+  color?: string
+  separated?: boolean
+  className?: string
+}) {
+  return (
+    <Tag
+      className={`${styles.category}${separated ? ` ${styles.categorySeparated}` : ''}${className ? ` ${className}` : ''}`}
+      style={color ? ({ '--port-color': color } as CSSProperties) : undefined}
+      title={label}
+    >
+      {label}
+    </Tag>
+  )
 }
 
 /** Share name truncation and keyboard access while keeping supply/status markers beside it.
@@ -23,8 +43,23 @@ export function NodeCategoryHeading({ as: Tag = 'li', label, color, separated = 
  * @param props.children - Compact inventory, supply or diagnostic markers.
  * @returns One identity cell that reserves marker space before truncating the name.
  */
-export function NodeResourceIdentity({ name, title = name, children }: { name: string; title?: string; children?: ReactNode }) {
-  return <div className={styles.identity}><span className={styles.name} tabIndex={0} title={title}>{name}</span>{children}</div>
+export function NodeResourceIdentity({
+  name,
+  title = name,
+  children,
+}: {
+  name: string
+  title?: string
+  children?: ReactNode
+}) {
+  return (
+    <div className={styles.identity}>
+      <span className={styles.name} tabIndex={0} title={title}>
+        {name}
+      </span>
+      {children}
+    </div>
+  )
 }
 
 /** Display already-formatted quantities without parsing labels or changing their unit semantics.
@@ -37,9 +72,35 @@ export function NodeResourceIdentity({ name, title = name, children }: { name: s
  * @param props.emphasis - Primary endpoint result or normal resource throughput.
  * @returns Aligned value and muted unit with accessible overflow details.
  */
-export function NodeQuantity({ value, unit, title, className, outcome, emphasis = 'normal' }: { value: string; unit?: string; title?: string; className?: string; outcome?: 'met' | 'unmet' | 'unverified'; emphasis?: 'normal' | 'primary' }) {
+export function NodeQuantity({
+  value,
+  unit,
+  title,
+  className,
+  outcome,
+  emphasis = 'normal',
+}: {
+  value: string
+  unit?: string
+  title?: string
+  className?: string
+  outcome?: 'met' | 'unmet' | 'unverified'
+  emphasis?: 'normal' | 'primary'
+}) {
   const description = title ?? `${value}${unit ? ` ${unit}` : ''}`
-  return <span className={`${styles.quantity} ${styles[emphasis]}${className ? ` ${className}` : ''}`} data-outcome={outcome} title={description} aria-label={description} tabIndex={0}>{outcome === 'unmet' && <Icon name="warning" size={13} />}<strong>{value}</strong>{unit && <span className={styles.unit}>{unit}</span>}</span>
+  return (
+    <span
+      className={`${styles.quantity} ${styles[emphasis]}${className ? ` ${className}` : ''}`}
+      data-outcome={outcome}
+      title={description}
+      aria-label={description}
+      tabIndex={0}
+    >
+      {outcome === 'unmet' && <Icon name="warning" size={13} />}
+      <strong>{value}</strong>
+      {unit && <span className={styles.unit}>{unit}</span>}
+    </span>
+  )
 }
 
 /** Lay out shared resource identity, quantities and editing conditions without owning their data.
@@ -60,20 +121,70 @@ export function NodeQuantity({ value, unit, title, className, outcome, emphasis 
  * @param props.title - Optional full row context.
  * @returns Fixed two-line group; mode changes only content density, never port geometry.
  */
-export function NodeResourceRow({ as: Tag = 'li', mode, identity, actual, actualInCompact = false, policy, details, feedback, auxiliaryAction, detailsTitle, port, className, style, title }: { as?: 'li' | 'div'; mode: NodeDisplayMode; identity: ReactNode; actual?: ReactNode; actualInCompact?: boolean; policy?: ReactNode; details?: ReactNode; feedback?: ReactNode; auxiliaryAction?: ReactNode; detailsTitle?: string; port?: ReactNode; className?: string; style?: CSSProperties; title?: string }) {
+export function NodeResourceRow({
+  as: Tag = 'li',
+  mode,
+  identity,
+  actual,
+  actualInCompact = false,
+  policy,
+  details,
+  feedback,
+  auxiliaryAction,
+  detailsTitle,
+  port,
+  className,
+  style,
+  title,
+}: {
+  as?: 'li' | 'div'
+  mode: NodeDisplayMode
+  identity: ReactNode
+  actual?: ReactNode
+  actualInCompact?: boolean
+  policy?: ReactNode
+  details?: ReactNode
+  feedback?: ReactNode
+  auxiliaryAction?: ReactNode
+  detailsTitle?: string
+  port?: ReactNode
+  className?: string
+  style?: CSSProperties
+  title?: string
+}) {
   const showActual = actual != null && (mode !== 'compact' || actualInCompact)
-  return <Tag className={`${styles.row}${className ? ` ${className}` : ''}`} data-mode={mode} data-actual={showActual || undefined} style={style} title={title}>
-    {port}
-    <div className={styles.identityCell}>{identity}</div>
-    {showActual && <div className={styles.actual}>{actual}</div>}
-    <div className={styles.auxiliary}>
-      {feedback ? <div className={styles.feedback}>{feedback}</div> : <>
-        <div className={styles.auxiliaryContent}>
-          {mode === 'detailed' && details != null && <div className={styles.details} tabIndex={detailsTitle ? 0 : undefined} title={detailsTitle}>{details}</div>}
-          <div className={styles.policy}>{policy}</div>
-        </div>
-        {auxiliaryAction && <div className={styles.auxiliaryAction}>{auxiliaryAction}</div>}
-      </>}
-    </div>
-  </Tag>
+  return (
+    <Tag
+      className={`${styles.row}${className ? ` ${className}` : ''}`}
+      data-mode={mode}
+      data-actual={showActual || undefined}
+      style={style}
+      title={title}
+    >
+      {port}
+      <div className={styles.identityCell}>{identity}</div>
+      {showActual && <div className={styles.actual}>{actual}</div>}
+      <div className={styles.auxiliary}>
+        {feedback ? (
+          <div className={styles.feedback}>{feedback}</div>
+        ) : (
+          <>
+            <div className={styles.auxiliaryContent}>
+              {mode === 'detailed' && details != null && (
+                <div
+                  className={styles.details}
+                  tabIndex={detailsTitle ? 0 : undefined}
+                  title={detailsTitle}
+                >
+                  {details}
+                </div>
+              )}
+              <div className={styles.policy}>{policy}</div>
+            </div>
+            {auxiliaryAction && <div className={styles.auxiliaryAction}>{auxiliaryAction}</div>}
+          </>
+        )}
+      </div>
+    </Tag>
+  )
 }

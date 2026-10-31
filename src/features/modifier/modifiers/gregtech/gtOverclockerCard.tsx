@@ -18,7 +18,7 @@ export function OverclockerCardBody({ state, onChange, Toggle }: ModifierCardRen
       <Toggle
         label={t('editor.perfectOverclock')}
         checked={Boolean(state.perfectOverclock)}
-        onChange={(v) => onChange('perfectOverclock', v)}
+        onChange={v => onChange('perfectOverclock', v)}
       />
     </>
   )

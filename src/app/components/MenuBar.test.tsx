@@ -4,39 +4,74 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MenuBar, type MenuBarProps } from './MenuBar'
 import { ShortcutHelp } from './ShortcutHelp'
 
-vi.mock('react', async original => ({ ...await original<typeof import('react')>(), useRef: (current: unknown) => ({ current }) }))
+vi.mock('react', async original => ({
+  ...(await original<typeof import('react')>()),
+  useRef: (current: unknown) => ({ current }),
+}))
 vi.mock('@/common/i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 vi.mock('@/features/settings/nodeDisplay.store', async original => {
   const module = await original<typeof import('@/features/settings/nodeDisplay.store')>()
-  return { ...module, useNodeDisplayStore: Object.assign((select: (state: ReturnType<typeof module.useNodeDisplayStore.getState>) => unknown) => select(module.useNodeDisplayStore.getState()), module.useNodeDisplayStore) }
+  return {
+    ...module,
+    useNodeDisplayStore: Object.assign(
+      (select: (state: ReturnType<typeof module.useNodeDisplayStore.getState>) => unknown) =>
+        select(module.useNodeDisplayStore.getState()),
+      module.useNodeDisplayStore,
+    ),
+  }
 })
 
 afterEach(() => vi.unstubAllGlobals())
 
-it.each([['Win32', 'Ctrl'], ['MacIntel', '⌘']])('uses consistent shortcut labels on %s', (platform, modifier) => {
+it.each([
+  ['Win32', 'Ctrl'],
+  ['MacIntel', '⌘'],
+])('uses consistent shortcut labels on %s', (platform, modifier) => {
   vi.stubGlobal('navigator', { platform })
   const menu = productionCommands(0, undefined, { openMenu: 'edit' })
   const help = renderToStaticMarkup(<ShortcutHelp onClose={vi.fn()} />).replace(/\s*\+\s*/g, '+')
-  for (const [action, chord] of [['undo', `${modifier}+Z`], ['copy', `${modifier}+C`], ['cut', `${modifier}+X`], ['paste', `${modifier}+V`], ['duplicate', `${modifier}+D`]]) {
-    const command = menu.controls.find(control => control.type === 'button' && text(control).startsWith(`action.${action}`))!
+  for (const [action, chord] of [
+    ['undo', `${modifier}+Z`],
+    ['copy', `${modifier}+C`],
+    ['cut', `${modifier}+X`],
+    ['paste', `${modifier}+V`],
+    ['duplicate', `${modifier}+D`],
+  ]) {
+    const command = menu.controls.find(
+      control => control.type === 'button' && text(control).startsWith(`action.${action}`),
+    )!
     expect(text(command)).toBe(`action.${action}${chord}`)
     expect(help).toContain(`<kbd>${chord}</kbd>`)
   }
   const select = productionCommands(0, undefined, { openMenu: 'select' })
-  expect(select.controls.some(control => control.type === 'button' && text(control) === `action.selectAll${modifier}+A`)).toBe(true)
+  expect(
+    select.controls.some(
+      control => control.type === 'button' && text(control) === `action.selectAll${modifier}+A`,
+    ),
+  ).toBe(true)
   expect(help).toContain(`<kbd>${modifier}+A</kbd>`)
   expect(help).toContain(`<kbd>${modifier}+Shift+Z / ${modifier}+Y</kbd>`)
 })
 
-it.each([['Win32', 'Ctrl'], ['MacIntel', '⌘']])('labels both redo alternatives with a modifier on %s', (platform, modifier) => {
+it.each([
+  ['Win32', 'Ctrl'],
+  ['MacIntel', '⌘'],
+])('labels both redo alternatives with a modifier on %s', (platform, modifier) => {
   vi.stubGlobal('navigator', { platform })
   const menu = productionCommands(0, undefined, { openMenu: 'edit' })
-  const redo = menu.controls.find(control => control.type === 'button' && text(control).startsWith('action.redo'))!
+  const redo = menu.controls.find(
+    control => control.type === 'button' && text(control).startsWith('action.redo'),
+  )!
   expect(text(redo)).toBe(`action.redo${modifier}+Shift+Z / ${modifier}+Y`)
 })
 
 /** Menu interaction state exposed by the actual rendered buttons. */
-type ControlProps = { children?: ReactNode; onClick?: () => void; disabled?: boolean; role?: string }
+type ControlProps = {
+  children?: ReactNode
+  onClick?: () => void
+  disabled?: boolean
+  role?: string
+}
 /** Inspect the production commands without requiring native focus and menu behavior.
  * @param node - Rendered menu tree.
  * @returns Flattened controls.
@@ -61,33 +96,77 @@ function text(node: ReactNode): string {
  * @param overrides - Additional capabilities and the menu under inspection.
  * @returns Actual ordinary/grouped production buttons and menu-dispatch evidence.
  */
-function productionCommands(selectedNodeCount: number, onProductionLayout?: MenuBarProps['onProductionLayout'], overrides: Partial<MenuBarProps> = {}) {
-  const noop = vi.fn(), asyncNoop = async () => {}
+function productionCommands(
+  selectedNodeCount: number,
+  onProductionLayout?: MenuBarProps['onProductionLayout'],
+  overrides: Partial<MenuBarProps> = {},
+) {
+  const noop = vi.fn(),
+    asyncNoop = async () => {}
   const handleMenuAction = vi.fn((action: () => void) => action())
   const props: MenuBarProps = {
-    menuRef: { current: null }, openMenu: 'arrange', setOpenMenu: noop, handleMenuAction,
-    handleSaveCanvas: noop, handleLoadCanvas: noop, handleExportJson: noop, handleImportClick: noop, undo: noop, redo: noop,
-    handleCopy: asyncNoop, handleCut: noop, handlePaste: noop, handleDuplicate: noop, handleSelectAll: noop, handleClearSelection: noop,
-    handleDeleteSelected: noop, handleDeleteSelectedNodes: noop, handleDeleteSelectedEdges: noop, handleClear: noop,
-    handleAddSplitter: noop, handleAddSource: noop, handleAddFurnace: noop, handleAddTarget: noop, handleAddCustomRecipe: noop,
-    handleAutoFillSelected: noop, handleFitView: noop, handleCalculate: asyncNoop, onOpenSettings: noop,
-    selectedNodeCount, onProductionLayout, ...overrides,
+    menuRef: { current: null },
+    openMenu: 'arrange',
+    setOpenMenu: noop,
+    handleMenuAction,
+    handleSaveCanvas: noop,
+    handleLoadCanvas: noop,
+    handleExportJson: noop,
+    handleImportClick: noop,
+    undo: noop,
+    redo: noop,
+    handleCopy: asyncNoop,
+    handleCut: noop,
+    handlePaste: noop,
+    handleDuplicate: noop,
+    handleSelectAll: noop,
+    handleClearSelection: noop,
+    handleDeleteSelected: noop,
+    handleDeleteSelectedNodes: noop,
+    handleDeleteSelectedEdges: noop,
+    handleClear: noop,
+    handleAddSplitter: noop,
+    handleAddSource: noop,
+    handleAddFurnace: noop,
+    handleAddTarget: noop,
+    handleAddCustomRecipe: noop,
+    handleAutoFillSelected: noop,
+    handleFitView: noop,
+    handleCalculate: asyncNoop,
+    onOpenSettings: noop,
+    selectedNodeCount,
+    onProductionLayout,
+    ...overrides,
   }
   const controls = elements(MenuBar(props))
-  const buttons = ['action.arrangeLeftToRight', 'action.arrangeTopToBottom', 'action.arrangeGroupsLeftToRight', 'action.arrangeGroupsTopToBottom'].map(key => controls.find(control => control.type === 'button' && text(control).startsWith(key))!)
+  const buttons = [
+    'action.arrangeLeftToRight',
+    'action.arrangeTopToBottom',
+    'action.arrangeGroupsLeftToRight',
+    'action.arrangeGroupsTopToBottom',
+  ].map(key =>
+    controls.find(control => control.type === 'button' && text(control).startsWith(key))!,
+  )
   return { buttons, handleMenuAction, controls }
 }
 
 it('dispatches ordinary and grouped directions through the same application menu handler', () => {
-  const onProductionLayout = vi.fn(), menu = productionCommands(2, onProductionLayout)
+  const onProductionLayout = vi.fn(),
+    menu = productionCommands(2, onProductionLayout)
   expect(menu.buttons.every(button => button && !button.props.disabled)).toBe(true)
   menu.buttons.forEach(button => button.props.onClick!())
-  expect(onProductionLayout.mock.calls).toEqual([['horizontal'], ['vertical'], ['horizontal', true], ['vertical', true]])
+  expect(onProductionLayout.mock.calls).toEqual([
+    ['horizontal'],
+    ['vertical'],
+    ['horizontal', true],
+    ['vertical', true],
+  ])
   expect(menu.handleMenuAction).toHaveBeenCalledTimes(4)
 })
 
 it.each([0, 1])('disables all production layout commands with %s selected nodes', count => {
-  const onProductionLayout = vi.fn(), menu = productionCommands(count, onProductionLayout)
+  const onProductionLayout = vi.fn(),
+    menu = productionCommands(count, onProductionLayout)
   expect(menu.buttons.every(button => button.props.disabled && !button.props.onClick)).toBe(true)
   expect(onProductionLayout).not.toHaveBeenCalled()
 })
@@ -100,7 +179,9 @@ it('keeps all production layout commands unavailable when no application handler
 it('opens recovery snapshots immediately after scenarios in the File menu', () => {
   const onOpenRecovery = vi.fn()
   const menu = productionCommands(0, undefined, { openMenu: 'file', onOpenRecovery })
-  const commands = menu.controls.filter(control => control.type === 'button' && control.props.role === 'menuitem')
+  const commands = menu.controls.filter(
+    control => control.type === 'button' && control.props.role === 'menuitem',
+  )
   const index = commands.findIndex(control => text(control).startsWith('recovery.title'))
   expect(index).toBeGreaterThan(0)
   expect(text(commands[index - 1])).toContain('scenario.title')

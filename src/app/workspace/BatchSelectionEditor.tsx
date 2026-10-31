@@ -13,19 +13,41 @@ import styles from './Workspace.module.css'
  * @param props.request - Resolve the current draft before changing operations.
  * @returns An operation chooser and exactly one batch editor.
  */
-export function BatchSelectionEditor({ selection, getDocumentIdentity, request }: {
+export function BatchSelectionEditor({
+  selection,
+  getDocumentIdentity,
+  request,
+}: {
   selection: string
   getDocumentIdentity: () => unknown
   request: (action: () => void) => void
 }) {
   const { t } = useTranslation()
   const [operation, setOperation] = useState('machine')
-  return <section aria-label={t('batchSelection.title')}>
-    <label className={styles.batchChoice}>{t('batchSelection.title')}<Combobox aria-label={t('batchSelection.title')} value={operation} onChange={next => {
-      if (next !== operation) request(() => setOperation(next))
-    }} options={[{ value: 'machine', label: t('batchSelection.machine') }, { value: 'endpoint', label: t('batchSelection.endpoint') }, { value: 'modifier', label: t('batchSelection.modifier') }]} /></label>
-    {operation === 'machine' ? <BatchMachineLimitsEditor selection={selection} getDocumentIdentity={getDocumentIdentity} />
-      : operation === 'endpoint' ? <BatchEndpointModesEditor selection={selection} getDocumentIdentity={getDocumentIdentity} />
-        : <BatchModifiersEditor selection={selection} getDocumentIdentity={getDocumentIdentity} />}
-  </section>
+  return (
+    <section aria-label={t('batchSelection.title')}>
+      <label className={styles.batchChoice}>
+        {t('batchSelection.title')}
+        <Combobox
+          aria-label={t('batchSelection.title')}
+          value={operation}
+          onChange={next => {
+            if (next !== operation) request(() => setOperation(next))
+          }}
+          options={[
+            { value: 'machine', label: t('batchSelection.machine') },
+            { value: 'endpoint', label: t('batchSelection.endpoint') },
+            { value: 'modifier', label: t('batchSelection.modifier') },
+          ]}
+        />
+      </label>
+      {operation === 'machine' ? (
+        <BatchMachineLimitsEditor selection={selection} getDocumentIdentity={getDocumentIdentity} />
+      ) : operation === 'endpoint' ? (
+        <BatchEndpointModesEditor selection={selection} getDocumentIdentity={getDocumentIdentity} />
+      ) : (
+        <BatchModifiersEditor selection={selection} getDocumentIdentity={getDocumentIdentity} />
+      )}
+    </section>
+  )
 }

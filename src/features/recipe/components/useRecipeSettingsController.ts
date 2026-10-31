@@ -28,10 +28,7 @@ export type RecipeSettingsProps = {
 
 /** A port group whose scaling mode may be edited in advanced settings. */
 export type RecipeScalingGroup =
-  | 'base_inputs'
-  | 'base_outputs'
-  | 'base_utility_inputs'
-  | 'base_utility_outputs'
+  'base_inputs' | 'base_outputs' | 'base_utility_inputs' | 'base_utility_outputs'
 
 /** A display row retaining its original resource and position in the owning form array. */
 export type UtilityItem = Resource & {
@@ -95,8 +92,8 @@ export function useRecipeSettingsController(props: RecipeSettingsProps) {
   } = props
   const { locale } = useTranslation()
   const { watch, setValue, getValues } = useFormContext<RecipeFormData>()
-  const resourceIndex = useGlobalResourceTable((state) => state.entries)
-  const registryCategories = useGlobalResourceTable((state) => state.categories)
+  const resourceIndex = useGlobalResourceTable(state => state.entries)
+  const registryCategories = useGlobalResourceTable(state => state.categories)
 
   const recipeTypeId = watch('recipe_type_id')
   const recipeType = getRecipeTypeDefinition(recipeTypeId)
@@ -107,37 +104,33 @@ export function useRecipeSettingsController(props: RecipeSettingsProps) {
   const watchedUtilityInputs = watch('base_utility_inputs')
   const watchedUtilityOutputs = watch('base_utility_outputs')
   const watchedActiveModifiers = watch('active_modifiers')
-  const baseUtilityInputs = useMemo(
-    () => watchedUtilityInputs ?? [],
-    [watchedUtilityInputs],
-  )
-  const baseUtilityOutputs = useMemo(
-    () => watchedUtilityOutputs ?? [],
-    [watchedUtilityOutputs],
-  )
-  const activeModifiers = useMemo(
-    () => watchedActiveModifiers ?? [],
-    [watchedActiveModifiers],
-  )
-  const typeConfiguration = watch('recipe_type_configuration') as Record<string, unknown> | undefined
+  const baseUtilityInputs = useMemo(() => watchedUtilityInputs ?? [], [watchedUtilityInputs])
+  const baseUtilityOutputs = useMemo(() => watchedUtilityOutputs ?? [], [watchedUtilityOutputs])
+  const activeModifiers = useMemo(() => watchedActiveModifiers ?? [], [watchedActiveModifiers])
+  const typeConfiguration = watch('recipe_type_configuration') as
+    Record<string, unknown> | undefined
   const modifiers = useMemo(() => listModifiers(), [])
 
-  const emptyResource = useCallback((): Resource => ({
-    category: DEFAULT_RESOURCE_CATEGORY,
-    id: '',
-    amount: 1,
-    time_base: 'per_cycle',
-    routing_mode: 'wired',
-    routing_locked: false,
-    _uid: generateId(),
-    portId: generateId(),
-  }), [])
+  const emptyResource = useCallback(
+    (): Resource => ({
+      category: DEFAULT_RESOURCE_CATEGORY,
+      id: '',
+      amount: 1,
+      time_base: 'per_cycle',
+      routing_mode: 'wired',
+      routing_locked: false,
+      _uid: generateId(),
+      portId: generateId(),
+    }),
+    [],
+  )
 
   const categoryOptions = useMemo(
-    () => Object.values(registryCategories).map((category) => ({
-      id: category.id,
-      displayName: categoryDisplayName(category.id, category.displayName, locale),
-    })),
+    () =>
+      Object.values(registryCategories).map(category => ({
+        id: category.id,
+        displayName: categoryDisplayName(category.id, category.displayName, locale),
+      })),
     [registryCategories, locale],
   )
   const resourceSuggestions = useMemo(() => Object.keys(resourceIndex), [resourceIndex])
@@ -147,19 +140,29 @@ export function useRecipeSettingsController(props: RecipeSettingsProps) {
     () => new Map([...inputRateMap, ...outputRateMap]),
     [inputRateMap, outputRateMap],
   )
-  const utilityItems = useMemo<UtilityItem[]>(() => [
-    ...baseUtilityInputs.map((resource, sourceIndex) => ({
-      ...resource, is_utility_output: false, sourceResource: resource, sourceIndex,
-    })),
-    ...baseUtilityOutputs.map((resource, sourceIndex) => ({
-      ...resource, is_utility_output: true, sourceResource: resource, sourceIndex,
-    })),
-  ], [baseUtilityInputs, baseUtilityOutputs])
+  const utilityItems = useMemo<UtilityItem[]>(
+    () => [
+      ...baseUtilityInputs.map((resource, sourceIndex) => ({
+        ...resource,
+        is_utility_output: false,
+        sourceResource: resource,
+        sourceIndex,
+      })),
+      ...baseUtilityOutputs.map((resource, sourceIndex) => ({
+        ...resource,
+        is_utility_output: true,
+        sourceResource: resource,
+        sourceIndex,
+      })),
+    ],
+    [baseUtilityInputs, baseUtilityOutputs],
+  )
   const availableModifiers = useMemo(
-    () => modifiers.filter((modifier) => {
-      const count = activeModifiers.filter((active) => active.definition_id === modifier.id).length
-      return modifierPlacementIssue(recipeTypeId, modifier.id, count) === null
-    }),
+    () =>
+      modifiers.filter(modifier => {
+        const count = activeModifiers.filter(active => active.definition_id === modifier.id).length
+        return modifierPlacementIssue(recipeTypeId, modifier.id, count) === null
+      }),
     [modifiers, activeModifiers, recipeTypeId],
   )
   const defaultModifierSet = useMemo(
@@ -167,29 +170,35 @@ export function useRecipeSettingsController(props: RecipeSettingsProps) {
     [recipeType.default_modifiers],
   )
 
-  const setRecipeType = useCallback((nextId: string) => {
-    if (onRecipeTypeChange) onRecipeTypeChange(nextId)
-    else setValue('recipe_type_id', nextId)
-  }, [onRecipeTypeChange, setValue])
-  const setMachineName = useCallback(
-    (value: string) => setValue('machine_name', value),
-    [setValue],
+  const setRecipeType = useCallback(
+    (nextId: string) => {
+      if (onRecipeTypeChange) onRecipeTypeChange(nextId)
+      else setValue('recipe_type_id', nextId)
+    },
+    [onRecipeTypeChange, setValue],
   )
+  const setMachineName = useCallback((value: string) => setValue('machine_name', value), [setValue])
   const setBaseDurationSeconds = useCallback(
     (value: number) => setValue('base_duration_seconds', value),
     [setValue],
   )
 
-  const handleUpdateInput = useCallback((index: number, patch: Partial<Resource>) => {
-    const current = getValues('base_inputs')[index]
-    if (current) inputFields.update(index, mergeResource(current, patch, registryCategories))
-  }, [inputFields, registryCategories, getValues])
-  const handleUpdateOutput = useCallback((index: number, patch: Partial<Resource>) => {
-    const current = getValues('base_outputs')[index]
-    if (current) {
-      outputFields.update(index, mergeResource(current, patch, registryCategories, false))
-    }
-  }, [outputFields, registryCategories, getValues])
+  const handleUpdateInput = useCallback(
+    (index: number, patch: Partial<Resource>) => {
+      const current = getValues('base_inputs')[index]
+      if (current) inputFields.update(index, mergeResource(current, patch, registryCategories))
+    },
+    [inputFields, registryCategories, getValues],
+  )
+  const handleUpdateOutput = useCallback(
+    (index: number, patch: Partial<Resource>) => {
+      const current = getValues('base_outputs')[index]
+      if (current) {
+        outputFields.update(index, mergeResource(current, patch, registryCategories, false))
+      }
+    },
+    [outputFields, registryCategories, getValues],
+  )
   const handleAddInput = useCallback(
     () => inputFields.append(emptyResource()),
     [emptyResource, inputFields],
@@ -198,99 +207,125 @@ export function useRecipeSettingsController(props: RecipeSettingsProps) {
     () => outputFields.append(emptyResource()),
     [emptyResource, outputFields],
   )
-  const handleRemoveInput = useCallback(
-    (index: number) => inputFields.remove(index),
-    [inputFields],
-  )
+  const handleRemoveInput = useCallback((index: number) => inputFields.remove(index), [inputFields])
   const handleRemoveOutput = useCallback(
     (index: number) => outputFields.remove(index),
     [outputFields],
   )
-  const handleToggleInputRouting = useCallback((index: number) => {
-    const current = getValues('base_inputs')[index]
-    if (!current || current.routing_locked) return
-    inputFields.update(index, toggleRouting(current))
-  }, [inputFields, getValues])
-  const handleToggleOutputRouting = useCallback((index: number) => {
-    const current = getValues('base_outputs')[index]
-    if (!current || current.routing_locked) return
-    outputFields.update(index, toggleRouting(current))
-  }, [outputFields, getValues])
+  const handleToggleInputRouting = useCallback(
+    (index: number) => {
+      const current = getValues('base_inputs')[index]
+      if (!current || current.routing_locked) return
+      inputFields.update(index, toggleRouting(current))
+    },
+    [inputFields, getValues],
+  )
+  const handleToggleOutputRouting = useCallback(
+    (index: number) => {
+      const current = getValues('base_outputs')[index]
+      if (!current || current.routing_locked) return
+      outputFields.update(index, toggleRouting(current))
+    },
+    [outputFields, getValues],
+  )
 
-  const handleUpdateUtility = useCallback((index: number, patch: Partial<Resource>) => {
-    const inputs = getValues('base_utility_inputs')
-    if (index < inputs.length) {
-      const current = inputs[index]
-      if (current) utilityInputFields.update(index, mergeResource(current, patch, registryCategories))
-      return
-    }
-    const outputIndex = index - inputs.length
-    const current = getValues('base_utility_outputs')[outputIndex]
-    if (current) utilityOutputFields.update(outputIndex, mergeResource(current, patch, registryCategories))
-  }, [getValues, registryCategories, utilityInputFields, utilityOutputFields])
+  const handleUpdateUtility = useCallback(
+    (index: number, patch: Partial<Resource>) => {
+      const inputs = getValues('base_utility_inputs')
+      if (index < inputs.length) {
+        const current = inputs[index]
+        if (current)
+          utilityInputFields.update(index, mergeResource(current, patch, registryCategories))
+        return
+      }
+      const outputIndex = index - inputs.length
+      const current = getValues('base_utility_outputs')[outputIndex]
+      if (current)
+        utilityOutputFields.update(outputIndex, mergeResource(current, patch, registryCategories))
+    },
+    [getValues, registryCategories, utilityInputFields, utilityOutputFields],
+  )
   const handleAddUtilityInput = useCallback(() => {
     utilityInputFields.append(emptyResource())
   }, [emptyResource, utilityInputFields])
-  const handleRemoveUtility = useCallback((index: number) => {
-    const inputCount = getValues('base_utility_inputs').length
-    if (index < inputCount) utilityInputFields.remove(index)
-    else utilityOutputFields.remove(index - inputCount)
-  }, [getValues, utilityInputFields, utilityOutputFields])
-  const handleToggleUtilityRouting = useCallback((index: number) => {
-    const inputCount = getValues('base_utility_inputs').length
-    if (index < inputCount) {
-      const current = getValues('base_utility_inputs')[index]
-      if (current && !current.routing_locked) utilityInputFields.update(index, toggleRouting(current))
-      return
-    }
-    const outputIndex = index - inputCount
-    const current = getValues('base_utility_outputs')[outputIndex]
-    if (current && !current.routing_locked) {
-      utilityOutputFields.update(outputIndex, toggleRouting(current))
-    }
-  }, [getValues, utilityInputFields, utilityOutputFields])
-  const handleToggleUtilityIO = useCallback((item: UtilityItem) => {
-    const { sourceResource, sourceIndex } = item
-    if (item.is_utility_output) {
-      utilityOutputFields.remove(sourceIndex)
-      utilityInputFields.append({ ...sourceResource })
-    } else {
-      utilityInputFields.remove(sourceIndex)
-      utilityOutputFields.append({ ...sourceResource })
-    }
-  }, [utilityInputFields, utilityOutputFields])
+  const handleRemoveUtility = useCallback(
+    (index: number) => {
+      const inputCount = getValues('base_utility_inputs').length
+      if (index < inputCount) utilityInputFields.remove(index)
+      else utilityOutputFields.remove(index - inputCount)
+    },
+    [getValues, utilityInputFields, utilityOutputFields],
+  )
+  const handleToggleUtilityRouting = useCallback(
+    (index: number) => {
+      const inputCount = getValues('base_utility_inputs').length
+      if (index < inputCount) {
+        const current = getValues('base_utility_inputs')[index]
+        if (current && !current.routing_locked)
+          utilityInputFields.update(index, toggleRouting(current))
+        return
+      }
+      const outputIndex = index - inputCount
+      const current = getValues('base_utility_outputs')[outputIndex]
+      if (current && !current.routing_locked) {
+        utilityOutputFields.update(outputIndex, toggleRouting(current))
+      }
+    },
+    [getValues, utilityInputFields, utilityOutputFields],
+  )
+  const handleToggleUtilityIO = useCallback(
+    (item: UtilityItem) => {
+      const { sourceResource, sourceIndex } = item
+      if (item.is_utility_output) {
+        utilityOutputFields.remove(sourceIndex)
+        utilityInputFields.append({ ...sourceResource })
+      } else {
+        utilityInputFields.remove(sourceIndex)
+        utilityOutputFields.append({ ...sourceResource })
+      }
+    },
+    [utilityInputFields, utilityOutputFields],
+  )
 
   const isFixedUtility = useCallback(
     (port: Resource) => Boolean(getUtilityDefForResource(port, recipeTypeId)),
     [recipeTypeId],
   )
-  const isUtilityFieldLocked = useCallback((port: Resource, key: keyof Resource) => {
-    const definition = getUtilityDefForResource(port, recipeTypeId)
-    return Boolean(definition && !definition.editable_fields?.some((field) => field === key))
-  }, [recipeTypeId])
+  const isUtilityFieldLocked = useCallback(
+    (port: Resource, key: keyof Resource) => {
+      const definition = getUtilityDefForResource(port, recipeTypeId)
+      return Boolean(definition && !definition.editable_fields?.some(field => field === key))
+    },
+    [recipeTypeId],
+  )
 
-  const updateActiveModifiers = useCallback((
-    update: (current: ActiveModifier[]) => ActiveModifier[],
-  ) => {
-    const current = getValues('active_modifiers') ?? []
-    setValue('active_modifiers', update(current))
-  }, [getValues, setValue])
-  const setTypeConfigurationValue = useCallback((key: string, value: unknown) => {
-    const current = getValues('recipe_type_configuration') ?? {}
-    setValue('recipe_type_configuration', { ...current, [key]: value })
-  }, [getValues, setValue])
-  const setPortScaling = useCallback((
-    group: RecipeScalingGroup,
-    index: number,
-    value: Resource['scaling'],
-  ) => {
-    const current = getValues(group)
-    setValue(
-      group,
-      current.map((item, itemIndex) => itemIndex === index ? { ...item, scaling: value } : item),
-      { shouldDirty: true },
-    )
-  }, [getValues, setValue])
+  const updateActiveModifiers = useCallback(
+    (update: (current: ActiveModifier[]) => ActiveModifier[]) => {
+      const current = getValues('active_modifiers') ?? []
+      setValue('active_modifiers', update(current))
+    },
+    [getValues, setValue],
+  )
+  const setTypeConfigurationValue = useCallback(
+    (key: string, value: unknown) => {
+      const current = getValues('recipe_type_configuration') ?? {}
+      setValue('recipe_type_configuration', { ...current, [key]: value })
+    },
+    [getValues, setValue],
+  )
+  const setPortScaling = useCallback(
+    (group: RecipeScalingGroup, index: number, value: Resource['scaling']) => {
+      const current = getValues(group)
+      setValue(
+        group,
+        current.map((item, itemIndex) =>
+          itemIndex === index ? { ...item, scaling: value } : item,
+        ),
+        { shouldDirty: true },
+      )
+    },
+    [getValues, setValue],
+  )
 
   const scalingPorts: { group: RecipeScalingGroup; ports: Resource[] }[] = [
     { group: 'base_inputs', ports: baseInputs },

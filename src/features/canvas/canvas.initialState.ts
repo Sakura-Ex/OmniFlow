@@ -9,14 +9,32 @@ import type { UnitSnapshot } from '@/common/types/units'
 /** The starter document expresses its target in items per minute. */
 export const initialEnvironment: UnitSnapshot = {
   ...DEFAULT_UNIT_SNAPSHOT,
-  definitions: [...DEFAULT_UNIT_SNAPSHOT.definitions, { id: 'min', symbol: 'min', scale: 60, derived: [{ baseUnitId: 's', exponent: 1 }] }],
+  definitions: [
+    ...DEFAULT_UNIT_SNAPSHOT.definitions,
+    { id: 'min', symbol: 'min', scale: 60, derived: [{ baseUnitId: 's', exponent: 1 }] },
+  ],
 }
 
 /** Pre-configured demo nodes for the canvas, including source, recipe, and target nodes. */
 export const initialNodes = [
-  { id: 'source-ore', type: 'sourceNode', position: { x: -440, y: 0 }, data: { mode: 'infinite', ports: [{ id: 'iron_ore', category: 'item', amount: 1 }] } },
-  { id: 'spill-hydrogen', type: 'targetNode', position: { x: 640, y: 760 }, data: { mode: 'overflow', ports: [{ id: 'hydrogen', category: 'fluid', amount: 0 }] } },
-  { id: 'spill-ashes', type: 'targetNode', position: { x: 1240, y: 300 }, data: { mode: 'overflow', ports: [{ id: 'tiny_dark_ashes', category: 'item', amount: 0 }] } },
+  {
+    id: 'source-ore',
+    type: 'sourceNode',
+    position: { x: -440, y: 0 },
+    data: { mode: 'infinite', ports: [{ id: 'iron_ore', category: 'item', amount: 1 }] },
+  },
+  {
+    id: 'spill-hydrogen',
+    type: 'targetNode',
+    position: { x: 640, y: 760 },
+    data: { mode: 'overflow', ports: [{ id: 'hydrogen', category: 'fluid', amount: 0 }] },
+  },
+  {
+    id: 'spill-ashes',
+    type: 'targetNode',
+    position: { x: 1240, y: 300 },
+    data: { mode: 'overflow', ports: [{ id: 'tiny_dark_ashes', category: 'item', amount: 0 }] },
+  },
   {
     id: 'source-1',
     type: 'sourceNode',
@@ -93,15 +111,43 @@ export const initialNodes = [
     position: { x: 1240, y: 0 },
     data: {
       mode: 'demand',
-      ports: [{ id: 'steel_ingot', amount: 10, category: 'item', unit: [{ baseUnitId: 'item', exponent: 1 }, { baseUnitId: 'min', exponent: -1 }] }],
+      ports: [
+        {
+          id: 'steel_ingot',
+          amount: 10,
+          category: 'item',
+          unit: [
+            { baseUnitId: 'item', exponent: 1 },
+            { baseUnitId: 'min', exponent: -1 },
+          ],
+        },
+      ],
     },
   },
 ] satisfies Node[]
 
 export const initialEdges: Edge[] = [
-  { id: 'e-ore', source: 'source-ore', sourceHandle: 'endpoint:0', target: 'node-2', targetHandle: 'input:0' },
-  { id: 'e-hydrogen', source: 'node-1', sourceHandle: 'output:1', target: 'spill-hydrogen', targetHandle: 'endpoint:0' },
-  { id: 'e-ashes', source: 'node-3', sourceHandle: 'output:1', target: 'spill-ashes', targetHandle: 'endpoint:0' },
+  {
+    id: 'e-ore',
+    source: 'source-ore',
+    sourceHandle: 'endpoint:0',
+    target: 'node-2',
+    targetHandle: 'input:0',
+  },
+  {
+    id: 'e-hydrogen',
+    source: 'node-1',
+    sourceHandle: 'output:1',
+    target: 'spill-hydrogen',
+    targetHandle: 'endpoint:0',
+  },
+  {
+    id: 'e-ashes',
+    source: 'node-3',
+    sourceHandle: 'output:1',
+    target: 'spill-ashes',
+    targetHandle: 'endpoint:0',
+  },
   {
     id: 'e-source1-water-node1-water',
     source: 'source-1',
@@ -147,9 +193,16 @@ export const initialEdges: Edge[] = [
 /** Explicit power supply for the starter line; endpoint policies are seeded normally. */
 export const initialConfiguration: NetworkConfiguration = {
   version: 1,
-  ports: Object.fromEntries(['node-1', 'node-2', 'node-3'].map(nodeId => [
-    portKey(nodeId, 'utility-gt_energy'),
-    { scopeId: 'document', busId: 'default', semantics: { kind: 'flow' as const }, boundary: { kind: 'source' as const, capacity: null } },
-  ])),
+  ports: Object.fromEntries(
+    ['node-1', 'node-2', 'node-3'].map(nodeId => [
+      portKey(nodeId, 'utility-gt_energy'),
+      {
+        scopeId: 'document',
+        busId: 'default',
+        semantics: { kind: 'flow' as const },
+        boundary: { kind: 'source' as const, capacity: null },
+      },
+    ]),
+  ),
   machines: {},
 }

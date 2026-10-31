@@ -10,10 +10,22 @@ import type { CompiledNetwork } from './networkCompiler'
  * @param response - Validated solver response.
  * @returns Internal view with gross boundary summaries.
  */
-export function mapCalculationResult(model: CompiledNetwork, response: LPResponse): CalculateResponse {
+export function mapCalculationResult(
+  model: CompiledNetwork,
+  response: LPResponse,
+): CalculateResponse {
   const nodeResults: Record<string, CalculationNodeResult> = {}
-  const inputs: Record<string, number> = {}, outputs: Record<string, number> = {}, spills: Record<string, number> = {}
-  const nets: NetSummary[] = model.nets.map(net => ({ id: net.id, resourceId: net.resourceId, portKeys: net.ports, source: 0, delivery: 0, spill: 0 }))
+  const inputs: Record<string, number> = {},
+    outputs: Record<string, number> = {},
+    spills: Record<string, number> = {}
+  const nets: NetSummary[] = model.nets.map(net => ({
+    id: net.id,
+    resourceId: net.resourceId,
+    portKeys: net.ports,
+    source: 0,
+    delivery: 0,
+    spill: 0,
+  }))
   if (response.solution) {
     const netById = new Map(nets.map(net => [net.id, net]))
     const portByKey = new Map(model.ports.map(port => [port.key, port]))
@@ -41,20 +53,48 @@ export function mapCalculationResult(model: CompiledNetwork, response: LPRespons
     })
     for (const port of model.ports) {
       if (port.semantics === 'state') continue
-      const throughput = port.constant + (port.variable === null ? 0 : port.coefficient * response.solution.values[port.variable]!)
+      const throughput =
+        port.constant +
+        (port.variable === null ? 0 : port.coefficient * response.solution.values[port.variable]!)
       const result = nodeResults[port.nodeId] ?? {}
       result.port_throughputs = { ...result.port_throughputs, [port.portId]: throughput }
       nodeResults[port.nodeId] = result
     }
   }
-  const bom = response.solution ? computeCapexList(model.recipes, nodeResults, model.environment) : {}
-  const startup = response.solution ? buildStartupChecklist(model, nodeResults, model.recipeDefinitions) : undefined
-  return { bom, startup, status: response.status, node_results: nodeResults, system_inputs: inputs, system_outputs: outputs, system_spills: spills, net_summaries: nets,
-    message: response.status === 'limit_reached' && response.solution ? '已验证可行方案；达到求解限制，尚未证明最优。' : response.diagnostics.map(issue => issue.message).join('\n'),
+  const bom = response.solution
+    ? computeCapexList(model.recipes, nodeResults, model.environment)
+    : {}
+  const startup = response.solution
+    ? buildStartupChecklist(model, nodeResults, model.recipeDefinitions)
+    : undefined
+  return {
+    bom,
+    startup,
+    status: response.status,
+    node_results: nodeResults,
+    system_inputs: inputs,
+    system_outputs: outputs,
+    system_spills: spills,
+    net_summaries: nets,
+    message:
+      response.status === 'limit_reached' && response.solution
+        ? '已验证可行方案；达到求解限制，尚未证明最优。'
+        : response.diagnostics.map(issue => issue.message).join('\n'),
     has_verified_solution: Boolean(response.solution),
     errors: response.diagnostics.map(issue => {
-      const origin = issue.row_id ? model.provenance.rows[issue.row_id] : issue.variable_id ? model.provenance.variables[model.request.variables.findIndex(variable => variable.id === issue.variable_id)] : undefined
-      return { node_id: origin?.nodeId, path: origin?.portKeys ?? issue.path, code: issue.code, message: issue.message }
+      const origin = issue.row_id
+        ? model.provenance.rows[issue.row_id]
+        : issue.variable_id
+          ? model.provenance.variables[
+              model.request.variables.findIndex(variable => variable.id === issue.variable_id)
+            ]
+          : undefined
+      return {
+        node_id: origin?.nodeId,
+        path: origin?.portKeys ?? issue.path,
+        code: issue.code,
+        message: issue.message,
+      }
     }),
   }
 }

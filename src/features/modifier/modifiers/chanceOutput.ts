@@ -36,10 +36,17 @@ export const chanceOutputModifier: RecipeModifierDefinition = {
     const prob = Number(uiState.probability)
     const normalizedProb = Number.isFinite(prob) ? Math.max(0, Math.min(1, prob)) : 1
     const raw = uiState.targetResourceId
-    const targetId = typeof raw === 'string' ? raw : typeof raw === 'number' ? (raw === 0 || Number.isNaN(raw) ? '' : String(raw)) : ''
+    const targetId =
+      typeof raw === 'string'
+        ? raw
+        : typeof raw === 'number'
+          ? raw === 0 || Number.isNaN(raw)
+            ? ''
+            : String(raw)
+          : ''
 
     const scaleOutputs = <T extends Resource>(arr: readonly T[]): T[] =>
-      arr.map((r) => {
+      arr.map(r => {
         if (targetId && r.id !== targetId) return { ...r }
         return { ...r, amount: multiplyFinite(r.amount, normalizedProb, `Chance ${r.id} amount`) }
       })

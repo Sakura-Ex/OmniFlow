@@ -12,50 +12,104 @@ import { useNodeEditor } from './useNodeEditor'
 import { WorkspaceProperties } from '@/app/workspace/WorkspaceProperties'
 import { getLocale, setLocale } from '@/common/i18n'
 
-const initial = { canvas: useCanvasStore.getState(), recipes: useRecipeStore.getState(), registry: useGlobalResourceTable.getState() }
-const onError = vi.fn(), updateNodeInternals = vi.fn()
+const initial = {
+  canvas: useCanvasStore.getState(),
+  recipes: useRecipeStore.getState(),
+  registry: useGlobalResourceTable.getState(),
+}
+const onError = vi.fn(),
+  updateNodeInternals = vi.fn()
 beforeEach(() => {
   const fixture = compilerFixture()
-  useCanvasStore.setState({ nodes: fixture.nodes, edges: fixture.edges, networkConfiguration: fixture.configuration, groups: [] })
+  useCanvasStore.setState({
+    nodes: fixture.nodes,
+    edges: fixture.edges,
+    networkConfiguration: fixture.configuration,
+    groups: [],
+  })
   useRecipeStore.setState({ recipes: {} })
   useRecipeStore.getState().setRecipe('r', fixtureValue(fixture.recipes.r))
-  onError.mockReset(); updateNodeInternals.mockReset()
+  onError.mockReset()
+  updateNodeInternals.mockReset()
 })
-afterEach(() => act(() => {
-  useCanvasStore.setState(initial.canvas, true)
-  useRecipeStore.setState(initial.recipes, true)
-  useGlobalResourceTable.setState(initial.registry, true)
-}))
+afterEach(() =>
+  act(() => {
+    useCanvasStore.setState(initial.canvas, true)
+    useRecipeStore.setState(initial.recipes, true)
+    useGlobalResourceTable.setState(initial.registry, true)
+  }),
+)
 
 /** Exercise editor actions with the real document transaction and subscription lifecycle.
  * @param root0 - Controlled external write boundary.
  * @param root0.writeNodes - Apply a canvas write or inject a storage failure.
  * @returns Editor controls and observable draft state.
  */
-function Harness({ writeNodes = useCanvasStore.getState().setNodes }: { writeNodes?: ReturnType<typeof useCanvasStore.getState>['setNodes'] }) {
+function Harness({
+  writeNodes = useCanvasStore.getState().setNodes,
+}: {
+  writeNodes?: ReturnType<typeof useCanvasStore.getState>['setNodes']
+}) {
   const canvas = useCanvasStore()
   const history = useUndoRedo({ setNodes: canvas.setNodes, setEdges: canvas.setEdges })
-  const editor = useNodeEditor({ setNodes: writeNodes, commitEdit: history.commitEdit, onError, updateNodeInternals })
-  return <>
-    <button onClick={() => editor.handleEditNode('r')}>Open recipe</button>
-    <button onClick={() => editor.handleEditNode('absent')}>Open missing</button>
-    <button onClick={editor.handleCloseEditor}>Close recipe</button>
-    <button onClick={() => { const draft = editor.editingNode; if (draft) editor.handleSaveEditor('r', { ...draft.data, machine_name: `${draft.data.machine_name}!` }) }}>Save recipe</button>
-    <button onClick={() => editor.handleEditEndpoint('s', 'source', { ports: [] })}>Open endpoint</button>
-    <button onClick={() => editor.handleEditEndpoint('absent', 'source', { ports: [] })}>Open missing endpoint</button>
-    <button onClick={editor.handleCloseEndpointEditor}>Close endpoint</button>
-    <button onClick={() => editor.handleSaveEndpoint('s', { ports: (editor.editingEndpoint?.data.ports ?? []).map(port => ({ ...port, amount: port.amount + 1 })) })}>Save endpoint</button>
-    <button onClick={history.undo} disabled={!history.canUndo}>Undo</button>
-    <output data-editor="recipe">{JSON.stringify(editor.editingNode)}</output>
-    <output data-editor="endpoint">{JSON.stringify(editor.editingEndpoint)}</output>
-  </>
+  const editor = useNodeEditor({
+    setNodes: writeNodes,
+    commitEdit: history.commitEdit,
+    onError,
+    updateNodeInternals,
+  })
+  return (
+    <>
+      <button onClick={() => editor.handleEditNode('r')}>Open recipe</button>
+      <button onClick={() => editor.handleEditNode('absent')}>Open missing</button>
+      <button onClick={editor.handleCloseEditor}>Close recipe</button>
+      <button
+        onClick={() => {
+          const draft = editor.editingNode
+          if (draft)
+            editor.handleSaveEditor('r', {
+              ...draft.data,
+              machine_name: `${draft.data.machine_name}!`,
+            })
+        }}
+      >
+        Save recipe
+      </button>
+      <button onClick={() => editor.handleEditEndpoint('s', 'source', { ports: [] })}>
+        Open endpoint
+      </button>
+      <button onClick={() => editor.handleEditEndpoint('absent', 'source', { ports: [] })}>
+        Open missing endpoint
+      </button>
+      <button onClick={editor.handleCloseEndpointEditor}>Close endpoint</button>
+      <button
+        onClick={() =>
+          editor.handleSaveEndpoint('s', {
+            ports: (editor.editingEndpoint?.data.ports ?? []).map(port => ({
+              ...port,
+              amount: port.amount + 1,
+            })),
+          })
+        }
+      >
+        Save endpoint
+      </button>
+      <button onClick={history.undo} disabled={!history.canUndo}>
+        Undo
+      </button>
+      <output data-editor="recipe">{JSON.stringify(editor.editingNode)}</output>
+      <output data-editor="endpoint">{JSON.stringify(editor.editingEndpoint)}</output>
+    </>
+  )
 }
 
 /** Read the mounted editor's externally observable draft state.
  * @param kind - Editor target to inspect.
  * @returns Serialized draft state from the DOM.
  */
-function state(kind: 'recipe' | 'endpoint'): unknown { return JSON.parse(required(`output[data-editor="${kind}"]`).textContent ?? 'null') }
+function state(kind: 'recipe' | 'endpoint'): unknown {
+  return JSON.parse(required(`output[data-editor="${kind}"]`).textContent ?? 'null')
+}
 
 it('opens authoritative isolated drafts and refreshes the baseline across saves, close, reopen and undo', () => {
   mount(<Harness />)
@@ -98,7 +152,11 @@ it('retains the open draft on a concurrent authority change or deletion and refu
 it('opens endpoints from the current store and keeps repeated commits and sessions independent', () => {
   mount(<Harness />)
   click(button('Open endpoint'))
-  expect(state('endpoint')).toMatchObject({ id: 's', sessionId: 1, data: { ports: [{ id: 'ore', amount: 10 }] } })
+  expect(state('endpoint')).toMatchObject({
+    id: 's',
+    sessionId: 1,
+    data: { ports: [{ id: 'ore', amount: 10 }] },
+  })
   click(button('Save endpoint'))
   click(button('Save endpoint'))
   expect(state('endpoint')).toMatchObject({ data: { ports: [{ amount: 12 }] } })
@@ -118,43 +176,92 @@ it('opens endpoints from the current store and keeps repeated commits and sessio
   expect(state('endpoint')).toMatchObject({ sessionId: 2, data: { ports: [{ amount: 11 }] } })
 })
 
-it.each(['recipe', 'endpoint'] as const)('retains the %s draft after a failed write, reports its cause only to diagnostics, and permits retry', kind => {
-  const cause = new Error('write failed: private storage path')
-  const diagnostic = vi.spyOn(console, 'error').mockImplementation(() => {})
-  let fail = true
-  try {
-    mount(<Harness writeNodes={nodes => { if (fail) throw cause; useCanvasStore.getState().setNodes(nodes) }} />)
-    click(button(`Open ${kind}`))
-    const draft = state(kind)
-    const snapshot = captureSnapshot(useCanvasStore.getState().nodes, useCanvasStore.getState().edges)
-    const recipes = structuredClone(useRecipeStore.getState().dumpAll())
-    click(button(`Save ${kind}`))
-    expect(state(kind)).toEqual(draft)
-    expect(captureSnapshot(useCanvasStore.getState().nodes, useCanvasStore.getState().edges)).toEqual(snapshot)
-    expect(useRecipeStore.getState().dumpAll()).toEqual(recipes)
-    expect(button('Undo').disabled).toBe(true)
-    expect(updateNodeInternals).not.toHaveBeenCalled()
-    expect(onError).toHaveBeenCalledExactlyOnceWith('internal')
-    expect(diagnostic).toHaveBeenCalledExactlyOnceWith('Node editor commit failed', { kind, nodeId: kind === 'recipe' ? 'r' : 's', cause })
-    expect(document.body.textContent).not.toContain('private storage path')
-    fail = false
-    click(button(`Save ${kind}`))
-    expect(state(kind)).not.toEqual(draft)
-    expect(button('Undo').disabled).toBe(false)
-    expect(onError).toHaveBeenCalledTimes(1)
-  } finally { diagnostic.mockRestore() }
-})
+it.each(['recipe', 'endpoint'] as const)(
+  'retains the %s draft after a failed write, reports its cause only to diagnostics, and permits retry',
+  kind => {
+    const cause = new Error('write failed: private storage path')
+    const diagnostic = vi.spyOn(console, 'error').mockImplementation(() => {})
+    let fail = true
+    try {
+      mount(
+        <Harness
+          writeNodes={nodes => {
+            if (fail) throw cause
+            useCanvasStore.getState().setNodes(nodes)
+          }}
+        />,
+      )
+      click(button(`Open ${kind}`))
+      const draft = state(kind)
+      const snapshot = captureSnapshot(
+        useCanvasStore.getState().nodes,
+        useCanvasStore.getState().edges,
+      )
+      const recipes = structuredClone(useRecipeStore.getState().dumpAll())
+      click(button(`Save ${kind}`))
+      expect(state(kind)).toEqual(draft)
+      expect(
+        captureSnapshot(useCanvasStore.getState().nodes, useCanvasStore.getState().edges),
+      ).toEqual(snapshot)
+      expect(useRecipeStore.getState().dumpAll()).toEqual(recipes)
+      expect(button('Undo').disabled).toBe(true)
+      expect(updateNodeInternals).not.toHaveBeenCalled()
+      expect(onError).toHaveBeenCalledExactlyOnceWith('internal')
+      expect(diagnostic).toHaveBeenCalledExactlyOnceWith('Node editor commit failed', {
+        kind,
+        nodeId: kind === 'recipe' ? 'r' : 's',
+        cause,
+      })
+      expect(document.body.textContent).not.toContain('private storage path')
+      fail = false
+      click(button(`Save ${kind}`))
+      expect(state(kind)).not.toEqual(draft)
+      expect(button('Undo').disabled).toBe(false)
+      expect(onError).toHaveBeenCalledTimes(1)
+    } finally {
+      diagnostic.mockRestore()
+    }
+  },
+)
 
 it('renders safe internal-failure guidance in both UI languages', () => {
   const previousLocale = getLocale()
   const noop = vi.fn()
   try {
     setLocale('en')
-    mount(<WorkspaceProperties workspace={{ properties: true, expanded: false, recipeWindow: false, target: { id: null, section: 'recipe', selection: '[[],[]]' }, setRecipeWindow: noop, setExpanded: noop, closeProperties: noop, openProperties: noop, locate: noop }} nodes={[]} edges={[]} recipe={null} endpoint={null} onSaveRecipe={noop} onSaveEndpoint={noop} registerDraft={noop} error="internal" getDocumentIdentity={() => 'document'} requestEdit={noop} />)
-    expect(required('[role="alert"]').textContent).toContain('An internal error prevented saving. Your draft has been retained.')
+    mount(
+      <WorkspaceProperties
+        workspace={{
+          properties: true,
+          expanded: false,
+          recipeWindow: false,
+          target: { id: null, section: 'recipe', selection: '[[],[]]' },
+          setRecipeWindow: noop,
+          setExpanded: noop,
+          closeProperties: noop,
+          openProperties: noop,
+          locate: noop,
+        }}
+        nodes={[]}
+        edges={[]}
+        recipe={null}
+        endpoint={null}
+        onSaveRecipe={noop}
+        onSaveEndpoint={noop}
+        registerDraft={noop}
+        error="internal"
+        getDocumentIdentity={() => 'document'}
+        requestEdit={noop}
+      />,
+    )
+    expect(required('[role="alert"]').textContent).toContain(
+      'An internal error prevented saving. Your draft has been retained.',
+    )
     expect(required('[role="alert"]').textContent).not.toContain('Check the input')
     act(() => setLocale('zh-CN'))
     expect(required('[role="alert"]').textContent).toContain('保存时发生内部错误，草稿已保留。')
     expect(required('[role="alert"]').textContent).not.toContain('请检查输入')
-  } finally { act(() => setLocale(previousLocale)) }
+  } finally {
+    act(() => setLocale(previousLocale))
+  }
 })

@@ -12,9 +12,16 @@ type Params = Parameters<typeof useKeyboardShortcuts>[0]
  */
 function callbacks() {
   return {
-    takeSnapshot: vi.fn(), undo: vi.fn(), redo: vi.fn(), handleSelectAll: vi.fn(),
-    handleClearSelection: vi.fn(), handleCopy: vi.fn(async () => {}), handleCut: vi.fn(async () => {}),
-    handlePaste: vi.fn(async () => {}), handleDuplicate: vi.fn(), onDelete: vi.fn(),
+    takeSnapshot: vi.fn(),
+    undo: vi.fn(),
+    redo: vi.fn(),
+    handleSelectAll: vi.fn(),
+    handleClearSelection: vi.fn(),
+    handleCopy: vi.fn(async () => {}),
+    handleCut: vi.fn(async () => {}),
+    handlePaste: vi.fn(async () => {}),
+    handleDuplicate: vi.fn(),
+    onDelete: vi.fn(),
   }
 }
 
@@ -46,7 +53,11 @@ function register(isEditing = false) {
  * @param modifiers - Modifier state.
  * @returns Dispatched event for default-prevention assertions.
  */
-function press(key: string, target: EventTarget = document.body, modifiers: KeyboardEventInit = {}) {
+function press(
+  key: string,
+  target: EventTarget = document.body,
+  modifiers: KeyboardEventInit = {},
+) {
   const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...modifiers })
   target.dispatchEvent(event)
   return event
@@ -61,7 +72,11 @@ it('leaves dialog keys available without modifying the underlying canvas', () =>
   const button = dialog.appendChild(document.createElement('button'))
   const summary = dialog.appendChild(document.createElement('summary'))
   for (const target of [button, summary]) {
-    for (const [key, ctrlKey] of [['Delete', false], ['z', true], ['Escape', false]] as const) {
+    for (const [key, ctrlKey] of [
+      ['Delete', false],
+      ['z', true],
+      ['Escape', false],
+    ] as const) {
       expect(press(key, target, { ctrlKey }).defaultPrevented).toBe(false)
     }
   }
@@ -76,7 +91,8 @@ it('blocks canvas actions while a modal is open even when the event target is ou
   // event propagation, element identity and hook lifecycle remain real.
   const query = document.querySelector.bind(document)
   vi.spyOn(document, 'querySelector').mockImplementation(selector =>
-    selector === 'dialog:modal' ? (dialog.open ? dialog : null) : query(selector))
+    selector === 'dialog:modal' ? (dialog.open ? dialog : null) : query(selector),
+  )
   expect(press('Delete').defaultPrevented).toBe(false)
   expect(press('z', window, { ctrlKey: true }).defaultPrevented).toBe(false)
   expect(actions.onDelete).not.toHaveBeenCalled()
@@ -94,7 +110,12 @@ it('preserves native input editing, prevented events and the explicit editing gu
   editable.contentEditable = 'true'
   // jsdom does not compute this browser property from contenteditable.
   Object.defineProperty(editable, 'isContentEditable', { value: true })
-  for (const target of [document.createElement('input'), document.createElement('textarea'), document.createElement('select'), editable]) {
+  for (const target of [
+    document.createElement('input'),
+    document.createElement('textarea'),
+    document.createElement('select'),
+    editable,
+  ]) {
     document.body.appendChild(target)
     expect(press('Delete', target).defaultPrevented).toBe(false)
     expect(press('z', target, { ctrlKey: true }).defaultPrevented).toBe(false)
@@ -114,9 +135,14 @@ it('preserves native input editing, prevented events and the explicit editing gu
 it.each(['ctrlKey', 'metaKey'] as const)('dispatches advertised shortcuts with %s', modifier => {
   const { actions } = register()
   for (const [key, action, shiftKey] of [
-    ['a', 'handleSelectAll', false], ['c', 'handleCopy', false], ['x', 'handleCut', false],
-    ['v', 'handlePaste', false], ['d', 'handleDuplicate', false], ['z', 'undo', false],
-    ['Z', 'redo', true], ['y', 'redo', false],
+    ['a', 'handleSelectAll', false],
+    ['c', 'handleCopy', false],
+    ['x', 'handleCut', false],
+    ['v', 'handlePaste', false],
+    ['d', 'handleDuplicate', false],
+    ['z', 'undo', false],
+    ['Z', 'redo', true],
+    ['y', 'redo', false],
   ] as const) {
     const before = actions[action].mock.calls.length
     expect(press(key, document.body, { [modifier]: true, shiftKey }).defaultPrevented).toBe(true)

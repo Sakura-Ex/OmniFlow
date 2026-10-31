@@ -26,7 +26,10 @@ export const baseChassisEfficiencyModifier: RecipeModifierDefinition = {
   ],
   evaluate: (ctx: PipelineContext, uiState: Record<string, unknown>) => {
     const m = Number(uiState.efficiency) || 1.0
-    const mul = <T extends Resource>(r: T): T => ({ ...r, amount: multiplyFinite(r.amount, m, `Chassis ${r.id} amount`) })
+    const mul = <T extends Resource>(r: T): T => ({
+      ...r,
+      amount: multiplyFinite(r.amount, m, `Chassis ${r.id} amount`),
+    })
     return {
       recipeInputs: ctx.recipeInputs.map(mul),
       recipeOutputs: ctx.recipeOutputs.map(mul),

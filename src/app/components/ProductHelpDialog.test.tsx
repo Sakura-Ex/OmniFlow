@@ -7,7 +7,16 @@ import { ProductHelpDialog } from './ProductHelpDialog'
 import { ShortcutHelp } from './ShortcutHelp'
 import { click, modal, mount, required } from '../../../tests/helpers/reactDom'
 
-vi.mock('@/common/i18n', () => ({ useTranslation: () => ({ t: (key: string, params?: { version: string }) => params ? `${key}: ${params.version}` : key.endsWith('.body') ? `${key}\nStep two\nStep three` : key }) }))
+vi.mock('@/common/i18n', () => ({
+  useTranslation: () => ({
+    t: (key: string, params?: { version: string }) =>
+      params
+        ? `${key}: ${params.version}`
+        : key.endsWith('.body')
+          ? `${key}\nStep two\nStep three`
+          : key,
+  }),
+}))
 
 beforeEach(() => {
   const value: unknown = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'focus')?.value
@@ -15,7 +24,10 @@ beforeEach(() => {
   const nativeFocus = value
   // jsdom has no layout: native closed-dialog descendants cannot receive focus.
   // Preserve that constraint while React commits autoFocus before the effect opens it.
-  vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function (this: HTMLElement, options?: FocusOptions) {
+  vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function (
+    this: HTMLElement,
+    options?: FocusOptions,
+  ) {
     if (!this.closest('dialog:not([open])')) nativeFocus.call(this, options)
   })
 })
@@ -23,15 +35,28 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks())
 
 const helpPages = ['guide', 'about', 'shortcuts'] as const
-const helpDialog = (page: typeof helpPages[number], onClose: () => void) => page === 'shortcuts'
-  ? <ShortcutHelp onClose={onClose} /> : <ProductHelpDialog page={page} onClose={onClose} />
+const helpDialog = (page: (typeof helpPages)[number], onClose: () => void) =>
+  page === 'shortcuts' ? (
+    <ShortcutHelp onClose={onClose} />
+  ) : (
+    <ProductHelpDialog page={page} onClose={onClose} />
+  )
 
 it('contains all eight guide sections with associated headings and bodies', () => {
   const html = renderToStaticMarkup(<ProductHelpDialog page="guide" onClose={vi.fn()} />)
   expect(html.match(/<section /g)).toHaveLength(8)
   expect(html.match(/<ol>/g)).toHaveLength(8)
   expect(html.match(/<li>/g)).toHaveLength(24)
-  for (const section of ['start', 'library', 'connect', 'organize', 'calculate', 'analyze', 'build', 'save']) {
+  for (const section of [
+    'start',
+    'library',
+    'connect',
+    'organize',
+    'calculate',
+    'analyze',
+    'build',
+    'save',
+  ]) {
     expect(html).toContain(`aria-labelledby="guide-${section}-title"`)
     expect(html).toContain(`guide.${section}.title`)
     expect(html).toContain(`guide.${section}.body`)
@@ -48,21 +73,24 @@ it('shows the actual package version and verified external project link', () => 
   expect(html).not.toContain('<section')
 })
 
-it.each(helpPages)('%s opens through the dialog shim, dispatches cancel and closes on real unmount', page => {
-  const onClose = vi.fn()
-  const view = mount(helpDialog(page, onClose))
-  const dialog = required<HTMLDialogElement>('dialog')
-  expect(modal.show).toHaveBeenCalledExactlyOnceWith(dialog)
-  expect(dialog.open).toBe(true)
-  const cancel = new Event('cancel', { cancelable: true })
-  void act(() => dialog.dispatchEvent(cancel))
-  expect(cancel.defaultPrevented).toBe(true)
-  expect(onClose).toHaveBeenCalledOnce()
-  expect(modal.close).not.toHaveBeenCalled()
-  view.unmount()
-  expect(modal.close).toHaveBeenCalledExactlyOnceWith(dialog)
-  expect(dialog.open).toBe(false)
-})
+it.each(helpPages)(
+  '%s opens through the dialog shim, dispatches cancel and closes on real unmount',
+  page => {
+    const onClose = vi.fn()
+    const view = mount(helpDialog(page, onClose))
+    const dialog = required<HTMLDialogElement>('dialog')
+    expect(modal.show).toHaveBeenCalledExactlyOnceWith(dialog)
+    expect(dialog.open).toBe(true)
+    const cancel = new Event('cancel', { cancelable: true })
+    void act(() => dialog.dispatchEvent(cancel))
+    expect(cancel.defaultPrevented).toBe(true)
+    expect(onClose).toHaveBeenCalledOnce()
+    expect(modal.close).not.toHaveBeenCalled()
+    view.unmount()
+    expect(modal.close).toHaveBeenCalledExactlyOnceWith(dialog)
+    expect(dialog.open).toBe(false)
+  },
+)
 
 it.each(helpPages)('%s dismisses through the rendered close button', page => {
   const onClose = vi.fn()

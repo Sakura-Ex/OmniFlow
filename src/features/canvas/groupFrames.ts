@@ -32,13 +32,28 @@ export function groupFrames(groups: readonly NodeGroup[], nodes: readonly Node[]
   const frames: GroupFrame[] = []
   for (const group of groups) {
     if (!group.nodeIds.length) continue
-    let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity, selectedCount = 0, complete = true
+    let left = Infinity,
+      top = Infinity,
+      right = -Infinity,
+      bottom = -Infinity,
+      selectedCount = 0,
+      complete = true
     for (const id of group.nodeIds) {
       const node = byId.get(id)
-      if (!node || node.hidden || node.parentNode || node.parentId
-        || !Number.isFinite(node.width) || !Number.isFinite(node.height) || node.width! <= 0 || node.height! <= 0
-        || !Number.isFinite(node.position?.x) || !Number.isFinite(node.position?.y)
-        || !Number.isFinite(node.position.x + node.width!) || !Number.isFinite(node.position.y + node.height!)) {
+      if (
+        !node ||
+        node.hidden ||
+        node.parentNode ||
+        node.parentId ||
+        !Number.isFinite(node.width) ||
+        !Number.isFinite(node.height) ||
+        node.width! <= 0 ||
+        node.height! <= 0 ||
+        !Number.isFinite(node.position?.x) ||
+        !Number.isFinite(node.position?.y) ||
+        !Number.isFinite(node.position.x + node.width!) ||
+        !Number.isFinite(node.position.y + node.height!)
+      ) {
         complete = false
         break
       }
@@ -49,12 +64,22 @@ export function groupFrames(groups: readonly NodeGroup[], nodes: readonly Node[]
       if (node.selected) selectedCount++
     }
     if (!complete) continue
-    const x = left - GROUP_FRAME_PADDING, y = top - GROUP_FRAME_TITLE_HEIGHT - GROUP_FRAME_PADDING
+    const x = left - GROUP_FRAME_PADDING,
+      y = top - GROUP_FRAME_TITLE_HEIGHT - GROUP_FRAME_PADDING
     const width = right - left + GROUP_FRAME_PADDING * 2
     const height = bottom - top + GROUP_FRAME_TITLE_HEIGHT + GROUP_FRAME_PADDING * 2
     if (![x, y, width, height, x + width, y + height].every(Number.isFinite)) continue
-    frames.push({ id: group.id, name: group.name, nodeIds: [...group.nodeIds], x, y, width, height,
-      selected: selectedCount === group.nodeIds.length, partiallySelected: selectedCount > 0 && selectedCount < group.nodeIds.length })
+    frames.push({
+      id: group.id,
+      name: group.name,
+      nodeIds: [...group.nodeIds],
+      x,
+      y,
+      width,
+      height,
+      selected: selectedCount === group.nodeIds.length,
+      partiallySelected: selectedCount > 0 && selectedCount < group.nodeIds.length,
+    })
   }
   return frames
 }

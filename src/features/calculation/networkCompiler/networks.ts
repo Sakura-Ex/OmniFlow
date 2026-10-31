@@ -17,7 +17,11 @@ export interface ResolvedNetworks {
  * @param configuration - Validated scope and bus policies.
  * @returns Detached linked ports and ordered network evidence.
  */
-export function assembleNetworks(collected: Pick<CollectedPorts, 'ports' | 'nodesById'>, edges: Edge[], configuration: NetworkConfiguration): ResolvedNetworks {
+export function assembleNetworks(
+  collected: Pick<CollectedPorts, 'ports' | 'nodesById'>,
+  edges: Edge[],
+  configuration: NetworkConfiguration,
+): ResolvedNetworks {
   const topology = resolvePortNetworks(collected.ports, edges, configuration)
   const issue = topology.issues[0]
   if (issue) throw new Error(issue.message)
@@ -31,19 +35,31 @@ export function assembleNetworks(collected: Pick<CollectedPorts, 'ports' | 'node
     const nodePorts = portsByNode.get(port.nodeId) ?? []
     nodePorts.push(port)
     portsByNode.set(port.nodeId, nodePorts)
-    const net = nets.get(port.netId) ?? { id: port.netId, resourceId: port.resourceId, ports: [], semantics: port.semantics }
-    if (net.semantics !== port.semantics) throw new Error(`Mixed mathematical semantics: ${port.key}`)
+    const net = nets.get(port.netId) ?? {
+      id: port.netId,
+      resourceId: port.resourceId,
+      ports: [],
+      semantics: port.semantics,
+    }
+    if (net.semantics !== port.semantics)
+      throw new Error(`Mixed mathematical semantics: ${port.key}`)
     const signature = stable(port.unit)
-    if (dimensions.has(port.resourceId) && dimensions.get(port.resourceId) !== signature) throw new Error(`Incompatible units: ${port.key}`)
+    if (dimensions.has(port.resourceId) && dimensions.get(port.resourceId) !== signature)
+      throw new Error(`Incompatible units: ${port.key}`)
     dimensions.set(port.resourceId, signature)
-    net.ports.push(port.key); nets.set(net.id, net)
+    net.ports.push(port.key)
+    nets.set(net.id, net)
   }
-  for (const node of [...collected.nodesById.values()].filter(node => node.type === 'splitterNode')) {
+  for (const node of [...collected.nodesById.values()].filter(
+    node => node.type === 'splitterNode',
+  )) {
     const members = portsByNode.get(node.id)!
     const inputNet = members.find(port => port.direction === 'input')!.netId
     const outputNets = members.filter(port => port.direction === 'output').map(port => port.netId)
-    if (outputNets.includes(inputNet)) throw new Error(`Splitter input and output cannot share a Net: ${node.id}`)
-    if (new Set(outputNets).size !== outputNets.length) throw new Error(`Splitter outputs cannot merge into one Net: ${node.id}`)
+    if (outputNets.includes(inputNet))
+      throw new Error(`Splitter input and output cannot share a Net: ${node.id}`)
+    if (new Set(outputNets).size !== outputNets.length)
+      throw new Error(`Splitter outputs cannot merge into one Net: ${node.id}`)
   }
   return { ports, nets: [...nets.values()] }
 }

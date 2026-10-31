@@ -15,7 +15,16 @@ export type PropertyTarget = { id: string | null; section: PropertySection; sele
  * @returns Canonical selected object identities.
  */
 export function workspaceSelection(nodes: Node[], edges: Edge[]): string {
-  return JSON.stringify([nodes.filter(node => node.selected).map(node => node.id).sort(), edges.filter(edge => edge.selected).map(edge => edge.id).sort()])
+  return JSON.stringify([
+    nodes
+      .filter(node => node.selected)
+      .map(node => node.id)
+      .sort(),
+    edges
+      .filter(edge => edge.selected)
+      .map(edge => edge.id)
+      .sort(),
+  ])
 }
 
 /** Keep the chosen editor where supported, without replacing its preference on fallback.
@@ -23,9 +32,13 @@ export function workspaceSelection(nodes: Node[], edges: Edge[]): string {
  * @param nodeType - New selection's node type, absent for empty or mixed selections.
  * @returns A section supported by the selected object.
  */
-export function compatiblePropertySection(preferred: PropertySection, nodeType?: string): PropertySection {
+export function compatiblePropertySection(
+  preferred: PropertySection,
+  nodeType?: string,
+): PropertySection {
   if (preferred === 'recipe' && nodeType === 'recipeNode') return preferred
-  if (preferred === 'resources' && (nodeType === 'sourceNode' || nodeType === 'targetNode')) return preferred
+  if (preferred === 'resources' && (nodeType === 'sourceNode' || nodeType === 'targetNode'))
+    return preferred
   return 'boundaries'
 }
 
@@ -38,13 +51,25 @@ export function compatiblePropertySection(preferred: PropertySection, nodeType?:
  * @param options.activate - Activate the domain editor for a selected object.
  * @returns Panel, property target and explicit viewport navigation actions.
  */
-export function useWorkspace({ nodes, edges, flow, request, activate }: {
-  nodes: Node[]; edges: Edge[]; flow: React.RefObject<ReactFlowInstance | null>
+export function useWorkspace({
+  nodes,
+  edges,
+  flow,
+  request,
+  activate,
+}: {
+  nodes: Node[]
+  edges: Edge[]
+  flow: React.RefObject<ReactFlowInstance | null>
   request: (action: () => void, cancel?: () => void) => void
   activate: (id: string | null, section: PropertySection) => void
 }) {
   const panels = useWorkspacePreferences()
-  const [target, setTarget] = useState<PropertyTarget>({ id: null, section: 'boundaries', selection: '' })
+  const [target, setTarget] = useState<PropertyTarget>({
+    id: null,
+    section: 'boundaries',
+    selection: '',
+  })
   const [expanded, setExpanded] = useState(false)
   const [recipeWindow, setRecipeWindow] = useState(false)
   const [generation, setGeneration] = useState(0)
@@ -55,7 +80,9 @@ export function useWorkspace({ nodes, edges, flow, request, activate }: {
   const editorTrigger = useRef<HTMLElement | null>(null)
   const previousView = useRef<Viewport | null>(null)
   const activateRef = useRef(activate)
-  useLayoutEffect(() => { activateRef.current = activate }, [activate])
+  useLayoutEffect(() => {
+    activateRef.current = activate
+  }, [activate])
   useLayoutEffect(() => {
     const destination = pendingFocus.current
     if (!destination) return
@@ -66,14 +93,17 @@ export function useWorkspace({ nodes, edges, flow, request, activate }: {
       if (destination === 'trigger') {
         const fallback = document.querySelector<HTMLElement>('[data-workspace-properties-toggle]')
         const trigger = editorTrigger.current
-        if (trigger?.isConnected && !trigger.closest('[hidden], [inert]')) trigger.focus({ preventScroll: true })
+        if (trigger?.isConnected && !trigger.closest('[hidden], [inert]'))
+          trigger.focus({ preventScroll: true })
         // Pointer activation need not focus the clicked control. A captured body,
         // removed node button or hidden trigger must not strand keyboard focus.
         if (!trigger || document.activeElement !== trigger) fallback?.focus({ preventScroll: true })
         return
       }
       const panel = document.querySelector<HTMLElement>('[data-workspace-properties]:not([hidden])')
-      const field = panel?.querySelector<HTMLElement>('[data-workspace-initial-focus], input:not([disabled]):not([type="hidden"]):not([role="combobox"]), textarea:not([disabled]), select:not([disabled])')
+      const field = panel?.querySelector<HTMLElement>(
+        '[data-workspace-initial-focus], input:not([disabled]):not([type="hidden"]):not([role="combobox"]), textarea:not([disabled]), select:not([disabled])',
+      )
       ;(field ?? panel)?.focus({ preventScroll: true })
     })
     return () => cancelAnimationFrame(frame)
@@ -98,36 +128,53 @@ export function useWorkspace({ nodes, edges, flow, request, activate }: {
     // ReactFlow has already changed live selection. Keep the accepted editor's
     // targets current while it saves/discards, including repeated pending events.
     restoreSelection(target.selection)
-    request(() => {
-      // A later ReactFlow selection event must not replace an already pending navigation.
-      restoreSelection(selection)
-      const section = compatiblePropertySection(preferredSection.current, useCanvasStore.getState().nodes.find(node => node.id === id)?.type)
-      setRecipeWindow(false)
-      setTarget({ id, section, selection })
-      activateRef.current(id, section)
-    }, () => restoreSelection(target.selection))
+    request(
+      () => {
+        // A later ReactFlow selection event must not replace an already pending navigation.
+        restoreSelection(selection)
+        const section = compatiblePropertySection(
+          preferredSection.current,
+          useCanvasStore.getState().nodes.find(node => node.id === id)?.type,
+        )
+        setRecipeWindow(false)
+        setTarget({ id, section, selection })
+        activateRef.current(id, section)
+      },
+      () => restoreSelection(target.selection),
+    )
   }, [selection, panels.properties, target.selection, request])
 
   useEffect(() => {
     const media = window.matchMedia('(max-width: 1100px)')
     const adapt = () => {
       const current = useWorkspacePreferences.getState()
-      if (media.matches && current.objects && current.properties) current.setPanels({ objects: false })
+      if (media.matches && current.objects && current.properties)
+        current.setPanels({ objects: false })
     }
     adapt()
     media.addEventListener('change', adapt)
     return () => media.removeEventListener('change', adapt)
   }, [])
 
-  const openProperties = (id: string | null, requestedSection?: PropertySection, presentation: 'sidebar' | 'window' = 'sidebar') => {
+  const openProperties = (
+    id: string | null,
+    requestedSection?: PropertySection,
+    presentation: 'sidebar' | 'window' = 'sidebar',
+  ) => {
     // Capture before the draft guard opens a modal, and keep the original external
     // trigger when switching tabs inside an already-open property panel.
     const active = document.activeElement instanceof HTMLElement ? document.activeElement : null
     const inPanel = Boolean(active?.closest('[data-workspace-properties]'))
-    const trigger = !inPanel && active?.matches('button, a[href], input, textarea, select, [tabindex]') ? active : null
+    const trigger =
+      !inPanel && active?.matches('button, a[href], input, textarea, select, [tabindex]')
+        ? active
+        : null
     request(() => {
       if (requestedSection) preferredSection.current = requestedSection
-      const section = compatiblePropertySection(preferredSection.current, useCanvasStore.getState().nodes.find(node => node.id === id)?.type)
+      const section = compatiblePropertySection(
+        preferredSection.current,
+        useCanvasStore.getState().nodes.find(node => node.id === id)?.type,
+      )
       const selected = id ? JSON.stringify([[id], []]) : selection
       if (id) select(id)
       setRecipeWindow(section === 'recipe' && presentation === 'window')
@@ -139,13 +186,14 @@ export function useWorkspace({ nodes, edges, flow, request, activate }: {
       setFocusToken(value => value + 1)
     })
   }
-  const closeProperties = () => request(() => {
-    setRecipeWindow(false)
-    activateRef.current(null, 'boundaries')
-    panels.setPanels({ properties: false })
-    pendingFocus.current = 'trigger'
-    setFocusToken(value => value + 1)
-  })
+  const closeProperties = () =>
+    request(() => {
+      setRecipeWindow(false)
+      activateRef.current(null, 'boundaries')
+      panels.setPanels({ properties: false })
+      pendingFocus.current = 'trigger'
+      setFocusToken(value => value + 1)
+    })
   const toggleObjects = () => {
     const opening = !panels.objects
     const apply = () => {
@@ -163,12 +211,13 @@ export function useWorkspace({ nodes, edges, flow, request, activate }: {
     setCanReturn(true)
     void instance.fitView({ nodes: [node], padding: 0.6, maxZoom: 1 })
   }
-  const selectMany = (ids: string[]) => request(() => {
-    const canvas = useCanvasStore.getState()
-    const selected = new Set(ids)
-    canvas.setNodes(canvas.nodes.map(node => ({ ...node, selected: selected.has(node.id) })))
-    canvas.setEdges(canvas.edges.map(edge => ({ ...edge, selected: false })))
-  })
+  const selectMany = (ids: string[]) =>
+    request(() => {
+      const canvas = useCanvasStore.getState()
+      const selected = new Set(ids)
+      canvas.setNodes(canvas.nodes.map(node => ({ ...node, selected: selected.has(node.id) })))
+      canvas.setEdges(canvas.edges.map(edge => ({ ...edge, selected: false })))
+    })
   const locateMany = (ids: string[], viewport?: Viewport) => {
     const instance = flow.current
     const members = useCanvasStore.getState().nodes.filter(node => ids.includes(node.id))
@@ -196,6 +245,23 @@ export function useWorkspace({ nodes, edges, flow, request, activate }: {
     setTarget({ id: null, section: 'boundaries', selection: '[[],[]]' })
     activateRef.current(null, 'boundaries')
   }, [])
-  return { ...panels, target, expanded, setExpanded, recipeWindow, setRecipeWindow, generation, openProperties, closeProperties, toggleObjects,
-    select: (id: string) => request(() => select(id)), selectMany, locateMany, locate, returnView, canReturn, reset }
+  return {
+    ...panels,
+    target,
+    expanded,
+    setExpanded,
+    recipeWindow,
+    setRecipeWindow,
+    generation,
+    openProperties,
+    closeProperties,
+    toggleObjects,
+    select: (id: string) => request(() => select(id)),
+    selectMany,
+    locateMany,
+    locate,
+    returnView,
+    canReturn,
+    reset,
+  }
 }

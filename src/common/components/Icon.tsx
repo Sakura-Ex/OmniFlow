@@ -14,7 +14,8 @@ const paths = {
   lock: 'M7 10V7a5 5 0 0 1 10 0v3M5 10h14v11H5zM12 14v3',
   bolt: 'm13 2-9 12h7l-1 8 10-12h-7z',
   wand: 'm4 17 11-11 3 3L7 20zM13 8l3 3M4 3v4M2 5h4M18 2v4M16 4h4M3 11v2M2 12h2',
-  settings: 'M9 3h6l1 3 3 1 2 5-2 5-3 1-1 3H9l-1-3-3-1-2-5 2-5 3-1zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
+  settings:
+    'M9 3h6l1 3 3 1 2 5-2 5-3 1-1 3H9l-1-3-3-1-2-5 2-5 3-1zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
   sun: 'M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1 1M18 18l1 1M5 19l1-1M18 6l1-1',
   moon: 'M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z',
   clock: 'M21 13a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 8v5l3 2M9 1h6',
@@ -50,6 +51,33 @@ const paths = {
  * @param props.style - Optional inline positioning.
  * @returns Theme-coloured, fixed-stroke SVG.
  */
-export function Icon({ name, size = 16, className = '', style }: { name: keyof typeof paths; size?: number; className?: string; style?: CSSProperties }) {
-  return <svg className={`${styles.icon} ${className}`} style={style} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d={paths[name]} /></svg>
+export function Icon({
+  name,
+  size = 16,
+  className = '',
+  style,
+}: {
+  name: keyof typeof paths
+  size?: number
+  className?: string
+  style?: CSSProperties
+}) {
+  return (
+    <svg
+      className={`${styles.icon} ${className}`}
+      style={style}
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d={paths[name]} />
+    </svg>
+  )
 }

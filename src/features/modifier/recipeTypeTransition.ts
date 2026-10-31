@@ -14,9 +14,12 @@ export function changeRecipeType(input: RecipeNodeData, recipeTypeId: string): R
   const target = getRecipeTypeDefinition(recipeTypeId)
   const previous = getRecipeTypeDefinition(current.recipe_type_id)
   const oldUtilities = new Set(Object.keys(previous.fixed_utilities).map(key => `utility-${key}`))
-  const retainUtility = (port: NonNullable<RecipeNodeData['base_utility_inputs']>[number]) => !oldUtilities.has(port._uid ?? '')
-  return ensureRecipeDataShape({ ...current,
-    recipe_type_id: target.id, recipe_type_parameters: {},
+  const retainUtility = (port: NonNullable<RecipeNodeData['base_utility_inputs']>[number]) =>
+    !oldUtilities.has(port._uid ?? '')
+  return ensureRecipeDataShape({
+    ...current,
+    recipe_type_id: target.id,
+    recipe_type_parameters: {},
     recipe_type_configuration: {},
     recipe_type_utility_overrides: {},
     base_utility_inputs: current.base_utility_inputs?.filter(retainUtility),
@@ -24,7 +27,10 @@ export function changeRecipeType(input: RecipeNodeData, recipeTypeId: string): R
     active_modifiers: current.active_modifiers?.filter(instance => {
       const definition = getModifierById(instance.definition_id)
       const compatible = definition?.compatible_recipe_types
-      return !previous.default_modifiers.includes(instance.definition_id) && (!compatible?.length || compatible.includes(target.id))
+      return (
+        !previous.default_modifiers.includes(instance.definition_id) &&
+        (!compatible?.length || compatible.includes(target.id))
+      )
     }),
   })
 }

@@ -30,7 +30,7 @@ export function formatPortAmount(
   mMode: TimeBase | undefined,
   durationSeconds: number,
   units: UnitSystem,
-  expression?: UnitExpression
+  expression?: UnitExpression,
 ) {
   const unit = expression ?? legacyUnit(catDef.base_unit)
   const total = units.fromRate(ratePerSec, unit, mMode ?? 'rate_per_sec', durationSeconds)

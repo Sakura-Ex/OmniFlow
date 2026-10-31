@@ -58,7 +58,9 @@ export interface ResolvedResourceProps {
  */
 export interface GlobalResourceTableState {
   apply: (snapshot: Pick<GlobalResourceTableState, 'categories' | 'overrides' | 'entries'>) => void
-  restore: (snapshot: Pick<GlobalResourceTableState, 'categories' | 'overrides' | 'entries'>) => void
+  restore: (
+    snapshot: Pick<GlobalResourceTableState, 'categories' | 'overrides' | 'entries'>,
+  ) => void
   /** All registered resource categories, keyed by category ID. */
   categories: Record<string, ResourceCategoryDef>
   /** Per-resource unit overrides, keyed by fully qualified resource ID. */

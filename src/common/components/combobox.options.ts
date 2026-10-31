@@ -1,5 +1,9 @@
 /** One searchable candidate with a stable submitted value. */
-export interface ComboboxOption { value: string; label: string; disabled?: boolean }
+export interface ComboboxOption {
+  value: string
+  label: string
+  disabled?: boolean
+}
 
 /**
  * Match the visible label or identifier while preserving caller order.
@@ -7,9 +11,17 @@ export interface ComboboxOption { value: string; label: string; disabled?: boole
  * @param query - User search text.
  * @returns Matching candidates, including disabled entries for explanation.
  */
-export function filterComboboxOptions(options: readonly ComboboxOption[], query: string): ComboboxOption[] {
+export function filterComboboxOptions(
+  options: readonly ComboboxOption[],
+  query: string,
+): ComboboxOption[] {
   const normalized = query.trim().toLocaleLowerCase()
-  return options.filter(option => !normalized || option.label.toLocaleLowerCase().includes(normalized) || option.value.toLocaleLowerCase().includes(normalized))
+  return options.filter(
+    option =>
+      !normalized ||
+      option.label.toLocaleLowerCase().includes(normalized) ||
+      option.value.toLocaleLowerCase().includes(normalized),
+  )
 }
 
 /**
@@ -19,7 +31,11 @@ export function filterComboboxOptions(options: readonly ComboboxOption[], query:
  * @param direction - Forward or backward navigation.
  * @returns The next enabled index, or -1 when none can be selected.
  */
-export function nextComboboxOption(options: readonly ComboboxOption[], current: number, direction: 1 | -1): number {
+export function nextComboboxOption(
+  options: readonly ComboboxOption[],
+  current: number,
+  direction: 1 | -1,
+): number {
   if (!options.some(option => !option.disabled)) return -1
   let index = current < 0 ? (direction === 1 ? -1 : 0) : current
   for (let count = 0; count < options.length; count++) {

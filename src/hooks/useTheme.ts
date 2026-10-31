@@ -43,7 +43,7 @@ export function useTheme(storageKey: string = DEFAULT_STORAGE_KEY) {
   }, [storageKey, theme])
 
   const toggleTheme = useCallback(() => {
-    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))
+    setTheme(prev => (prev === 'dark' ? 'light' : 'dark'))
   }, [])
 
   return {

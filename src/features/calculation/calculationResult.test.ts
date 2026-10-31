@@ -11,26 +11,65 @@ import { compileNetwork } from './networkCompiler'
 import { emptyNetworkConfiguration } from './networkConfig'
 import { configureEndpointPorts } from './endpointConfiguration'
 import { mapCalculationResult } from './calculationResult'
-import { CalculationSession, calculationDocumentKey, sameCalculationInputs, type CalculationInputs } from './calculationSession'
+import {
+  CalculationSession,
+  calculationDocumentKey,
+  sameCalculationInputs,
+  type CalculationInputs,
+} from './calculationSession'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 
 const nodes = [
-  { id: 's', type: 'sourceNode' as const, position: { x: 0, y: 0 }, data: { mode: 'limit' as const, ports: [{ category: 'item', id: 'water', portId: 'out', amount: 10 }] } },
-  { id: 't', type: 'targetNode' as const, position: { x: 300, y: 0 }, data: { mode: 'demand' as const, ports: [{ category: 'item', id: 'water', portId: 'in', amount: 10 }] } },
+  {
+    id: 's',
+    type: 'sourceNode' as const,
+    position: { x: 0, y: 0 },
+    data: {
+      mode: 'limit' as const,
+      ports: [{ category: 'item', id: 'water', portId: 'out', amount: 10 }],
+    },
+  },
+  {
+    id: 't',
+    type: 'targetNode' as const,
+    position: { x: 300, y: 0 },
+    data: {
+      mode: 'demand' as const,
+      ports: [{ category: 'item', id: 'water', portId: 'in', amount: 10 }],
+    },
+  },
 ]
 const edges = [{ id: 'edge', source: 's', target: 't', sourceHandle: 'out', targetHandle: 'in' }]
-const configuration = () => nodes.reduce((config, node) => configureEndpointPorts(config, node, DEFAULT_UNIT_SNAPSHOT), emptyNetworkConfiguration())
+const configuration = () =>
+  nodes.reduce(
+    (config, node) => configureEndpointPorts(config, node, DEFAULT_UNIT_SNAPSHOT),
+    emptyNetworkConfiguration(),
+  )
 
 describe('compiled result presentation', () => {
   it('keeps 10/s input and delivery gross totals and endpoint identities on one Net', () => {
-    const model = compileNetwork({ nodes, edges, recipes: {}, configuration: configuration(), requestId: 'test', documentRevision: 1 })
-    const response = { status: 'limit_reached', solution: { values: [10, 10], feasibility: { bound_slacks: [], row_residuals: [] } }, diagnostics: [] } as unknown as LPResponse
+    const model = compileNetwork({
+      nodes,
+      edges,
+      recipes: {},
+      configuration: configuration(),
+      requestId: 'test',
+      documentRevision: 1,
+    })
+    const response = {
+      status: 'limit_reached',
+      solution: { values: [10, 10], feasibility: { bound_slacks: [], row_residuals: [] } },
+      diagnostics: [],
+    } as unknown as LPResponse
     const mapped = mapCalculationResult(model, response)
     expect(mapped.system_inputs).toEqual({ 'item:water': 10 })
     expect(mapped.system_outputs).toEqual({ 'item:water': 10 })
     expect(mapped.net_summaries![0]).toMatchObject({ source: 10, delivery: 10, spill: 0 })
-    expect(mapped.node_results).toEqual({ s: { actual_amounts: { out: 10 }, port_throughputs: { out: 10 } }, t: { actual_amounts: { in: 10 }, port_throughputs: { in: 10 } } })
+    expect(mapped.node_results).toEqual({
+      s: { actual_amounts: { out: 10 }, port_throughputs: { out: 10 } },
+      t: { actual_amounts: { in: 10 }, port_throughputs: { in: 10 } },
+    })
     useRecipeStore.setState({ recipes: {} })
     useCanvasStore.setState({ nodes, edges })
     useCanvasStore.getState().setCalculationResult(mapped)
@@ -44,34 +83,104 @@ describe('compiled result presentation', () => {
 
   it('retains shared boundary ownership, exact quantities, ordering and call isolation', () => {
     const input = compilerFixture()
-    input.configuration!.ports[portKey('r', 'in')] = { scopeId: 'document', busId: 'default', semantics: { kind: 'flow' }, boundary: { kind: 'source', capacity: null } }
-    input.configuration!.ports[portKey('r', 'out')] = { scopeId: 'document', busId: 'default', semantics: { kind: 'flow' }, boundary: { kind: 'spill', capacity: null } }
+    input.configuration!.ports[portKey('r', 'in')] = {
+      scopeId: 'document',
+      busId: 'default',
+      semantics: { kind: 'flow' },
+      boundary: { kind: 'source', capacity: null },
+    }
+    input.configuration!.ports[portKey('r', 'out')] = {
+      scopeId: 'document',
+      busId: 'default',
+      semantics: { kind: 'flow' },
+      boundary: { kind: 'spill', capacity: null },
+    }
     const recipe = fixtureValue(input.recipes.r)
     recipe.inputs.push({ portId: 'state', category: 'item', id: 'temperature', amount: 300 })
-    input.configuration!.ports[portKey('r', 'state')] = { scopeId: 'document', busId: 'default', semantics: { kind: 'state', actual: 300 } }
+    input.configuration!.ports[portKey('r', 'state')] = {
+      scopeId: 'document',
+      busId: 'default',
+      semantics: { kind: 'state', actual: 300 },
+    }
     const model = compileNetwork(input)
     // Isolated projection vector, not solver/response-verifier evidence.
-    const values = model.provenance.variables.map(origin => origin.kind === 'operation' ? 1.25 : origin.kind === 'spill' ? 0.25 : origin.kind === 'delivery' ? 1 : origin.nodeId === 'r' ? 0.5 : 0.75)
-    const solved = { status: 'limit_reached', solution: { values, feasibility: { bound_slacks: [], row_residuals: [] } }, diagnostics: [] } as unknown as LPResponse
+    const values = model.provenance.variables.map(origin =>
+      origin.kind === 'operation'
+        ? 1.25
+        : origin.kind === 'spill'
+          ? 0.25
+          : origin.kind === 'delivery'
+            ? 1
+            : origin.nodeId === 'r'
+              ? 0.5
+              : 0.75,
+    )
+    const solved = {
+      status: 'limit_reached',
+      solution: { values, feasibility: { bound_slacks: [], row_residuals: [] } },
+      diagnostics: [],
+    } as unknown as LPResponse
     const before = structuredClone({ model, solved })
     const result = mapCalculationResult(model, solved)
     expect(result).toEqual({
-      bom: {}, startup: { status: 'needs_confirmation', catalysts: [], cycles: [], preheat: [] }, status: 'limit_reached',
+      bom: {},
+      startup: { status: 'needs_confirmation', catalysts: [], cycles: [], preheat: [] },
+      status: 'limit_reached',
       node_results: {
-        r: { operating_equivalent: 1.25, recommended_installed: 2, fixed_installed: null, planned_installed: 2,
-          existing_installed: null, additional_installed: null, utilization: 0.625, port_throughputs: { in: 1.25, out: 1.25 } },
+        r: {
+          operating_equivalent: 1.25,
+          recommended_installed: 2,
+          fixed_installed: null,
+          planned_installed: 2,
+          existing_installed: null,
+          additional_installed: null,
+          utilization: 0.625,
+          port_throughputs: { in: 1.25, out: 1.25 },
+        },
         s: { actual_amounts: { s: 0.75 }, port_throughputs: { s: 0.75 } },
         t: { actual_amounts: { t: 1 }, port_throughputs: { t: 1 } },
       },
-      system_inputs: { 'item:ore': 1.25 }, system_outputs: { 'item:plate': 1 }, system_spills: { 'item:plate': 0.25 },
-      net_summaries: model.nets.map(net => ({ id: net.id, resourceId: net.resourceId, portKeys: net.ports,
-        source: net.resourceId === 'item:ore' ? 1.25 : 0, delivery: net.resourceId === 'item:plate' ? 1 : 0, spill: net.resourceId === 'item:plate' ? 0.25 : 0 })),
-      message: '已验证可行方案；达到求解限制，尚未证明最优。', has_verified_solution: true, errors: [],
+      system_inputs: { 'item:ore': 1.25 },
+      system_outputs: { 'item:plate': 1 },
+      system_spills: { 'item:plate': 0.25 },
+      net_summaries: model.nets.map(net => ({
+        id: net.id,
+        resourceId: net.resourceId,
+        portKeys: net.ports,
+        source: net.resourceId === 'item:ore' ? 1.25 : 0,
+        delivery: net.resourceId === 'item:plate' ? 1 : 0,
+        spill: net.resourceId === 'item:plate' ? 0.25 : 0,
+      })),
+      message: '已验证可行方案；达到求解限制，尚未证明最优。',
+      has_verified_solution: true,
+      errors: [],
     })
-    expect(Object.keys(result)).toEqual(['bom', 'startup', 'status', 'node_results', 'system_inputs', 'system_outputs', 'system_spills', 'net_summaries', 'message', 'has_verified_solution', 'errors'])
+    expect(Object.keys(result)).toEqual([
+      'bom',
+      'startup',
+      'status',
+      'node_results',
+      'system_inputs',
+      'system_outputs',
+      'system_spills',
+      'net_summaries',
+      'message',
+      'has_verified_solution',
+      'errors',
+    ])
     expect(Object.keys(fixtureValue(result.node_results))).toEqual(['r', 's', 't'])
-    expect(Object.keys(fixtureValue(result.node_results?.r))).toEqual(['operating_equivalent', 'recommended_installed', 'fixed_installed', 'planned_installed', 'existing_installed', 'additional_installed', 'utilization', 'port_throughputs'])
-    for (const [i, net] of fixtureValue(result.net_summaries).entries()) expect(net.portKeys).toBe(fixtureValue(model.nets[i]).ports)
+    expect(Object.keys(fixtureValue(result.node_results?.r))).toEqual([
+      'operating_equivalent',
+      'recommended_installed',
+      'fixed_installed',
+      'planned_installed',
+      'existing_installed',
+      'additional_installed',
+      'utilization',
+      'port_throughputs',
+    ])
+    for (const [i, net] of fixtureValue(result.net_summaries).entries())
+      expect(net.portKeys).toBe(fixtureValue(model.nets[i]).ports)
     fixtureValue(result.net_summaries)[0]!.source = 999
     expect(mapCalculationResult(model, solved).system_inputs).toEqual({ 'item:ore': 1.25 })
     expect(fixtureValue(mapCalculationResult(model, solved).net_summaries)[0]!.source).toBe(1.25)
@@ -79,22 +188,73 @@ describe('compiled result presentation', () => {
   })
 
   it('retains no-solution summaries and diagnostic locations without reading ports', () => {
-    const model = compileNetwork({ nodes, edges, recipes: {}, configuration: configuration(), requestId: 'absent', documentRevision: 1 })
+    const model = compileNetwork({
+      nodes,
+      edges,
+      recipes: {},
+      configuration: configuration(),
+      requestId: 'absent',
+      documentRevision: 1,
+    })
     const rowId = fixtureValue(model.request.equalities.row_ids[0])
     const variable = fixtureValue(model.request.variables[0])
     const diagnostics: LPResponse['diagnostics'] = [
-      { code: 'row', message: 'row issue', path: ['raw-row'], row_id: rowId, variable_id: null, objective_id: null },
-      { code: 'variable', message: 'variable issue', path: ['raw-variable'], row_id: null, variable_id: variable.id, objective_id: null },
-      { code: 'raw', message: 'raw issue', path: ['raw', 2], row_id: null, variable_id: null, objective_id: null },
+      {
+        code: 'row',
+        message: 'row issue',
+        path: ['raw-row'],
+        row_id: rowId,
+        variable_id: null,
+        objective_id: null,
+      },
+      {
+        code: 'variable',
+        message: 'variable issue',
+        path: ['raw-variable'],
+        row_id: null,
+        variable_id: variable.id,
+        objective_id: null,
+      },
+      {
+        code: 'raw',
+        message: 'raw issue',
+        path: ['raw', 2],
+        row_id: null,
+        variable_id: null,
+        objective_id: null,
+      },
     ]
     const absent = { status: 'infeasible', solution: null, diagnostics } as LPResponse
-    Object.defineProperty(model, 'ports', { get() { throw new Error('No-solution mapping must not prepare port indexes') } })
+    Object.defineProperty(model, 'ports', {
+      get() {
+        throw new Error('No-solution mapping must not prepare port indexes')
+      },
+    })
     expect(mapCalculationResult(model, absent)).toEqual({
-      bom: {}, startup: undefined, status: 'infeasible', node_results: {}, system_inputs: {}, system_outputs: {}, system_spills: {},
-      net_summaries: model.nets.map(net => ({ id: net.id, resourceId: net.resourceId, portKeys: net.ports, source: 0, delivery: 0, spill: 0 })),
-      message: 'row issue\nvariable issue\nraw issue', has_verified_solution: false,
+      bom: {},
+      startup: undefined,
+      status: 'infeasible',
+      node_results: {},
+      system_inputs: {},
+      system_outputs: {},
+      system_spills: {},
+      net_summaries: model.nets.map(net => ({
+        id: net.id,
+        resourceId: net.resourceId,
+        portKeys: net.ports,
+        source: 0,
+        delivery: 0,
+        spill: 0,
+      })),
+      message: 'row issue\nvariable issue\nraw issue',
+      has_verified_solution: false,
       errors: [
-        { node_id: undefined, path: fixtureValue(model.provenance.rows[rowId]).portKeys, code: 'row', message: 'row issue' },
+        {
+          node_id: undefined,
+          path: fixtureValue(model.provenance.rows[rowId]).portKeys,
+          code: 'row',
+          message: 'row issue',
+        },
         { node_id: 's', path: [portKey('s', 'out')], code: 'variable', message: 'variable issue' },
         { node_id: undefined, path: ['raw', 2], code: 'raw', message: 'raw issue' },
       ],
@@ -102,25 +262,62 @@ describe('compiled result presentation', () => {
   })
 
   it.each([false, true])('retains empty output with solution=%s', withSolution => {
-    const model = compileNetwork({ nodes: [], edges: [], recipes: {}, requestId: 'empty', documentRevision: 0 })
-    const solved = { status: 'limit_reached', solution: withSolution ? { values: [], feasibility: { row_residuals: [], bound_slacks: [] } } : null, diagnostics: [] } as unknown as LPResponse
+    const model = compileNetwork({
+      nodes: [],
+      edges: [],
+      recipes: {},
+      requestId: 'empty',
+      documentRevision: 0,
+    })
+    const solved = {
+      status: 'limit_reached',
+      solution: withSolution
+        ? { values: [], feasibility: { row_residuals: [], bound_slacks: [] } }
+        : null,
+      diagnostics: [],
+    } as unknown as LPResponse
     expect(mapCalculationResult(model, solved)).toEqual({
-      bom: {}, startup: withSolution ? { status: 'needs_confirmation', catalysts: [], cycles: [], preheat: [] } : undefined,
-      status: 'limit_reached', node_results: {}, system_inputs: {}, system_outputs: {}, system_spills: {}, net_summaries: [],
-      message: withSolution ? '已验证可行方案；达到求解限制，尚未证明最优。' : '', has_verified_solution: withSolution, errors: [],
+      bom: {},
+      startup: withSolution
+        ? { status: 'needs_confirmation', catalysts: [], cycles: [], preheat: [] }
+        : undefined,
+      status: 'limit_reached',
+      node_results: {},
+      system_inputs: {},
+      system_outputs: {},
+      system_spills: {},
+      net_summaries: [],
+      message: withSolution ? '已验证可行方案；达到求解限制，尚未证明最优。' : '',
+      has_verified_solution: withSolution,
+      errors: [],
     })
   })
 
   it('keeps the existing missing-Net origin error', () => {
-    const model: CompiledNetwork = compileNetwork({ nodes, edges, recipes: {}, configuration: configuration(), requestId: 'missing-net', documentRevision: 1 })
+    const model: CompiledNetwork = compileNetwork({
+      nodes,
+      edges,
+      recipes: {},
+      configuration: configuration(),
+      requestId: 'missing-net',
+      documentRevision: 1,
+    })
     fixtureValue(model.provenance.variables[0]).netId = 'missing'
-    const solved = { status: 'limit_reached', solution: { values: [10, 10], feasibility: { row_residuals: [], bound_slacks: [] } }, diagnostics: [] } as unknown as LPResponse
-    expect(() => mapCalculationResult(model, solved)).toThrow('Boundary variable has no compiled Net origin')
+    const solved = {
+      status: 'limit_reached',
+      solution: { values: [10, 10], feasibility: { row_residuals: [], bound_slacks: [] } },
+      diagnostics: [],
+    } as unknown as LPResponse
+    expect(() => mapCalculationResult(model, solved)).toThrow(
+      'Boundary variable has no compiled Net origin',
+    )
   })
   it('cleans removed node configuration and clears all policies on reset', () => {
     useCanvasStore.setState({ nodes, edges, networkConfiguration: configuration() })
     useCanvasStore.getState().setNodes([fixtureValue(nodes[0])])
-    expect(Object.keys(useCanvasStore.getState().networkConfiguration.ports)).toEqual(['["s","out"]'])
+    expect(Object.keys(useCanvasStore.getState().networkConfiguration.ports)).toEqual([
+      '["s","out"]',
+    ])
     useCanvasStore.getState().clearAll()
     expect(useCanvasStore.getState().networkConfiguration).toEqual(emptyNetworkConfiguration())
   })
@@ -146,54 +343,144 @@ describe('calculation lifecycle', () => {
       changed.data.actual_amounts = { out: 10 }
       return changed
     })
-    expect(calculationDocumentKey(resultNodes, edges, {}, configuration(), DEFAULT_UNIT_SNAPSHOT)).toBe(key)
-    expect(calculationDocumentKey(nodes, [], {}, configuration(), DEFAULT_UNIT_SNAPSHOT)).not.toBe(key)
-    expect(calculationDocumentKey(nodes, edges, {}, configuration(), { ...DEFAULT_UNIT_SNAPSHOT, ticksPerSecond: 40 })).not.toBe(key)
+    expect(
+      calculationDocumentKey(resultNodes, edges, {}, configuration(), DEFAULT_UNIT_SNAPSHOT),
+    ).toBe(key)
+    expect(calculationDocumentKey(nodes, [], {}, configuration(), DEFAULT_UNIT_SNAPSHOT)).not.toBe(
+      key,
+    )
+    expect(
+      calculationDocumentKey(nodes, edges, {}, configuration(), {
+        ...DEFAULT_UNIT_SNAPSHOT,
+        ticksPerSecond: 40,
+      }),
+    ).not.toBe(key)
   })
   it('retains physical identity after dragging or display-unit changes and invalidates input and target changes', () => {
-    const recipe = { recipe_id: 'r', machine_name: 'Machine', system: 'vanilla', recipe_type_id: 'custom_generic', recipe_type_parameters: {}, duration_seconds: 1, inputs: [{ portId: 'in', category: 'item', id: 'ore', amount: 1 }], outputs: [], metadata: {} }
+    const recipe = {
+      recipe_id: 'r',
+      machine_name: 'Machine',
+      system: 'vanilla',
+      recipe_type_id: 'custom_generic',
+      recipe_type_parameters: {},
+      duration_seconds: 1,
+      inputs: [{ portId: 'in', category: 'item', id: 'ore', amount: 1 }],
+      outputs: [],
+      metadata: {},
+    }
     const recipes = { r: recipe }
-    const key = calculationDocumentKey(nodes, edges, recipes, configuration(), DEFAULT_UNIT_SNAPSHOT)
-    expect(calculationDocumentKey(nodes, edges, { r: { ...recipe, is_implemented: true } }, configuration(), DEFAULT_UNIT_SNAPSHOT)).toBe(key)
+    const key = calculationDocumentKey(
+      nodes,
+      edges,
+      recipes,
+      configuration(),
+      DEFAULT_UNIT_SNAPSHOT,
+    )
+    expect(
+      calculationDocumentKey(
+        nodes,
+        edges,
+        { r: { ...recipe, is_implemented: true } },
+        configuration(),
+        DEFAULT_UNIT_SNAPSHOT,
+      ),
+    ).toBe(key)
     const displayNodes: GraphNode[] = structuredClone(nodes)
     for (const node of displayNodes) {
       const endpoint = endpointNode(node)
       endpoint.position = { x: endpoint.position.x + 400, y: -100 }
-      endpoint.data.ports = endpoint.data.ports.map(port => ({ ...port, displayUnit: [{ baseUnitId: 'count', prefixId: 'kilo', exponent: 1 }] }))
+      endpoint.data.ports = endpoint.data.ports.map(port => ({
+        ...port,
+        displayUnit: [{ baseUnitId: 'count', prefixId: 'kilo', exponent: 1 }],
+      }))
     }
-    const displayRecipes = { r: { ...recipe, inputs: recipe.inputs.map(port => ({ ...port, displayUnit: [{ baseUnitId: 'count', prefixId: 'kilo', exponent: 1 }] })) } }
-    expect(calculationDocumentKey(displayNodes, edges.map(edge => ({ ...edge, selected: true, style: { stroke: 'red' } })), displayRecipes, configuration(), DEFAULT_UNIT_SNAPSHOT)).toBe(key)
-    const changedInput = { r: { ...recipe, inputs: [{ ...fixtureValue(recipe.inputs[0]), amount: 2 }] } }
-    expect(calculationDocumentKey(displayNodes, edges, changedInput, configuration(), DEFAULT_UNIT_SNAPSHOT)).not.toBe(key)
+    const displayRecipes = {
+      r: {
+        ...recipe,
+        inputs: recipe.inputs.map(port => ({
+          ...port,
+          displayUnit: [{ baseUnitId: 'count', prefixId: 'kilo', exponent: 1 }],
+        })),
+      },
+    }
+    expect(
+      calculationDocumentKey(
+        displayNodes,
+        edges.map(edge => ({ ...edge, selected: true, style: { stroke: 'red' } })),
+        displayRecipes,
+        configuration(),
+        DEFAULT_UNIT_SNAPSHOT,
+      ),
+    ).toBe(key)
+    const changedInput = {
+      r: { ...recipe, inputs: [{ ...fixtureValue(recipe.inputs[0]), amount: 2 }] },
+    }
+    expect(
+      calculationDocumentKey(
+        displayNodes,
+        edges,
+        changedInput,
+        configuration(),
+        DEFAULT_UNIT_SNAPSHOT,
+      ),
+    ).not.toBe(key)
     const target = configuration()
-    fixtureValue(target.ports['["t","in"]']).boundary = { kind: 'delivery', mode: 'exact', amount: 11, capacity: null }
-    expect(calculationDocumentKey(nodes, edges, recipes, target, DEFAULT_UNIT_SNAPSHOT)).not.toBe(key)
-    expect(calculationDocumentKey(nodes, [{ ...fixtureValue(edges[0]), targetHandle: 'other' }], recipes, configuration(), DEFAULT_UNIT_SNAPSHOT)).not.toBe(key)
+    fixtureValue(target.ports['["t","in"]']).boundary = {
+      kind: 'delivery',
+      mode: 'exact',
+      amount: 11,
+      capacity: null,
+    }
+    expect(calculationDocumentKey(nodes, edges, recipes, target, DEFAULT_UNIT_SNAPSHOT)).not.toBe(
+      key,
+    )
+    expect(
+      calculationDocumentKey(
+        nodes,
+        [{ ...fixtureValue(edges[0]), targetHandle: 'other' }],
+        recipes,
+        configuration(),
+        DEFAULT_UNIT_SNAPSHOT,
+      ),
+    ).not.toBe(key)
   })
 })
 
-
-it.each(['add node', 'remove node', 'reorder nodes', 'add edge', 'remove edge', 'reorder edges', 'runtime only'] as const)(
-  'compares calculation inputs after %s', change => {
-    const otherEdge = { ...fixtureValue(edges[0]), id: 'other', source: 't', target: 's' }
-    const previous: CalculationInputs = [nodes, [fixtureValue(edges[0]), otherEdge], {}, configuration(), DEFAULT_UNIT_SNAPSHOT]
-    const next: CalculationInputs = [...previous]
-    if (change === 'add node') next[0] = [...nodes, { ...fixtureValue(nodes[0]), id: 'extra' }]
-    if (change === 'remove node') next[0] = nodes.slice(0, 1)
-    if (change === 'reorder nodes') next[0] = [...nodes].reverse()
-    if (change === 'add edge') next[1] = [...previous[1], { ...otherEdge, id: 'third' }]
-    if (change === 'remove edge') next[1] = previous[1].slice(0, 1)
-    if (change === 'reorder edges') next[1] = [...previous[1]].reverse()
-    if (change === 'runtime only') {
-      next[0] = nodes.map(node => {
-        const changed: GraphNode = structuredClone(node)
-        changed.selected = true
-        changed.data.actual_amounts = { out: 10 }
-        return changed
-      })
-      next[1] = previous[1].map(edge => ({ ...edge, selected: true }))
-    }
-    expect(sameCalculationInputs(previous, next)).toBe(change === 'runtime only')
-    expect(calculationDocumentKey(...next) === calculationDocumentKey(...previous)).toBe(change === 'runtime only')
-  },
-)
+it.each([
+  'add node',
+  'remove node',
+  'reorder nodes',
+  'add edge',
+  'remove edge',
+  'reorder edges',
+  'runtime only',
+] as const)('compares calculation inputs after %s', change => {
+  const otherEdge = { ...fixtureValue(edges[0]), id: 'other', source: 't', target: 's' }
+  const previous: CalculationInputs = [
+    nodes,
+    [fixtureValue(edges[0]), otherEdge],
+    {},
+    configuration(),
+    DEFAULT_UNIT_SNAPSHOT,
+  ]
+  const next: CalculationInputs = [...previous]
+  if (change === 'add node') next[0] = [...nodes, { ...fixtureValue(nodes[0]), id: 'extra' }]
+  if (change === 'remove node') next[0] = nodes.slice(0, 1)
+  if (change === 'reorder nodes') next[0] = [...nodes].reverse()
+  if (change === 'add edge') next[1] = [...previous[1], { ...otherEdge, id: 'third' }]
+  if (change === 'remove edge') next[1] = previous[1].slice(0, 1)
+  if (change === 'reorder edges') next[1] = [...previous[1]].reverse()
+  if (change === 'runtime only') {
+    next[0] = nodes.map(node => {
+      const changed: GraphNode = structuredClone(node)
+      changed.selected = true
+      changed.data.actual_amounts = { out: 10 }
+      return changed
+    })
+    next[1] = previous[1].map(edge => ({ ...edge, selected: true }))
+  }
+  expect(sameCalculationInputs(previous, next)).toBe(change === 'runtime only')
+  expect(calculationDocumentKey(...next) === calculationDocumentKey(...previous)).toBe(
+    change === 'runtime only',
+  )
+})

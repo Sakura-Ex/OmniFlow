@@ -30,12 +30,30 @@ type SettingsDrawerShellProps = {
  * @param props.embedded - Render only content inside the full settings page.
  * @returns Rendered JSX element for the settings drawer shell.
  */
-export function SettingsDrawerShell({ title, eyebrow, onClose, children, footer, embedded }: SettingsDrawerShellProps) {
+export function SettingsDrawerShell({
+  title,
+  eyebrow,
+  onClose,
+  children,
+  footer,
+  embedded,
+}: SettingsDrawerShellProps) {
   useTranslation()
-  if (embedded) return <section className={styles.embedded}><div className={styles.body}>{children}</div>{footer && <footer className={styles.footer}>{footer}</footer>}</section>
+  if (embedded)
+    return (
+      <section className={styles.embedded}>
+        <div className={styles.body}>{children}</div>
+        {footer && <footer className={styles.footer}>{footer}</footer>}
+      </section>
+    )
   return (
     <div className={modalStyles.overlay} onClick={onClose} role="presentation">
-      <div className={`${modalStyles.panel} ${styles.modal}`} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+      <div
+        className={`${modalStyles.panel} ${styles.modal}`}
+        onClick={e => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+      >
         <header className={modalStyles.header}>
           <div>
             {eyebrow && <p className={modalStyles.eyebrow}>{eyebrow}</p>}
@@ -46,9 +64,7 @@ export function SettingsDrawerShell({ title, eyebrow, onClose, children, footer,
           </button>
         </header>
 
-        <div className={styles.body}>
-          {children}
-        </div>
+        <div className={styles.body}>{children}</div>
 
         {footer && <footer className={styles.footer}>{footer}</footer>}
       </div>

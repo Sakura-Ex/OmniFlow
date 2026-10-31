@@ -3,20 +3,34 @@ import { legacyUnit } from '@/common/units/defaults'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { create } from 'zustand'
 import { resolveResourceUnit } from '@/common/utils/resourceUnit'
-import type { ResourceCategoryDef, ResourceEntry, ResolvedResourceProps, UnitOverride, GlobalResourceTableState } from '@/common/types/registry'
+import type {
+  ResourceCategoryDef,
+  ResourceEntry,
+  ResolvedResourceProps,
+  UnitOverride,
+  GlobalResourceTableState,
+} from '@/common/types/registry'
 import { DEFAULT_RESOURCE_CATEGORIES, DEFAULT_OVERRIDES } from './registry.defaults'
-import { DEFAULT_RESOURCE_CATEGORY, assertFullResourceId, validateResourceRegistryIdentity } from '@/common/utils/resourceId'
+import {
+  DEFAULT_RESOURCE_CATEGORY,
+  assertFullResourceId,
+  validateResourceRegistryIdentity,
+} from '@/common/utils/resourceId'
 
 const registerLabel = (label: string) => {
   const state = useSettingsStore.getState()
   const id = legacyUnit(label)[0].baseUnitId
-  if (!state.units.definitions.some((d) => d.id === id)) state.setEnvironment({ ...state.units, definitions: [...state.units.definitions, { id, symbol: label }] })
+  if (!state.units.definitions.some(d => d.id === id))
+    state.setEnvironment({
+      ...state.units,
+      definitions: [...state.units.definitions, { id, symbol: label }],
+    })
 }
 
 const cache = new Map<string, ResolvedResourceProps>()
 
 const initialCategories: Record<string, ResourceCategoryDef> = {}
-DEFAULT_RESOURCE_CATEGORIES.forEach((cat) => {
+DEFAULT_RESOURCE_CATEGORIES.forEach(cat => {
   initialCategories[cat.id] = cat
 })
 
@@ -29,22 +43,27 @@ const initialEntries: Record<string, ResourceEntry> = {}
  * categories, per-resource unit overrides, and tracked resource entries.
  */
 export const useGlobalResourceTable = create<GlobalResourceTableState>((set, get) => ({
-  apply: (snapshot) => {
+  apply: snapshot => {
     const next = structuredClone(snapshot)
     validateResourceRegistryIdentity(next)
     const settings = useSettingsStore.getState()
     const definitions = [...settings.units.definitions]
-    const labels = [...Object.values(next.categories).map((c) => c.base_unit), ...Object.values(next.overrides).map((o) => o.unit_override).filter((v): v is string => v !== undefined)]
+    const labels = [
+      ...Object.values(next.categories).map(c => c.base_unit),
+      ...Object.values(next.overrides)
+        .map(o => o.unit_override)
+        .filter((v): v is string => v !== undefined),
+    ]
     for (const label of labels) {
       const id = legacyUnit(label)[0].baseUnitId
-      if (!definitions.some((d) => d.id === id)) definitions.push({ id, symbol: label })
+      if (!definitions.some(d => d.id === id)) definitions.push({ id, symbol: label })
     }
     const environment = new UnitSystem({ ...settings.units, definitions }).snapshot
     settings.setEnvironment(environment)
     cache.clear()
     set(next)
   },
-  restore: (snapshot) => {
+  restore: snapshot => {
     validateResourceRegistryIdentity(snapshot)
     cache.clear()
     set(snapshot)
@@ -58,13 +77,13 @@ export const useGlobalResourceTable = create<GlobalResourceTableState>((set, get
    * @param def - The category definition to add.
    * @returns The updated state.
    */
-  addCategory: (def) => {
+  addCategory: def => {
     validateResourceRegistryIdentity({ categories: { [def.id]: def }, overrides: {}, entries: {} })
     registerLabel(def.base_unit)
-    return set((state) => {
-    const next = { ...state.categories, [def.id]: def }
-    cache.clear()
-    return { categories: next }
+    return set(state => {
+      const next = { ...state.categories, [def.id]: def }
+      cache.clear()
+      return { categories: next }
     })
   },
 
@@ -80,10 +99,10 @@ export const useGlobalResourceTable = create<GlobalResourceTableState>((set, get
     const category = { ...existing, ...patch }
     validateResourceRegistryIdentity({ categories: { [id]: category }, overrides: {}, entries: {} })
     if (patch.base_unit) registerLabel(patch.base_unit)
-    return set((state) => {
-    const next = { ...state.categories, [id]: category }
-    cache.clear()
-    return { categories: next }
+    return set(state => {
+      const next = { ...state.categories, [id]: category }
+      cache.clear()
+      return { categories: next }
     })
   },
 
@@ -91,12 +110,13 @@ export const useGlobalResourceTable = create<GlobalResourceTableState>((set, get
    * @param id - The category ID to remove.
    * @returns The updated state.
    */
-  removeCategory: (id) => set((state) => {
-    const next = { ...state.categories }
-    delete next[id]
-    cache.clear()
-    return { categories: next }
-  }),
+  removeCategory: id =>
+    set(state => {
+      const next = { ...state.categories }
+      delete next[id]
+      cache.clear()
+      return { categories: next }
+    }),
 
   /**
    * Set a unit override for a fully qualified resource ID.
@@ -107,10 +127,10 @@ export const useGlobalResourceTable = create<GlobalResourceTableState>((set, get
   setOverride: (fullId, def) => {
     assertFullResourceId(fullId)
     if (def.unit_override) registerLabel(def.unit_override)
-    return set((state) => {
-    const next = { ...state.overrides, [fullId]: def }
-    cache.clear()
-    return { overrides: next }
+    return set(state => {
+      const next = { ...state.overrides, [fullId]: def }
+      cache.clear()
+      return { overrides: next }
     })
   },
 
@@ -119,25 +139,27 @@ export const useGlobalResourceTable = create<GlobalResourceTableState>((set, get
    * @param fullId - The fully qualified resource ID to remove.
    * @returns The updated state.
    */
-  removeOverride: (fullId) => set((state) => {
-    const next = { ...state.overrides }
-    delete next[fullId]
-    cache.clear()
-    return { overrides: next }
-  }),
+  removeOverride: fullId =>
+    set(state => {
+      const next = { ...state.overrides }
+      delete next[fullId]
+      cache.clear()
+      return { overrides: next }
+    }),
 
   /**
    * Ensure a resource entry exists in the table (creates it if missing).
    * @param fullId - The fully qualified resource ID to ensure.
    * @returns The updated state.
    */
-  ensureEntry: (fullId) => set((state) => {
-    assertFullResourceId(fullId)
-    if (state.entries[fullId]) return state
-    const next = { ...state.entries, [fullId]: { fullId } }
-    cache.clear()
-    return { entries: next }
-  }),
+  ensureEntry: fullId =>
+    set(state => {
+      assertFullResourceId(fullId)
+      if (state.entries[fullId]) return state
+      const next = { ...state.entries, [fullId]: { fullId } }
+      cache.clear()
+      return { entries: next }
+    }),
 
   /**
    * Set or update a resource entry's metadata.
@@ -145,25 +167,28 @@ export const useGlobalResourceTable = create<GlobalResourceTableState>((set, get
    * @param patch - The partial entry data to merge.
    * @returns The updated state.
    */
-  setEntry: (fullId, patch) => set((state) => {
-    assertFullResourceId(fullId)
-    if (patch.fullId !== undefined && patch.fullId !== fullId) throw new Error(`Resource entry identity mismatch: ${fullId}`)
-    const next = { ...state.entries, [fullId]: { ...state.entries[fullId], ...patch, fullId } }
-    cache.clear()
-    return { entries: next }
-  }),
+  setEntry: (fullId, patch) =>
+    set(state => {
+      assertFullResourceId(fullId)
+      if (patch.fullId !== undefined && patch.fullId !== fullId)
+        throw new Error(`Resource entry identity mismatch: ${fullId}`)
+      const next = { ...state.entries, [fullId]: { ...state.entries[fullId], ...patch, fullId } }
+      cache.clear()
+      return { entries: next }
+    }),
 
   /**
    * Remove a resource entry from the table.
    * @param fullId - The fully qualified resource ID to remove.
    * @returns The updated state.
    */
-  removeEntry: (fullId) => set((state) => {
-    const next = { ...state.entries }
-    delete next[fullId]
-    cache.clear()
-    return { entries: next }
-  }),
+  removeEntry: fullId =>
+    set(state => {
+      const next = { ...state.entries }
+      delete next[fullId]
+      cache.clear()
+      return { entries: next }
+    }),
 
   /**
    * Resolve the display properties (unit, colour, display name, etc.) for a
@@ -171,7 +196,7 @@ export const useGlobalResourceTable = create<GlobalResourceTableState>((set, get
    * @param fullId - The fully qualified resource ID.
    * @returns The resolved resource properties.
    */
-  resolve: (fullId) => {
+  resolve: fullId => {
     const cached = cache.get(fullId)
     if (cached) return cached
 

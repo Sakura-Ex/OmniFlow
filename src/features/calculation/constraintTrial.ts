@@ -1,4 +1,8 @@
-import { describeConstraintBound, replaceConstraintBound, type ConstraintParameter } from './constraintBounds'
+import {
+  describeConstraintBound,
+  replaceConstraintBound,
+  type ConstraintParameter,
+} from './constraintBounds'
 import { compileNetwork, type CompiledNetwork, type NetworkCompileInput } from './networkCompiler'
 import type { LPRequest, LPResponse } from '@/common/types/lp'
 
@@ -7,16 +11,32 @@ import type { LPRequest, LPResponse } from '@/common/types/lp'
  * @param objectiveId - Existing pure minimization layer containing supply or disposal cost.
  * @returns Independent analysis baseline with the selected cost layer first.
  */
-export function prepareCostAnalysis(baseline: NetworkCompileInput, objectiveId: string): NetworkCompileInput {
+export function prepareCostAnalysis(
+  baseline: NetworkCompileInput,
+  objectiveId: string,
+): NetworkCompileInput {
   const original = compileNetwork(baseline)
   const selected = original.request.objectives.find(item => item.id === objectiveId)
-  if (!selected || !selected.coefficients.length || selected.coefficients.some(term => term.value <= 0) ||
-      !selected.coefficients.some(term => ['source', 'spill'].includes(original.provenance.variables[term.col].kind))) throw new Error('Choose a configured supply or disposal cost layer')
-  const order = [selected.priority, ...original.request.objectives.filter(item => item.id !== objectiveId).map(item => item.priority)]
+  if (
+    !selected ||
+    !selected.coefficients.length ||
+    selected.coefficients.some(term => term.value <= 0) ||
+    !selected.coefficients.some(term =>
+      ['source', 'spill'].includes(original.provenance.variables[term.col].kind),
+    )
+  )
+    throw new Error('Choose a configured supply or disposal cost layer')
+  const order = [
+    selected.priority,
+    ...original.request.objectives
+      .filter(item => item.id !== objectiveId)
+      .map(item => item.priority),
+  ]
   const input = structuredClone(baseline)
   input.configuration = structuredClone(original.configuration)
   const move = (objective: { priority: number } | undefined) => {
-    if (objective && order.includes(objective.priority)) objective.priority = order.indexOf(objective.priority)
+    if (objective && order.includes(objective.priority))
+      objective.priority = order.indexOf(objective.priority)
   }
   for (const policy of Object.values(input.configuration.ports)) {
     const boundary = policy.boundary
@@ -33,14 +53,25 @@ export function prepareCostAnalysis(baseline: NetworkCompileInput, objectiveId: 
  * @param address - Explicit delivery port whose demand is replaced for this analysis.
  * @returns Detached baseline with a leading delivery objective and all other priorities retained in order.
  */
-export function prepareCapacityAnalysis(baseline: NetworkCompileInput, address: string): NetworkCompileInput {
+export function prepareCapacityAnalysis(
+  baseline: NetworkCompileInput,
+  address: string,
+): NetworkCompileInput {
   const original = compileNetwork(baseline)
   const port = original.ports.find(item => item.key === address)
   const input = structuredClone(baseline)
   input.configuration = structuredClone(original.configuration)
   const boundary = input.configuration.ports[address]?.boundary
-  if (!port || port.semantics !== 'flow' || boundary?.kind !== 'delivery' || boundary.mode === 'maximize') throw new Error('Choose a non-maximized flow delivery for capacity analysis')
-  const priorities = [...new Set(original.request.objectives.map(item => item.priority))].sort((a, b) => a - b)
+  if (
+    !port ||
+    port.semantics !== 'flow' ||
+    boundary?.kind !== 'delivery' ||
+    boundary.mode === 'maximize'
+  )
+    throw new Error('Choose a non-maximized flow delivery for capacity analysis')
+  const priorities = [...new Set(original.request.objectives.map(item => item.priority))].sort(
+    (a, b) => a - b,
+  )
   const shift = (objective: { priority: number } | undefined) => {
     if (objective) objective.priority = priorities.indexOf(objective.priority) + 1
   }
@@ -51,8 +82,13 @@ export function prepareCapacityAnalysis(baseline: NetworkCompileInput, address: 
   }
   shift(input.configuration.minimizeMachines)
   // Retain explicit capacity; only this delivery's demand is released for exploration.
-  input.configuration.ports[address].boundary = { kind: 'delivery', mode: 'maximize', amount: 0, capacity: boundary.capacity,
-    objective: { priority: 0, weight: 1, scale: 1 } }
+  input.configuration.ports[address].boundary = {
+    kind: 'delivery',
+    mode: 'maximize',
+    amount: 0,
+    capacity: boundary.capacity,
+    objective: { priority: 0, weight: 1, scale: 1 },
+  }
   compileNetwork(input)
   return input
 }
@@ -84,21 +120,41 @@ export interface ConstraintTrialGroup {
  * @param requestId - Identity of the joint candidate.
  * @returns Fully compiled candidate and all reviewed changes in order.
  */
-export function prepareConstraintTrialGroup(baseline: NetworkCompileInput, changes: ConstraintChange[], requestId: string): ConstraintTrialGroup {
-  if (!changes.length || changes.length > 32) throw new Error('Choose between 1 and 32 constraint changes')
+export function prepareConstraintTrialGroup(
+  baseline: NetworkCompileInput,
+  changes: ConstraintChange[],
+  requestId: string,
+): ConstraintTrialGroup {
+  if (!changes.length || changes.length > 32)
+    throw new Error('Choose between 1 and 32 constraint changes')
   const original = compileNetwork(baseline)
   const identities = new Set<string>()
   for (const change of changes) {
-    const identity = JSON.stringify([change.kind, 'nodeId' in change ? change.nodeId : change.kind === 'capacity' ? original.ports.find(port => port.key === change.portKey)?.netId : change.portKey])
+    const identity = JSON.stringify([
+      change.kind,
+      'nodeId' in change
+        ? change.nodeId
+        : change.kind === 'capacity'
+          ? original.ports.find(port => port.key === change.portKey)?.netId
+          : change.portKey,
+    ])
     if (identities.has(identity)) throw new Error('Choose each constraint only once')
     identities.add(identity)
   }
-  let input = baseline, model = original
+  let input = baseline,
+    model = original
   const descriptions: ConstraintTrialGroup['changes'] = []
   for (const change of changes) {
     const trial = prepareConstraintTrial(input, change, requestId)
-    input = trial.input; model = trial.model
-    descriptions.push({ change: trial.change, before: trial.before, after: trial.after, resourceId: trial.resourceId, unit: trial.unit })
+    input = trial.input
+    model = trial.model
+    descriptions.push({
+      change: trial.change,
+      before: trial.before,
+      after: trial.after,
+      resourceId: trial.resourceId,
+      unit: trial.unit,
+    })
   }
   return { input, model, changes: descriptions }
 }
@@ -109,11 +165,17 @@ export function prepareConstraintTrialGroup(baseline: NetworkCompileInput, chang
  * @param requestId - Distinct request identity for this trial.
  * @returns Independent candidate and a located, unit-bearing change description.
  */
-export function prepareConstraintTrial(baseline: NetworkCompileInput, change: ConstraintChange, requestId: string): ConstraintTrial {
-  if (!Number.isFinite(change.upper) || change.upper < 0) throw new Error('Trial upper bound must be finite and nonnegative')
+export function prepareConstraintTrial(
+  baseline: NetworkCompileInput,
+  change: ConstraintChange,
+  requestId: string,
+): ConstraintTrial {
+  if (!Number.isFinite(change.upper) || change.upper < 0)
+    throw new Error('Trial upper bound must be finite and nonnegative')
   const original = compileNetwork(baseline)
   const description = describeConstraintBound(baseline, original, change)
-  if (change.upper <= description.before) throw new Error('Trial must increase an existing finite constraint')
+  if (change.upper <= description.before)
+    throw new Error('Trial must increase an existing finite constraint')
   const input = replaceConstraintBound(baseline, original, change, change.upper, requestId)
   const model = compileNetwork(input)
   return { input, model, change: structuredClone(change), ...description, after: change.upper }
@@ -135,19 +197,43 @@ export interface TrialObjectiveComparison {
  * @param candidate - Validated candidate response.
  * @returns All objective changes; incomplete optimization never produces a proven ranking.
  */
-export function compareTrialObjectives(request: LPRequest, baseline: LPResponse, candidate: LPResponse): TrialObjectiveComparison[] {
+export function compareTrialObjectives(
+  request: LPRequest,
+  baseline: LPResponse,
+  candidate: LPResponse,
+): TrialObjectiveComparison[] {
   return request.objectives.map(objective => {
     const value = (response: LPResponse) => {
       if (!response.solution) return null
-      const sum = objective.coefficients.reduce((total, entry) => total + entry.value * response.solution!.values[entry.col], 0) / objective.normalization_scale
+      const sum =
+        objective.coefficients.reduce(
+          (total, entry) => total + entry.value * response.solution!.values[entry.col],
+          0,
+        ) / objective.normalization_scale
       return Number.isFinite(sum) ? sum : null
     }
-    const before = value(baseline), after = value(candidate)
+    const before = value(baseline),
+      after = value(candidate)
     const delta = before !== null && after !== null ? after - before : null
-    const tolerance = 2 * (objective.abs_tolerance + objective.rel_tolerance * Math.max(Math.abs(before ?? 0), Math.abs(after ?? 0)))
+    const tolerance =
+      2 *
+      (objective.abs_tolerance +
+        objective.rel_tolerance * Math.max(Math.abs(before ?? 0), Math.abs(after ?? 0)))
     const proven = baseline.status === 'success' && candidate.status === 'success' && delta !== null
-    return { id: objective.id, priority: objective.priority, baseline: before, candidate: after, delta,
-      conclusion: !proven ? 'unproven' : delta < -tolerance ? 'improved' : delta > tolerance ? 'worsened' : 'unchanged' }
+    return {
+      id: objective.id,
+      priority: objective.priority,
+      baseline: before,
+      candidate: after,
+      delta,
+      conclusion: !proven
+        ? 'unproven'
+        : delta < -tolerance
+          ? 'improved'
+          : delta > tolerance
+            ? 'worsened'
+            : 'unchanged',
+    }
   })
 }
 
@@ -157,7 +243,11 @@ export interface ConstraintTrialRun {
   objectiveId: string
   plannedTrials: number
   baseline?: LPResponse
-  trials: Array<{ trial: ConstraintTrialGroup; response: LPResponse; objectives: TrialObjectiveComparison[] }>
+  trials: Array<{
+    trial: ConstraintTrialGroup
+    response: LPResponse
+    objectives: TrialObjectiveComparison[]
+  }>
 }
 
 /** Enumerate bounded candidate sets, checking small combinations before larger ones.
@@ -165,14 +255,20 @@ export interface ConstraintTrialRun {
  * @param mode - Independent changes, one joint candidate, or all nonempty subsets.
  * @returns Detached candidate change groups, with no implicit unselected constraints.
  */
-export function constraintTrialGroups(changes: ConstraintChange[], mode: 'independent' | 'joint' | 'combinations'): ConstraintChange[][] {
-  if (!changes.length || changes.length > 32) throw new Error('Choose between 1 and 32 constraint changes')
+export function constraintTrialGroups(
+  changes: ConstraintChange[],
+  mode: 'independent' | 'joint' | 'combinations',
+): ConstraintChange[][] {
+  if (!changes.length || changes.length > 32)
+    throw new Error('Choose between 1 and 32 constraint changes')
   const captured = structuredClone(changes)
   if (mode === 'joint') return [captured]
   if (mode === 'independent') return captured.map(change => [change])
-  if (captured.length > 5) throw new Error('Combination search supports at most 5 selected constraints')
+  if (captured.length > 5)
+    throw new Error('Combination search supports at most 5 selected constraints')
   const groups: ConstraintChange[][] = []
-  for (let mask = 1; mask < 2 ** captured.length; mask++) groups.push(captured.filter((_, index) => (mask & (1 << index)) !== 0))
+  for (let mask = 1; mask < 2 ** captured.length; mask++)
+    groups.push(captured.filter((_, index) => (mask & (1 << index)) !== 0))
   return groups.sort((a, b) => a.length - b.length)
 }
 
@@ -200,31 +296,56 @@ export async function runConstraintTrials(options: {
   isCurrent: () => boolean
   now?: () => number
 }): Promise<ConstraintTrialRun> {
-  if (!Number.isFinite(options.budgetMs) || options.budgetMs <= 0 || options.budgetMs > 60000) throw new Error('Trial budget must be between 0 and 60000 ms')
+  if (!Number.isFinite(options.budgetMs) || options.budgetMs <= 0 || options.budgetMs > 60000)
+    throw new Error('Trial budget must be between 0 and 60000 ms')
   const now = options.now ?? (() => performance.now())
   const deadline = now() + options.budgetMs
   const groups = constraintTrialGroups(options.changes, options.mode ?? 'independent')
   const input = structuredClone(options.input)
   input.requestId = `${options.requestPrefix}:baseline`
   const model = compileNetwork(input)
-  if (!model.request.objectives.some(objective => objective.id === options.objectiveId)) throw new Error('Choose an existing analysis objective')
+  if (!model.request.objectives.some(objective => objective.id === options.objectiveId))
+    throw new Error('Choose an existing analysis objective')
   // Validate all selected changes before dispatch; compile subsets only while budget remains.
-  for (const changes of options.mode === 'joint' || options.mode === 'combinations' ? [structuredClone(options.changes)] : groups) {
+  for (const changes of options.mode === 'joint' || options.mode === 'combinations'
+    ? [structuredClone(options.changes)]
+    : groups) {
     prepareConstraintTrialGroup(input, changes, `${options.requestPrefix}:validation`)
   }
-  const result: ConstraintTrialRun = { status: 'complete', objectiveId: options.objectiveId, plannedTrials: groups.length, trials: [] }
-  const cancelled = (): ConstraintTrialRun => ({ status: 'cancelled', objectiveId: options.objectiveId, plannedTrials: groups.length, trials: [] })
+  const result: ConstraintTrialRun = {
+    status: 'complete',
+    objectiveId: options.objectiveId,
+    plannedTrials: groups.length,
+    trials: [],
+  }
+  const cancelled = (): ConstraintTrialRun => ({
+    status: 'cancelled',
+    objectiveId: options.objectiveId,
+    plannedTrials: groups.length,
+    trials: [],
+  })
   for (let index = 0; index <= groups.length; index++) {
     if (!options.isCurrent()) return cancelled()
     if (now() >= deadline) return { ...result, status: 'budget_exhausted' }
-    const plan = index === 0 ? null : prepareConstraintTrialGroup(input, groups[index - 1], `${options.requestPrefix}:${index - 1}`)
+    const plan =
+      index === 0
+        ? null
+        : prepareConstraintTrialGroup(
+            input,
+            groups[index - 1],
+            `${options.requestPrefix}:${index - 1}`,
+          )
     const request = plan?.model.request ?? model.request
     const remaining = Math.floor(deadline - now())
     if (remaining <= 0) return { ...result, status: 'budget_exhausted' }
-    const bounded = { ...request, solver_options: { ...request.solver_options, time_limit_ms: remaining } }
+    const bounded = {
+      ...request,
+      solver_options: { ...request.solver_options, time_limit_ms: remaining },
+    }
     let response: LPResponse
-    try { response = await options.solve(bounded) }
-    catch (error) {
+    try {
+      response = await options.solve(bounded)
+    } catch (error) {
       if (!options.isCurrent()) return cancelled()
       if (now() >= deadline) return { ...result, status: 'budget_exhausted' }
       throw error
@@ -232,7 +353,12 @@ export async function runConstraintTrials(options: {
     if (!options.isCurrent()) return cancelled()
     if (now() > deadline) return { ...result, status: 'budget_exhausted' }
     if (index === 0) result.baseline = response
-    else result.trials.push({ trial: plan!, response, objectives: compareTrialObjectives(model.request, result.baseline!, response) })
+    else
+      result.trials.push({
+        trial: plan!,
+        response,
+        objectives: compareTrialObjectives(model.request, result.baseline!, response),
+      })
   }
   return result
 }

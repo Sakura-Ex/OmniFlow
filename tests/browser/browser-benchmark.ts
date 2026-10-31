@@ -22,7 +22,9 @@ export const recordDisplayCommit: ProfilerOnRenderCallback = (_id, _phase, durat
 export async function benchmarkDisplayModes() {
   const original = useNodeDisplayStore.getState().mode
   const frame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
-  const settle = async () => { for (let i = 0; i < 4; i++) await frame() }
+  const settle = async () => {
+    for (let i = 0; i < 4; i++) await frame()
+  }
   const samples = []
   try {
     for (let round = -1; round < 5; round++) {
@@ -30,13 +32,24 @@ export async function benchmarkDisplayModes() {
         if (useNodeDisplayStore.getState().mode === mode) continue
         displayCommits = []
         let nodeWrites = 0
-        const unsubscribe = useCanvasStore.subscribe((next, previous) => { if (next.nodes !== previous.nodes) nodeWrites++ })
+        const unsubscribe = useCanvasStore.subscribe((next, previous) => {
+          if (next.nodes !== previous.nodes) nodeWrites++
+        })
         const start = performance.now()
         try {
           useNodeDisplayStore.getState().selectMode(mode)
           await settle()
-          if (round >= 0) samples.push({ mode, elapsedMs: performance.now() - start, reactMs: displayCommits.reduce((a, b) => a + b, 0), commits: displayCommits.length, nodeWrites })
-        } finally { unsubscribe() }
+          if (round >= 0)
+            samples.push({
+              mode,
+              elapsedMs: performance.now() - start,
+              reactMs: displayCommits.reduce((a, b) => a + b, 0),
+              commits: displayCommits.length,
+              nodeWrites,
+            })
+        } finally {
+          unsubscribe()
+        }
         displayCommits = null
       }
     }
@@ -44,7 +57,14 @@ export async function benchmarkDisplayModes() {
     displayCommits = null
     useNodeDisplayStore.getState().selectMode(original)
   }
-  return { userAgent: navigator.userAgent, hardwareConcurrency: navigator.hardwareConcurrency, nodes: useCanvasStore.getState().nodes.length, edges: useCanvasStore.getState().edges.length, note: 'Development build; one warmup round, five measured rounds. Elapsed time includes four animation frames; React Profiler includes render work, not browser layout/paint or GPU completion. Uses current graph; restores original mode.', samples }
+  return {
+    userAgent: navigator.userAgent,
+    hardwareConcurrency: navigator.hardwareConcurrency,
+    nodes: useCanvasStore.getState().nodes.length,
+    edges: useCanvasStore.getState().edges.length,
+    note: 'Development build; one warmup round, five measured rounds. Elapsed time includes four animation frames; React Profiler includes render work, not browser layout/paint or GPU completion. Uses current graph; restores original mode.',
+    samples,
+  }
 }
 
 /** Fixed linear chains; setup is excluded from compilation timing. */
@@ -58,11 +78,33 @@ export function chainFixture(size: number): NetworkCompileInput {
   fixtureValue(endpointNode(input.nodes[1]).data.ports[0]).id = `material-${size}`
   for (let index = 0; index < size; index++) {
     const id = `r${index}`
-    input.nodes.push({ id, type: 'recipeNode' as const, position: { x: index * 320, y: 200 }, data: {} })
-    input.recipes[id] = { ...structuredClone(recipe), recipe_id: id, inputs: [{ ...recipe.inputs[0], id: `material-${index}` }], outputs: [{ ...recipe.outputs[0], id: `material-${index + 1}` }] }
-    input.edges.push({ id: `e${index}`, source: index ? `r${index - 1}` : 's', sourceHandle: index ? 'out' : 's', target: id, targetHandle: 'in' })
+    input.nodes.push({
+      id,
+      type: 'recipeNode' as const,
+      position: { x: index * 320, y: 200 },
+      data: {},
+    })
+    input.recipes[id] = {
+      ...structuredClone(recipe),
+      recipe_id: id,
+      inputs: [{ ...recipe.inputs[0], id: `material-${index}` }],
+      outputs: [{ ...recipe.outputs[0], id: `material-${index + 1}` }],
+    }
+    input.edges.push({
+      id: `e${index}`,
+      source: index ? `r${index - 1}` : 's',
+      sourceHandle: index ? 'out' : 's',
+      target: id,
+      targetHandle: 'in',
+    })
   }
-  input.edges.push({ id: 'end', source: `r${size - 1}`, sourceHandle: 'out', target: 't', targetHandle: 't' })
+  input.edges.push({
+    id: 'end',
+    source: `r${size - 1}`,
+    sourceHandle: 'out',
+    target: 't',
+    targetHandle: 't',
+  })
   input.configuration!.ports[portKey('s', 's')].boundary = { kind: 'source', capacity: 10 }
   return input
 }
@@ -70,7 +112,10 @@ export function chainFixture(size: number): NetworkCompileInput {
 /** Browser CPU measurements use one warmup and twenty independent compilations. */
 export async function benchmarkBrowser(apply: (input: NetworkCompileInput) => void) {
   const results = []
-  const frame = () => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+  const frame = () =>
+    new Promise<void>(resolve =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    )
   for (const size of [100, 1000, 5000]) {
     const input = chainFixture(size)
     const samples = []
@@ -90,9 +135,20 @@ export async function benchmarkBrowser(apply: (input: NetworkCompileInput) => vo
         await frame()
         renderMs = performance.now() - renderStart
       }
-      if (iteration >= 0) samples.push({ compileMs: compiled - start, serializeMs: serialized - compiled, renderCommitAndTwoFramesMs: renderMs })
+      if (iteration >= 0)
+        samples.push({
+          compileMs: compiled - start,
+          serializeMs: serialized - compiled,
+          renderCommitAndTwoFramesMs: renderMs,
+        })
     }
     results.push({ size, bytes, samples })
   }
-  return { userAgent: navigator.userAgent, hardwareConcurrency: navigator.hardwareConcurrency, measuredAt: new Date().toISOString(), note: 'Vite development build. Render includes store update, React commit and two animation frames, not GPU completion. All nodes mounted; 5000-node render intentionally omitted. No browser native memory metric available.', results }
+  return {
+    userAgent: navigator.userAgent,
+    hardwareConcurrency: navigator.hardwareConcurrency,
+    measuredAt: new Date().toISOString(),
+    note: 'Vite development build. Render includes store update, React commit and two animation frames, not GPU completion. All nodes mounted; 5000-node render intentionally omitted. No browser native memory metric available.',
+    results,
+  }
 }

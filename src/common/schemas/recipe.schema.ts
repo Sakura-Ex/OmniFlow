@@ -18,11 +18,15 @@ export const RecipeNodeDataSchema = z.object({
   base_utility_inputs: z.array(ResourceSchema).optional(),
   base_utility_outputs: z.array(ResourceSchema).optional(),
   base_duration_seconds: z.number().finite().optional(),
-  active_modifiers: z.array(z.object({
-    instance_id: z.string(),
-    definition_id: z.string(),
-    uiState: z.record(z.string(), z.unknown()),
-  })).optional(),
+  active_modifiers: z
+    .array(
+      z.object({
+        instance_id: z.string(),
+        definition_id: z.string(),
+        uiState: z.record(z.string(), z.unknown()),
+      }),
+    )
+    .optional(),
   recipe_type_configuration: z.record(z.string(), z.unknown()).optional(),
   mode: z.enum(['limit', 'auto']).optional(),
   manual_machines: z.number().finite().optional(),

@@ -65,7 +65,10 @@ export const isResourceCategory = (category: string): boolean => !category.inclu
  * @param path - Owning field for diagnostics.
  */
 export function assertResourceCategory(category: string, path = 'category'): void {
-  if (!isResourceCategory(category)) throw new Error(`Invalid category identity at ${path}: ${JSON.stringify(category)}; category must not contain ':'`)
+  if (!isResourceCategory(category))
+    throw new Error(
+      `Invalid category identity at ${path}: ${JSON.stringify(category)}; category must not contain ':'`,
+    )
 }
 
 /** Validate a registered full identity; resource IDs may contain colons.
@@ -73,22 +76,30 @@ export function assertResourceCategory(category: string, path = 'category'): voi
  * @param path - Owning field for diagnostics.
  */
 export function assertFullResourceId(fullId: string, path = 'resource'): void {
-  if (!/^[^:]+:.+$/.test(fullId) || fullId.startsWith('__new_')) throw new Error(`Invalid resource identity at ${path}: ${JSON.stringify(fullId)}`)
+  if (!/^[^:]+:.+$/.test(fullId) || fullId.startsWith('__new_'))
+    throw new Error(`Invalid resource identity at ${path}: ${JSON.stringify(fullId)}`)
 }
 
 /** Validate complete declarations before selection or registry side effects.
  * @param registry - Complete source registry.
  */
-export function validateResourceRegistryIdentity(registry: Pick<GlobalResourceTableState, 'categories' | 'overrides' | 'entries'>): void {
+export function validateResourceRegistryIdentity(
+  registry: Pick<GlobalResourceTableState, 'categories' | 'overrides' | 'entries'>,
+): void {
   for (const [key, category] of Object.entries(registry.categories)) {
     assertResourceCategory(key, `registry.categories[${JSON.stringify(key)}]`)
     assertResourceCategory(category.id, `registry.categories[${JSON.stringify(key)}].id`)
-    if (!key.trim() || key.startsWith('__new_') || category.id !== key) throw new Error(`Invalid category identity at registry.categories[${JSON.stringify(key)}].id`)
+    if (!key.trim() || key.startsWith('__new_') || category.id !== key)
+      throw new Error(`Invalid category identity at registry.categories[${JSON.stringify(key)}].id`)
   }
-  for (const key of Object.keys(registry.overrides)) assertFullResourceId(key, `registry.overrides[${JSON.stringify(key)}]`)
+  for (const key of Object.keys(registry.overrides))
+    assertFullResourceId(key, `registry.overrides[${JSON.stringify(key)}]`)
   for (const [key, entry] of Object.entries(registry.entries)) {
     assertFullResourceId(key, `registry.entries[${JSON.stringify(key)}]`)
-    if (entry.fullId !== key) throw new Error(`Resource entry identity mismatch at registry.entries[${JSON.stringify(key)}].fullId`)
+    if (entry.fullId !== key)
+      throw new Error(
+        `Resource entry identity mismatch at registry.entries[${JSON.stringify(key)}].fullId`,
+      )
   }
 }
 
@@ -102,8 +113,7 @@ export function validateResourceRegistryIdentity(registry: Pick<GlobalResourceTa
  * getCategory("fluid:water")   // => "fluid"
  * getCategory("iron_ingot")    // => "item"
  */
-export const getCategory = (raw: string): string =>
-  parseResourceId(raw).category
+export const getCategory = (raw: string): string => parseResourceId(raw).category
 
 /**
  * Extract the ID portion (without category) from a resource ID string.
@@ -115,8 +125,7 @@ export const getCategory = (raw: string): string =>
  * getId("fluid:water")      // => "water"
  * getId("item:iron_ingot")  // => "iron_ingot"
  */
-export const getId = (raw: string): string =>
-  parseResourceId(raw).id
+export const getId = (raw: string): string => parseResourceId(raw).id
 
 /** Prefix for network-routed names. */
 const NET_PREFIX = 'Net_'
@@ -147,8 +156,7 @@ export const buildNetName = (resourceId: string, suffix: string): string =>
  * @example
  * buildGlobalName("item:iron_ingot") // => "Global_item:iron_ingot"
  */
-export const buildGlobalName = (qualifier: string): string =>
-  `${GLOBAL_PREFIX}${qualifier}`
+export const buildGlobalName = (qualifier: string): string => `${GLOBAL_PREFIX}${qualifier}`
 
 /**
  * Build a void/sink name from a node ID and a fully qualified resource ID.

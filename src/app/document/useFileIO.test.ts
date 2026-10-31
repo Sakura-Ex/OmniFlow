@@ -19,9 +19,20 @@ import { useSettingsStore } from '@/features/settings/settings.store'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
 import { createBlankDocument } from '@/features/file-io/createBlankDocument'
 import * as exampleDocuments from '@/features/file-io/exampleDocuments'
-import { createLocalDocument, readLocalDocument, updateLocalDocument, markLocalDocumentOpened, type LocalDocumentRecord } from '@/features/file-io/localDocuments'
+import {
+  createLocalDocument,
+  readLocalDocument,
+  updateLocalDocument,
+  markLocalDocumentOpened,
+  type LocalDocumentRecord,
+} from '@/features/file-io/localDocuments'
 
-vi.mock('@/features/file-io/localDocuments', () => ({ createLocalDocument: vi.fn(), readLocalDocument: vi.fn(), updateLocalDocument: vi.fn(), markLocalDocumentOpened: vi.fn() }))
+vi.mock('@/features/file-io/localDocuments', () => ({
+  createLocalDocument: vi.fn(),
+  readLocalDocument: vi.fn(),
+  updateLocalDocument: vi.fn(),
+  markLocalDocumentOpened: vi.fn(),
+}))
 
 const initialSettings = useSettingsStore.getState()
 const initialRegistry = useGlobalResourceTable.getState()
@@ -34,7 +45,9 @@ beforeEach(() => {
   vi.mocked(createLocalDocument).mockReset()
   vi.mocked(readLocalDocument).mockReset()
   vi.mocked(updateLocalDocument).mockReset()
-  vi.mocked(markLocalDocumentOpened).mockReset().mockImplementation(id => Promise.resolve(localRecord(id)))
+  vi.mocked(markLocalDocumentOpened)
+    .mockReset()
+    .mockImplementation(id => Promise.resolve(localRecord(id)))
 })
 afterEach(() => {
   useSettingsStore.setState(initialSettings, true)
@@ -42,11 +55,16 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-const originalActEnvironment = Object.getOwnPropertyDescriptor(globalThis, 'IS_REACT_ACT_ENVIRONMENT')
+const originalActEnvironment = Object.getOwnPropertyDescriptor(
+  globalThis,
+  'IS_REACT_ACT_ENVIRONMENT',
+)
 const originalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
 
 for (const cycle of [1, 2]) {
-  it(`preserves the act environment and localStorage through automatic unmount (cycle ${cycle})`, ({ onTestFinished }) => {
+  it(`preserves the act environment and localStorage through automatic unmount (cycle ${cycle})`, ({
+    onTestFinished,
+  }) => {
     expect(Object.getOwnPropertyDescriptor(globalThis, 'localStorage')).toEqual(originalStorage)
     const storage = { getItem: vi.fn<Storage['getItem']>().mockReturnValue(null) }
     vi.stubGlobal('localStorage', storage)
@@ -55,14 +73,21 @@ for (const cycle of [1, 2]) {
      * @returns A visible marker for the mounted root.
      */
     function CleanupProbe() {
-      useLayoutEffect(() => () => { cleanup(Reflect.get(globalThis, 'IS_REACT_ACT_ENVIRONMENT'), localStorage) }, [])
+      useLayoutEffect(
+        () => () => {
+          cleanup(Reflect.get(globalThis, 'IS_REACT_ACT_ENVIRONMENT'), localStorage)
+        },
+        [],
+      )
       return createElement('span', null, 'Mounted cleanup probe')
     }
     mount(createElement(CleanupProbe))
     expect(document.body.textContent).toContain('Mounted cleanup probe')
     // This runs after every afterEach, before the next beforeEach can reset the flag.
     onTestFinished(() => {
-      expect(Object.getOwnPropertyDescriptor(globalThis, 'IS_REACT_ACT_ENVIRONMENT')).toEqual(originalActEnvironment)
+      expect(Object.getOwnPropertyDescriptor(globalThis, 'IS_REACT_ACT_ENVIRONMENT')).toEqual(
+        originalActEnvironment,
+      )
       expect(Object.getOwnPropertyDescriptor(globalThis, 'localStorage')).toEqual(originalStorage)
       expect(document.body.childNodes).toHaveLength(0)
       expect(cleanup.mock.calls).toEqual([[true, storage]])
@@ -70,25 +95,47 @@ for (const cycle of [1, 2]) {
   })
 }
 
-const setup = (requestDocumentEdit: (action: () => void, cancel?: () => void) => void = action => action()) => {
+const setup = (
+  requestDocumentEdit: (action: () => void, cancel?: () => void) => void = action => action(),
+) => {
   let identity = {}
-  const switchDocument = () => { identity = {} }
-  const node: Node = { id: 'original', type: 'sourceNode' as const, position: { x: 0, y: 0 }, data: { ports: [{ portId: 'p', category: 'item', id: 'ore', amount: 1 }] } }
+  const switchDocument = () => {
+    identity = {}
+  }
+  const node: Node = {
+    id: 'original',
+    type: 'sourceNode' as const,
+    position: { x: 0, y: 0 },
+    data: { ports: [{ portId: 'p', category: 'item', id: 'ore', amount: 1 }] },
+  }
   useCanvasStore.getState().setNodes([node])
-  const nodesRef: { current: Node[] } = { current: [node] }, edgesRef = { current: [] as Edge[] }
+  const nodesRef: { current: Node[] } = { current: [node] },
+    edgesRef = { current: [] as Edge[] }
   const baseline = createSaveBaseline(captureDocument())
-  const history = createHistory({ capture: () => captureSnapshot(useCanvasStore.getState().nodes, useCanvasStore.getState().edges), restore: snapshot => {
-    restoreSnapshot(snapshot)
-    nodesRef.current = snapshot.nodes
-    edgesRef.current = snapshot.edges
-    useCanvasStore.getState().setNodes(snapshot.nodes)
-    useCanvasStore.getState().setEdges(snapshot.edges)
-  } })
-  const storage = { setItem: vi.fn<(key: string, value: string) => void>(), getItem: vi.fn<(key: string) => string | null>() }
+  const history = createHistory({
+    capture: () =>
+      captureSnapshot(useCanvasStore.getState().nodes, useCanvasStore.getState().edges),
+    restore: snapshot => {
+      restoreSnapshot(snapshot)
+      nodesRef.current = snapshot.nodes
+      edgesRef.current = snapshot.edges
+      useCanvasStore.getState().setNodes(snapshot.nodes)
+      useCanvasStore.getState().setEdges(snapshot.edges)
+    },
+  })
+  const storage = {
+    setItem: vi.fn<(key: string, value: string) => void>(),
+    getItem: vi.fn<(key: string) => string | null>(),
+  }
   vi.stubGlobal('localStorage', storage)
   const confirmReplace = vi.fn(() => true)
   const onSaved = vi.fn(snapshot => baseline.markSaved(snapshot))
-  const onLoaded = vi.fn(snapshot => { switchDocument(); history.clear(); baseline.markSaved(snapshot); useCanvasStore.setState({ isDirty: baseline.isDirty(captureDocument()) }) })
+  const onLoaded = vi.fn(snapshot => {
+    switchDocument()
+    history.clear()
+    baseline.markSaved(snapshot)
+    useCanvasStore.setState({ isDirty: baseline.isDirty(captureDocument()) })
+  })
   const commitEdit = vi.fn(history.commit)
   const normalizeCanvasNode = vi.fn((input: Node) => input)
   const resetSystemStats = vi.fn(() => useCanvasStore.getState().resetCalculationState())
@@ -97,11 +144,37 @@ const setup = (requestDocumentEdit: (action: () => void, cancel?: () => void) =>
    * @returns No rendered content.
    */
   function Harness() {
-    operations = useFileIO({ storageKey: 'test-document', fileInputRef: { current: null }, nodesRef, edgesRef,
-    setNodes: nodes => { useCanvasStore.getState().setNodes(nodes) },
-    setEdges: edges => { useCanvasStore.getState().setEdges(edges) },
-    commitEdit, confirmReplace, onSaved, onLoaded, normalizeCanvasNode, resetSystemStats,
-    getDocumentIdentity: () => identity, requestDocumentEdit, runDocumentOperation: operation => runAuthorizedDocumentOperation((action, cancel) => { let accepted = false; requestDocumentEdit(() => { accepted = true; action() }, () => cancel?.('cancelled')); return accepted ? 'accepted' : 'pending' }, operation),
+    operations = useFileIO({
+      storageKey: 'test-document',
+      fileInputRef: { current: null },
+      nodesRef,
+      edgesRef,
+      setNodes: nodes => {
+        useCanvasStore.getState().setNodes(nodes)
+      },
+      setEdges: edges => {
+        useCanvasStore.getState().setEdges(edges)
+      },
+      commitEdit,
+      confirmReplace,
+      onSaved,
+      onLoaded,
+      normalizeCanvasNode,
+      resetSystemStats,
+      getDocumentIdentity: () => identity,
+      requestDocumentEdit,
+      runDocumentOperation: operation =>
+        runAuthorizedDocumentOperation((action, cancel) => {
+          let accepted = false
+          requestDocumentEdit(
+            () => {
+              accepted = true
+              action()
+            },
+            () => cancel?.('cancelled'),
+          )
+          return accepted ? 'accepted' : 'pending'
+        }, operation),
     })
     return null
   }
@@ -109,7 +182,21 @@ const setup = (requestDocumentEdit: (action: () => void, cancel?: () => void) =>
   const incoming = captureDocument()
   fixtureValue(incoming.ui.nodes[0]).id = 'loaded'
   storage.getItem.mockReturnValue(JSON.stringify(incoming))
-  return { ...fixtureValue(operations), storage, baseline, history, nodesRef, edgesRef, confirmReplace, onSaved, onLoaded, commitEdit, normalizeCanvasNode, resetSystemStats, switchDocument }
+  return {
+    ...fixtureValue(operations),
+    storage,
+    baseline,
+    history,
+    nodesRef,
+    edgesRef,
+    confirmReplace,
+    onSaved,
+    onLoaded,
+    commitEdit,
+    normalizeCanvasNode,
+    resetSystemStats,
+    switchDocument,
+  }
 }
 
 /** Control native file completions independently from the invocation order.
@@ -117,18 +204,32 @@ const setup = (requestDocumentEdit: (action: () => void, cancel?: () => void) =>
  */
 function deferredImports() {
   const readers: Array<{ finish: (payload: unknown) => void }> = []
-  vi.stubGlobal('FileReader', class {
-    result = ''
-    onload: (() => void) | null = null
-    /** Retain this read until the test completes it. */
-    readAsText() { readers.push({ finish: payload => { this.result = JSON.stringify(payload); this.onload?.() } }) }
-  })
-  const event = () => ({ target: { files: [{}], value: 'selected.json' } }) as unknown as ChangeEvent<HTMLInputElement>
+  vi.stubGlobal(
+    'FileReader',
+    class {
+      result = ''
+      onload: (() => void) | null = null
+      /** Retain this read until the test completes it. */
+      readAsText() {
+        readers.push({
+          finish: payload => {
+            this.result = JSON.stringify(payload)
+            this.onload?.()
+          },
+        })
+      }
+    },
+  )
+  const event = () =>
+    ({
+      target: { files: [{}], value: 'selected.json' },
+    }) as unknown as ChangeEvent<HTMLInputElement>
   return { readers, event }
 }
 
 it('ignores a completed file read after replacing the document even with identical inputs', () => {
-  const action = setup(), reads = deferredImports()
+  const action = setup(),
+    reads = deferredImports()
   const incoming = captureDocument()
   action.handleImportJson(reads.event())
   action.switchDocument()
@@ -139,8 +240,10 @@ it('ignores a completed file read after replacing the document even with identic
 })
 
 it('accepts only the latest import when file reads finish out of order', () => {
-  const action = setup(), reads = deferredImports()
-  const first = captureDocument(), second = structuredClone(first)
+  const action = setup(),
+    reads = deferredImports()
+  const first = captureDocument(),
+    second = structuredClone(first)
   fixtureValue(first.ui.nodes[0]).id = 'first'
   fixtureValue(second.ui.nodes[0]).id = 'second'
   action.handleImportJson(reads.event())
@@ -152,21 +255,28 @@ it('accepts only the latest import when file reads finish out of order', () => {
   expect(action.onLoaded).toHaveBeenCalledOnce()
 })
 
-it.each([false, true])('waits for the application to resolve a new import draft (accepted: %s)', accepted => {
-  const guard = deferredDocumentEdit(), action = setup(guard.request), reads = deferredImports()
-  const incoming = captureDocument()
-  fixtureValue(incoming.ui.nodes[0]).id = 'imported'
-  action.handleImportJson(reads.event())
+it.each([false, true])(
+  'waits for the application to resolve a new import draft (accepted: %s)',
+  accepted => {
+    const guard = deferredDocumentEdit(),
+      action = setup(guard.request),
+      reads = deferredImports()
+    const incoming = captureDocument()
+    fixtureValue(incoming.ui.nodes[0]).id = 'imported'
+    action.handleImportJson(reads.event())
 
-  fixtureValue(reads.readers[0]).finish(incoming)
-  expect(guard.request).toHaveBeenCalledOnce()
-  expect(action.commitEdit).not.toHaveBeenCalled()
-  if (accepted) guard.accept()
-  expect(action.commitEdit).toHaveBeenCalledTimes(accepted ? 1 : 0)
-})
+    fixtureValue(reads.readers[0]).finish(incoming)
+    expect(guard.request).toHaveBeenCalledOnce()
+    expect(action.commitEdit).not.toHaveBeenCalled()
+    if (accepted) guard.accept()
+    expect(action.commitEdit).toHaveBeenCalledTimes(accepted ? 1 : 0)
+  },
+)
 
 it('rechecks import identity after waiting for the draft decision', () => {
-  const guard = deferredDocumentEdit(), action = setup(guard.request), reads = deferredImports()
+  const guard = deferredDocumentEdit(),
+    action = setup(guard.request),
+    reads = deferredImports()
   action.handleImportJson(reads.event())
 
   fixtureValue(reads.readers[0]).finish(captureDocument())
@@ -177,7 +287,9 @@ it('rechecks import identity after waiting for the draft decision', () => {
 })
 
 it('invalidates an import awaiting a draft decision when another file is selected', () => {
-  const guard = deferredDocumentEdit(), action = setup(guard.request), reads = deferredImports()
+  const guard = deferredDocumentEdit(),
+    action = setup(guard.request),
+    reads = deferredImports()
   const incoming = captureDocument()
   action.handleImportJson(reads.event())
   fixtureValue(reads.readers[0]).finish(incoming)
@@ -192,16 +304,21 @@ it('invalidates an import awaiting a draft decision when another file is selecte
 })
 
 it('loads an example through a guarded transaction with fresh history while preserving the local save', () => {
-  const action = setup(), expected = exampleDocuments.createExampleDocument('starter')
+  const action = setup(),
+    expected = exampleDocuments.createExampleDocument('starter')
   const saved = action.storage.getItem('test-document')
-  action.history.commit(() => useSettingsStore.getState().setTps(useSettingsStore.getState().tps === 50 ? 60 : 50))
+  action.history.commit(() =>
+    useSettingsStore.getState().setTps(useSettingsStore.getState().tps === 50 ? 60 : 50),
+  )
   expect(action.history.canUndo()).toBe(true)
   expect(action.handleLoadExample('starter')).toBe(true)
   expect(action.confirmReplace).toHaveBeenCalledOnce()
   expect(action.commitEdit).toHaveBeenCalledOnce()
   expect(action.onLoaded).toHaveBeenCalledOnce()
   expect(fixtureValue(action.onLoaded.mock.calls[0])[0]).toEqual(captureDocument())
-  expect(action.nodesRef.current.map(node => node.id)).toEqual(expected.ui.nodes.map(node => node.id))
+  expect(action.nodesRef.current.map(node => node.id)).toEqual(
+    expected.ui.nodes.map(node => node.id),
+  )
   expect(action.nodesRef.current).toEqual(useCanvasStore.getState().nodes)
   expect(action.edgesRef.current).toEqual(expected.ui.edges)
   expect(useSettingsStore.getState().units).toEqual(expected.environment)
@@ -216,8 +333,12 @@ it('loads an example through a guarded transaction with fresh history while pres
 
 it('leaves the document, unsaved edits and history intact when example loading is cancelled', () => {
   const action = setup()
-  action.history.commit(() => useSettingsStore.getState().setTps(useSettingsStore.getState().tps === 50 ? 60 : 50))
-  const before = captureDocument(), canvas = useCanvasStore.getState(), revision = action.history.getRevision()
+  action.history.commit(() =>
+    useSettingsStore.getState().setTps(useSettingsStore.getState().tps === 50 ? 60 : 50),
+  )
+  const before = captureDocument(),
+    canvas = useCanvasStore.getState(),
+    revision = action.history.getRevision()
   action.confirmReplace.mockReturnValue(false)
   expect(action.handleLoadExample('starter')).toBe(false)
   expect(captureDocument()).toEqual(before)
@@ -232,7 +353,8 @@ it('leaves the document, unsaved edits and history intact when example loading i
 })
 
 it('reports an unknown example without changing the current document', () => {
-  const action = setup(), before = captureDocument()
+  const action = setup(),
+    before = captureDocument()
   vi.spyOn(console, 'error').mockImplementation(() => {})
   expect(action.handleLoadExample('unknown-example')).toBe(false)
   expect(captureDocument()).toEqual(before)
@@ -246,9 +368,14 @@ it('reports an unknown example without changing the current document', () => {
 
 it('rolls back an example replacement failure without changing the save baseline or history', () => {
   const action = setup()
-  action.history.commit(() => useSettingsStore.getState().setTps(useSettingsStore.getState().tps === 50 ? 60 : 50))
-  const before = captureDocument(), revision = action.history.getRevision()
-  action.normalizeCanvasNode.mockImplementationOnce(() => { throw new Error('Example normalization failed') })
+  action.history.commit(() =>
+    useSettingsStore.getState().setTps(useSettingsStore.getState().tps === 50 ? 60 : 50),
+  )
+  const before = captureDocument(),
+    revision = action.history.getRevision()
+  action.normalizeCanvasNode.mockImplementationOnce(() => {
+    throw new Error('Example normalization failed')
+  })
   vi.spyOn(console, 'error').mockImplementation(() => {})
   expect(action.handleLoadExample('starter')).toBe(false)
   expect(captureDocument()).toEqual(before)
@@ -262,13 +389,30 @@ it('rolls back an example replacement failure without changing the save baseline
 })
 
 it('creates a blank document through one guarded replacement without overwriting saved local content', () => {
-  const action = setup(), expected = createBlankDocument()
+  const action = setup(),
+    expected = createBlankDocument()
   const saved = action.storage.getItem('test-document')
-  action.storage.getItem.mockImplementation((key: string) => key === 'omniflow.ui.nodeDisplayMode' ? 'standard' : saved)
+  action.storage.getItem.mockImplementation((key: string) =>
+    key === 'omniflow.ui.nodeDisplayMode' ? 'standard' : saved,
+  )
   useNodeDisplayStore.getState().restoreMode('detailed')
   action.history.commit(() => useSettingsStore.getState().setTps(60))
-  useGlobalResourceTable.getState().addCategory({ id: 'old-category', displayName: 'Old', base_unit: 'old-unit', themeColor: 'blue', preferred_time_base: 'per_cycle' })
-  useCanvasStore.setState({ calculationStatus: 'success', netSummaries: [{ id: 'old', resourceId: 'item:ore', portKeys: [], source: 1, delivery: 1, spill: 0 }], systemSpills: { old: 1 }, calculationMessage: 'old', calculationIssues: [{ code: 'old', message: 'old', path: [] }] })
+  useGlobalResourceTable.getState().addCategory({
+    id: 'old-category',
+    displayName: 'Old',
+    base_unit: 'old-unit',
+    themeColor: 'blue',
+    preferred_time_base: 'per_cycle',
+  })
+  useCanvasStore.setState({
+    calculationStatus: 'success',
+    netSummaries: [
+      { id: 'old', resourceId: 'item:ore', portKeys: [], source: 1, delivery: 1, spill: 0 },
+    ],
+    systemSpills: { old: 1 },
+    calculationMessage: 'old',
+    calculationIssues: [{ code: 'old', message: 'old', path: [] }],
+  })
   expect(action.history.canUndo()).toBe(true)
   expect(action.handleNewCanvas()).toBe(true)
   expect(action.confirmReplace).toHaveBeenCalledOnce()
@@ -276,7 +420,17 @@ it('creates a blank document through one guarded replacement without overwriting
   expect(action.onLoaded).toHaveBeenCalledOnce()
   expect(action.nodesRef.current).toEqual([])
   expect(action.edgesRef.current).toEqual([])
-  expect(useCanvasStore.getState()).toMatchObject({ nodes: [], edges: [], groups: [], isDirty: false, calculationStatus: 'idle', calculationMessage: null, calculationIssues: [], netSummaries: [], systemSpills: {} })
+  expect(useCanvasStore.getState()).toMatchObject({
+    nodes: [],
+    edges: [],
+    groups: [],
+    isDirty: false,
+    calculationStatus: 'idle',
+    calculationMessage: null,
+    calculationIssues: [],
+    netSummaries: [],
+    systemSpills: {},
+  })
   expect(useRecipeStore.getState().dumpAll()).toEqual({})
   expect(useSettingsStore.getState().units).toEqual(expected.environment)
   expect(useGlobalResourceTable.getState().categories).toEqual(expected.registry.categories)
@@ -291,9 +445,13 @@ it('creates a blank document through one guarded replacement without overwriting
 
 it('leaves every current document owner, history and save baseline unchanged when new is cancelled', () => {
   const action = setup()
-  action.history.commit(() => useSettingsStore.getState().setTps(useSettingsStore.getState().tps === 50 ? 60 : 50))
+  action.history.commit(() =>
+    useSettingsStore.getState().setTps(useSettingsStore.getState().tps === 50 ? 60 : 50),
+  )
   useNodeDisplayStore.getState().restoreMode('detailed')
-  const before = captureDocument(), canvas = useCanvasStore.getState(), revision = action.history.getRevision()
+  const before = captureDocument(),
+    canvas = useCanvasStore.getState(),
+    revision = action.history.getRevision()
   action.confirmReplace.mockReturnValue(false)
   expect(action.handleNewCanvas()).toBe(false)
   expect(captureDocument()).toEqual(before)
@@ -308,10 +466,15 @@ it('leaves every current document owner, history and save baseline unchanged whe
 
 it('rolls back a failed new document and retains prior display, history and save acknowledgement', () => {
   const action = setup()
-  action.history.commit(() => useSettingsStore.getState().setTps(useSettingsStore.getState().tps === 50 ? 60 : 50))
+  action.history.commit(() =>
+    useSettingsStore.getState().setTps(useSettingsStore.getState().tps === 50 ? 60 : 50),
+  )
   useNodeDisplayStore.getState().restoreMode('detailed')
-  const before = captureDocument(), revision = action.history.getRevision()
-  action.resetSystemStats.mockImplementationOnce(() => { throw new Error('replacement failed') })
+  const before = captureDocument(),
+    revision = action.history.getRevision()
+  action.resetSystemStats.mockImplementationOnce(() => {
+    throw new Error('replacement failed')
+  })
   vi.spyOn(console, 'error').mockImplementation(() => {})
   expect(action.handleNewCanvas()).toBe(false)
   expect(captureDocument()).toEqual(before)
@@ -326,16 +489,24 @@ it('rolls back a failed new document and retains prior display, history and save
 
 it('acknowledges only a successfully stored snapshot and keeps failed saves dirty', async () => {
   const action = setup()
-  useCanvasStore.getState().setNodes([{ ...fixtureValue(fixtureValue(action.nodesRef.current[0])), position: { x: 10, y: 0 } }])
+  useCanvasStore
+    .getState()
+    .setNodes([
+      { ...fixtureValue(fixtureValue(action.nodesRef.current[0])), position: { x: 10, y: 0 } },
+    ])
   expect(action.baseline.isDirty(captureDocument())).toBe(true)
-  action.storage.setItem.mockImplementationOnce(() => { throw new Error('Storage full') })
+  action.storage.setItem.mockImplementationOnce(() => {
+    throw new Error('Storage full')
+  })
   vi.spyOn(console, 'error').mockImplementation(() => {})
   await action.handleSaveCanvas()
   expect(action.onSaved).not.toHaveBeenCalled()
   expect(action.baseline.isDirty(captureDocument())).toBe(true)
   await action.handleSaveCanvas()
   expect(action.onSaved).toHaveBeenCalledOnce()
-  expect(fixtureValue(action.onSaved.mock.calls[0])[0]).toEqual(JSON.parse(fixtureValue(action.storage.setItem.mock.calls[1])[1]))
+  expect(fixtureValue(action.onSaved.mock.calls[0])[0]).toEqual(
+    JSON.parse(fixtureValue(action.storage.setItem.mock.calls[1])[1]),
+  )
   expect(action.baseline.isDirty(captureDocument())).toBe(false)
 })
 
@@ -352,18 +523,21 @@ it('preserves document, save baseline and history when replacement is cancelled'
   expect(action.baseline.isDirty(captureDocument())).toBe(false)
 })
 
-it.each([2, 3, 4, 5, 6, 7, 8])('rejects unsupported saved version %s before confirmation, history or store replacement', version => {
-  const action = setup()
-  action.storage.getItem.mockReturnValue(JSON.stringify({ ...captureDocument(), version }))
-  vi.spyOn(console, 'error').mockImplementation(() => {})
-  const before = captureDocument()
-  action.handleLoadCanvas()
-  expect(alert).toHaveBeenCalled()
-  expect(action.confirmReplace).not.toHaveBeenCalled()
-  expect(action.commitEdit).not.toHaveBeenCalled()
-  expect(action.onLoaded).not.toHaveBeenCalled()
-  expect(captureDocument()).toEqual(before)
-})
+it.each([2, 3, 4, 5, 6, 7, 8])(
+  'rejects unsupported saved version %s before confirmation, history or store replacement',
+  version => {
+    const action = setup()
+    action.storage.getItem.mockReturnValue(JSON.stringify({ ...captureDocument(), version }))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const before = captureDocument()
+    action.handleLoadCanvas()
+    expect(alert).toHaveBeenCalled()
+    expect(action.confirmReplace).not.toHaveBeenCalled()
+    expect(action.commitEdit).not.toHaveBeenCalled()
+    expect(action.onLoaded).not.toHaveBeenCalled()
+    expect(captureDocument()).toEqual(before)
+  },
+)
 
 it('loads through one transaction and establishes the loaded baseline with fresh history', () => {
   const action = setup()
@@ -381,7 +555,9 @@ it('loads through one transaction and establishes the loaded baseline with fresh
 
 it('rolls a failed replacement back without acknowledging it as saved', () => {
   const action = setup()
-  action.normalizeCanvasNode.mockImplementationOnce(() => { throw new Error('Invalid normalized node') })
+  action.normalizeCanvasNode.mockImplementationOnce(() => {
+    throw new Error('Invalid normalized node')
+  })
   vi.spyOn(console, 'error').mockImplementation(() => {})
   const before = captureDocument()
   action.handleLoadCanvas()
@@ -392,8 +568,10 @@ it('rolls a failed replacement back without acknowledging it as saved', () => {
 })
 
 it('checks replacement permission when asynchronous file reading completes', () => {
-  const action = setup(), reads = deferredImports()
-  const incoming = captureDocument(), event = reads.event()
+  const action = setup(),
+    reads = deferredImports()
+  const incoming = captureDocument(),
+    event = reads.event()
   action.handleImportJson(event)
   expect(action.confirmReplace).not.toHaveBeenCalled()
   expect(event.target.value).toBe('')
@@ -420,12 +598,19 @@ it('saves and restores document display mode without overwriting the last explic
   expect(action.baseline.isDirty(captureDocument())).toBe(false)
 })
 
-it.each([['standard', 'standard'], [null, 'compact'], ['unknown', 'compact']] as const)(
-  'opens legacy documents using local preference %s with fallback %s', (preference, expected) => {
+it.each([
+  ['standard', 'standard'],
+  [null, 'compact'],
+  ['unknown', 'compact'],
+] as const)(
+  'opens legacy documents using local preference %s with fallback %s',
+  (preference, expected) => {
     const action = setup()
     const legacy = captureDocument()
     delete legacy.ui.nodeDisplayMode
-    action.storage.getItem.mockImplementation((key: string) => key === 'test-document' ? JSON.stringify(legacy) : preference)
+    action.storage.getItem.mockImplementation((key: string) =>
+      key === 'test-document' ? JSON.stringify(legacy) : preference,
+    )
     action.handleLoadCanvas()
     expect(useNodeDisplayStore.getState().mode).toBe(expected)
     expect(action.baseline.isDirty(captureDocument())).toBe(false)
@@ -435,7 +620,10 @@ it.each([['standard', 'standard'], [null, 'compact'], ['unknown', 'compact']] as
 it('rejects invalid display preferences and preserves the current display on failed replacement', () => {
   const action = setup()
   useNodeDisplayStore.getState().selectMode('detailed')
-  const invalid = { ...captureDocument(), ui: { ...captureDocument().ui, nodeDisplayMode: 'unknown' } }
+  const invalid = {
+    ...captureDocument(),
+    ui: { ...captureDocument().ui, nodeDisplayMode: 'unknown' },
+  }
   action.storage.getItem.mockReturnValue(JSON.stringify(invalid))
   vi.spyOn(console, 'error').mockImplementation(() => {})
   action.handleLoadCanvas()
@@ -444,7 +632,9 @@ it('rejects invalid display preferences and preserves the current display on fai
   const valid = captureDocument()
   valid.ui.nodeDisplayMode = 'compact'
   action.storage.getItem.mockReturnValue(JSON.stringify(valid))
-  action.normalizeCanvasNode.mockImplementationOnce(() => { throw new Error('Invalid normalized node') })
+  action.normalizeCanvasNode.mockImplementationOnce(() => {
+    throw new Error('Invalid normalized node')
+  })
   action.handleLoadCanvas()
   expect(useNodeDisplayStore.getState().mode).toBe('detailed')
   expect(action.onLoaded).not.toHaveBeenCalled()
@@ -454,19 +644,44 @@ it('unmounts the old graph before replacing a document-specific unit environment
   const action = setup()
   const incoming = captureDocument()
   const environment = useSettingsStore.getState().units
-  useSettingsStore.getState().setEnvironment({ ...environment, definitions: [
-    ...environment.definitions, { id: 'minute-test', symbol: 'min', scale: 60, derived: [{ baseUnitId: 's', exponent: 1 }] },
-  ] })
-  const oldNode = { ...fixtureValue(fixtureValue(action.nodesRef.current[0])), type: 'sourceNode' as const, data: { ports: [{
-    portId: 'p', category: 'item', id: 'ore', amount: 1,
-    unit: [{ baseUnitId: 'item', exponent: 1 }],
-    displayUnit: [{ baseUnitId: 'item', exponent: 1 }, { baseUnitId: 'minute-test', exponent: -1 }],
-  }] } }
+  useSettingsStore.getState().setEnvironment({
+    ...environment,
+    definitions: [
+      ...environment.definitions,
+      {
+        id: 'minute-test',
+        symbol: 'min',
+        scale: 60,
+        derived: [{ baseUnitId: 's', exponent: 1 }],
+      },
+    ],
+  })
+  const oldNode = {
+    ...fixtureValue(fixtureValue(action.nodesRef.current[0])),
+    type: 'sourceNode' as const,
+    data: {
+      ports: [
+        {
+          portId: 'p',
+          category: 'item',
+          id: 'ore',
+          amount: 1,
+          unit: [{ baseUnitId: 'item', exponent: 1 }],
+          displayUnit: [
+            { baseUnitId: 'item', exponent: 1 },
+            { baseUnitId: 'minute-test', exponent: -1 },
+          ],
+        },
+      ],
+    },
+  }
   useCanvasStore.getState().setNodes([oldNode])
   action.nodesRef.current = [oldNode]
   action.storage.getItem.mockReturnValue(JSON.stringify(incoming))
   const observedGraphSizes: number[] = []
-  const unsubscribe = useSettingsStore.subscribe(() => observedGraphSizes.push(useCanvasStore.getState().nodes.length))
+  const unsubscribe = useSettingsStore.subscribe(() =>
+    observedGraphSizes.push(useCanvasStore.getState().nodes.length),
+  )
   try {
     action.handleLoadCanvas()
     expect(observedGraphSizes).toEqual([0])
@@ -474,7 +689,10 @@ it('unmounts the old graph before replacing a document-specific unit environment
     expect(useCanvasStore.getState().nodes).toMatchObject(incoming.ui.nodes)
     expect(action.history.canUndo()).toBe(false)
     expect(action.baseline.isDirty(captureDocument())).toBe(false)
-  } finally { unsubscribe(); useSettingsStore.getState().setEnvironment(environment) }
+  } finally {
+    unsubscribe()
+    useSettingsStore.getState().setEnvironment(environment)
+  }
 })
 
 /** Hold a requested edit until the application resolves a draft.
@@ -482,7 +700,12 @@ it('unmounts the old graph before replacing a document-specific unit environment
  */
 function deferredDocumentEdit() {
   let pending: (() => void) | undefined
-  return { request: vi.fn((action: () => void) => { pending = action }), accept: () => pending?.() }
+  return {
+    request: vi.fn((action: () => void) => {
+      pending = action
+    }),
+    accept: () => pending?.(),
+  }
 }
 
 /** Build a persisted named-document response for application orchestration tests.
@@ -490,19 +713,33 @@ function deferredDocumentEdit() {
  * @returns A detached current-format document record.
  */
 function localRecord(id = 'named'): LocalDocumentRecord {
-  return { id, name: `Document ${id}`, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z', openedAt: null, document: captureDocument() }
+  return {
+    id,
+    name: `Document ${id}`,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    openedAt: null,
+    document: captureDocument(),
+  }
 }
 
 it('binds Save As to an independent document and updates that target without writing the original slot', async () => {
-  const action = setup(), original = localRecord()
+  const action = setup(),
+    original = localRecord()
   vi.mocked(createLocalDocument).mockResolvedValue(original)
   await action.handleSaveAs(original.name)
   expect(action.onSaved).toHaveBeenCalledWith(original.document)
-  useCanvasStore.getState().setNodes([{ ...fixtureValue(useCanvasStore.getState().nodes[0]), position: { x: 30, y: 40 } }])
+  useCanvasStore
+    .getState()
+    .setNodes([{ ...fixtureValue(useCanvasStore.getState().nodes[0]), position: { x: 30, y: 40 } }])
   const changed = captureDocument()
   vi.mocked(updateLocalDocument).mockResolvedValue({ ...original, document: changed })
   await action.handleSaveCanvas()
-  expect(updateLocalDocument).toHaveBeenCalledWith(original.id, documentKey(original.document), changed)
+  expect(updateLocalDocument).toHaveBeenCalledWith(
+    original.id,
+    documentKey(original.document),
+    changed,
+  )
   expect(action.storage.setItem).not.toHaveBeenCalled()
   expect(action.baseline.isDirty(captureDocument())).toBe(false)
   action.handleNewCanvas()
@@ -511,9 +748,13 @@ it('binds Save As to an independent document and updates that target without wri
 })
 
 it('saves captured UI inputs and rejects unsupported persisted formats on load', async () => {
-  const action = setup(), original = localRecord()
+  const action = setup(),
+    original = localRecord()
   await action.handleSaveCanvas()
-  expect(action.storage.setItem).toHaveBeenCalledWith('test-document', JSON.stringify(original.document))
+  expect(action.storage.setItem).toHaveBeenCalledWith(
+    'test-document',
+    JSON.stringify(original.document),
+  )
   vi.mocked(createLocalDocument).mockResolvedValue(original)
   await action.handleSaveAs(original.name)
   vi.mocked(updateLocalDocument).mockResolvedValue(original)
@@ -526,7 +767,8 @@ it('saves captured UI inputs and rejects unsupported persisted formats on load',
 })
 
 it('exports the captured snapshot without acknowledging a save', async () => {
-  const action = setup(), snapshot = captureDocument()
+  const action = setup(),
+    snapshot = captureDocument()
   const createObjectURL = vi.fn<(blob: Blob) => string>(() => 'blob:export')
   const revokeObjectURL = vi.fn()
   vi.stubGlobal('URL', { createObjectURL, revokeObjectURL })
@@ -549,9 +791,15 @@ it('exports the captured snapshot without acknowledging a save', async () => {
 })
 
 it('acknowledges only the captured Save As contents and rejects an overlapping save', async () => {
-  const action = setup(), original = localRecord()
+  const action = setup(),
+    original = localRecord()
   let finish!: (record: LocalDocumentRecord) => void
-  vi.mocked(createLocalDocument).mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+  vi.mocked(createLocalDocument).mockImplementationOnce(
+    () =>
+      new Promise(resolve => {
+        finish = resolve
+      }),
+  )
   // Storage mocks run synchronously; the Promise executor assigns finish before handleSaveAs returns.
   const saved = action.handleSaveAs('First')
   await expect(action.handleSaveAs('Second')).rejects.toThrow('正在保存文档')
@@ -559,25 +807,36 @@ it('acknowledges only the captured Save As contents and rejects an overlapping s
   expect(action.storage.setItem).not.toHaveBeenCalled()
   expect(action.onSaved).not.toHaveBeenCalled()
   useCanvasStore.getState().setNodes([])
-  finish(original); await saved
+  finish(original)
+  await saved
   expect(action.onSaved).toHaveBeenCalledWith(original.document)
   expect(action.baseline.isDirty(captureDocument())).toBe(true)
   expect(createLocalDocument).toHaveBeenCalledOnce()
 })
 
 it('retains a completed copy without binding or acknowledging it after a document switch', async () => {
-  const action = setup(), original = localRecord()
+  const action = setup(),
+    original = localRecord()
   let finish!: (record: LocalDocumentRecord) => void
-  vi.mocked(createLocalDocument).mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
-  const saved = action.handleSaveAs('Copy'), rejected = expect(saved).rejects.toThrow('副本已保存')
-  action.switchDocument(); finish(original); await rejected
+  vi.mocked(createLocalDocument).mockImplementationOnce(
+    () =>
+      new Promise(resolve => {
+        finish = resolve
+      }),
+  )
+  const saved = action.handleSaveAs('Copy'),
+    rejected = expect(saved).rejects.toThrow('副本已保存')
+  action.switchDocument()
+  finish(original)
+  await rejected
   expect(action.onSaved).not.toHaveBeenCalled()
   await action.handleSaveCanvas()
   expect(action.storage.setItem).toHaveBeenCalledOnce()
 })
 
 it('retains the named target and saved baseline when an optimistic update fails', async () => {
-  const action = setup(), original = localRecord()
+  const action = setup(),
+    original = localRecord()
   vi.mocked(createLocalDocument).mockResolvedValue(original)
   await action.handleSaveAs(original.name)
   action.onSaved.mockClear()
@@ -589,11 +848,16 @@ it('retains the named target and saved baseline when an optimistic update fails'
   expect(alert).toHaveBeenLastCalledWith('saved content changed')
   vi.mocked(updateLocalDocument).mockResolvedValueOnce({ ...original, document: captureDocument() })
   await action.handleSaveCanvas()
-  expect(updateLocalDocument).toHaveBeenLastCalledWith(original.id, documentKey(original.document), captureDocument())
+  expect(updateLocalDocument).toHaveBeenLastCalledWith(
+    original.id,
+    documentKey(original.document),
+    captureDocument(),
+  )
 })
 
 it('opens a named record through the existing replacement transaction and then saves to its identity', async () => {
-  const action = setup(), record = localRecord()
+  const action = setup(),
+    record = localRecord()
   fixtureValue(record.document.ui.nodes[0]).id = 'named-node'
   vi.mocked(readLocalDocument).mockResolvedValue(record)
   expect(await action.handleOpenLocalDocument(record.id)).toBe(true)
@@ -602,14 +866,23 @@ it('opens a named record through the existing replacement transaction and then s
   expect(markLocalDocumentOpened).toHaveBeenCalledWith(record.id)
   vi.mocked(updateLocalDocument).mockResolvedValue(record)
   await action.handleSaveCanvas()
-  expect(updateLocalDocument).toHaveBeenCalledWith(record.id, documentKey(record.document), record.document)
+  expect(updateLocalDocument).toHaveBeenCalledWith(
+    record.id,
+    documentKey(record.document),
+    record.document,
+  )
   expect(action.storage.setItem).not.toHaveBeenCalled()
 })
 
 it('rereads a source after delayed draft authorization and refuses a changed document identity', async () => {
   const guard = deferredDocumentEdit()
-  const request = vi.fn<(action: () => void, cancel?: () => void) => void>().mockImplementationOnce(guard.request).mockImplementation(action => action())
-  const action = setup(request), old = localRecord(), latest = structuredClone(old)
+  const request = vi
+    .fn<(action: () => void, cancel?: () => void) => void>()
+    .mockImplementationOnce(guard.request)
+    .mockImplementation(action => action())
+  const action = setup(request),
+    old = localRecord(),
+    latest = structuredClone(old)
   fixtureValue(latest.document.ui.nodes[0]).id = 'latest-saved-node'
   vi.mocked(readLocalDocument).mockResolvedValueOnce(old).mockResolvedValueOnce(latest)
   const opened = action.handleOpenLocalDocument(old.id)
@@ -618,18 +891,28 @@ it('rereads a source after delayed draft authorization and refuses a changed doc
   expect(action.commitEdit).not.toHaveBeenCalled()
   expect(action.onLoaded).not.toHaveBeenCalled()
   expect(markLocalDocumentOpened).not.toHaveBeenCalled()
-  guard.accept(); expect(await opened).toBe(true)
+  guard.accept()
+  expect(await opened).toBe(true)
   expect(readLocalDocument).toHaveBeenCalledTimes(2)
   expect(fixtureValue(action.nodesRef.current[0]).id).toBe('latest-saved-node')
   let finish!: (record: LocalDocumentRecord) => void
-  vi.mocked(readLocalDocument).mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
-  const stale = action.handleOpenLocalDocument(old.id), rejected = expect(stale).rejects.toThrow('当前文档已切换')
-  action.switchDocument(); finish(old); await rejected
+  vi.mocked(readLocalDocument).mockImplementationOnce(
+    () =>
+      new Promise(resolve => {
+        finish = resolve
+      }),
+  )
+  const stale = action.handleOpenLocalDocument(old.id),
+    rejected = expect(stale).rejects.toThrow('当前文档已切换')
+  action.switchDocument()
+  finish(old)
+  await rejected
   expect(action.commitEdit).toHaveBeenCalledOnce()
 })
 
 it('settles cancelled draft arbitration without loading or changing the saved target', async () => {
-  const action = setup((_accept, cancel) => cancel?.()), record = localRecord()
+  const action = setup((_accept, cancel) => cancel?.()),
+    record = localRecord()
   vi.mocked(readLocalDocument).mockResolvedValue(record)
   expect(await action.handleOpenLocalDocument(record.id)).toBe(false)
   expect(action.commitEdit).not.toHaveBeenCalled()
@@ -638,39 +921,60 @@ it('settles cancelled draft arbitration without loading or changing the saved ta
 })
 
 it('does not report a recency write error as a failed document open', async () => {
-  const action = setup(), record = localRecord()
+  const action = setup(),
+    record = localRecord()
   vi.mocked(readLocalDocument).mockResolvedValue(record)
   const failure = new Error('recency unavailable')
   let failRecency!: (reason: Error) => void
-  vi.mocked(markLocalDocumentOpened).mockImplementationOnce(() => new Promise((_resolve, reject) => { failRecency = reject }))
+  vi.mocked(markLocalDocumentOpened).mockImplementationOnce(
+    () =>
+      new Promise((_resolve, reject) => {
+        failRecency = reject
+      }),
+  )
   const error = vi.spyOn(console, 'error').mockImplementation(() => {})
   expect(await action.handleOpenLocalDocument(record.id)).toBe(true)
   expect(markLocalDocumentOpened).toHaveBeenCalledWith(record.id)
   expect(action.onLoaded).toHaveBeenCalledOnce()
   failRecency(failure)
-  await vi.waitFor(() => expect(error).toHaveBeenCalledWith('update document recency failed', failure))
+  await vi.waitFor(() =>
+    expect(error).toHaveBeenCalledWith('update document recency failed', failure),
+  )
   expect(action.onLoaded).toHaveBeenCalledOnce()
   expect(alert).not.toHaveBeenCalled()
   expect(action.baseline.isDirty(captureDocument())).toBe(false)
   vi.mocked(updateLocalDocument).mockResolvedValueOnce(record)
   await action.handleSaveCanvas()
-  expect(updateLocalDocument).toHaveBeenCalledWith(record.id, documentKey(record.document), record.document)
+  expect(updateLocalDocument).toHaveBeenCalledWith(
+    record.id,
+    documentKey(record.document),
+    record.document,
+  )
 })
 
 it('advances the exact saved baseline after a session-only replacement while keeping newer inputs dirty', async () => {
-  const action = setup(), original = localRecord()
+  const action = setup(),
+    original = localRecord()
   vi.mocked(createLocalDocument).mockResolvedValue(original)
   await action.handleSaveAs(original.name)
   action.onSaved.mockClear()
-  useCanvasStore.getState().setNodes([{ ...fixtureValue(useCanvasStore.getState().nodes[0]), position: { x: 10, y: 20 } }])
+  useCanvasStore
+    .getState()
+    .setNodes([{ ...fixtureValue(useCanvasStore.getState().nodes[0]), position: { x: 10, y: 20 } }])
   const written = captureDocument()
   let finish!: (record: LocalDocumentRecord) => void
-  vi.mocked(updateLocalDocument).mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+  vi.mocked(updateLocalDocument).mockImplementationOnce(
+    () =>
+      new Promise(resolve => {
+        finish = resolve
+      }),
+  )
   const saving = action.handleSaveCanvas()
   // Scenario/recovery application changes the session identity while retaining the file target.
   action.switchDocument()
   useCanvasStore.getState().setNodes([])
-  finish({ ...original, document: written }); await saving
+  finish({ ...original, document: written })
+  await saving
   expect(action.onSaved).toHaveBeenCalledExactlyOnceWith(written)
   expect(action.baseline.isDirty(captureDocument())).toBe(true)
   const newer = captureDocument()
@@ -681,26 +985,37 @@ it('advances the exact saved baseline after a session-only replacement while kee
 })
 
 it('requires leave confirmation when a retained scenario matches the old baseline but a pending save wrote different content', async () => {
-  const action = setup(), original = localRecord()
+  const action = setup(),
+    original = localRecord()
   const originalNodes = structuredClone(useCanvasStore.getState().nodes)
   vi.mocked(createLocalDocument).mockResolvedValue(original)
   await action.handleSaveAs(original.name)
   action.onSaved.mockClear()
-  useCanvasStore.getState().setNodes([{ ...fixtureValue(originalNodes[0]), position: { x: 10, y: 20 } }])
+  useCanvasStore
+    .getState()
+    .setNodes([{ ...fixtureValue(originalNodes[0]), position: { x: 10, y: 20 } }])
   const written = captureDocument()
   let finish!: (record: LocalDocumentRecord) => void
-  vi.mocked(updateLocalDocument).mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+  vi.mocked(updateLocalDocument).mockImplementationOnce(
+    () =>
+      new Promise(resolve => {
+        finish = resolve
+      }),
+  )
   const saving = action.handleSaveCanvas()
   // Restore A while its edit B is being written to the same named document.
   action.switchDocument()
   useCanvasStore.getState().setNodes(originalNodes)
   expect(captureDocument()).toEqual(original.document)
   expect(action.baseline.isDirty(captureDocument())).toBe(false)
-  finish({ ...original, document: written }); await saving
+  finish({ ...original, document: written })
+  await saving
   expect(action.onSaved).toHaveBeenCalledExactlyOnceWith(written)
   expect(action.baseline.isDirty(captureDocument())).toBe(true)
   const confirm = vi.fn(() => false)
-  action.confirmReplace.mockImplementation(() => !action.baseline.isDirty(captureDocument()) || confirm())
+  action.confirmReplace.mockImplementation(
+    () => !action.baseline.isDirty(captureDocument()) || confirm(),
+  )
   expect(action.handleNewCanvas()).toBe(false)
   expect(confirm).toHaveBeenCalledOnce()
   expect(action.onLoaded).not.toHaveBeenCalled()
@@ -708,15 +1023,22 @@ it('requires leave confirmation when a retained scenario matches the old baselin
 })
 
 it('does not rebind a named target when an ordinary document load finishes before its pending save', async () => {
-  const action = setup(), original = localRecord()
+  const action = setup(),
+    original = localRecord()
   vi.mocked(createLocalDocument).mockResolvedValue(original)
   await action.handleSaveAs(original.name)
   action.onSaved.mockClear()
   let finish!: (record: LocalDocumentRecord) => void
-  vi.mocked(updateLocalDocument).mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+  vi.mocked(updateLocalDocument).mockImplementationOnce(
+    () =>
+      new Promise(resolve => {
+        finish = resolve
+      }),
+  )
   const saving = action.handleSaveCanvas()
   expect(action.handleNewCanvas()).toBe(true)
-  finish(original); await saving
+  finish(original)
+  await saving
   expect(action.onSaved).not.toHaveBeenCalled()
   await action.handleSaveCanvas()
   expect(action.storage.setItem).toHaveBeenCalledOnce()

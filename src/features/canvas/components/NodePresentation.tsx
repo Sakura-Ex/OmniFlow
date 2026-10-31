@@ -12,16 +12,60 @@ import styles from './NodePresentation.module.css'
  * @param root0.triggerContent - Optional compact content in place of the detail glyph.
  * @returns A button and modal in the browser's top layer.
  */
-export function NodeDetails({ title, children, label, inline = false, triggerContent }: { title: string; children: ReactNode; label?: string; inline?: boolean; triggerContent?: ReactNode }) {
+export function NodeDetails({
+  title,
+  children,
+  label,
+  inline = false,
+  triggerContent,
+}: {
+  title: string
+  children: ReactNode
+  label?: string
+  inline?: boolean
+  triggerContent?: ReactNode
+}) {
   useTranslation()
   const dialog = useRef<HTMLDialogElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const titleId = useId()
-  return <>
-    <button ref={trigger} type="button" className={`${styles.detailsButton}${inline ? ` ${styles.inlineButton}` : ''} nodrag nopan`} title={label ?? t('canvas.nodeDetails')} aria-label={label ?? t('canvas.nodeDetails')} onKeyDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); dialog.current?.showModal() }}>{triggerContent ?? <Icon name="more" size={15} />}</button>
-    <dialog ref={dialog} className={`${styles.dialog} nodrag nopan nowheel`} aria-labelledby={titleId} onClick={event => event.stopPropagation()} onKeyDown={event => event.stopPropagation()} onClose={() => trigger.current?.focus({ preventScroll: true })}>
-      <header className={styles.detailsHeader}><strong id={titleId}>{title}</strong><button type="button" className={styles.detailsButton} aria-label={t('canvas.close')} onClick={() => dialog.current?.close()}><Icon name="close" /></button></header>
-      <div className={styles.detailsBody}>{children}</div>
-    </dialog>
-  </>
+  return (
+    <>
+      <button
+        ref={trigger}
+        type="button"
+        className={`${styles.detailsButton}${inline ? ` ${styles.inlineButton}` : ''} nodrag nopan`}
+        title={label ?? t('canvas.nodeDetails')}
+        aria-label={label ?? t('canvas.nodeDetails')}
+        onKeyDown={event => event.stopPropagation()}
+        onClick={event => {
+          event.stopPropagation()
+          dialog.current?.showModal()
+        }}
+      >
+        {triggerContent ?? <Icon name="more" size={15} />}
+      </button>
+      <dialog
+        ref={dialog}
+        className={`${styles.dialog} nodrag nopan nowheel`}
+        aria-labelledby={titleId}
+        onClick={event => event.stopPropagation()}
+        onKeyDown={event => event.stopPropagation()}
+        onClose={() => trigger.current?.focus({ preventScroll: true })}
+      >
+        <header className={styles.detailsHeader}>
+          <strong id={titleId}>{title}</strong>
+          <button
+            type="button"
+            className={styles.detailsButton}
+            aria-label={t('canvas.close')}
+            onClick={() => dialog.current?.close()}
+          >
+            <Icon name="close" />
+          </button>
+        </header>
+        <div className={styles.detailsBody}>{children}</div>
+      </dialog>
+    </>
+  )
 }

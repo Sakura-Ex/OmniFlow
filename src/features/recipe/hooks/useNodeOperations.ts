@@ -52,42 +52,61 @@ export function useNodeOperations({
   lastSystemInputs,
   lastSystemOutputs,
 }: UseNodeOperationsParams) {
-  const updateNodeData = useCallback((
-    nodeId: string,
-    nextData: Record<string, unknown>,
-  ) => {
-    takeSnapshot()
-    useCanvasStore.getState().updateNodeData(nodeId, nextData)
-  }, [takeSnapshot])
+  const updateNodeData = useCallback(
+    (nodeId: string, nextData: Record<string, unknown>) => {
+      takeSnapshot()
+      useCanvasStore.getState().updateNodeData(nodeId, nextData)
+    },
+    [takeSnapshot],
+  )
 
-  const fillNodes = useCallback((ids: string[]) => {
-    let nextNodes = nodesRef.current, nextEdges = edgesRef.current
-    let configuration = useCanvasStore.getState().networkConfiguration
-    const environment = useSettingsStore.getState().units
-    for (const nodeId of ids) {
-      const recipeNode = nextNodes.find(node => node.id === nodeId)
-      if (!recipeNode || recipeNode.type !== 'recipeNode') continue
-      const recipe = useRecipeStore.getState().recipes[nodeId]
-      if (!recipe) throw new Error(`Missing recipe: ${nodeId}`)
-      const result = computeAutoFillEndpoints({ nodeId, configuration,
-        recipeNodeData: recipe,
-        environment, allNodes: nextNodes, allEdges: nextEdges, lastSystemInputs, lastSystemOutputs, makeId })
-      if (!result.nodesToAdd.length && !result.edgesToAdd.length) continue
-      nextNodes = [...nextNodes, ...result.nodesToAdd]
-      nextEdges = [...nextEdges, ...result.edgesToAdd]
-      configuration = result.nodesToAdd.reduce((current, node) => configureEndpointPorts(current, node, environment), configuration)
-    }
-    if (nextNodes === nodesRef.current && nextEdges === edgesRef.current) return
-    takeSnapshot()
-    setNodes(nextNodes)
-    useCanvasStore.getState().setNetworkConfiguration(configuration)
-    setEdges(nextEdges)
-    nodesRef.current = nextNodes
-    edgesRef.current = nextEdges
-  }, [nodesRef, edgesRef, setNodes, setEdges, takeSnapshot, lastSystemInputs, lastSystemOutputs])
+  const fillNodes = useCallback(
+    (ids: string[]) => {
+      let nextNodes = nodesRef.current,
+        nextEdges = edgesRef.current
+      let configuration = useCanvasStore.getState().networkConfiguration
+      const environment = useSettingsStore.getState().units
+      for (const nodeId of ids) {
+        const recipeNode = nextNodes.find(node => node.id === nodeId)
+        if (!recipeNode || recipeNode.type !== 'recipeNode') continue
+        const recipe = useRecipeStore.getState().recipes[nodeId]
+        if (!recipe) throw new Error(`Missing recipe: ${nodeId}`)
+        const result = computeAutoFillEndpoints({
+          nodeId,
+          configuration,
+          recipeNodeData: recipe,
+          environment,
+          allNodes: nextNodes,
+          allEdges: nextEdges,
+          lastSystemInputs,
+          lastSystemOutputs,
+          makeId,
+        })
+        if (!result.nodesToAdd.length && !result.edgesToAdd.length) continue
+        nextNodes = [...nextNodes, ...result.nodesToAdd]
+        nextEdges = [...nextEdges, ...result.edgesToAdd]
+        configuration = result.nodesToAdd.reduce(
+          (current, node) => configureEndpointPorts(current, node, environment),
+          configuration,
+        )
+      }
+      if (nextNodes === nodesRef.current && nextEdges === edgesRef.current) return
+      takeSnapshot()
+      setNodes(nextNodes)
+      useCanvasStore.getState().setNetworkConfiguration(configuration)
+      setEdges(nextEdges)
+      nodesRef.current = nextNodes
+      edgesRef.current = nextEdges
+    },
+    [nodesRef, edgesRef, setNodes, setEdges, takeSnapshot, lastSystemInputs, lastSystemOutputs],
+  )
   const autoFillEndpoints = useCallback((nodeId: string) => fillNodes([nodeId]), [fillNodes])
   const handleAutoFillSelected = useCallback(() => {
-    fillNodes(nodesRef.current.filter(node => node.selected && node.type === 'recipeNode').map(node => node.id))
+    fillNodes(
+      nodesRef.current
+        .filter(node => node.selected && node.type === 'recipeNode')
+        .map(node => node.id),
+    )
   }, [nodesRef, fillNodes])
 
   return { updateNodeData, autoFillEndpoints, handleAutoFillSelected }

@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { filterComboboxOptions, nextComboboxOption } from './combobox.options'
 
-const options = [{ value: 'gt_eu', label: '格雷电力' }, { value: 'rf', label: 'RF Energy', disabled: true }, { value: 'steam', label: 'Steam' }]
+const options = [
+  { value: 'gt_eu', label: '格雷电力' },
+  { value: 'rf', label: 'RF Energy', disabled: true },
+  { value: 'steam', label: 'Steam' },
+]
 
 describe('combobox candidate selection', () => {
   it('searches both visible labels and identifiers without changing enum values', () => {

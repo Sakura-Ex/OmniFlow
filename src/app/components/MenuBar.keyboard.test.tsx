@@ -14,7 +14,9 @@ beforeEach(() => {
 
 /** Commit controlled menu state before delivering the scheduled item focus. */
 function flushFrames() {
-  act(() => { for (const callback of frames.splice(0)) callback(0) })
+  act(() => {
+    for (const callback of frames.splice(0)) callback(0)
+  })
 }
 
 /** Exercise real refs and state while supplying the shell's required commands.
@@ -27,17 +29,45 @@ function MenuHarness(props: { initial?: string | null; overrides?: Partial<MenuB
   const { initial = null, overrides = {} } = props
   const [openMenu, setOpenMenu] = useState(initial)
   const menuRef = useRef<HTMLDivElement>(null)
-  const noop = vi.fn(), asyncNoop = async () => {}
-  return <MenuBar
-    handleSaveCanvas={noop} handleLoadCanvas={noop} handleExportJson={noop} handleImportClick={noop}
-    undo={noop} redo={noop} handleCopy={asyncNoop} handleCut={noop} handlePaste={noop}
-    handleDuplicate={noop} handleSelectAll={noop} handleClearSelection={noop}
-    handleDeleteSelected={noop} handleDeleteSelectedNodes={noop} handleDeleteSelectedEdges={noop} handleClear={noop}
-    handleAddSplitter={noop} handleAddSource={noop} handleAddFurnace={noop} handleAddTarget={noop} handleAddCustomRecipe={noop}
-    handleAutoFillSelected={noop} handleFitView={noop} handleCalculate={asyncNoop} onOpenSettings={noop}
-    handleMenuAction={action => { action(); setOpenMenu(null) }}
-    {...overrides} menuRef={menuRef} openMenu={openMenu} setOpenMenu={setOpenMenu}
-  />
+  const noop = vi.fn(),
+    asyncNoop = async () => {}
+  return (
+    <MenuBar
+      handleSaveCanvas={noop}
+      handleLoadCanvas={noop}
+      handleExportJson={noop}
+      handleImportClick={noop}
+      undo={noop}
+      redo={noop}
+      handleCopy={asyncNoop}
+      handleCut={noop}
+      handlePaste={noop}
+      handleDuplicate={noop}
+      handleSelectAll={noop}
+      handleClearSelection={noop}
+      handleDeleteSelected={noop}
+      handleDeleteSelectedNodes={noop}
+      handleDeleteSelectedEdges={noop}
+      handleClear={noop}
+      handleAddSplitter={noop}
+      handleAddSource={noop}
+      handleAddFurnace={noop}
+      handleAddTarget={noop}
+      handleAddCustomRecipe={noop}
+      handleAutoFillSelected={noop}
+      handleFitView={noop}
+      handleCalculate={asyncNoop}
+      onOpenSettings={noop}
+      handleMenuAction={action => {
+        action()
+        setOpenMenu(null)
+      }}
+      {...overrides}
+      menuRef={menuRef}
+      openMenu={openMenu}
+      setOpenMenu={setOpenMenu}
+    />
+  )
 }
 
 const trigger = (id: string) => required<HTMLButtonElement>(`#canvas-menu-trigger-${id}`)
@@ -62,17 +92,25 @@ it.each([
   ['file', 'ArrowLeft', 'help', 'action.shortcuts'],
   ['help', 'ArrowRight', 'file', 'action.open'],
   ['file', 'ArrowRight', 'edit', 'action.cut'],
-])('switches from menu items to the same focused destination: %s %s -> %s', (from, pressed, to, first) => {
-  mount(<MenuHarness initial={from} overrides={{ onOpenShortcuts: vi.fn(), canUndo: false, canRedo: false }} />)
-  const origin = required<HTMLButtonElement>(`#canvas-menu-${from} button:not(:disabled)`)
-  act(() => origin.focus())
-  key(origin, pressed)
-  expect(document.activeElement).toBe(trigger(to))
-  expect(trigger(to).getAttribute('aria-expanded')).toBe('true')
-  flushFrames()
-  expect(document.activeElement).toBe(required(`#canvas-menu-${to} button:not(:disabled)`))
-  expect(document.activeElement?.textContent).toContain(first)
-})
+])(
+  'switches from menu items to the same focused destination: %s %s -> %s',
+  (from, pressed, to, first) => {
+    mount(
+      <MenuHarness
+        initial={from}
+        overrides={{ onOpenShortcuts: vi.fn(), canUndo: false, canRedo: false }}
+      />,
+    )
+    const origin = required<HTMLButtonElement>(`#canvas-menu-${from} button:not(:disabled)`)
+    act(() => origin.focus())
+    key(origin, pressed)
+    expect(document.activeElement).toBe(trigger(to))
+    expect(trigger(to).getAttribute('aria-expanded')).toBe('true')
+    flushFrames()
+    expect(document.activeElement).toBe(required(`#canvas-menu-${to} button:not(:disabled)`))
+    expect(document.activeElement?.textContent).toContain(first)
+  },
+)
 
 it('keeps Settings a direct destination when moving from an open menu', () => {
   mount(<MenuHarness initial="layout" overrides={{ onToggleObjects: vi.fn() }} />)

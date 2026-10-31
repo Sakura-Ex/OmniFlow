@@ -76,35 +76,44 @@ type DraftState = {
 export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPanelProps) {
   const commitEdit = useDocumentEdit()
   const { t } = useTranslation()
-  const categories = useGlobalResourceTable((state) => state.categories)
-  const overrides = useGlobalResourceTable((state) => state.overrides)
-  const entries = useGlobalResourceTable((state) => state.entries)
-  const apply = useGlobalResourceTable((state) => state.apply)
+  const categories = useGlobalResourceTable(state => state.categories)
+  const overrides = useGlobalResourceTable(state => state.overrides)
+  const entries = useGlobalResourceTable(state => state.entries)
+  const apply = useGlobalResourceTable(state => state.apply)
   const [error, setError] = useState('')
 
   const [tab, setTab] = useState<ResourceRegistryTab>('categories')
 
-  const [draft, setDraft] = useState<DraftState>(() => JSON.parse(JSON.stringify({ categories, overrides, entries })) as DraftState)
+  const [draft, setDraft] = useState<DraftState>(
+    () => JSON.parse(JSON.stringify({ categories, overrides, entries })) as DraftState,
+  )
 
   const [newCatIds, setNewCatIds] = useState<Record<string, string>>({})
   const [ovEdits, setOvEdits] = useState<Record<string, { cat: string; asset: string }>>({})
-  useDraftState(documentKey(draft) !== documentKey({ categories, overrides, entries }) || Object.keys(newCatIds).length > 0 || Object.keys(ovEdits).length > 0)
+  useDraftState(
+    documentKey(draft) !== documentKey({ categories, overrides, entries }) ||
+      Object.keys(newCatIds).length > 0 ||
+      Object.keys(ovEdits).length > 0,
+  )
 
   const categoryEntries = useMemo(() => Object.entries(draft.categories), [draft.categories])
   const overrideEntries = useMemo(() => Object.entries(draft.overrides), [draft.overrides])
   const entryList = useMemo(() => Object.entries(draft.entries), [draft.entries])
   const categoryIds = useMemo(() => Object.keys(draft.categories), [draft.categories])
-  const usedColors = useMemo(() => new Set(categoryEntries.map(([, d]) => d.themeColor)), [categoryEntries])
+  const usedColors = useMemo(
+    () => new Set(categoryEntries.map(([, d]) => d.themeColor)),
+    [categoryEntries],
+  )
 
   const updateCatDraft = (id: string, patch: Partial<ResourceCategoryDef>) => {
-    setDraft((prev) => ({
+    setDraft(prev => ({
       ...prev,
       categories: { ...prev.categories, [id]: { ...prev.categories[id], ...patch } },
     }))
   }
 
   const removeCatDraft = (id: string) => {
-    setDraft((prev) => {
+    setDraft(prev => {
       const next = { ...prev.categories }
       delete next[id]
       return { ...prev, categories: next }
@@ -112,7 +121,7 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
   }
 
   const addCatDraft = (def: ResourceCategoryDef) => {
-    setDraft((prev) => ({
+    setDraft(prev => ({
       ...prev,
       categories: { ...prev.categories, [def.id]: def },
     }))
@@ -132,14 +141,22 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
   const commitCategoryId = (tempKey: string) => {
     const newId = newCatIds[tempKey]?.trim()
     if (!newId || newId === tempKey) return
-    try { assertResourceCategory(newId) } catch (error) { setError(String(error)); return }
-    if (Object.hasOwn(draft.categories, newId)) { setError(t('editor.categoryExists')); return }
+    try {
+      assertResourceCategory(newId)
+    } catch (error) {
+      setError(String(error))
+      return
+    }
+    if (Object.hasOwn(draft.categories, newId)) {
+      setError(t('editor.categoryExists'))
+      return
+    }
     setError('')
     const def = draft.categories[tempKey]
     if (!def) return
     removeCatDraft(tempKey)
     addCatDraft({ ...def, id: newId })
-    setNewCatIds((prev) => {
+    setNewCatIds(prev => {
       const next = { ...prev }
       delete next[tempKey]
       return next
@@ -147,14 +164,14 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
   }
 
   const updateOvDraft = (key: string, patch: Partial<DraftOverride>) => {
-    setDraft((prev) => ({
+    setDraft(prev => ({
       ...prev,
       overrides: { ...prev.overrides, [key]: { ...prev.overrides[key], ...patch } },
     }))
   }
 
   const removeOvDraft = (key: string) => {
-    setDraft((prev) => {
+    setDraft(prev => {
       const next = { ...prev.overrides }
       delete next[key]
       return { ...prev, overrides: next }
@@ -162,7 +179,7 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
   }
 
   const addOvDraft = (key: string, def: DraftOverride) => {
-    setDraft((prev) => ({
+    setDraft(prev => ({
       ...prev,
       overrides: { ...prev.overrides, [key]: def },
     }))
@@ -176,16 +193,24 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
   const commitOverrideKey = (tempKey: string) => {
     const edit = ovEdits[tempKey]
     if (!edit || !edit.cat.trim() || !edit.asset.trim()) return
-    try { assertResourceCategory(edit.cat.trim()) } catch (error) { setError(String(error)); return }
+    try {
+      assertResourceCategory(edit.cat.trim())
+    } catch (error) {
+      setError(String(error))
+      return
+    }
     const newKey = buildResourceId(edit.cat.trim(), edit.asset.trim())
     if (newKey === tempKey) return
-    if (Object.hasOwn(draft.overrides, newKey)) { setError(t('editor.overrideExists')); return }
+    if (Object.hasOwn(draft.overrides, newKey)) {
+      setError(t('editor.overrideExists'))
+      return
+    }
     setError('')
     const def = draft.overrides[tempKey]
     if (!def) return
     removeOvDraft(tempKey)
     addOvDraft(newKey, { ...def })
-    setOvEdits((prev) => {
+    setOvEdits(prev => {
       const next = { ...prev }
       delete next[tempKey]
       return next
@@ -193,14 +218,14 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
   }
 
   const updateEntryDraft = (fullId: string, patch: Partial<ResourceEntry>) => {
-    setDraft((prev) => ({
+    setDraft(prev => ({
       ...prev,
       entries: { ...prev.entries, [fullId]: { ...prev.entries[fullId], ...patch, fullId } },
     }))
   }
 
   const removeEntryDraft = (fullId: string) => {
-    setDraft((prev) => {
+    setDraft(prev => {
       const next = { ...prev.entries }
       delete next[fullId]
       return { ...prev, entries: next }
@@ -238,14 +263,20 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
 
   return (
     <div className={embedded ? styles.embeddedHost : modalStyles.overlay} role="presentation">
-      <div className={`${embedded ? styles.embedded : modalStyles.panel} ${styles['resource-registry__modal']}`} role={embedded ? undefined : 'dialog'} aria-modal={embedded ? undefined : true}>
+      <div
+        className={`${embedded ? styles.embedded : modalStyles.panel} ${styles['resource-registry__modal']}`}
+        role={embedded ? undefined : 'dialog'}
+        aria-modal={embedded ? undefined : true}
+      >
         {error && <p role="alert">{translateDiagnostic(error)}</p>}
-        {!embedded && <header className={modalStyles.header}>
-          <div>
-            <p className={modalStyles.eyebrow}>{t('editor.globalSettings')}</p>
-            <h3 className={styles['resource-registry__title']}>{t('editor.registry')}</h3>
-          </div>
-        </header>}
+        {!embedded && (
+          <header className={modalStyles.header}>
+            <div>
+              <p className={modalStyles.eyebrow}>{t('editor.globalSettings')}</p>
+              <h3 className={styles['resource-registry__title']}>{t('editor.registry')}</h3>
+            </div>
+          </header>
+        )}
 
         <div className={styles['resource-registry__tabs']}>
           <button
@@ -271,13 +302,15 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
         <div className={styles['resource-registry__body']}>
           {tab === 'categories' && (
             <>
-              <p className={styles['resource-registry__hint']}>
-                {t('editor.categoryHint')}
-              </p>
+              <p className={styles['resource-registry__hint']}>{t('editor.categoryHint')}</p>
 
               <div className={styles['resource-registry__list-section']}>
-                <div className={`${styles['resource-registry__table']} ${styles['resource-registry__table--cats']}`}>
-                  <div className={`${styles['resource-registry__table-row']} ${styles['resource-registry__table-row--header']}`}>
+                <div
+                  className={`${styles['resource-registry__table']} ${styles['resource-registry__table--cats']}`}
+                >
+                  <div
+                    className={`${styles['resource-registry__table-row']} ${styles['resource-registry__table-row--header']}`}
+                  >
                     <span>{t('editor.categoryId')}</span>
                     <span>{t('editor.displayName')}</span>
                     <span>{t('editor.defaultUnit')}</span>
@@ -295,9 +328,13 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
                             type="text"
                             placeholder="ID"
                             value={draftId}
-                            onChange={(e) => setNewCatIds((prev) => ({ ...prev, [id]: e.target.value }))}
+                            onChange={e =>
+                              setNewCatIds(prev => ({ ...prev, [id]: e.target.value }))
+                            }
                             onBlur={() => commitCategoryId(id)}
-                            onKeyDown={(e) => { if (e.key === 'Enter') commitCategoryId(id) }}
+                            onKeyDown={e => {
+                              if (e.key === 'Enter') commitCategoryId(id)
+                            }}
                             className={styles['resource-registry__mono']}
                           />
                         ) : (
@@ -306,24 +343,30 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
                         <input
                           type="text"
                           value={def.displayName}
-                          onChange={(e) => updateCatDraft(id, { displayName: e.target.value })}
+                          onChange={e => updateCatDraft(id, { displayName: e.target.value })}
                         />
                         <input
                           type="text"
                           value={def.base_unit}
-                          onChange={(e) => updateCatDraft(id, { base_unit: e.target.value })}
+                          onChange={e => updateCatDraft(id, { base_unit: e.target.value })}
                           className={styles['resource-registry__mono']}
                         />
                         <Combobox
                           aria-label={t('editor.preferredMeasure')}
                           value={def.preferred_time_base}
-                          onChange={value => updateCatDraft(id, { preferred_time_base: value as TimeBase })}
-                          options={[{ value: 'rate_per_sec', label: t('editor.perSecond') }, { value: 'rate_per_tick', label: t('editor.perTick') }, { value: 'per_cycle', label: t('editor.perCycle') }]}
+                          onChange={value =>
+                            updateCatDraft(id, { preferred_time_base: value as TimeBase })
+                          }
+                          options={[
+                            { value: 'rate_per_sec', label: t('editor.perSecond') },
+                            { value: 'rate_per_tick', label: t('editor.perTick') },
+                            { value: 'per_cycle', label: t('editor.perCycle') },
+                          ]}
                         />
                         <input
                           type="color"
                           value={def.themeColor}
-                          onChange={(e) => updateCatDraft(id, { themeColor: e.target.value })}
+                          onChange={e => updateCatDraft(id, { themeColor: e.target.value })}
                           className={styles['resource-registry__color-input']}
                         />
                         <button
@@ -350,13 +393,15 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
 
           {tab === 'overrides' && (
             <>
-              <p className={styles['resource-registry__hint']}>
-                {t('editor.overrideHint')}
-              </p>
+              <p className={styles['resource-registry__hint']}>{t('editor.overrideHint')}</p>
 
               <div className={styles['resource-registry__list-section']}>
-                <div className={`${styles['resource-registry__table']} ${styles['resource-registry__table--overrides']}`}>
-                  <div className={`${styles['resource-registry__table-row']} ${styles['resource-registry__table-row--header']}`}>
+                <div
+                  className={`${styles['resource-registry__table']} ${styles['resource-registry__table--overrides']}`}
+                >
+                  <div
+                    className={`${styles['resource-registry__table-row']} ${styles['resource-registry__table-row--header']}`}
+                  >
                     <span>{t('editor.category')}</span>
                     <span>{t('editor.assetId')}</span>
                     <span>{t('editor.overrideUnit')}</span>
@@ -371,29 +416,42 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
                     const displayAsset = edit?.asset ?? asset
 
                     const setEditCat = (v: string) => {
-                      setOvEdits((prev) => ({ ...prev, [fullId]: { cat: v, asset: displayAsset } }))
+                      setOvEdits(prev => ({ ...prev, [fullId]: { cat: v, asset: displayAsset } }))
                     }
                     const setEditAsset = (v: string) => {
-                      setOvEdits((prev) => ({ ...prev, [fullId]: { cat: displayCat, asset: v } }))
+                      setOvEdits(prev => ({ ...prev, [fullId]: { cat: displayCat, asset: v } }))
                     }
 
                     return (
                       <div className={styles['resource-registry__table-row']} key={fullId}>
-                        <Combobox value={displayCat} onChange={setEditCat} onBlur={() => commitOverrideKey(fullId)} aria-label={t('editor.overrideCategory')} options={[{ value: '', label: '—' }, ...categoryIds.map(cid => ({ value: cid, label: cid }))]} />
+                        <Combobox
+                          value={displayCat}
+                          onChange={setEditCat}
+                          onBlur={() => commitOverrideKey(fullId)}
+                          aria-label={t('editor.overrideCategory')}
+                          options={[
+                            { value: '', label: '—' },
+                            ...categoryIds.map(cid => ({ value: cid, label: cid })),
+                          ]}
+                        />
                         <input
                           type="text"
                           placeholder={t('editor.assetId')}
                           value={displayAsset}
-                          onChange={(e) => setEditAsset(e.target.value)}
+                          onChange={e => setEditAsset(e.target.value)}
                           onBlur={() => commitOverrideKey(fullId)}
-                          onKeyDown={(e) => { if (e.key === 'Enter') commitOverrideKey(fullId) }}
+                          onKeyDown={e => {
+                            if (e.key === 'Enter') commitOverrideKey(fullId)
+                          }}
                           className={styles['resource-registry__mono']}
                         />
                         <input
                           type="text"
                           placeholder={t('editor.noOverride')}
                           value={ov.unit_override ?? ''}
-                          onChange={(e) => updateOvDraft(fullId, { unit_override: e.target.value || undefined })}
+                          onChange={e =>
+                            updateOvDraft(fullId, { unit_override: e.target.value || undefined })
+                          }
                           className={styles['resource-registry__mono']}
                         />
                         <button
@@ -420,15 +478,15 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
 
           {tab === 'entries' && (
             <>
-              <p className={styles['resource-registry__hint']}>
-                {t('editor.entriesHint')}
-              </p>
+              <p className={styles['resource-registry__hint']}>{t('editor.entriesHint')}</p>
 
               <div className={styles['resource-registry__list-section']}>
                 <h4>{t('editor.entryCount', { count: entryList.length })}</h4>
 
                 <div className={styles['resource-registry__table']}>
-                  <div className={`${styles['resource-registry__table-row']} ${styles['resource-registry__table-row--header']}`}>
+                  <div
+                    className={`${styles['resource-registry__table-row']} ${styles['resource-registry__table-row--header']}`}
+                  >
                     <span>{t('editor.identifier')}</span>
                     <span>{t('editor.alias')}</span>
                     <span>{t('editor.category')}</span>
@@ -446,7 +504,9 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
                           type="text"
                           placeholder={t('editor.noAlias')}
                           value={def.displayName ?? ''}
-                          onChange={(e) => updateEntryDraft(fullId, { displayName: e.target.value || undefined })}
+                          onChange={e =>
+                            updateEntryDraft(fullId, { displayName: e.target.value || undefined })
+                          }
                         />
                         <span style={{ fontSize: 12, opacity: 0.7 }}>
                           {categoryDisplayName(catId, catDef?.displayName ?? catId)}
@@ -479,9 +539,14 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
           <button className={styles['resource-registry__btn']} onClick={handleApply}>
             {t('editor.apply')}
           </button>
-          {!embedded && <button className={`${styles['resource-registry__btn']} ${styles['resource-registry__btn--primary']}`} onClick={handleConfirm}>
-            {t('editor.confirm')}
-          </button>}
+          {!embedded && (
+            <button
+              className={`${styles['resource-registry__btn']} ${styles['resource-registry__btn--primary']}`}
+              onClick={handleConfirm}
+            >
+              {t('editor.confirm')}
+            </button>
+          )}
         </footer>
       </div>
     </div>

@@ -1,28 +1,57 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { act, type ComponentProps } from 'react'
-import { button, change, click, eventually, mount, required } from '../../../../tests/helpers/reactDom'
+import {
+  button,
+  change,
+  click,
+  eventually,
+  mount,
+  required,
+} from '../../../../tests/helpers/reactDom'
 import { useCanvasStore } from '../canvas.store'
 import { ObjectBrowser } from './ObjectBrowser'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
 
-vi.mock('@/common/i18n', () => ({ useTranslation: () => ({ t: (key: string, values?: Record<string, unknown>) => key + (values ? JSON.stringify(values) : '') }) }))
+vi.mock('@/common/i18n', () => ({
+  useTranslation: () => ({
+    t: (key: string, values?: Record<string, unknown>) =>
+      key + (values ? JSON.stringify(values) : ''),
+  }),
+}))
 
 const onGroup = vi.fn<ComponentProps<typeof ObjectBrowser>['onGroup']>()
 const onSelectMany = vi.fn<ComponentProps<typeof ObjectBrowser>['onSelectMany']>()
-const render = () => mount(<ObjectBrowser onGroup={onGroup} onSelectMany={onSelectMany} onLocateMany={vi.fn()} onSelect={vi.fn()} onLocate={vi.fn()} onReturn={vi.fn()} canReturn={false} />)
+const render = () =>
+  mount(
+    <ObjectBrowser
+      onGroup={onGroup}
+      onSelectMany={onSelectMany}
+      onLocateMany={vi.fn()}
+      onSelect={vi.fn()}
+      onLocate={vi.fn()}
+      onReturn={vi.fn()}
+      canReturn={false}
+    />,
+  )
 const groupName = () => required<HTMLInputElement>('[aria-label="workspace.groupName"]')
 const resourceControl = () => required<HTMLInputElement>('[aria-label="workspace.filterResource"]')
-const filter = (label: string, value: string) => change(required<HTMLInputElement | HTMLSelectElement>(`[aria-label="${label}"]`), value)
-const visibleIds = () => Array.from(document.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')).map(control => control.title.split('\n')[1])
+const filter = (label: string, value: string) =>
+  change(required<HTMLInputElement | HTMLSelectElement>(`[aria-label="${label}"]`), value)
+const visibleIds = () =>
+  Array.from(document.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')).map(
+    control => control.title.split('\n')[1],
+  )
 
 /** Find a real portal option by its complete displayed resource identity.
  * @param label - Complete displayed resource identity.
  * @returns Matching portal option.
  */
 function resourceOption(label: string) {
-  const option = Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).find(element => element.textContent === label)
+  const option = Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).find(
+    element => element.textContent === label,
+  )
   if (!option) throw new Error(`Resource option not found: ${label}`)
   return option
 }
@@ -39,14 +68,30 @@ function resourceFilter(id: string) {
 async function applyGroup() {
   const onApplied = onGroup.mock.calls[0]?.[1]
   if (!onApplied) throw new Error('Expected a group success callback')
-  await act(async () => { await Promise.resolve(); onApplied() })
+  await act(async () => {
+    await Promise.resolve()
+    onApplied()
+  })
 }
 
-const initial = { canvas: useCanvasStore.getState(), recipes: useRecipeStore.getState(), registry: useGlobalResourceTable.getState() }
+const initial = {
+  canvas: useCanvasStore.getState(),
+  recipes: useRecipeStore.getState(),
+  registry: useGlobalResourceTable.getState(),
+}
 beforeEach(() => {
-  onGroup.mockReset(); onSelectMany.mockReset()
+  onGroup.mockReset()
+  onSelectMany.mockReset()
   useCanvasStore.getState().resetCanvas()
-  useCanvasStore.getState().setNodes([{ id: 'a', type: 'sourceNode', selected: true, position: { x: 0, y: 0 }, data: { ports: [] } }])
+  useCanvasStore.getState().setNodes([
+    {
+      id: 'a',
+      type: 'sourceNode',
+      selected: true,
+      position: { x: 0, y: 0 },
+      data: { ports: [] },
+    },
+  ])
   useCanvasStore.getState().setGroups([{ id: 'group', name: 'Original', nodeIds: ['a'] }])
 })
 afterEach(() => {
@@ -64,7 +109,10 @@ it('retains an inline create name until the guarded command actually succeeds', 
   change(groupName(), 'New area')
   const before = useCanvasStore.getState()
   click(button('workspace.createGroup'))
-  expect(onGroup).toHaveBeenCalledExactlyOnceWith({ kind: 'create', name: 'New area' }, expect.any(Function))
+  expect(onGroup).toHaveBeenCalledExactlyOnceWith(
+    { kind: 'create', name: 'New area' },
+    expect.any(Function),
+  )
   expect(groupName().value).toBe('New area')
   expect(useCanvasStore.getState()).toBe(before)
   await applyGroup()
@@ -81,7 +129,10 @@ it('preserves the explicit rename target until command success and separately su
   expect(groupName().value).toBe('Original')
   change(groupName(), 'Edited name')
   click(button('workspace.saveGroupName'))
-  expect(onGroup).toHaveBeenCalledExactlyOnceWith({ kind: 'rename', groupId: 'group', name: 'Edited name' }, expect.any(Function))
+  expect(onGroup).toHaveBeenCalledExactlyOnceWith(
+    { kind: 'rename', groupId: 'group', name: 'Edited name' },
+    expect.any(Function),
+  )
   // A guarded command that has not succeeded must retain the draft and its target.
   expect(groupName().value).toBe('Edited name')
   expect(button('workspace.cancelGroupName')).toBeDefined()
@@ -106,7 +157,11 @@ it('routes move, remove and ungroup controls through application commands withou
   change(move, JSON.stringify('group'))
   change(move, 'null')
   click(button('workspace.ungroup'))
-  expect(onGroup.mock.calls.map(([action]) => action)).toEqual([{ kind: 'move', target: 'group' }, { kind: 'move', target: null }, { kind: 'ungroup', groupId: 'group' }])
+  expect(onGroup.mock.calls.map(([action]) => action)).toEqual([
+    { kind: 'move', target: 'group' },
+    { kind: 'move', target: null },
+    { kind: 'ungroup', groupId: 'group' },
+  ])
   expect(useCanvasStore.getState()).toBe(before)
 })
 
@@ -115,41 +170,88 @@ it('routes move, remove and ungroup controls through application commands withou
  */
 function seedFilterObjects() {
   const canvas = useCanvasStore.getState()
-  canvas.resetCanvas(); useRecipeStore.setState({ recipes: {} })
-  for (const { id, category } of [{ id: 'a', category: 'item' }, { id: 'b', category: 'fluid' }]) canvas.addRecipeNode(id, { recipe_type_id: 'custom_generic', recipe_type_parameters: {}, recipe_id: id, machine_name: `Machine ${id}`, system: 'custom', mode: 'auto', duration_seconds: 1,
-    inputs: [{ id: 'ore', category, amount: 1, portId: 'in' }], outputs: [], metadata: {} }, { id, type: 'recipeNode', selected: id === 'b', position: { x: 0, y: 0 }, data: {} })
-  canvas.addNode({ id: 's', type: 'sourceNode', selected: true, position: { x: 0, y: 0 }, data: { ports: [{ id: 'power', category: 'energy', amount: 1, portId: 's' }] } })
-  canvas.setGroups([{ id: 'group', name: 'Shared area', nodeIds: ['a', 'b'] }, { id: 'empty', name: 'Empty area', nodeIds: [] }])
+  canvas.resetCanvas()
+  useRecipeStore.setState({ recipes: {} })
+  for (const { id, category } of [
+    { id: 'a', category: 'item' },
+    { id: 'b', category: 'fluid' },
+  ])
+    canvas.addRecipeNode(
+      id,
+      {
+        recipe_type_id: 'custom_generic',
+        recipe_type_parameters: {},
+        recipe_id: id,
+        machine_name: `Machine ${id}`,
+        system: 'custom',
+        mode: 'auto',
+        duration_seconds: 1,
+        inputs: [{ id: 'ore', category, amount: 1, portId: 'in' }],
+        outputs: [],
+        metadata: {},
+      },
+      { id, type: 'recipeNode', selected: id === 'b', position: { x: 0, y: 0 }, data: {} },
+    )
+  canvas.addNode({
+    id: 's',
+    type: 'sourceNode',
+    selected: true,
+    position: { x: 0, y: 0 },
+    data: { ports: [{ id: 'power', category: 'energy', amount: 1, portId: 's' }] },
+  })
+  canvas.setGroups([
+    { id: 'group', name: 'Shared area', nodeIds: ['a', 'b'] },
+    { id: 'empty', name: 'Empty area', nodeIds: [] },
+  ])
   useGlobalResourceTable.getState().setEntry('item:ore', { displayName: 'Same resource name' })
   useGlobalResourceTable.getState().setEntry('fluid:ore', { displayName: 'Same resource name' })
-  useCanvasStore.setState({ calculationStatus: 'success', lastCalculationResult: { status: 'success', node_results: { a: { operating_equivalent: 1 }, b: { operating_equivalent: 0 } } } })
+  useCanvasStore.setState({
+    calculationStatus: 'success',
+    lastCalculationResult: {
+      status: 'success',
+      node_results: { a: { operating_equivalent: 1 }, b: { operating_equivalent: 0 } },
+    },
+  })
   return canvas
 }
 
 it('offers searchable exact resources from the full document and distinguishes equal registered names', () => {
-  seedFilterObjects(); render()
+  seedFilterObjects()
+  render()
   click(resourceControl())
   expect(resourceOption('Same resource name · item:ore')).toBeDefined()
   expect(resourceOption('Same resource name · fluid:ore')).toBeDefined()
   change(resourceControl(), 'item:ore')
-  expect(Array.from(document.querySelectorAll('[role="option"]')).map(option => option.textContent)).toEqual(['Same resource name · item:ore'])
+  expect(
+    Array.from(document.querySelectorAll('[role="option"]')).map(option => option.textContent),
+  ).toEqual(['Same resource name · item:ore'])
   click(resourceOption('Same resource name · item:ore'))
   expect(visibleIds()).toEqual(['a'])
   click(resourceControl())
   expect(resourceOption('Same resource name · fluid:ore')).toBeDefined()
-  expect(Array.from(document.querySelectorAll('button[aria-expanded] span')).map(header => header.textContent)).not.toContain('Empty area')
+  expect(
+    Array.from(document.querySelectorAll('button[aria-expanded] span')).map(
+      header => header.textContent,
+    ),
+  ).not.toContain('Empty area')
 })
 
 it('combines group-name search with resource and machine-state filters without mutating selection or history', () => {
-  seedFilterObjects(); render()
-  const canvas = useCanvasStore.getState(), recipes = useRecipeStore.getState()
+  seedFilterObjects()
+  render()
+  const canvas = useCanvasStore.getState(),
+    recipes = useRecipeStore.getState()
   filter('workspace.searchObjects', 'Shared area')
   resourceFilter('item:ore')
   filter('workspace.filterOperation', 'running')
   expect(visibleIds()).toEqual(['a'])
   filter('workspace.filterOperation', 'idle')
   expect(visibleIds()).toEqual([])
-  expect(Array.from(document.querySelectorAll('button[aria-expanded] span')).map(header => header.textContent)).not.toContain('Shared area')
+  expect(
+    Array.from(document.querySelectorAll('button[aria-expanded] span')).map(
+      header => header.textContent,
+    ),
+  ).not.toContain('Shared area')
   expect(useCanvasStore.getState()).toBe(canvas)
   expect(useRecipeStore.getState()).toBe(recipes)
   expect(onGroup).not.toHaveBeenCalled()
@@ -157,7 +259,8 @@ it('combines group-name search with resource and machine-state filters without m
 })
 
 it('uses only current accepted evidence and explains unknown states for stale results', () => {
-  seedFilterObjects(); render()
+  seedFilterObjects()
+  render()
   filter('workspace.filterOperation', 'running')
   expect(visibleIds()).toEqual(['a'])
   act(() => useCanvasStore.setState({ calculationStatus: 'stale' }))
@@ -168,7 +271,8 @@ it('uses only current accepted evidence and explains unknown states for stale re
 })
 
 it('keeps a vanished selected resource explicit until clearing all filters, while retaining sort', () => {
-  const canvas = seedFilterObjects(); render()
+  const canvas = seedFilterObjects()
+  render()
   resourceFilter('item:ore')
   act(() => canvas.setNodes(useCanvasStore.getState().nodes.filter(node => node.id !== 'a')))
   expect(resourceControl().value).toBe('Same resource name · item:ore')
@@ -191,7 +295,8 @@ it('keeps a vanished selected resource explicit until clearing all filters, whil
 })
 
 it('selects only matching rows explicitly while whole-group selection keeps every group member', () => {
-  seedFilterObjects(); render()
+  seedFilterObjects()
+  render()
   resourceFilter('item:ore')
   const before = useCanvasStore.getState()
   click(button('workspace.selectMatches{"count":1}'))

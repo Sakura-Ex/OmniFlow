@@ -1,6 +1,9 @@
 import { applyGraphNodeChanges } from '../flowNodeAdapter'
 import { configureEndpointPorts } from '@/features/calculation/endpointConfiguration'
-import { emptyNetworkConfiguration, type NetworkConfiguration } from '@/common/schemas/network.schema'
+import {
+  emptyNetworkConfiguration,
+  type NetworkConfiguration,
+} from '@/common/schemas/network.schema'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import type { UnitSnapshot } from '@/common/types/units'
 import { normalizeGraph } from '@/features/canvas/graphDocument'
@@ -21,11 +24,16 @@ import { useCanvasStore } from '@/features/canvas/canvas.store'
  *          React Flow-compatible change handlers (`onNodesChange`,
  *          `onEdgesChange`), and mutable refs (`nodesRef`, `edgesRef`).
  */
-export function useCanvasState(initialNodes: Node[], initialEdges: Edge[], initialConfiguration?: NetworkConfiguration, initialEnvironment?: UnitSnapshot) {
-  const nodes = useCanvasStore((s) => s.nodes)
-  const edges = useCanvasStore((s) => s.edges)
-  const setNodes = useCanvasStore((s) => s.setNodes)
-  const setEdges = useCanvasStore((s) => s.setEdges)
+export function useCanvasState(
+  initialNodes: Node[],
+  initialEdges: Edge[],
+  initialConfiguration?: NetworkConfiguration,
+  initialEnvironment?: UnitSnapshot,
+) {
+  const nodes = useCanvasStore(s => s.nodes)
+  const edges = useCanvasStore(s => s.edges)
+  const setNodes = useCanvasStore(s => s.setNodes)
+  const setEdges = useCanvasStore(s => s.setEdges)
 
   const nodesRef = useRef(nodes.length > 0 ? nodes : initialNodes)
   const edgesRef = useRef(edges.length > 0 ? edges : initialEdges)
@@ -43,19 +51,33 @@ export function useCanvasState(initialNodes: Node[], initialEdges: Edge[], initi
     useRecipeStore.getState().loadAll(graph.recipes)
     setNodes(graph.nodes)
     setEdges(graph.edges)
-    useCanvasStore.getState().setNetworkConfiguration(graph.nodes.reduce((configuration, node) => configureEndpointPorts(configuration, node, useSettingsStore.getState().units), initialConfiguration ?? emptyNetworkConfiguration()))
+    useCanvasStore
+      .getState()
+      .setNetworkConfiguration(
+        graph.nodes.reduce(
+          (configuration, node) =>
+            configureEndpointPorts(configuration, node, useSettingsStore.getState().units),
+          initialConfiguration ?? emptyNetworkConfiguration(),
+        ),
+      )
     nodesRef.current = graph.nodes
     edgesRef.current = graph.edges
     initRef.current = true
   }, [initialNodes, initialEdges, initialConfiguration, initialEnvironment, setNodes, setEdges])
 
-  const onNodesChange = useCallback((changes: NodeChange[]) => {
-    setNodes(applyGraphNodeChanges(changes, nodesRef.current))
-  }, [setNodes])
+  const onNodesChange = useCallback(
+    (changes: NodeChange[]) => {
+      setNodes(applyGraphNodeChanges(changes, nodesRef.current))
+    },
+    [setNodes],
+  )
 
-  const onEdgesChange = useCallback((changes: EdgeChange[]) => {
-    setEdges(applyEdgeChanges(changes, edgesRef.current))
-  }, [setEdges])
+  const onEdgesChange = useCallback(
+    (changes: EdgeChange[]) => {
+      setEdges(applyEdgeChanges(changes, edgesRef.current))
+    },
+    [setEdges],
+  )
 
   return {
     nodes,

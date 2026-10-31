@@ -6,8 +6,14 @@ import { captureDocument } from '@/features/file-io/captureDocument'
 describe('workspace preferences', () => {
   it('recovers malformed and older local preferences', () => {
     expect(parseWorkspacePreferences(null)).toEqual({ objects: true, properties: false })
-    expect(parseWorkspacePreferences({ objects: 'false', properties: 1 })).toEqual({ objects: true, properties: false })
-    expect(parseWorkspacePreferences({ objects: false, properties: true })).toEqual({ objects: false, properties: true })
+    expect(parseWorkspacePreferences({ objects: 'false', properties: 1 })).toEqual({
+      objects: true,
+      properties: false,
+    })
+    expect(parseWorkspacePreferences({ objects: false, properties: true })).toEqual({
+      objects: false,
+      properties: true,
+    })
   })
   it('keeps panel choices outside the document and result lifecycle', () => {
     const before = captureDocument()

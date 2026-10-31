@@ -8,18 +8,24 @@ import responses from '../../../fixtures/diagnostics/responses.json'
 import { ParameterScanResults } from './ParameterScanResults'
 
 const sample = (value: number) => {
-  const input = compilerFixture(), model = compileNetwork(input)
+  const input = compilerFixture(),
+    model = compileNetwork(input)
   const response = LPResponseSchema.parse(responses[0].response)
   response.solution!.values = model.request.variables.map((_, column) => value + column * 10)
   return { status: response.status, value, input, model, response }
 }
 const run = (points: ParameterScanRun['points']): ParameterScanRun => ({
-  status: 'complete', parameter: { kind: 'operation', nodeId: 'r' }, before: 1, unit: 'operating_equivalent',
-  values: points.map(point => point.value), points,
+  status: 'complete',
+  parameter: { kind: 'operation', nodeId: 'r' },
+  before: 1,
+  unit: 'operating_equivalent',
+  values: points.map(point => point.value),
+  points,
 })
 
 it('maps cross-sample quantities by meaning and each model column, with single-point installation evidence', () => {
-  const first = sample(2), second = sample(3)
+  const first = sample(2),
+    second = sample(3)
   second.model.request.variables.reverse()
   second.model.provenance.variables.reverse()
   second.response.solution!.values.reverse()
@@ -36,11 +42,23 @@ it('maps cross-sample quantities by meaning and each model column, with single-p
 })
 
 it('retains limited feasible quantities but leaves unsolved and invalid samples unknown', () => {
-  const limited = sample(2), infeasible = sample(3)
+  const limited = sample(2),
+    infeasible = sample(3)
   limited.status = limited.response.status = 'limit_reached'
   infeasible.status = infeasible.response.status = 'infeasible'
   infeasible.response.solution = null
-  const result = run([limited, infeasible, { status: 'invalid_input', value: 4, input: compilerFixture(), model: null, response: null, error: '<bad input>' }])
+  const result = run([
+    limited,
+    infeasible,
+    {
+      status: 'invalid_input',
+      value: 4,
+      input: compilerFixture(),
+      model: null,
+      response: null,
+      error: '<bad input>',
+    },
+  ])
   result.status = 'budget_exhausted'
   const html = renderToStaticMarkup(<ParameterScanResults result={result} />)
   expect(html).toContain('输入无效')
@@ -56,7 +74,8 @@ it('retains limited feasible quantities but leaves unsolved and invalid samples 
 })
 
 it('does not combine quantities whose captured units or meaning changed', () => {
-  const first = sample(2), changed = sample(3)
+  const first = sample(2),
+    changed = sample(3)
   changed.model.environment = structuredClone(changed.model.environment)
   changed.model.environment.ticksPerSecond = 60
   const html = renderToStaticMarkup(<ParameterScanResults result={run([first, changed])} />)

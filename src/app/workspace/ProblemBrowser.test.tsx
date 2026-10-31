@@ -15,25 +15,47 @@ it('allows explicit inspection of an empty document without asserting feasibilit
   expect(document.activeElement).toBe(required('summary'))
 })
 it('shows unlocated service errors as explanations rather than navigation controls', () => {
-  useCanvasStore.setState({ error: 'server unavailable', calculationIssues: [{ code: 'service', message: 'transport failed', path: [] }] })
+  useCanvasStore.setState({
+    error: 'server unavailable',
+    calculationIssues: [{ code: 'service', message: 'transport failed', path: [] }],
+  })
   const { host } = mount(<ProblemBrowser openRequest={0} onLocate={() => {}} />)
   expect(host.textContent).toContain('server unavailable')
   expect(host.textContent).toContain('transport failed')
   expect(host.querySelector('button')).toBeNull()
 })
 it('keeps explicit node evidence locatable without changing selection', () => {
-  useCanvasStore.setState({ nodes: [{ id: 'source', type: 'sourceNode', position: { x: 0, y: 0 }, data: { ports: [] } }], calculationIssues: [{ node_id: 'source', code: 'invalid', message: 'invalid boundary', path: [] }] })
+  useCanvasStore.setState({
+    nodes: [{ id: 'source', type: 'sourceNode', position: { x: 0, y: 0 }, data: { ports: [] } }],
+    calculationIssues: [
+      { node_id: 'source', code: 'invalid', message: 'invalid boundary', path: [] },
+    ],
+  })
   const onLocate = vi.fn()
   const before = useCanvasStore.getState()
   const { host } = mount(<ProblemBrowser openRequest={0} onLocate={onLocate} />)
-  const location = Array.from(host.querySelectorAll('button')).find(button => button.textContent?.includes('invalid boundary'))
+  const location = Array.from(host.querySelectorAll('button')).find(button =>
+    button.textContent?.includes('invalid boundary'),
+  )
   expect(location).toBeDefined()
   click(location!)
   expect(onLocate).toHaveBeenCalledWith(expect.objectContaining({ nodeIds: ['source'] }))
   expect(useCanvasStore.getState()).toBe(before)
 })
 it('does not present stale reached limits as current evidence', () => {
-  useCanvasStore.setState({ calculationStatus: 'stale', activeLimits: [{ id: 'limit', slack: 0, atLimit: true, nodeIds: ['old-limit-node'], portKeys: [], benefit: 'unknown' }] })
+  useCanvasStore.setState({
+    calculationStatus: 'stale',
+    activeLimits: [
+      {
+        id: 'limit',
+        slack: 0,
+        atLimit: true,
+        nodeIds: ['old-limit-node'],
+        portKeys: [],
+        benefit: 'unknown',
+      },
+    ],
+  })
   const { host } = mount(<ProblemBrowser openRequest={1} onLocate={() => {}} />)
   expect(host.textContent).not.toContain('old-limit-node')
 })
@@ -42,34 +64,37 @@ it.each([
   { request: 0, collapse: 'escape' },
   { request: 1, collapse: 'escape' },
   { request: 1, collapse: 'summary' },
-])('restores all evidence and focus after filtering and $collapse from request $request', async ({ request, collapse }) => {
-  useCanvasStore.setState({ error: 'server unavailable' })
-  const onLocate = vi.fn()
-  // App keys this panel by the menu request so each explicit open starts a fresh view.
-  const view = mount(<ProblemBrowser key={request} openRequest={request} onLocate={onLocate} />)
-  const details = required<HTMLDetailsElement>('details')
-  const select = required<HTMLSelectElement>('select')
-  const summary = required<HTMLElement>('summary')
-  change(select, 'structure')
-  expect(view.host.textContent).not.toContain('server unavailable')
-  if (collapse === 'escape') {
-    key(select, 'Escape')
-    expect(document.activeElement).toBe(summary)
-  } else {
-    click(summary)
-    await eventually(() => expect(details.open).toBe(false))
-  }
-  expect(details.open).toBe(false)
-  const outside = document.body.appendChild(document.createElement('button'))
-  outside.focus()
-  view.render(<ProblemBrowser key={request + 1} openRequest={request + 1} onLocate={onLocate} />)
-  expect(details.isConnected).toBe(false)
-  expect(required<HTMLDetailsElement>('details').open).toBe(true)
-  expect(required<HTMLSelectElement>('select').value).toBe('all')
-  expect(view.host.textContent).toContain('server unavailable')
-  expect(document.activeElement).toBe(required('summary'))
-  expect(onLocate).not.toHaveBeenCalled()
-})
+])(
+  'restores all evidence and focus after filtering and $collapse from request $request',
+  async ({ request, collapse }) => {
+    useCanvasStore.setState({ error: 'server unavailable' })
+    const onLocate = vi.fn()
+    // App keys this panel by the menu request so each explicit open starts a fresh view.
+    const view = mount(<ProblemBrowser key={request} openRequest={request} onLocate={onLocate} />)
+    const details = required<HTMLDetailsElement>('details')
+    const select = required<HTMLSelectElement>('select')
+    const summary = required<HTMLElement>('summary')
+    change(select, 'structure')
+    expect(view.host.textContent).not.toContain('server unavailable')
+    if (collapse === 'escape') {
+      key(select, 'Escape')
+      expect(document.activeElement).toBe(summary)
+    } else {
+      click(summary)
+      await eventually(() => expect(details.open).toBe(false))
+    }
+    expect(details.open).toBe(false)
+    const outside = document.body.appendChild(document.createElement('button'))
+    outside.focus()
+    view.render(<ProblemBrowser key={request + 1} openRequest={request + 1} onLocate={onLocate} />)
+    expect(details.isConnected).toBe(false)
+    expect(required<HTMLDetailsElement>('details').open).toBe(true)
+    expect(required<HTMLSelectElement>('select').value).toBe('all')
+    expect(view.host.textContent).toContain('server unavailable')
+    expect(document.activeElement).toBe(required('summary'))
+    expect(onLocate).not.toHaveBeenCalled()
+  },
+)
 
 it('preserves filters, collapsed state and external focus on store updates and unchanged requests', () => {
   useCanvasStore.setState({ error: 'first error' })

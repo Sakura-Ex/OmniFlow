@@ -112,7 +112,7 @@ export function RecipeCoreSettings(props: RecipeCoreSettingsProps) {
         <Combobox
           value={recipeTypeId}
           aria-label={t('canvas.recipe_type')}
-          options={recipeTypes.map((item) => ({
+          options={recipeTypes.map(item => ({
             value: item.id,
             label: recipeTypeDisplayName(item.id, item.name),
           }))}
@@ -125,13 +125,15 @@ export function RecipeCoreSettings(props: RecipeCoreSettingsProps) {
         <input
           type="text"
           value={machineName}
-          onChange={(event) => onMachineNameChange(event.target.value)}
+          onChange={event => onMachineNameChange(event.target.value)}
         />
       </label>
 
       <label className={editorStyles['recipe-editor__field']}>
         <span>{t('canvas.base_duration_s')}</span>
-        <div className={`${editorStyles['recipe-editor__row']} ${editorStyles['recipe-editor__row--utility-no-buttons']}`}>
+        <div
+          className={`${editorStyles['recipe-editor__row']} ${editorStyles['recipe-editor__row--utility-no-buttons']}`}
+        >
           <span className={editorStyles['recipe-editor__row-label']}>{t('canvas.duration')}</span>
           <div className={editorStyles['recipe-editor__input-wrap']}>
             <input
@@ -139,7 +141,7 @@ export function RecipeCoreSettings(props: RecipeCoreSettingsProps) {
               min={0}
               step={0.05}
               value={baseDurationSeconds}
-              onChange={(event) => onBaseDurationChange(Number(event.target.value) || 0)}
+              onChange={event => onBaseDurationChange(Number(event.target.value) || 0)}
             />
             <span className={editorStyles['recipe-editor__input-suffix']}>s</span>
           </div>
@@ -160,7 +162,7 @@ export function RecipeCoreSettings(props: RecipeCoreSettingsProps) {
                 <TraitEditor
                   key={traitKey}
                   value={typeConfiguration?.[traitKey] ?? traitDefinition.default}
-                  onChange={(value) => onTypeConfigurationChange(traitKey, value)}
+                  onChange={value => onTypeConfigurationChange(traitKey, value)}
                 />
               )
             }
@@ -193,17 +195,19 @@ export function RecipeCoreSettings(props: RecipeCoreSettingsProps) {
           <>
             {utilityItems.map((item, index) => (
               <p className={editorStyles['recipe-editor__empty']} key={item.portId ?? index}>
-                {item.is_utility_output ? t('canvas.outputs') : t('canvas.inputs')} · {item.id || t('canvas.unnamed_resource')}
+                {item.is_utility_output ? t('canvas.outputs') : t('canvas.inputs')} ·{' '}
+                {item.id || t('canvas.unnamed_resource')}
               </p>
             ))}
             <details
               open={utilityEditorOpen}
-              onToggle={(event) => setUtilityEditorOpen(event.currentTarget.open)}
+              onToggle={event => setUtilityEditorOpen(event.currentTarget.open)}
             >
               <summary className={editorStyles['recipe-settings__utility-label-text']}>
                 <span className={editorStyles.summaryIcon}>
                   <Icon name="chevronRight" size={13} />
-                </span> {t('canvas.edit_utility_usage')}
+                </span>{' '}
+                {t('canvas.edit_utility_usage')}
               </summary>
               <ResourceDefinitionList<UtilityItem>
                 items={utilityItems}
@@ -217,13 +221,13 @@ export function RecipeCoreSettings(props: RecipeCoreSettingsProps) {
                 onIoTToggleItem={(_index, item) => onToggleUtilityIO(item)}
                 rateMap={utilityRateMap}
                 categoryOptions={categoryOptions}
-                getCanDelete={(item) => !isFixedUtility(item)}
-                getAmountLocked={(item) => isUtilityFieldLocked(item, 'amount')}
-                getRoutingLocked={(item) => isUtilityFieldLocked(item, 'routing_mode')}
-                getCategoryLocked={(item) => isUtilityFieldLocked(item, 'category')}
-                getIdLocked={(item) => isUtilityFieldLocked(item, 'id')}
-                getTimeBaseLocked={(item) => isUtilityFieldLocked(item, 'time_base')}
-                getProbabilityLocked={(item) => isUtilityFieldLocked(item, 'probability')}
+                getCanDelete={item => !isFixedUtility(item)}
+                getAmountLocked={item => isUtilityFieldLocked(item, 'amount')}
+                getRoutingLocked={item => isUtilityFieldLocked(item, 'routing_mode')}
+                getCategoryLocked={item => isUtilityFieldLocked(item, 'category')}
+                getIdLocked={item => isUtilityFieldLocked(item, 'id')}
+                getTimeBaseLocked={item => isUtilityFieldLocked(item, 'time_base')}
+                getProbabilityLocked={item => isUtilityFieldLocked(item, 'probability')}
                 getIoToggleLocked={isFixedUtility}
               />
             </details>
@@ -235,32 +239,36 @@ export function RecipeCoreSettings(props: RecipeCoreSettingsProps) {
         <summary>
           <span className={editorStyles.summaryIcon}>
             <Icon name="chevronRight" size={13} />
-          </span> {t('canvas.advanced_how_usage_scales_with_equipment')}
+          </span>{' '}
+          {t('canvas.advanced_how_usage_scales_with_equipment')}
         </summary>
-        {scalingPorts.flatMap(({ group, ports }) => ports.map((port, index) => (
-          <label className={layoutStyles.scalingField} key={port.portId ?? group + index}>
-            <span>{scalingGroupLabel(group)} · {port.id || t('canvas.unnamed_resource')}</span>
-            <Combobox
-              disabled={isUtilityFieldLocked(port, 'scaling')}
-              value={port.scaling ?? 'per_cycle'}
-              aria-label={t('canvas.scaling_mode', {
-                p0: scalingGroupLabel(group),
-                p1: port.id || t('canvas.unnamed_resource'),
-              })}
-              onChange={(value) => onPortScalingChange(
-                group,
-                index,
-                value as Resource['scaling'],
-              )}
-              options={[
-                { value: 'per_cycle', label: t('canvas.per_recipe_cycle') },
-                { value: 'per_parallel_slot', label: t('canvas.per_parallel_slot') },
-                { value: 'per_running_machine', label: t('canvas.per_running_machine') },
-                { value: 'per_installed_machine', label: t('canvas.per_installed_machine_fixed_load') },
-              ]}
-            />
-          </label>
-        )))}
+        {scalingPorts.flatMap(({ group, ports }) =>
+          ports.map((port, index) => (
+            <label className={layoutStyles.scalingField} key={port.portId ?? group + index}>
+              <span>
+                {scalingGroupLabel(group)} · {port.id || t('canvas.unnamed_resource')}
+              </span>
+              <Combobox
+                disabled={isUtilityFieldLocked(port, 'scaling')}
+                value={port.scaling ?? 'per_cycle'}
+                aria-label={t('canvas.scaling_mode', {
+                  p0: scalingGroupLabel(group),
+                  p1: port.id || t('canvas.unnamed_resource'),
+                })}
+                onChange={value => onPortScalingChange(group, index, value as Resource['scaling'])}
+                options={[
+                  { value: 'per_cycle', label: t('canvas.per_recipe_cycle') },
+                  { value: 'per_parallel_slot', label: t('canvas.per_parallel_slot') },
+                  { value: 'per_running_machine', label: t('canvas.per_running_machine') },
+                  {
+                    value: 'per_installed_machine',
+                    label: t('canvas.per_installed_machine_fixed_load'),
+                  },
+                ]}
+              />
+            </label>
+          )),
+        )}
       </details>
     </section>
   )

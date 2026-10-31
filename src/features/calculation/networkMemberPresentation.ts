@@ -11,11 +11,16 @@ import type { NetworkMember } from './networkOverview'
  */
 export function networkMemberFormatters(member: NetworkMember, environment: UnitSnapshot) {
   const units = new UnitSystem(environment)
-  const expression = member.port.displayUnit ?? member.port.unit ?? defaultResourceUnit(member.port.category, member.port.id)
+  const expression =
+    member.port.displayUnit ??
+    member.port.unit ??
+    defaultResourceUnit(member.port.category, member.port.id)
   const unit = units.expression(expression).toString()
   const declared = member.port.unit ?? defaultResourceUnit(member.port.category, member.port.id)
-  const asUnit = (value: typeof expression) => member.policy.semantics.kind === 'flow'
-    ? units.rateQuantity(1, value, 'rate_per_sec', 1).unit : units.expression(value)
+  const asUnit = (value: typeof expression) =>
+    member.policy.semantics.kind === 'flow'
+      ? units.rateQuantity(1, value, 'rate_per_sec', 1).unit
+      : units.expression(value)
   asUnit(expression).conversionScale(asUnit(declared))
   const quantityScale = units.registry.normalize(expression).scale
   const rateScale = units.toRate(1, expression, 'rate_per_sec', 1)

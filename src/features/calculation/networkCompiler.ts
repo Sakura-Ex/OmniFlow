@@ -18,11 +18,37 @@ export type { CompiledNetwork, ModelOrigin, NetworkCompileInput } from './networ
 export function compileNetwork(input: NetworkCompileInput): CompiledNetwork {
   const environment = input.environment ?? DEFAULT_UNIT_SNAPSHOT
   const units = new UnitSystem(environment)
-  const configuration = NetworkConfigurationSchema.parse(input.configuration ?? emptyNetworkConfiguration())
+  const configuration = NetworkConfigurationSchema.parse(
+    input.configuration ?? emptyNetworkConfiguration(),
+  )
   const collected = collectPorts(input, environment, units, configuration)
   const networks = assembleNetworks(collected, input.edges, configuration)
   const { mathematical, ports, provenance } = assembleModel(collected, networks, configuration)
-  const modelFingerprint = fingerprint({ mathematical, environment, configuration, recipes: Object.fromEntries(Object.entries(collected.recipes).map(([id, recipe]) => [id, recipe.cache_key])) })
-  const request = LPRequestSchema.parse({ schema_version: LP_SCHEMA_VERSION, request_id: input.requestId, document_revision: input.documentRevision, compiler_fingerprint: modelFingerprint, ...mathematical, solver_options: { time_limit_ms: input.timeLimitMs ?? 10000 } })
-  return { environment, configuration, recipeDefinitions: structuredClone(input.recipes), request, fingerprint: modelFingerprint, ports, nets: networks.nets, recipes: collected.recipes, provenance }
+  const modelFingerprint = fingerprint({
+    mathematical,
+    environment,
+    configuration,
+    recipes: Object.fromEntries(
+      Object.entries(collected.recipes).map(([id, recipe]) => [id, recipe.cache_key]),
+    ),
+  })
+  const request = LPRequestSchema.parse({
+    schema_version: LP_SCHEMA_VERSION,
+    request_id: input.requestId,
+    document_revision: input.documentRevision,
+    compiler_fingerprint: modelFingerprint,
+    ...mathematical,
+    solver_options: { time_limit_ms: input.timeLimitMs ?? 10000 },
+  })
+  return {
+    environment,
+    configuration,
+    recipeDefinitions: structuredClone(input.recipes),
+    request,
+    fingerprint: modelFingerprint,
+    ports,
+    nets: networks.nets,
+    recipes: collected.recipes,
+    provenance,
+  }
 }

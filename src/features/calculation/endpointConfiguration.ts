@@ -14,20 +14,43 @@ import { portKey } from '@/common/utils/portAddress'
  * @param environment - Captured unit environment.
  * @returns Policies including new persistent endpoint ports.
  */
-export function configureEndpointPorts(configuration: NetworkConfiguration, node: Node, environment: UnitSnapshot): NetworkConfiguration {
+export function configureEndpointPorts(
+  configuration: NetworkConfiguration,
+  node: Node,
+  environment: UnitSnapshot,
+): NetworkConfiguration {
   if (node.type !== 'sourceNode' && node.type !== 'targetNode') return configuration
   const units = new UnitSystem(environment)
   const ports = { ...configuration.ports }
   for (const port of identifyPorts<EndpointPort>(node.data.ports ?? [], 'endpoint')) {
     const key = portKey(node.id, port.portId)
     if (ports[key]) continue
-    const amount = units.toRate(port.amount, port.unit ?? defaultResourceUnit(port.category, port.id), 'rate_per_sec', 1)
+    const amount = units.toRate(
+      port.amount,
+      port.unit ?? defaultResourceUnit(port.category, port.id),
+      'rate_per_sec',
+      1,
+    )
     const mode = node.data.mode ?? (node.type === 'sourceNode' ? 'infinite' : 'maximize')
-    ports[key] = { scopeId: 'document', busId: 'default', semantics: { kind: 'flow' }, boundary: node.type === 'sourceNode'
-      ? { kind: 'source', capacity: mode === 'limit' ? amount : null }
-      : mode === 'overflow'
-        ? { kind: 'spill', capacity: null }
-        : { kind: 'delivery', mode: mode === 'maximize' ? 'maximize' : 'at_least', amount: mode === 'maximize' ? 0 : amount, capacity: null, ...(mode === 'maximize' ? { objective: { priority: 0, weight: 1, scale: amount > 0 ? amount : 1 } } : {}) } }
+    ports[key] = {
+      scopeId: 'document',
+      busId: 'default',
+      semantics: { kind: 'flow' },
+      boundary:
+        node.type === 'sourceNode'
+          ? { kind: 'source', capacity: mode === 'limit' ? amount : null }
+          : mode === 'overflow'
+            ? { kind: 'spill', capacity: null }
+            : {
+                kind: 'delivery',
+                mode: mode === 'maximize' ? 'maximize' : 'at_least',
+                amount: mode === 'maximize' ? 0 : amount,
+                capacity: null,
+                ...(mode === 'maximize'
+                  ? { objective: { priority: 0, weight: 1, scale: amount > 0 ? amount : 1 } }
+                  : {}),
+              },
+    }
   }
   return { ...configuration, ports }
 }

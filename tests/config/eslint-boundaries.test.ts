@@ -19,30 +19,56 @@ describe('ESLint architecture boundaries', () => {
     ['src/common/types/lp.ts', '@/common/utils/resourceId', true],
     ['src/common/types/resource.ts', '@/common/utils/errorMessage', true],
     ['src/common/types/recipe.ts', '@/common/utils/errorMessage', true],
-  ])('limits LP diagnostic conversion to its exact dependency: %s → %s', async (filePath, specifier, forbidden) => {
-    const [result] = await eslint.lintText(`import '${specifier}'\n`, { filePath })
-    expect(result?.messages.some(message => message.fatal)).toBe(false)
-    const boundaryRules = result?.messages.map(message => message.ruleId).filter(ruleId => ruleId?.startsWith('boundaries/'))
-    if (forbidden) expect(boundaryRules).toContain('boundaries/element-types')
-    else expect(boundaryRules).toEqual([])
-  })
+  ])(
+    'limits LP diagnostic conversion to its exact dependency: %s → %s',
+    async (filePath, specifier, forbidden) => {
+      const [result] = await eslint.lintText(`import '${specifier}'\n`, { filePath })
+      expect(result?.messages.some(message => message.fatal)).toBe(false)
+      const boundaryRules = result?.messages
+        .map(message => message.ruleId)
+        .filter(ruleId => ruleId?.startsWith('boundaries/'))
+      if (forbidden) expect(boundaryRules).toContain('boundaries/element-types')
+      else expect(boundaryRules).toEqual([])
+    },
+  )
 
   it.each([
-    ['src/common/types/resource.ts', "import type { UnitSystem } from '@/common/units/UnitSystem'; export type Allowed = UnitSystem", false],
+    [
+      'src/common/types/resource.ts',
+      "import type { UnitSystem } from '@/common/units/UnitSystem'; export type Allowed = UnitSystem",
+      false,
+    ],
     ['src/common/types/resource.ts', "import '@/common/units/UnitSystem'", true],
-    ['src/common/types/recipe.ts', "import type { UnitSystem } from '@/common/units/UnitSystem'; export type Allowed = UnitSystem", true],
+    [
+      'src/common/types/recipe.ts',
+      "import type { UnitSystem } from '@/common/units/UnitSystem'; export type Allowed = UnitSystem",
+      true,
+    ],
     ['src/data/recipeTypes/gtUnits.ts', "import '@/common/units/defaults'", false],
-    ['src/data/recipeTypes/gtUnits.ts', "import type { UnitSystem } from '@/common/units/UnitSystem'; export type Allowed = UnitSystem", false],
+    [
+      'src/data/recipeTypes/gtUnits.ts',
+      "import type { UnitSystem } from '@/common/units/UnitSystem'; export type Allowed = UnitSystem",
+      false,
+    ],
     ['src/data/recipeTypes/gtElectric.ts', "import '@/common/units/defaults'", true],
     ['src/data/recipeTypes/gtPower.ts', "import '@/common/numeric/finiteArithmetic'", false],
     ['src/data/recipeTypes/gtElectric.ts', "import '@/features/modifier/modifier.pipeline'", true],
     ['src/data/recipeTypes/gtUnits.ts', "import '@/features/settings/settings.store'", true],
-    ['src/data/recipeTypes/gtPower.ts', "import '@/features/recipe/recipeTypes/gtElectric/EnergyHatchesEditor'", true],
-  ])('limits recipe type infrastructure dependencies for %s: %s', async (filePath, source, forbidden) => {
-    const [result] = await eslint.lintText(source, { filePath })
-    expect(result!.messages.some(message => message.fatal)).toBe(false)
-    expect(result!.messages.some(message => message.ruleId === 'boundaries/element-types')).toBe(forbidden)
-  })
+    [
+      'src/data/recipeTypes/gtPower.ts',
+      "import '@/features/recipe/recipeTypes/gtElectric/EnergyHatchesEditor'",
+      true,
+    ],
+  ])(
+    'limits recipe type infrastructure dependencies for %s: %s',
+    async (filePath, source, forbidden) => {
+      const [result] = await eslint.lintText(source, { filePath })
+      expect(result!.messages.some(message => message.fatal)).toBe(false)
+      expect(result!.messages.some(message => message.ruleId === 'boundaries/element-types')).toBe(
+        forbidden,
+      )
+    },
+  )
   let unknownDirectory: string
   let unknownModule: string
   const probeDirectories: string[] = []
@@ -59,12 +85,16 @@ describe('ESLint architecture boundaries', () => {
       unclassifiedFiles[location] = relative(root, file).replaceAll('\\', '/')
     }
     unknownDirectory = probeDirectories[0]!
-    unknownModule = relative(join(root, 'src'), join(unknownDirectory, 'module.ts')).replaceAll('\\', '/')
+    unknownModule = relative(join(root, 'src'), join(unknownDirectory, 'module.ts')).replaceAll(
+      '\\',
+      '/',
+    )
   })
 
   afterAll(async () => {
     for (const directory of probeDirectories) {
-      if (!directory.startsWith(join(root, 'src') + sep)) throw new Error('Unexpected boundary fixture path')
+      if (!directory.startsWith(join(root, 'src') + sep))
+        throw new Error('Unexpected boundary fixture path')
       await rm(directory, { recursive: true, force: true })
     }
   })
@@ -84,19 +114,32 @@ describe('ESLint architecture boundaries', () => {
       ['@/common/types/recipe', null],
       ['@/assets/react.svg', null],
     ] as const) {
-      const [result] = await eslint.lintText(`${syntax.replace('TARGET', specifier)}\n`, { filePath: 'src/common/utils/id.ts' })
-      expect(result.messages.some(message => message.fatal), specifier).toBe(false)
-      expect(result.messages.map(message => message.ruleId), specifier).not.toContain('no-restricted-syntax')
-      const boundaryRules = result.messages.map(message => message.ruleId).filter(ruleId => ruleId?.startsWith('boundaries/'))
+      const [result] = await eslint.lintText(`${syntax.replace('TARGET', specifier)}\n`, {
+        filePath: 'src/common/utils/id.ts',
+      })
+      expect(
+        result.messages.some(message => message.fatal),
+        specifier,
+      ).toBe(false)
+      expect(
+        result.messages.map(message => message.ruleId),
+        specifier,
+      ).not.toContain('no-restricted-syntax')
+      const boundaryRules = result.messages
+        .map(message => message.ruleId)
+        .filter(ruleId => ruleId?.startsWith('boundaries/'))
       if (rule) expect(boundaryRules, specifier).toContain(rule)
       else expect(boundaryRules, specifier).toEqual([])
     }
   })
 
   it('does not allow source comments to disable architecture enforcement', async () => {
-    const [result] = await eslint.lintText("/* eslint-disable */\nimport '@/features/canvas/canvas.store'\n", {
-      filePath: 'src/common/utils/id.ts',
-    })
+    const [result] = await eslint.lintText(
+      "/* eslint-disable */\nimport '@/features/canvas/canvas.store'\n",
+      {
+        filePath: 'src/common/utils/id.ts',
+      },
+    )
     expect(result.messages.some(message => message.fatal)).toBe(false)
     expect(result.messages.map(message => message.ruleId)).toContain('boundaries/element-types')
   })
@@ -113,33 +156,55 @@ describe('ESLint architecture boundaries', () => {
   })
 
   it.each(['', 'features', 'common', 'assets'])(
-    'rejects unclassified source code under src/%s even without imports', async location => {
-      const [result] = await eslint.lintText('export const value = 1\n', { filePath: unclassifiedFiles[location] })
+    'rejects unclassified source code under src/%s even without imports',
+    async location => {
+      const [result] = await eslint.lintText('export const value = 1\n', {
+        filePath: unclassifiedFiles[location],
+      })
       expect(result.messages.some(message => message.fatal)).toBe(false)
-      expect(result.messages.map(message => message.ruleId)).toContain('boundaries/no-unknown-files')
+      expect(result.messages.map(message => message.ruleId)).toContain(
+        'boundaries/no-unknown-files',
+      )
     },
   )
 
-  it.each(['alias', 'relative', 'extensionless'])('rejects a resolved unclassified target via %s', async form => {
-    const specifier = form === 'relative' ? `../../${unknownModule}`
-      : `@/${form === 'extensionless' ? unknownModule.replace(/\.ts$/, '') : unknownModule}`
-    const [result] = await eslint.lintText(`import '${specifier}'\n`, { filePath: 'src/common/utils/id.ts' })
-    expect(result.messages.some(message => message.fatal)).toBe(false)
-    expect(result.messages.map(message => message.ruleId)).toContain('boundaries/no-unknown')
-  })
+  it.each(['alias', 'relative', 'extensionless'])(
+    'rejects a resolved unclassified target via %s',
+    async form => {
+      const specifier =
+        form === 'relative'
+          ? `../../${unknownModule}`
+          : `@/${form === 'extensionless' ? unknownModule.replace(/\.ts$/, '') : unknownModule}`
+      const [result] = await eslint.lintText(`import '${specifier}'\n`, {
+        filePath: 'src/common/utils/id.ts',
+      })
+      expect(result.messages.some(message => message.fatal)).toBe(false)
+      expect(result.messages.map(message => message.ruleId)).toContain('boundaries/no-unknown')
+    },
+  )
 
-  it.each(['src/App.tsx', 'src/main.tsx'])('applies app-shell restrictions to %s', async filePath => {
-    const [result] = await eslint.lintText("import '@/common/db/omniflowDb'\n", { filePath })
-    expect(result.messages.some(message => message.fatal)).toBe(false)
-    expect(result.messages.map(message => message.ruleId)).toContain('boundaries/element-types')
-    expect(result.messages.map(message => message.ruleId)).not.toContain('boundaries/no-unknown-files')
-  })
+  it.each(['src/App.tsx', 'src/main.tsx'])(
+    'applies app-shell restrictions to %s',
+    async filePath => {
+      const [result] = await eslint.lintText("import '@/common/db/omniflowDb'\n", { filePath })
+      expect(result.messages.some(message => message.fatal)).toBe(false)
+      expect(result.messages.map(message => message.ruleId)).toContain('boundaries/element-types')
+      expect(result.messages.map(message => message.ruleId)).not.toContain(
+        'boundaries/no-unknown-files',
+      )
+    },
+  )
 
-  it.each(['@/App.tsx', '@/main.tsx'])('prevents shared code importing shell entry point %s', async specifier => {
-    const [result] = await eslint.lintText(`import '${specifier}'\n`, { filePath: 'src/common/utils/id.ts' })
-    expect(result.messages.some(message => message.fatal)).toBe(false)
-    expect(result.messages.map(message => message.ruleId)).toContain('boundaries/element-types')
-  })
+  it.each(['@/App.tsx', '@/main.tsx'])(
+    'prevents shared code importing shell entry point %s',
+    async specifier => {
+      const [result] = await eslint.lintText(`import '${specifier}'\n`, {
+        filePath: 'src/common/utils/id.ts',
+      })
+      expect(result.messages.some(message => message.fatal)).toBe(false)
+      expect(result.messages.map(message => message.ruleId)).toContain('boundaries/element-types')
+    },
+  )
 
   it.each([
     ['src/main.tsx', './App.tsx'],
@@ -150,17 +215,28 @@ describe('ESLint architecture boundaries', () => {
     ['src/App.tsx', './assets/hero.png'],
     ['src/main.tsx', 'reactflow/dist/style.css'],
     ['src/common/utils/id.ts', 'react'],
-  ])('allows legitimate shell, asset and package dependency %s → %s', async (filePath, specifier) => {
-    const [result] = await eslint.lintText(`import '${specifier}'\n`, { filePath })
-    expect(result.messages.filter(message => message.severity === 2)).toEqual([])
-  })
+  ])(
+    'allows legitimate shell, asset and package dependency %s → %s',
+    async (filePath, specifier) => {
+      const [result] = await eslint.lintText(`import '${specifier}'\n`, { filePath })
+      expect(result.messages.filter(message => message.severity === 2)).toEqual([])
+    },
+  )
 
   it.each([
     ['src/features/calculation/networkCompiler.test.ts', '../../../fixtures/compiler/cases', false],
     ['src/app/workspace/traceSelection.test.ts', '../../../fixtures/compiler/splitterCases', false],
-    ['src/app/workspace/ParameterScanDialog.test.tsx', '../../../fixtures/compiler/splitterCases', false],
+    [
+      'src/app/workspace/ParameterScanDialog.test.tsx',
+      '../../../fixtures/compiler/splitterCases',
+      false,
+    ],
     ['src/common/types/lp.test.ts', '../../../fixtures/lp/models.json', false],
-    ['src/features/recipe-library/library.test.ts', '../../../fixtures/recipes/basic-library.json?raw', false],
+    [
+      'src/features/recipe-library/library.test.ts',
+      '../../../fixtures/recipes/basic-library.json?raw',
+      false,
+    ],
     ['src/features/calculation/networkCompiler.ts', '../../../fixtures/compiler/cases', true],
     ['src/app/workspace/modifierActions.ts', '../../../fixtures/compiler/cases', true],
     ['src/common/components/Combobox.test.tsx', '../../../tests/helpers/reactDom', false],
@@ -172,22 +248,31 @@ describe('ESLint architecture boundaries', () => {
     ['src/app/components/ProductHelpDialog.tsx', '../../../package.json', false],
     ['src/app/workspace/modifierActions.ts', '../../../package.json', true],
     ['src/common/utils/id.ts', '../../../package.json', true],
-  ])('limits fixtures to tests and package metadata to the shell: %s → %s', async (filePath, specifier, forbidden) => {
-    const [result] = await eslint.lintText(`import '${specifier}'\n`, { filePath })
-    expect(result.messages.some(message => message.fatal)).toBe(false)
-    if (forbidden) expect(result.messages.map(message => message.ruleId)).toContain('boundaries/element-types')
-    else expect(result.messages.filter(message => message.severity === 2)).toEqual([])
-  })
+  ])(
+    'limits fixtures to tests and package metadata to the shell: %s → %s',
+    async (filePath, specifier, forbidden) => {
+      const [result] = await eslint.lintText(`import '${specifier}'\n`, { filePath })
+      expect(result.messages.some(message => message.fatal)).toBe(false)
+      if (forbidden)
+        expect(result.messages.map(message => message.ruleId)).toContain('boundaries/element-types')
+      else expect(result.messages.filter(message => message.severity === 2)).toEqual([])
+    },
+  )
 
   it.each([
     ['src/app/workspace/modifierActions.ts', '@/features/modifier/batchModifierAddition', false],
     ['src/features/modifier/batchModifierAddition.ts', '@/app/workspace/modifierActions', true],
     ['src/features/modifier/batchModifierAddition.ts', '@/features/recipe/recipe.store', true],
-  ])('keeps modifier domain and application composition separate for %s', async (filePath, specifier, forbidden) => {
-    const [result] = await eslint.lintText(`import '${specifier}'\n`, { filePath })
-    expect(result.messages.some(message => message.ruleId === 'boundaries/element-types')).toBe(forbidden)
-    expect(result.messages.some(message => message.fatal)).toBe(false)
-  })
+  ])(
+    'keeps modifier domain and application composition separate for %s',
+    async (filePath, specifier, forbidden) => {
+      const [result] = await eslint.lintText(`import '${specifier}'\n`, { filePath })
+      expect(result.messages.some(message => message.ruleId === 'boundaries/element-types')).toBe(
+        forbidden,
+      )
+      expect(result.messages.some(message => message.fatal)).toBe(false)
+    },
+  )
 
   it.each([
     ['recipeSupply.ts', 'graphPorts', false],
@@ -200,11 +285,17 @@ describe('ESLint architecture boundaries', () => {
     const [result] = await eslint.lintText(`import '@/features/calculation/${target}'\n`, {
       filePath: `src/features/recipe-library/${source}`,
     })
-    expect(result.messages.some(message => message.ruleId === 'boundaries/element-types')).toBe(forbidden)
+    expect(result.messages.some(message => message.ruleId === 'boundaries/element-types')).toBe(
+      forbidden,
+    )
     expect(result.messages.some(message => message.fatal)).toBe(false)
   })
 
-  it.each(['src/features/recipe-library/recipeSupply.ts', 'src/features/recipe-library/instantiation.ts', 'src/features/calculation/graphPorts.ts'])('allows the shared port address primitive from %s', async filePath => {
+  it.each([
+    'src/features/recipe-library/recipeSupply.ts',
+    'src/features/recipe-library/instantiation.ts',
+    'src/features/calculation/graphPorts.ts',
+  ])('allows the shared port address primitive from %s', async filePath => {
     const [result] = await eslint.lintText("import '@/common/utils/portAddress'\n", { filePath })
     expect(result.messages.filter(message => message.severity === 2)).toEqual([])
   })
@@ -217,23 +308,33 @@ describe('ESLint architecture boundaries', () => {
     const [result] = await eslint.lintText(`import '${specifier}'\n`, {
       filePath: 'src/common/utils/id.ts',
     })
-    expect(result.messages.some(message => message.ruleId === 'boundaries/element-types')).toBe(true)
+    expect(result.messages.some(message => message.ruleId === 'boundaries/element-types')).toBe(
+      true,
+    )
     expect(result.messages.some(message => message.fatal)).toBe(false)
   })
 
   it('allows shared utilities importing common types with an alias', async () => {
-    const [result] = await eslint.lintText("import type { Recipe } from '@/common/types/recipe'\nexport type Allowed = Recipe\n", {
-      filePath: 'src/common/utils/id.ts',
-    })
+    const [result] = await eslint.lintText(
+      "import type { Recipe } from '@/common/types/recipe'\nexport type Allowed = Recipe\n",
+      {
+        filePath: 'src/common/utils/id.ts',
+      },
+    )
     expect(result.messages.filter(message => message.severity === 2)).toEqual([])
   })
 
   it('parses TSX and enforces boundaries for aliased TSX imports', async () => {
-    const [result] = await eslint.lintText("import '@/features/canvas/components/RecipeNode'\nexport const Shared = () => <span />\n", {
-      filePath: 'src/common/components/Combobox.tsx',
-    })
+    const [result] = await eslint.lintText(
+      "import '@/features/canvas/components/RecipeNode'\nexport const Shared = () => <span />\n",
+      {
+        filePath: 'src/common/components/Combobox.tsx',
+      },
+    )
     expect(result.messages.some(message => message.fatal)).toBe(false)
-    expect(result.messages.some(message => message.ruleId === 'boundaries/element-types')).toBe(true)
+    expect(result.messages.some(message => message.ruleId === 'boundaries/element-types')).toBe(
+      true,
+    )
   })
 
   it.each([
@@ -244,8 +345,12 @@ describe('ESLint architecture boundaries', () => {
     ['src/features/recipe/recipe.store.ts', true],
     ['src/features/recipe/hooks/useNodeOperations.ts', false],
   ])('preserves the canvas dependency policy for %s', async (filePath, forbidden) => {
-    const [result] = await eslint.lintText("import '@/features/canvas/canvas.store'\n", { filePath })
-    expect(result.messages.some(message => message.ruleId === 'boundaries/element-types')).toBe(forbidden)
+    const [result] = await eslint.lintText("import '@/features/canvas/canvas.store'\n", {
+      filePath,
+    })
+    expect(result.messages.some(message => message.ruleId === 'boundaries/element-types')).toBe(
+      forbidden,
+    )
     expect(result.messages.some(message => message.fatal)).toBe(false)
   })
 })
@@ -262,7 +367,13 @@ describe('Default L1 type-aware lint', () => {
     if (!fixture.startsWith(artifacts + sep)) throw new Error('Unexpected L1 fixture path')
     try {
       // Copy the owners unchanged. Relative project/resolver paths bind to this isolated project.
-      for (const file of ['eslint.config.js', 'eslint.audit.config.js', 'tsconfig.app.json', 'tsconfig.audit.json', 'package.json']) {
+      for (const file of [
+        'eslint.config.js',
+        'eslint.audit.config.js',
+        'tsconfig.app.json',
+        'tsconfig.audit.json',
+        'package.json',
+      ]) {
         await copyFile(join(root, file), join(fixture, file))
       }
       const scripts = JSON.parse(await readFile(join(fixture, 'package.json'), 'utf8')).scripts
@@ -275,55 +386,76 @@ describe('Default L1 type-aware lint', () => {
         { file: 'src/common/components/Safe.tsx', unsafe: false },
       ]
       const unsafeSource = 'export const parsed: { name: string } = JSON.parse("{}")\n'
-      const safeSource = [
-        'export const parsed: unknown = JSON.parse("{}")',
-        // Both assertions are necessary under the audit assumptions; L2 would reject them.
-        'export const read = (value: string | null, items: string[]) => [value!, items[0]!]',
-      ].join('\n') + '\n'
+      const safeSource =
+        [
+          'export const parsed: unknown = JSON.parse("{}")',
+          // Both assertions are necessary under the audit assumptions; L2 would reject them.
+          'export const read = (value: string | null, items: string[]) => [value!, items[0]!]',
+        ].join('\n') + '\n'
       for (const item of cases) {
         const target = join(fixture, item.file)
         await mkdir(dirname(target), { recursive: true })
         await writeFile(target, item.unsafe ? unsafeSource : safeSource)
       }
       // Real disk files are required: the CLI's single-run typed program can ignore stdin edits.
-      const lint = () => spawnSync(process.execPath, [
-        join(root, 'node_modules/eslint/bin/eslint.js'), '.', '--format', 'json',
-      ], { cwd: fixture, encoding: 'utf8' })
+      const lint = () =>
+        spawnSync(
+          process.execPath,
+          [join(root, 'node_modules/eslint/bin/eslint.js'), '.', '--format', 'json'],
+          { cwd: fixture, encoding: 'utf8' },
+        )
       const mixed = lint()
       expect(mixed.error).toBeUndefined()
       expect(mixed.status, mixed.stderr || mixed.stdout).toBe(1)
       const results = JSON.parse(mixed.stdout)
       for (const item of cases) {
-        const matches = results.filter((result: { filePath: string }) => result.filePath === join(fixture, item.file))
+        const matches = results.filter(
+          (result: { filePath: string }) => result.filePath === join(fixture, item.file),
+        )
         expect(matches, item.file).toHaveLength(1)
         const [result] = matches
         expect(result.fatalErrorCount, item.file).toBe(0)
         if (item.unsafe) {
-          expect(result.messages, item.file).toEqual(expect.arrayContaining([
-            expect.objectContaining({ ruleId: '@typescript-eslint/no-unsafe-assignment', severity: 2 }),
-          ]))
+          expect(result.messages, item.file).toEqual(
+            expect.arrayContaining([
+              expect.objectContaining({
+                ruleId: '@typescript-eslint/no-unsafe-assignment',
+                severity: 2,
+              }),
+            ]),
+          )
         } else {
           expect(result, item.file).toMatchObject({ errorCount: 0, warningCount: 0 })
         }
       }
-      for (const item of cases.filter(item => item.unsafe)) await writeFile(join(fixture, item.file), safeSource)
+      for (const item of cases.filter(item => item.unsafe))
+        await writeFile(join(fixture, item.file), safeSource)
       const safe = lint()
       expect(safe.error).toBeUndefined()
       expect(safe.status, safe.stderr || safe.stdout).toBe(0)
       const safeResults = JSON.parse(safe.stdout)
       for (const item of cases) {
-        const matches = safeResults.filter((result: { filePath: string }) => result.filePath === join(fixture, item.file))
-        expect(matches, item.file).toEqual([expect.objectContaining({ errorCount: 0, warningCount: 0, fatalErrorCount: 0 })])
+        const matches = safeResults.filter(
+          (result: { filePath: string }) => result.filePath === join(fixture, item.file),
+        )
+        expect(matches, item.file).toEqual([
+          expect.objectContaining({ errorCount: 0, warningCount: 0, fatalErrorCount: 0 }),
+        ])
       }
     } finally {
       await rm(fixture, { recursive: true, force: true })
     }
   })
 
-  it.each(['tests/config/quality-gate.test.ts', 'scripts/compat/convertMainV2.ts', 'vite.config.ts'])(
-    'keeps non-source TypeScript usable without a typed project: %s', async filePath => {
-      const [result] = await eslint.lintText('export const parsed: { name: string } = JSON.parse("{}")\n', { filePath })
-      expect(result.messages).toEqual([])
-    },
-  )
+  it.each([
+    'tests/config/quality-gate.test.ts',
+    'scripts/compat/convertMainV2.ts',
+    'vite.config.ts',
+  ])('keeps non-source TypeScript usable without a typed project: %s', async filePath => {
+    const [result] = await eslint.lintText(
+      'export const parsed: { name: string } = JSON.parse("{}")\n',
+      { filePath },
+    )
+    expect(result.messages).toEqual([])
+  })
 })

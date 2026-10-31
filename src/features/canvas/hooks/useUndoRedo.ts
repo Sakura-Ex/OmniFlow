@@ -46,27 +46,36 @@ type UseUndoRedoParams = {
  * @param root0.historyLimit - Maximum number of snapshots kept in the undo stack (defaults to 20).
  * @returns An object with `takeSnapshot`, `undo` and `redo` functions.
  */
-export function useUndoRedo({
-  setNodes,
-  setEdges,
-  historyLimit = 20,
-}: UseUndoRedoParams) {
-  const [history] = useState(() => createHistory({
-    capture: () => captureSnapshot(useCanvasStore.getState().nodes, useCanvasStore.getState().edges),
-    restore: (snapshot: Snapshot) => {
-      const canvas = useCanvasStore.getState()
-      const selectedNodes = new Set(canvas.nodes.filter(node => node.selected).map(node => node.id))
-      const selectedEdges = new Set(canvas.edges.filter(edge => edge.selected).map(edge => edge.id))
-      restoreSnapshot(snapshot)
-      setNodes(snapshot.nodes.map(node => ({ ...node, selected: selectedNodes.has(node.id) })))
-      setEdges(snapshot.edges.map(edge => ({ ...edge, selected: selectedEdges.has(edge.id) })))
-    },
-    limit: historyLimit,
-  }))
+export function useUndoRedo({ setNodes, setEdges, historyLimit = 20 }: UseUndoRedoParams) {
+  const [history] = useState(() =>
+    createHistory({
+      capture: () =>
+        captureSnapshot(useCanvasStore.getState().nodes, useCanvasStore.getState().edges),
+      restore: (snapshot: Snapshot) => {
+        const canvas = useCanvasStore.getState()
+        const selectedNodes = new Set(
+          canvas.nodes.filter(node => node.selected).map(node => node.id),
+        )
+        const selectedEdges = new Set(
+          canvas.edges.filter(edge => edge.selected).map(edge => edge.id),
+        )
+        restoreSnapshot(snapshot)
+        setNodes(snapshot.nodes.map(node => ({ ...node, selected: selectedNodes.has(node.id) })))
+        setEdges(snapshot.edges.map(edge => ({ ...edge, selected: selectedEdges.has(edge.id) })))
+      },
+      limit: historyLimit,
+    }),
+  )
   useSyncExternalStore(history.subscribe, history.getRevision, history.getRevision)
-  return { canUndo: history.canUndo(), canRedo: history.canRedo(), takeSnapshot: history.takeSnapshot,
-    commitEdit: history.commit, clearHistory: history.clear, undo: history.undo, redo: history.redo }
-
+  return {
+    canUndo: history.canUndo(),
+    canRedo: history.canRedo(),
+    takeSnapshot: history.takeSnapshot,
+    commitEdit: history.commit,
+    clearHistory: history.clear,
+    undo: history.undo,
+    redo: history.redo,
+  }
 }
 
 /**
@@ -76,12 +85,16 @@ export function useUndoRedo({
  */
 export function captureNodes(nodes: Node[]): Node[] {
   const recipes = useRecipeStore.getState().dumpAll()
-  return stripState(deepClone(nodes.map(node => {
-    if (node.type !== 'recipeNode') return mapGraphNodeData(node, stripCalculationResults)
-    const recipe = recipes[node.id]
-    if (!recipe) throw new Error(`Missing recipe: ${node.id}`)
-    return { ...node, data: stripCalculationResults(recipe) }
-  })))
+  return stripState(
+    deepClone(
+      nodes.map(node => {
+        if (node.type !== 'recipeNode') return mapGraphNodeData(node, stripCalculationResults)
+        const recipe = recipes[node.id]
+        if (!recipe) throw new Error(`Missing recipe: ${node.id}`)
+        return { ...node, data: stripCalculationResults(recipe) }
+      }),
+    ),
+  )
 }
 
 /**
@@ -101,10 +114,15 @@ export function restoreRecipes(nodes: Node[]): void {
  */
 export function captureSnapshot(nodes: Node[], edges: Edge[]): Snapshot {
   const { categories, overrides, entries } = useGlobalResourceTable.getState()
-  return { nodeDisplayMode: useNodeDisplayStore.getState().mode, groups: structuredClone(useCanvasStore.getState().groups), nodes: captureNodes(nodes), edges: stripState(deepClone(edges)),
+  return {
+    nodeDisplayMode: useNodeDisplayStore.getState().mode,
+    groups: structuredClone(useCanvasStore.getState().groups),
+    nodes: captureNodes(nodes),
+    edges: stripState(deepClone(edges)),
     networkConfiguration: structuredClone(useCanvasStore.getState().networkConfiguration),
     environment: structuredClone(useSettingsStore.getState().units),
-    registry: structuredClone({ categories, overrides, entries }) }
+    registry: structuredClone({ categories, overrides, entries }),
+  }
 }
 
 /** Restore the environment before compiling the restored recipes.
@@ -112,17 +130,42 @@ export function captureSnapshot(nodes: Node[], edges: Edge[]): Snapshot {
  */
 export function restoreSnapshot(snapshot: Snapshot): void {
   const canvas = useCanvasStore.getState()
-  const recipes = Object.fromEntries(snapshot.nodes.filter(node => node.type === 'recipeNode').map(node => { assertRecipeNodeData(node.data); return [node.id, node.data] }))
-  const sameCalculation = calculationDocumentKey(canvas.nodes, canvas.edges, useRecipeStore.getState().recipes, canvas.networkConfiguration, useSettingsStore.getState().units)
-    === calculationDocumentKey(snapshot.nodes, snapshot.edges, recipes, snapshot.networkConfiguration, snapshot.environment)
+  const recipes = Object.fromEntries(
+    snapshot.nodes
+      .filter(node => node.type === 'recipeNode')
+      .map(node => {
+        assertRecipeNodeData(node.data)
+        return [node.id, node.data]
+      }),
+  )
+  const sameCalculation =
+    calculationDocumentKey(
+      canvas.nodes,
+      canvas.edges,
+      useRecipeStore.getState().recipes,
+      canvas.networkConfiguration,
+      useSettingsStore.getState().units,
+    ) ===
+    calculationDocumentKey(
+      snapshot.nodes,
+      snapshot.edges,
+      recipes,
+      snapshot.networkConfiguration,
+      snapshot.environment,
+    )
   useNodeDisplayStore.getState().restoreMode(snapshot.nodeDisplayMode)
   useCanvasStore.setState({ groups: structuredClone(snapshot.groups) })
   if (sameCalculation) {
     // Avoid emptying recipe identities during a presentation-only restoration:
     // subscriptions would otherwise cancel a still-valid in-flight calculation.
-    if (JSON.stringify(useGlobalResourceTable.getState().entries) !== JSON.stringify(snapshot.registry.entries)
-      || JSON.stringify(useGlobalResourceTable.getState().categories) !== JSON.stringify(snapshot.registry.categories)
-      || JSON.stringify(useGlobalResourceTable.getState().overrides) !== JSON.stringify(snapshot.registry.overrides)) {
+    if (
+      JSON.stringify(useGlobalResourceTable.getState().entries) !==
+        JSON.stringify(snapshot.registry.entries) ||
+      JSON.stringify(useGlobalResourceTable.getState().categories) !==
+        JSON.stringify(snapshot.registry.categories) ||
+      JSON.stringify(useGlobalResourceTable.getState().overrides) !==
+        JSON.stringify(snapshot.registry.overrides)
+    ) {
       useGlobalResourceTable.getState().restore(structuredClone(snapshot.registry))
     }
     useRecipeStore.getState().loadAll(recipes)

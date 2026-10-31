@@ -32,12 +32,12 @@ export function createDefaultModifierState(modifierId: string): Record<string, u
  */
 export function patchModifierSchemaWithNodeResources(
   modifier: RecipeModifierDefinition,
-  outputs: Resource[]
+  outputs: Resource[],
 ): RecipeModifierDefinition {
   if (modifier.id !== 'chance_output') return modifier
 
-  const dynamicOptions = ['', ...new Set(outputs.map((o) => o.id).filter(Boolean))]
-  const ui_schema = modifier.ui_schema.map((item) => {
+  const dynamicOptions = ['', ...new Set(outputs.map(o => o.id).filter(Boolean))]
+  const ui_schema = modifier.ui_schema.map(item => {
     if (item.key !== 'targetResourceId') return item
     return {
       ...item,

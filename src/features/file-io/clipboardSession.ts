@@ -102,12 +102,18 @@ export class ClipboardSession<TIdentity, TSnapshot> {
    * @param snapshot - Current authoritative document state.
    * @returns Whether the cut may modify the shared stores.
    */
-  isCutCurrent(ticket: ClipboardCutTicket<TIdentity, TSnapshot>, identity: TIdentity, snapshot: TSnapshot): boolean {
-    return this.attached
-      && this.currentWrite?.revision === ticket.revision
-      && this.currentCut === ticket
-      && ticket.identity === identity
-      && this.sameSnapshot(ticket.snapshot, snapshot)
+  isCutCurrent(
+    ticket: ClipboardCutTicket<TIdentity, TSnapshot>,
+    identity: TIdentity,
+    snapshot: TSnapshot,
+  ): boolean {
+    return (
+      this.attached &&
+      this.currentWrite?.revision === ticket.revision &&
+      this.currentCut === ticket &&
+      ticket.identity === identity &&
+      this.sameSnapshot(ticket.snapshot, snapshot)
+    )
   }
 
   /** Finish a cut before deleting so it cannot be committed twice.

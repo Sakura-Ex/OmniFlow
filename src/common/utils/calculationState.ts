@@ -1,8 +1,16 @@
 const calculationFields = new Set([
-  '_computed', 'machines_exact', 'machines_actual', 'operating_equivalent',
-  'recommended_installed', 'fixed_installed', 'planned_installed',
-  'existing_installed', 'additional_installed', 'utilization',
-  'actual_amounts', 'port_throughputs',
+  '_computed',
+  'machines_exact',
+  'machines_actual',
+  'operating_equivalent',
+  'recommended_installed',
+  'fixed_installed',
+  'planned_installed',
+  'existing_installed',
+  'additional_installed',
+  'utilization',
+  'actual_amounts',
+  'port_throughputs',
 ])
 
 /**
@@ -11,5 +19,7 @@ const calculationFields = new Set([
  * @returns A shallow configuration copy preserving all unrelated fields.
  */
 export function stripCalculationResults<T extends object>(data: T): T {
-  return Object.fromEntries(Object.entries(data).filter(([key]) => !calculationFields.has(key))) as T
+  return Object.fromEntries(
+    Object.entries(data).filter(([key]) => !calculationFields.has(key)),
+  ) as T
 }

@@ -9,27 +9,86 @@ import { networkMemberFormatters } from '../networkMemberPresentation'
  * @param props.environment - Document unit environment.
  * @returns Readable assumptions, including zero and unbounded values.
  */
-export function NetworkMemberPolicy({ member, environment }: { member: NetworkMember; environment: UnitSnapshot }) {
+export function NetworkMemberPolicy({
+  member,
+  environment,
+}: {
+  member: NetworkMember
+  environment: UnitSnapshot
+}) {
   const { t } = useTranslation()
   let format: ReturnType<typeof networkMemberFormatters>
-  try { format = networkMemberFormatters(member, environment) }
-  catch { return <p>{t('network.invalidUnits')}</p> }
-  const semantics = member.policy.semantics, boundary = member.policy.boundary
-  const amount = (value: number | null) => value === null ? t('canvas.unlimited') : format.flow(value)
-  const objective = boundary && (boundary.kind === 'delivery' ? boundary.objective : boundary.kind === 'source' || boundary.kind === 'spill' ? boundary.cost : undefined)
-  return <div>
-    {semantics.kind === 'capacity' && <p>{t('recipeDisplay.capacity', { value: format.quantity(semantics.available) })}</p>}
-    {semantics.kind === 'state' && <p>{t('recipeDisplay.state', { value: format.quantity(semantics.actual) })}
-      {semantics.minimum !== undefined && ` · ≥ ${format.quantity(semantics.minimum)}`}
-      {semantics.maximum !== undefined && ` · ≤ ${format.quantity(semantics.maximum)}`}</p>}
-    {!boundary ? <p>{t('network.noBoundary')}</p> : boundary.kind === 'forbid_spill' ? <p>{t('recipeDisplay.closed')}</p>
-      : boundary.kind === 'source' || boundary.kind === 'spill' ? <p>{t(boundary.kind === 'source' ? 'recipeDisplay.supply' : 'recipeDisplay.spill', { value: amount(boundary.capacity) })}</p>
-        : <><p>{t(boundary.mode === 'at_least' ? 'canvas.demand_minimum' : boundary.mode === 'exact' ? 'canvas.fixed_output_exact' : boundary.mode === 'maximize' ? 'canvas.maximize_output' : 'canvas.receive_surplus')}
-          {(boundary.mode === 'at_least' || boundary.mode === 'exact') && ` · ${format.flow(boundary.amount)}`}</p>
-          <p>{t('network.deliveryCapacity', { value: amount(boundary.capacity) })}</p></>}
-    {objective && <details><summary>{t('network.objective')}</summary>
-      <p>{t('network.objectiveValues', { priority: objective.priority, weight: objective.weight, scale: objective.scale })}</p>
-      {objective.ratioGroup && <p>{t('network.ratio', { group: objective.ratioGroup, ratio: objective.ratio! })}</p>}
-    </details>}
-  </div>
+  try {
+    format = networkMemberFormatters(member, environment)
+  } catch {
+    return <p>{t('network.invalidUnits')}</p>
+  }
+  const semantics = member.policy.semantics,
+    boundary = member.policy.boundary
+  const amount = (value: number | null) =>
+    value === null ? t('canvas.unlimited') : format.flow(value)
+  const objective =
+    boundary &&
+    (boundary.kind === 'delivery'
+      ? boundary.objective
+      : boundary.kind === 'source' || boundary.kind === 'spill'
+        ? boundary.cost
+        : undefined)
+  return (
+    <div>
+      {semantics.kind === 'capacity' && (
+        <p>{t('recipeDisplay.capacity', { value: format.quantity(semantics.available) })}</p>
+      )}
+      {semantics.kind === 'state' && (
+        <p>
+          {t('recipeDisplay.state', { value: format.quantity(semantics.actual) })}
+          {semantics.minimum !== undefined && ` · ≥ ${format.quantity(semantics.minimum)}`}
+          {semantics.maximum !== undefined && ` · ≤ ${format.quantity(semantics.maximum)}`}
+        </p>
+      )}
+      {!boundary ? (
+        <p>{t('network.noBoundary')}</p>
+      ) : boundary.kind === 'forbid_spill' ? (
+        <p>{t('recipeDisplay.closed')}</p>
+      ) : boundary.kind === 'source' || boundary.kind === 'spill' ? (
+        <p>
+          {t(boundary.kind === 'source' ? 'recipeDisplay.supply' : 'recipeDisplay.spill', {
+            value: amount(boundary.capacity),
+          })}
+        </p>
+      ) : (
+        <>
+          <p>
+            {t(
+              boundary.mode === 'at_least'
+                ? 'canvas.demand_minimum'
+                : boundary.mode === 'exact'
+                  ? 'canvas.fixed_output_exact'
+                  : boundary.mode === 'maximize'
+                    ? 'canvas.maximize_output'
+                    : 'canvas.receive_surplus',
+            )}
+            {(boundary.mode === 'at_least' || boundary.mode === 'exact') &&
+              ` · ${format.flow(boundary.amount)}`}
+          </p>
+          <p>{t('network.deliveryCapacity', { value: amount(boundary.capacity) })}</p>
+        </>
+      )}
+      {objective && (
+        <details>
+          <summary>{t('network.objective')}</summary>
+          <p>
+            {t('network.objectiveValues', {
+              priority: objective.priority,
+              weight: objective.weight,
+              scale: objective.scale,
+            })}
+          </p>
+          {objective.ratioGroup && (
+            <p>{t('network.ratio', { group: objective.ratioGroup, ratio: objective.ratio! })}</p>
+          )}
+        </details>
+      )}
+    </div>
+  )
 }

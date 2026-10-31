@@ -4,7 +4,8 @@ const reservedIdentity = (id: string) => id.trim() === '__proto__'
 const reservedMessage = 'Unsupported identity: __proto__'
 
 /** Node identities must survive both object dictionaries and persisted JSON. */
-export const NodeIdentitySchema = z.string()
+export const NodeIdentitySchema = z
+  .string()
   .refine(id => id.trim().length > 0, 'Identity must not be blank')
   .refine(id => !reservedIdentity(id), reservedMessage)
 
@@ -14,12 +15,16 @@ export const NodeIdentitySchema = z.string()
  * @returns A record parser retaining its existing value and key validation.
  */
 export function identityRecord<Value extends z.ZodType>(key: z.ZodString, value: Value) {
-  return z.preprocess((input, context) => {
-    if (input !== null && typeof input === 'object') {
-      for (const id of Object.keys(input)) {
-        if (reservedIdentity(id)) context.addIssue({ code: 'custom', path: [id], message: reservedMessage })
+  return z.preprocess(
+    (input, context) => {
+      if (input !== null && typeof input === 'object') {
+        for (const id of Object.keys(input)) {
+          if (reservedIdentity(id))
+            context.addIssue({ code: 'custom', path: [id], message: reservedMessage })
+        }
       }
-    }
-    return input
-  }, z.record(key, value))
+      return input
+    },
+    z.record(key, value),
+  )
 }

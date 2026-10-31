@@ -29,7 +29,10 @@ function placeholder(value: unknown): string {
  * @param expected - Runtime shape declared by the owning control.
  * @returns Display text and whether the value needs an invalid-state affordance.
  */
-export function modifierValueText(value: unknown, expected: ModifierValueKind): { text: string; invalid: boolean } {
+export function modifierValueText(
+  value: unknown,
+  expected: ModifierValueKind,
+): { text: string; invalid: boolean } {
   if (value === null || value === undefined) return { text: '', invalid: false }
   if (expected === 'boolean') {
     return typeof value === 'boolean'
@@ -42,12 +45,16 @@ export function modifierValueText(value: unknown, expected: ModifierValueKind): 
       : { text: placeholder(value), invalid: true }
   }
   if (expected === 'number') {
-    if (typeof value === 'number' && Number.isFinite(value)) return { text: String(value), invalid: false }
-    if (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value))) return { text: value, invalid: false }
+    if (typeof value === 'number' && Number.isFinite(value))
+      return { text: String(value), invalid: false }
+    if (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value)))
+      return { text: value, invalid: false }
     return { text: placeholder(value), invalid: true }
   }
   if (typeof value === 'string') return { text: value, invalid: false }
-  if (typeof value === 'number' && Number.isFinite(value)) return { text: String(value), invalid: false }
-  if (typeof value === 'boolean') return { text: t(value ? 'canvas.modifierEnabled' : 'canvas.modifierDisabled'), invalid: false }
+  if (typeof value === 'number' && Number.isFinite(value))
+    return { text: String(value), invalid: false }
+  if (typeof value === 'boolean')
+    return { text: t(value ? 'canvas.modifierEnabled' : 'canvas.modifierDisabled'), invalid: false }
   return { text: placeholder(value), invalid: true }
 }

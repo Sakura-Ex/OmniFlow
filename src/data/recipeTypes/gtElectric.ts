@@ -4,9 +4,11 @@ import { GT_VOLTAGE_TIERS } from './gtVoltage'
 import type { RecipeTypeDefinition } from '@/common/types/resource'
 import { z } from 'zod'
 
-const parameters = z.object({
-  eu_per_tick: z.number().finite().nonnegative().optional(),
-}).strict()
+const parameters = z
+  .object({
+    eu_per_tick: z.number().finite().nonnegative().optional(),
+  })
+  .strict()
 
 export const gtElectricRecipeType: RecipeTypeDefinition = {
   id: 'gt_electric',
@@ -14,7 +16,9 @@ export const gtElectricRecipeType: RecipeTypeDefinition = {
   evaluateEligibility: ({ baseline, utilityInputs, durationSeconds, units, typeConfiguration }) => {
     const baseEu = gtEuPerTick(baseline.utilityInputs, baseline.durationSeconds, units)
     const finalEu = gtEuPerTick(utilityInputs, durationSeconds, units)
-    const { totalEuPerTick, highestTier } = computePowerPool(toGtHatches(typeConfiguration.energyHatches))
+    const { totalEuPerTick, highestTier } = computePowerPool(
+      toGtHatches(typeConfiguration.energyHatches),
+    )
     const recipeTier = GT_VOLTAGE_TIERS.findIndex(tier => tier.euPerAmp >= baseEu)
     const machineTier = GT_VOLTAGE_TIERS.findIndex(tier => tier.id === highestTier)
     // Savings can recover total power, but do not change baseline voltage qualification.
@@ -40,10 +44,26 @@ export const gtElectricRecipeType: RecipeTypeDefinition = {
   traits: {
     energyHatches: {
       key: 'energyHatches',
-      parse: value => z.array(z.object({
-        tier: z.string().refine(id => GT_VOLTAGE_TIERS.some(tier => tier.id === id), 'Unknown voltage tier'),
-        amps: z.number().finite().positive().refine(Number.isInteger, 'Expected an integer'),
-      }).strict()).parse(value),
+      parse: value =>
+        z
+          .array(
+            z
+              .object({
+                tier: z
+                  .string()
+                  .refine(
+                    id => GT_VOLTAGE_TIERS.some(tier => tier.id === id),
+                    'Unknown voltage tier',
+                  ),
+                amps: z
+                  .number()
+                  .finite()
+                  .positive()
+                  .refine(Number.isInteger, 'Expected an integer'),
+              })
+              .strict(),
+          )
+          .parse(value),
       label: '能源仓配置',
       default: [{ tier: 'LV', amps: 1 }],
     },

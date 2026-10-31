@@ -28,34 +28,40 @@ export function PanelTabs<T extends string>(props: PanelTabsProps<T>) {
   const [focused, setFocused] = useState<T | null>(null)
   const enabled = items.filter(item => !item.disabled)
   const focusValue = enabled.some(item => item.value === focused) ? focused : value
-  return <div className={styles.strip}>
-    <div className={styles.tabs} role="tablist" aria-label={label} aria-orientation="horizontal">
-      {items.map(item => <button
-        key={item.value}
-        type="button"
-        role="tab"
-        id={`${id}-tab-${item.value}`}
-        aria-controls={`${id}-panel-${item.value}`}
-        aria-selected={value === item.value}
-        disabled={item.disabled}
-        title={item.title ?? item.label}
-        tabIndex={item.value === focusValue ? 0 : -1}
-        onFocus={() => setFocused(item.value)}
-        onClick={() => onChange(item.value)}
-        onKeyDown={event => {
-          const index = enabled.findIndex(candidate => candidate.value === item.value)
-          let next: number
-          if (event.key === 'ArrowLeft') next = (index - 1 + enabled.length) % enabled.length
-          else if (event.key === 'ArrowRight') next = (index + 1) % enabled.length
-          else if (event.key === 'Home') next = 0
-          else if (event.key === 'End') next = enabled.length - 1
-          else return
-          event.preventDefault()
-          event.stopPropagation()
-          document.getElementById(`${id}-tab-${enabled[next].value}`)?.focus()
-        }}
-      >{item.label}</button>)}
+  return (
+    <div className={styles.strip}>
+      <div className={styles.tabs} role="tablist" aria-label={label} aria-orientation="horizontal">
+        {items.map(item => (
+          <button
+            key={item.value}
+            type="button"
+            role="tab"
+            id={`${id}-tab-${item.value}`}
+            aria-controls={`${id}-panel-${item.value}`}
+            aria-selected={value === item.value}
+            disabled={item.disabled}
+            title={item.title ?? item.label}
+            tabIndex={item.value === focusValue ? 0 : -1}
+            onFocus={() => setFocused(item.value)}
+            onClick={() => onChange(item.value)}
+            onKeyDown={event => {
+              const index = enabled.findIndex(candidate => candidate.value === item.value)
+              let next: number
+              if (event.key === 'ArrowLeft') next = (index - 1 + enabled.length) % enabled.length
+              else if (event.key === 'ArrowRight') next = (index + 1) % enabled.length
+              else if (event.key === 'Home') next = 0
+              else if (event.key === 'End') next = enabled.length - 1
+              else return
+              event.preventDefault()
+              event.stopPropagation()
+              document.getElementById(`${id}-tab-${enabled[next].value}`)?.focus()
+            }}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+      {trailing && <div className={styles.actions}>{trailing}</div>}
     </div>
-    {trailing && <div className={styles.actions}>{trailing}</div>}
-  </div>
+  )
 }

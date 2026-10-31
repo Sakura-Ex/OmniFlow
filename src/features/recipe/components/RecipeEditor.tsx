@@ -69,14 +69,16 @@ function buildFormDefaults(node: EditorTarget | null, stored?: RecipeNodeData): 
   return {
     machine_name: source.machine_name ?? '',
     base_duration_seconds: source.base_duration_seconds ?? source.duration_seconds ?? 0,
-    base_inputs: (source.base_inputs ?? []).map((item) => ({ ...item })),
-    base_outputs: (source.base_outputs ?? []).map((item) => ({ ...item })),
-    base_utility_inputs: (source.base_utility_inputs ?? []).map((item) => ({ ...item })),
-    base_utility_outputs: (source.base_utility_outputs ?? []).map((item) => ({ ...item })),
+    base_inputs: (source.base_inputs ?? []).map(item => ({ ...item })),
+    base_outputs: (source.base_outputs ?? []).map(item => ({ ...item })),
+    base_utility_inputs: (source.base_utility_inputs ?? []).map(item => ({ ...item })),
+    base_utility_outputs: (source.base_utility_outputs ?? []).map(item => ({ ...item })),
     recipe_type_id: source.recipe_type_id!,
     recipe_type_parameters: source.recipe_type_parameters ?? {},
-    active_modifiers: (source.active_modifiers ?? []).map((m) => ({ ...m })),
-    recipe_type_configuration: source.recipe_type_configuration ? { ...source.recipe_type_configuration } : {},
+    active_modifiers: (source.active_modifiers ?? []).map(m => ({ ...m })),
+    recipe_type_configuration: source.recipe_type_configuration
+      ? { ...source.recipe_type_configuration }
+      : {},
   }
 }
 
@@ -91,9 +93,14 @@ function buildFormDefaults(node: EditorTarget | null, stored?: RecipeNodeData): 
  * @param root0.onSave - Callback invoked with the node ID and assembled recipe data on save.
  * @returns Embedded recipe editor, or null when no target exists.
  */
-export function RecipeEditor({ node, onClose, onSave, presentation = 'sidebar' }: RecipeEditorProps) {
+export function RecipeEditor({
+  node,
+  onClose,
+  onSave,
+  presentation = 'sidebar',
+}: RecipeEditorProps) {
   const { t } = useTranslation()
-  const storedRecipe = useRecipeStore((state) => state.recipes[node?.id ?? ''])
+  const storedRecipe = useRecipeStore(state => state.recipes[node?.id ?? ''])
 
   const methods = useForm<RecipeFormData>({
     defaultValues: buildFormDefaults(node, storedRecipe),
@@ -105,28 +112,52 @@ export function RecipeEditor({ node, onClose, onSave, presentation = 'sidebar' }
 
   const inputFields = useFieldArray({ control: methods.control, name: 'base_inputs' })
   const outputFields = useFieldArray({ control: methods.control, name: 'base_outputs' })
-  const utilityInputFields = useFieldArray({ control: methods.control, name: 'base_utility_inputs' })
-  const utilityOutputFields = useFieldArray({ control: methods.control, name: 'base_utility_outputs' })
+  const utilityInputFields = useFieldArray({
+    control: methods.control,
+    name: 'base_utility_inputs',
+  })
+  const utilityOutputFields = useFieldArray({
+    control: methods.control,
+    name: 'base_utility_outputs',
+  })
 
   const normalized = node ? ensureRecipeDataShape(node.data) : undefined
-  const metadata = useMemo(() => normalized?.metadata ? { ...normalized.metadata } : {}, [normalized])
+  const metadata = useMemo(
+    () => (normalized?.metadata ? { ...normalized.metadata } : {}),
+    [normalized],
+  )
 
   const handleRecipeTypeChange = (nextRecipeTypeId: string) => {
     if (!node || !normalized) return
-    const changed = changeRecipeType(captureRecipeTypeUtilityOverrides({ ...normalized, ...getValues() }), nextRecipeTypeId)
+    const changed = changeRecipeType(
+      captureRecipeTypeUtilityOverrides({ ...normalized, ...getValues() }),
+      nextRecipeTypeId,
+    )
     reset(buildFormDefaults({ id: node.id, data: changed }))
   }
 
-  const watchedRecipeTypeParameters = useWatch({ control: methods.control, name: 'recipe_type_parameters' })
+  const watchedRecipeTypeParameters = useWatch({
+    control: methods.control,
+    name: 'recipe_type_parameters',
+  })
   const watchedRecipeTypeId = useWatch({ control: methods.control, name: 'recipe_type_id' })
   const watchedMachineName = useWatch({ control: methods.control, name: 'machine_name' })
   const watchedBaseDuration = useWatch({ control: methods.control, name: 'base_duration_seconds' })
   const watchedBaseInputs = useWatch({ control: methods.control, name: 'base_inputs' })
   const watchedBaseOutputs = useWatch({ control: methods.control, name: 'base_outputs' })
-  const watchedBaseUtilityInputs = useWatch({ control: methods.control, name: 'base_utility_inputs' })
-  const watchedBaseUtilityOutputs = useWatch({ control: methods.control, name: 'base_utility_outputs' })
+  const watchedBaseUtilityInputs = useWatch({
+    control: methods.control,
+    name: 'base_utility_inputs',
+  })
+  const watchedBaseUtilityOutputs = useWatch({
+    control: methods.control,
+    name: 'base_utility_outputs',
+  })
   const watchedActiveModifiers = useWatch({ control: methods.control, name: 'active_modifiers' })
-  const watchedTypeConfiguration = useWatch({ control: methods.control, name: 'recipe_type_configuration' })
+  const watchedTypeConfiguration = useWatch({
+    control: methods.control,
+    name: 'recipe_type_configuration',
+  })
 
   const liveData = useMemo(() => {
     if (!node) return null
@@ -160,19 +191,25 @@ export function RecipeEditor({ node, onClose, onSave, presentation = 'sidebar' }
     metadata,
   ])
 
-  const environment = useSettingsStore((s) => s.units)
+  const environment = useSettingsStore(s => s.units)
   const livePayload = useMemo(() => {
     if (!liveData) return null
     return previewModifierPipeline(liveData, environment)
   }, [liveData, environment])
 
   const allInputRates = useMemo(
-    () => livePayload ? ([...livePayload.recipe_inputs, ...livePayload.utility_inputs] as Resource[]) : [],
-    [livePayload]
+    () =>
+      livePayload
+        ? ([...livePayload.recipe_inputs, ...livePayload.utility_inputs] as Resource[])
+        : [],
+    [livePayload],
   )
   const allOutputRates = useMemo(
-    () => livePayload ? ([...livePayload.recipe_outputs, ...livePayload.utility_outputs] as Resource[]) : [],
-    [livePayload]
+    () =>
+      livePayload
+        ? ([...livePayload.recipe_outputs, ...livePayload.utility_outputs] as Resource[])
+        : [],
+    [livePayload],
   )
 
   const onSubmit = (formData: RecipeFormData) => {
@@ -195,7 +232,10 @@ export function RecipeEditor({ node, onClose, onSave, presentation = 'sidebar' }
     })
 
     const preview = previewModifierPipeline(assembled, environment)
-    if (!preview.trace.length && !preview.eligibility.eligible) { setError(preview.eligibility.reasons.map(reason => translateDiagnostic(reason)).join('; ')); return false }
+    if (!preview.trace.length && !preview.eligibility.eligible) {
+      setError(preview.eligibility.reasons.map(reason => translateDiagnostic(reason)).join('; '))
+      return false
+    }
     const result = onSave(node.id, assembled)
     if (result && !result.ok) return false
     setBaseline(formData)
@@ -206,35 +246,62 @@ export function RecipeEditor({ node, onClose, onSave, presentation = 'sidebar' }
 
   const save = async () => {
     let saved = false
-    await handleSubmit(values => { saved = onSubmit(values) })()
+    await handleSubmit(values => {
+      saved = onSubmit(values)
+    })()
     return saved
   }
-  useEditorDraft({ dirty: documentKey(formValues) !== documentKey(baseline), save, discard: () => { reset(baseline); setError(null) } })
+  useEditorDraft({
+    dirty: documentKey(formValues) !== documentKey(baseline),
+    save,
+    discard: () => {
+      reset(baseline)
+      setError(null)
+    },
+  })
 
   if (!node) return null
 
   return (
-      <section data-recipe-layout={presentation} className={`${styles.editor} ${presentation === 'window' ? styles.window : ''}`} aria-label={t('editor.editRecipe')}>
-        <div className={styles['recipe-editor__body']}>
-          {error && <p role="alert" className={styles.error}>{error}</p>}
-          <FormProvider {...methods}>
-            <RecipeSettings
-              inputFields={inputFields}
-              outputFields={outputFields}
-              utilityInputFields={utilityInputFields}
-              utilityOutputFields={utilityOutputFields}
-              onRecipeTypeChange={handleRecipeTypeChange}
-              previewDurationSeconds={livePayload?.duration_seconds ?? (watchedBaseDuration ?? 0)}
-              previewInputRates={allInputRates}
-              previewOutputRates={allOutputRates}
-            />
-          </FormProvider>
-        </div>
+    <section
+      data-recipe-layout={presentation}
+      className={`${styles.editor} ${presentation === 'window' ? styles.window : ''}`}
+      aria-label={t('editor.editRecipe')}
+    >
+      <div className={styles['recipe-editor__body']}>
+        {error && (
+          <p role="alert" className={styles.error}>
+            {error}
+          </p>
+        )}
+        <FormProvider {...methods}>
+          <RecipeSettings
+            inputFields={inputFields}
+            outputFields={outputFields}
+            utilityInputFields={utilityInputFields}
+            utilityOutputFields={utilityOutputFields}
+            onRecipeTypeChange={handleRecipeTypeChange}
+            previewDurationSeconds={livePayload?.duration_seconds ?? watchedBaseDuration ?? 0}
+            previewInputRates={allInputRates}
+            previewOutputRates={allOutputRates}
+          />
+        </FormProvider>
+      </div>
 
-        <footer className={styles['recipe-editor__footer']}>
-          <button type="button" className={styles['recipe-editor__btn']} onClick={onClose}>{t('editor.cancel')}</button>
-          <button type="button" className={`${styles['recipe-editor__btn']} ${styles['recipe-editor__btn--primary']}`} onClick={() => { void save() }}>{t('editor.saveRecipe')}</button>
-        </footer>
-      </section>
+      <footer className={styles['recipe-editor__footer']}>
+        <button type="button" className={styles['recipe-editor__btn']} onClick={onClose}>
+          {t('editor.cancel')}
+        </button>
+        <button
+          type="button"
+          className={`${styles['recipe-editor__btn']} ${styles['recipe-editor__btn--primary']}`}
+          onClick={() => {
+            void save()
+          }}
+        >
+          {t('editor.saveRecipe')}
+        </button>
+      </footer>
+    </section>
   )
 }

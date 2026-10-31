@@ -2,7 +2,8 @@
 export const recipeLibraryZhCN = {
   'supply.find': '查找供应配方',
   'supply.title': '为单个输入查找供应配方',
-  'supply.scope': '选择配方，预览后添加一个供应节点并连接到此输入。添加后可检查其余输入并重新计算。',
+  'supply.scope':
+    '选择配方，预览后添加一个供应节点并连接到此输入。添加后可检查其余输入并重新计算。',
   'supply.targetRequirement': '需要正流量、有线、未连接且没有显式外部供应的配方或目标输入。',
   'supply.target': '目标：{node} · 资源：{resource}',
   'supply.targetFallback': '目标节点',
@@ -21,7 +22,8 @@ export const recipeLibraryZhCN = {
   'supply.addConnect': '添加并连接',
   'library.produces': '查找可产出资源（类别:ID）',
   'library.allOutputs': '全部产出资源',
-  'library.producerScope': '按库配方及其工况中的正产出查找。候选不代表整条供应链可行；加入前仍需预览当前工况和总线影响。筛选不会改变已选配方。',
+  'library.producerScope':
+    '按库配方及其工况中的正产出查找。候选不代表整条供应链可行；加入前仍需预览当前工况和总线影响。筛选不会改变已选配方。',
   'library.unavailableProducers': '{count} 条配方当前无法计算产出',
   'library.clearFilters': '清除查找条件',
   'library.clearSelection': '清空配方选择',
@@ -44,8 +46,10 @@ export const recipeLibraryZhCN = {
   'library.backupJson': '配方库备份 JSON',
   'library.previewRestore': '预览恢复',
   'library.restore': '合并到本机配方库',
-  'library.backupHint': '备份包含当前配方和保留的旧记录。恢复时合并内容，保留本机已有记录；不同内容由你选择当前使用哪一份。',
-  'library.restoreSummary': '备份包含 {total} 条记录；将补入 {added} 条，检查 {current} 个当前配方。',
+  'library.backupHint':
+    '备份包含当前配方和保留的旧记录。恢复时合并内容，保留本机已有记录；不同内容由你选择当前使用哪一份。',
+  'library.restoreSummary':
+    '备份包含 {total} 条记录；将补入 {added} 条，检查 {current} 个当前配方。',
   'library.useBackup': '使用备份中的内容',
   'library.keepLocal': '继续使用本机内容',
   'library.restored': '已恢复 {count} 条库记录，画布未改变。',
@@ -61,11 +65,14 @@ export const recipeLibraryZhCN = {
   'library.save': '保存到配方库',
   'library.excludeInvalid': '排除以上无效条目，只保存所选有效配方',
   'library.packageErrors': '请修正配方包整体错误后重新预览。',
-  'library.damagedHint': '部分库记录或当前引用无效，原始记录仍保留。健康内容可继续使用；请检查以下问题并明确选择恢复内容。',
+  'library.damagedHint':
+    '部分库记录或当前引用无效，原始记录仍保留。健康内容可继续使用；请检查以下问题并明确选择恢复内容。',
   'library.orphanHistory': '没有有效当前引用的健康历史',
   'library.repair': '需要修复当前引用',
-  'library.repairHint': '本机没有有效的当前内容。确认后采用所选健康记录作为当前内容；原有记录继续保留，画布不变。',
-  'library.partialBackup': '此次只导出 {count} 条健康记录及其有效当前引用。以下问题记录不会进入此备份，原始本机数据仍保留。',
+  'library.repairHint':
+    '本机没有有效的当前内容。确认后采用所选健康记录作为当前内容；原有记录继续保留，画布不变。',
+  'library.partialBackup':
+    '此次只导出 {count} 条健康记录及其有效当前引用。以下问题记录不会进入此备份，原始本机数据仍保留。',
   'library.orphansExcluded': '以下健康历史缺少有效当前引用；请在配方库中明确恢复后再导出',
   'library.downloadHealthy': '确认下载健康内容备份',
   'library.new': '新增',
@@ -104,18 +111,22 @@ export const recipeLibraryZhCN = {
 export const recipeLibraryEn: Record<keyof typeof recipeLibraryZhCN, string> = {
   'supply.find': 'Find a supplier recipe',
   'supply.title': 'Find a supplier for one input',
-  'supply.scope': 'Choose a recipe, preview it, then add one supplier node connected to this input. Review its remaining inputs and recalculate after insertion.',
-  'supply.targetRequirement': 'Requires a positive, disconnected wired flow input on a recipe or target node, without explicit external supply.',
+  'supply.scope':
+    'Choose a recipe, preview it, then add one supplier node connected to this input. Review its remaining inputs and recalculate after insertion.',
+  'supply.targetRequirement':
+    'Requires a positive, disconnected wired flow input on a recipe or target node, without explicit external supply.',
   'supply.target': 'Target: {node} · resource: {resource}',
   'supply.targetFallback': 'Target node',
   'supply.inputPort': 'Input {index} · {resource}',
   'supply.outputPort': 'Output {index} · {resource}',
   'supply.candidate': 'Supplier candidate (searchable)',
   'supply.chooseCandidate': 'Choose one supplier recipe',
-  'supply.noCandidates': 'No local library candidate produces this exact resource. Import recipes into the library first.',
+  'supply.noCandidates':
+    'No local library candidate produces this exact resource. Import recipes into the library first.',
   'supply.ticks': 'Candidate source: {source} TPS; current document: {target} TPS.',
   'supply.preview': 'Single-step node preview',
-  'supply.rates': 'Port flows use current conditions and each port’s units. Recalculate after insertion to confirm production supply and demand.',
+  'supply.rates':
+    'Port flows use current conditions and each port’s units. Recalculate after insertion to confirm production supply and demand.',
   'supply.noGlobal': 'This candidate uses no global-bus resources.',
   'supply.noUnits': 'No unit definitions need to be added.',
   'supply.output': 'Output port to connect to the target input',
@@ -123,15 +134,18 @@ export const recipeLibraryEn: Record<keyof typeof recipeLibraryZhCN, string> = {
   'supply.addConnect': 'Add and connect',
   'library.produces': 'Find recipes producing (category:ID)',
   'library.allOutputs': 'All output resources',
-  'library.producerScope': 'Matches positive outputs in each library recipe’s environment. Candidates do not prove supply-chain feasibility; preview the target environment and bus effects before insertion. Filters keep your recipe selection.',
+  'library.producerScope':
+    'Matches positive outputs in each library recipe’s environment. Candidates do not prove supply-chain feasibility; preview the target environment and bus effects before insertion. Filters keep your recipe selection.',
   'library.unavailableProducers': 'Cannot calculate outputs for {count} recipes',
   'library.clearFilters': 'Clear search filters',
   'library.clearSelection': 'Clear recipe selection',
   'library.history': 'Retained history ({count})',
   'library.previewHistory': 'Preview restoring this content',
   'library.restoreHistory': 'Use this historical content',
-  'library.historyHint': 'Switch only the active library content. All records are retained; existing canvas nodes stay unchanged.',
-  'library.historyRestored': 'Restored library content for “{name}”. Existing canvas nodes are unchanged.',
+  'library.historyHint':
+    'Switch only the active library content. All records are retained; existing canvas nodes stay unchanged.',
+  'library.historyRestored':
+    'Restored library content for “{name}”. Existing canvas nodes are unchanged.',
   'library.importedAt': 'Imported: {time}',
   'library.compare': 'Compare contents',
   'library.currentContent': 'Current content',
@@ -146,15 +160,18 @@ export const recipeLibraryEn: Record<keyof typeof recipeLibraryZhCN, string> = {
   'library.backupJson': 'Library backup JSON',
   'library.previewRestore': 'Preview restore',
   'library.restore': 'Merge into local library',
-  'library.backupHint': 'Backups include current recipes and retained earlier records. Restore merges content and retains local records. Choose which content to use when it differs.',
-  'library.restoreSummary': 'Backup: {total} records; {added} to add, {current} current recipes to review.',
+  'library.backupHint':
+    'Backups include current recipes and retained earlier records. Restore merges content and retains local records. Choose which content to use when it differs.',
+  'library.restoreSummary':
+    'Backup: {total} records; {added} to add, {current} current recipes to review.',
   'library.useBackup': 'Use backup content',
   'library.keepLocal': 'Keep local content active',
   'library.restored': 'Restored {count} library records. Canvas unchanged.',
   'library.backupDownloaded': 'Library backup download started.',
   'library.backupTooLarge': 'Backup exceeds the 50 MiB limit.',
   'library.title': 'Local recipe library',
-  'library.scope': 'Shared across canvases on this device. Saving recipes and adding nodes are separate actions.',
+  'library.scope':
+    'Shared across canvases on this device. Saving recipes and adding nodes are separate actions.',
   'library.import': 'Import recipe JSON',
   'library.file': 'Choose recipe package',
   'library.json': 'Recipe package JSON',
@@ -163,12 +180,16 @@ export const recipeLibraryEn: Record<keyof typeof recipeLibraryZhCN, string> = {
   'library.save': 'Save to library',
   'library.excludeInvalid': 'Exclude the invalid entries above and save selected valid recipes',
   'library.packageErrors': 'Fix package-level errors and preview again.',
-  'library.damagedHint': 'Some records or active references are invalid. Original records are retained and healthy content remains usable. Review these issues and explicitly choose content to restore.',
+  'library.damagedHint':
+    'Some records or active references are invalid. Original records are retained and healthy content remains usable. Review these issues and explicitly choose content to restore.',
   'library.orphanHistory': 'Healthy history without an active reference',
   'library.repair': 'Active reference needs repair',
-  'library.repairHint': 'There is no valid local active content. Confirm to activate the selected healthy record. Existing records are retained and the canvas is unchanged.',
-  'library.partialBackup': 'This backup includes only {count} healthy records and their valid active references. The issues below are omitted from this backup; original local data is retained.',
-  'library.orphansExcluded': 'These healthy histories lack active references. Explicitly restore them in the library before exporting',
+  'library.repairHint':
+    'There is no valid local active content. Confirm to activate the selected healthy record. Existing records are retained and the canvas is unchanged.',
+  'library.partialBackup':
+    'This backup includes only {count} healthy records and their valid active references. The issues below are omitted from this backup; original local data is retained.',
+  'library.orphansExcluded':
+    'These healthy histories lack active references. Explicitly restore them in the library before exporting',
   'library.downloadHealthy': 'Confirm healthy-content backup download',
   'library.new': 'New',
   'library.reuse': 'Identical content; reuse',
@@ -186,8 +207,10 @@ export const recipeLibraryEn: Record<keyof typeof recipeLibraryZhCN, string> = {
   'library.cancelPreview': 'Close preview',
   'library.inserted': 'Added {count} independent recipe nodes. Undo restores the whole operation.',
   'library.adoptTicks': 'Explicitly use current canvas conditions when source TPS differs',
-  'library.tickChange': 'Source {source} TPS → current {target} TPS; per-tick quantities use current conditions.',
-  'library.globalBus': 'These fixed global ports join the current document default bus. No external supply is added: {resources}',
+  'library.tickChange':
+    'Source {source} TPS → current {target} TPS; per-tick quantities use current conditions.',
+  'library.globalBus':
+    'These fixed global ports join the current document default bus. No external supply is added: {resources}',
   'library.addedUnits': 'Required units to add: {units}',
   'library.nodePreview': '{count} nodes will be added beside the existing canvas.',
   'library.inputs': 'Inputs',

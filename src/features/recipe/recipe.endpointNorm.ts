@@ -3,7 +3,12 @@ import type { EndpointPort, SourceNodeData, TargetNodeData } from '@/common/type
 import type { ResourceCategoryDef, UnitOverride } from '@/common/types/registry'
 import { FALLBACK_CATEGORY } from '@/features/resource-registry/registry.defaults'
 import { resolveResourceProps } from '@/features/resource-registry/registry.store'
-import { getCategory, DEFAULT_RESOURCE_CATEGORY, buildResourceId, isResourceCategory } from '@/common/utils/resourceId'
+import {
+  getCategory,
+  DEFAULT_RESOURCE_CATEGORY,
+  buildResourceId,
+  isResourceCategory,
+} from '@/common/utils/resourceId'
 import { generateId } from '@/common/utils/id'
 import { legacyUnit } from '@/common/units/defaults'
 
@@ -42,14 +47,19 @@ export function resolveCategoryDef(
  * @param data - Source or target node data.
  * @returns Independent identified endpoint ports.
  */
-export function normalizeEndpointPorts(
-  data: SourceNodeData | TargetNodeData
-): EndpointPort[] {
+export function normalizeEndpointPorts(data: SourceNodeData | TargetNodeData): EndpointPort[] {
   if (Array.isArray(data.ports) && data.ports.length > 0) {
-    return identifyPorts(data.ports.map((port) => ({
-      ...port,
-      unit: port.unit ?? (isResourceCategory(port.category) ? legacyUnit(resolveResourceProps(buildResourceId(port.category, port.id)).unit) : undefined),
-    })), 'endpoint')
+    return identifyPorts(
+      data.ports.map(port => ({
+        ...port,
+        unit:
+          port.unit ??
+          (isResourceCategory(port.category)
+            ? legacyUnit(resolveResourceProps(buildResourceId(port.category, port.id)).unit)
+            : undefined),
+      })),
+      'endpoint',
+    )
   }
   return []
 }
@@ -60,14 +70,15 @@ export function normalizeEndpointPorts(
  * @param data - Source or target node data.
  * @returns The normalised node data with a guaranteed `ports` array.
  */
-export function normalizeEndpointData<T extends SourceNodeData | TargetNodeData>(
-  data: T
-) {
+export function normalizeEndpointData<T extends SourceNodeData | TargetNodeData>(data: T) {
   if (!Array.isArray(data.ports) || data.ports.length === 0) {
     const ports = normalizeEndpointPorts(data)
     return {
       ...data,
-      ports: ports.length > 0 ? ports : [{ id: '', amount: 0, category: DEFAULT_RESOURCE_CATEGORY, _uid: generateId() }],
+      ports:
+        ports.length > 0
+          ? ports
+          : [{ id: '', amount: 0, category: DEFAULT_RESOURCE_CATEGORY, _uid: generateId() }],
     }
   }
   return { ...data, ports: normalizeEndpointPorts(data) }

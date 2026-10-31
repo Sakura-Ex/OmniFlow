@@ -3,8 +3,21 @@ import { createHistory } from './history'
 
 const setup = (limit?: number) => {
   let document = { value: 'A', items: [] as string[] }
-  const history = createHistory({ capture: () => structuredClone(document), restore: snapshot => { document = structuredClone(snapshot) }, limit })
-  return { history, read: () => document, edit: (value: string) => history.commit(() => { document.value = value }) }
+  const history = createHistory({
+    capture: () => structuredClone(document),
+    restore: snapshot => {
+      document = structuredClone(snapshot)
+    },
+    limit,
+  })
+  return {
+    history,
+    read: () => document,
+    edit: (value: string) =>
+      history.commit(() => {
+        document.value = value
+      }),
+  }
 }
 
 it('discards the abandoned redo branch when editing after undo', () => {
@@ -45,11 +58,13 @@ it('rolls a failed edit back without recording it or removing existing redo', ()
   edit('B')
   history.undo()
   const revision = history.getRevision()
-  expect(() => history.commit(() => {
-    read().value = 'Partial'
-    read().items.push('Partial child')
-    throw new Error('Preparation failed')
-  })).toThrow('Preparation failed')
+  expect(() =>
+    history.commit(() => {
+      read().value = 'Partial'
+      read().items.push('Partial child')
+      throw new Error('Preparation failed')
+    }),
+  ).toThrow('Preparation failed')
   expect(read()).toEqual({ value: 'A', items: [] })
   expect(history.getRevision()).toBe(revision)
   expect(history.canUndo()).toBe(false)

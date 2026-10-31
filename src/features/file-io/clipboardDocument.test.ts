@@ -6,12 +6,32 @@ import { createBlankDocument } from './createBlankDocument'
 import { planClipboardPaste } from './clipboardPastePlan'
 
 const document = createBlankDocument()
-document.ui.nodes = [{ id: 's', type: 'sourceNode' as const, position: { x: 0, y: 0 }, data: { mode: 'limit' as const, ports: [{ portId: 'ore', category: 'item', id: 'ore', amount: 1, unit: [{ baseUnitId: 'item', exponent: 1 }] }] } }]
+document.ui.nodes = [
+  {
+    id: 's',
+    type: 'sourceNode' as const,
+    position: { x: 0, y: 0 },
+    data: {
+      mode: 'limit' as const,
+      ports: [
+        {
+          portId: 'ore',
+          category: 'item',
+          id: 'ore',
+          amount: 1,
+          unit: [{ baseUnitId: 'item', exponent: 1 }],
+        },
+      ],
+    },
+  },
+]
 const payload = encodeCanvasDocument(document)
 
 it('preserves persistent port identities through validated clipboard round trips', () => {
   const result = planClipboardPaste(JSON.parse(JSON.stringify(payload)), document).document
-  expect(fixtureValue(endpointNode(result.ui.nodes[0]).data.ports[0]).portId).toBe(fixtureValue(endpointNode(document.ui.nodes[0]).data.ports[0]).portId)
+  expect(fixtureValue(endpointNode(result.ui.nodes[0]).data.ports[0]).portId).toBe(
+    fixtureValue(endpointNode(document.ui.nodes[0]).data.ports[0]).portId,
+  )
 })
 it('rejects malformed data but reviews differing TPS without changing the receiver', () => {
   expect(() => planClipboardPaste({ nodes: [{}], edges: [] }, document)).toThrow()

@@ -9,8 +9,16 @@ import { resolveResourceUnit } from '@/common/utils/resourceUnit'
 import { documentKey } from '@/common/utils/saveBaseline'
 import { UnitSystem } from '@/common/units/UnitSystem'
 import { legacyUnit } from '@/common/units/defaults'
-import { NetworkConfigurationSchema, type Boundary, type NetworkConfiguration } from './networkConfig'
-import { changeEndpointBoundaryMode, replaceEndpointBoundaryBatch, type EndpointMode } from './endpointBoundary'
+import {
+  NetworkConfigurationSchema,
+  type Boundary,
+  type NetworkConfiguration,
+} from './networkConfig'
+import {
+  changeEndpointBoundaryMode,
+  replaceEndpointBoundaryBatch,
+  type EndpointMode,
+} from './endpointBoundary'
 import { portKey } from '@/common/utils/portAddress'
 
 /** Authoritative inputs; batch preparation never reads application stores. */
@@ -25,7 +33,12 @@ export interface EndpointModeBatchInput {
 /** Explicit per-node eligibility and independently retained per-resource quantities. */
 export interface EndpointModeBatchPreview {
   mode: EndpointMode
-  targets: Array<{ nodeId: string; name: string; portCount: number; boundaries: Record<string, Boundary> }>
+  targets: Array<{
+    nodeId: string
+    name: string
+    portCount: number
+    boundaries: Record<string, Boundary>
+  }>
   skipped: Array<{ nodeId: string; reason: 'notEndpoint' | 'role' | 'nonFlow' | 'empty' }>
   selectedEdgeIds: string[]
   baseline: string
@@ -44,13 +57,18 @@ const targetModes: readonly EndpointMode[] = ['demand', 'exact', 'maximize', 'sp
  * @param mode - Requested source or target mode.
  * @returns Detached targets, skipped objects and their authoritative comparison baseline.
  */
-export function captureEndpointModeBatch(input: EndpointModeBatchInput, mode: EndpointMode): EndpointModeBatchPreview {
+export function captureEndpointModeBatch(
+  input: EndpointModeBatchInput,
+  mode: EndpointMode,
+): EndpointModeBatchPreview {
   if (![...sourceModes, ...targetModes].includes(mode)) throw new Error('Unknown endpoint mode')
   const source = sourceModes.includes(mode)
   const configuration = NetworkConfigurationSchema.parse(input.configuration)
-  if (new Set(input.nodes.map(node => node.id)).size !== input.nodes.length) throw new Error('Duplicate node identity')
+  if (new Set(input.nodes.map(node => node.id)).size !== input.nodes.length)
+    throw new Error('Duplicate node identity')
   const units = new UnitSystem(input.environment)
-  const targets: EndpointModeBatchPreview['targets'] = [], skipped: EndpointModeBatchPreview['skipped'] = []
+  const targets: EndpointModeBatchPreview['targets'] = [],
+    skipped: EndpointModeBatchPreview['skipped'] = []
   const unitDefaults: Record<string, string | undefined> = {}
   Object.setPrototypeOf(unitDefaults, null)
   const selected = input.nodes.filter(node => node.selected)
@@ -64,21 +82,45 @@ export function captureEndpointModeBatch(input: EndpointModeBatchInput, mode: En
       skipped.push({ nodeId: node.id, reason: 'role' })
       return { id: node.id, type: node.type }
     }
-    if (node.data.ports !== undefined && !Array.isArray(node.data.ports)) throw new Error('Invalid endpoint ports')
+    if (node.data.ports !== undefined && !Array.isArray(node.data.ports))
+      throw new Error('Invalid endpoint ports')
     const ports = identifyPorts<EndpointPort>(node.data.ports ?? [], 'endpoint')
     const policies = ports.map(port => configuration.ports[portKey(node.id, portIdentity(port))])
-    const reviewedNode = { id: node.id, type: node.type, ports: ports.map(port => ({
-      portId: portIdentity(port), category: port.category, id: port.id, amount: port.amount, unit: port.unit,
-      routing_mode: port.routing_mode, routing_locked: port.routing_locked,
-    })), policies }
-    const reason = !ports.length ? 'empty'
-        : policies.some(policy => policy && policy.semantics.kind !== 'flow') ? 'nonFlow' : null
-    if (reason) { skipped.push({ nodeId: node.id, reason }); return reviewedNode }
+    const reviewedNode = {
+      id: node.id,
+      type: node.type,
+      ports: ports.map(port => ({
+        portId: portIdentity(port),
+        category: port.category,
+        id: port.id,
+        amount: port.amount,
+        unit: port.unit,
+        routing_mode: port.routing_mode,
+        routing_locked: port.routing_locked,
+      })),
+      policies,
+    }
+    const reason = !ports.length
+      ? 'empty'
+      : policies.some(policy => policy && policy.semantics.kind !== 'flow')
+        ? 'nonFlow'
+        : null
+    if (reason) {
+      skipped.push({ nodeId: node.id, reason })
+      return reviewedNode
+    }
     const boundaries: Record<string, Boundary> = {}
     Object.setPrototypeOf(boundaries, null)
     for (const port of ports) {
-      if (!port.category?.trim() || !port.id?.trim() || !Number.isFinite(port.amount) || port.amount < 0) throw new Error('Invalid endpoint resource or amount')
-      const id = portIdentity(port), resource = buildResourceId(port.category, port.id)
+      if (
+        !port.category?.trim() ||
+        !port.id?.trim() ||
+        !Number.isFinite(port.amount) ||
+        port.amount < 0
+      )
+        throw new Error('Invalid endpoint resource or amount')
+      const id = portIdentity(port),
+        resource = buildResourceId(port.category, port.id)
       const label = resolveResourceUnit(resource, input.registry)
       if (!port.unit) unitDefaults[resource] = label
       const expression = port.unit ?? legacyUnit(label)
@@ -87,11 +129,17 @@ export function captureEndpointModeBatch(input: EndpointModeBatchInput, mode: En
       const previous = configuration.ports[portKey(node.id, id)]?.boundary
       boundaries[id] = changeEndpointBoundaryMode(previous, mode, fallback)
     }
-    const labels = ports.map(port => input.registry.entries[buildResourceId(port.category, port.id)]?.displayName || port.id)
+    const labels = ports.map(
+      port =>
+        input.registry.entries[buildResourceId(port.category, port.id)]?.displayName || port.id,
+    )
     targets.push({ nodeId: node.id, name: labels.join(', '), portCount: ports.length, boundaries })
     return reviewedNode
   })
-  const baseline = documentKey({ mode, selected: reviewed.sort((a, b) => a.id.localeCompare(b.id)), edges: [...selectedEdgeIds].sort(),
+  const baseline = documentKey({
+    mode,
+    selected: reviewed.sort((a, b) => a.id.localeCompare(b.id)),
+    edges: [...selectedEdgeIds].sort(),
     environment: input.environment,
     unitDefaults,
   })
@@ -104,14 +152,41 @@ export function captureEndpointModeBatch(input: EndpointModeBatchInput, mode: En
  * @param current - Fresh authoritative inputs at commit time.
  * @returns Complete validated configuration; a no-op preserves the original reference.
  */
-export function prepareEndpointModeBatch(preview: EndpointModeBatchPreview, mode: EndpointMode, current: EndpointModeBatchInput): EndpointModeBatchResult {
+export function prepareEndpointModeBatch(
+  preview: EndpointModeBatchPreview,
+  mode: EndpointMode,
+  current: EndpointModeBatchInput,
+): EndpointModeBatchResult {
   let fresh: EndpointModeBatchPreview
-  try { fresh = captureEndpointModeBatch(current, mode) }
-  catch (failure) { return { ok: false, reason: 'invalid', message: String(failure) } }
-  if (preview.mode !== mode || fresh.baseline !== preview.baseline) return { ok: false, reason: 'stale', message: 'Selected endpoints or their configuration changed' }
-  if (!fresh.targets.length) return { ok: false, reason: 'invalid', message: 'No eligible endpoint selected' }
   try {
-    const changes = fresh.targets.filter(target => Object.entries(target.boundaries).some(([id, boundary]) => documentKey(current.configuration.ports[portKey(target.nodeId, id)]?.boundary) !== documentKey(boundary)))
-    return { ok: true, configuration: changes.length ? replaceEndpointBoundaryBatch(current.configuration, changes) : current.configuration, changed: changes.length > 0 }
-  } catch (failure) { return { ok: false, reason: 'invalid', message: String(failure) } }
+    fresh = captureEndpointModeBatch(current, mode)
+  } catch (failure) {
+    return { ok: false, reason: 'invalid', message: String(failure) }
+  }
+  if (preview.mode !== mode || fresh.baseline !== preview.baseline)
+    return {
+      ok: false,
+      reason: 'stale',
+      message: 'Selected endpoints or their configuration changed',
+    }
+  if (!fresh.targets.length)
+    return { ok: false, reason: 'invalid', message: 'No eligible endpoint selected' }
+  try {
+    const changes = fresh.targets.filter(target =>
+      Object.entries(target.boundaries).some(
+        ([id, boundary]) =>
+          documentKey(current.configuration.ports[portKey(target.nodeId, id)]?.boundary) !==
+          documentKey(boundary),
+      ),
+    )
+    return {
+      ok: true,
+      configuration: changes.length
+        ? replaceEndpointBoundaryBatch(current.configuration, changes)
+        : current.configuration,
+      changed: changes.length > 0,
+    }
+  } catch (failure) {
+    return { ok: false, reason: 'invalid', message: String(failure) }
+  }
 }

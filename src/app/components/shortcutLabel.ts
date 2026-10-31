@@ -3,6 +3,10 @@
  * @returns A label with a modifier on every alternative.
  */
 export function shortcutLabel(keys: string): string {
-  const modifier = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'
-  return keys.split(' / ').map(key => `${modifier}+${key}`).join(' / ')
+  const modifier =
+    typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'
+  return keys
+    .split(' / ')
+    .map(key => `${modifier}+${key}`)
+    .join(' / ')
 }

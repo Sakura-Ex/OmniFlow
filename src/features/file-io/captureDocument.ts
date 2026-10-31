@@ -17,7 +17,11 @@ import type { Edge } from 'reactflow'
  */
 function editableNode(node: GraphNode) {
   const { selected, dragging, width, height, positionAbsolute, ...editable } = node
-  void selected; void dragging; void width; void height; void positionAbsolute
+  void selected
+  void dragging
+  void width
+  void height
+  void positionAbsolute
   if (editable.type === 'recipeNode') return { ...editable, data: {} }
   return mapGraphNodeData(editable, stripCalculationResults)
 }
@@ -33,7 +37,10 @@ function editableEdge(edge: Edge) {
 }
 
 /** One independent snapshot and its canonical identity, shared by document consumers. */
-export interface DocumentCapture { document: PersistedCanvasDocument; key: string }
+export interface DocumentCapture {
+  document: PersistedCanvasDocument
+  key: string
+}
 
 /** Memoize captures by persisted owner inputs, without encoding runtime notifications.
  * @returns Synchronous reader, including a forced final snapshot for external effects.
@@ -45,29 +52,55 @@ export function createDocumentCapture() {
    * @returns Authoritative input references.
    */
   function inputs() {
-    const canvas = useCanvasStore.getState(), registry = useGlobalResourceTable.getState()
-    return { nodes: canvas.nodes, edges: canvas.edges, groups: canvas.groups, configuration: canvas.networkConfiguration,
-      recipes: useRecipeStore.getState().recipes, units: useSettingsStore.getState().units,
-      categories: registry.categories, overrides: registry.overrides, entries: registry.entries, mode: useNodeDisplayStore.getState().mode }
+    const canvas = useCanvasStore.getState(),
+      registry = useGlobalResourceTable.getState()
+    return {
+      nodes: canvas.nodes,
+      edges: canvas.edges,
+      groups: canvas.groups,
+      configuration: canvas.networkConfiguration,
+      recipes: useRecipeStore.getState().recipes,
+      units: useSettingsStore.getState().units,
+      categories: registry.categories,
+      overrides: registry.overrides,
+      entries: registry.entries,
+      mode: useNodeDisplayStore.getState().mode,
+    }
   }
   return (force = false): DocumentCapture => {
     const next = inputs()
     const prior = previous
-    const same = prior && Object.entries(next).every(([key, value]) => {
-      if (key === 'nodes') return next.nodes === prior.nodes || next.nodes.length === prior.nodes.length && next.nodes.every((node, index) => {
-        // Equal-length store arrays are dense, so each position has an old node.
-        const old = prior.nodes[index]!
-        if (node === old) return true
-        const a = editableNode(node), b = editableNode(old)
-        return shallow(a.data, b.data) && shallow({ ...a, data: undefined }, { ...b, data: undefined })
+    const same =
+      prior &&
+      Object.entries(next).every(([key, value]) => {
+        if (key === 'nodes')
+          return (
+            next.nodes === prior.nodes ||
+            (next.nodes.length === prior.nodes.length &&
+              next.nodes.every((node, index) => {
+                // Equal-length store arrays are dense, so each position has an old node.
+                const old = prior.nodes[index]!
+                if (node === old) return true
+                const a = editableNode(node),
+                  b = editableNode(old)
+                return (
+                  shallow(a.data, b.data) &&
+                  shallow({ ...a, data: undefined }, { ...b, data: undefined })
+                )
+              }))
+          )
+        if (key === 'edges')
+          return (
+            next.edges === prior.edges ||
+            (next.edges.length === prior.edges.length &&
+              next.edges.every((edge, index) => {
+                // Equal-length store arrays are dense, so each position has an old edge.
+                const old = prior.edges[index]!
+                return edge === old || shallow(editableEdge(edge), editableEdge(old))
+              }))
+          )
+        return value === prior[key as keyof typeof prior]
       })
-      if (key === 'edges') return next.edges === prior.edges || next.edges.length === prior.edges.length && next.edges.every((edge, index) => {
-        // Equal-length store arrays are dense, so each position has an old edge.
-        const old = prior.edges[index]!
-        return edge === old || shallow(editableEdge(edge), editableEdge(old))
-      })
-      return value === prior[key as keyof typeof prior]
-    })
     if (force || !same) {
       const document = captureDocument()
       captured = { document, key: documentKey(document) }
@@ -94,10 +127,12 @@ export function captureDocument(): PersistedCanvasDocument {
       nodeDisplayMode: useNodeDisplayStore.getState().mode,
       nodes: canvas.nodes.map(node => {
         const editable = editableNode(node)
-        if (editable.type === 'recipeNode') return { ...editable, data: { label: recipes[node.id]?.machine_name } }
+        if (editable.type === 'recipeNode')
+          return { ...editable, data: { label: recipes[node.id]?.machine_name } }
         return editable
       }),
       edges: canvas.edges.map(editableEdge),
-    }, domain: { recipes },
+    },
+    domain: { recipes },
   })
 }

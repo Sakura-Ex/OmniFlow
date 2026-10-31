@@ -8,19 +8,41 @@ import { useSettingsStore } from '@/features/settings/settings.store'
 import { compatiblePropertySection, useWorkspace, workspaceSelection } from './useWorkspace'
 import { useWorkspacePreferences } from './workspacePreferences'
 
-const lifecycle = vi.hoisted(() => ({ cleanups: [] as (() => void)[], effects: [] as (() => void | (() => void))[], layouts: [] as (() => void | (() => void))[] }))
-const isUpdater = vi.hoisted(() => (value: unknown): value is (...args: unknown[]) => unknown => typeof value === 'function')
+const lifecycle = vi.hoisted(() => ({
+  cleanups: [] as (() => void)[],
+  effects: [] as (() => void | (() => void))[],
+  layouts: [] as (() => void | (() => void))[],
+}))
+const isUpdater = vi.hoisted(
+  () =>
+    (value: unknown): value is (...args: unknown[]) => unknown =>
+      typeof value === 'function',
+)
 vi.mock('react', async original => ({
-  ...await original<typeof import('react')>(),
+  ...(await original<typeof import('react')>()),
   useCallback: (callback: unknown) => callback,
   useRef: (current: unknown) => ({ current }),
   useState: (initial: unknown) => [isUpdater(initial) ? initial() : initial, vi.fn()],
-  useLayoutEffect: (effect: () => void | (() => void)) => { lifecycle.layouts.push(effect); const cleanup = effect(); if (cleanup) lifecycle.cleanups.push(cleanup) },
-  useEffect: (effect: () => void | (() => void)) => { lifecycle.effects.push(effect); const cleanup = effect(); if (cleanup) lifecycle.cleanups.push(cleanup) },
+  useLayoutEffect: (effect: () => void | (() => void)) => {
+    lifecycle.layouts.push(effect)
+    const cleanup = effect()
+    if (cleanup) lifecycle.cleanups.push(cleanup)
+  },
+  useEffect: (effect: () => void | (() => void)) => {
+    lifecycle.effects.push(effect)
+    const cleanup = effect()
+    if (cleanup) lifecycle.cleanups.push(cleanup)
+  },
 }))
 vi.mock('./workspacePreferences', async original => {
   const module = await original<typeof import('./workspacePreferences')>()
-  return { ...module, useWorkspacePreferences: Object.assign(() => module.useWorkspacePreferences.getState(), module.useWorkspacePreferences) }
+  return {
+    ...module,
+    useWorkspacePreferences: Object.assign(
+      () => module.useWorkspacePreferences.getState(),
+      module.useWorkspacePreferences,
+    ),
+  }
 })
 
 const initial = useCanvasStore.getState()
@@ -36,7 +58,13 @@ beforeEach(() => {
   ])
   useCanvasStore.setState({ calculationStatus: 'success', isDirty: false })
   useWorkspacePreferences.setState({ objects: true, properties: false })
-  vi.stubGlobal('window', { matchMedia: () => ({ matches: narrow, addEventListener: vi.fn(), removeEventListener: vi.fn() }) })
+  vi.stubGlobal('window', {
+    matchMedia: () => ({
+      matches: narrow,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }),
+  })
 })
 afterEach(() => {
   lifecycle.cleanups.splice(0).forEach(cleanup => cleanup())
@@ -46,11 +74,17 @@ afterEach(() => {
 
 const modelKey = () => {
   const canvas = useCanvasStore.getState()
-  return calculationDocumentKey(canvas.nodes, canvas.edges, useRecipeStore.getState().recipes, canvas.networkConfiguration, useSettingsStore.getState().units)
+  return calculationDocumentKey(
+    canvas.nodes,
+    canvas.edges,
+    useRecipeStore.getState().recipes,
+    canvas.networkConfiguration,
+    useSettingsStore.getState().units,
+  )
 }
 
 it('locates several objects and returns to the original actual view without changing the graph or selection', () => {
-  const original: Viewport = { x: 46, y: -17, zoom: .65 }
+  const original: Viewport = { x: 46, y: -17, zoom: 0.65 }
   const getViewport = vi.fn(() => original)
   const fitView = vi.fn<(options: { nodes: Array<{ id: string }> }) => void>()
   const setViewport = vi.fn()
@@ -58,7 +92,13 @@ it('locates several objects and returns to the original actual view without chan
   const canvas = useCanvasStore.getState()
   const before = captureDocument()
   const beforeKey = modelKey()
-  const workspace = useWorkspace({ nodes: canvas.nodes, edges: canvas.edges, flow, request: action => action(), activate: vi.fn() })
+  const workspace = useWorkspace({
+    nodes: canvas.nodes,
+    edges: canvas.edges,
+    flow,
+    request: action => action(),
+    activate: vi.fn(),
+  })
   workspace.locate('a')
   workspace.locate('b')
   workspace.locate('missing')
@@ -77,9 +117,20 @@ it('selects independently of navigation and does not count selection order as a 
   const before = captureDocument()
   const beforeKey = modelKey()
   const activate = vi.fn()
-  const workspace = useWorkspace({ nodes: canvas.nodes, edges: canvas.edges, flow: { current: null }, request: action => action(), activate })
+  const workspace = useWorkspace({
+    nodes: canvas.nodes,
+    edges: canvas.edges,
+    flow: { current: null },
+    request: action => action(),
+    activate,
+  })
   workspace.select('b')
-  expect(useCanvasStore.getState().nodes.filter(node => node.selected).map(node => node.id)).toEqual(['b'])
+  expect(
+    useCanvasStore
+      .getState()
+      .nodes.filter(node => node.selected)
+      .map(node => node.id),
+  ).toEqual(['b'])
   expect(activate).not.toHaveBeenCalled()
   expect(captureDocument()).toEqual(before)
   expect(modelKey()).toBe(beforeKey)
@@ -93,10 +144,22 @@ it('shows one narrow-screen panel without dropping the property editor and guard
   const canvas = useCanvasStore.getState()
   const requests: (() => void)[] = []
   const activate = vi.fn()
-  useWorkspace({ nodes: canvas.nodes, edges: canvas.edges, flow: { current: null }, request: action => requests.push(action), activate })
+  useWorkspace({
+    nodes: canvas.nodes,
+    edges: canvas.edges,
+    flow: { current: null },
+    request: action => requests.push(action),
+    activate,
+  })
   expect(useWorkspacePreferences.getState()).toMatchObject({ objects: false, properties: true })
   // A later render observes the responsive panel choice; opening objects must await its guard.
-  const workspace = useWorkspace({ nodes: canvas.nodes, edges: canvas.edges, flow: { current: null }, request: action => requests.push(action), activate })
+  const workspace = useWorkspace({
+    nodes: canvas.nodes,
+    edges: canvas.edges,
+    flow: { current: null },
+    request: action => requests.push(action),
+    activate,
+  })
   requests.length = 0
   workspace.toggleObjects()
   expect(useWorkspacePreferences.getState()).toMatchObject({ objects: false, properties: true })
@@ -109,39 +172,68 @@ it('focuses only an explicitly accepted editor and restores its original externa
   /** Minimal DOM focus target for the guarded navigation contract. */
   class Element {
     isConnected = true
-    focus = vi.fn(() => { documentStub.activeElement = this })
+    focus = vi.fn(() => {
+      documentStub.activeElement = this
+    })
     insidePanel: boolean
     focusable: boolean
     /** Record whether this trigger belongs to the property editor.
      * @param insidePanel - Whether the element is inside the editor.
      * @param focusable - Whether this is an interactive trigger rather than the body.
      */
-    constructor(insidePanel = false, focusable = true) { this.insidePanel = insidePanel; this.focusable = focusable }
+    constructor(insidePanel = false, focusable = true) {
+      this.insidePanel = insidePanel
+      this.focusable = focusable
+    }
     /** Resolve the only ancestor queried by the navigation hook.
      * @returns Editor ancestry, or no matching parent.
      */
-    closest() { return this.insidePanel ? this : null }
+    closest() {
+      return this.insidePanel ? this : null
+    }
     /** Identify a meaningful focus origin.
      * @returns Whether the element matches an interactive selector.
      */
-    matches() { return this.focusable }
+    matches() {
+      return this.focusable
+    }
   }
   const trigger = new Element()
   const field = new Element(true)
   const tab = new Element(true)
   const fallback = new Element()
-  const panel = { querySelector: vi.fn((selector: string) => selector ? field : null), focus: vi.fn() }
-  const documentStub = { activeElement: trigger, querySelector: vi.fn((selector: string) => selector === '[data-workspace-properties-toggle]' ? fallback : panel) }
+  const panel = {
+    querySelector: vi.fn((selector: string) => (selector ? field : null)),
+    focus: vi.fn(),
+  }
+  const documentStub = {
+    activeElement: trigger,
+    querySelector: vi.fn((selector: string) =>
+      selector === '[data-workspace-properties-toggle]' ? fallback : panel,
+    ),
+  }
   const frames: (() => void)[] = []
   vi.stubGlobal('HTMLElement', Element)
   vi.stubGlobal('document', documentStub)
-  vi.stubGlobal('requestAnimationFrame', (callback: () => void) => { frames.push(callback); return frames.length })
+  vi.stubGlobal('requestAnimationFrame', (callback: () => void) => {
+    frames.push(callback)
+    return frames.length
+  })
   vi.stubGlobal('cancelAnimationFrame', vi.fn())
   const requests: (() => void)[] = []
   const canvas = useCanvasStore.getState()
-  const workspace = useWorkspace({ nodes: canvas.nodes, edges: canvas.edges, flow: { current: null }, request: action => requests.push(action), activate: vi.fn() })
+  const workspace = useWorkspace({
+    nodes: canvas.nodes,
+    edges: canvas.edges,
+    flow: { current: null },
+    request: action => requests.push(action),
+    activate: vi.fn(),
+  })
   const renderAcceptedNavigation = () => {
-    lifecycle.layouts.forEach(effect => { const cleanup = effect(); if (cleanup) lifecycle.cleanups.push(cleanup) })
+    lifecycle.layouts.forEach(effect => {
+      const cleanup = effect()
+      if (cleanup) lifecycle.cleanups.push(cleanup)
+    })
     frames.splice(0).forEach(frame => frame())
   }
   workspace.openProperties('a', 'resources')
@@ -203,7 +295,13 @@ it('preserves the explicit tab when selection follows another machine, behind th
   useWorkspacePreferences.setState({ properties: true })
   const requests: (() => void)[] = []
   const activate = vi.fn()
-  const workspace = useWorkspace({ nodes: useCanvasStore.getState().nodes, edges: [], flow: { current: null }, request: action => requests.push(action), activate })
+  const workspace = useWorkspace({
+    nodes: useCanvasStore.getState().nodes,
+    edges: [],
+    flow: { current: null },
+    request: action => requests.push(action),
+    activate,
+  })
   requests.length = 0
   workspace.openProperties('a', 'recipe')
   requests.shift()!()
@@ -212,7 +310,12 @@ it('preserves the explicit tab when selection follows another machine, behind th
   expect(activate).not.toHaveBeenCalled()
   requests.shift()!()
   expect(activate).toHaveBeenCalledWith('b', 'recipe')
-  expect(useCanvasStore.getState().nodes.filter(node => node.selected).map(node => node.id)).toEqual(['b'])
+  expect(
+    useCanvasStore
+      .getState()
+      .nodes.filter(node => node.selected)
+      .map(node => node.id),
+  ).toEqual(['b'])
 
   // A generic panel reopening also preserves the explicitly chosen tab.
   workspace.openProperties('b')
@@ -230,22 +333,34 @@ it('retains compatible machine and endpoint tabs and falls back for incompatible
   expect(compatiblePropertySection('recipe', 'splitterNode')).toBe('boundaries')
 })
 
-
 it('guards whole-group selection and locates every member without mutating the document', () => {
   const canvas = useCanvasStore.getState()
   canvas.setGroups([{ id: 'group', name: 'Area', nodeIds: ['a', 'b'] }])
-  const before = captureDocument(), beforeKey = modelKey()
+  const before = captureDocument(),
+    beforeKey = modelKey()
   const requests: (() => void)[] = []
-  const fitView = vi.fn<(options: { nodes: Array<{ id: string }> }) => void>(), setViewport = vi.fn()
+  const fitView = vi.fn<(options: { nodes: Array<{ id: string }> }) => void>(),
+    setViewport = vi.fn()
   const original = { x: 25, y: 30, zoom: 0.5 }
-  const flow = { current: { fitView, setViewport, getViewport: () => original } as unknown as ReactFlowInstance }
-  const workspace = useWorkspace({ nodes: canvas.nodes, edges: canvas.edges, flow, request: action => requests.push(action), activate: vi.fn() })
+  const flow = {
+    current: { fitView, setViewport, getViewport: () => original } as unknown as ReactFlowInstance,
+  }
+  const workspace = useWorkspace({
+    nodes: canvas.nodes,
+    edges: canvas.edges,
+    flow,
+    request: action => requests.push(action),
+    activate: vi.fn(),
+  })
   workspace.selectMany(['a', 'b'])
   expect(useCanvasStore.getState().nodes.some(node => node.selected)).toBe(false)
   requests.shift()!()
   expect(useCanvasStore.getState().nodes.every(node => node.selected)).toBe(true)
   workspace.locateMany(['a', 'b'])
-  expect(fitView.mock.calls[0]?.[0].nodes.map((node: { id: string }) => node.id)).toEqual(['a', 'b'])
+  expect(fitView.mock.calls[0]?.[0].nodes.map((node: { id: string }) => node.id)).toEqual([
+    'a',
+    'b',
+  ])
   workspace.returnView()
   expect(setViewport).toHaveBeenCalledWith(original)
   expect(captureDocument()).toEqual(before)

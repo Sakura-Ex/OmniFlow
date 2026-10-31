@@ -77,10 +77,7 @@ export interface RecipeModifierDefinition {
   /** Maximum number of times this modifier can be placed on a single machine node. */
   max_placements?: number
   /** Core evaluation function that transforms the pipeline context given the current UI state. */
-  evaluate: (
-    ctx: PipelineContext,
-    uiState: Readonly<Record<string, unknown>>
-  ) => ModifierEffect
+  evaluate: (ctx: PipelineContext, uiState: Readonly<Record<string, unknown>>) => ModifierEffect
 }
 
 /** Declarative replacement effects; only the pipeline applies them. */

@@ -42,7 +42,10 @@ export class ResourceConversionError extends Error {
   constructor(resource: Resource, cause: unknown) {
     const portId = portIdentity(resource)
     const resourceId = buildResourceId(resource.category, resource.id)
-    super(`Resource ${JSON.stringify(resourceId)} at port ${JSON.stringify(portId)}: ${String(cause)}`, { cause })
+    super(
+      `Resource ${JSON.stringify(resourceId)} at port ${JSON.stringify(portId)}: ${String(cause)}`,
+      { cause },
+    )
     this.name = 'ResourceConversionError'
     this.portId = portId
     this.resourceId = resourceId
@@ -55,8 +58,11 @@ export class ResourceConversionError extends Error {
  * @returns Converted value.
  */
 function withResourceConversionContext<T>(resource: Resource, convert: () => T): T {
-  try { return convert() }
-  catch (cause) { throw new ResourceConversionError(resource, cause) }
+  try {
+    return convert()
+  } catch (cause) {
+    throw new ResourceConversionError(resource, cause)
+  }
 }
 
 /**
@@ -82,7 +88,15 @@ export function computationKey(data: RecipeNodeData, environment: UnitSnapshot):
   const { _computed, ...recipe } = data
   void _computed
   const definition = recipeTypeRegistry[data.recipe_type_id ?? '']
-  return JSON.stringify([recipe, environment, definition ? [definition.id, definition.version] : null, Object.values(modifierRegistry).map((m) => [m.id, m.apiVersion, m.version])], (key: string, value: unknown) => key === 'displayUnit' ? undefined : value)
+  return JSON.stringify(
+    [
+      recipe,
+      environment,
+      definition ? [definition.id, definition.version] : null,
+      Object.values(modifierRegistry).map(m => [m.id, m.apiVersion, m.version]),
+    ],
+    (key: string, value: unknown) => (key === 'displayUnit' ? undefined : value),
+  )
 }
 
 /**
@@ -92,13 +106,25 @@ export function computationKey(data: RecipeNodeData, environment: UnitSnapshot):
  * @param duration - Finite positive cycle duration in seconds.
  * @param units - Explicit unit system for the captured environment.
  */
-export function normalizeRate(res: Resource, duration: number, units = new UnitSystem(DEFAULT_UNIT_SNAPSHOT)): number {
+export function normalizeRate(
+  res: Resource,
+  duration: number,
+  units = new UnitSystem(DEFAULT_UNIT_SNAPSHOT),
+): number {
   positive(duration)
   finite(res.amount)
   const probability = finite(res.probability ?? 1)
-  if (res.amount < 0 || probability < 0 || probability > 1) throw new Error('Invalid resource amount/probability')
-  const rate = units.toRate(res.amount, res.unit ?? defaultResourceUnit(res.category, res.id), res.time_base ?? 'per_cycle', duration)
-  return res.consumable === false ? 0 : multiplyFinite(rate, probability, `Resource ${res.id} probability`)
+  if (res.amount < 0 || probability < 0 || probability > 1)
+    throw new Error('Invalid resource amount/probability')
+  const rate = units.toRate(
+    res.amount,
+    res.unit ?? defaultResourceUnit(res.category, res.id),
+    res.time_base ?? 'per_cycle',
+    duration,
+  )
+  return res.consumable === false
+    ? 0
+    : multiplyFinite(rate, probability, `Resource ${res.id} probability`)
 }
 
 /**
@@ -107,7 +133,10 @@ export function normalizeRate(res: Resource, duration: number, units = new UnitS
  * @param rawData - Editable recipe snapshot before shaping.
  * @param environment - Serializable environment, definitions and prefixes.
  */
-export function runModifierPipeline(rawData: RecipeNodeData, environment: UnitSnapshot = DEFAULT_UNIT_SNAPSHOT): ModifierPipelinePayload {
+export function runModifierPipeline(
+  rawData: RecipeNodeData,
+  environment: UnitSnapshot = DEFAULT_UNIT_SNAPSHOT,
+): ModifierPipelinePayload {
   const units = new UnitSystem(environment)
   validateRecipeResourceCategories(rawData)
   const normalized = ensureRecipeDataShape(rawData)
@@ -115,7 +144,10 @@ export function runModifierPipeline(rawData: RecipeNodeData, environment: UnitSn
   // normalizeRate; type-generated utilities retain their declared base (e.g. GT ticks).
   // Keep shaped editing data untouched so cache identity and persistence stay stable.
   const runtimeUtilities = (resources: readonly Resource[]): RuntimeUtilityResource[] =>
-    structuredClone(resources).map(resource => ({ ...resource, time_base: resource.time_base ?? 'per_cycle' }))
+    structuredClone(resources).map(resource => ({
+      ...resource,
+      time_base: resource.time_base ?? 'per_cycle',
+    }))
   const baseline = {
     recipeInputs: structuredClone(normalized.base_inputs ?? []),
     recipeOutputs: structuredClone(normalized.base_outputs ?? []),
@@ -123,18 +155,33 @@ export function runModifierPipeline(rawData: RecipeNodeData, environment: UnitSn
     utilityOutputs: runtimeUtilities(normalized.base_utility_outputs),
     durationSeconds: positive(normalized.base_duration_seconds ?? normalized.duration_seconds),
   }
-  let ctx: PipelineContext = { ...baseline, baseline, units, instanceId: '', actualParallel: 1, machineStopped: false, typeConfiguration: structuredClone(normalized.recipe_type_configuration ?? {}) }
+  let ctx: PipelineContext = {
+    ...baseline,
+    baseline,
+    units,
+    instanceId: '',
+    actualParallel: 1,
+    machineStopped: false,
+    typeConfiguration: structuredClone(normalized.recipe_type_configuration ?? {}),
+  }
   const reasons: string[] = []
   const trace: ModifierTrace[] = []
   const instances = normalized.active_modifiers ?? []
   validateModifierSequence(instances)
-  const ports = (context: PipelineContext) => [...context.recipeInputs, ...context.recipeOutputs, ...context.utilityInputs, ...context.utilityOutputs]
+  const ports = (context: PipelineContext) => [
+    ...context.recipeInputs,
+    ...context.recipeOutputs,
+    ...context.utilityInputs,
+    ...context.utilityOutputs,
+  ]
   const validate = (context: PipelineContext) => {
     positive(context.durationSeconds)
-    if (!Number.isSafeInteger(context.actualParallel) || context.actualParallel < 1) throw new Error('Invalid parallel count')
+    if (!Number.isSafeInteger(context.actualParallel) || context.actualParallel < 1)
+      throw new Error('Invalid parallel count')
     const seen = new Set<string>()
     for (const port of ports(context)) {
-      if (!port.category?.trim() || !port.id.trim()) throw new Error('Resource category and ID must not be blank')
+      if (!port.category?.trim() || !port.id.trim())
+        throw new Error('Resource category and ID must not be blank')
       assertResourceCategory(port.category)
       const id = portIdentity(port)
       if (seen.has(id)) throw new Error(`Duplicate final port: ${id}`)
@@ -154,41 +201,90 @@ export function runModifierPipeline(rawData: RecipeNodeData, environment: UnitSn
     validateModifierState(modifier, state)
     const effect = modifier.evaluate(freeze({ ...ctx, instanceId: inst.instance_id }), state)
     const { reason, ...changes } = effect
-    ctx = { ...ctx, ...changes, machineStopped: ctx.machineStopped || Boolean(effect.machineStopped) }
+    ctx = {
+      ...ctx,
+      ...changes,
+      machineStopped: ctx.machineStopped || Boolean(effect.machineStopped),
+    }
     const originalIds = ports({ ...ctx, ...baseline }).map(portIdentity)
     for (const port of ports(ctx)) {
       const id = portIdentity(port)
-      if (!beforeIds.includes(id) && !originalIds.includes(id) && !id.startsWith(`dynamic:${inst.instance_id}:`)) {
+      if (
+        !beforeIds.includes(id) &&
+        !originalIds.includes(id) &&
+        !id.startsWith(`dynamic:${inst.instance_id}:`)
+      ) {
         throw new Error(`New port ${id} must use dynamic:${inst.instance_id}:<stable-local-key>`)
       }
     }
     if (effect.machineStopped) reasons.push(reason ?? `${modifier.id}: machine stopped`)
     const afterIds = ports(ctx).map(portIdentity)
-    trace.push({ instanceId: inst.instance_id, definitionId: modifier.id, version: modifier.version, durationBefore: before.durationSeconds, durationAfter: ctx.durationSeconds, addedPorts: afterIds.filter((id) => !beforeIds.includes(id)), removedPorts: beforeIds.filter((id) => !afterIds.includes(id)), reason })
+    trace.push({
+      instanceId: inst.instance_id,
+      definitionId: modifier.id,
+      version: modifier.version,
+      durationBefore: before.durationSeconds,
+      durationAfter: ctx.durationSeconds,
+      addedPorts: afterIds.filter(id => !beforeIds.includes(id)),
+      removedPorts: beforeIds.filter(id => !afterIds.includes(id)),
+      reason,
+    })
   }
   // Built-in effects are typed internal values. Validate the completed ports once;
   // their numeric/unit checks belong to the final conversion below, not every step.
   validate(ctx)
   const dur = positive(ctx.durationSeconds)
-  const toNormalized = (resources: readonly Resource[]): PipelineResource[] => resources.map((res) => withResourceConversionContext(res, () => ({ ...res,
-    quantity_amount: multiplyFinite(res.amount, units.registry.normalize(res.unit ?? defaultResourceUnit(res.category, res.id)).scale, `Resource ${res.id} quantity`),
-    amount: normalizeRate(res, dur, units), time_base: res.time_base ?? 'per_cycle', is_utility: Boolean(res.is_utility) })))
+  const toNormalized = (resources: readonly Resource[]): PipelineResource[] =>
+    resources.map(res =>
+      withResourceConversionContext(res, () => ({
+        ...res,
+        quantity_amount: multiplyFinite(
+          res.amount,
+          units.registry.normalize(res.unit ?? defaultResourceUnit(res.category, res.id)).scale,
+          `Resource ${res.id} quantity`,
+        ),
+        amount: normalizeRate(res, dur, units),
+        time_base: res.time_base ?? 'per_cycle',
+        is_utility: Boolean(res.is_utility),
+      })),
+    )
   const recipe_inputs = toNormalized(ctx.recipeInputs)
   const recipe_outputs = toNormalized(ctx.recipeOutputs)
   const utility_inputs = toNormalized(ctx.utilityInputs)
   const utility_outputs = toNormalized(ctx.utilityOutputs)
-  const typeEligibility = recipeTypeRegistry[normalized.recipe_type_id!]?.evaluateEligibility?.(freeze(ctx))
+  const typeEligibility = recipeTypeRegistry[normalized.recipe_type_id!]?.evaluateEligibility?.(
+    freeze(ctx),
+  )
   if (typeEligibility) reasons.push(...typeEligibility.reasons)
   return {
-    recipe_inputs, recipe_outputs, utility_inputs, utility_outputs, duration_seconds: dur,
+    recipe_inputs,
+    recipe_outputs,
+    utility_inputs,
+    utility_outputs,
+    duration_seconds: dur,
     final_ports: [
-      ...[...recipe_inputs, ...utility_inputs].map((port) => ({ port, direction: 'input' as const })),
-      ...[...recipe_outputs, ...utility_outputs].map((port) => ({ port, direction: 'output' as const })),
+      ...[...recipe_inputs, ...utility_inputs].map(port => ({ port, direction: 'input' as const })),
+      ...[...recipe_outputs, ...utility_outputs].map(port => ({
+        port,
+        direction: 'output' as const,
+      })),
     ],
     eligibility: { eligible: !ctx.machineStopped && (typeEligibility?.eligible ?? true), reasons },
     actual_parallel: ctx.actualParallel,
-    bom_occupancy: [...ctx.recipeInputs, ...ctx.utilityInputs].filter((r) => r.consumable === false || r.probability === 0).map((resource) => ({ resource, basis: resource.scaling === 'per_parallel_slot' ? 'per_parallel_slot' : resource.scaling === 'per_installed_machine' ? 'per_installed_machine' : 'per_running_machine', amount: resource.amount })),
-    trace, cache_key: computationKey(normalized, environment),
+    bom_occupancy: [...ctx.recipeInputs, ...ctx.utilityInputs]
+      .filter(r => r.consumable === false || r.probability === 0)
+      .map(resource => ({
+        resource,
+        basis:
+          resource.scaling === 'per_parallel_slot'
+            ? 'per_parallel_slot'
+            : resource.scaling === 'per_installed_machine'
+              ? 'per_installed_machine'
+              : 'per_running_machine',
+        amount: resource.amount,
+      })),
+    trace,
+    cache_key: computationKey(normalized, environment),
   }
 }
 
@@ -197,7 +293,10 @@ export function runModifierPipeline(rawData: RecipeNodeData, environment: UnitSn
  * @returns Resource-level summaries without routing information.
  * @param payload - Final compiled port and rate payload.
  */
-export function flattenForBackend(payload: ComputedNodePayload): { inputs: Record<string, number>; outputs: Record<string, number> } {
+export function flattenForBackend(payload: ComputedNodePayload): {
+  inputs: Record<string, number>
+  outputs: Record<string, number>
+} {
   const inputs: Record<string, number[]> = {}
   const outputs: Record<string, number[]> = {}
   for (const { port, direction } of payload.final_ports) {
@@ -205,7 +304,13 @@ export function flattenForBackend(payload: ComputedNodePayload): { inputs: Recor
     const key = buildResourceId(port.category, port.id)
     ;(target[key] ??= []).push(port.amount)
   }
-  const aggregate = (groups: Record<string, number[]>) => Object.fromEntries(Object.entries(groups).map(([key, terms]) => [key, sumFinite(terms, `Resource ${key} summary`)]))
+  const aggregate = (groups: Record<string, number[]>) =>
+    Object.fromEntries(
+      Object.entries(groups).map(([key, terms]) => [
+        key,
+        sumFinite(terms, `Resource ${key} summary`),
+      ]),
+    )
   return { inputs: aggregate(inputs), outputs: aggregate(outputs) }
 }
 
@@ -215,10 +320,26 @@ export function flattenForBackend(payload: ComputedNodePayload): { inputs: Recor
  * @param data - Editable recipe snapshot.
  * @param environment - Serializable environment, definitions and prefixes.
  */
-export function previewModifierPipeline(data: RecipeNodeData, environment: UnitSnapshot): ModifierPipelinePayload {
-  try { return runModifierPipeline(data, environment) }
-  catch (error) {
+export function previewModifierPipeline(
+  data: RecipeNodeData,
+  environment: UnitSnapshot,
+): ModifierPipelinePayload {
+  try {
+    return runModifierPipeline(data, environment)
+  } catch (error) {
     const reasons = [error instanceof Error ? error.message : String(error)]
-    return { recipe_inputs: [], recipe_outputs: [], utility_inputs: [], utility_outputs: [], duration_seconds: data.duration_seconds, final_ports: [], eligibility: { eligible: false, reasons }, actual_parallel: 1, bom_occupancy: [], trace: [], cache_key: computationKey(data, environment) }
+    return {
+      recipe_inputs: [],
+      recipe_outputs: [],
+      utility_inputs: [],
+      utility_outputs: [],
+      duration_seconds: data.duration_seconds,
+      final_ports: [],
+      eligibility: { eligible: false, reasons },
+      actual_parallel: 1,
+      bom_occupancy: [],
+      trace: [],
+      cache_key: computationKey(data, environment),
+    }
   }
 }

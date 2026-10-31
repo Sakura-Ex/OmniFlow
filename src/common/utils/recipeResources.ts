@@ -30,10 +30,22 @@ export function flattenRecipeResources(recipe: {
  * @param path - Owning recipe location for diagnostics.
  */
 export function validateRecipeResourceCategories(recipe: RecipeNodeData, path = 'recipe'): void {
-  for (const group of ['inputs', 'outputs', 'base_inputs', 'base_outputs', 'base_utility_inputs', 'base_utility_outputs'] as const) {
-    for (const [index, port] of (recipe[group] ?? []).entries()) assertResourceCategory(port.category, `${path}.${group}[${index}].category`)
+  for (const group of [
+    'inputs',
+    'outputs',
+    'base_inputs',
+    'base_outputs',
+    'base_utility_inputs',
+    'base_utility_outputs',
+  ] as const) {
+    for (const [index, port] of (recipe[group] ?? []).entries())
+      assertResourceCategory(port.category, `${path}.${group}[${index}].category`)
   }
   for (const [id, override] of Object.entries(recipe.recipe_type_utility_overrides ?? {})) {
-    if ('category' in override && typeof override.category === 'string') assertResourceCategory(override.category, `${path}.recipe_type_utility_overrides[${JSON.stringify(id)}].category`)
+    if ('category' in override && typeof override.category === 'string')
+      assertResourceCategory(
+        override.category,
+        `${path}.recipe_type_utility_overrides[${JSON.stringify(id)}].category`,
+      )
   }
 }

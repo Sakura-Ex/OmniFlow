@@ -4,7 +4,11 @@ import { useSettingsStore } from '@/features/settings/settings.store'
 import { create } from 'zustand'
 import type { RecipeNodeData } from '@/common/types/recipe'
 import type { ComputedNodePayload } from '@/common/types/resource'
-import { ensureRecipeDataShape, previewModifierPipeline, computationKey } from '@/features/modifier/modifier.pipeline'
+import {
+  ensureRecipeDataShape,
+  previewModifierPipeline,
+  computationKey,
+} from '@/features/modifier/modifier.pipeline'
 import { changeRecipeType } from '@/features/modifier/recipeTypeTransition'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
 import { buildResourceId } from '@/common/utils/resourceId'
@@ -38,20 +42,36 @@ export type RecipeStore = {
 function shapeAndCompute(data: RecipeNodeData): RecipeNodeData {
   const shaped = ensureRecipeDataShape(data)
   const table = useGlobalResourceTable.getState()
-  for (const group of ['base_inputs', 'base_outputs', 'base_utility_inputs', 'base_utility_outputs'] as const) {
-    shaped[group] = shaped[group]?.map((port) => ({ ...port, unit: port.unit ?? legacyUnit(table.resolve(buildResourceId(port.category, port.id)).unit) }))
+  for (const group of [
+    'base_inputs',
+    'base_outputs',
+    'base_utility_inputs',
+    'base_utility_outputs',
+  ] as const) {
+    shaped[group] = shaped[group]?.map(port => ({
+      ...port,
+      unit: port.unit ?? legacyUnit(table.resolve(buildResourceId(port.category, port.id)).unit),
+    }))
   }
   const environment = useSettingsStore.getState().units
   const cached = data._computed
-  const displayPorts = new Map(flattenRecipeResources(shaped).map((p) => [p.portId, p.displayUnit]))
-  const withDisplay = (port: ComputedNodePayload['recipe_inputs'][number]) => ({ ...port, displayUnit: displayPorts.get(port.portId) })
-  const computed = cached?.cache_key === computationKey(shaped, environment) && cached.final_ports.every(({ port }) => Number.isFinite(port.quantity_amount))
-    ? { ...cached,
-      recipe_inputs: cached.recipe_inputs.map(withDisplay), recipe_outputs: cached.recipe_outputs.map(withDisplay),
-      utility_inputs: cached.utility_inputs.map(withDisplay), utility_outputs: cached.utility_outputs.map(withDisplay),
-      final_ports: cached.final_ports.map((p) => ({ ...p, port: withDisplay(p.port) })),
-    }
-    : previewModifierPipeline(shaped, environment)
+  const displayPorts = new Map(flattenRecipeResources(shaped).map(p => [p.portId, p.displayUnit]))
+  const withDisplay = (port: ComputedNodePayload['recipe_inputs'][number]) => ({
+    ...port,
+    displayUnit: displayPorts.get(port.portId),
+  })
+  const computed =
+    cached?.cache_key === computationKey(shaped, environment) &&
+    cached.final_ports.every(({ port }) => Number.isFinite(port.quantity_amount))
+      ? {
+          ...cached,
+          recipe_inputs: cached.recipe_inputs.map(withDisplay),
+          recipe_outputs: cached.recipe_outputs.map(withDisplay),
+          utility_inputs: cached.utility_inputs.map(withDisplay),
+          utility_outputs: cached.utility_outputs.map(withDisplay),
+          final_ports: cached.final_ports.map(p => ({ ...p, port: withDisplay(p.port) })),
+        }
+      : previewModifierPipeline(shaped, environment)
   return { ...shaped, _computed: computed }
 }
 
@@ -81,7 +101,12 @@ function stripComputed(recipe: RecipeNodeData): RecipeNodeData {
   void _computed
   const metadata = { ...rest.metadata }
   delete metadata._calculated_preview
-  return { ...rest, metadata, inputs: rest.base_inputs ?? rest.inputs, outputs: rest.base_outputs ?? rest.outputs }
+  return {
+    ...rest,
+    metadata,
+    inputs: rest.base_inputs ?? rest.inputs,
+    outputs: rest.base_outputs ?? rest.outputs,
+  }
 }
 
 /**
@@ -92,7 +117,7 @@ export const useRecipeStore = create<RecipeStore>((set, get) => ({
   recipes: {},
 
   setRecipe: (nodeId, data) => {
-    set((state) => {
+    set(state => {
       const shaped = shapeAndCompute(data)
       ensureAllResourceEntries(shaped)
       return { recipes: { ...state.recipes, [nodeId]: shaped } }
@@ -102,18 +127,22 @@ export const useRecipeStore = create<RecipeStore>((set, get) => ({
   },
 
   updateRecipe: (nodeId, patch) => {
-    set((state) => {
+    set(state => {
       const current = state.recipes[nodeId]
       if (!current) return state
       const merged = { ...current, ...patch }
-      const shaped = shapeAndCompute(patch.base_utility_inputs || patch.base_utility_outputs ? captureRecipeTypeUtilityOverrides(merged) : merged)
+      const shaped = shapeAndCompute(
+        patch.base_utility_inputs || patch.base_utility_outputs
+          ? captureRecipeTypeUtilityOverrides(merged)
+          : merged,
+      )
       ensureAllResourceEntries(shaped)
       return { recipes: { ...state.recipes, [nodeId]: shaped } }
     })
   },
 
-  removeRecipe: (nodeId) => {
-    set((state) => {
+  removeRecipe: nodeId => {
+    set(state => {
       const next = { ...state.recipes }
       delete next[nodeId]
       return { recipes: next }
@@ -121,7 +150,7 @@ export const useRecipeStore = create<RecipeStore>((set, get) => ({
   },
 
   switchRecipeType: (nodeId, recipeTypeId) => {
-    set((state) => {
+    set(state => {
       const current = state.recipes[nodeId]
       if (!current) return state
       const shaped = shapeAndCompute(changeRecipeType(current, recipeTypeId))
@@ -130,15 +159,15 @@ export const useRecipeStore = create<RecipeStore>((set, get) => ({
     })
   },
 
-  getPayload: (nodeId) => {
+  getPayload: nodeId => {
     const recipe = get().recipes[nodeId]
     if (!recipe) return null
     const computed = (recipe as RecipeNodeData & { _computed?: ComputedNodePayload })._computed
     return computed ?? null
   },
 
-  loadAll: (recipes) => {
-    set((state) => {
+  loadAll: recipes => {
+    set(state => {
       const shaped: Record<string, RecipeNodeData> = {}
       for (const [id, data] of Object.entries(recipes)) {
         shaped[id] = shapeAndCompute(data)

@@ -19,7 +19,10 @@ export const recipeTypes: RecipeTypeDefinition[] = Object.values(recipeTypeRegis
  * @returns The registered pure definition.
  */
 export function getRecipeTypeDefinition(recipeTypeId?: string | null): RecipeTypeDefinition {
-  const definition = recipeTypeId && Object.hasOwn(recipeTypeRegistry, recipeTypeId) ? recipeTypeRegistry[recipeTypeId] : undefined
+  const definition =
+    recipeTypeId && Object.hasOwn(recipeTypeRegistry, recipeTypeId)
+      ? recipeTypeRegistry[recipeTypeId]
+      : undefined
   if (!definition) throw new Error('Unknown recipe type: ' + (recipeTypeId ?? '(missing)'))
   return definition
 }
@@ -32,17 +35,23 @@ export function getRecipeTypeDefinition(recipeTypeId?: string | null): RecipeTyp
 export function deriveRecipeTypeUtilities(recipeTypeId: string, input: Record<string, unknown>) {
   const recipeType = getRecipeTypeDefinition(recipeTypeId)
   const parameters = recipeType.parseParameters(input)
-  const utilityInputs: Resource[] = [], utilityOutputs: Resource[] = []
+  const utilityInputs: Resource[] = [],
+    utilityOutputs: Resource[] = []
   for (const [utilityId, def] of Object.entries(recipeType.fixed_utilities)) {
     const resourceId = def.resource_id ?? (def.type.includes(':') ? getId(def.type) : utilityId)
     const parameter = def.parameter_key ? parameters[def.parameter_key] : undefined
     const resource: Resource = {
       scaling: def.scaling,
       category: def.type.includes(':') ? getCategory(def.type) : def.type,
-      id: resourceId, amount: typeof parameter === 'number' ? parameter : 0,
-      time_base: def.time_base ?? 'per_cycle', _uid: 'utility-' + utilityId,
-      is_utility: true, utility_type: def.type, amount_mutable: def.editable_fields?.includes('amount') ?? false,
-      routing_mode: def.routing_mode, routing_locked: !def.editable_fields?.includes('routing_mode'),
+      id: resourceId,
+      amount: typeof parameter === 'number' ? parameter : 0,
+      time_base: def.time_base ?? 'per_cycle',
+      _uid: 'utility-' + utilityId,
+      is_utility: true,
+      utility_type: def.type,
+      amount_mutable: def.editable_fields?.includes('amount') ?? false,
+      routing_mode: def.routing_mode,
+      routing_locked: !def.editable_fields?.includes('routing_mode'),
     }
     if (def.io === 'output') utilityOutputs.push(resource)
     else utilityInputs.push(resource)
@@ -59,9 +68,11 @@ export function deriveRecipeTypeUtilities(recipeTypeId: string, input: Record<st
  */
 export function getUtilityDefForResource(
   resource: Resource,
-  recipeTypeId: string
+  recipeTypeId: string,
 ): UtilityDef | null {
-  const key = resource._uid?.startsWith('utility-') ? resource._uid.slice('utility-'.length) : undefined
+  const key = resource._uid?.startsWith('utility-')
+    ? resource._uid.slice('utility-'.length)
+    : undefined
   const definitions = getRecipeTypeDefinition(recipeTypeId).fixed_utilities
   return key && Object.hasOwn(definitions, key) ? definitions[key] : null
 }

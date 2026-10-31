@@ -4,19 +4,30 @@ import { act } from 'react'
 import { mount, change, click, button, required, modal } from '../../../tests/helpers/reactDom'
 import { ExampleDialog } from './ExampleDialog'
 vi.mock('@/common/i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
-const onLoad = vi.fn<(id: string) => boolean>(), onClose = vi.fn()
-beforeEach(() => { onLoad.mockReset(); onClose.mockReset() })
+const onLoad = vi.fn<(id: string) => boolean>(),
+  onClose = vi.fn()
+beforeEach(() => {
+  onLoad.mockReset()
+  onClose.mockReset()
+})
 it('retains selected examples after refusal or errors and closes only after successful retry', () => {
   mount(<ExampleDialog onLoad={onLoad} onClose={onClose} />)
   change(required<HTMLSelectElement>('select'), 'simple')
-  onLoad.mockReturnValueOnce(false).mockImplementationOnce(() => { throw new Error('invalid example') }).mockReturnValueOnce(true)
+  onLoad
+    .mockReturnValueOnce(false)
+    .mockImplementationOnce(() => {
+      throw new Error('invalid example')
+    })
+    .mockReturnValueOnce(true)
   click(button('example.open'))
-  expect(onLoad).toHaveBeenCalledWith('simple'); expect(onClose).not.toHaveBeenCalled()
+  expect(onLoad).toHaveBeenCalledWith('simple')
+  expect(onClose).not.toHaveBeenCalled()
   click(button('example.open'))
   expect(required('[role=alert]').textContent).toBe('Error: invalid example')
   expect(required<HTMLSelectElement>('select').value).toBe('simple')
   click(button('example.open'))
-  expect(onClose).toHaveBeenCalledOnce(); expect(document.querySelector('[role=alert]')).toBeNull()
+  expect(onClose).toHaveBeenCalledOnce()
+  expect(document.querySelector('[role=alert]')).toBeNull()
 })
 it('opens on mount, cancels without loading, and closes on unmount', () => {
   const root = mount(<ExampleDialog onLoad={onLoad} onClose={onClose} />)
@@ -24,6 +35,8 @@ it('opens on mount, cancels without loading, and closes on unmount', () => {
   const cancel = new Event('cancel', { cancelable: true })
   void act(() => required('dialog').dispatchEvent(cancel))
   expect(cancel.defaultPrevented).toBe(true)
-  expect(onClose).toHaveBeenCalledOnce(); expect(onLoad).not.toHaveBeenCalled()
-  root.unmount(); expect(modal.close).toHaveBeenCalledOnce()
+  expect(onClose).toHaveBeenCalledOnce()
+  expect(onLoad).not.toHaveBeenCalled()
+  root.unmount()
+  expect(modal.close).toHaveBeenCalledOnce()
 })

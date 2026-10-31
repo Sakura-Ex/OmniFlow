@@ -10,13 +10,19 @@ import { useSettingsStore } from '@/features/settings/settings.store'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
 import { configureEndpointPorts } from '@/features/calculation/endpointConfiguration'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
-import { disconnectNewGlobalPorts, editableRoutingPorts } from '@/features/recipe/routingTransitions'
+import {
+  disconnectNewGlobalPorts,
+  editableRoutingPorts,
+} from '@/features/recipe/routingTransitions'
 import { validateModifierInstances } from '@/features/modifier/modifier.validation'
 
 /** Save failures shared by all node editor containers; internal failures require diagnostics. */
 export type EditorFailure = 'missing' | 'conflict' | 'invalid' | 'internal'
 /** Preserve the open draft when its commit was rejected. */
-export type EditorSaveResult = { ok: true } | { ok: false; reason: 'missing' | 'conflict' } | { ok: false; reason: 'invalid' | 'internal'; cause: unknown }
+export type EditorSaveResult =
+  | { ok: true }
+  | { ok: false; reason: 'missing' | 'conflict' }
+  | { ok: false; reason: 'invalid' | 'internal'; cause: unknown }
 /** Execute all document mutations as one undoable transaction. */
 export type EditorCommit = (action: () => void) => void
 
@@ -27,7 +33,10 @@ export type EditorCommit = (action: () => void) => void
 export function nodeEditorBaseline(id: string): string | null {
   const node = useCanvasStore.getState().nodes.find(item => item.id === id)
   if (!node) return null
-  const data = node.type === 'recipeNode' ? useRecipeStore.getState().dumpAll()[id] : stripCalculationResults(node.data)
+  const data =
+    node.type === 'recipeNode'
+      ? useRecipeStore.getState().dumpAll()[id]
+      : stripCalculationResults(node.data)
   if (data === undefined) return null
   return documentKey({ type: node.type, data, environment: useSettingsStore.getState().units })
 }
@@ -39,7 +48,11 @@ export function nodeEditorBaseline(id: string): string | null {
  */
 function conflict(id: string, baseline: string | null): 'missing' | 'conflict' | null {
   const current = nodeEditorBaseline(id)
-  return current === null ? 'missing' : baseline === null || current !== baseline ? 'conflict' : null
+  return current === null
+    ? 'missing'
+    : baseline === null || current !== baseline
+      ? 'conflict'
+      : null
 }
 
 /** Save a recipe and routing consequences as one reversible document edit.
@@ -50,25 +63,48 @@ function conflict(id: string, baseline: string | null): 'missing' | 'conflict' |
  * @param setNodes - Canvas node setter.
  * @returns Save outcome; failures leave the editor open.
  */
-export function commitRecipeEditor(id: string, data: RecipeNodeData, baseline: string | null, commit: EditorCommit, setNodes: (nodes: Node[]) => void): EditorSaveResult {
+export function commitRecipeEditor(
+  id: string,
+  data: RecipeNodeData,
+  baseline: string | null,
+  commit: EditorCommit,
+  setNodes: (nodes: Node[]) => void,
+): EditorSaveResult {
   try {
     const reason = conflict(id, baseline)
     if (reason) return { ok: false, reason }
-    if (useCanvasStore.getState().nodes.find(node => node.id === id)?.type !== 'recipeNode') return { ok: false, reason: 'missing' }
+    if (useCanvasStore.getState().nodes.find(node => node.id === id)?.type !== 'recipeNode')
+      return { ok: false, reason: 'missing' }
     const validation = validateRecipeDraft(data)
     if (!validation.success) return { ok: false, reason: 'invalid', cause: validation.error }
-    try { validateModifierInstances(data.active_modifiers ?? []) }
-    catch (cause) { return { ok: false, reason: 'invalid', cause } }
+    try {
+      validateModifierInstances(data.active_modifiers ?? [])
+    } catch (cause) {
+      return { ok: false, reason: 'invalid', cause }
+    }
     commit(() => {
       const previous = useRecipeStore.getState().recipes[id]
       const saved = useRecipeStore.getState().setRecipe(id, stripCalculationResults(data))
       const canvas = useCanvasStore.getState()
-      const nextEdges = disconnectNewGlobalPorts(id, previous ? editableRoutingPorts('recipeNode', previous) : [], editableRoutingPorts('recipeNode', saved), canvas.edges)
+      const nextEdges = disconnectNewGlobalPorts(
+        id,
+        previous ? editableRoutingPorts('recipeNode', previous) : [],
+        editableRoutingPorts('recipeNode', saved),
+        canvas.edges,
+      )
       if (nextEdges !== canvas.edges) canvas.setEdges(nextEdges)
-      setNodes(canvas.nodes.map(node => node.id === id && node.type === 'recipeNode' ? { ...node, data: { ...node.data, label: data.machine_name } } : node))
+      setNodes(
+        canvas.nodes.map(node =>
+          node.id === id && node.type === 'recipeNode'
+            ? { ...node, data: { ...node.data, label: data.machine_name } }
+            : node,
+        ),
+      )
     })
     return { ok: true }
-  } catch (cause) { return { ok: false, reason: 'internal', cause } }
+  } catch (cause) {
+    return { ok: false, reason: 'internal', cause }
+  }
 }
 
 /** Save endpoint resources, routing and new boundary defaults in one transaction.
@@ -79,32 +115,55 @@ export function commitRecipeEditor(id: string, data: RecipeNodeData, baseline: s
  * @param setNodes - Canvas node setter.
  * @returns Save outcome, with no partial writes on failure.
  */
-export function commitEndpointEditor(id: string, patch: EndpointPortPatch, baseline: string | null, commit: EditorCommit, setNodes: (nodes: Node[]) => void): EditorSaveResult {
+export function commitEndpointEditor(
+  id: string,
+  patch: EndpointPortPatch,
+  baseline: string | null,
+  commit: EditorCommit,
+  setNodes: (nodes: Node[]) => void,
+): EditorSaveResult {
   try {
     const reason = conflict(id, baseline)
     if (reason) return { ok: false, reason }
     const canvas = useCanvasStore.getState()
     const previous = canvas.nodes.find(node => node.id === id)!
-    if (previous.type !== 'sourceNode' && previous.type !== 'targetNode') return { ok: false, reason: 'missing' }
+    if (previous.type !== 'sourceNode' && previous.type !== 'targetNode')
+      return { ok: false, reason: 'missing' }
     let edited: Node
     try {
-      edited = parseCanvasNode({ ...previous, data: stripCalculationResults({ ...previous.data, ...patch }) })
+      edited = parseCanvasNode({
+        ...previous,
+        data: stripCalculationResults({ ...previous.data, ...patch }),
+      })
     } catch (cause) {
       if (cause instanceof ZodError) return { ok: false, reason: 'invalid', cause }
       throw cause
     }
-    if (edited.type !== 'sourceNode' && edited.type !== 'targetNode') throw new Error('Expected endpoint')
-    const configuration = configureEndpointPorts(canvas.networkConfiguration, edited, useSettingsStore.getState().units)
-    const edges = disconnectNewGlobalPorts(id, editableRoutingPorts(previous.type, previous.data), editableRoutingPorts(previous.type, edited.data), canvas.edges)
+    if (edited.type !== 'sourceNode' && edited.type !== 'targetNode')
+      throw new Error('Expected endpoint')
+    const configuration = configureEndpointPorts(
+      canvas.networkConfiguration,
+      edited,
+      useSettingsStore.getState().units,
+    )
+    const edges = disconnectNewGlobalPorts(
+      id,
+      editableRoutingPorts(previous.type, previous.data),
+      editableRoutingPorts(previous.type, edited.data),
+      canvas.edges,
+    )
     commit(() => {
       const registry = useGlobalResourceTable.getState()
       for (const port of patch.ports ?? []) {
-        if (port.id?.trim()) registry.ensureEntry(buildResourceId(port.category ?? DEFAULT_RESOURCE_CATEGORY, port.id))
+        if (port.id?.trim())
+          registry.ensureEntry(buildResourceId(port.category ?? DEFAULT_RESOURCE_CATEGORY, port.id))
       }
-      setNodes(canvas.nodes.map(node => node.id === id ? edited : node))
+      setNodes(canvas.nodes.map(node => (node.id === id ? edited : node)))
       if (edges !== canvas.edges) useCanvasStore.getState().setEdges(edges)
       useCanvasStore.getState().setNetworkConfiguration(configuration)
     })
     return { ok: true }
-  } catch (cause) { return { ok: false, reason: 'internal', cause } }
+  } catch (cause) {
+    return { ok: false, reason: 'internal', cause }
+  }
 }

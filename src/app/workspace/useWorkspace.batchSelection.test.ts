@@ -7,85 +7,194 @@ import { useWorkspace as renderWorkspaceHook, workspaceSelection } from './useWo
 import { createEditorGuard } from './editorGuard'
 import { commitMachineLimitBatch, readMachineLimitBatchInput } from './machineLimitActions'
 
-const hooks = vi.hoisted(() => ({ slots: [] as unknown[], cursor: 0, changed: false, effects: [] as (() => void)[] }))
-const isUpdater = vi.hoisted(() => (value: unknown): value is (...args: unknown[]) => unknown => typeof value === 'function')
+const hooks = vi.hoisted(() => ({
+  slots: [] as unknown[],
+  cursor: 0,
+  changed: false,
+  effects: [] as (() => void)[],
+}))
+const isUpdater = vi.hoisted(
+  () =>
+    (value: unknown): value is (...args: unknown[]) => unknown =>
+      typeof value === 'function',
+)
 vi.mock('react', async original => {
   const effect = (callback: () => void | (() => void), dependencies: unknown[]) => {
-    const index = hooks.cursor++, previous = hooks.slots[index] as { dependencies: unknown[]; cleanup?: () => void } | undefined
+    const index = hooks.cursor++,
+      previous = hooks.slots[index] as { dependencies: unknown[]; cleanup?: () => void } | undefined
     if (previous && dependencies.every((value, key) => value === previous.dependencies[key])) return
     previous?.cleanup?.()
     const slot = { dependencies, cleanup: undefined as (() => void) | undefined }
     hooks.slots[index] = slot
-    hooks.effects.push(() => { slot.cleanup = callback() || undefined })
+    hooks.effects.push(() => {
+      slot.cleanup = callback() || undefined
+    })
   }
-  return { ...await original<typeof import('react')>(), useCallback: (callback: unknown) => callback,
+  return {
+    ...(await original<typeof import('react')>()),
+    useCallback: (callback: unknown) => callback,
     useState: (initial: unknown) => {
       const index = hooks.cursor++
       if (!(index in hooks.slots)) hooks.slots[index] = isUpdater(initial) ? initial() : initial
-      return [hooks.slots[index], (value: unknown) => { const next = isUpdater(value) ? value(hooks.slots[index]) : value; if (next !== hooks.slots[index]) hooks.changed = true; hooks.slots[index] = next }]
+      return [
+        hooks.slots[index],
+        (value: unknown) => {
+          const next = isUpdater(value) ? value(hooks.slots[index]) : value
+          if (next !== hooks.slots[index]) hooks.changed = true
+          hooks.slots[index] = next
+        },
+      ]
     },
-    useRef: (current: unknown) => { const index = hooks.cursor++; if (!(index in hooks.slots)) hooks.slots[index] = { current }; return hooks.slots[index] },
-    useEffect: effect, useLayoutEffect: effect,
+    useRef: (current: unknown) => {
+      const index = hooks.cursor++
+      if (!(index in hooks.slots)) hooks.slots[index] = { current }
+      return hooks.slots[index]
+    },
+    useEffect: effect,
+    useLayoutEffect: effect,
   }
 })
 vi.mock('./workspacePreferences', async original => {
   const module = await original<typeof import('./workspacePreferences')>()
-  return { ...module, useWorkspacePreferences: Object.assign(() => module.useWorkspacePreferences.getState(), module.useWorkspacePreferences) }
+  return {
+    ...module,
+    useWorkspacePreferences: Object.assign(
+      () => module.useWorkspacePreferences.getState(),
+      module.useWorkspacePreferences,
+    ),
+  }
 })
 
-const initial = { canvas: useCanvasStore.getState(), recipes: useRecipeStore.getState(), preferences: useWorkspacePreferences.getState() }
-const guard = createEditorGuard(), activate = vi.fn(), identity = {}
+const initial = {
+  canvas: useCanvasStore.getState(),
+  recipes: useRecipeStore.getState(),
+  preferences: useWorkspacePreferences.getState(),
+}
+const guard = createEditorGuard(),
+  activate = vi.fn(),
+  identity = {}
 const flow = { current: null }
 /** Flush the actual selection-coordination effects until the accepted selection settles.
  * @returns Current workspace actions and accepted property target.
  */
 function render() {
   for (let pass = 0; pass < 8; pass++) {
-    hooks.cursor = 0; hooks.changed = false
+    hooks.cursor = 0
+    hooks.changed = false
     const canvas = useCanvasStore.getState()
-    const workspace = renderWorkspaceHook({ nodes: canvas.nodes, edges: canvas.edges, flow, request: guard.request, activate })
+    const workspace = renderWorkspaceHook({
+      nodes: canvas.nodes,
+      edges: canvas.edges,
+      flow,
+      request: guard.request,
+      activate,
+    })
     hooks.effects.splice(0).forEach(effect => effect())
-    if (!hooks.changed && canvas.nodes === useCanvasStore.getState().nodes && canvas.edges === useCanvasStore.getState().edges) return workspace
+    if (
+      !hooks.changed &&
+      canvas.nodes === useCanvasStore.getState().nodes &&
+      canvas.edges === useCanvasStore.getState().edges
+    )
+      return workspace
   }
   throw new Error('Workspace selection did not settle')
 }
 beforeEach(() => {
-  hooks.slots = []; hooks.cursor = 0; hooks.effects = []; guard.reset(); activate.mockReset()
-  vi.stubGlobal('window', { matchMedia: () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }) })
-  useCanvasStore.getState().resetCanvas(); useRecipeStore.setState({ recipes: {} })
+  hooks.slots = []
+  hooks.cursor = 0
+  hooks.effects = []
+  guard.reset()
+  activate.mockReset()
+  vi.stubGlobal('window', {
+    matchMedia: () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }),
+  })
+  useCanvasStore.getState().resetCanvas()
+  useRecipeStore.setState({ recipes: {} })
   const canvas = useCanvasStore.getState()
-  for (const id of ['a', 'b', 'c']) canvas.addRecipeNode(id, { recipe_type_id: 'custom_generic', recipe_type_parameters: {}, recipe_id: id, machine_name: id, system: 'custom', mode: 'auto', duration_seconds: 1, inputs: [], outputs: [], metadata: {} }, { id, type: 'recipeNode', selected: id !== 'c', position: { x: 0, y: 0 }, data: {} })
+  for (const id of ['a', 'b', 'c'])
+    canvas.addRecipeNode(
+      id,
+      {
+        recipe_type_id: 'custom_generic',
+        recipe_type_parameters: {},
+        recipe_id: id,
+        machine_name: id,
+        system: 'custom',
+        mode: 'auto',
+        duration_seconds: 1,
+        inputs: [],
+        outputs: [],
+        metadata: {},
+      },
+      { id, type: 'recipeNode', selected: id !== 'c', position: { x: 0, y: 0 }, data: {} },
+    )
   useWorkspacePreferences.getState().setPanels({ properties: true, objects: false })
 })
 afterEach(() => {
-  hooks.slots.forEach(slot => { if (slot && typeof slot === 'object' && 'cleanup' in slot) (slot.cleanup as (() => void) | undefined)?.() })
-  useCanvasStore.setState(initial.canvas, true); useRecipeStore.setState(initial.recipes, true); useWorkspacePreferences.setState(initial.preferences, true); vi.unstubAllGlobals()
+  hooks.slots.forEach(slot => {
+    if (slot && typeof slot === 'object' && 'cleanup' in slot)
+      (slot.cleanup as (() => void) | undefined)?.()
+  })
+  useCanvasStore.setState(initial.canvas, true)
+  useRecipeStore.setState(initial.recipes, true)
+  useWorkspacePreferences.setState(initial.preferences, true)
+  vi.unstubAllGlobals()
 })
 
-it.each(['save', 'discard', 'cancel'] as const)('protects a multi-machine draft through a ReactFlow single-selection transition: %s', async decision => {
-  const accepted = render().target.selection
-  const preview = captureMachineLimitBatch(readMachineLimitBatchInput())
-  const commit = vi.fn((action: () => void) => action()), discard = vi.fn()
-  guard.register({ dirty: true, save: () => commitMachineLimitBatch(preview, 4, { identity, getDocumentIdentity: () => identity, commit }).ok, discard })
-  useCanvasStore.getState().setNodes(useCanvasStore.getState().nodes.map(node => ({ ...node, selected: node.id === 'c' })))
-  expect(render().target.selection).toBe(accepted)
-  expect(workspaceSelection(useCanvasStore.getState().nodes, [])).toBe(accepted)
-  expect(guard.getSnapshot().asking).toBe(true)
-  if (decision === 'save') await guard.save()
-  else guard[decision]()
-  const next = render()
-  expect(next.target.selection).toBe(decision === 'cancel' ? accepted : JSON.stringify([['c'], []]))
-  expect(commit).toHaveBeenCalledTimes(decision === 'save' ? 1 : 0)
-  expect(discard).toHaveBeenCalledTimes(decision === 'discard' ? 1 : 0)
-})
+it.each(['save', 'discard', 'cancel'] as const)(
+  'protects a multi-machine draft through a ReactFlow single-selection transition: %s',
+  async decision => {
+    const accepted = render().target.selection
+    const preview = captureMachineLimitBatch(readMachineLimitBatchInput())
+    const commit = vi.fn((action: () => void) => action()),
+      discard = vi.fn()
+    guard.register({
+      dirty: true,
+      save: () =>
+        commitMachineLimitBatch(preview, 4, {
+          identity,
+          getDocumentIdentity: () => identity,
+          commit,
+        }).ok,
+      discard,
+    })
+    useCanvasStore
+      .getState()
+      .setNodes(
+        useCanvasStore.getState().nodes.map(node => ({ ...node, selected: node.id === 'c' })),
+      )
+    expect(render().target.selection).toBe(accepted)
+    expect(workspaceSelection(useCanvasStore.getState().nodes, [])).toBe(accepted)
+    expect(guard.getSnapshot().asking).toBe(true)
+    if (decision === 'save') await guard.save()
+    else guard[decision]()
+    const next = render()
+    expect(next.target.selection).toBe(
+      decision === 'cancel' ? accepted : JSON.stringify([['c'], []]),
+    )
+    expect(commit).toHaveBeenCalledTimes(decision === 'save' ? 1 : 0)
+    expect(discard).toHaveBeenCalledTimes(decision === 'discard' ? 1 : 0)
+  },
+)
 
 it('keeps the first pending selection when later single and empty events arrive', async () => {
-  const accepted = render().target.selection, preview = captureMachineLimitBatch(readMachineLimitBatchInput())
+  const accepted = render().target.selection,
+    preview = captureMachineLimitBatch(readMachineLimitBatchInput())
   const commit = vi.fn((action: () => void) => action())
-  guard.register({ dirty: true, save: () => commitMachineLimitBatch(preview, 0, { identity, getDocumentIdentity: () => identity, commit }).ok, discard: vi.fn() })
-  useCanvasStore.getState().setNodes(useCanvasStore.getState().nodes.map(node => ({ ...node, selected: node.id === 'c' })))
+  guard.register({
+    dirty: true,
+    save: () =>
+      commitMachineLimitBatch(preview, 0, { identity, getDocumentIdentity: () => identity, commit })
+        .ok,
+    discard: vi.fn(),
+  })
+  useCanvasStore
+    .getState()
+    .setNodes(useCanvasStore.getState().nodes.map(node => ({ ...node, selected: node.id === 'c' })))
   render()
-  useCanvasStore.getState().setNodes(useCanvasStore.getState().nodes.map(node => ({ ...node, selected: false })))
+  useCanvasStore
+    .getState()
+    .setNodes(useCanvasStore.getState().nodes.map(node => ({ ...node, selected: false })))
   expect(render().target.selection).toBe(accepted)
   expect(workspaceSelection(useCanvasStore.getState().nodes, [])).toBe(accepted)
   await guard.save()
@@ -97,7 +206,9 @@ it('does not navigate to an empty selection when saving the old batch fails', as
   const accepted = render().target.selection
   const save = vi.fn(() => false)
   guard.register({ dirty: true, save, discard: vi.fn() })
-  useCanvasStore.getState().setNodes(useCanvasStore.getState().nodes.map(node => ({ ...node, selected: false })))
+  useCanvasStore
+    .getState()
+    .setNodes(useCanvasStore.getState().nodes.map(node => ({ ...node, selected: false })))
   render()
   await guard.save()
   expect(render().target.selection).toBe(accepted)

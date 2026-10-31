@@ -8,11 +8,20 @@ import { useNetworkInspector } from '../contexts/NetworkInspectorContext'
  * @returns A detail action when the application provides inspection.
  */
 export function InspectNetworkButton({ nodeId, portId }: { nodeId: string; portId: string }) {
-  const open = useNetworkInspector(), { t } = useTranslation()
+  const open = useNetworkInspector(),
+    { t } = useTranslation()
   if (!open) return null
-  return <button type="button" className="nodrag nopan" onClick={event => {
-    event.stopPropagation()
-    event.currentTarget.closest('dialog')?.close()
-    open(nodeId, portId)
-  }}>{t('network.inspect')}</button>
+  return (
+    <button
+      type="button"
+      className="nodrag nopan"
+      onClick={event => {
+        event.stopPropagation()
+        event.currentTarget.closest('dialog')?.close()
+        open(nodeId, portId)
+      }}
+    >
+      {t('network.inspect')}
+    </button>
+  )
 }

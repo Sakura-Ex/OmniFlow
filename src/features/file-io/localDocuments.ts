@@ -3,17 +3,29 @@ import { z } from 'zod'
 import { db, type StoredLocalDocumentRecord } from '@/common/db/omniflowDb'
 import { generateId } from '@/common/utils/id'
 import { documentKey } from '@/common/utils/saveBaseline'
-import { encodeCanvasDocument, readCanvasDocument, type PersistedCanvasDocument } from './canvasDocument'
+import {
+  encodeCanvasDocument,
+  readCanvasDocument,
+  type PersistedCanvasDocument,
+} from './canvasDocument'
 
 const nameSchema = z.string().trim().min(1).max(200)
-const metadata = z.object({
-  id: z.string().min(1).refine(value => value.trim() === value, 'Local document identity must not contain surrounding whitespace'),
-  name: nameSchema,
-  createdAt: UtcDateTimeSchema,
-  updatedAt: UtcDateTimeSchema,
-  openedAt: UtcDateTimeSchema.nullable(),
-  document: z.unknown(),
-}).strict()
+const metadata = z
+  .object({
+    id: z
+      .string()
+      .min(1)
+      .refine(
+        value => value.trim() === value,
+        'Local document identity must not contain surrounding whitespace',
+      ),
+    name: nameSchema,
+    createdAt: UtcDateTimeSchema,
+    updatedAt: UtcDateTimeSchema,
+    openedAt: UtcDateTimeSchema.nullable(),
+    document: z.unknown(),
+  })
+  .strict()
 
 /** Detached current-format document with its independent local identity. */
 export interface LocalDocumentRecord extends Omit<StoredLocalDocumentRecord, 'document'> {
@@ -42,10 +54,17 @@ function capturedLocalDocument(document: PersistedCanvasDocument): PersistedCanv
  * @param document - Internal compact snapshot produced by captureDocument/encodeCanvasDocument.
  * @returns The new copy with an independent identity.
  */
-export async function createLocalDocument(name: string, document: PersistedCanvasDocument): Promise<LocalDocumentRecord> {
+export async function createLocalDocument(
+  name: string,
+  document: PersistedCanvasDocument,
+): Promise<LocalDocumentRecord> {
   const now = new Date().toISOString()
   const captured = {
-    id: generateId(), name: nameSchema.parse(name), createdAt: now, updatedAt: now, openedAt: now,
+    id: generateId(),
+    name: nameSchema.parse(name),
+    createdAt: now,
+    updatedAt: now,
+    openedAt: now,
     document: capturedLocalDocument(document),
   }
   await db.localDocuments.add(captured)
@@ -64,12 +83,19 @@ export async function readLocalDocument(id: string): Promise<LocalDocumentRecord
 /** List local documents without dropping malformed or hidden-from-recent records.
  * @returns Valid records ordered by update time, plus individually reported issues.
  */
-export async function listLocalDocuments(): Promise<{ records: LocalDocumentRecord[]; issues: Array<{ id: string; message: string }> }> {
+export async function listLocalDocuments(): Promise<{
+  records: LocalDocumentRecord[]
+  issues: Array<{ id: string; message: string }>
+}> {
   const stored = await db.localDocuments.toArray()
-  const records: LocalDocumentRecord[] = [], issues: Array<{ id: string; message: string }> = []
+  const records: LocalDocumentRecord[] = [],
+    issues: Array<{ id: string; message: string }> = []
   for (const record of stored) {
-    try { records.push(readLocalDocumentRecord(record)) }
-    catch (failure) { issues.push({ id: record.id, message: String(failure) }) }
+    try {
+      records.push(readLocalDocumentRecord(record))
+    } catch (failure) {
+      issues.push({ id: record.id, message: String(failure) })
+    }
   }
   records.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id))
   return { records, issues }
@@ -81,13 +107,20 @@ export async function listLocalDocuments(): Promise<{ records: LocalDocumentReco
  * @param document - Internal compact snapshot, detached before awaiting the write lock.
  * @returns Updated record; conflicts and missing records leave storage unchanged.
  */
-export async function updateLocalDocument(id: string, expectedDocumentKey: string, document: PersistedCanvasDocument): Promise<LocalDocumentRecord> {
+export async function updateLocalDocument(
+  id: string,
+  expectedDocumentKey: string,
+  document: PersistedCanvasDocument,
+): Promise<LocalDocumentRecord> {
   const captured = capturedLocalDocument(document)
   return db.transaction('rw', db.localDocuments, async () => {
     const stored = await db.localDocuments.get(id)
     if (!stored) throw new Error('Local document no longer exists')
     const existing = readLocalDocumentRecord(stored)
-    if (documentKey(existing.document) !== expectedDocumentKey) throw new Error('Local document changed since it was opened; save an independent copy or reopen it')
+    if (documentKey(existing.document) !== expectedDocumentKey)
+      throw new Error(
+        'Local document changed since it was opened; save an independent copy or reopen it',
+      )
     const now = new Date().toISOString()
     const updated = { ...existing, updatedAt: now, openedAt: now, document: captured }
     await db.localDocuments.put(updated)

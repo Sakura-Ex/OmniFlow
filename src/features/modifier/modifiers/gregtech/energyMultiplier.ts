@@ -27,10 +27,10 @@ export const energyMultiplierModifier: RecipeModifierDefinition = {
   evaluate: (ctx: PipelineContext, uiState: Record<string, unknown>) => {
     const multiplier = Number(uiState.multiplier) || 1.0
     return {
-      utilityInputs: ctx.utilityInputs.map((r) =>
+      utilityInputs: ctx.utilityInputs.map(r =>
         r.utility_type === 'energy:gt_eu'
           ? { ...r, amount: multiplyFinite(r.amount, multiplier, `Energy ${r.id} amount`) }
-          : { ...r }
+          : { ...r },
       ),
     }
   },

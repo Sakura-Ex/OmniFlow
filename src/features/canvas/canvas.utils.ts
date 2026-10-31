@@ -4,7 +4,7 @@
  * @returns A new array with `selected` and `dragging` removed.
  */
 export function stripState<T extends { selected?: boolean; dragging?: boolean }>(items: T[]): T[] {
-  return items.map((item) => {
+  return items.map(item => {
     const rest = { ...item }
     delete rest.selected
     delete rest.dragging

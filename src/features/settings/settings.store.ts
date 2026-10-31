@@ -15,8 +15,8 @@ interface SettingsState {
 export const useSettingsStore = create<SettingsState>((set, get) => ({
   tps: 20,
   units: new UnitSystem(DEFAULT_UNIT_SNAPSHOT).snapshot,
-  setTps: (tps) => get().setEnvironment({ ...get().units, ticksPerSecond: tps }),
-  setEnvironment: (snapshot) => {
+  setTps: tps => get().setEnvironment({ ...get().units, ticksPerSecond: tps }),
+  setEnvironment: snapshot => {
     const units = new UnitSystem(snapshot).snapshot
     set({ tps: units.ticksPerSecond, units })
   },

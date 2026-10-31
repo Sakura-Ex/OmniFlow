@@ -17,13 +17,20 @@ describe('error message conversion', () => {
     { value: { toString: () => 'external failure' }, expected: 'external failure' },
   ]
 
-  it.each(cases)('preserves the existing message representation: $expected', ({ value, expected }) => {
-    expect(errorMessage(value)).toBe(expected)
-  })
+  it.each(cases)(
+    'preserves the existing message representation: $expected',
+    ({ value, expected }) => {
+      expect(errorMessage(value)).toBe(expected)
+    },
+  )
 
   it('propagates a failure to convert a non-Error value to a string', () => {
     const failure = new Error('conversion failed')
-    const value = { toString() { throw failure } }
+    const value = {
+      toString() {
+        throw failure
+      },
+    }
     expect(() => errorMessage(value)).toThrow(failure)
   })
 })

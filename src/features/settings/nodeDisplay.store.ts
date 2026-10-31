@@ -22,10 +22,14 @@ interface NodeDisplayState {
   restoreMode: (mode?: NodeDisplayMode) => void
 }
 
-export const useNodeDisplayStore = create<NodeDisplayState>((set) => ({
+export const useNodeDisplayStore = create<NodeDisplayState>(set => ({
   mode: readPreference(),
   selectMode: mode => {
-    try { globalThis.localStorage?.setItem(storageKey, mode) } catch { /* Blocked storage must not prevent a view change. */ }
+    try {
+      globalThis.localStorage?.setItem(storageKey, mode)
+    } catch {
+      /* Blocked storage must not prevent a view change. */
+    }
     set({ mode })
   },
   restoreMode: mode => set({ mode: mode ?? readPreference() }),

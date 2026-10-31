@@ -42,13 +42,22 @@ export type ModifierAdditionBatchResult =
  * @returns Comparison input excluding display names and calculation evidence.
  */
 function recipeBaseline(recipe: RecipeNodeData) {
-  const ports = (items: RecipeNodeData['inputs']) => items.map(({ displayUnit, ...port }) => { void displayUnit; return port })
+  const ports = (items: RecipeNodeData['inputs']) =>
+    items.map(({ displayUnit, ...port }) => {
+      void displayUnit
+      return port
+    })
   return {
-    type: recipe.recipe_type_id, parameters: recipe.recipe_type_parameters, configuration: recipe.recipe_type_configuration,
+    type: recipe.recipe_type_id,
+    parameters: recipe.recipe_type_parameters,
+    configuration: recipe.recipe_type_configuration,
     overrides: recipe.recipe_type_utility_overrides,
-    inputs: ports(recipe.base_inputs ?? recipe.inputs), outputs: ports(recipe.base_outputs ?? recipe.outputs),
-    utilityInputs: ports(recipe.base_utility_inputs ?? []), utilityOutputs: ports(recipe.base_utility_outputs ?? []),
-    duration: recipe.base_duration_seconds ?? recipe.duration_seconds, modifiers: recipe.active_modifiers,
+    inputs: ports(recipe.base_inputs ?? recipe.inputs),
+    outputs: ports(recipe.base_outputs ?? recipe.outputs),
+    utilityInputs: ports(recipe.base_utility_inputs ?? []),
+    utilityOutputs: ports(recipe.base_utility_outputs ?? []),
+    duration: recipe.base_duration_seconds ?? recipe.duration_seconds,
+    modifiers: recipe.active_modifiers,
   }
 }
 
@@ -60,13 +69,17 @@ function recipeBaseline(recipe: RecipeNodeData) {
 function inspect(input: ModifierAdditionBatchInput, requested: ModifierAdditionAction) {
   const action = structuredClone(requested)
   if (!getModifierById(action.modifierId)) throw new Error(`Unknown modifier: ${action.modifierId}`)
-  if (action.position !== 'start' && action.position !== 'end') throw new Error('Choose the start or end of the modifier sequence')
-  if (!action.state || typeof action.state !== 'object' || Array.isArray(action.state)) throw new Error('Invalid modifier state')
-  const targets: ModifierAdditionBatchPreview['targets'] = [], skipped: ModifierAdditionBatchPreview['skipped'] = []
+  if (action.position !== 'start' && action.position !== 'end')
+    throw new Error('Choose the start or end of the modifier sequence')
+  if (!action.state || typeof action.state !== 'object' || Array.isArray(action.state))
+    throw new Error('Invalid modifier state')
+  const targets: ModifierAdditionBatchPreview['targets'] = [],
+    skipped: ModifierAdditionBatchPreview['skipped'] = []
   const recipes: Record<string, RecipeNodeData> = {}
   Object.setPrototypeOf(recipes, null)
   const selected = input.nodes.filter(node => node.selected)
-  if (new Set(selected.map(node => node.id)).size !== selected.length) throw new Error('Duplicate selected node identity')
+  if (new Set(selected.map(node => node.id)).size !== selected.length)
+    throw new Error('Duplicate selected node identity')
   const reviewed = selected.map(node => {
     if (node.type !== 'recipeNode') {
       skipped.push({ nodeId: node.id, reason: 'notRecipe' })
@@ -83,39 +96,99 @@ function inspect(input: ModifierAdditionBatchInput, requested: ModifierAdditionA
         return { id: node.id, type: node.type, recipeType: type.id, reason: 'incompatible' }
       }
       if (issue) throw new Error(`Invalid modifier placement: ${action.modifierId} (${issue})`)
-      if (original.active_modifiers?.some(instance => instance.definition_id === action.modifierId) || type.default_modifiers.includes(action.modifierId)) {
+      if (
+        original.active_modifiers?.some(instance => instance.definition_id === action.modifierId) ||
+        type.default_modifiers.includes(action.modifierId)
+      ) {
         skipped.push({ nodeId: node.id, reason: 'alreadyPresent' })
         return { id: node.id, type: node.type, recipeType: type.id, reason: 'alreadyPresent' }
       }
       // Public callers must supply the same resolved ports as the recipe store.
       // Otherwise store-level registry defaults could reinterpret a prepared addition.
-      const originalPorts = [...original.base_inputs ?? original.inputs, ...original.base_outputs ?? original.outputs,
-        ...original.base_utility_inputs ?? [], ...original.base_utility_outputs ?? []]
-      if (originalPorts.some(port => !port.unit)) throw new Error('Original recipe requires explicit port units')
+      const originalPorts = [
+        ...(original.base_inputs ?? original.inputs),
+        ...(original.base_outputs ?? original.outputs),
+        ...(original.base_utility_inputs ?? []),
+        ...(original.base_utility_outputs ?? []),
+      ]
+      if (originalPorts.some(port => !port.unit))
+        throw new Error('Original recipe requires explicit port units')
       let normalized: RecipeNodeData
-      try { normalized = ensureRecipeDataShape(original); runModifierPipeline(normalized, input.environment) }
-      catch (failure) { throw new Error(`Invalid original recipe: ${failure instanceof Error ? failure.message : String(failure)}`, { cause: failure }) }
+      try {
+        normalized = ensureRecipeDataShape(original)
+        runModifierPipeline(normalized, input.environment)
+      } catch (failure) {
+        throw new Error(
+          `Invalid original recipe: ${failure instanceof Error ? failure.message : String(failure)}`,
+          { cause: failure },
+        )
+      }
       const instances = structuredClone(normalized.active_modifiers ?? [])
       const used = new Set(instances.map(instance => instance.instance_id))
       let ordinal = 0
       while (used.has(`batch:${action.modifierId}:${ordinal}`)) ordinal++
-      const addition: ActiveModifier = { instance_id: `batch:${action.modifierId}:${ordinal}`, definition_id: action.modifierId, uiState: structuredClone(action.state) }
-      const candidate = { ...structuredClone(original), active_modifiers: action.position === 'start' ? [addition, ...instances] : [...instances, addition] }
-      try { runModifierPipeline(candidate, input.environment) }
-      catch (failure) { throw new Error(`Invalid modifier addition: ${failure instanceof Error ? failure.message : String(failure)}`, { cause: failure }) }
+      const addition: ActiveModifier = {
+        instance_id: `batch:${action.modifierId}:${ordinal}`,
+        definition_id: action.modifierId,
+        uiState: structuredClone(action.state),
+      }
+      const candidate = {
+        ...structuredClone(original),
+        active_modifiers:
+          action.position === 'start' ? [addition, ...instances] : [...instances, addition],
+      }
+      try {
+        runModifierPipeline(candidate, input.environment)
+      } catch (failure) {
+        throw new Error(
+          `Invalid modifier addition: ${failure instanceof Error ? failure.message : String(failure)}`,
+          { cause: failure },
+        )
+      }
       recipes[node.id] = candidate
       targets.push({ nodeId: node.id, name, instanceId: addition.instance_id })
-      const definitions = [...new Set(candidate.active_modifiers.map(instance => instance.definition_id))].map(id => {
+      const definitions = [
+        ...new Set(candidate.active_modifiers.map(instance => instance.definition_id)),
+      ].map(id => {
         const definition = getModifierById(id)!
-        return { id, version: definition.version, apiVersion: definition.apiVersion, after: definition.after, requires: definition.requires,
-          compatible: definition.compatible_recipe_types, max: definition.max_placements }
+        return {
+          id,
+          version: definition.version,
+          apiVersion: definition.apiVersion,
+          after: definition.after,
+          requires: definition.requires,
+          compatible: definition.compatible_recipe_types,
+          max: definition.max_placements,
+        }
       })
-      return { id: node.id, type: node.type, recipe: recipeBaseline(original), typeVersion: type.version, definitions }
-    } catch (failure) { throw new Error(`${name} (${node.id}): ${failure instanceof Error ? failure.message : String(failure)}`, { cause: failure }) }
+      return {
+        id: node.id,
+        type: node.type,
+        recipe: recipeBaseline(original),
+        typeVersion: type.version,
+        definitions,
+      }
+    } catch (failure) {
+      throw new Error(
+        `${name} (${node.id}): ${failure instanceof Error ? failure.message : String(failure)}`,
+        { cause: failure },
+      )
+    }
   })
   const selectedEdgeIds = input.edges.filter(edge => edge.selected).map(edge => edge.id)
-  const baseline = documentKey({ action, selected: reviewed.sort((a, b) => a.id.localeCompare(b.id)), edges: [...selectedEdgeIds].sort(), environment: input.environment })
-  const preview: ModifierAdditionBatchPreview = { action, targets, skipped, selectedEdgeIds, baseline }
+  const baseline = documentKey({
+    action,
+    selected: reviewed.sort((a, b) => a.id.localeCompare(b.id)),
+    edges: [...selectedEdgeIds].sort(),
+    environment: input.environment,
+  })
+  const preview: ModifierAdditionBatchPreview = {
+    action,
+    targets,
+    skipped,
+    selectedEdgeIds,
+    baseline,
+  }
   return { preview, recipes }
 }
 
@@ -124,7 +197,10 @@ function inspect(input: ModifierAdditionBatchInput, requested: ModifierAdditionA
  * @param action - Requested insertion.
  * @returns Detached preview; invalid applicable candidates throw with their node identity.
  */
-export function captureModifierAdditionBatch(input: ModifierAdditionBatchInput, action: ModifierAdditionAction): ModifierAdditionBatchPreview {
+export function captureModifierAdditionBatch(
+  input: ModifierAdditionBatchInput,
+  action: ModifierAdditionAction,
+): ModifierAdditionBatchPreview {
   return inspect(input, action).preview
 }
 
@@ -133,11 +209,26 @@ export function captureModifierAdditionBatch(input: ModifierAdditionBatchInput, 
  * @param current - Fresh document inputs.
  * @returns Validated target replacements or an atomic refusal.
  */
-export function prepareModifierAdditionBatch(preview: ModifierAdditionBatchPreview, current: ModifierAdditionBatchInput): ModifierAdditionBatchResult {
+export function prepareModifierAdditionBatch(
+  preview: ModifierAdditionBatchPreview,
+  current: ModifierAdditionBatchInput,
+): ModifierAdditionBatchResult {
   try {
     const fresh = inspect(current, preview.action)
-    if (fresh.preview.baseline !== preview.baseline) return { ok: false, reason: 'stale', message: 'Selected recipes, modifier settings or units changed' }
-    if (!fresh.preview.targets.length) return { ok: false, reason: 'invalid', message: 'No eligible recipe selected' }
+    if (fresh.preview.baseline !== preview.baseline)
+      return {
+        ok: false,
+        reason: 'stale',
+        message: 'Selected recipes, modifier settings or units changed',
+      }
+    if (!fresh.preview.targets.length)
+      return { ok: false, reason: 'invalid', message: 'No eligible recipe selected' }
     return { ok: true, recipes: fresh.recipes, changed: true }
-  } catch (failure) { return { ok: false, reason: 'invalid', message: failure instanceof Error ? failure.message : String(failure) } }
+  } catch (failure) {
+    return {
+      ok: false,
+      reason: 'invalid',
+      message: failure instanceof Error ? failure.message : String(failure),
+    }
+  }
 }

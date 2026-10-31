@@ -3,10 +3,15 @@ import { statSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const git = (root, args) => execFileSync('git', args, {
-  cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024,
-  stdio: ['ignore', 'pipe', 'pipe'],
-}).split('\0').filter(Boolean)
+const git = (root, args) =>
+  execFileSync('git', args, {
+    cwd: root,
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+    .split('\0')
+    .filter(Boolean)
 
 const sourcePattern = {
   frontend: /^src\/.*\.tsx?$/,
@@ -20,16 +25,28 @@ const configPattern = {
 /** Select current files, treating config changes (including deletions) as full checks. */
 export function selectChangedFiles(root, scope, base = process.env.QUALITY_BASE_REF || 'HEAD') {
   if (!sourcePattern[scope]) throw new Error(`Invalid scope: ${scope}`)
-  const commit = git(root, ['rev-parse', '--verify', '--end-of-options', `${base}^{commit}`])[0].trim()
+  const commit = git(root, [
+    'rev-parse',
+    '--verify',
+    '--end-of-options',
+    `${base}^{commit}`,
+  ])[0].trim()
   // Keep deleted paths here so removing a tool configuration still triggers a full check.
   // Disabling rename detection makes the destination a newly checked file.
-  const changed = [...new Set([
-    ...git(root, ['diff', '--name-only', '-z', '--no-renames', commit, '--']),
-    ...git(root, ['ls-files', '--others', '--exclude-standard', '-z']),
-  ])]
+  const changed = [
+    ...new Set([
+      ...git(root, ['diff', '--name-only', '-z', '--no-renames', commit, '--']),
+      ...git(root, ['ls-files', '--others', '--exclude-standard', '-z']),
+    ]),
+  ]
   const full = changed.some(file => configPattern[scope].test(file))
-  const files = changed.filter(file => sourcePattern[scope].test(file)
-    && statSync(path.join(root, file), { throwIfNoEntry: false })?.isFile()).sort()
+  const files = changed
+    .filter(
+      file =>
+        sourcePattern[scope].test(file) &&
+        statSync(path.join(root, file), { throwIfNoEntry: false })?.isFile(),
+    )
+    .sort()
   return { full, files }
 }
 
@@ -38,14 +55,27 @@ export function checkCommand(root, scope, selection, python = 'python') {
   if (scope === 'frontend') {
     return {
       command: process.execPath,
-      args: [path.join(root, 'node_modules/eslint/bin/eslint.js'), '--config', 'eslint.audit.config.js', ...targets],
+      args: [
+        path.join(root, 'node_modules/eslint/bin/eslint.js'),
+        '--config',
+        'eslint.audit.config.js',
+        ...targets,
+      ],
     }
   }
   if (scope !== 'backend') throw new Error(`Invalid scope: ${scope}`)
   return {
     command: python,
     // Imported modules still provide types, but diagnostics belong to explicit targets.
-    args: ['-I', '-m', 'mypy', '--config-file', 'pyproject.toml', ...selection.full ? [] : ['--follow-imports=silent'], ...targets],
+    args: [
+      '-I',
+      '-m',
+      'mypy',
+      '--config-file',
+      'pyproject.toml',
+      ...(selection.full ? [] : ['--follow-imports=silent']),
+      ...targets,
+    ],
   }
 }
 
@@ -55,7 +85,9 @@ export function runChangedFileCheck({ root = process.cwd(), scope, base, python 
     console.log(`Changed-file ${scope}: skip (no matching files).`)
     return 0
   }
-  console.log(`Changed-file ${scope}: ${selection.full ? 'full scope (configuration changed)' : `${selection.files.length} file(s)`}.`)
+  console.log(
+    `Changed-file ${scope}: ${selection.full ? 'full scope (configuration changed)' : `${selection.files.length} file(s)`}.`,
+  )
   const { command, args } = checkCommand(root, scope, selection, python)
   const result = spawnSync(command, args, { cwd: root, stdio: 'inherit', shell: false })
   if (result.error) throw result.error
@@ -69,7 +101,9 @@ function main() {
     const flag = process.argv[index]
     const value = process.argv[index + 1]
     if (!['--scope', '--base', '--python'].includes(flag) || !value || value.startsWith('--')) {
-      throw new Error('Usage: node scripts/validation/changed-file-check.mjs --scope frontend|backend [--base ref] [--python path]')
+      throw new Error(
+        'Usage: node scripts/validation/changed-file-check.mjs --scope frontend|backend [--base ref] [--python path]',
+      )
     }
     options[flag.slice(2)] = value
   }

@@ -11,23 +11,57 @@ import { networkMemberFormatters } from '../networkMemberPresentation'
  * @param props.environment - Document unit definitions.
  * @returns Machine bounds or shared splitter throughput and ratios.
  */
-export function NetworkNodeLimitDetails({ limit, member, environment }: { limit: NetworkNodeLimits; member: NetworkMember; environment: UnitSnapshot }) {
+export function NetworkNodeLimitDetails({
+  limit,
+  member,
+  environment,
+}: {
+  limit: NetworkNodeLimits
+  member: NetworkMember
+  environment: UnitSnapshot
+}) {
   const { t } = useTranslation()
   if (limit.kind === 'machine') {
     const { installed, operatingUpper, effectiveUpper, existing } = limit.values
-    const bound = (value: number | null) => value === null ? t('canvas.unlimited') : formatMachineExact(value)
-    return <dl>
-      <dt>{t('network.fixedInstalled')}</dt><dd>{installed === null ? t('network.notFixed') : formatMachineExact(installed)}</dd>
-      <dt>{t('network.operatingUpper')}</dt><dd>{bound(operatingUpper)}</dd>
-      <dt>{t('network.effectiveUpper')}</dt><dd>{bound(effectiveUpper)}</dd>
-      {existing !== undefined && <><dt>{t('canvas.existing_equipment')}</dt><dd>{formatMachineExact(existing)}</dd></>}
-    </dl>
+    const bound = (value: number | null) =>
+      value === null ? t('canvas.unlimited') : formatMachineExact(value)
+    return (
+      <dl>
+        <dt>{t('network.fixedInstalled')}</dt>
+        <dd>{installed === null ? t('network.notFixed') : formatMachineExact(installed)}</dd>
+        <dt>{t('network.operatingUpper')}</dt>
+        <dd>{bound(operatingUpper)}</dd>
+        <dt>{t('network.effectiveUpper')}</dt>
+        <dd>{bound(effectiveUpper)}</dd>
+        {existing !== undefined && (
+          <>
+            <dt>{t('canvas.existing_equipment')}</dt>
+            <dd>{formatMachineExact(existing)}</dd>
+          </>
+        )}
+      </dl>
+    )
   }
   let capacity: string
-  try { capacity = limit.capacity === null ? t('canvas.unlimited') : networkMemberFormatters(member, environment).flow(limit.capacity) }
-  catch { capacity = t('network.invalidUnits') }
-  return <>
-    <p>{t('network.splitterCapacity', { value: capacity })}</p><p>{t('network.sharedSplit')}</p>
-    <ul>{limit.branches.map(branch => <li key={branch.portId}>{branch.portId} · {formatProbability(branch.ratio)}</li>)}</ul>
-  </>
+  try {
+    capacity =
+      limit.capacity === null
+        ? t('canvas.unlimited')
+        : networkMemberFormatters(member, environment).flow(limit.capacity)
+  } catch {
+    capacity = t('network.invalidUnits')
+  }
+  return (
+    <>
+      <p>{t('network.splitterCapacity', { value: capacity })}</p>
+      <p>{t('network.sharedSplit')}</p>
+      <ul>
+        {limit.branches.map(branch => (
+          <li key={branch.portId}>
+            {branch.portId} · {formatProbability(branch.ratio)}
+          </li>
+        ))}
+      </ul>
+    </>
+  )
 }

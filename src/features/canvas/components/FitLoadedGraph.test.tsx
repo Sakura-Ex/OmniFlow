@@ -5,7 +5,11 @@ import type { Node, ReactFlowState } from 'reactflow'
 import { mount } from '../../../../tests/helpers/reactDom'
 import { FitLoadedGraph } from './FitLoadedGraph'
 
-const harness = vi.hoisted(() => ({ initialized: false, fitView: vi.fn(), state: {} as ReactFlowState }))
+const harness = vi.hoisted(() => ({
+  initialized: false,
+  fitView: vi.fn(),
+  state: {} as ReactFlowState,
+}))
 vi.mock('reactflow', () => ({
   useNodesInitialized: () => harness.initialized,
   useReactFlow: () => ({ fitView: harness.fitView }),
@@ -18,22 +22,35 @@ beforeEach(() => {
   harness.initialized = false
   harness.fitView.mockReset().mockReturnValue(true)
   onDone.mockReset()
-  harness.state = { nodeInternals: new Map(), d3Zoom: {}, d3Selection: {}, width: 800, height: 600 } as ReactFlowState
+  harness.state = {
+    nodeInternals: new Map(),
+    d3Zoom: {},
+    d3Selection: {},
+    width: 800,
+    height: 600,
+  } as ReactFlowState
 })
 it('waits for replacement identity, position, measurement and initialization then fits once', () => {
   const root = mount(<FitLoadedGraph nodes={nodes} onDone={onDone} />)
   const render = () => root.render(<FitLoadedGraph nodes={nodes} onDone={onDone} />)
   harness.initialized = true
-  for (const actual of [{ ...node, id: 'old', width: 200, height: 150 }, { ...node, position: { x: 0, y: 0 }, width: 200, height: 150 }, node]) {
+  for (const actual of [
+    { ...node, id: 'old', width: 200, height: 150 },
+    { ...node, position: { x: 0, y: 0 }, width: 200, height: 150 },
+    node,
+  ]) {
     harness.state.nodeInternals = new Map([[actual.id, actual]])
     render()
     expect(harness.fitView).not.toHaveBeenCalled()
   }
   harness.state.nodeInternals = new Map([[node.id, { ...node, width: 200, height: 150 }]])
-  harness.initialized = false; render()
+  harness.initialized = false
+  render()
   expect(onDone).not.toHaveBeenCalled()
-  harness.initialized = true; render(); render()
-  expect(harness.fitView).toHaveBeenCalledExactlyOnceWith({ padding: .2, maxZoom: 1 })
+  harness.initialized = true
+  render()
+  render()
+  expect(harness.fitView).toHaveBeenCalledExactlyOnceWith({ padding: 0.2, maxZoom: 1 })
   expect(onDone).toHaveBeenCalledOnce()
 })
 it('completes an empty graph only after stale nodes disappear', () => {

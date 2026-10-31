@@ -7,18 +7,37 @@ import { useGlobalResourceTable } from '@/features/resource-registry/registry.st
 
 beforeEach(() => {
   useCanvasStore.getState().resetCanvas()
-  useRecipeStore.setState({ recipes: {
-    recipe: {
-      recipe_id: 'recipe', machine_name: 'Machine', system: 'custom', recipe_type_id: 'custom_generic', recipe_type_parameters: {},
-      duration_seconds: 1, inputs: [], outputs: [], metadata: {},
-      base_inputs: [{ category: 'item', id: 'catalyst', amount: 1, consumable: false }],
+  useRecipeStore.setState({
+    recipes: {
+      recipe: {
+        recipe_id: 'recipe',
+        machine_name: 'Machine',
+        system: 'custom',
+        recipe_type_id: 'custom_generic',
+        recipe_type_parameters: {},
+        duration_seconds: 1,
+        inputs: [],
+        outputs: [],
+        metadata: {},
+        base_inputs: [{ category: 'item', id: 'catalyst', amount: 1, consumable: false }],
+      },
     },
-  } })
+  })
   useCanvasStore.getState().setNodes([
-    { id: 'recipe', type: 'recipeNode' as const, position: { x: 0, y: 0 }, data: { label: 'Preserved' } },
-    { id: 'source', type: 'sourceNode' as const, position: { x: 0, y: 0 }, data: {
-      ports: [{ category: 'item', id: 'ore', amount: 0.25 }],
-    } },
+    {
+      id: 'recipe',
+      type: 'recipeNode' as const,
+      position: { x: 0, y: 0 },
+      data: { label: 'Preserved' },
+    },
+    {
+      id: 'source',
+      type: 'sourceNode' as const,
+      position: { x: 0, y: 0 },
+      data: {
+        ports: [{ category: 'item', id: 'ore', amount: 0.25 }],
+      },
+    },
   ])
 })
 
@@ -29,7 +48,8 @@ const success = {
     source: { actual_amounts: { 'endpoint:0': 0.25 } },
   },
   bom: { 'item:catalyst': 2 },
-  system_inputs: {}, system_outputs: {},
+  system_inputs: {},
+  system_outputs: {},
 }
 
 it('distinguishes deleting nodes from deleting selected edges', () => {
@@ -41,7 +61,9 @@ it('distinguishes deleting nodes from deleting selected edges', () => {
   expect(useCanvasStore.getState().edges).toHaveLength(0)
   expect(useCanvasStore.getState().nodes).toHaveLength(2)
   store.setEdges([{ id: 'wire', source: 'source', target: 'recipe' }])
-  store.setNodes(useCanvasStore.getState().nodes.map(node => ({ ...node, selected: node.id === 'recipe' })))
+  store.setNodes(
+    useCanvasStore.getState().nodes.map(node => ({ ...node, selected: node.id === 'recipe' })),
+  )
   store.deleteSelected('nodes')
   expect(useCanvasStore.getState().nodes.map(node => node.id)).toEqual(['source'])
   expect(useCanvasStore.getState().edges).toHaveLength(0)
@@ -52,13 +74,23 @@ it('preserves results through editing and recalculation, then fully replaces the
   const store = useCanvasStore.getState()
   store.setCalculationResult(success)
   store.invalidateCalculation()
-  store.setNodes(useCanvasStore.getState().nodes.map(node => { const edited = structuredClone(node); edited.data.label = 'Edited'; return edited }))
+  store.setNodes(
+    useCanvasStore.getState().nodes.map(node => {
+      const edited = structuredClone(node)
+      edited.data.label = 'Edited'
+      return edited
+    }),
+  )
   expect(useCanvasStore.getState().calculationStatus).toBe('stale')
   expect(useCanvasStore.getState().nodes[0].data.operating_equivalent).toBe(1.2)
   store.beginCalculation()
   expect(useCanvasStore.getState().calculationStatus).toBe('running')
   expect(useCanvasStore.getState().capexList).toEqual({ 'item:catalyst': 2 })
-  store.setCalculationResult({ ...success, node_results: { recipe: { operating_equivalent: 3 } }, bom: {} })
+  store.setCalculationResult({
+    ...success,
+    node_results: { recipe: { operating_equivalent: 3 } },
+    bom: {},
+  })
   expect(useCanvasStore.getState().nodes[0].data.operating_equivalent).toBe(3)
   expect(useCanvasStore.getState().nodes[0].data.planned_installed).toBeUndefined()
   expect(useCanvasStore.getState().nodes[1].data.actual_amounts).toBeUndefined()
@@ -96,11 +128,15 @@ it('retains result-owned labels and units across edits, panel lifetimes and fail
   const settings = useSettingsStore.getState().units
   const entries = useGlobalResourceTable.getState().entries
   try {
-    useGlobalResourceTable.setState({ entries: { 'item:ore': { fullId: 'item:ore', displayName: 'Original ore' } } })
+    useGlobalResourceTable.setState({
+      entries: { 'item:ore': { fullId: 'item:ore', displayName: 'Original ore' } },
+    })
     canvas.setCalculationResult(success)
     const evidence = useCanvasStore.getState().resultEvidence!
     useRecipeStore.getState().updateRecipe('recipe', { machine_name: 'Changed machine' })
-    useGlobalResourceTable.setState({ entries: { 'item:ore': { fullId: 'item:ore', displayName: 'Changed ore' } } })
+    useGlobalResourceTable.setState({
+      entries: { 'item:ore': { fullId: 'item:ore', displayName: 'Changed ore' } },
+    })
     useSettingsStore.getState().setTps(40)
     canvas.setNodes([])
     canvas.invalidateCalculation()
@@ -119,14 +155,26 @@ it('retains result-owned labels and units across edits, panel lifetimes and fail
   }
 })
 
-
 it('ignores rebuilt compatibility port aliases but detects changes to authoritative recipe amounts', () => {
   const state = useCanvasStore.getState()
-  const key = () => calculationDocumentKey(state.nodes, state.edges, useRecipeStore.getState().recipes, state.networkConfiguration, useSettingsStore.getState().units)
+  const key = () =>
+    calculationDocumentKey(
+      state.nodes,
+      state.edges,
+      useRecipeStore.getState().recipes,
+      state.networkConfiguration,
+      useSettingsStore.getState().units,
+    )
   const before = key()
   const recipe = useRecipeStore.getState().recipes.recipe
-  useRecipeStore.setState({ recipes: { recipe: { ...recipe, inputs: structuredClone(recipe.base_inputs!) } } })
+  useRecipeStore.setState({
+    recipes: { recipe: { ...recipe, inputs: structuredClone(recipe.base_inputs!) } },
+  })
   expect(key()).toBe(before)
-  useRecipeStore.setState({ recipes: { recipe: { ...recipe, base_inputs: recipe.base_inputs!.map(port => ({ ...port, amount: 2 })) } } })
+  useRecipeStore.setState({
+    recipes: {
+      recipe: { ...recipe, base_inputs: recipe.base_inputs!.map(port => ({ ...port, amount: 2 })) },
+    },
+  })
   expect(key()).not.toBe(before)
 })

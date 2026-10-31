@@ -3,16 +3,28 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { act } from 'react'
 import { button, click, eventually, mount, required } from '../../../tests/helpers/reactDom'
 import { fixtureValue } from '../../../fixtures/assertions'
-import { getLocale, setLocale, t, type TranslationParams, type UiTranslationKey } from '@/common/i18n'
+import {
+  getLocale,
+  setLocale,
+  t,
+  type TranslationParams,
+  type UiTranslationKey,
+} from '@/common/i18n'
 import examplePackage from '../../../fixtures/recipes/basic-library.json?raw'
 import { RecipeLibraryPanel } from './RecipeLibraryPanel'
-import { commitRecipeImport, currentLibraryEntries, previewRecipeImport, readRecipeLibrary, type InspectedRecipeLibrarySnapshot } from './library'
+import {
+  commitRecipeImport,
+  currentLibraryEntries,
+  previewRecipeImport,
+  readRecipeLibrary,
+  type InspectedRecipeLibrarySnapshot,
+} from './library'
 import { parseRecipePackage } from './recipePackage'
 
 // Only the asynchronous storage boundary is replaced. React, translations,
 // backup controls, parsing, previews and comparisons run their real code.
 vi.mock('./library', async original => ({
-  ...await original<typeof import('./library')>(),
+  ...(await original<typeof import('./library')>()),
   readRecipeLibrary: vi.fn(),
   commitRecipeImport: vi.fn(),
 }))
@@ -23,32 +35,63 @@ vi.mock('./library', async original => ({
 function deferred<T>() {
   let resolve!: (value: T) => void
   let reject!: (reason: Error) => void
-  const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no })
+  const promise = new Promise<T>((yes, no) => {
+    resolve = yes
+    reject = no
+  })
   return { promise, resolve, reject }
 }
 const empty = (): InspectedRecipeLibrarySnapshot => ({
-  entries: [], heads: [], issues: [], storage: { entryIds: [], sourceKeys: [] },
+  entries: [],
+  heads: [],
+  issues: [],
+  storage: { entryIds: [], sourceKeys: [] },
 })
 const populated = (): InspectedRecipeLibrarySnapshot => {
-  const preview = previewRecipeImport(fixtureValue(parseRecipePackage(examplePackage).package), [], empty())
+  const preview = previewRecipeImport(
+    fixtureValue(parseRecipePackage(examplePackage).package),
+    [],
+    empty(),
+  )
   const entries = preview.rows.map(row => row.candidate)
-  const heads = preview.rows.map(row => ({ key: JSON.stringify([row.candidate.sourceId, row.recipeId]), entryId: row.candidate.id }))
-  return { entries, heads, issues: [], storage: { entryIds: entries.map(entry => entry.id), sourceKeys: heads.map(head => head.key) } }
+  const heads = preview.rows.map(row => ({
+    key: JSON.stringify([row.candidate.sourceId, row.recipeId]),
+    entryId: row.candidate.id,
+  }))
+  return {
+    entries,
+    heads,
+    issues: [],
+    storage: { entryIds: entries.map(entry => entry.id), sourceKeys: heads.map(head => head.key) },
+  }
 }
 const onInstantiate = vi.fn(async () => {})
-const render = () => mount(<RecipeLibraryPanel onInstantiate={onInstantiate} getPosition={() => ({ x: 0, y: 0 })}/>)
+const render = () =>
+  mount(<RecipeLibraryPanel onInstantiate={onInstantiate} getPosition={() => ({ x: 0, y: 0 })} />)
 const control = (key: UiTranslationKey) => button(t(key))
 const expand = (key: UiTranslationKey, params?: TranslationParams) =>
-  click(fixtureValue(Array.from(document.querySelectorAll('summary')).find(item => item.textContent === t(key, params))))
-const hasControl = (key: UiTranslationKey) => Array.from(document.querySelectorAll('button')).some(item => item.textContent === t(key))
-const messages = (role: 'alert' | 'status') => Array.from(document.querySelectorAll(`[role="${role}"]`), item => item.textContent)
-const idle = () => eventually(() => expect(required<HTMLFieldSetElement>('section > fieldset').disabled).toBe(false))
+  click(
+    fixtureValue(
+      Array.from(document.querySelectorAll('summary')).find(
+        item => item.textContent === t(key, params),
+      ),
+    ),
+  )
+const hasControl = (key: UiTranslationKey) =>
+  Array.from(document.querySelectorAll('button')).some(item => item.textContent === t(key))
+const messages = (role: 'alert' | 'status') =>
+  Array.from(document.querySelectorAll(`[role="${role}"]`), item => item.textContent)
+const idle = () =>
+  eventually(() => expect(required<HTMLFieldSetElement>('section > fieldset').disabled).toBe(false))
 
 /** Edit the real controlled textarea through React's delegated input event. */
 function enterPackage() {
   const textarea = required<HTMLTextAreaElement>('textarea[rows="7"]')
   act(() => {
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(textarea, examplePackage)
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(
+      textarea,
+      examplePackage,
+    )
     textarea.dispatchEvent(new Event('input', { bubbles: true }))
   })
 }
@@ -75,30 +118,39 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-it.each(['resolve', 'reject'] as const)('ignores the late initial read after refresh: %s', async outcome => {
-  const initial = deferred<InspectedRecipeLibrarySnapshot>()
-  const refreshed = populated()
-  vi.mocked(readRecipeLibrary).mockReturnValueOnce(initial.promise).mockResolvedValueOnce(refreshed)
-  render()
-  expect(readRecipeLibrary).toHaveBeenCalledOnce()
-  click(control('library.reload'))
-  await idle()
-  const names = () => Array.from(document.querySelectorAll('strong'), item => item.textContent)
-  expect(names()).toEqual(currentLibraryEntries(refreshed).map(entry => entry.name))
-  expect(names()).toHaveLength(2)
-  await act(async () => {
-    if (outcome === 'resolve') initial.resolve(empty())
-    else initial.reject(new Error('old read failed'))
-    await initial.promise.catch(() => {})
-  })
-  expect(names()).toEqual(currentLibraryEntries(refreshed).map(entry => entry.name))
-  expect(messages('alert')).toEqual([])
-  expect(readRecipeLibrary).toHaveBeenCalledTimes(2)
-})
+it.each(['resolve', 'reject'] as const)(
+  'ignores the late initial read after refresh: %s',
+  async outcome => {
+    const initial = deferred<InspectedRecipeLibrarySnapshot>()
+    const refreshed = populated()
+    vi.mocked(readRecipeLibrary)
+      .mockReturnValueOnce(initial.promise)
+      .mockResolvedValueOnce(refreshed)
+    render()
+    expect(readRecipeLibrary).toHaveBeenCalledOnce()
+    click(control('library.reload'))
+    await idle()
+    const names = () => Array.from(document.querySelectorAll('strong'), item => item.textContent)
+    expect(names()).toEqual(currentLibraryEntries(refreshed).map(entry => entry.name))
+    expect(names()).toHaveLength(2)
+    await act(async () => {
+      if (outcome === 'resolve') initial.resolve(empty())
+      else initial.reject(new Error('old read failed'))
+      await initial.promise.catch(() => {})
+    })
+    expect(names()).toEqual(currentLibraryEntries(refreshed).map(entry => entry.name))
+    expect(messages('alert')).toEqual([])
+    expect(readRecipeLibrary).toHaveBeenCalledTimes(2)
+  },
+)
 
 it('acknowledges restored history before a failed catalog refresh', async () => {
   const catalog = populated()
-  const previous = { ...structuredClone(fixtureValue(catalog.entries[0])), id: 'previous', createdAt: '2026-10-01T00:00:00.000Z' }
+  const previous = {
+    ...structuredClone(fixtureValue(catalog.entries[0])),
+    id: 'previous',
+    createdAt: '2026-10-01T00:00:00.000Z',
+  }
   catalog.entries.push(previous)
   vi.mocked(readRecipeLibrary).mockResolvedValue(catalog)
   render()
@@ -111,7 +163,9 @@ it('acknowledges restored history before a failed catalog refresh', async () => 
   await idle()
   expect(commitRecipeImport).toHaveBeenCalledOnce()
   expect(messages('status')[0]).toContain(t('library.historyRestored', { name: previous.name }))
-  expect(messages('alert')[0]).toContain(t('library.refreshFailed', { error: 'refresh unavailable' }))
+  expect(messages('alert')[0]).toContain(
+    t('library.refreshFailed', { error: 'refresh unavailable' }),
+  )
   expect(hasControl('library.restoreHistory')).toBe(false)
 })
 
@@ -121,18 +175,26 @@ it('acknowledges a committed import even when catalog refresh fails and removes 
   vi.mocked(commitRecipeImport).mockReturnValueOnce(saved.promise)
   vi.mocked(readRecipeLibrary).mockRejectedValueOnce(new Error('refresh unavailable'))
   const save = control('library.save')
-  act(() => { save.click(); save.click() })
+  act(() => {
+    save.click()
+    save.click()
+  })
   expect(commitRecipeImport).toHaveBeenCalledOnce()
   expect(messages('status')).toContain(t('library.working'))
   expect(save.matches(':disabled')).toBe(true)
   expect(control('library.exportBackup').matches(':disabled')).toBe(true)
   click(control('library.exportBackup'))
   expect(readRecipeLibrary).toHaveBeenCalledTimes(2)
-  await act(async () => { saved.resolve(['saved']); await saved.promise })
+  await act(async () => {
+    saved.resolve(['saved'])
+    await saved.promise
+  })
   await idle()
   expect(commitRecipeImport).toHaveBeenCalledOnce()
   expect(messages('status')).toContain(t('library.saved', { count: 1 }))
-  expect(messages('alert')[0]).toContain(t('library.refreshFailed', { error: 'refresh unavailable' }))
+  expect(messages('alert')[0]).toContain(
+    t('library.refreshFailed', { error: 'refresh unavailable' }),
+  )
   expect(messages('alert')[0]).toContain('refresh unavailable')
   expect(hasControl('library.save')).toBe(false)
 })
@@ -163,7 +225,10 @@ it('ignores late action results after the panel is unmounted', async () => {
   expect(messages('status')).toContain(t('library.working'))
   view.unmount()
   const calls = vi.mocked(readRecipeLibrary).mock.calls.length
-  await act(async () => { saved.resolve(['saved']); await saved.promise })
+  await act(async () => {
+    saved.resolve(['saved'])
+    await saved.promise
+  })
   expect(readRecipeLibrary).toHaveBeenCalledTimes(calls)
   expect(view.host.innerHTML).toBe('')
   expect(messages('status')).not.toContain(t('library.saved', { count: 1 }))
@@ -177,7 +242,11 @@ it('blocks parent operations immediately while backup controls are busy', async 
   vi.mocked(readRecipeLibrary).mockReturnValueOnce(backupRead.promise)
   const reload = control('library.reload')
   const backup = control('library.exportBackup')
-  act(() => { backup.click(); reload.click(); backup.click() })
+  act(() => {
+    backup.click()
+    reload.click()
+    backup.click()
+  })
   // The second read belongs to the real backup child; neither duplicate nor
   // parent reload may start a third read before React commits disabled fields.
   expect(readRecipeLibrary).toHaveBeenCalledTimes(2)
@@ -205,15 +274,26 @@ it('ignores the late initial catalog while a package file is being read', async 
   const text = vi.fn(() => content.promise)
   Object.defineProperty(file, 'text', { value: text })
   expand('library.import')
-  const input = fixtureValue(Array.from(document.querySelectorAll<HTMLInputElement>('input[type="file"]'))
-    .find(element => element.parentElement?.textContent === t('library.file')))
+  const input = fixtureValue(
+    Array.from(document.querySelectorAll<HTMLInputElement>('input[type="file"]')).find(
+      element => element.parentElement?.textContent === t('library.file'),
+    ),
+  )
   Object.defineProperty(input, 'files', { configurable: true, value: [file] })
-  act(() => { input.dispatchEvent(new Event('change', { bubbles: true })) })
+  act(() => {
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+  })
   expect(text).toHaveBeenCalledOnce()
   expect(control('library.reload').matches(':disabled')).toBe(true)
-  await act(async () => { initial.resolve(populated()); await initial.promise })
+  await act(async () => {
+    initial.resolve(populated())
+    await initial.promise
+  })
   expect(document.querySelectorAll('strong')).toHaveLength(0)
-  await act(async () => { content.resolve(examplePackage); await content.promise })
+  await act(async () => {
+    content.resolve(examplePackage)
+    await content.promise
+  })
   await idle()
   expect(messages('alert')).toEqual([])
   expect(required<HTMLTextAreaElement>('textarea[rows="7"]').value).toBe(examplePackage)
@@ -231,5 +311,8 @@ it('updates mounted controls through the real locale subscription', async () => 
   expect(control('library.reload').textContent).not.toBe(english)
   expect(readRecipeLibrary).toHaveBeenCalledOnce()
   view.unmount()
-  await act(async () => { initial.resolve(empty()); await initial.promise })
+  await act(async () => {
+    initial.resolve(empty())
+    await initial.promise
+  })
 })

@@ -3,11 +3,13 @@ import { generateId } from '@/common/utils/id'
 import { NodeIdentitySchema } from '@/common/schemas/nodeIdentity.schema'
 
 /** User-owned single-level node organization, in display order. */
-export const NodeGroupSchema = z.object({
-  id: z.string().trim().min(1),
-  name: z.string().trim().min(1),
-  nodeIds: z.array(NodeIdentitySchema),
-}).strict()
+export const NodeGroupSchema = z
+  .object({
+    id: z.string().trim().min(1),
+    name: z.string().trim().min(1),
+    nodeIds: z.array(NodeIdentitySchema),
+  })
+  .strict()
 /** A named ordered set of node identities. */
 export type NodeGroup = z.infer<typeof NodeGroupSchema>
 
@@ -18,7 +20,9 @@ export type NodeGroup = z.infer<typeof NodeGroupSchema>
  */
 export function validateNodeGroups(input: unknown, nodeIds: Iterable<string>): NodeGroup[] {
   const groups = z.array(NodeGroupSchema).parse(input)
-  const nodes = new Set(nodeIds), identities = new Set<string>(), members = new Set<string>()
+  const nodes = new Set(nodeIds),
+    identities = new Set<string>(),
+    members = new Set<string>()
   for (const group of groups) {
     if (identities.has(group.id)) throw new Error(`Duplicate group identity: ${group.id}`)
     identities.add(group.id)
@@ -37,12 +41,21 @@ export function validateNodeGroups(input: unknown, nodeIds: Iterable<string>): N
  * @param target - Target group identity, or null for ungrouped.
  * @returns New group membership.
  */
-export function assignGroupMembers(groups: NodeGroup[], ids: string[], target: string | null): NodeGroup[] {
-  if (target !== null && !groups.some(group => group.id === target)) throw new Error('Unknown group')
+export function assignGroupMembers(
+  groups: NodeGroup[],
+  ids: string[],
+  target: string | null,
+): NodeGroup[] {
+  if (target !== null && !groups.some(group => group.id === target))
+    throw new Error('Unknown group')
   const members = new Set(ids)
-  return groups.map(group => ({ ...group, nodeIds: group.id === target
-    ? [...group.nodeIds, ...ids.filter(id => !group.nodeIds.includes(id))]
-    : group.nodeIds.filter(id => !members.has(id)) }))
+  return groups.map(group => ({
+    ...group,
+    nodeIds:
+      group.id === target
+        ? [...group.nodeIds, ...ids.filter(id => !group.nodeIds.includes(id))]
+        : group.nodeIds.filter(id => !members.has(id)),
+  }))
 }
 
 /** Copy only selected membership, assigning independent group identities on paste.

@@ -148,7 +148,16 @@ export interface ComputedNodePayload extends ComputationDetails {
 /**
  * Fields whose values a recipe type may allow an instance to configure.
  */
-type UtilityEditableField = 'amount' | 'unit' | 'displayUnit' | 'time_base' | 'routing_mode' | 'scaling' | 'probability' | 'consumable' | 'occupancy_basis'
+type UtilityEditableField =
+  | 'amount'
+  | 'unit'
+  | 'displayUnit'
+  | 'time_base'
+  | 'routing_mode'
+  | 'scaling'
+  | 'probability'
+  | 'consumable'
+  | 'occupancy_basis'
 
 /** Permitted differences from a fixed port; identity and direction stay type-owned. */
 export type UtilityOverrides = Partial<Pick<Resource, UtilityEditableField>>

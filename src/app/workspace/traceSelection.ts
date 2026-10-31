@@ -12,8 +12,13 @@ import type { NetworkTraceResult } from '@/features/calculation/networkTrace'
  */
 export function readTraceInput(): TopologyInspectionInput {
   const canvas = useCanvasStore.getState()
-  return { nodes: canvas.nodes, edges: canvas.edges, recipes: useRecipeStore.getState().recipes,
-    configuration: canvas.networkConfiguration, environment: useSettingsStore.getState().units }
+  return {
+    nodes: canvas.nodes,
+    edges: canvas.edges,
+    recipes: useRecipeStore.getState().recipes,
+    configuration: canvas.networkConfiguration,
+    environment: useSettingsStore.getState().units,
+  }
 }
 
 /** Keep previews tied to document content while ignoring selection and solver output.
@@ -21,11 +26,23 @@ export function readTraceInput(): TopologyInspectionInput {
  * @returns Comparison key for guarded selection commits.
  */
 export function traceInputKey(input: TopologyInspectionInput): string {
-  return JSON.stringify({ ...input,
-    nodes: input.nodes.map(node => ({ id: node.id, type: node.type, position: node.position, hidden: node.hidden,
-      data: stripCalculationResults(node.data) })),
-    edges: input.edges.map(edge => ({ id: edge.id, source: edge.source, target: edge.target,
-      sourceHandle: edge.sourceHandle, targetHandle: edge.targetHandle, hidden: edge.hidden })),
+  return JSON.stringify({
+    ...input,
+    nodes: input.nodes.map(node => ({
+      id: node.id,
+      type: node.type,
+      position: node.position,
+      hidden: node.hidden,
+      data: stripCalculationResults(node.data),
+    })),
+    edges: input.edges.map(edge => ({
+      id: edge.id,
+      source: edge.source,
+      target: edge.target,
+      sourceHandle: edge.sourceHandle,
+      targetHandle: edge.targetHandle,
+      hidden: edge.hidden,
+    })),
   })
 }
 
@@ -34,9 +51,14 @@ export function traceInputKey(input: TopologyInspectionInput): string {
  * @param result - Confirmed query members and physical edges.
  * @returns Whether selection changed, or why it was left untouched.
  */
-export function applyTraceSelection(baseline: string, result: NetworkTraceResult): 'applied' | 'stale' | 'empty' {
+export function applyTraceSelection(
+  baseline: string,
+  result: NetworkTraceResult,
+): 'applied' | 'stale' | 'empty' {
   if (traceInputKey(readTraceInput()) !== baseline) return 'stale'
-  const canvas = useCanvasStore.getState(), nodes = new Set(result.nodeIds), edges = new Set(result.edgeIds)
+  const canvas = useCanvasStore.getState(),
+    nodes = new Set(result.nodeIds),
+    edges = new Set(result.edgeIds)
   if (!result.hasPath || !canvas.nodes.some(node => nodes.has(node.id))) return 'empty'
   useCanvasStore.setState({
     nodes: canvas.nodes.map(node => ({ ...node, selected: nodes.has(node.id) })),
@@ -53,14 +75,33 @@ export function applyTraceSelection(baseline: string, result: NetworkTraceResult
  * @param size.height - Visible canvas height in CSS pixels.
  * @returns Separate counts, avoiding a guessed visibility claim for unmeasured nodes.
  */
-export function traceSelectionScope(nodes: Node[], viewport: Viewport, size: { width: number; height: number }) {
-  let hidden = 0, outside = 0, unknown = 0
+export function traceSelectionScope(
+  nodes: Node[],
+  viewport: Viewport,
+  size: { width: number; height: number },
+) {
+  let hidden = 0,
+    outside = 0,
+    unknown = 0
   for (const node of nodes) {
-    if (node.hidden) { hidden++; continue }
-    if (!node.width || !node.height) { unknown++; continue }
+    if (node.hidden) {
+      hidden++
+      continue
+    }
+    if (!node.width || !node.height) {
+      unknown++
+      continue
+    }
     const position = node.positionAbsolute ?? node.position
-    const left = position.x * viewport.zoom + viewport.x, top = position.y * viewport.zoom + viewport.y
-    if (left < 0 || top < 0 || left + node.width * viewport.zoom > size.width || top + node.height * viewport.zoom > size.height) outside++
+    const left = position.x * viewport.zoom + viewport.x,
+      top = position.y * viewport.zoom + viewport.y
+    if (
+      left < 0 ||
+      top < 0 ||
+      left + node.width * viewport.zoom > size.width ||
+      top + node.height * viewport.zoom > size.height
+    )
+      outside++
   }
   return { hidden, outside, unknown }
 }

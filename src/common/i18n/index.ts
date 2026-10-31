@@ -61,17 +61,25 @@ export function setLocale(next: Locale): void {
  * @param language Optional explicit language for non-React callers.
  * @returns Localized UI label.
  */
-export function t(key: UiTranslationKey, paramsOrLanguage?: TranslationParams | Locale, language: Locale = locale): string {
+export function t(
+  key: UiTranslationKey,
+  paramsOrLanguage?: TranslationParams | Locale,
+  language: Locale = locale,
+): string {
   const selected = typeof paramsOrLanguage === 'string' ? paramsOrLanguage : language
   const primary: Partial<Record<UiTranslationKey, string>> = selected === 'en' ? en : zhCN
   const message = primary[key] || zhCN[key] || key
   const params = typeof paramsOrLanguage === 'object' ? paramsOrLanguage : {}
-  return message.replace(/\{(\w+)\}/g, (placeholder, name: string) => Object.hasOwn(params, name) ? String(params[name]) : placeholder)
+  return message.replace(/\{(\w+)\}/g, (placeholder, name: string) =>
+    Object.hasOwn(params, name) ? String(params[name]) : placeholder,
+  )
 }
 
 const subscribe = (listener: () => void) => {
   listeners.add(listener)
-  return () => { listeners.delete(listener) }
+  return () => {
+    listeners.delete(listener)
+  }
 }
 
 /** Subscribe a component to UI language changes.

@@ -8,12 +8,20 @@ import type { Edge } from 'reactflow'
  * @param located - Nodes in the active problem location.
  * @returns The original array when no node is highlighted.
  */
-export function presentFlowNodes(nodes: GraphNode[], inspected: ReadonlySet<string>, located: ReadonlySet<string>): GraphNode[] {
+export function presentFlowNodes(
+  nodes: GraphNode[],
+  inspected: ReadonlySet<string>,
+  located: ReadonlySet<string>,
+): GraphNode[] {
   if (!inspected.size && !located.size) return nodes
   return nodes.map(node => {
-    const isInspected = inspected.has(node.id), isLocated = located.has(node.id)
+    const isInspected = inspected.has(node.id),
+      isLocated = located.has(node.id)
     if (!isInspected && !isLocated) return node
-    return { ...node, className: `${node.className ?? ''}${isInspected ? ' network-inspected' : ''}${isLocated ? ' problem-located' : ''}` }
+    return {
+      ...node,
+      className: `${node.className ?? ''}${isInspected ? ' network-inspected' : ''}${isLocated ? ' problem-located' : ''}`,
+    }
   })
 }
 
@@ -24,12 +32,20 @@ export function presentFlowNodes(nodes: GraphNode[], inspected: ReadonlySet<stri
  * @param locale - Current UI language for newly assigned labels.
  * @returns The original array when every edge already retains its identity.
  */
-export function presentFlowEdges(edges: Edge[], inspected: ReadonlySet<string>, located: ReadonlySet<string>, locale: Locale): Edge[] {
-  if (!inspected.size && !located.size && edges.every(edge => edge.ariaLabel !== undefined)) return edges
+export function presentFlowEdges(
+  edges: Edge[],
+  inspected: ReadonlySet<string>,
+  located: ReadonlySet<string>,
+  locale: Locale,
+): Edge[] {
+  if (!inspected.size && !located.size && edges.every(edge => edge.ariaLabel !== undefined))
+    return edges
   return edges.map(edge => {
-    const isInspected = inspected.has(edge.id), isLocated = located.has(edge.id)
+    const isInspected = inspected.has(edge.id),
+      isLocated = located.has(edge.id)
     const className = `${edge.className ?? ''}${isInspected ? ' network-inspected' : ''}${isLocated ? ' problem-located' : ''}`
-    const ariaLabel = edge.ariaLabel ?? t('shell.edgeFromTo', { source: edge.source, target: edge.target }, locale)
+    const ariaLabel =
+      edge.ariaLabel ?? t('shell.edgeFromTo', { source: edge.source, target: edge.target }, locale)
     if (!isInspected && !isLocated && !className && edge.ariaLabel === ariaLabel) return edge
     return { ...edge, className: className || undefined, ariaLabel }
   })

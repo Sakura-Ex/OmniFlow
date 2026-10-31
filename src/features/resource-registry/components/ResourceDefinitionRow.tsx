@@ -119,148 +119,250 @@ export function ResourceDefinitionRow({
   ioToggleLocked,
 }: ResourceDefinitionRowProps) {
   const { t } = useTranslation()
-  const categoryDefinitions = useGlobalResourceTable((s) => s.categories)
-  const unitOverrides = useGlobalResourceTable((s) => s.overrides)
+  const categoryDefinitions = useGlobalResourceTable(s => s.categories)
+  const unitOverrides = useGlobalResourceTable(s => s.overrides)
   // Draft category text stays editable; invalid identities must not resolve another resource's units.
   const category = item.category ?? 'item'
   const validCategory = isResourceCategory(category)
-  const declaredLabel = validCategory ? unitOverrides[buildResourceId(category, item.id ?? '')]?.unit_override ?? categoryDefinitions[category]?.base_unit : undefined
-  const expression = item.unit ?? (declaredLabel ? legacyUnit(declaredLabel) : validCategory ? defaultResourceUnit(category, item.id ?? '') : [])
+  const declaredLabel = validCategory
+    ? (unitOverrides[buildResourceId(category, item.id ?? '')]?.unit_override ??
+      categoryDefinitions[category]?.base_unit)
+    : undefined
+  const expression =
+    item.unit ??
+    (declaredLabel
+      ? legacyUnit(declaredLabel)
+      : validCategory
+        ? defaultResourceUnit(category, item.id ?? '')
+        : [])
   const environment = useSettingsStore(state => state.units)
-  const rateText = formatPreviewRate(previewRate, item.displayUnit ?? expression, new UnitSystem(environment))
-  const gridTemplate = columns.map((c) => c.width ?? 'auto').join(' ')
+  const rateText = formatPreviewRate(
+    previewRate,
+    item.displayUnit ?? expression,
+    new UnitSystem(environment),
+  )
+  const gridTemplate = columns.map(c => c.width ?? 'auto').join(' ')
   const [expanded, setExpanded] = useState(false)
   const advancedColumns = columns.filter(column => column.id === 'probability')
   const primaryColumns = columns.filter(column => column.id !== 'probability')
 
   const renderControl = (col: ColumnDef) => {
-        switch (col.id) {
-          case 'id':
-            return <Combobox key={col.id} aria-label={t('editor.resourceId')} placeholder={t('editor.resourceId')} value={item.id ?? ''} disabled={idLocked} allowCustom
-              options={(suggestions ?? []).map(value => ({ value, label: value }))}
-              onChange={value => onUpdate(index, { id: value })}
-              onSelect={value => onUpdate(index, { ...parseResourceId(value) })} />
+    switch (col.id) {
+      case 'id':
+        return (
+          <Combobox
+            key={col.id}
+            aria-label={t('editor.resourceId')}
+            placeholder={t('editor.resourceId')}
+            value={item.id ?? ''}
+            disabled={idLocked}
+            allowCustom
+            options={(suggestions ?? []).map(value => ({ value, label: value }))}
+            onChange={value => onUpdate(index, { id: value })}
+            onSelect={value => onUpdate(index, { ...parseResourceId(value) })}
+          />
+        )
 
-          case 'unit':
-            if (!validCategory) return <span key={col.id} role="alert">Category must not contain ':'</span>
-            return <UnitExpressionEditor key={col.id} expression={expression} amount={item.amount ?? 0} displayExpression={item.displayUnit} onDisplayChange={(displayUnit) => onUpdate(index, { displayUnit })} onChange={(unit, amount) => onUpdate(index, { unit, amount })} />
+      case 'unit':
+        if (!validCategory)
+          return (
+            <span key={col.id} role="alert">
+              Category must not contain ':'
+            </span>
+          )
+        return (
+          <UnitExpressionEditor
+            key={col.id}
+            expression={expression}
+            amount={item.amount ?? 0}
+            displayExpression={item.displayUnit}
+            onDisplayChange={displayUnit => onUpdate(index, { displayUnit })}
+            onChange={(unit, amount) => onUpdate(index, { unit, amount })}
+          />
+        )
 
-          case 'amount':
-            return (
-              <div className={styles['input-wrap']} data-has-suffix={!!unitSuffix} key={col.id}>
-                <input
-                  type="number"
-                  min={0}
-                  aria-label={col.headerKey ? t(col.headerKey) : t('editor.amount')}
-                  value={item.amount ?? 1}
-                  disabled={amountLocked}
-                  onChange={(e) => onUpdate(index, { amount: Number(e.target.value) })}
-                />
-                {unitSuffix && <span className={styles['input-suffix']}>{unitSuffix}</span>}
-              </div>
-            )
+      case 'amount':
+        return (
+          <div className={styles['input-wrap']} data-has-suffix={!!unitSuffix} key={col.id}>
+            <input
+              type="number"
+              min={0}
+              aria-label={col.headerKey ? t(col.headerKey) : t('editor.amount')}
+              value={item.amount ?? 1}
+              disabled={amountLocked}
+              onChange={e => onUpdate(index, { amount: Number(e.target.value) })}
+            />
+            {unitSuffix && <span className={styles['input-suffix']}>{unitSuffix}</span>}
+          </div>
+        )
 
-          case 'time_base':
-            return <Combobox key={col.id} aria-label={t('editor.timeBase')} value={item.time_base ?? 'per_cycle'} disabled={timeBaseLocked}
-              options={TIME_BASE_OPTIONS.map(option => ({ ...option, label: t(option.labelKey) }))} onChange={value => onUpdate(index, { time_base: value })} />
+      case 'time_base':
+        return (
+          <Combobox
+            key={col.id}
+            aria-label={t('editor.timeBase')}
+            value={item.time_base ?? 'per_cycle'}
+            disabled={timeBaseLocked}
+            options={TIME_BASE_OPTIONS.map(option => ({ ...option, label: t(option.labelKey) }))}
+            onChange={value => onUpdate(index, { time_base: value })}
+          />
+        )
 
-          case 'category':
-            return <Combobox key={col.id} aria-label={t('editor.category')} value={item.category ?? ''} disabled={categoryLocked}
-              options={(categoryOptions ?? []).map(option => ({ value: option.id, label: categoryDisplayName(option.id, option.displayName) }))}
-              onChange={value => onUpdate(index, { category: value })} />
+      case 'category':
+        return (
+          <Combobox
+            key={col.id}
+            aria-label={t('editor.category')}
+            value={item.category ?? ''}
+            disabled={categoryLocked}
+            options={(categoryOptions ?? []).map(option => ({
+              value: option.id,
+              label: categoryDisplayName(option.id, option.displayName),
+            }))}
+            onChange={value => onUpdate(index, { category: value })}
+          />
+        )
 
-          case 'probability':
-            return (
-              <div className={styles['input-wrap']} key={col.id}>
-                <input
-                  type="number"
-                  min={0}
-                  max={1}
-                  aria-label={col.headerKey ? t(col.headerKey) : t('editor.consumptionChance')}
-                  step={0.01}
-                  disabled={probabilityLocked}
-                  value={item.consumable === false ? 0 : (item.probability ?? 1)}
-                  onChange={(e) => {
-                    const v = Math.max(0, Math.min(1, Number(e.target.value) || 0))
-                    onUpdate(index, {
-                      consumable: v === 0 ? false : undefined,
-                      probability: v,
-                    })
-                  }}
-                />
-              </div>
-            )
+      case 'probability':
+        return (
+          <div className={styles['input-wrap']} key={col.id}>
+            <input
+              type="number"
+              min={0}
+              max={1}
+              aria-label={col.headerKey ? t(col.headerKey) : t('editor.consumptionChance')}
+              step={0.01}
+              disabled={probabilityLocked}
+              value={item.consumable === false ? 0 : (item.probability ?? 1)}
+              onChange={e => {
+                const v = Math.max(0, Math.min(1, Number(e.target.value) || 0))
+                onUpdate(index, {
+                  consumable: v === 0 ? false : undefined,
+                  probability: v,
+                })
+              }}
+            />
+          </div>
+        )
 
-          case 'routing':
-            return <label key={col.id} className={styles.routingCell}
-              title={routingLocked ? t('editor.routingLocked') : t('editor.routingHint')}>
-              <input className={styles.routingCheckbox} type="checkbox" checked={item.routing_mode === 'global'}
-                aria-label={`${item.id || t('editor.unnamedResource')}: ${t('editor.global')}`} disabled={routingLocked}
-                onChange={() => onToggleRouting?.(index)} />
-              {item.routing_mode === 'global' && <span className={styles.routingMark}><Icon name="check" size={14} /></span>}
-            </label>
+      case 'routing':
+        return (
+          <label
+            key={col.id}
+            className={styles.routingCell}
+            title={routingLocked ? t('editor.routingLocked') : t('editor.routingHint')}
+          >
+            <input
+              className={styles.routingCheckbox}
+              type="checkbox"
+              checked={item.routing_mode === 'global'}
+              aria-label={`${item.id || t('editor.unnamedResource')}: ${t('editor.global')}`}
+              disabled={routingLocked}
+              onChange={() => onToggleRouting?.(index)}
+            />
+            {item.routing_mode === 'global' && (
+              <span className={styles.routingMark}>
+                <Icon name="check" size={14} />
+              </span>
+            )}
+          </label>
+        )
 
-          case 'delete':
-            return (
-              <button
-                key={col.id}
-                className={`${styles['icon-action']} ${styles['icon-action--danger']}`}
-                onClick={() => onRemove(index)}
-                title={canDelete === false ? t('editor.cannotDelete') : t('editor.delete')}
-                aria-label={t('editor.delete')}
-                disabled={canDelete === false}
-                type="button"
-              >
-                <Icon name={canDelete === false ? 'lock' : 'close'} />
-              </button>
-            )
+      case 'delete':
+        return (
+          <button
+            key={col.id}
+            className={`${styles['icon-action']} ${styles['icon-action--danger']}`}
+            onClick={() => onRemove(index)}
+            title={canDelete === false ? t('editor.cannotDelete') : t('editor.delete')}
+            aria-label={t('editor.delete')}
+            disabled={canDelete === false}
+            type="button"
+          >
+            <Icon name={canDelete === false ? 'lock' : 'close'} />
+          </button>
+        )
 
-          case 'preview_rate':
-            return (
-              <span className={styles['row-rate']} title={`${t('editor.previewRateHint')} · ${rateText}`} key={col.id}>{rateText}</span>
-            )
+      case 'preview_rate':
+        return (
+          <span
+            className={styles['row-rate']}
+            title={`${t('editor.previewRateHint')} · ${rateText}`}
+            key={col.id}
+          >
+            {rateText}
+          </span>
+        )
 
-          case 'label':
-            return (
-              <span className={styles['row-label']} key={col.id}>{rowLabel ?? ''}</span>
-            )
+      case 'label':
+        return (
+          <span className={styles['row-label']} key={col.id}>
+            {rowLabel ?? ''}
+          </span>
+        )
 
-          case 'spacer':
-            return <span key={col.id} />
+      case 'spacer':
+        return <span key={col.id} />
 
-          case 'io_toggle':
-            return (
-              <button
-                key={col.id}
-                className={`${styles['io-btn']}${item.is_utility_output ? ' ' + styles['is-output'] : ''}`}
-                onClick={() => onIoTToggle?.(index)}
-                title={item.is_utility_output ? t('editor.utilityOutputHint') : t('editor.utilityInputHint')}
-                disabled={ioToggleLocked}
-                type="button"
-              >
-                {item.is_utility_output ? t('editor.outputShort') : t('editor.inputShort')}
-              </button>
-            )
+      case 'io_toggle':
+        return (
+          <button
+            key={col.id}
+            className={`${styles['io-btn']}${item.is_utility_output ? ' ' + styles['is-output'] : ''}`}
+            onClick={() => onIoTToggle?.(index)}
+            title={
+              item.is_utility_output ? t('editor.utilityOutputHint') : t('editor.utilityInputHint')
+            }
+            disabled={ioToggleLocked}
+            type="button"
+          >
+            {item.is_utility_output ? t('editor.outputShort') : t('editor.inputShort')}
+          </button>
+        )
 
-          default:
-            return null
-        }
+      default:
+        return null
+    }
   }
-  const renderCell = (col: ColumnDef) => <div key={col.id} className={styles.cell} data-column={col.id} style={{ '--field-order': columns.indexOf(col) } as CSSProperties}>
-    {col.headerKey && <span className={styles.cellLabel}>{t(col.headerKey)}</span>}
-    {renderControl(col)}
-  </div>
+  const renderCell = (col: ColumnDef) => (
+    <div
+      key={col.id}
+      className={styles.cell}
+      data-column={col.id}
+      style={{ '--field-order': columns.indexOf(col) } as CSSProperties}
+    >
+      {col.headerKey && <span className={styles.cellLabel}>{t(col.headerKey)}</span>}
+      {renderControl(col)}
+    </div>
+  )
 
   return (
-    <div className={`${styles.row} ${styles['row--resource-route']}`} style={{ '--resource-columns': gridTemplate } as CSSProperties}>
+    <div
+      className={`${styles.row} ${styles['row--resource-route']}`}
+      style={{ '--resource-columns': gridTemplate } as CSSProperties}
+    >
       {primaryColumns.map(renderCell)}
-      {advancedColumns.length > 0 && <>
-        <button type="button" className={styles.moreFields} aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>
-          <span>{t('canvas.advanced_settings')}{(item.probability ?? 1) !== 1 || item.consumable === false ? ` · ${item.consumable === false ? 0 : item.probability}` : ''}</span>
-          <Icon name={expanded ? 'chevronUp' : 'chevronDown'} size={12} />
-        </button>
-        <div className={styles.advancedFields} data-expanded={expanded}>{advancedColumns.map(renderCell)}</div>
-      </>}
+      {advancedColumns.length > 0 && (
+        <>
+          <button
+            type="button"
+            className={styles.moreFields}
+            aria-expanded={expanded}
+            onClick={() => setExpanded(value => !value)}
+          >
+            <span>
+              {t('canvas.advanced_settings')}
+              {(item.probability ?? 1) !== 1 || item.consumable === false
+                ? ` · ${item.consumable === false ? 0 : item.probability}`
+                : ''}
+            </span>
+            <Icon name={expanded ? 'chevronUp' : 'chevronDown'} size={12} />
+          </button>
+          <div className={styles.advancedFields} data-expanded={expanded}>
+            {advancedColumns.map(renderCell)}
+          </div>
+        </>
+      )}
     </div>
   )
 }

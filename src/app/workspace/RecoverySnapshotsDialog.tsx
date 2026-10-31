@@ -1,11 +1,19 @@
-import type { DocumentEditCancellation, RequestDocumentEdit } from '@/common/types/documentOperation'
+import type {
+  DocumentEditCancellation,
+  RequestDocumentEdit,
+} from '@/common/types/documentOperation'
 import { runAuthorizedDocumentOperation } from '../document/authorizedDocumentOperation'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from '@/common/i18n'
 import { generateId } from '@/common/utils/id'
 import { documentKey } from '@/common/utils/saveBaseline'
 import { captureDocument } from '@/features/file-io/captureDocument'
-import { getDocumentRecovery, listDocumentRecovery, saveDocumentRecovery, type DocumentRecoveryRecord } from '@/features/file-io/documentRecovery'
+import {
+  getDocumentRecovery,
+  listDocumentRecovery,
+  saveDocumentRecovery,
+  type DocumentRecoveryRecord,
+} from '@/features/file-io/documentRecovery'
 import type { PersistedCanvasDocument } from '@/features/file-io/canvasDocument'
 import styles from './ConstraintTrialDialog.module.css'
 
@@ -18,7 +26,13 @@ import styles from './ConstraintTrialDialog.module.css'
  * @param props.onClose - Dismiss the modal without changing the document.
  * @returns Recovery records with explicit, backup-protected restoration.
  */
-export function RecoverySnapshotsDialog({ request, operationSignal, getDocumentIdentity, onApply, onClose }: {
+export function RecoverySnapshotsDialog({
+  request,
+  operationSignal,
+  getDocumentIdentity,
+  onApply,
+  onClose,
+}: {
   request: RequestDocumentEdit
   operationSignal?: AbortSignal
   getDocumentIdentity: () => unknown
@@ -28,7 +42,14 @@ export function RecoverySnapshotsDialog({ request, operationSignal, getDocumentI
   const { t, locale } = useTranslation()
   const dialog = useRef<HTMLDialogElement>(null)
   const operationLifetime = useRef(new AbortController())
-  const lifetime = useRef({ active: false, read: 0, operation: 0, busy: false, selected: '', restoreFocus: true })
+  const lifetime = useRef({
+    active: false,
+    read: 0,
+    operation: 0,
+    busy: false,
+    selected: '',
+    restoreFocus: true,
+  })
   const [records, setRecords] = useState<DocumentRecoveryRecord[]>([])
   const [issues, setIssues] = useState(0)
   const [selectedId, setSelectedId] = useState('')
@@ -36,31 +57,58 @@ export function RecoverySnapshotsDialog({ request, operationSignal, getDocumentI
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const readRecords = () => {
-    const state = lifetime.current, read = ++state.read
-    return listDocumentRecovery().then(result => {
-      if (state.active && read === state.read) { setRecords(result.records); setIssues(result.issues.length) }
-    }).catch(failure => { if (state.active && read === state.read) setError(String(failure)) })
-      .finally(() => { if (state.active && read === state.read) setLoading(false) })
+    const state = lifetime.current,
+      read = ++state.read
+    return listDocumentRecovery()
+      .then(result => {
+        if (state.active && read === state.read) {
+          setRecords(result.records)
+          setIssues(result.issues.length)
+        }
+      })
+      .catch(failure => {
+        if (state.active && read === state.read) setError(String(failure))
+      })
+      .finally(() => {
+        if (state.active && read === state.read) setLoading(false)
+      })
   }
-  const refresh = () => { setLoading(true); setError(''); void readRecords() }
+  const refresh = () => {
+    setLoading(true)
+    setError('')
+    void readRecords()
+  }
   useEffect(() => {
-    const state = lifetime.current, element = dialog.current, focus = document.activeElement
+    const state = lifetime.current,
+      element = dialog.current,
+      focus = document.activeElement
     state.active = true
     operationLifetime.current = new AbortController()
     element?.showModal()
     void readRecords()
     return () => {
-      state.active = false; ++state.read; ++state.operation
+      state.active = false
+      ++state.read
+      ++state.operation
       operationLifetime.current.abort()
       element?.close()
-      if (state.restoreFocus && focus instanceof HTMLElement && focus.isConnected) focus.focus({ preventScroll: true })
+      if (state.restoreFocus && focus instanceof HTMLElement && focus.isConnected)
+        focus.focus({ preventScroll: true })
     }
     // The first read belongs to this modal lifetime; user refreshes have their own generation.
   }, [])
   const selected = records.find(record => record.id === selectedId)
-  const select = (id: string) => { lifetime.current.selected = id; setSelectedId(id); setError('') }
+  const select = (id: string) => {
+    lifetime.current.selected = id
+    setSelectedId(id)
+    setError('')
+  }
   const returnToEditor = (reason: DocumentEditCancellation = 'cancelled') => {
-    if (!lifetime.current.active || !['cancelled', 'save-failed', 'discard-failed'].includes(reason)) return
+    if (
+      !lifetime.current.active ||
+      !['cancelled', 'save-failed', 'discard-failed'].includes(reason)
+    )
+      return
     // The draft guard owns focus on cancellation; release the native top layer now
     // and prevent later unmount cleanup from returning to the file-menu trigger.
     lifetime.current.restoreFocus = false
@@ -69,69 +117,161 @@ export function RecoverySnapshotsDialog({ request, operationSignal, getDocumentI
   }
   const restore = () => {
     if (!selected || lifetime.current.busy) return
-    const source = selected, sourceKey = documentKey(selected), requestedIdentity = getDocumentIdentity()
-    request(() => {
-      const state = lifetime.current
-      if (!state.active || state.busy || state.selected !== source.id) return
-      if (requestedIdentity !== getDocumentIdentity()) { setError(t('recovery.changed')); return }
-      let current: PersistedCanvasDocument, baseline: string
-      try { current = captureDocument(); baseline = documentKey(current) }
-      catch (failure) { setError(String(failure)); return }
-      state.busy = true; setBusy(true); setError(''); ++state.read; setLoading(false)
-      const operation = ++state.operation, identity = getDocumentIdentity()
-      const valid = () => !operationSignal?.aborted && state.active && state.operation === operation && state.selected === source.id
-        && identity === getDocumentIdentity() && documentKey(captureDocument()) === baseline
-      const verify = () => { if (!valid()) throw new Error(t('recovery.changed')) }
-      const readSource = async () => {
-        const fresh = await getDocumentRecovery(source.id)
-        verify()
-        if (!fresh || documentKey(fresh) !== sourceKey) throw new Error(t('recovery.sourceChanged'))
-        return fresh
-      }
-      const apply = async () => {
-        const result = await runAuthorizedDocumentOperation(request, {
-          signal: operationSignal ? AbortSignal.any([operationSignal, operationLifetime.current.signal]) : operationLifetime.current.signal,
-          verify,
-          prepare: async ready => {
-            const fresh = await readSource()
-            ready(() => { onApply(fresh.document); onClose() })
-          },
-        })
-        if (result.status === 'cancelled') returnToEditor(result.reason)
-      }
-      void (async () => {
+    const source = selected,
+      sourceKey = documentKey(selected),
+      requestedIdentity = getDocumentIdentity()
+    request(
+      () => {
+        const state = lifetime.current
+        if (!state.active || state.busy || state.selected !== source.id) return
+        if (requestedIdentity !== getDocumentIdentity()) {
+          setError(t('recovery.changed'))
+          return
+        }
+        let current: PersistedCanvasDocument, baseline: string
         try {
-          await readSource()
-          const now = new Date().toISOString()
-          const saved = await saveDocumentRecovery({ id: generateId(), createdAt: now, updatedAt: now, reason: 'before_restore', revision: 0, document: current })
+          current = captureDocument()
+          baseline = documentKey(current)
+        } catch (failure) {
+          setError(String(failure))
+          return
+        }
+        state.busy = true
+        setBusy(true)
+        setError('')
+        ++state.read
+        setLoading(false)
+        const operation = ++state.operation,
+          identity = getDocumentIdentity()
+        const valid = () =>
+          !operationSignal?.aborted &&
+          state.active &&
+          state.operation === operation &&
+          state.selected === source.id &&
+          identity === getDocumentIdentity() &&
+          documentKey(captureDocument()) === baseline
+        const verify = () => {
+          if (!valid()) throw new Error(t('recovery.changed'))
+        }
+        const readSource = async () => {
+          const fresh = await getDocumentRecovery(source.id)
           verify()
-          if (saved === 'stale') throw new Error(t('recovery.backupFailed'))
-          await apply()
-        } catch (failure) { if (state.active && state.operation === operation) setError(String(failure)) }
-        finally { if (state.active && state.operation === operation) { state.busy = false; setBusy(false) } }
-      })()
-    }, returnToEditor, operationSignal ? AbortSignal.any([operationSignal, operationLifetime.current.signal]) : operationLifetime.current.signal)
+          if (!fresh || documentKey(fresh) !== sourceKey)
+            throw new Error(t('recovery.sourceChanged'))
+          return fresh
+        }
+        const apply = async () => {
+          const result = await runAuthorizedDocumentOperation(request, {
+            signal: operationSignal
+              ? AbortSignal.any([operationSignal, operationLifetime.current.signal])
+              : operationLifetime.current.signal,
+            verify,
+            prepare: async ready => {
+              const fresh = await readSource()
+              ready(() => {
+                onApply(fresh.document)
+                onClose()
+              })
+            },
+          })
+          if (result.status === 'cancelled') returnToEditor(result.reason)
+        }
+        void (async () => {
+          try {
+            await readSource()
+            const now = new Date().toISOString()
+            const saved = await saveDocumentRecovery({
+              id: generateId(),
+              createdAt: now,
+              updatedAt: now,
+              reason: 'before_restore',
+              revision: 0,
+              document: current,
+            })
+            verify()
+            if (saved === 'stale') throw new Error(t('recovery.backupFailed'))
+            await apply()
+          } catch (failure) {
+            if (state.active && state.operation === operation) setError(String(failure))
+          } finally {
+            if (state.active && state.operation === operation) {
+              state.busy = false
+              setBusy(false)
+            }
+          }
+        })()
+      },
+      returnToEditor,
+      operationSignal
+        ? AbortSignal.any([operationSignal, operationLifetime.current.signal])
+        : operationLifetime.current.signal,
+    )
   }
   const date = (value: string) => new Date(value).toLocaleString(locale)
-  return <dialog ref={dialog} className={styles.dialog} aria-labelledby="recovery-title" onCancel={event => { event.preventDefault(); if (!lifetime.current.busy) onClose() }}>
-    <h2 id="recovery-title">{t('recovery.title')}</h2>
-    <p>{t('recovery.scope')}</p>
-    <button disabled={busy || loading} onClick={() => { void refresh() }}>{t('recovery.refresh')}</button>
-    {loading && <p role="status">{t('recovery.loading')}</p>}
-    {error && <p role="alert">{error}</p>}
-    {issues > 0 && <p role="alert">{t('recovery.damaged', { count: issues })}</p>}
-    {!loading && !error && !records.length && <p>{t('recovery.empty')}</p>}
-    <label>{t('recovery.choose')}<select disabled={busy} value={selectedId} onChange={event => select(event.target.value)}>
-      <option value="">{t('recovery.choose')}</option>
-      {selectedId && !selected && <option value={selectedId}>{t('recovery.missing')}</option>}
-      {records.map((record, index) => <option value={record.id} key={record.id}>{index + 1}. {date(record.updatedAt)} · {t(record.reason === 'automatic' ? 'recovery.automatic' : 'recovery.beforeRestore')}</option>)}
-    </select></label>
-    {selectedId && !selected && <p role="alert">{t('recovery.sourceChanged')}</p>}
-    {selected && <section aria-label={t('recovery.preview')}>
-      <h3>{t('recovery.preview')}</h3>
-      <p>{t('recovery.counts', { nodes: selected.document.ui.nodes.length, edges: selected.document.ui.edges.length, groups: selected.document.ui.groups.length, tps: selected.document.environment.ticksPerSecond })}</p>
-      <p>{t('recovery.created', { date: date(selected.createdAt) })}<br />{t('recovery.updated', { date: date(selected.updatedAt) })}</p>
-    </section>}
-    <footer><button disabled={busy} onClick={onClose}>{t('common.close')}</button><button disabled={!selected || busy || loading} onClick={restore}>{t(busy ? 'recovery.restoring' : 'recovery.restore')}</button></footer>
-  </dialog>
+  return (
+    <dialog
+      ref={dialog}
+      className={styles.dialog}
+      aria-labelledby="recovery-title"
+      onCancel={event => {
+        event.preventDefault()
+        if (!lifetime.current.busy) onClose()
+      }}
+    >
+      <h2 id="recovery-title">{t('recovery.title')}</h2>
+      <p>{t('recovery.scope')}</p>
+      <button
+        disabled={busy || loading}
+        onClick={() => {
+          void refresh()
+        }}
+      >
+        {t('recovery.refresh')}
+      </button>
+      {loading && <p role="status">{t('recovery.loading')}</p>}
+      {error && <p role="alert">{error}</p>}
+      {issues > 0 && <p role="alert">{t('recovery.damaged', { count: issues })}</p>}
+      {!loading && !error && !records.length && <p>{t('recovery.empty')}</p>}
+      <label>
+        {t('recovery.choose')}
+        <select disabled={busy} value={selectedId} onChange={event => select(event.target.value)}>
+          <option value="">{t('recovery.choose')}</option>
+          {selectedId && !selected && <option value={selectedId}>{t('recovery.missing')}</option>}
+          {records.map((record, index) => (
+            <option value={record.id} key={record.id}>
+              {index + 1}. {date(record.updatedAt)} ·{' '}
+              {t(record.reason === 'automatic' ? 'recovery.automatic' : 'recovery.beforeRestore')}
+            </option>
+          ))}
+        </select>
+      </label>
+      {selectedId && !selected && <p role="alert">{t('recovery.sourceChanged')}</p>}
+      {selected && (
+        <section aria-label={t('recovery.preview')}>
+          <h3>{t('recovery.preview')}</h3>
+          <p>
+            {t('recovery.counts', {
+              nodes: selected.document.ui.nodes.length,
+              edges: selected.document.ui.edges.length,
+              groups: selected.document.ui.groups.length,
+              tps: selected.document.environment.ticksPerSecond,
+            })}
+          </p>
+          <p>
+            {t('recovery.created', { date: date(selected.createdAt) })}
+            <br />
+            {t('recovery.updated', { date: date(selected.updatedAt) })}
+          </p>
+        </section>
+      )}
+      <footer>
+        <button disabled={busy} onClick={onClose}>
+          {t('common.close')}
+        </button>
+        <button disabled={!selected || busy || loading} onClick={restore}>
+          {t(busy ? 'recovery.restoring' : 'recovery.restore')}
+        </button>
+      </footer>
+    </dialog>
+  )
 }

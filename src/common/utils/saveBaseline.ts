@@ -6,7 +6,7 @@ export function documentKey(value: unknown): string {
   return JSON.stringify(value, (_key: string, item: unknown): unknown => {
     if (item === null || typeof item !== 'object' || Array.isArray(item)) return item
     const entries: [string, unknown][] = Object.entries(item)
-    return Object.fromEntries(entries.sort(([left], [right]) => left < right ? -1 : 1))
+    return Object.fromEntries(entries.sort(([left], [right]) => (left < right ? -1 : 1)))
   })
 }
 
@@ -18,6 +18,8 @@ export function createSaveBaseline(initial: unknown) {
   let saved = documentKey(initial)
   return {
     isDirty: (current: unknown) => documentKey(current) !== saved,
-    markSaved: (snapshot: unknown) => { saved = documentKey(snapshot) },
+    markSaved: (snapshot: unknown) => {
+      saved = documentKey(snapshot)
+    },
   }
 }

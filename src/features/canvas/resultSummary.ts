@@ -23,10 +23,19 @@ export type DeliveryResource = { resourceId: string; unit?: UnitExpression }
  * @returns Stable resource rows; missing results retain unknown quantities.
  */
 export function deliverySummary(result: CalculateResponse | null, targets: DeliveryResource[]) {
-  const resources = [...new Set([...targets.map(target => target.resourceId), ...Object.keys(result?.system_outputs ?? {})])].sort()
+  const resources = [
+    ...new Set([
+      ...targets.map(target => target.resourceId),
+      ...Object.keys(result?.system_outputs ?? {}),
+    ]),
+  ].sort()
   return resources.map(resourceId => {
     const value = result?.system_outputs?.[resourceId]
-    return { ...targets.find(target => target.resourceId === resourceId), resourceId, amount: typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined }
+    return {
+      ...targets.find(target => target.resourceId === resourceId),
+      resourceId,
+      amount: typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined,
+    }
   })
 }
 
@@ -36,18 +45,27 @@ export function deliverySummary(result: CalculateResponse | null, targets: Deliv
  * @param configuration - Explicit boundary policies.
  * @returns Unique delivery resources and their display units.
  */
-export function deliveryResources(nodes: Node[], recipes: Record<string, RecipeNodeData>, configuration: NetworkConfiguration): DeliveryResource[] {
+export function deliveryResources(
+  nodes: Node[],
+  recipes: Record<string, RecipeNodeData>,
+  configuration: NetworkConfiguration,
+): DeliveryResource[] {
   const resources = new Map<string, DeliveryResource>()
   for (const node of nodes) {
     const recipe = recipes[node.id]
-    const ports: Resource[] = node.type === 'recipeNode' && recipe
-      ? flattenRecipeResources(recipe)
-      : node.type === 'sourceNode' || node.type === 'targetNode' ? node.data.ports ?? [] : []
+    const ports: Resource[] =
+      node.type === 'recipeNode' && recipe
+        ? flattenRecipeResources(recipe)
+        : node.type === 'sourceNode' || node.type === 'targetNode'
+          ? (node.data.ports ?? [])
+          : []
     for (const port of ports) {
-      const policy = port.portId === undefined ? undefined : configuration.ports[portKey(node.id, port.portId)]
+      const policy =
+        port.portId === undefined ? undefined : configuration.ports[portKey(node.id, port.portId)]
       if (policy?.boundary?.kind !== 'delivery' || policy.semantics.kind !== 'flow') continue
       const resourceId = buildResourceId(port.category, port.id)
-      if (!resources.has(resourceId)) resources.set(resourceId, { resourceId, unit: port.displayUnit ?? port.unit })
+      if (!resources.has(resourceId))
+        resources.set(resourceId, { resourceId, unit: port.displayUnit ?? port.unit })
     }
   }
   return [...resources.values()]
@@ -58,18 +76,32 @@ export function deliveryResources(nodes: Node[], recipes: Record<string, RecipeN
  * @param recipes - Display names captured with the result.
  * @returns Installation total and type rows; absent evidence stays absent.
  */
-export function installationSummary(result: CalculateResponse | null, recipes: Record<string, Pick<RecipeNodeData, 'machine_name' | 'system'>>) {
+export function installationSummary(
+  result: CalculateResponse | null,
+  recipes: Record<string, Pick<RecipeNodeData, 'machine_name' | 'system'>>,
+) {
   if (!result) return { total: null, types: [] }
   // A missing recipe plan is missing evidence, not a zero-machine solution.
-  if (Object.keys(recipes).some(nodeId => result.node_results?.[nodeId]?.planned_installed === undefined)) return { total: null, types: [] }
+  if (
+    Object.keys(recipes).some(
+      nodeId => result.node_results?.[nodeId]?.planned_installed === undefined,
+    )
+  )
+    return { total: null, types: [] }
   const types = new Map<string, number>()
   let total = 0
   for (const [nodeId, node] of Object.entries(result.node_results ?? {})) {
     if (node.planned_installed === undefined) {
-      if (node.operating_equivalent !== undefined || node.recommended_installed !== undefined || node.fixed_installed !== undefined) return { total: null, types: [] }
+      if (
+        node.operating_equivalent !== undefined ||
+        node.recommended_installed !== undefined ||
+        node.fixed_installed !== undefined
+      )
+        return { total: null, types: [] }
       continue
     }
-    if (!Number.isInteger(node.planned_installed) || node.planned_installed < 0) return { total: null, types: [] }
+    if (!Number.isInteger(node.planned_installed) || node.planned_installed < 0)
+      return { total: null, types: [] }
     const recipe = recipes[nodeId]
     const name = recipe ? `${recipe.machine_name} · ${recipe.system}` : nodeId
     types.set(name, (types.get(name) ?? 0) + node.planned_installed)
@@ -85,15 +117,31 @@ export function installationSummary(result: CalculateResponse | null, recipes: R
  * @param kind - Flow and installation occupancy use different dimensions.
  * @returns Readable quantity and unit; invalid metadata stays visibly unknown.
  */
-export function resultQuantity(resourceId: string, amount: number | undefined, evidence: Pick<ResultEvidence, 'environment' | 'resources'>, kind: 'flow' | 'occupancy' = 'flow'): { value: string; unit: string; unavailable: boolean } {
+export function resultQuantity(
+  resourceId: string,
+  amount: number | undefined,
+  evidence: Pick<ResultEvidence, 'environment' | 'resources'>,
+  kind: 'flow' | 'occupancy' = 'flow',
+): { value: string; unit: string; unavailable: boolean } {
   const { category, id } = parseResourceId(resourceId)
   const metadata = evidence.resources[resourceId]
-  const expression = (kind === 'occupancy' ? metadata?.occupancyUnit : metadata?.unit) ?? defaultResourceUnit(category, id)
+  const expression =
+    (kind === 'occupancy' ? metadata?.occupancyUnit : metadata?.unit) ??
+    defaultResourceUnit(category, id)
   try {
     const units = new UnitSystem(evidence.environment)
-    const unit = kind === 'flow' ? buildUnitSuffix(expression, 'rate_per_sec', units) : units.expression(expression).toString()
+    const unit =
+      kind === 'flow'
+        ? buildUnitSuffix(expression, 'rate_per_sec', units)
+        : units.expression(expression).toString()
     const valid = amount !== undefined && Number.isFinite(amount) && amount >= 0
-    const value = !valid ? '—' : formatSimpleRate(kind === 'flow' ? units.fromRate(amount, expression, 'rate_per_sec') : amount / units.registry.normalize(expression).scale)
+    const value = !valid
+      ? '—'
+      : formatSimpleRate(
+          kind === 'flow'
+            ? units.fromRate(amount, expression, 'rate_per_sec')
+            : amount / units.registry.normalize(expression).scale,
+        )
     return { value, unit, unavailable: false }
   } catch {
     return { value: '—', unit: '?', unavailable: true }
@@ -105,6 +153,12 @@ export function resultQuantity(resourceId: string, amount: number | undefined, e
  * @returns Stable resource identities with no external exchange in this result.
  */
 export function internalResultResources(result: CalculateResponse): string[] {
-  const external = new Set([...Object.keys(result.system_inputs ?? {}), ...Object.keys(result.system_outputs ?? {}), ...Object.keys(result.system_spills ?? {})])
-  return [...new Set((result.net_summaries ?? []).map(net => net.resourceId))].filter(id => !external.has(id)).sort()
+  const external = new Set([
+    ...Object.keys(result.system_inputs ?? {}),
+    ...Object.keys(result.system_outputs ?? {}),
+    ...Object.keys(result.system_spills ?? {}),
+  ])
+  return [...new Set((result.net_summaries ?? []).map(net => net.resourceId))]
+    .filter(id => !external.has(id))
+    .sort()
 }

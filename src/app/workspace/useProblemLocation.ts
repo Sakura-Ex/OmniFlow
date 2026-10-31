@@ -3,7 +3,10 @@ import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { calculationDocumentKey } from '@/features/calculation/calculationSession'
-import { resolveProblemLocation, type ProblemLocation } from '@/features/calculation/problemLocation'
+import {
+  resolveProblemLocation,
+  type ProblemLocation,
+} from '@/features/calculation/problemLocation'
 
 const EMPTY_IDS = new Set<string>()
 
@@ -11,21 +14,37 @@ const EMPTY_IDS = new Set<string>()
  * @returns Located identities tied to the current calculation inputs and an explicit clear action.
  */
 export function useProblemLocation() {
-  const nodes = useCanvasStore(state => state.nodes), edges = useCanvasStore(state => state.edges)
+  const nodes = useCanvasStore(state => state.nodes),
+    edges = useCanvasStore(state => state.edges)
   const configuration = useCanvasStore(state => state.networkConfiguration)
   const revision = useCanvasStore(state => state.documentRevision)
-  const recipes = useRecipeStore(state => state.recipes), environment = useSettingsStore(state => state.units)
-  const [located, setLocated] = useState<{ key: string; revision: number; location: ProblemLocation } | null>(null)
+  const recipes = useRecipeStore(state => state.recipes),
+    environment = useSettingsStore(state => state.units)
+  const [located, setLocated] = useState<{
+    key: string
+    revision: number
+    location: ProblemLocation
+  } | null>(null)
   // No navigation is visible while nothing is located, so drag frames must not scan the full model.
-  const key = located === null ? null : calculationDocumentKey(nodes, edges, recipes, configuration, environment)
+  const key =
+    located === null
+      ? null
+      : calculationDocumentKey(nodes, edges, recipes, configuration, environment)
   const clear = useCallback(() => setLocated(null), [])
   const location = located?.key === key && located.revision === revision ? located.location : null
-  const nodeIds = useMemo(() => location ? new Set(location.nodeIds) : EMPTY_IDS, [location])
-  const edgeIds = useMemo(() => location ? new Set(location.edgeIds) : EMPTY_IDS, [location])
-  return { location, nodeIds, edgeIds,
+  const nodeIds = useMemo(() => (location ? new Set(location.nodeIds) : EMPTY_IDS), [location])
+  const edgeIds = useMemo(() => (location ? new Set(location.edgeIds) : EMPTY_IDS), [location])
+  return {
+    location,
+    nodeIds,
+    edgeIds,
     locate: (evidence: Partial<ProblemLocation>) => {
       const resolved = resolveProblemLocation(nodes, edges, evidence)
-      setLocated({ key: calculationDocumentKey(nodes, edges, recipes, configuration, environment), revision, location: resolved })
+      setLocated({
+        key: calculationDocumentKey(nodes, edges, recipes, configuration, environment),
+        revision,
+        location: resolved,
+      })
       return resolved
     },
     clear,

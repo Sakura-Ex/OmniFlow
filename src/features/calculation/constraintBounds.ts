@@ -18,15 +18,31 @@ export type ConstraintParameter =
  * @param parameter - Explicit machine, splitter, boundary or shared-pool address.
  * @returns Original finite value, units and optional resource identity.
  */
-export function describeConstraintBound(input: NetworkCompileInput, model: CompiledNetwork, parameter: ConstraintParameter) {
+export function describeConstraintBound(
+  input: NetworkCompileInput,
+  model: CompiledNetwork,
+  parameter: ConstraintParameter,
+) {
   let before: number | null
   let address: string | undefined
   if (parameter.kind === 'operation') {
     const recipe = input.recipes[parameter.nodeId]
-    if (!recipe || !model.provenance.variables.some(origin => origin.kind === 'operation' && origin.nodeId === parameter.nodeId)) throw new Error('Constraint machine no longer exists')
-    before = resolveMachineLimits(parameter.nodeId, recipe, model.configuration.machines[parameter.nodeId]).operatingUpper
+    if (
+      !recipe ||
+      !model.provenance.variables.some(
+        origin => origin.kind === 'operation' && origin.nodeId === parameter.nodeId,
+      )
+    )
+      throw new Error('Constraint machine no longer exists')
+    before = resolveMachineLimits(
+      parameter.nodeId,
+      recipe,
+      model.configuration.machines[parameter.nodeId],
+    ).operatingUpper
   } else if (parameter.kind === 'splitter') {
-    const node = input.nodes.find(item => item.id === parameter.nodeId && item.type === 'splitterNode')
+    const node = input.nodes.find(
+      item => item.id === parameter.nodeId && item.type === 'splitterNode',
+    )
     if (!node) throw new Error('Constraint splitter no longer exists')
     before = SplitterNodeDataSchema.parse(stripCalculationResults(node.data)).capacity
     address = model.ports.find(port => port.nodeId === node.id && port.direction === 'input')?.key
@@ -34,20 +50,31 @@ export function describeConstraintBound(input: NetworkCompileInput, model: Compi
   } else {
     address = parameter.portKey
     const policy = model.configuration.ports[address]
-    if (!policy || !model.ports.some(port => port.key === address)) throw new Error('Constraint port no longer exists')
+    if (!policy || !model.ports.some(port => port.key === address))
+      throw new Error('Constraint port no longer exists')
     if (parameter.kind === 'boundary') {
       const boundary = policy.boundary
-      if (!boundary || boundary.kind === 'forbid_spill') throw new Error('Constraint port has no adjustable boundary')
-      if (boundary.kind === 'delivery' && boundary.mode === 'exact') throw new Error('Exact delivery is a target, not an adjustable capacity')
+      if (!boundary || boundary.kind === 'forbid_spill')
+        throw new Error('Constraint port has no adjustable boundary')
+      if (boundary.kind === 'delivery' && boundary.mode === 'exact')
+        throw new Error('Exact delivery is a target, not an adjustable capacity')
       before = boundary.capacity
     } else {
-      if (policy.semantics.kind !== 'capacity') throw new Error('Constraint port is not a capacity pool')
+      if (policy.semantics.kind !== 'capacity')
+        throw new Error('Constraint port is not a capacity pool')
       before = policy.semantics.available
     }
   }
-  if (before === null || !Number.isFinite(before)) throw new Error('Constraint requires an existing finite bound')
+  if (before === null || !Number.isFinite(before))
+    throw new Error('Constraint requires an existing finite bound')
   const port = address ? model.ports.find(item => item.key === address) : undefined
-  return { before, unit: port ? new UnitSystem(model.environment).expression(port.unit).toString() : 'operating_equivalent', resourceId: port?.resourceId }
+  return {
+    before,
+    unit: port
+      ? new UnitSystem(model.environment).expression(port.unit).toString()
+      : 'operating_equivalent',
+    resourceId: port?.resourceId,
+  }
 }
 
 /** Replace one bound in a detached input without choosing an exploration direction.
@@ -58,17 +85,32 @@ export function describeConstraintBound(input: NetworkCompileInput, model: Compi
  * @param requestId - Candidate request identity.
  * @returns Detached candidate retaining fixed installation, inventory and shared-pool consistency.
  */
-export function replaceConstraintBound(baseline: NetworkCompileInput, original: CompiledNetwork, parameter: ConstraintParameter, value: number, requestId: string): NetworkCompileInput {
-  if (!Number.isFinite(value) || value < 0) throw new Error('Constraint value must be finite and nonnegative')
+export function replaceConstraintBound(
+  baseline: NetworkCompileInput,
+  original: CompiledNetwork,
+  parameter: ConstraintParameter,
+  value: number,
+  requestId: string,
+): NetworkCompileInput {
+  if (!Number.isFinite(value) || value < 0)
+    throw new Error('Constraint value must be finite and nonnegative')
   describeConstraintBound(baseline, original, parameter)
   const input = structuredClone(baseline)
   input.requestId = requestId
   input.configuration = structuredClone(original.configuration)
   if (parameter.kind === 'operation') {
-    input.configuration.machines[parameter.nodeId] = machinePolicyWithOperatingUpper(parameter.nodeId, input.recipes[parameter.nodeId], input.configuration.machines[parameter.nodeId], value)
+    input.configuration.machines[parameter.nodeId] = machinePolicyWithOperatingUpper(
+      parameter.nodeId,
+      input.recipes[parameter.nodeId],
+      input.configuration.machines[parameter.nodeId],
+      value,
+    )
   } else if (parameter.kind === 'splitter') {
     // describeConstraintBound validated this splitter before the synchronous clone.
-    const node = input.nodes.find((item): item is GraphNodeOf<'splitterNode'> => item.id === parameter.nodeId && item.type === 'splitterNode')!
+    const node = input.nodes.find(
+      (item): item is GraphNodeOf<'splitterNode'> =>
+        item.id === parameter.nodeId && item.type === 'splitterNode',
+    )!
     node.data = { ...node.data, capacity: value }
   } else if (parameter.kind === 'boundary') {
     const boundary = input.configuration.ports[parameter.portKey].boundary!

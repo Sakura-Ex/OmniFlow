@@ -113,9 +113,7 @@ export function RecipeModifierSection(props: RecipeModifierSectionProps) {
   const [activeDragId, setActiveDragId] = useState<string | null>(null)
   const popoverRef = useRef<HTMLDivElement | null>(null)
   useClickOutside(popoverRef, () => setPopoverOpen(false), popoverOpen)
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-  )
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }))
 
   const modifierLabel = (modifier: RecipeModifierDefinition) => {
     const key = modifierNameKeys[modifier.id]
@@ -123,9 +121,9 @@ export function RecipeModifierSection(props: RecipeModifierSectionProps) {
   }
 
   const addModifier = (modifierId: string) => {
-    const count = activeModifiers.filter((item) => item.definition_id === modifierId).length
+    const count = activeModifiers.filter(item => item.definition_id === modifierId).length
     if (modifierPlacementIssue(recipeTypeId, modifierId, count)) return
-    onChange((current) => [
+    onChange(current => [
       ...current,
       {
         instance_id: generateId(),
@@ -137,7 +135,7 @@ export function RecipeModifierSection(props: RecipeModifierSectionProps) {
   }
 
   const moveModifier = (fromIndex: number, toIndex: number) => {
-    onChange((current) => arrayMove(current, fromIndex, toIndex))
+    onChange(current => arrayMove(current, fromIndex, toIndex))
   }
 
   const handleDragStart = (event: DragStartEvent) => {
@@ -148,19 +146,23 @@ export function RecipeModifierSection(props: RecipeModifierSectionProps) {
     const { active, over } = event
     setActiveDragId(null)
     if (!over || active.id === over.id) return
-    const oldIndex = activeModifiers.findIndex((item) => item.instance_id === active.id)
-    const newIndex = activeModifiers.findIndex((item) => item.instance_id === over.id)
+    const oldIndex = activeModifiers.findIndex(item => item.instance_id === active.id)
+    const newIndex = activeModifiers.findIndex(item => item.instance_id === over.id)
     if (oldIndex !== -1 && newIndex !== -1) moveModifier(oldIndex, newIndex)
   }
 
   const setModifierValue = (instanceId: string, key: string, value: unknown) => {
-    onChange((current) => current.map((item) => item.instance_id === instanceId
-      ? { ...item, uiState: { ...item.uiState, [key]: value } }
-      : item))
+    onChange(current =>
+      current.map(item =>
+        item.instance_id === instanceId
+          ? { ...item, uiState: { ...item.uiState, [key]: value } }
+          : item,
+      ),
+    )
   }
 
   const removeModifier = (instanceId: string) => {
-    onChange((current) => current.filter((item) => item.instance_id !== instanceId))
+    onChange(current => current.filter(item => item.instance_id !== instanceId))
   }
 
   return (
@@ -175,13 +177,13 @@ export function RecipeModifierSection(props: RecipeModifierSectionProps) {
             className={`${editorStyles['recipe-editor__btn']} ${editorStyles['recipe-editor__btn--ghost']} ${editorStyles['recipe-editor__btn--full']}`}
             type="button"
             disabled={availableModifiers.length === 0}
-            onClick={() => setPopoverOpen((open) => !open)}
+            onClick={() => setPopoverOpen(open => !open)}
           >
             <Icon name="plus" size={14} /> {t('canvas.add_modifier')}
           </button>
           {popoverOpen && availableModifiers.length > 0 && (
             <div className={editorStyles['recipe-settings__modifier-popover']} ref={popoverRef}>
-              {availableModifiers.map((modifier) => (
+              {availableModifiers.map(modifier => (
                 <button
                   key={modifier.id}
                   className={editorStyles['recipe-settings__modifier-popover-item']}
@@ -209,11 +211,11 @@ export function RecipeModifierSection(props: RecipeModifierSectionProps) {
         onDragCancel={() => setActiveDragId(null)}
       >
         <SortableContext
-          items={activeModifiers.map((item) => item.instance_id)}
+          items={activeModifiers.map(item => item.instance_id)}
           strategy={verticalListSortingStrategy}
         >
           {activeModifiers.map((active, index) => {
-            const modifier = modifiers.find((item) => item.id === active.definition_id)
+            const modifier = modifiers.find(item => item.id === active.definition_id)
             if (!modifier) return null
             const name = modifierLabel(modifier)
             const state = {
@@ -255,31 +257,32 @@ export function RecipeModifierSection(props: RecipeModifierSectionProps) {
           })}
         </SortableContext>
         <DragOverlay dropAnimation={null}>
-          {activeDragId && (() => {
-            const dragInstance = activeModifiers.find((item) => item.instance_id === activeDragId)
-            if (!dragInstance) return null
-            const modifier = modifiers.find((item) => item.id === dragInstance.definition_id)
-            if (!modifier) return null
-            const state = {
-              ...createDefaultModifierState(dragInstance.definition_id),
-              ...(dragInstance.uiState ?? {}),
-            }
-            return (
-              <div className={editorStyles.dragPreview}>
-                <ModifierCardShell
-                  modifier={modifier}
-                  state={state}
-                  isFixedModifier={defaultModifierSet.has(dragInstance.definition_id)}
-                  onRemove={() => {}}
-                  onChange={() => {}}
-                  readOnly
-                  recipeInputs={recipeInputs}
-                  recipeOutputs={recipeOutputs}
-                  typeConfiguration={typeConfiguration}
-                />
-              </div>
-            )
-          })()}
+          {activeDragId &&
+            (() => {
+              const dragInstance = activeModifiers.find(item => item.instance_id === activeDragId)
+              if (!dragInstance) return null
+              const modifier = modifiers.find(item => item.id === dragInstance.definition_id)
+              if (!modifier) return null
+              const state = {
+                ...createDefaultModifierState(dragInstance.definition_id),
+                ...(dragInstance.uiState ?? {}),
+              }
+              return (
+                <div className={editorStyles.dragPreview}>
+                  <ModifierCardShell
+                    modifier={modifier}
+                    state={state}
+                    isFixedModifier={defaultModifierSet.has(dragInstance.definition_id)}
+                    onRemove={() => {}}
+                    onChange={() => {}}
+                    readOnly
+                    recipeInputs={recipeInputs}
+                    recipeOutputs={recipeOutputs}
+                    typeConfiguration={typeConfiguration}
+                  />
+                </div>
+              )
+            })()}
         </DragOverlay>
       </DndContext>
     </section>

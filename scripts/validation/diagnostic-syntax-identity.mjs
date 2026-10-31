@@ -2,20 +2,35 @@ import ts from 'typescript'
 
 const trees = new WeakMap()
 const namedKinds = new Set([
-  ts.SyntaxKind.FunctionDeclaration, ts.SyntaxKind.FunctionExpression,
-  ts.SyntaxKind.ClassDeclaration, ts.SyntaxKind.ClassExpression,
-  ts.SyntaxKind.InterfaceDeclaration, ts.SyntaxKind.TypeAliasDeclaration,
-  ts.SyntaxKind.ModuleDeclaration, ts.SyntaxKind.EnumDeclaration,
-  ts.SyntaxKind.EnumMember, ts.SyntaxKind.MethodDeclaration, ts.SyntaxKind.MethodSignature,
-  ts.SyntaxKind.GetAccessor, ts.SyntaxKind.SetAccessor, ts.SyntaxKind.PropertyDeclaration,
-  ts.SyntaxKind.PropertySignature, ts.SyntaxKind.PropertyAssignment,
-  ts.SyntaxKind.VariableDeclaration, ts.SyntaxKind.Parameter, ts.SyntaxKind.BindingElement,
+  ts.SyntaxKind.FunctionDeclaration,
+  ts.SyntaxKind.FunctionExpression,
+  ts.SyntaxKind.ClassDeclaration,
+  ts.SyntaxKind.ClassExpression,
+  ts.SyntaxKind.InterfaceDeclaration,
+  ts.SyntaxKind.TypeAliasDeclaration,
+  ts.SyntaxKind.ModuleDeclaration,
+  ts.SyntaxKind.EnumDeclaration,
+  ts.SyntaxKind.EnumMember,
+  ts.SyntaxKind.MethodDeclaration,
+  ts.SyntaxKind.MethodSignature,
+  ts.SyntaxKind.GetAccessor,
+  ts.SyntaxKind.SetAccessor,
+  ts.SyntaxKind.PropertyDeclaration,
+  ts.SyntaxKind.PropertySignature,
+  ts.SyntaxKind.PropertyAssignment,
+  ts.SyntaxKind.VariableDeclaration,
+  ts.SyntaxKind.Parameter,
+  ts.SyntaxKind.BindingElement,
 ])
 const localKinds = new Set([
-  ts.SyntaxKind.VariableDeclaration, ts.SyntaxKind.Parameter,
-  ts.SyntaxKind.PropertyAssignment, ts.SyntaxKind.PropertyDeclaration,
-  ts.SyntaxKind.PropertySignature, ts.SyntaxKind.BindingElement,
-  ts.SyntaxKind.EnumMember, ts.SyntaxKind.JsxAttribute,
+  ts.SyntaxKind.VariableDeclaration,
+  ts.SyntaxKind.Parameter,
+  ts.SyntaxKind.PropertyAssignment,
+  ts.SyntaxKind.PropertyDeclaration,
+  ts.SyntaxKind.PropertySignature,
+  ts.SyntaxKind.BindingElement,
+  ts.SyntaxKind.EnumMember,
+  ts.SyntaxKind.JsxAttribute,
 ])
 
 function jsxTextValue(node) {
@@ -25,17 +40,25 @@ function jsxTextValue(node) {
     // Dynamic expressions and their TypeScript syntax stay in the original AST.
     const emitted = ts.transpileModule('const text = <>' + node.text + '</>', {
       fileName: 'diagnostic-text.tsx',
-      compilerOptions: { target: ts.ScriptTarget.ESNext, jsx: ts.JsxEmit.React,
-        jsxFactory: '__jsx', jsxFragmentFactory: '__fragment' },
+      compilerOptions: {
+        target: ts.ScriptTarget.ESNext,
+        jsx: ts.JsxEmit.React,
+        jsxFactory: '__jsx',
+        jsxFragmentFactory: '__fragment',
+      },
     }).outputText
     const parsed = ts.createSourceFile('diagnostic-text.js', emitted, ts.ScriptTarget.Latest)
     const statement = parsed.statements.find(ts.isVariableStatement)
     const argument = statement.declarationList.declarations[0].initializer.arguments[2]
-    if (argument && !ts.isStringLiteral(argument)) throw new Error('Unexpected TypeScript JSX text output')
+    if (argument && !ts.isStringLiteral(argument))
+      throw new Error('Unexpected TypeScript JSX text output')
     return argument?.text ?? ''
   }
-  if (ts.isJsxExpression(node) && !node.dotDotDotToken
-    && (ts.isJsxElement(node.parent) || ts.isJsxFragment(node.parent))) {
+  if (
+    ts.isJsxExpression(node) &&
+    !node.dotDotDotToken &&
+    (ts.isJsxElement(node.parent) || ts.isJsxFragment(node.parent))
+  ) {
     if (!node.expression) return ''
     if (ts.isStringLiteral(node.expression)) return node.expression.text
   }
@@ -45,7 +68,7 @@ function syntaxTree(node, file) {
   if (ts.isParenthesizedExpression(node)) return syntaxTree(node.expression, file)
   if (ts.isParenthesizedTypeNode(node)) return syntaxTree(node.type, file)
   let cache = trees.get(file)
-  if (!cache) trees.set(file, cache = new WeakMap())
+  if (!cache) trees.set(file, (cache = new WeakMap()))
   if (cache.has(node)) return cache.get(node)
 
   // getChildren includes the parser's tokens, unlike forEachChild: e.g. unary
@@ -60,7 +83,8 @@ function syntaxTree(node, file) {
   }
   const children = node.getChildren(file).flatMap(child => {
     if (ts.isJSDoc(child) || (ts.isJsxText(child) && child.containsOnlyTriviaWhiteSpaces)) return []
-    if (child.kind === ts.SyntaxKind.OpenParenToken || child.kind === ts.SyntaxKind.CloseParenToken) return []
+    if (child.kind === ts.SyntaxKind.OpenParenToken || child.kind === ts.SyntaxKind.CloseParenToken)
+      return []
     if (child.kind === ts.SyntaxKind.CommaToken && node.kind === ts.SyntaxKind.SyntaxList) return []
     // For-loop separators identify initializer/condition/incrementor roles.
     if (child.kind === ts.SyntaxKind.SemicolonToken && !ts.isForStatement(node)) return []
@@ -68,8 +92,10 @@ function syntaxTree(node, file) {
   })
   // Prettier can split one JSX text run into text plus {" "}; retain the
   // resulting text, independent of that purely presentational segmentation.
-  if (node.kind === ts.SyntaxKind.SyntaxList
-    && (ts.isJsxElement(node.parent) || ts.isJsxFragment(node.parent))) {
+  if (
+    node.kind === ts.SyntaxKind.SyntaxList &&
+    (ts.isJsxElement(node.parent) || ts.isJsxFragment(node.parent))
+  ) {
     for (let index = 0; index < children.length; index++) {
       if (children[index][0] !== 'JsxText') continue
       while (children[index + 1]?.[0] === 'JsxText') {
@@ -81,8 +107,13 @@ function syntaxTree(node, file) {
   }
   let value = ''
   if (ts.isTemplateLiteralToken(node)) value = node.getText(file)
-  else if (ts.isIdentifier(node) || ts.isPrivateIdentifier(node)
-    || ts.isLiteralExpression(node) || ts.isJsxText(node)) value = node.text
+  else if (
+    ts.isIdentifier(node) ||
+    ts.isPrivateIdentifier(node) ||
+    ts.isLiteralExpression(node) ||
+    ts.isJsxText(node)
+  )
+    value = node.text
   // Parentheses can terminate optional-chain propagation; the parser records
   // that distinction on the outer node, beyond its visible question-dot token.
   const tree = [ts.SyntaxKind[node.kind], node.flags & ts.NodeFlags.OptionalChain, value, children]
@@ -113,16 +144,22 @@ function localContext(route, file) {
     const node = route[index]
     if (localKinds.has(node.kind)) {
       const list = route[index - 1]
-      const declaration = ts.isVariableDeclaration(node) && ts.isVariableDeclarationList(list)
-        ? list.getChildren(file).filter(child => child.kind !== ts.SyntaxKind.SyntaxList).map(child => syntaxTree(child, file))
-        : []
+      const declaration =
+        ts.isVariableDeclaration(node) && ts.isVariableDeclarationList(list)
+          ? list
+              .getChildren(file)
+              .filter(child => child.kind !== ts.SyntaxKind.SyntaxList)
+              .map(child => syntaxTree(child, file))
+          : []
       return JSON.stringify([declaration, syntaxTree(node, file)])
     }
     if (ts.isStatement(node) && !ts.isBlock(node)) {
       // Stay inside the condition/header of control-flow and declaration
       // statements; their unrelated bodies do not own a header diagnostic.
-      const unit = ts.isExpressionStatement(node) || ts.isReturnStatement(node)
-        || ts.isThrowStatement(node) ? node : route[index + 1] ?? node
+      const unit =
+        ts.isExpressionStatement(node) || ts.isReturnStatement(node) || ts.isThrowStatement(node)
+          ? node
+          : (route[index + 1] ?? node)
       return canonicalSyntax(unit, file)
     }
   }
@@ -141,16 +178,31 @@ export function diagnosticSyntaxIdentity(diagnostic) {
   // A diagnostic spanning an arrow must not acquire its first parameter as
   // an owner merely because formatting removed the parameter parentheses.
   for (const node of covering) {
-    if (namedKinds.has(node.kind) && node.name) scope.push(`${ts.SyntaxKind[node.kind]}:${canonicalSyntax(node.name, file)}`)
+    if (namedKinds.has(node.kind) && node.name)
+      scope.push(`${ts.SyntaxKind[node.kind]}:${canonicalSyntax(node.name, file)}`)
     else if (ts.isArrowFunction(node) || ts.isFunctionExpression(node)) {
-      scope.push(`${ts.SyntaxKind[node.kind]}:${JSON.stringify(node.parameters.map(parameter => syntaxTree(parameter, file)))}`)
+      scope.push(
+        `${ts.SyntaxKind[node.kind]}:${JSON.stringify(node.parameters.map(parameter => syntaxTree(parameter, file)))}`,
+      )
     } else if (ts.isConstructorDeclaration(node)) scope.push('Constructor')
     if (ts.isCallExpression(node)) {
-      const index = node.arguments.findIndex(argument => start >= argument.getStart(file) && start < argument.getEnd())
-      if (index >= 0 && (ts.isArrowFunction(node.arguments[index]) || ts.isFunctionExpression(node.arguments[index]))) {
-        scope.push(`Call:${JSON.stringify([syntaxTree(node.expression, file), (node.typeArguments ?? []).map(argument => syntaxTree(argument, file)), node.arguments.slice(0, index).map(argument => syntaxTree(argument, file))])}`)
+      const index = node.arguments.findIndex(
+        argument => start >= argument.getStart(file) && start < argument.getEnd(),
+      )
+      if (
+        index >= 0 &&
+        (ts.isArrowFunction(node.arguments[index]) ||
+          ts.isFunctionExpression(node.arguments[index]))
+      ) {
+        scope.push(
+          `Call:${JSON.stringify([syntaxTree(node.expression, file), (node.typeArguments ?? []).map(argument => syntaxTree(argument, file)), node.arguments.slice(0, index).map(argument => syntaxTree(argument, file))])}`,
+        )
       }
     }
   }
-  return { context: localContext(covering, file), scope, span: canonicalSyntax(covering.at(-1), file) }
+  return {
+    context: localContext(covering, file),
+    scope,
+    span: canonicalSyntax(covering.at(-1), file),
+  }
 }

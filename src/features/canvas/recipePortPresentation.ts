@@ -19,24 +19,46 @@ import { t } from '@/common/i18n'
  * @param semantics - Explicit quantity meaning; omitted ports are conserved flows.
  * @returns Independent amount and rate labels for a recipe port.
  */
-export function recipePortPresentation(port: NormalizedResource, payload: ComputedNodePayload, actual: number | undefined, units: UnitSystem, category: ResourceCategoryDef, semantics: NetworkPortConfiguration['semantics'] = { kind: 'flow' }) {
+export function recipePortPresentation(
+  port: NormalizedResource,
+  payload: ComputedNodePayload,
+  actual: number | undefined,
+  units: UnitSystem,
+  category: ResourceCategoryDef,
+  semantics: NetworkPortConfiguration['semantics'] = { kind: 'flow' },
+) {
   const expression = port.displayUnit ?? port.unit ?? defaultResourceUnit(port.category, port.id)
-  const formatQuantity = (value: number) => `${formatOpExRate(value / units.registry.normalize(expression).scale)} ${units.expression(expression).toString()}`
-  const occupancy = payload.bom_occupancy.find(entry => portIdentity(entry.resource) === portIdentity(port))
-  const coefficient = semantics.kind === 'flow'
-    ? `${formatPortAmount(port.amount, category, port.time_base, payload.duration_seconds, units, expression)}${port.time_base !== 'per_cycle' && !units.isNativeRate(expression) ? (port.time_base === 'rate_per_tick' ? '/t' : '/s') : ''}`
-    : port.quantity_amount === undefined ? '—' : formatQuantity(port.quantity_amount)
-  let amount = semantics.kind === 'state' ? t('recipeDisplay.state', { value: formatQuantity(semantics.actual) }) : `${t('canvas.perMachine')} ${coefficient}`
+  const formatQuantity = (value: number) =>
+    `${formatOpExRate(value / units.registry.normalize(expression).scale)} ${units.expression(expression).toString()}`
+  const occupancy = payload.bom_occupancy.find(
+    entry => portIdentity(entry.resource) === portIdentity(port),
+  )
+  const coefficient =
+    semantics.kind === 'flow'
+      ? `${formatPortAmount(port.amount, category, port.time_base, payload.duration_seconds, units, expression)}${port.time_base !== 'per_cycle' && !units.isNativeRate(expression) ? (port.time_base === 'rate_per_tick' ? '/t' : '/s') : ''}`
+      : port.quantity_amount === undefined
+        ? '—'
+        : formatQuantity(port.quantity_amount)
+  let amount =
+    semantics.kind === 'state'
+      ? t('recipeDisplay.state', { value: formatQuantity(semantics.actual) })
+      : `${t('canvas.perMachine')} ${coefficient}`
   if (occupancy && semantics.kind === 'flow') {
     const original = occupancy.resource.unit ?? defaultResourceUnit(port.category, port.id)
-    const quantity = occupancy.amount * units.expression(original).conversionScale(units.expression(expression))
+    const quantity =
+      occupancy.amount * units.expression(original).conversionScale(units.expression(expression))
     amount = `${occupancy.resource.occupancy_basis === 'global' ? t('canvas.globalOccupancy') : t('canvas.machineOccupancy')} ${formatOpExRate(quantity)} ${units.expression(expression).toString()}`
   }
-  const rateUnit = semantics.kind === 'flow' ? buildUnitSuffix(expression, 'rate_per_sec', units) : units.expression(expression).toString()
-  const rateNumber = actual === undefined || !Number.isFinite(actual) ? '—'
-    : semantics.kind === 'flow'
-      ? formatOpExRate(units.fromRate(actual, expression, 'rate_per_sec'))
-      : formatOpExRate(actual / units.registry.normalize(expression).scale)
+  const rateUnit =
+    semantics.kind === 'flow'
+      ? buildUnitSuffix(expression, 'rate_per_sec', units)
+      : units.expression(expression).toString()
+  const rateNumber =
+    actual === undefined || !Number.isFinite(actual)
+      ? '—'
+      : semantics.kind === 'flow'
+        ? formatOpExRate(units.fromRate(actual, expression, 'rate_per_sec'))
+        : formatOpExRate(actual / units.registry.normalize(expression).scale)
   const rateValue = rateNumber === '—' ? '—' : `${rateNumber} ${rateUnit}`
   const rate = `${t('canvas.actualPrefix')} ${rateValue}`
   return { amount, rate, rateValue, rateNumber, rateUnit, formatQuantity }

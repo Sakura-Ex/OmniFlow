@@ -5,7 +5,9 @@ import type { Resource } from '@/common/types/resource'
 import { computePowerPool, toGtHatches, toFiniteNumber } from '@/data/recipeTypes/gtPower'
 
 /** User-selectable GT parallel limits shared by calculation and presentation. */
-export const GT_PARALLEL_LIMITS = [1, 4, 16, 64, 256, 1024, 4096, 16384, 65536, 262144, 1048576] as const
+export const GT_PARALLEL_LIMITS = [
+  1, 4, 16, 64, 256, 1024, 4096, 16384, 65536, 262144, 1048576,
+] as const
 /** Default selection for a new GT parallel modifier. */
 export const DEFAULT_GT_PARALLEL_LIMIT = 4
 
@@ -22,19 +24,23 @@ export const DEFAULT_GT_PARALLEL_LIMIT = 4
  */
 function evaluateGtParallel(
   uiState: Record<string, unknown>,
-  baseEuPerTick: number
+  baseEuPerTick: number,
 ): { canStart: boolean; actualParallel: number; totalEuPerTick: number; highestTier: string } {
   const hatches = toGtHatches(uiState.energyHatches)
   const { totalEuPerTick, highestTier } = computePowerPool(hatches)
 
   const parallelLimit = toFiniteNumber(uiState.parallelLimit, DEFAULT_GT_PARALLEL_LIMIT)
   // Zero-demand recipes use the explicit user limit instead of a power-derived bound.
-  if (baseEuPerTick === 0) return { canStart: true, actualParallel: parallelLimit, totalEuPerTick, highestTier }
+  if (baseEuPerTick === 0)
+    return { canStart: true, actualParallel: parallelLimit, totalEuPerTick, highestTier }
   if (baseEuPerTick < 0 || totalEuPerTick <= 0) {
     return { canStart: false, actualParallel: 0, totalEuPerTick, highestTier }
   }
 
-  const actualParallel = Math.min(Math.floor(divideFinite(totalEuPerTick, baseEuPerTick, 'Parallel power ratio')), parallelLimit)
+  const actualParallel = Math.min(
+    Math.floor(divideFinite(totalEuPerTick, baseEuPerTick, 'Parallel power ratio')),
+    parallelLimit,
+  )
 
   if (actualParallel <= 0) {
     return { canStart: false, actualParallel: 0, totalEuPerTick, highestTier }
@@ -66,7 +72,10 @@ export const gtParallelModifier: RecipeModifierDefinition = {
   ],
   evaluate: (ctx: PipelineContext, uiState: Record<string, unknown>) => {
     const baseEu = gtEuPerTick(ctx.baseline.utilityInputs, ctx.baseline.durationSeconds, ctx.units)
-    const result = evaluateGtParallel({ ...uiState, energyHatches: ctx.typeConfiguration.energyHatches }, baseEu)
+    const result = evaluateGtParallel(
+      { ...uiState, energyHatches: ctx.typeConfiguration.energyHatches },
+      baseEu,
+    )
 
     if (!result.canStart) {
       return { reason: '供电不足，请提高能源仓电压或数量。' }
@@ -76,7 +85,13 @@ export const gtParallelModifier: RecipeModifierDefinition = {
 
     const p = result.actualParallel
     const mul = <T extends Resource>(r: T): T =>
-      r.scaling === 'per_running_machine' || r.scaling === 'per_installed_machine' || (r.consumable === false && r.occupancy_basis !== 'per_parallel_slot' && r.scaling !== 'per_parallel_slot') ? { ...r } : { ...r, amount: multiplyFinite(r.amount, p, `Parallel ${r.id} amount`) }
+      r.scaling === 'per_running_machine' ||
+      r.scaling === 'per_installed_machine' ||
+      (r.consumable === false &&
+        r.occupancy_basis !== 'per_parallel_slot' &&
+        r.scaling !== 'per_parallel_slot')
+        ? { ...r }
+        : { ...r, amount: multiplyFinite(r.amount, p, `Parallel ${r.id} amount`) }
 
     return {
       actualParallel: p,

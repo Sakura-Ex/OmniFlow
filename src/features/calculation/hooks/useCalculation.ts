@@ -8,7 +8,12 @@ import { generateId } from '@/common/utils/id'
 import { requestCalculation } from '../calculationTransport'
 import { compileNetwork } from '../networkCompiler'
 import { mapCalculationResult } from '../calculationResult'
-import { calculationDocumentKey, CalculationSession, sameCalculationInputs, type CalculationInputs } from '../calculationSession'
+import {
+  calculationDocumentKey,
+  CalculationSession,
+  sameCalculationInputs,
+  type CalculationInputs,
+} from '../calculationSession'
 import { hasDraggingNode } from '@/features/canvas/canvas.utils'
 import { parsePortKey } from '@/common/utils/portAddress'
 
@@ -29,9 +34,18 @@ export function useCalculation() {
   const observed = useRef<{ inputs: CalculationInputs; key: string } | null>(null)
   const capture = useCallback(() => {
     const canvas = useCanvasStore.getState()
-    const inputs: CalculationInputs = [canvas.nodes, canvas.edges, useRecipeStore.getState().recipes, canvas.networkConfiguration, useSettingsStore.getState().units]
+    const inputs: CalculationInputs = [
+      canvas.nodes,
+      canvas.edges,
+      useRecipeStore.getState().recipes,
+      canvas.networkConfiguration,
+      useSettingsStore.getState().units,
+    ]
     const previous = observed.current
-    const key = previous && sameCalculationInputs(previous.inputs, inputs) ? previous.key : calculationDocumentKey(...inputs)
+    const key =
+      previous && sameCalculationInputs(previous.inputs, inputs)
+        ? previous.key
+        : calculationDocumentKey(...inputs)
     observed.current = { inputs, key }
     return key
   }, [])
@@ -46,10 +60,20 @@ export function useCalculation() {
       activeSession.invalidate()
       useCanvasStore.getState().invalidateCalculation()
     }
-    const dispose = [useCanvasStore.subscribe(changed), useRecipeStore.subscribe(changed), useSettingsStore.subscribe(changed)]
-    return () => { dispose.forEach(unsubscribe => unsubscribe()); activeSession.invalidate() }
+    const dispose = [
+      useCanvasStore.subscribe(changed),
+      useRecipeStore.subscribe(changed),
+      useSettingsStore.subscribe(changed),
+    ]
+    return () => {
+      dispose.forEach(unsubscribe => unsubscribe())
+      activeSession.invalidate()
+    }
   }, [capture])
-  const resetSystemStats = useCallback(() => { session.current.invalidate(); useCanvasStore.getState().resetCalculationState() }, [])
+  const resetSystemStats = useCallback(() => {
+    session.current.invalidate()
+    useCanvasStore.getState().resetCalculationState()
+  }, [])
   const handleCalculate = useCallback(async () => {
     const started = performance.now()
     const deadline = started + 10000
@@ -60,14 +84,32 @@ export function useCalculation() {
     const revision = useCanvasStore.getState().documentRevision
     const key = capture()
     try {
-      const snapshot = { recipes: useRecipeStore.getState().recipes, configuration: canvas.networkConfiguration, environment: useSettingsStore.getState().units }
-      const model = compileNetwork({ nodes: canvas.nodes, edges: canvas.edges, ...snapshot, requestId, documentRevision: revision })
+      const snapshot = {
+        recipes: useRecipeStore.getState().recipes,
+        configuration: canvas.networkConfiguration,
+        environment: useSettingsStore.getState().units,
+      }
+      const model = compileNetwork({
+        nodes: canvas.nodes,
+        edges: canvas.edges,
+        ...snapshot,
+        requestId,
+        documentRevision: revision,
+      })
       const evidence = canvas.captureResultEvidence(model)
-      const isCurrent = () => pending.isCurrent() && capture() === key && useCanvasStore.getState().documentRevision === revision
+      const isCurrent = () =>
+        pending.isCurrent() &&
+        capture() === key &&
+        useCanvasStore.getState().documentRevision === revision
       const solve = async (request: LPRequest) => {
         const remaining = deadline - performance.now()
         if (remaining <= 0) throw new Error('请求总预算已用尽，尚未取得已验证方案。')
-        const submitted = { ...request, solver_options: { time_limit_ms: Math.min(request.solver_options.time_limit_ms, remaining) } }
+        const submitted = {
+          ...request,
+          solver_options: {
+            time_limit_ms: Math.min(request.solver_options.time_limit_ms, remaining),
+          },
+        }
         return requestCalculation(submitted, { signal: pending.signal, timeoutMs: remaining })
       }
       const result = await solve(model.request)
@@ -75,15 +117,41 @@ export function useCalculation() {
       useCanvasStore.getState().setCalculationResult(mapCalculationResult(model, result), evidence)
       useCanvasStore.getState().setActiveLimits(explainActiveLimits(model, result))
       if (result.status === 'infeasible') {
-        const report = await runNetworkDiagnostics(model, result, { deadline, requestId: generateId(), solve, isCurrent })
-        if (isCurrent() && report.status !== 'stale') useCanvasStore.getState().setDiagnosticReport(report)
+        const report = await runNetworkDiagnostics(model, result, {
+          deadline,
+          requestId: generateId(),
+          solve,
+          isCurrent,
+        })
+        if (isCurrent() && report.status !== 'stale')
+          useCanvasStore.getState().setDiagnosticReport(report)
       }
     } catch (failure) {
       if (!pending.isCurrent() || capture() !== key) return
       const message = failure instanceof Error ? failure.message : String(failure)
       const addresses = message.match(/\["(?:[^"\\]|\\.)*","(?:[^"\\]|\\.)*"\]/g) ?? []
-      useCanvasStore.getState().setCalculationResult({ status: performance.now() >= deadline ? 'limit_reached' : 'solver_error', message: performance.now() >= deadline ? '请求总预算已用尽，尚未取得已验证方案。' : message, errors: addresses.map(address => ({ node_id: parsePortKey(address)[0], path: [address], code: 'compile_error', message })) })
+      useCanvasStore.getState().setCalculationResult({
+        status: performance.now() >= deadline ? 'limit_reached' : 'solver_error',
+        message: performance.now() >= deadline ? '请求总预算已用尽，尚未取得已验证方案。' : message,
+        errors: addresses.map(address => ({
+          node_id: parsePortKey(address)[0],
+          path: [address],
+          code: 'compile_error',
+          message,
+        })),
+      })
     }
   }, [capture])
-  return { systemInputs, systemOutputs, lastSystemInputs, lastSystemOutputs, globalInputIds, globalOutputIds, capexList, error, resetSystemStats, handleCalculate }
+  return {
+    systemInputs,
+    systemOutputs,
+    lastSystemInputs,
+    lastSystemOutputs,
+    globalInputIds,
+    globalOutputIds,
+    capexList,
+    error,
+    resetSystemStats,
+    handleCalculate,
+  }
 }

@@ -11,7 +11,10 @@ const edges: Edge[] = [{ id: 'e', source: 'a', target: 'b' }]
 
 it('returns the original node and edge arrays when no transient presentation is required', () => {
   expect(presentFlowNodes(nodes, new Set(), new Set())).toBe(nodes)
-  const labelled = [{ ...edges[0]!, className: 'custom-edge', ariaLabel: 'A to B' }, { id: 'f', source: 'b', target: 'a', ariaLabel: '' }]
+  const labelled = [
+    { ...edges[0]!, className: 'custom-edge', ariaLabel: 'A to B' },
+    { id: 'f', source: 'b', target: 'a', ariaLabel: '' },
+  ]
   expect(presentFlowEdges(labelled, new Set(), new Set(), 'zh-CN')).toBe(labelled)
 })
 
@@ -19,7 +22,12 @@ it('replaces only highlighted nodes and edges while preserving unaffected identi
   const presentedNodes = presentFlowNodes(nodes, new Set(['a']), new Set(['b']))
   expect(presentedNodes[0]).not.toBe(nodes[0])
   expect(presentedNodes[1]).not.toBe(nodes[1])
-  const extra = { id: 'c', type: 'sourceNode' as const, position: { x: 200, y: 0 }, data: { ports: [] as [] } }
+  const extra = {
+    id: 'c',
+    type: 'sourceNode' as const,
+    position: { x: 200, y: 0 },
+    data: { ports: [] as [] },
+  }
   const withExtra = [...nodes, extra]
   const partial = presentFlowNodes(withExtra, new Set(['a']), new Set())
   expect(partial[1]).toBe(nodes[1])
@@ -32,10 +40,27 @@ it('replaces only highlighted nodes and edges while preserving unaffected identi
 })
 
 it('localizes missing edge labels from authoritative inputs while retaining existing labels and identities', () => {
-  const unlabelled: Edge = { id: 'e', source: 'source-water', target: 'target-water', sourceHandle: 'water', targetHandle: 'water' }
-  const labelled: Edge = { id: 'f', source: 'target-water', target: 'source-water', ariaLabel: 'Return water' }
+  const unlabelled: Edge = {
+    id: 'e',
+    source: 'source-water',
+    target: 'target-water',
+    sourceHandle: 'water',
+    targetHandle: 'water',
+  }
+  const labelled: Edge = {
+    id: 'f',
+    source: 'target-water',
+    target: 'source-water',
+    ariaLabel: 'Return water',
+  }
   const silent: Edge = { id: 'g', source: 'source-water', target: 'target-water', ariaLabel: '' }
-  const styled: Edge = { id: 'h', source: 'source-water', target: 'target-water', className: 'custom-edge', ariaLabel: 'Custom water link' }
+  const styled: Edge = {
+    id: 'h',
+    source: 'source-water',
+    target: 'target-water',
+    className: 'custom-edge',
+    ariaLabel: 'Custom water link',
+  }
   const input = [unlabelled, labelled, silent, styled]
   const original = structuredClone(input)
   const locales = [
@@ -58,13 +83,30 @@ it('localizes missing edge labels from authoritative inputs while retaining exis
 
 it.each([
   { name: 'inspection', inspected: ['e'], located: [], className: 'custom-edge network-inspected' },
-  { name: 'problem location', inspected: [], located: ['e'], className: 'custom-edge problem-located' },
-  { name: 'both highlights', inspected: ['e'], located: ['e'], className: 'custom-edge network-inspected problem-located' },
+  {
+    name: 'problem location',
+    inspected: [],
+    located: ['e'],
+    className: 'custom-edge problem-located',
+  },
+  {
+    name: 'both highlights',
+    inspected: ['e'],
+    located: ['e'],
+    className: 'custom-edge network-inspected problem-located',
+  },
 ])('preserves existing edge presentation with $name', ({ inspected, located, className }) => {
   const edge: Edge = {
-    id: 'e', source: 'source-water', target: 'target-water', sourceHandle: 'water', targetHandle: 'water',
-    className: 'custom-edge', ariaLabel: 'Custom water link', selected: true,
-    style: { stroke: 'blue' }, data: { resourceId: 'water' },
+    id: 'e',
+    source: 'source-water',
+    target: 'target-water',
+    sourceHandle: 'water',
+    targetHandle: 'water',
+    className: 'custom-edge',
+    ariaLabel: 'Custom water link',
+    selected: true,
+    style: { stroke: 'blue' },
+    data: { resourceId: 'water' },
   }
   const other: Edge = { id: 'f', source: 'target-water', target: 'source-water', ariaLabel: '' }
   const input = [edge, other]

@@ -36,7 +36,12 @@ function mountSession(strict = false) {
   }
   const child = createElement(Harness)
   const view = mount(strict ? createElement(StrictMode, null, child) : child)
-  return { get session() { return fixtureValue(current) }, unmount: view.unmount }
+  return {
+    get session() {
+      return fixtureValue(current)
+    },
+    unmount: view.unmount,
+  }
 }
 
 const initialCanvas = useCanvasStore.getState()
@@ -96,25 +101,54 @@ it('subscribes to every document owner while ignoring derived-only canvas change
   useCanvasStore.setState({ calculationStatus: 'success', systemInputs: { ore: 10 } })
   expect(useCanvasStore.getState().isDirty).toBe(false)
   useRecipeStore.getState().setRecipe('r', {
-    recipe_id: 'r', machine_name: 'Unsaved recipe', system: 'custom', recipe_type_id: 'custom_generic', recipe_type_parameters: {}, duration_seconds: 1, inputs: [], outputs: [], metadata: {},
+    recipe_id: 'r',
+    machine_name: 'Unsaved recipe',
+    system: 'custom',
+    recipe_type_id: 'custom_generic',
+    recipe_type_parameters: {},
+    duration_seconds: 1,
+    inputs: [],
+    outputs: [],
+    metadata: {},
   })
   // Recipe and canvas stores notify separately during an add transaction.
   expect(useCanvasStore.getState().isDirty).toBe(false)
-  useCanvasStore.getState().setNodes([{ id: 'r', type: 'recipeNode', position: { x: 0, y: 0 }, data: {} }])
+  useCanvasStore
+    .getState()
+    .setNodes([{ id: 'r', type: 'recipeNode', position: { x: 0, y: 0 }, data: {} }])
   expect(useCanvasStore.getState().isDirty).toBe(true)
   session.markSaved(captureDocument())
-  useGlobalResourceTable.getState().addCategory({ id: 'session-custom', displayName: 'Custom', base_unit: 'session-widget', themeColor: 'blue', preferred_time_base: 'rate_per_sec' })
+  useGlobalResourceTable.getState().addCategory({
+    id: 'session-custom',
+    displayName: 'Custom',
+    base_unit: 'session-widget',
+    themeColor: 'blue',
+    preferred_time_base: 'rate_per_sec',
+  })
   expect(useCanvasStore.getState().isDirty).toBe(true)
   session.markSaved(captureDocument())
-  useCanvasStore.getState().setNetworkConfiguration({ ...useCanvasStore.getState().networkConfiguration, machines: { r: { installed: 2, operatingUpper: null } } })
+  useCanvasStore.getState().setNetworkConfiguration({
+    ...useCanvasStore.getState().networkConfiguration,
+    machines: { r: { installed: 2, operatingUpper: null } },
+  })
   expect(useCanvasStore.getState().isDirty).toBe(true)
 })
 
 it('tracks and recovers recipe-owner edits to an attached recipe node', async () => {
   useRecipeStore.getState().setRecipe('recipe-owner', {
-    recipe_id: 'recipe-owner', machine_name: 'Saved recipe', system: 'custom', recipe_type_id: 'custom_generic', recipe_type_parameters: {}, duration_seconds: 1, inputs: [], outputs: [], metadata: {},
+    recipe_id: 'recipe-owner',
+    machine_name: 'Saved recipe',
+    system: 'custom',
+    recipe_type_id: 'custom_generic',
+    recipe_type_parameters: {},
+    duration_seconds: 1,
+    inputs: [],
+    outputs: [],
+    metadata: {},
   })
-  useCanvasStore.getState().setNodes([{ id: 'recipe-owner', type: 'recipeNode', position: { x: 0, y: 0 }, data: {} }])
+  useCanvasStore
+    .getState()
+    .setNodes([{ id: 'recipe-owner', type: 'recipeNode', position: { x: 0, y: 0 }, data: {} }])
   const { session } = mountSession()
   const saved = captureDocument()
   session.markSaved(saved)
@@ -123,13 +157,16 @@ it('tracks and recovers recipe-owner edits to an attached recipe node', async ()
   expect(saveDocumentRecovery).not.toHaveBeenCalled()
 
   // Only the recipe owner changes; no canvas notification may stand in for its subscription.
-  act(() => useRecipeStore.getState().updateRecipe('recipe-owner', { machine_name: 'Edited recipe' }))
+  act(() =>
+    useRecipeStore.getState().updateRecipe('recipe-owner', { machine_name: 'Edited recipe' }),
+  )
   expect(useCanvasStore.getState().isDirty).toBe(true)
   await act(() => vi.advanceTimersByTimeAsync(1000))
   expect(saveDocumentRecovery).toHaveBeenCalledOnce()
   const recovery = fixtureValue(vi.mocked(saveDocumentRecovery).mock.calls[0])[0]
   expect(recovery.document.domain.recipes['recipe-owner']).toEqual({
-    ...fixtureValue(saved.domain.recipes['recipe-owner']), machine_name: 'Edited recipe',
+    ...fixtureValue(saved.domain.recipes['recipe-owner']),
+    machine_name: 'Edited recipe',
   })
   expect(recovery.document).toEqual(captureDocument())
   expect(fixtureValue(saved.domain.recipes['recipe-owner']).machine_name).toBe('Saved recipe')
@@ -140,7 +177,11 @@ it('defers full document capture and recovery until node dragging ends', async (
   const { session } = mountSession()
   const createdAt = new Date().toISOString()
   const node = (x: number, dragging: boolean) => ({
-    id: 'drag-target', type: 'sourceNode' as const, position: { x, y: 0 }, dragging, data: { ports: [] },
+    id: 'drag-target',
+    type: 'sourceNode' as const,
+    position: { x, y: 0 },
+    dragging,
+    data: { ports: [] },
   })
   for (let frame = 1; frame <= 60; frame++) useCanvasStore.getState().setNodes([node(frame, true)])
   expect(useCanvasStore.getState().isDirty).toBe(true)
@@ -152,13 +193,23 @@ it('defers full document capture and recovery until node dragging ends', async (
   expect(saveDocumentRecovery).toHaveBeenCalledOnce()
   const recovery = fixtureValue(vi.mocked(saveDocumentRecovery).mock.calls[0])[0]
   expect(recovery.id).toMatch(/\S/)
-  expect(vi.mocked(saveDocumentRecovery).mock.calls.map(([record]) => record)).toEqual([{
-    id: recovery.id, createdAt, updatedAt: new Date().toISOString(),
-    reason: 'automatic', revision: 1, document: settled,
-  }])
-  expect(vi.mocked(saveDocumentRecovery).mock.calls.map(([record]) =>
-    record.document.ui.nodes.map(({ id, position }) => ({ id, position })),
-  )).toEqual([[{ id: 'drag-target', position: { x: 60, y: 0 } }]])
+  expect(vi.mocked(saveDocumentRecovery).mock.calls.map(([record]) => record)).toEqual([
+    {
+      id: recovery.id,
+      createdAt,
+      updatedAt: new Date().toISOString(),
+      reason: 'automatic',
+      revision: 1,
+      document: settled,
+    },
+  ])
+  expect(
+    vi
+      .mocked(saveDocumentRecovery)
+      .mock.calls.map(([record]) =>
+        record.document.ui.nodes.map(({ id, position }) => ({ id, position })),
+      ),
+  ).toEqual([[{ id: 'drag-target', position: { x: 60, y: 0 } }]])
   expect(session.confirmReplace()).toBe(false)
 })
 
@@ -192,9 +243,19 @@ it('tracks display preferences in saved identity and document history without in
 
 it('removes leave listeners and document subscriptions when the session ends', async () => {
   useRecipeStore.getState().setRecipe('after-unmount', {
-    recipe_id: 'after-unmount', machine_name: 'Mounted', system: 'custom', recipe_type_id: 'custom_generic', recipe_type_parameters: {}, duration_seconds: 1, inputs: [], outputs: [], metadata: {},
+    recipe_id: 'after-unmount',
+    machine_name: 'Mounted',
+    system: 'custom',
+    recipe_type_id: 'custom_generic',
+    recipe_type_parameters: {},
+    duration_seconds: 1,
+    inputs: [],
+    outputs: [],
+    metadata: {},
   })
-  useCanvasStore.getState().setNodes([{ id: 'after-unmount', type: 'recipeNode', position: { x: 0, y: 0 }, data: {} }])
+  useCanvasStore
+    .getState()
+    .setNodes([{ id: 'after-unmount', type: 'recipeNode', position: { x: 0, y: 0 }, data: {} }])
   const { session, unmount } = mountSession()
   useSettingsStore.getState().setTps(initialSettings.tps + 1)
   const mountedLeave = new Event('beforeunload', { cancelable: true })
@@ -212,11 +273,19 @@ it('removes leave listeners and document subscriptions when the session ends', a
   expect(leave.defaultPrevented).toBe(false)
   useSettingsStore.getState().setTps(initialSettings.tps + 3)
   expect(useCanvasStore.getState().isDirty).toBe(false)
-  useCanvasStore.getState().setNodes([{ id: 'after-unmount', type: 'recipeNode', position: { x: 1, y: 0 }, data: {} }])
+  useCanvasStore
+    .getState()
+    .setNodes([{ id: 'after-unmount', type: 'recipeNode', position: { x: 1, y: 0 }, data: {} }])
   expect(useCanvasStore.getState().isDirty).toBe(false)
   useRecipeStore.getState().updateRecipe('after-unmount', { machine_name: 'Detached' })
   expect(useCanvasStore.getState().isDirty).toBe(false)
-  useGlobalResourceTable.getState().addCategory({ id: 'detached', displayName: 'Detached', base_unit: 'detached-widget', themeColor: 'blue', preferred_time_base: 'rate_per_sec' })
+  useGlobalResourceTable.getState().addCategory({
+    id: 'detached',
+    displayName: 'Detached',
+    base_unit: 'detached-widget',
+    themeColor: 'blue',
+    preferred_time_base: 'rate_per_sec',
+  })
   expect(useCanvasStore.getState().isDirty).toBe(false)
   useNodeDisplayStore.getState().selectMode('detailed')
   expect(useCanvasStore.getState().isDirty).toBe(false)
@@ -246,7 +315,9 @@ it('recovers applied inputs without acknowledging the normal save baseline', asy
   useSettingsStore.getState().setTps(initialSettings.tps + 1)
   await act(() => vi.advanceTimersByTimeAsync(1000))
   expect(saveDocumentRecovery).toHaveBeenCalledOnce()
-  expect(fixtureValue(vi.mocked(saveDocumentRecovery).mock.calls[0])[0].document).toEqual(captureDocument())
+  expect(fixtureValue(vi.mocked(saveDocumentRecovery).mock.calls[0])[0].document).toEqual(
+    captureDocument(),
+  )
   expect(useCanvasStore.getState().isDirty).toBe(true)
   expect(session.confirmReplace()).toBe(false)
   useSettingsStore.getState().setTps(saved.environment.ticksPerSecond)
@@ -267,24 +338,33 @@ it('writes only the stable graph after owner notifications and cancels writes on
   expect(saveDocumentRecovery).not.toHaveBeenCalled()
   useSettingsStore.getState().setTps(initialSettings.tps + 2)
   await act(() => vi.advanceTimersByTimeAsync(1000))
-  expect(fixtureValue(vi.mocked(saveDocumentRecovery).mock.calls[0])[0].document).toEqual(captureDocument())
+  expect(fixtureValue(vi.mocked(saveDocumentRecovery).mock.calls[0])[0].document).toEqual(
+    captureDocument(),
+  )
 })
 
 it('recovers a whole-document edit and its undo in the same session without acknowledging a save', async () => {
   const { session } = mountSession()
   const identity = session.getDocumentIdentity()
-  const capture = () => captureSnapshot(useCanvasStore.getState().nodes, useCanvasStore.getState().edges)
-  const history = createHistory({ capture, restore: snapshot => {
-    restoreSnapshot(snapshot)
-    useCanvasStore.getState().setNodes(snapshot.nodes)
-    useCanvasStore.getState().setEdges(snapshot.edges)
-  } })
-  const before = captureDocument(), candidate = structuredClone(before)
+  const capture = () =>
+    captureSnapshot(useCanvasStore.getState().nodes, useCanvasStore.getState().edges)
+  const history = createHistory({
+    capture,
+    restore: snapshot => {
+      restoreSnapshot(snapshot)
+      useCanvasStore.getState().setNodes(snapshot.nodes)
+      useCanvasStore.getState().setEdges(snapshot.edges)
+    },
+  })
+  const before = captureDocument(),
+    candidate = structuredClone(before)
   candidate.environment.ticksPerSecond += 1
   // Scenario and recovery application share this production transaction; neither opens a file.
   applyDocumentSnapshot(candidate, history.commit, {
-    setNodes: useCanvasStore.getState().setNodes, setEdges: useCanvasStore.getState().setEdges,
-    normalizeCanvasNode, resetSystemStats: useCanvasStore.getState().invalidateCalculation,
+    setNodes: useCanvasStore.getState().setNodes,
+    setEdges: useCanvasStore.getState().setEdges,
+    normalizeCanvasNode,
+    resetSystemStats: useCanvasStore.getState().invalidateCalculation,
   })
   session.invalidateDocumentIdentity()
   expect(session.getDocumentIdentity()).not.toBe(identity)
@@ -301,7 +381,9 @@ it('recovers a whole-document edit and its undo in the same session without ackn
 })
 
 it('recovers a cleared document even when no further edit follows', async () => {
-  useCanvasStore.getState().setNodes([{ id: 'saved', type: 'sourceNode', position: { x: 0, y: 0 }, data: { ports: [] } }])
+  useCanvasStore
+    .getState()
+    .setNodes([{ id: 'saved', type: 'sourceNode', position: { x: 0, y: 0 }, data: { ports: [] } }])
   const { session } = mountSession()
   const identity = session.getDocumentIdentity()
   useCanvasStore.getState().clearAll()
@@ -309,57 +391,81 @@ it('recovers a cleared document even when no further edit follows', async () => 
   expect(session.getDocumentIdentity()).not.toBe(identity)
   await act(() => vi.advanceTimersByTimeAsync(1000))
   expect(saveDocumentRecovery).toHaveBeenCalledOnce()
-  expect(fixtureValue(vi.mocked(saveDocumentRecovery).mock.calls[0])[0].document).toEqual(captureDocument())
+  expect(fixtureValue(vi.mocked(saveDocumentRecovery).mock.calls[0])[0].document).toEqual(
+    captureDocument(),
+  )
   expect(useCanvasStore.getState().isDirty).toBe(true)
   expect(session.confirmReplace()).toBe(false)
 })
 
-it.each(['save', 'discard', 'cancel', 'failed'] as const)('protects the file-save baseline while resolving a draft: %s', async decision => {
-  const { session } = mountSession()
-  const guard = createEditorGuard()
-  const storage = { setItem: vi.fn<(key: string, value: string) => void>() }
-  vi.stubGlobal('localStorage', storage)
-  vi.stubGlobal('alert', vi.fn())
-  const before = captureDocument()
-  let file: ReturnType<typeof useFileIO> | undefined
-  /** Mount the real file hook using this session's saved baseline.
-   * @returns No visible content.
-   */
-  function FileHarness() {
-    file = useFileIO({ storageKey: 'document', fileInputRef: { current: null },
-      nodesRef: { current: [] }, edgesRef: { current: [] },
-      setNodes: useCanvasStore.getState().setNodes, setEdges: useCanvasStore.getState().setEdges,
-      normalizeCanvasNode, resetSystemStats: useCanvasStore.getState().invalidateCalculation,
-      commitEdit: action => action(), confirmReplace: session.confirmReplace,
-      onLoaded: vi.fn(), onSaved: session.markSaved,
-      getDocumentIdentity: session.getDocumentIdentity, requestDocumentEdit: guard.request, runDocumentOperation: operation => runAuthorizedDocumentOperation(guard.request, operation),
+it.each(['save', 'discard', 'cancel', 'failed'] as const)(
+  'protects the file-save baseline while resolving a draft: %s',
+  async decision => {
+    const { session } = mountSession()
+    const guard = createEditorGuard()
+    const storage = { setItem: vi.fn<(key: string, value: string) => void>() }
+    vi.stubGlobal('localStorage', storage)
+    vi.stubGlobal('alert', vi.fn())
+    const before = captureDocument()
+    let file: ReturnType<typeof useFileIO> | undefined
+    /** Mount the real file hook using this session's saved baseline.
+     * @returns No visible content.
+     */
+    function FileHarness() {
+      file = useFileIO({
+        storageKey: 'document',
+        fileInputRef: { current: null },
+        nodesRef: { current: [] },
+        edgesRef: { current: [] },
+        setNodes: useCanvasStore.getState().setNodes,
+        setEdges: useCanvasStore.getState().setEdges,
+        normalizeCanvasNode,
+        resetSystemStats: useCanvasStore.getState().invalidateCalculation,
+        commitEdit: action => action(),
+        confirmReplace: session.confirmReplace,
+        onLoaded: vi.fn(),
+        onSaved: session.markSaved,
+        getDocumentIdentity: session.getDocumentIdentity,
+        requestDocumentEdit: guard.request,
+        runDocumentOperation: operation => runAuthorizedDocumentOperation(guard.request, operation),
+      })
+      return null
+    }
+    mount(createElement(FileHarness))
+    const operations = fixtureValue(file)
+    const discard = vi.fn()
+    guard.register({
+      dirty: true,
+      discard,
+      save: () => {
+        if (decision === 'failed') return false
+        useSettingsStore.getState().setTps(before.environment.ticksPerSecond + 1)
+        return true
+      },
     })
-    return null
-  }
-  mount(createElement(FileHarness))
-  const operations = fixtureValue(file)
-  const discard = vi.fn()
-  guard.register({ dirty: true, discard, save: () => {
-    if (decision === 'failed') return false
-    useSettingsStore.getState().setTps(before.environment.ticksPerSecond + 1)
-    return true
-  } })
-  // The application's ordinary Save command resolves the editor before capturing its snapshot.
-  act(() => { guard.request(() => { void operations.handleSaveCanvas() }) })
-  expect(storage.setItem).not.toHaveBeenCalled()
-  if (decision === 'save' || decision === 'failed') await act(() => guard.save())
-  else act(() => guard[decision]())
-  if (decision === 'save' || decision === 'discard') {
-    expect(storage.setItem).toHaveBeenCalledOnce()
-    expect(JSON.parse(fixtureValue(storage.setItem.mock.calls[0])[1])).toEqual(captureDocument())
-    expect(captureDocument().environment.ticksPerSecond).toBe(before.environment.ticksPerSecond + (decision === 'save' ? 1 : 0))
-    expect(useCanvasStore.getState().isDirty).toBe(false)
-  } else {
+    // The application's ordinary Save command resolves the editor before capturing its snapshot.
+    act(() => {
+      guard.request(() => {
+        void operations.handleSaveCanvas()
+      })
+    })
     expect(storage.setItem).not.toHaveBeenCalled()
-    expect(discard).not.toHaveBeenCalled()
-    expect(guard.hasDraft()).toBe(true)
-  }
-})
+    if (decision === 'save' || decision === 'failed') await act(() => guard.save())
+    else act(() => guard[decision]())
+    if (decision === 'save' || decision === 'discard') {
+      expect(storage.setItem).toHaveBeenCalledOnce()
+      expect(JSON.parse(fixtureValue(storage.setItem.mock.calls[0])[1])).toEqual(captureDocument())
+      expect(captureDocument().environment.ticksPerSecond).toBe(
+        before.environment.ticksPerSecond + (decision === 'save' ? 1 : 0),
+      )
+      expect(useCanvasStore.getState().isDirty).toBe(false)
+    } else {
+      expect(storage.setItem).not.toHaveBeenCalled()
+      expect(discard).not.toHaveBeenCalled()
+      expect(guard.hasDraft()).toBe(true)
+    }
+  },
+)
 
 it('recreates recovery after the StrictMode effect cleanup and setup cycle', async () => {
   const added = vi.spyOn(window, 'addEventListener')
@@ -373,7 +479,9 @@ it('recreates recovery after the StrictMode effect cleanup and setup cycle', asy
   useSettingsStore.getState().setTps(initialSettings.tps + 1)
   await act(() => vi.advanceTimersByTimeAsync(1000))
   expect(saveDocumentRecovery).toHaveBeenCalledOnce()
-  expect(fixtureValue(vi.mocked(saveDocumentRecovery).mock.calls[0])[0].document).toEqual(captureDocument())
+  expect(fixtureValue(vi.mocked(saveDocumentRecovery).mock.calls[0])[0].document).toEqual(
+    captureDocument(),
+  )
   // A failed write must reach React state and retry must clear it after rerender.
   vi.mocked(saveDocumentRecovery).mockRejectedValueOnce(new Error('Recovery storage unavailable'))
   useSettingsStore.getState().setTps(initialSettings.tps + 2)

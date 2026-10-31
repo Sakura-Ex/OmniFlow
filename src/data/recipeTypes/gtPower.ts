@@ -34,13 +34,13 @@ export function toGtHatches(value: unknown): GtEnergyHatch[] {
   if (!Array.isArray(value)) return []
   return value
     .map((value: unknown) => {
-      const row = value && typeof value === 'object' ? value as Record<string, unknown> : {}
+      const row = value && typeof value === 'object' ? (value as Record<string, unknown>) : {}
       return {
         tier: typeof row.tier === 'string' ? row.tier : 'HV',
         amps: Math.max(0, toFiniteNumber(row.amps, 1)),
       }
     })
-    .filter((row) => row.amps > 0)
+    .filter(row => row.amps > 0)
 }
 
 /**
@@ -49,13 +49,16 @@ export function toGtHatches(value: unknown): GtEnergyHatch[] {
  * @param hatches - The energy hatches installed on the machine.
  * @returns An object with `totalEuPerTick` (sum of all hatches' EU/t) and `highestTier` (the tier ID with the greatest EU/amp).
  */
-export function computePowerPool(hatches: GtEnergyHatch[]): { totalEuPerTick: number; highestTier: string } {
+export function computePowerPool(hatches: GtEnergyHatch[]): {
+  totalEuPerTick: number
+  highestTier: string
+} {
   const contributions: number[] = []
   let highestTier = 'N/A'
   let highestTierEu = -1
 
   for (const hatch of hatches) {
-    const tier = GT_VOLTAGE_TIERS.find((item) => item.id === hatch.tier)
+    const tier = GT_VOLTAGE_TIERS.find(item => item.id === hatch.tier)
     if (!tier) continue
     contributions.push(multiplyFinite(tier.euPerAmp, hatch.amps, `Hatch ${hatch.tier} power`))
     if (tier.euPerAmp > highestTierEu) {

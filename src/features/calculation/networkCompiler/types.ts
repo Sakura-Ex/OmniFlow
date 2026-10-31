@@ -26,7 +26,15 @@ export interface CompiledNet {
 }
 /** Original domain evidence for a variable or constraint. */
 export interface ModelOrigin {
-  kind: 'operation' | 'splitter' | 'source' | 'delivery' | 'spill' | 'conservation' | 'capacity' | 'ratio'
+  kind:
+    | 'operation'
+    | 'splitter'
+    | 'source'
+    | 'delivery'
+    | 'spill'
+    | 'conservation'
+    | 'capacity'
+    | 'ratio'
   nodeId?: string
   netId?: string
   portKeys: string[]

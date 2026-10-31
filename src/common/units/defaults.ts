@@ -10,10 +10,21 @@ export const DEFAULT_UNIT_SNAPSHOT: UnitSnapshot = {
     { id: 'mega', symbol: 'M', scale: 1000000 },
   ],
   definitions: [
-    ...['s', 'g', 'm', 'L', 'J', 'EU', 'RF', 'HU', 'su', 'RPM', 'mB'].map((id) => ({ id, symbol: id })),
+    ...['s', 'g', 'm', 'L', 'J', 'EU', 'RF', 'HU', 'su', 'RPM', 'mB'].map(id => ({
+      id,
+      symbol: id,
+    })),
     { id: 'item', symbol: '个' },
     { id: 'tick', symbol: 't', scale: 0.05, derived: [{ baseUnitId: 's', exponent: 1 }] },
-    { id: 'W', symbol: 'W', nativeRate: true, derived: [{ baseUnitId: 'J', exponent: 1 }, { baseUnitId: 's', exponent: -1 }] },
+    {
+      id: 'W',
+      symbol: 'W',
+      nativeRate: true,
+      derived: [
+        { baseUnitId: 'J', exponent: 1 },
+        { baseUnitId: 's', exponent: -1 },
+      ],
+    },
   ],
 }
 
@@ -26,7 +37,12 @@ export function legacyUnit(label: string): UnitExpression {
   const id = label === '个' ? 'item' : label
   if (id === 'kg') return [{ baseUnitId: 'g', prefixId: 'k', exponent: 1 }]
   if (id === 'mL') return [{ baseUnitId: 'L', prefixId: 'milli', exponent: 1 }]
-  return [{ baseUnitId: DEFAULT_UNIT_SNAPSHOT.definitions.some((d) => d.id === id) ? id : `legacy:${label}`, exponent: 1 }]
+  return [
+    {
+      baseUnitId: DEFAULT_UNIT_SNAPSHOT.definitions.some(d => d.id === id) ? id : `legacy:${label}`,
+      exponent: 1,
+    },
+  ]
 }
 
 /**
@@ -36,6 +52,12 @@ export function legacyUnit(label: string): UnitExpression {
  * @param id - Resource identifier within its category.
  */
 export function defaultResourceUnit(category: string, id: string): UnitExpression {
-  const label = id === 'thermal_rf' ? 'RF' : id === 'create_su' ? 'RPM' : ({ item: '个', fluid: 'mB', energy: 'EU', stress: 'su', heat: 'HU' }[category] ?? category)
+  const label =
+    id === 'thermal_rf'
+      ? 'RF'
+      : id === 'create_su'
+        ? 'RPM'
+        : ({ item: '个', fluid: 'mB', energy: 'EU', stress: 'su', heat: 'HU' }[category] ??
+          category)
   return legacyUnit(label)
 }

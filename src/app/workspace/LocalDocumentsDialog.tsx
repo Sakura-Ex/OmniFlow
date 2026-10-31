@@ -17,7 +17,13 @@ type LocalDocument = Awaited<ReturnType<typeof listLocalDocuments>>['records'][n
  * @param props.onClose - Dismiss this dialog without changing the current document.
  * @returns A native dialog with validated naming or document preview.
  */
-export function LocalDocumentsDialog({ mode, onSaveAs, onOpen, onOpenSavedSlot, onClose }: {
+export function LocalDocumentsDialog({
+  mode,
+  onSaveAs,
+  onOpen,
+  onOpenSavedSlot,
+  onClose,
+}: {
   mode: LocalDocumentsMode
   onSaveAs: (name: string) => Promise<void>
   onOpen: (id: string, signal?: AbortSignal) => Promise<boolean>
@@ -36,21 +42,35 @@ export function LocalDocumentsDialog({ mode, onSaveAs, onOpen, onOpenSavedSlot, 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const readRecords = () => {
-    const state = lifetime.current, read = ++state.read
-    return listLocalDocuments().then(result => {
-      if (state.active && read === state.read) { setRecords(result.records); setIssues(result.issues.length) }
-    }).catch(failure => {
-      if (state.active && read === state.read) setError(failure instanceof Error ? failure.message : String(failure))
-    }).finally(() => { if (state.active && read === state.read) setLoading(false) })
+    const state = lifetime.current,
+      read = ++state.read
+    return listLocalDocuments()
+      .then(result => {
+        if (state.active && read === state.read) {
+          setRecords(result.records)
+          setIssues(result.issues.length)
+        }
+      })
+      .catch(failure => {
+        if (state.active && read === state.read)
+          setError(failure instanceof Error ? failure.message : String(failure))
+      })
+      .finally(() => {
+        if (state.active && read === state.read) setLoading(false)
+      })
   }
   useEffect(() => {
-    const state = lifetime.current, element = dialog.current, focus = document.activeElement
+    const state = lifetime.current,
+      element = dialog.current,
+      focus = document.activeElement
     state.active = true
     opening.current = new AbortController()
     element?.showModal()
     if (mode !== 'saveAs') void readRecords()
     return () => {
-      state.active = false; ++state.read; ++state.operation
+      state.active = false
+      ++state.read
+      ++state.operation
       opening.current.abort()
       element?.close()
       if (focus instanceof HTMLElement && focus.isConnected) focus.focus({ preventScroll: true })
@@ -64,57 +84,191 @@ export function LocalDocumentsDialog({ mode, onSaveAs, onOpen, onOpenSavedSlot, 
     const operation = ++state.operation
     ++state.read
     const current = () => state.active && operation === state.operation
-    setBusy(true); setError(''); setLoading(false)
-    try { await action(current) }
-    catch (failure) { if (current()) setError(failure instanceof Error ? failure.message : String(failure)) }
-    finally { if (current()) { state.busy = false; setBusy(false) } }
+    setBusy(true)
+    setError('')
+    setLoading(false)
+    try {
+      await action(current)
+    } catch (failure) {
+      if (current()) setError(failure instanceof Error ? failure.message : String(failure))
+    } finally {
+      if (current()) {
+        state.busy = false
+        setBusy(false)
+      }
+    }
   }
-  const visible = mode === 'recent'
-    ? records.filter(record => record.openedAt !== null).sort((a, b) => b.openedAt!.localeCompare(a.openedAt!) || a.id.localeCompare(b.id))
-    : records
+  const visible =
+    mode === 'recent'
+      ? records
+          .filter(record => record.openedAt !== null)
+          .sort((a, b) => b.openedAt!.localeCompare(a.openedAt!) || a.id.localeCompare(b.id))
+      : records
   const selected = visible.find(record => record.id === selectedId)
   const validName = name.trim().length > 0 && name.trim().length <= 200
   const date = (value: string) => new Date(value).toLocaleString(locale)
-  return <dialog ref={dialog} className={styles.dialog} aria-labelledby="local-documents-title" onCancel={event => { event.preventDefault(); if (!lifetime.current.busy) onClose() }}>
-    <h2 id="local-documents-title">{t(`localDocument.${mode}`)}</h2>
-    <p>{t(mode === 'saveAs' ? 'localDocument.saveScope' : mode === 'recent' ? 'localDocument.recentScope' : 'localDocument.openScope')}</p>
-    {error && <p role="alert">{error}</p>}
-    {mode === 'saveAs' ? <label>{t('localDocument.name')}<input autoFocus value={name} maxLength={200} disabled={busy} onChange={event => setName(event.target.value)}/></label> : <>
-      {mode === 'open' && onOpenSavedSlot && <p><button disabled={busy} onClick={() => { void run(current => { const opened = onOpenSavedSlot(); if (current() && opened) onClose() }) }}>{t('localDocument.openSavedSlot')}</button> {t('localDocument.savedSlotScope')}</p>}
-      <button disabled={busy || loading} onClick={() => { if (!lifetime.current.busy) { setLoading(true); setError(''); void readRecords() } }}>{t('localDocument.refresh')}</button>
-      {loading && <p role="status">{t('localDocument.loading')}</p>}
-      {issues > 0 && <p role="alert">{t('localDocument.damaged', { count: issues })}</p>}
-      {!loading && !error && visible.length === 0 && <p>{t(mode === 'recent' ? 'localDocument.noRecent' : 'localDocument.empty')}</p>}
-      <label>{t('localDocument.choose')}<select autoFocus disabled={busy || loading} value={selectedId} onChange={event => { setSelectedId(event.target.value); setError('') }}>
-        <option value="">{t('localDocument.choose')}</option>
-        {selectedId && !selected && <option value={selectedId}>{t('localDocument.missing')}</option>}
-        {visible.map((record, index) => <option key={record.id} value={record.id}>{index + 1}. {record.name} · {date(mode === 'recent' ? record.openedAt! : record.updatedAt)}</option>)}
-      </select></label>
-      {selectedId && !selected && <p role="alert">{t('localDocument.missing')}</p>}
-      {selected && <section aria-label={t('localDocument.preview')}>
-        <h3>{selected.name}</h3>
-        <p>{t('localDocument.counts', { nodes: selected.document.ui.nodes.length, edges: selected.document.ui.edges.length, groups: selected.document.ui.groups.length })}</p>
-        <p>{t('localDocument.updated', { date: date(selected.updatedAt) })}</p>
-      </section>}
-      {mode === 'recent' && <button disabled={!selected || busy || loading} onClick={() => {
-        if (!selected) return
-        const id = selected.id
-        void run(async current => {
-          await hideLocalDocumentFromRecent(id)
-          if (current()) { setRecords(previous => previous.map(record => record.id === id ? { ...record, openedAt: null } : record)); setSelectedId('') }
-        })
-      }}>{t('localDocument.removeRecent')}</button>}
-    </>}
-    {busy && <p role="status">{t('localDocument.working')}</p>}
-    <footer><button disabled={busy} onClick={onClose}>{t('common.close')}</button>
-      {mode === 'saveAs' ? <button disabled={!validName || busy} onClick={() => {
-        if (!validName) return
-        void run(async current => { await onSaveAs(name.trim()); if (current()) onClose() })
-      }}>{t('localDocument.save')}</button> : <button disabled={!selected || busy || loading} onClick={() => {
-        if (!selected) return
-        const id = selected.id
-        void run(async current => { const opened = await onOpen(id, opening.current.signal); if (current() && opened) onClose() })
-      }}>{t('localDocument.openSelected')}</button>}
-    </footer>
-  </dialog>
+  return (
+    <dialog
+      ref={dialog}
+      className={styles.dialog}
+      aria-labelledby="local-documents-title"
+      onCancel={event => {
+        event.preventDefault()
+        if (!lifetime.current.busy) onClose()
+      }}
+    >
+      <h2 id="local-documents-title">{t(`localDocument.${mode}`)}</h2>
+      <p>
+        {t(
+          mode === 'saveAs'
+            ? 'localDocument.saveScope'
+            : mode === 'recent'
+              ? 'localDocument.recentScope'
+              : 'localDocument.openScope',
+        )}
+      </p>
+      {error && <p role="alert">{error}</p>}
+      {mode === 'saveAs' ? (
+        <label>
+          {t('localDocument.name')}
+          <input
+            autoFocus
+            value={name}
+            maxLength={200}
+            disabled={busy}
+            onChange={event => setName(event.target.value)}
+          />
+        </label>
+      ) : (
+        <>
+          {mode === 'open' && onOpenSavedSlot && (
+            <p>
+              <button
+                disabled={busy}
+                onClick={() => {
+                  void run(current => {
+                    const opened = onOpenSavedSlot()
+                    if (current() && opened) onClose()
+                  })
+                }}
+              >
+                {t('localDocument.openSavedSlot')}
+              </button>{' '}
+              {t('localDocument.savedSlotScope')}
+            </p>
+          )}
+          <button
+            disabled={busy || loading}
+            onClick={() => {
+              if (!lifetime.current.busy) {
+                setLoading(true)
+                setError('')
+                void readRecords()
+              }
+            }}
+          >
+            {t('localDocument.refresh')}
+          </button>
+          {loading && <p role="status">{t('localDocument.loading')}</p>}
+          {issues > 0 && <p role="alert">{t('localDocument.damaged', { count: issues })}</p>}
+          {!loading && !error && visible.length === 0 && (
+            <p>{t(mode === 'recent' ? 'localDocument.noRecent' : 'localDocument.empty')}</p>
+          )}
+          <label>
+            {t('localDocument.choose')}
+            <select
+              autoFocus
+              disabled={busy || loading}
+              value={selectedId}
+              onChange={event => {
+                setSelectedId(event.target.value)
+                setError('')
+              }}
+            >
+              <option value="">{t('localDocument.choose')}</option>
+              {selectedId && !selected && (
+                <option value={selectedId}>{t('localDocument.missing')}</option>
+              )}
+              {visible.map((record, index) => (
+                <option key={record.id} value={record.id}>
+                  {index + 1}. {record.name} ·{' '}
+                  {date(mode === 'recent' ? record.openedAt! : record.updatedAt)}
+                </option>
+              ))}
+            </select>
+          </label>
+          {selectedId && !selected && <p role="alert">{t('localDocument.missing')}</p>}
+          {selected && (
+            <section aria-label={t('localDocument.preview')}>
+              <h3>{selected.name}</h3>
+              <p>
+                {t('localDocument.counts', {
+                  nodes: selected.document.ui.nodes.length,
+                  edges: selected.document.ui.edges.length,
+                  groups: selected.document.ui.groups.length,
+                })}
+              </p>
+              <p>{t('localDocument.updated', { date: date(selected.updatedAt) })}</p>
+            </section>
+          )}
+          {mode === 'recent' && (
+            <button
+              disabled={!selected || busy || loading}
+              onClick={() => {
+                if (!selected) return
+                const id = selected.id
+                void run(async current => {
+                  await hideLocalDocumentFromRecent(id)
+                  if (current()) {
+                    setRecords(previous =>
+                      previous.map(record =>
+                        record.id === id ? { ...record, openedAt: null } : record,
+                      ),
+                    )
+                    setSelectedId('')
+                  }
+                })
+              }}
+            >
+              {t('localDocument.removeRecent')}
+            </button>
+          )}
+        </>
+      )}
+      {busy && <p role="status">{t('localDocument.working')}</p>}
+      <footer>
+        <button disabled={busy} onClick={onClose}>
+          {t('common.close')}
+        </button>
+        {mode === 'saveAs' ? (
+          <button
+            disabled={!validName || busy}
+            onClick={() => {
+              if (!validName) return
+              void run(async current => {
+                await onSaveAs(name.trim())
+                if (current()) onClose()
+              })
+            }}
+          >
+            {t('localDocument.save')}
+          </button>
+        ) : (
+          <button
+            disabled={!selected || busy || loading}
+            onClick={() => {
+              if (!selected) return
+              const id = selected.id
+              void run(async current => {
+                const opened = await onOpen(id, opening.current.signal)
+                if (current() && opened) onClose()
+              })
+            }}
+          >
+            {t('localDocument.openSelected')}
+          </button>
+        )}
+      </footer>
+    </dialog>
+  )
 }

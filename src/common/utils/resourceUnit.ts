@@ -6,6 +6,13 @@ import { getCategory } from './resourceId'
  * @param registry - Category units and per-resource overrides from the same snapshot.
  * @returns Resource override, category unit, or the unknown-unit marker.
  */
-export function resolveResourceUnit(fullId: string, registry: Pick<GlobalResourceTableState, 'categories' | 'overrides'>): string {
-  return registry.overrides[fullId]?.unit_override ?? registry.categories[getCategory(fullId)]?.base_unit ?? '?'
+export function resolveResourceUnit(
+  fullId: string,
+  registry: Pick<GlobalResourceTableState, 'categories' | 'overrides'>,
+): string {
+  return (
+    registry.overrides[fullId]?.unit_override ??
+    registry.categories[getCategory(fullId)]?.base_unit ??
+    '?'
+  )
 }

@@ -1,8 +1,15 @@
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
-import { prepareModifierAdditionBatch, type ModifierAdditionBatchInput, type ModifierAdditionBatchPreview } from '@/features/modifier/batchModifierAddition'
-import { disconnectNewGlobalPorts, editableRoutingPorts } from '@/features/recipe/routingTransitions'
+import {
+  prepareModifierAdditionBatch,
+  type ModifierAdditionBatchInput,
+  type ModifierAdditionBatchPreview,
+} from '@/features/modifier/batchModifierAddition'
+import {
+  disconnectNewGlobalPorts,
+  editableRoutingPorts,
+} from '@/features/recipe/routingTransitions'
 
 /** Capture authoritative recipe inputs, optionally projecting the accepted workspace selection.
  * @param selection - Accepted node and edge identities; omitted when checking a commit.
@@ -10,11 +17,16 @@ import { disconnectNewGlobalPorts, editableRoutingPorts } from '@/features/recip
  */
 export function readModifierAdditionInput(selection?: string): ModifierAdditionBatchInput {
   const canvas = useCanvasStore.getState()
-  const selected = selection ? JSON.parse(selection) as [string[], string[]] : null
+  const selected = selection ? (JSON.parse(selection) as [string[], string[]]) : null
   return {
-    nodes: selected ? canvas.nodes.map(node => ({ ...node, selected: selected[0].includes(node.id) })) : canvas.nodes,
-    edges: selected ? canvas.edges.map(edge => ({ ...edge, selected: selected[1].includes(edge.id) })) : canvas.edges,
-    recipes: useRecipeStore.getState().dumpAll(), environment: useSettingsStore.getState().units,
+    nodes: selected
+      ? canvas.nodes.map(node => ({ ...node, selected: selected[0].includes(node.id) }))
+      : canvas.nodes,
+    edges: selected
+      ? canvas.edges.map(edge => ({ ...edge, selected: selected[1].includes(edge.id) }))
+      : canvas.edges,
+    recipes: useRecipeStore.getState().dumpAll(),
+    environment: useSettingsStore.getState().units,
   }
 }
 
@@ -26,21 +38,44 @@ export function readModifierAdditionInput(selection?: string): ModifierAdditionB
  * @param context.commit - Execute the whole edit atomically.
  * @returns Success or an actionable failure without discarding the draft.
  */
-export function commitModifierAddition(preview: ModifierAdditionBatchPreview, { identity, getDocumentIdentity, commit }: {
-  identity: unknown; getDocumentIdentity: () => unknown; commit: (action: () => void) => void
-}): { ok: true } | { ok: false; reason: 'stale' | 'invalid'; message?: string } {
+export function commitModifierAddition(
+  preview: ModifierAdditionBatchPreview,
+  {
+    identity,
+    getDocumentIdentity,
+    commit,
+  }: {
+    identity: unknown
+    getDocumentIdentity: () => unknown
+    commit: (action: () => void) => void
+  },
+): { ok: true } | { ok: false; reason: 'stale' | 'invalid'; message?: string } {
   if (identity !== getDocumentIdentity()) return { ok: false, reason: 'stale' }
   try {
-    const input = readModifierAdditionInput(), result = prepareModifierAdditionBatch(preview, input)
+    const input = readModifierAdditionInput(),
+      result = prepareModifierAdditionBatch(preview, input)
     if (!result.ok) return result
     let edges = input.edges
     for (const [id, recipe] of Object.entries(result.recipes)) {
-      edges = disconnectNewGlobalPorts(id, editableRoutingPorts('recipeNode', input.recipes[id]), editableRoutingPorts('recipeNode', recipe), edges)
+      edges = disconnectNewGlobalPorts(
+        id,
+        editableRoutingPorts('recipeNode', input.recipes[id]),
+        editableRoutingPorts('recipeNode', recipe),
+        edges,
+      )
     }
-    if (result.changed) commit(() => {
-      for (const [id, recipe] of Object.entries(result.recipes)) useRecipeStore.getState().setRecipe(id, recipe)
-      if (edges !== input.edges) useCanvasStore.getState().setEdges(edges)
-    })
+    if (result.changed)
+      commit(() => {
+        for (const [id, recipe] of Object.entries(result.recipes))
+          useRecipeStore.getState().setRecipe(id, recipe)
+        if (edges !== input.edges) useCanvasStore.getState().setEdges(edges)
+      })
     return { ok: true }
-  } catch (failure) { return { ok: false, reason: 'invalid', message: failure instanceof Error ? failure.message : String(failure) } }
+  } catch (failure) {
+    return {
+      ok: false,
+      reason: 'invalid',
+      message: failure instanceof Error ? failure.message : String(failure),
+    }
+  }
 }

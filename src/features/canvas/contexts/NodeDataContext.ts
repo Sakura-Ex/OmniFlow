@@ -3,10 +3,7 @@ import { createContext, useContext } from 'react'
  *
  */
 type NodeDataContextValue = {
-  updateNodeData: (
-    nodeId: string,
-    nextData: Record<string, unknown>
-  ) => void
+  updateNodeData: (nodeId: string, nextData: Record<string, unknown>) => void
 }
 
 const NodeDataContext = createContext<NodeDataContextValue | null>(null)

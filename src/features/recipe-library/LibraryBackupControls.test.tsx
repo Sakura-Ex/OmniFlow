@@ -5,7 +5,11 @@ import { button, click, eventually, mount, required } from '../../../tests/helpe
 import { fixtureValue } from '../../../fixtures/assertions'
 import sample from '../../../fixtures/recipes/basic-library.json?raw'
 import { getLocale, setLocale, t, type UiTranslationKey } from '@/common/i18n'
-import { previewRecipeImport, readRecipeLibrary, type InspectedRecipeLibrarySnapshot } from './library'
+import {
+  previewRecipeImport,
+  readRecipeLibrary,
+  type InspectedRecipeLibrarySnapshot,
+} from './library'
 import { commitLibraryRestore, exportRecipeLibrary, parseLibraryBackup } from './libraryBackup'
 import { parseRecipePackage } from './recipePackage'
 import { LibraryBackupControls } from './LibraryBackupControls'
@@ -13,11 +17,11 @@ import { LibraryBackupControls } from './LibraryBackupControls'
 // Replace only storage IO. React, translations, codecs, restore planning and
 // comparison views retain their real implementations.
 vi.mock('./library', async original => ({
-  ...await original<typeof import('./library')>(),
+  ...(await original<typeof import('./library')>()),
   readRecipeLibrary: vi.fn<typeof readRecipeLibrary>(),
 }))
 vi.mock('./libraryBackup', async original => ({
-  ...await original<typeof import('./libraryBackup')>(),
+  ...(await original<typeof import('./libraryBackup')>()),
   commitLibraryRestore: vi.fn<typeof commitLibraryRestore>(),
 }))
 
@@ -27,19 +31,39 @@ vi.mock('./libraryBackup', async original => ({
 function deferred<T>() {
   let resolve!: (value: T) => void
   let reject!: (reason: Error) => void
-  const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no })
+  const promise = new Promise<T>((yes, no) => {
+    resolve = yes
+    reject = no
+  })
   return { promise, resolve, reject }
 }
-const empty = (): InspectedRecipeLibrarySnapshot => ({ entries: [], heads: [], issues: [], storage: { entryIds: [], sourceKeys: [] } })
+const empty = (): InspectedRecipeLibrarySnapshot => ({
+  entries: [],
+  heads: [],
+  issues: [],
+  storage: { entryIds: [], sourceKeys: [] },
+})
 const catalog = (): InspectedRecipeLibrarySnapshot => {
   const plan = previewRecipeImport(fixtureValue(parseRecipePackage(sample).package), [], empty())
   const entries = plan.rows.map(row => row.candidate)
-  const heads = plan.rows.map(row => ({ key: JSON.stringify([row.candidate.sourceId, row.recipeId]), entryId: row.candidate.id }))
-  return { entries, heads, issues: [], storage: { entryIds: entries.map(entry => entry.id), sourceKeys: heads.map(head => head.key) } }
+  const heads = plan.rows.map(row => ({
+    key: JSON.stringify([row.candidate.sourceId, row.recipeId]),
+    entryId: row.candidate.id,
+  }))
+  return {
+    entries,
+    heads,
+    issues: [],
+    storage: { entryIds: entries.map(entry => entry.id), sourceKeys: heads.map(head => head.key) },
+  }
 }
 const onRestored = vi.fn<() => Promise<void>>()
 const onBusyChange = vi.fn<(busy: boolean) => void>()
-const controls = (notify = onBusyChange) => <StrictMode><LibraryBackupControls onRestored={onRestored} onBusyChange={notify}/></StrictMode>
+const controls = (notify = onBusyChange) => (
+  <StrictMode>
+    <LibraryBackupControls onRestored={onRestored} onBusyChange={notify} />
+  </StrictMode>
+)
 const render = () => {
   const view = mount(controls())
   click(required<HTMLElement>('summary'))
@@ -47,8 +71,10 @@ const render = () => {
   return view
 }
 const control = (key: UiTranslationKey) => button(t(key))
-const hasControl = (key: UiTranslationKey) => Array.from(document.querySelectorAll('button')).some(element => element.textContent === t(key))
-const messages = (role: 'alert' | 'status') => Array.from(document.querySelectorAll(`[role="${role}"]`), element => element.textContent)
+const hasControl = (key: UiTranslationKey) =>
+  Array.from(document.querySelectorAll('button')).some(element => element.textContent === t(key))
+const messages = (role: 'alert' | 'status') =>
+  Array.from(document.querySelectorAll(`[role="${role}"]`), element => element.textContent)
 const fieldset = () => required<HTMLFieldSetElement>('fieldset')
 const idle = () => eventually(() => expect(fieldset().disabled).toBe(false))
 let source: InspectedRecipeLibrarySnapshot, backup: string, ids: string[]
@@ -59,7 +85,10 @@ let source: InspectedRecipeLibrarySnapshot, backup: string, ids: string[]
 function enterBackup(value = backup) {
   const textarea = required<HTMLTextAreaElement>('textarea')
   act(() => {
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(textarea, value)
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(
+      textarea,
+      value,
+    )
     textarea.dispatchEvent(new Event('input', { bubbles: true }))
   })
 }
@@ -76,7 +105,9 @@ const prepare = async () => {
 const originalLocale = getLocale()
 beforeEach(() => {
   setLocale('en')
-  source = catalog(); backup = exportRecipeLibrary(source); ids = source.entries.map(entry => entry.id)
+  source = catalog()
+  backup = exportRecipeLibrary(source)
+  ids = source.entries.map(entry => entry.id)
   vi.mocked(readRecipeLibrary).mockReset().mockResolvedValue(empty())
   vi.mocked(commitLibraryRestore).mockReset().mockResolvedValue(ids)
   onRestored.mockReset().mockResolvedValue(undefined)
@@ -97,7 +128,10 @@ it('retains committed success and consumes the preview even when the awaited ref
   expect(hasControl('library.restore')).toBe(false)
   expect(fieldset().disabled).toBe(true)
   expect(onBusyChange.mock.calls).toEqual([[true]])
-  await act(async () => { refresh.reject(new Error('read failed')); await refresh.promise.catch(() => {}) })
+  await act(async () => {
+    refresh.reject(new Error('read failed'))
+    await refresh.promise.catch(() => {})
+  })
   await idle()
   expect(messages('status')).toEqual([t('library.restored', { count: ids.length })])
   expect(messages('alert')).toEqual([t('library.refreshFailed', { error: 'read failed' })])
@@ -110,17 +144,26 @@ it('disables sibling controls and submits only once while a restore is pending',
   const saved = deferred<string[]>()
   vi.mocked(commitLibraryRestore).mockReturnValueOnce(saved.promise)
   const restore = control('library.restore')
-  act(() => { restore.click(); restore.click(); control('library.exportBackup').click() })
+  act(() => {
+    restore.click()
+    restore.click()
+    control('library.exportBackup').click()
+  })
   expect(commitLibraryRestore).toHaveBeenCalledOnce()
   expect(readRecipeLibrary).toHaveBeenCalledOnce()
   expect(fieldset().disabled).toBe(true)
-  for (const element of document.querySelectorAll('fieldset button, fieldset input, fieldset textarea, fieldset select')) {
+  for (const element of document.querySelectorAll(
+    'fieldset button, fieldset input, fieldset textarea, fieldset select',
+  )) {
     expect(element.matches(':disabled')).toBe(true)
   }
   expect(messages('status')).toEqual([t('library.working')])
   expect(onRestored).not.toHaveBeenCalled()
   expect(onBusyChange.mock.calls).toEqual([[true]])
-  await act(async () => { saved.resolve(ids); await saved.promise })
+  await act(async () => {
+    saved.resolve(ids)
+    await saved.promise
+  })
   await idle()
   expect(onRestored).toHaveBeenCalledOnce()
   expect(onBusyChange.mock.calls).toEqual([[true], [false]])
@@ -150,62 +193,72 @@ it('retains the same reviewed plan and decisions for retry after a failed storag
   expect(onBusyChange.mock.calls).toEqual([[true], [false], [true], [false]])
 })
 
-it.each(['resolve', 'reject'] as const)('releases the shared lock on real unmount and ignores a late restore %s', async outcome => {
-  const view = await prepare()
-  const saved = deferred<string[]>()
-  vi.mocked(commitLibraryRestore).mockReturnValueOnce(saved.promise)
-  click(control('library.restore'))
-  expect(onBusyChange.mock.calls).toEqual([[true]])
-  view.unmount()
-  expect(onBusyChange.mock.calls).toEqual([[true], [false]])
-  await act(async () => {
-    if (outcome === 'resolve') saved.resolve(ids)
-    else saved.reject(new Error('late write failed'))
-    await saved.promise.catch(() => {})
-  })
-  expect(commitLibraryRestore).toHaveBeenCalledOnce()
-  expect(onRestored).not.toHaveBeenCalled()
-  expect(onBusyChange.mock.calls).toEqual([[true], [false]])
-})
-
-it.each(['finish', 'unmount'] as const)('notifies the latest busy callback when a pending refresh ends by %s', async ending => {
-  const view = await prepare()
-  const refresh = deferred<void>()
-  onRestored.mockReturnValueOnce(refresh.promise)
-  click(control('library.restore'))
-  await eventually(() => expect(onRestored).toHaveBeenCalledOnce())
-  const latest = vi.fn<(busy: boolean) => void>()
-  view.render(controls(latest))
-  expect(onBusyChange.mock.calls).toEqual([[true]])
-  expect(latest).not.toHaveBeenCalled()
-  expect(fieldset().disabled).toBe(true)
-  if (ending === 'unmount') {
+it.each(['resolve', 'reject'] as const)(
+  'releases the shared lock on real unmount and ignores a late restore %s',
+  async outcome => {
+    const view = await prepare()
+    const saved = deferred<string[]>()
+    vi.mocked(commitLibraryRestore).mockReturnValueOnce(saved.promise)
+    click(control('library.restore'))
+    expect(onBusyChange.mock.calls).toEqual([[true]])
     view.unmount()
+    expect(onBusyChange.mock.calls).toEqual([[true], [false]])
+    await act(async () => {
+      if (outcome === 'resolve') saved.resolve(ids)
+      else saved.reject(new Error('late write failed'))
+      await saved.promise.catch(() => {})
+    })
+    expect(commitLibraryRestore).toHaveBeenCalledOnce()
+    expect(onRestored).not.toHaveBeenCalled()
+    expect(onBusyChange.mock.calls).toEqual([[true], [false]])
+  },
+)
+
+it.each(['finish', 'unmount'] as const)(
+  'notifies the latest busy callback when a pending refresh ends by %s',
+  async ending => {
+    const view = await prepare()
+    const refresh = deferred<void>()
+    onRestored.mockReturnValueOnce(refresh.promise)
+    click(control('library.restore'))
+    await eventually(() => expect(onRestored).toHaveBeenCalledOnce())
+    const latest = vi.fn<(busy: boolean) => void>()
+    view.render(controls(latest))
+    expect(onBusyChange.mock.calls).toEqual([[true]])
+    expect(latest).not.toHaveBeenCalled()
+    expect(fieldset().disabled).toBe(true)
+    if (ending === 'unmount') {
+      view.unmount()
+      expect(latest.mock.calls).toEqual([[false]])
+    }
+    await act(async () => {
+      if (ending === 'finish') refresh.resolve()
+      else refresh.reject(new Error('late refresh failed'))
+      await refresh.promise.catch(() => {})
+    })
+    if (ending === 'finish') {
+      await idle()
+      expect(messages('alert')).toEqual([])
+      expect(messages('status')).toEqual([t('library.restored', { count: ids.length })])
+    }
+    expect(onBusyChange.mock.calls).toEqual([[true]])
     expect(latest.mock.calls).toEqual([[false]])
-  }
-  await act(async () => {
-    if (ending === 'finish') refresh.resolve()
-    else refresh.reject(new Error('late refresh failed'))
-    await refresh.promise.catch(() => {})
-  })
-  if (ending === 'finish') {
-    await idle()
-    expect(messages('alert')).toEqual([])
-    expect(messages('status')).toEqual([t('library.restored', { count: ids.length })])
-  }
-  expect(onBusyChange.mock.calls).toEqual([[true]])
-  expect(latest.mock.calls).toEqual([[false]])
-  expect(onRestored).toHaveBeenCalledOnce()
-})
+    expect(onRestored).toHaveBeenCalledOnce()
+  },
+)
 
 it('waits for the catalog before showing a real restore review and retains text after a read failure', async () => {
-  render(); enterBackup()
+  render()
+  enterBackup()
   const read = deferred<InspectedRecipeLibrarySnapshot>()
   vi.mocked(readRecipeLibrary).mockReturnValueOnce(read.promise)
   click(control('library.previewRestore'))
   expect(fieldset().disabled).toBe(true)
   expect(hasControl('library.restore')).toBe(false)
-  await act(async () => { read.reject(new Error('catalog unavailable')); await read.promise.catch(() => {}) })
+  await act(async () => {
+    read.reject(new Error('catalog unavailable'))
+    await read.promise.catch(() => {})
+  })
   await idle()
   expect(messages('alert')).toEqual(['catalog unavailable'])
   expect(required<HTMLTextAreaElement>('textarea').value).toBe(backup)
@@ -217,7 +270,8 @@ it('waits for the catalog before showing a real restore review and retains text 
 })
 
 it('rejects malformed backup text before any storage read or restore', async () => {
-  render(); enterBackup('{}')
+  render()
+  enterBackup('{}')
   click(control('library.previewRestore'))
   await idle()
   expect(messages('alert')).toHaveLength(1)
@@ -235,12 +289,17 @@ it('awaits a selected file before making its real backup text available for prev
   Object.defineProperty(file, 'text', { value: text })
   const input = required<HTMLInputElement>('input[type="file"]')
   Object.defineProperty(input, 'files', { configurable: true, value: [file] })
-  act(() => { input.dispatchEvent(new Event('change', { bubbles: true })) })
+  act(() => {
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+  })
   expect(text).toHaveBeenCalledOnce()
   expect(fieldset().disabled).toBe(true)
   expect(required<HTMLTextAreaElement>('textarea').value).toBe('')
   expect(readRecipeLibrary).not.toHaveBeenCalled()
-  await act(async () => { content.resolve(backup); await content.promise })
+  await act(async () => {
+    content.resolve(backup)
+    await content.promise
+  })
   await idle()
   expect(required<HTMLTextAreaElement>('textarea').value).toBe(backup)
   click(control('library.previewRestore'))
@@ -249,47 +308,61 @@ it('awaits a selected file before making its real backup text available for prev
   expect(readRecipeLibrary).toHaveBeenCalledOnce()
 })
 
-it.each(['mounted', 'unmounted'] as const)('downloads a serialized backup only if the owner stays %s after its read', async lifetime => {
-  const createObjectURL = vi.fn<(blob: Blob) => string>().mockReturnValue('blob:backup')
-  const revokeObjectURL = vi.fn<(url: string) => void>()
-  vi.stubGlobal('URL', class extends URL { static createObjectURL = createObjectURL; static revokeObjectURL = revokeObjectURL })
-  const anchorClick = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
-    expect(this.isConnected).toBe(true)
-    expect(this.download).toMatch(/^omniflow-library-\d+\.json$/)
-    expect(this.href).toBe('blob:backup')
-  })
-  const read = deferred<InspectedRecipeLibrarySnapshot>()
-  vi.mocked(readRecipeLibrary).mockReturnValueOnce(read.promise)
-  const view = render()
-  click(control('library.exportBackup'))
-  expect(fieldset().disabled).toBe(true)
-  expect(createObjectURL).not.toHaveBeenCalled()
-  if (lifetime === 'unmounted') view.unmount()
-  await act(async () => { read.resolve(source); await read.promise })
-  if (lifetime === 'mounted') {
-    await idle()
-    expect(anchorClick).toHaveBeenCalledOnce()
-    expect(createObjectURL).toHaveBeenCalledOnce()
-    const blob = fixtureValue(createObjectURL.mock.calls[0])[0]
-    expect(blob.type).toBe('application/json')
-    const text = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader()
-      reader.onload = () => {
-        if (typeof reader.result === 'string') resolve(reader.result)
-        else reject(new Error('Expected downloaded backup text'))
-      }
-      reader.onerror = () => reject(new Error('Could not read downloaded backup'))
-      reader.readAsText(blob)
+it.each(['mounted', 'unmounted'] as const)(
+  'downloads a serialized backup only if the owner stays %s after its read',
+  async lifetime => {
+    const createObjectURL = vi.fn<(blob: Blob) => string>().mockReturnValue('blob:backup')
+    const revokeObjectURL = vi.fn<(url: string) => void>()
+    vi.stubGlobal(
+      'URL',
+      class extends URL {
+        static createObjectURL = createObjectURL
+        static revokeObjectURL = revokeObjectURL
+      },
+    )
+    const anchorClick = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      expect(this.isConnected).toBe(true)
+      expect(this.download).toMatch(/^omniflow-library-\d+\.json$/)
+      expect(this.href).toBe('blob:backup')
     })
-    expect(parseLibraryBackup(text)).toEqual(parseLibraryBackup(backup))
-    expect(revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:backup')
-    expect(document.querySelector('a[download]')).toBeNull()
-    expect(messages('status')).toEqual([t('library.backupDownloaded')])
-  } else {
+    const read = deferred<InspectedRecipeLibrarySnapshot>()
+    vi.mocked(readRecipeLibrary).mockReturnValueOnce(read.promise)
+    const view = render()
+    click(control('library.exportBackup'))
+    expect(fieldset().disabled).toBe(true)
     expect(createObjectURL).not.toHaveBeenCalled()
-    expect(anchorClick).not.toHaveBeenCalled()
-    expect(revokeObjectURL).not.toHaveBeenCalled()
-  }
-  expect(onRestored).not.toHaveBeenCalled()
-  expect(onBusyChange.mock.calls).toEqual([[true], [false]])
-})
+    if (lifetime === 'unmounted') view.unmount()
+    await act(async () => {
+      read.resolve(source)
+      await read.promise
+    })
+    if (lifetime === 'mounted') {
+      await idle()
+      expect(anchorClick).toHaveBeenCalledOnce()
+      expect(createObjectURL).toHaveBeenCalledOnce()
+      const blob = fixtureValue(createObjectURL.mock.calls[0])[0]
+      expect(blob.type).toBe('application/json')
+      const text = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () => {
+          if (typeof reader.result === 'string') resolve(reader.result)
+          else reject(new Error('Expected downloaded backup text'))
+        }
+        reader.onerror = () => reject(new Error('Could not read downloaded backup'))
+        reader.readAsText(blob)
+      })
+      expect(parseLibraryBackup(text)).toEqual(parseLibraryBackup(backup))
+      expect(revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:backup')
+      expect(document.querySelector('a[download]')).toBeNull()
+      expect(messages('status')).toEqual([t('library.backupDownloaded')])
+    } else {
+      expect(createObjectURL).not.toHaveBeenCalled()
+      expect(anchorClick).not.toHaveBeenCalled()
+      expect(revokeObjectURL).not.toHaveBeenCalled()
+    }
+    expect(onRestored).not.toHaveBeenCalled()
+    expect(onBusyChange.mock.calls).toEqual([[true], [false]])
+  },
+)

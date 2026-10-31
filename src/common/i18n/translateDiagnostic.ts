@@ -10,21 +10,35 @@ const exact = new Map<string, DomainMessageKey>()
 const patterns: MessagePattern[] = []
 
 // These are presentation aliases only; response status fields remain unchanged.
-for (const [source, key] of Object.entries({ success: 'domain.success', infeasible: 'domain.infeasible', unbounded: 'domain.unbounded', limit_reached: 'domain.limitReached', solver_error: 'domain.solverError', invalid_model: 'domain.invalidModel' } as const)) exact.set(source, key)
+for (const [source, key] of Object.entries({
+  success: 'domain.success',
+  infeasible: 'domain.infeasible',
+  unbounded: 'domain.unbounded',
+  limit_reached: 'domain.limitReached',
+  solver_error: 'domain.solverError',
+  invalid_model: 'domain.invalidModel',
+} as const))
+  exact.set(source, key)
 
-for (const key of keys) for (const catalog of [domainZhCN, domainEn]) {
-  const template = catalog[key]
-  const names: string[] = []
-  let cursor = 0
-  let expression = ''
-  for (const match of template.matchAll(/\{([a-zA-Z]+)\}/g)) {
-    expression += escapePattern(template.slice(cursor, match.index)) + '(.+?)'
-    names.push(match[1])
-    cursor = match.index + match[0].length
+for (const key of keys)
+  for (const catalog of [domainZhCN, domainEn]) {
+    const template = catalog[key]
+    const names: string[] = []
+    let cursor = 0
+    let expression = ''
+    for (const match of template.matchAll(/\{([a-zA-Z]+)\}/g)) {
+      expression += escapePattern(template.slice(cursor, match.index)) + '(.+?)'
+      names.push(match[1])
+      cursor = match.index + match[0].length
+    }
+    if (!names.length) exact.set(template, key)
+    else
+      patterns.push({
+        key,
+        names,
+        pattern: new RegExp('^' + expression + escapePattern(template.slice(cursor)) + '$'),
+      })
   }
-  if (!names.length) exact.set(template, key)
-  else patterns.push({ key, names, pattern: new RegExp('^' + expression + escapePattern(template.slice(cursor)) + '$') })
-}
 
 /** Translate recognized domain text without changing quantities or identities.
  * @param message - Canonical or previously localized diagnostic text.
@@ -49,7 +63,14 @@ function translate(message: string, language: Locale, depth: number): string {
   for (const { key, pattern, names } of patterns) {
     const match = pattern.exec(message)
     if (!match) continue
-    const values = Object.fromEntries(names.map((name, index) => [name, name === 'detail' || name === 'status' ? translate(match[index + 1], language, depth + 1) : match[index + 1]]))
+    const values = Object.fromEntries(
+      names.map((name, index) => [
+        name,
+        name === 'detail' || name === 'status'
+          ? translate(match[index + 1], language, depth + 1)
+          : match[index + 1],
+      ]),
+    )
     return catalog[key].replace(/\{([a-zA-Z]+)\}/g, (_, name: string) => values[name])
   }
 
@@ -57,10 +78,19 @@ function translate(message: string, language: Locale, depth: number): string {
   if (message.trimStart().startsWith('[')) {
     try {
       const issues: unknown = JSON.parse(message)
-      if (Array.isArray(issues) && issues.length && issues.every((issue: unknown): issue is { message: string; path: unknown[] } =>
-        issue !== null && typeof issue === 'object'
-        && 'message' in issue && typeof issue.message === 'string'
-        && 'path' in issue && Array.isArray(issue.path))) {
+      if (
+        Array.isArray(issues) &&
+        issues.length &&
+        issues.every(
+          (issue: unknown): issue is { message: string; path: unknown[] } =>
+            issue !== null &&
+            typeof issue === 'object' &&
+            'message' in issue &&
+            typeof issue.message === 'string' &&
+            'path' in issue &&
+            Array.isArray(issue.path),
+        )
+      ) {
         let changed = false
         const localized = issues.map(issue => {
           const translated = translate(issue.message, language, depth + 1)
@@ -73,8 +103,16 @@ function translate(message: string, language: Locale, depth: number): string {
       // A port address or arbitrary backend detail is not a validation issue list.
     }
   }
-  if (message.includes('\n')) return message.split('\n').map(line => translate(line, language, depth + 1)).join('\n')
-  if (message.includes('; ')) return message.split('; ').map(part => translate(part, language, depth + 1)).join('; ')
+  if (message.includes('\n'))
+    return message
+      .split('\n')
+      .map(line => translate(line, language, depth + 1))
+      .join('\n')
+  if (message.includes('; '))
+    return message
+      .split('; ')
+      .map(part => translate(part, language, depth + 1))
+      .join('; ')
   const located = /^(.*?)(: |：)(.+)$/.exec(message)
   if (located) {
     const detail = translate(located[3], language, depth + 1)
@@ -82,6 +120,7 @@ function translate(message: string, language: Locale, depth: number): string {
     if (detail !== located[3] || prefix !== located[1]) return `${prefix}: ${detail}`
   }
   const locatedDetail = /^(.*?) — (.+)$/.exec(message)
-  if (locatedDetail) return `${locatedDetail[1]} — ${translate(locatedDetail[2], language, depth + 1)}`
+  if (locatedDetail)
+    return `${locatedDetail[1]} — ${translate(locatedDetail[2], language, depth + 1)}`
   return message
 }

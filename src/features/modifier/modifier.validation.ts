@@ -12,10 +12,18 @@ export type ModifierPlacementIssue = 'unknown' | 'incompatible' | 'invalidLimit'
  * @param existingCount - Instances of this definition already present.
  * @returns Refusal reason, or null for an allowed placement.
  */
-export function modifierPlacementIssue(recipeTypeId: string, modifierId: string, existingCount: number): ModifierPlacementIssue | null {
+export function modifierPlacementIssue(
+  recipeTypeId: string,
+  modifierId: string,
+  existingCount: number,
+): ModifierPlacementIssue | null {
   const definition = getModifierById(modifierId)
   if (!definition) return 'unknown'
-  if (definition.compatible_recipe_types?.length && !definition.compatible_recipe_types.includes(recipeTypeId)) return 'incompatible'
+  if (
+    definition.compatible_recipe_types?.length &&
+    !definition.compatible_recipe_types.includes(recipeTypeId)
+  )
+    return 'incompatible'
   const limit = definition.max_placements ?? 1
   if (!Number.isSafeInteger(limit) || limit < 1) return 'invalidLimit'
   return existingCount >= limit ? 'limit' : null
@@ -25,9 +33,17 @@ export function modifierPlacementIssue(recipeTypeId: string, modifierId: string,
  * @param recipeTypeId - Declared recipe type.
  * @param instances - Exact modifier sequence.
  */
-export function validateModifierPlacements(recipeTypeId: string, instances: readonly ActiveModifier[]): void {
+export function validateModifierPlacements(
+  recipeTypeId: string,
+  instances: readonly ActiveModifier[],
+): void {
   const counts = new Map<string, number>()
-  const messages = { unknown: 'Unknown modifier', incompatible: 'Incompatible modifier', invalidLimit: 'Invalid modifier placement limit', limit: 'Too many modifier placements' }
+  const messages = {
+    unknown: 'Unknown modifier',
+    incompatible: 'Incompatible modifier',
+    invalidLimit: 'Invalid modifier placement limit',
+    limit: 'Too many modifier placements',
+  }
   for (const instance of instances) {
     const count = counts.get(instance.definition_id) ?? 0
     const issue = modifierPlacementIssue(recipeTypeId, instance.definition_id, count)
@@ -40,18 +56,27 @@ export function validateModifierPlacements(recipeTypeId: string, instances: read
  * @param instances - Complete sequence, including type defaults.
  */
 export function validateModifierSequence(instances: readonly ActiveModifier[]): void {
-  if (new Set(instances.map(instance => instance.instance_id)).size !== instances.length) throw new Error('Duplicate modifier instance identity')
+  if (new Set(instances.map(instance => instance.instance_id)).size !== instances.length)
+    throw new Error('Duplicate modifier instance identity')
   const positions = new Map(instances.map((instance, index) => [instance.definition_id, index]))
   for (const [index, instance] of instances.entries()) {
     const definition = getModifierById(instance.definition_id)
-    if (!definition || definition.apiVersion !== 2 || !Number.isSafeInteger(definition.version) || definition.version < 1) throw new Error(`Unsupported modifier: ${instance.definition_id}`)
+    if (
+      !definition ||
+      definition.apiVersion !== 2 ||
+      !Number.isSafeInteger(definition.version) ||
+      definition.version < 1
+    )
+      throw new Error(`Unsupported modifier: ${instance.definition_id}`)
     for (const dependency of definition.requires ?? []) {
       if (!positions.has(dependency)) throw new Error(`${definition.id} requires ${dependency}`)
     }
-    for (const dependency of [...definition.after ?? [], ...definition.requires ?? []]) {
-      if (!getModifierById(dependency)) throw new Error(`Unknown modifier dependency: ${dependency}`)
+    for (const dependency of [...(definition.after ?? []), ...(definition.requires ?? [])]) {
+      if (!getModifierById(dependency))
+        throw new Error(`Unknown modifier dependency: ${dependency}`)
       const position = positions.get(dependency)
-      if (position !== undefined && position >= index) throw new Error(`${definition.id} must run after ${dependency}`)
+      if (position !== undefined && position >= index)
+        throw new Error(`${definition.id} must run after ${dependency}`)
     }
   }
 }
@@ -66,7 +91,10 @@ export function validateModifierInstances(instances: readonly ActiveModifier[]):
     try {
       validateModifierState(definition, instance.uiState)
     } catch (cause) {
-      throw new Error(`Invalid modifier state: ${instance.instance_id} (${instance.definition_id}): ${errorMessage(cause)}`, { cause })
+      throw new Error(
+        `Invalid modifier state: ${instance.instance_id} (${instance.definition_id}): ${errorMessage(cause)}`,
+        { cause },
+      )
     }
   }
 }
@@ -75,11 +103,15 @@ export function validateModifierInstances(instances: readonly ActiveModifier[]):
  * @param definition - Modifier whose UI schema owns the parameter contract.
  * @param state - Persisted or editor state for this instance.
  */
-export function validateModifierState(definition: RecipeModifierDefinition, state: Readonly<Record<string, unknown>>): void {
+export function validateModifierState(
+  definition: RecipeModifierDefinition,
+  state: Readonly<Record<string, unknown>>,
+): void {
   for (const control of definition.ui_schema) {
     const raw = Object.hasOwn(state, control.key) ? state[control.key] : control.defaultValue
     if (control.type === 'toggle') {
-      if (typeof raw !== 'boolean') throw new Error(`Invalid ${definition.id}.${control.key}: expected boolean`)
+      if (typeof raw !== 'boolean')
+        throw new Error(`Invalid ${definition.id}.${control.key}: expected boolean`)
       continue
     }
     if (control.type === 'select') {
@@ -89,12 +121,20 @@ export function validateModifierState(definition: RecipeModifierDefinition, stat
       }
       continue
     }
-    const value = typeof raw === 'number' ? raw
-      : typeof raw === 'string' && raw.trim() ? Number(raw) : Number.NaN
-    if (!Number.isFinite(value)
-      || (control.min !== undefined && value < control.min)
-      || (control.max !== undefined && value > control.max)) {
-      throw new Error(`Invalid ${definition.id}.${control.key}: expected a finite number in its declared range`)
+    const value =
+      typeof raw === 'number'
+        ? raw
+        : typeof raw === 'string' && raw.trim()
+          ? Number(raw)
+          : Number.NaN
+    if (
+      !Number.isFinite(value) ||
+      (control.min !== undefined && value < control.min) ||
+      (control.max !== undefined && value > control.max)
+    ) {
+      throw new Error(
+        `Invalid ${definition.id}.${control.key}: expected a finite number in its declared range`,
+      )
     }
   }
 }

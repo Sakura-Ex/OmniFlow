@@ -11,14 +11,37 @@ import styles from './GraphIssuesPanel.module.css'
  * @param props.onLocate - Highlight and locate evidence without replacing selection.
  * @returns Repairable edge issue controls, or null.
  */
-export function GraphIssuesPanel({ issues, onLocate }: { issues: TopologyIssue[]; onLocate: (evidence: Partial<ProblemLocation>) => void }) {
+export function GraphIssuesPanel({
+  issues,
+  onLocate,
+}: {
+  issues: TopologyIssue[]
+  onLocate: (evidence: Partial<ProblemLocation>) => void
+}) {
   useTranslation()
   if (!issues.length) return null
-  return <aside className={styles.panel} aria-label={t('problem.structureCount', { count: issues.length })}>
-    <strong>{t('problem.structureCount', { count: issues.length })}</strong>
-    <p>{t('problem.structureHint')}</p>
-    {issues.map((issue, index) => <button className={styles.issue} key={`${issue.edgeId ?? issue.nodeId ?? issue.portKey}:${index}`} onClick={() => onLocate({
-      nodeIds: issue.nodeId ? [issue.nodeId] : [], edgeIds: issue.edgeId ? [issue.edgeId] : [], portKeys: issue.portKey ? [issue.portKey] : [],
-    })}>{issue.edgeId ?? issue.nodeId ?? issue.portKey ?? ''} {translateDiagnostic(issue.message)}</button>)}
-  </aside>
+  return (
+    <aside
+      className={styles.panel}
+      aria-label={t('problem.structureCount', { count: issues.length })}
+    >
+      <strong>{t('problem.structureCount', { count: issues.length })}</strong>
+      <p>{t('problem.structureHint')}</p>
+      {issues.map((issue, index) => (
+        <button
+          className={styles.issue}
+          key={`${issue.edgeId ?? issue.nodeId ?? issue.portKey}:${index}`}
+          onClick={() =>
+            onLocate({
+              nodeIds: issue.nodeId ? [issue.nodeId] : [],
+              edgeIds: issue.edgeId ? [issue.edgeId] : [],
+              portKeys: issue.portKey ? [issue.portKey] : [],
+            })
+          }
+        >
+          {issue.edgeId ?? issue.nodeId ?? issue.portKey ?? ''} {translateDiagnostic(issue.message)}
+        </button>
+      ))}
+    </aside>
+  )
 }

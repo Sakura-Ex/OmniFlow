@@ -21,7 +21,10 @@ export interface TopologicalNets {
  * @returns Deterministic net lookup and port provenance.
  * @param key - Stable port address.
  */
-const suffix = (key: string) => Array.from(key).map((c) => c.codePointAt(0)!.toString(16).padStart(6, '0')).join('')
+const suffix = (key: string) =>
+  Array.from(key)
+    .map(c => c.codePointAt(0)!.toString(16).padStart(6, '0'))
+    .join('')
 
 /**
  * Resolve each independent final port, then form deterministic shared nets.
@@ -32,7 +35,12 @@ const suffix = (key: string) => Array.from(key).map((c) => c.codePointAt(0)!.toS
  * @param recipes - Authoritative recipes keyed by node identity.
  * @param environment - Serializable environment, definitions and prefixes.
  */
-export function buildTopologicalNets(nodes: Node[], edges: Edge[], recipes: Map<string, RecipeNodeData>, environment: UnitSnapshot = DEFAULT_UNIT_SNAPSHOT): TopologicalNets {
+export function buildTopologicalNets(
+  nodes: Node[],
+  edges: Edge[],
+  recipes: Map<string, RecipeNodeData>,
+  environment: UnitSnapshot = DEFAULT_UNIT_SNAPSHOT,
+): TopologicalNets {
   const ports = graphPorts(nodes, Object.fromEntries(recipes), environment)
   const parent = new Map<string, string>()
   const connected = new Set<string>()
@@ -46,7 +54,8 @@ export function buildTopologicalNets(nodes: Node[], edges: Edge[], recipes: Map<
     if (issue) throw new Error(`Edge ${edge.id}: ${issue}`)
     const a = portKey(edge.source, edge.sourceHandle!)
     const b = portKey(edge.target, edge.targetHandle!)
-    const ra = find(a), rb = find(b)
+    const ra = find(a),
+      rb = find(b)
     if (ra !== rb) parent.set(ra < rb ? rb : ra, ra < rb ? ra : rb)
     connected.add(a)
     connected.add(b)
@@ -55,9 +64,12 @@ export function buildTopologicalNets(nodes: Node[], edges: Edge[], recipes: Map<
   const nets = new Map<string, Set<string>>()
   for (const p of ports) {
     const key = portKey(p.nodeId, p.portId)
-    const name = p.port.routing_mode === 'global'
-      ? buildGlobalName(p.resourceId)
-      : connected.has(key) ? buildNetName(p.resourceId, suffix(find(key))) : buildVoidName(suffix(key), p.resourceId)
+    const name =
+      p.port.routing_mode === 'global'
+        ? buildGlobalName(p.resourceId)
+        : connected.has(key)
+          ? buildNetName(p.resourceId, suffix(find(key)))
+          : buildVoidName(suffix(key), p.resourceId)
     lookup.set(key, name)
     if (!nets.has(name)) nets.set(name, new Set())
     nets.get(name)!.add(key)

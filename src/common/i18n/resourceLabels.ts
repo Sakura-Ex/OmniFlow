@@ -16,7 +16,11 @@ const builtInCategories: Record<string, readonly [string, string]> = {
  * @param locale Optional captured UI locale for memoized callers.
  * @returns Presentation-only category label.
  */
-export function categoryDisplayName(id: string, displayName: string, locale: Locale = getLocale()): string {
+export function categoryDisplayName(
+  id: string,
+  displayName: string,
+  locale: Locale = getLocale(),
+): string {
   const builtin = builtInCategories[id]
   return builtin && displayName === builtin[0] ? builtin[locale === 'en' ? 1 : 0] : displayName
 }

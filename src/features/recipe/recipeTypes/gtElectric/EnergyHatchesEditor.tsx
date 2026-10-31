@@ -31,9 +31,14 @@ export function EnergyHatchesEditor({ value, onChange }: RecipeTypeTraitEditorPr
             <Combobox
               aria-label={t('canvas.energyHatches')}
               value={row.tier}
-              options={GT_VOLTAGE_TIERS.map(tier => ({ value: tier.id, label: `${tier.id} (${tier.euPerAmp} EU/A)` }))}
+              options={GT_VOLTAGE_TIERS.map(tier => ({
+                value: tier.id,
+                label: `${tier.id} (${tier.euPerAmp} EU/A)`,
+              }))}
               onChange={value => {
-                const nextRows = hatchRows.map((entry, idx) => (idx === rowIndex ? { ...entry, tier: value } : entry))
+                const nextRows = hatchRows.map((entry, idx) =>
+                  idx === rowIndex ? { ...entry, tier: value } : entry,
+                )
                 updateHatchRows(nextRows)
               }}
             />
@@ -43,8 +48,10 @@ export function EnergyHatchesEditor({ value, onChange }: RecipeTypeTraitEditorPr
                 min={1}
                 step={1}
                 value={row.amps}
-                onChange={(e) => {
-                  const nextRows = hatchRows.map((entry, idx) => (idx === rowIndex ? { ...entry, amps: Number(e.target.value) || 0 } : entry))
+                onChange={e => {
+                  const nextRows = hatchRows.map((entry, idx) =>
+                    idx === rowIndex ? { ...entry, amps: Number(e.target.value) || 0 } : entry,
+                  )
                   updateHatchRows(nextRows)
                 }}
               />
@@ -69,11 +76,14 @@ export function EnergyHatchesEditor({ value, onChange }: RecipeTypeTraitEditorPr
           type="button"
           onClick={() => updateHatchRows(hatchRows.concat({ tier: 'LV', amps: 1 }))}
         >
-          <Icon name="plus" size={14} />  {t('canvas.add_energy_hatch')}
+          <Icon name="plus" size={14} /> {t('canvas.add_energy_hatch')}
         </button>
       </div>
       <div className={es['recipe-settings__multiblock-summary']} style={{ marginTop: 6 }}>
-        <span><Icon name="bolt" size={14} />  {t('canvas.total_energy_pool')} {totalEuPerTick} EU/t {highestTier !== 'N/A' ? `(${highestTier})` : ''}</span>
+        <span>
+          <Icon name="bolt" size={14} /> {t('canvas.total_energy_pool')} {totalEuPerTick} EU/t{' '}
+          {highestTier !== 'N/A' ? `(${highestTier})` : ''}
+        </span>
       </div>
     </div>
   )

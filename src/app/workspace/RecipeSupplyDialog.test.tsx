@@ -1,35 +1,98 @@
 // @vitest-environment jsdom
 import { beforeEach, expect, it, vi } from 'vitest'
 import { act } from 'react'
-import { button, click, change, eventually, mount, required, key, modal } from '../../../tests/helpers/reactDom'
+import {
+  button,
+  click,
+  change,
+  eventually,
+  mount,
+  required,
+  key,
+  modal,
+} from '../../../tests/helpers/reactDom'
 import type { RecipeLibraryEntry } from '@/common/types/recipeLibrary'
 import type { RecipeInstantiationPlan } from '@/features/recipe-library/instantiation'
 import { createBlankDocument } from '@/features/file-io/createBlankDocument'
-import { readRecipeLibrary, type InspectedRecipeLibrarySnapshot } from '@/features/recipe-library/library'
-import { getRecipeSupplyTarget, previewRecipeSupply, connectRecipeSupply } from '@/features/recipe-library/recipeSupply'
+import {
+  readRecipeLibrary,
+  type InspectedRecipeLibrarySnapshot,
+} from '@/features/recipe-library/library'
+import {
+  getRecipeSupplyTarget,
+  previewRecipeSupply,
+  connectRecipeSupply,
+} from '@/features/recipe-library/recipeSupply'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { RecipeSupplyDialog } from './RecipeSupplyDialog'
-vi.mock('@/common/i18n', () => ({ useTranslation: () => ({ locale: 'en', t: (key: string) => key }) }))
-vi.mock('@/features/recipe-library/library', async original => ({ ...await original<typeof import('@/features/recipe-library/library')>(), readRecipeLibrary: vi.fn(), currentLibraryEntries: (snapshot: { entries: RecipeLibraryEntry[] }) => snapshot.entries }))
-vi.mock('@/features/recipe-library/recipeSupply', () => ({ getRecipeSupplyTarget: vi.fn(), previewRecipeSupply: vi.fn(), connectRecipeSupply: vi.fn() }))
-const address = { nodeId: 'target', portId: 'in' }, getPosition = () => ({ x: 100, y: 200 })
-const onClose = vi.fn(), onInstantiate = vi.fn<(plan: RecipeInstantiationPlan) => Promise<void>>()
-const render = () => mount(<RecipeSupplyDialog address={address} getPosition={getPosition} onClose={onClose} onInstantiate={onInstantiate} />)
+vi.mock('@/common/i18n', () => ({
+  useTranslation: () => ({ locale: 'en', t: (key: string) => key }),
+}))
+vi.mock('@/features/recipe-library/library', async original => ({
+  ...(await original<typeof import('@/features/recipe-library/library')>()),
+  readRecipeLibrary: vi.fn(),
+  currentLibraryEntries: (snapshot: { entries: RecipeLibraryEntry[] }) => snapshot.entries,
+}))
+vi.mock('@/features/recipe-library/recipeSupply', () => ({
+  getRecipeSupplyTarget: vi.fn(),
+  previewRecipeSupply: vi.fn(),
+  connectRecipeSupply: vi.fn(),
+}))
+const address = { nodeId: 'target', portId: 'in' },
+  getPosition = () => ({ x: 100, y: 200 })
+const onClose = vi.fn(),
+  onInstantiate = vi.fn<(plan: RecipeInstantiationPlan) => Promise<void>>()
+const render = () =>
+  mount(
+    <RecipeSupplyDialog
+      address={address}
+      getPosition={getPosition}
+      onClose={onClose}
+      onInstantiate={onInstantiate}
+    />,
+  )
 const choose = async () => {
-  await eventually(() => expect(required<HTMLInputElement>('[aria-label="supply.candidate"]').disabled).toBe(false))
+  await eventually(() =>
+    expect(required<HTMLInputElement>('[aria-label="supply.candidate"]').disabled).toBe(false),
+  )
   const input = required<HTMLInputElement>('[aria-label="supply.candidate"]')
-  act(() => input.focus()); change(input, 'Supplier'); key(input, 'Enter')
+  act(() => input.focus())
+  change(input, 'Supplier')
+  key(input, 'Enter')
   expect(button('library.previewNodes').disabled).toBe(false)
 }
-const generate = async () => { click(button('library.previewNodes')); await eventually(() => expect(button('library.previewNodes').disabled).toBe(false)) }
+const generate = async () => {
+  click(button('library.previewNodes'))
+  await eventually(() => expect(button('library.previewNodes').disabled).toBe(false))
+}
 /**
  * Build a minimal library entry whose single output uses the given category.
  * @param category - Resource category of the entry's output.
  * @returns Detached library entry suitable for supply previews.
  */
 function entry(category = 'item'): RecipeLibraryEntry {
-  return { id: category === 'item' ? 'entry' : 'other', sourceId: 'source', recipeId: category, name: 'Supplier', tags: [], contentKey: category, createdAt: '2026-01-01T00:00:00.000Z', environment: createBlankDocument().environment, registry: createBlankDocument().registry,
-    recipe: { recipe_id: category, machine_name: 'Supplier', system: 'custom', recipe_type_id: 'custom_generic', recipe_type_parameters: {}, duration_seconds: 1, inputs: [], outputs: [{ category, id: 'dust', portId: 'out', amount: 1 }], metadata: {} } }
+  return {
+    id: category === 'item' ? 'entry' : 'other',
+    sourceId: 'source',
+    recipeId: category,
+    name: 'Supplier',
+    tags: [],
+    contentKey: category,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    environment: createBlankDocument().environment,
+    registry: createBlankDocument().registry,
+    recipe: {
+      recipe_id: category,
+      machine_name: 'Supplier',
+      system: 'custom',
+      recipe_type_id: 'custom_generic',
+      recipe_type_parameters: {},
+      duration_seconds: 1,
+      inputs: [],
+      outputs: [{ category, id: 'dust', portId: 'out', amount: 1 }],
+      metadata: {},
+    },
+  }
 }
 /** Prepare a valid detached single-node plan for UI choice and lifetime tests.
  * @param outputs - Matching output identities returned by the domain.
@@ -37,66 +100,198 @@ function entry(category = 'item'): RecipeLibraryEntry {
  */
 function preview(outputs = ['out']): ReturnType<typeof previewRecipeSupply> {
   const source = entry()
-  return { outputs: outputs.map(portId => ({ portId, resourceId: 'item:dust' })), plan: { id: 'plan', baseline: 'baseline', libraryReferences: [{ key: 'source:item', entryId: 'entry' }],
-    nodes: [{ id: 'new', type: 'recipeNode', position: getPosition(), data: { ...source.recipe, outputs: outputs.map(portId => ({ category: 'item', id: 'dust', portId, amount: 1 })) } }], edges: [], environment: source.environment, registry: source.registry,
-    globalResources: ['energy:power'], addedUnits: ['extra-unit'], adoptedTicks: [{ source: 40, target: 20 }] } }
+  return {
+    outputs: outputs.map(portId => ({ portId, resourceId: 'item:dust' })),
+    plan: {
+      id: 'plan',
+      baseline: 'baseline',
+      libraryReferences: [{ key: 'source:item', entryId: 'entry' }],
+      nodes: [
+        {
+          id: 'new',
+          type: 'recipeNode',
+          position: getPosition(),
+          data: {
+            ...source.recipe,
+            outputs: outputs.map(portId => ({ category: 'item', id: 'dust', portId, amount: 1 })),
+          },
+        },
+      ],
+      edges: [],
+      environment: source.environment,
+      registry: source.registry,
+      globalResources: ['energy:power'],
+      addedUnits: ['extra-unit'],
+      adoptedTicks: [{ source: 40, target: 20 }],
+    },
+  }
 }
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.mocked(readRecipeLibrary).mockReset().mockResolvedValue({ entries: [entry(), entry('fluid')], heads: [], issues: [], storage: { entryIds: ['entry', 'other'], sourceKeys: [] } })
-  vi.mocked(getRecipeSupplyTarget).mockReset().mockReturnValue({ nodeId: 'target', portId: 'in', direction: 'input', resourceId: 'item:dust', port: { category: 'item', id: 'dust', portId: 'in', amount: 1 } })
+  vi.mocked(readRecipeLibrary)
+    .mockReset()
+    .mockResolvedValue({
+      entries: [entry(), entry('fluid')],
+      heads: [],
+      issues: [],
+      storage: { entryIds: ['entry', 'other'], sourceKeys: [] },
+    })
+  vi.mocked(getRecipeSupplyTarget)
+    .mockReset()
+    .mockReturnValue({
+      nodeId: 'target',
+      portId: 'in',
+      direction: 'input',
+      resourceId: 'item:dust',
+      port: { category: 'item', id: 'dust', portId: 'in', amount: 1 },
+    })
   vi.mocked(previewRecipeSupply).mockReset().mockReturnValue(preview())
-  vi.mocked(connectRecipeSupply).mockReset().mockImplementation(plan => ({ ...plan, edges: [{ id: 'edge', source: 'new', sourceHandle: 'out', target: 'target', targetHandle: 'in' }] }))
+  vi.mocked(connectRecipeSupply)
+    .mockReset()
+    .mockImplementation(plan => ({
+      ...plan,
+      edges: [
+        { id: 'edge', source: 'new', sourceHandle: 'out', target: 'target', targetHandle: 'in' },
+      ],
+    }))
   onInstantiate.mockReset().mockResolvedValue(undefined)
 })
 it('filters exact candidates, previews without writes and applies one connected plan', async () => {
-  const before = useCanvasStore.getState(); render(); await choose()
+  const before = useCanvasStore.getState()
+  render()
+  await choose()
   expect(document.querySelector('[role=listbox]')).toBeNull()
   await generate()
-  expect(previewRecipeSupply).toHaveBeenCalledWith(expect.objectContaining({ id: 'entry' }), address, getPosition(), false)
-  for (const message of ['library.globalBus', 'library.addedUnits', 'library.tickChange']) expect(document.body.textContent).toContain(message)
-  expect(useCanvasStore.getState()).toBe(before); expect(onInstantiate).not.toHaveBeenCalled()
-  click(button('supply.addConnect')); await eventually(() => expect(onClose).toHaveBeenCalledOnce())
-  expect(connectRecipeSupply).toHaveBeenCalledWith(expect.objectContaining({ edges: [] }), address, 'out')
-  expect(onInstantiate).toHaveBeenCalledOnce(); expect(onInstantiate.mock.calls[0]![0].edges).toHaveLength(1)
+  expect(previewRecipeSupply).toHaveBeenCalledWith(
+    expect.objectContaining({ id: 'entry' }),
+    address,
+    getPosition(),
+    false,
+  )
+  for (const message of ['library.globalBus', 'library.addedUnits', 'library.tickChange'])
+    expect(document.body.textContent).toContain(message)
+  expect(useCanvasStore.getState()).toBe(before)
+  expect(onInstantiate).not.toHaveBeenCalled()
+  click(button('supply.addConnect'))
+  await eventually(() => expect(onClose).toHaveBeenCalledOnce())
+  expect(connectRecipeSupply).toHaveBeenCalledWith(
+    expect.objectContaining({ edges: [] }),
+    address,
+    'out',
+  )
+  expect(onInstantiate).toHaveBeenCalledOnce()
+  expect(onInstantiate.mock.calls[0]![0].edges).toHaveLength(1)
 })
 it('requires a choice for ambiguous output ports and rejects empty previews', async () => {
   vi.mocked(previewRecipeSupply).mockReturnValue(preview(['first', 'second']))
-  render(); await choose(); await generate(); expect(button('supply.addConnect').disabled).toBe(true)
-  change(required<HTMLSelectElement>('[aria-label="supply.output"]'), 'second'); expect(button('supply.addConnect').disabled).toBe(false)
-  vi.mocked(previewRecipeSupply).mockReturnValue(preview([])); await generate()
-  expect(button('supply.addConnect').disabled).toBe(true); expect(onInstantiate).not.toHaveBeenCalled()
+  render()
+  await choose()
+  await generate()
+  expect(button('supply.addConnect').disabled).toBe(true)
+  change(required<HTMLSelectElement>('[aria-label="supply.output"]'), 'second')
+  expect(button('supply.addConnect').disabled).toBe(false)
+  vi.mocked(previewRecipeSupply).mockReturnValue(preview([]))
+  await generate()
+  expect(button('supply.addConnect').disabled).toBe(true)
+  expect(onInstantiate).not.toHaveBeenCalled()
 })
 it('retains preview failures, re-previews TPS adoption and preserves target/library errors', async () => {
-  render(); await choose(); vi.mocked(previewRecipeSupply).mockImplementationOnce(() => { throw new Error('TPS differs') }); await generate()
+  render()
+  await choose()
+  vi.mocked(previewRecipeSupply).mockImplementationOnce(() => {
+    throw new Error('TPS differs')
+  })
+  await generate()
   expect(required('[role=alert]').textContent).toBe('TPS differs')
-  click(required<HTMLInputElement>('input[type=checkbox]')); await generate()
-  expect(previewRecipeSupply).toHaveBeenLastCalledWith(expect.anything(), address, getPosition(), true)
-  vi.mocked(connectRecipeSupply).mockImplementationOnce(() => { throw new Error('Target changed') })
-  click(button('supply.addConnect')); await eventually(() => expect(required('[role=alert]').textContent).toBe('Target changed'))
-  expect(onInstantiate).not.toHaveBeenCalled(); expect(onClose).not.toHaveBeenCalled()
-  onInstantiate.mockRejectedValueOnce(new Error('Library head changed')); click(button('supply.addConnect'))
-  await eventually(() => expect(required('[role=alert]').textContent).toBe('Library head changed')); expect(onClose).not.toHaveBeenCalled()
+  click(required<HTMLInputElement>('input[type=checkbox]'))
+  await generate()
+  expect(previewRecipeSupply).toHaveBeenLastCalledWith(
+    expect.anything(),
+    address,
+    getPosition(),
+    true,
+  )
+  vi.mocked(connectRecipeSupply).mockImplementationOnce(() => {
+    throw new Error('Target changed')
+  })
+  click(button('supply.addConnect'))
+  await eventually(() => expect(required('[role=alert]').textContent).toBe('Target changed'))
+  expect(onInstantiate).not.toHaveBeenCalled()
+  expect(onClose).not.toHaveBeenCalled()
+  onInstantiate.mockRejectedValueOnce(new Error('Library head changed'))
+  click(button('supply.addConnect'))
+  await eventually(() => expect(required('[role=alert]').textContent).toBe('Library head changed'))
+  expect(onClose).not.toHaveBeenCalled()
 })
-it.each(['initial', 'preview'] as const)('ignores delayed %s reads after unmount and blocks duplicate generation', async phase => {
-  let resolve!: (value: InspectedRecipeLibrarySnapshot) => void
-  const read = new Promise<InspectedRecipeLibrarySnapshot>(done => { resolve = done })
-  if (phase === 'initial') vi.mocked(readRecipeLibrary).mockReturnValueOnce(read)
-  const root = render()
-  if (phase === 'preview') { await choose(); vi.mocked(readRecipeLibrary).mockReturnValueOnce(read); click(button('library.previewNodes')); click(button('library.previewNodes')); expect(readRecipeLibrary).toHaveBeenCalledTimes(2) }
-  void act(() => required('dialog').dispatchEvent(new Event('cancel', { cancelable: true })))
-  root.unmount(); await act(async () => { resolve({ entries: [entry()], heads: [], issues: [], storage: { entryIds: ['entry'], sourceKeys: [] } }); await read })
-  expect(previewRecipeSupply).not.toHaveBeenCalled(); expect(modal.close).toHaveBeenCalledOnce()
-})
+it.each(['initial', 'preview'] as const)(
+  'ignores delayed %s reads after unmount and blocks duplicate generation',
+  async phase => {
+    let resolve!: (value: InspectedRecipeLibrarySnapshot) => void
+    const read = new Promise<InspectedRecipeLibrarySnapshot>(done => {
+      resolve = done
+    })
+    if (phase === 'initial') vi.mocked(readRecipeLibrary).mockReturnValueOnce(read)
+    const root = render()
+    if (phase === 'preview') {
+      await choose()
+      vi.mocked(readRecipeLibrary).mockReturnValueOnce(read)
+      click(button('library.previewNodes'))
+      click(button('library.previewNodes'))
+      expect(readRecipeLibrary).toHaveBeenCalledTimes(2)
+    }
+    void act(() => required('dialog').dispatchEvent(new Event('cancel', { cancelable: true })))
+    root.unmount()
+    await act(async () => {
+      resolve({
+        entries: [entry()],
+        heads: [],
+        issues: [],
+        storage: { entryIds: ['entry'], sourceKeys: [] },
+      })
+      await read
+    })
+    expect(previewRecipeSupply).not.toHaveBeenCalled()
+    expect(modal.close).toHaveBeenCalledOnce()
+  },
+)
 it('renders preview quantity units without exposing generated identities', async () => {
-  const planned = preview(), node = planned.plan.nodes[0]!
+  const planned = preview(),
+    node = planned.plan.nodes[0]!
   node.id = 'generated-node-id-that-should-not-be-visible'
   node.data.outputs = [
-    { category: 'item', id: 'dust', amount: 2, time_base: 'rate_per_sec', portId: 'out', unit: [{ baseUnitId: 'g', prefixId: 'k', exponent: 1 }] },
-    { category: 'item', id: 'dust', amount: 3, time_base: 'rate_per_sec', portId: 'grams', unit: [{ baseUnitId: 'g', exponent: 1 }] },
-    { category: 'energy', id: 'power', amount: 15, time_base: 'rate_per_sec', portId: 'power', unit: [{ baseUnitId: 'W', exponent: 1 }] },
+    {
+      category: 'item',
+      id: 'dust',
+      amount: 2,
+      time_base: 'rate_per_sec',
+      portId: 'out',
+      unit: [{ baseUnitId: 'g', prefixId: 'k', exponent: 1 }],
+    },
+    {
+      category: 'item',
+      id: 'dust',
+      amount: 3,
+      time_base: 'rate_per_sec',
+      portId: 'grams',
+      unit: [{ baseUnitId: 'g', exponent: 1 }],
+    },
+    {
+      category: 'energy',
+      id: 'power',
+      amount: 15,
+      time_base: 'rate_per_sec',
+      portId: 'power',
+      unit: [{ baseUnitId: 'W', exponent: 1 }],
+    },
   ]
-  vi.mocked(previewRecipeSupply).mockReturnValue(planned); render(); await choose(); await generate()
+  vi.mocked(previewRecipeSupply).mockReturnValue(planned)
+  render()
+  await choose()
+  await generate()
   const text = document.body.textContent
-  expect(text).toContain('2 kg/s'); expect(text).toContain('3 g/s'); expect(text).toContain('15 W'); expect(text).not.toContain('W/s'); expect(text).not.toContain(node.id)
+  expect(text).toContain('2 kg/s')
+  expect(text).toContain('3 g/s')
+  expect(text).toContain('15 W')
+  expect(text).not.toContain('W/s')
+  expect(text).not.toContain(node.id)
 })

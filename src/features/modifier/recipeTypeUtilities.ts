@@ -9,15 +9,31 @@ import { deriveRecipeTypeUtilities, getRecipeTypeDefinition } from '@/data/recip
  * @param preserveExplicit - Retain allowed explicit values even when they currently equal defaults.
  * @returns Only permitted, meaningful instance overrides.
  */
-function validateOverrides(data: RecipeNodeData, port: Resource, patch: Partial<Resource>, preserveExplicit = false): UtilityOverrides {
-  const definition = getRecipeTypeDefinition(data.recipe_type_id).fixed_utilities[port._uid!.slice('utility-'.length)]
+function validateOverrides(
+  data: RecipeNodeData,
+  port: Resource,
+  patch: Partial<Resource>,
+  preserveExplicit = false,
+): UtilityOverrides {
+  const definition = getRecipeTypeDefinition(data.recipe_type_id).fixed_utilities[
+    port._uid!.slice('utility-'.length)
+  ]
   const editable = new Set<string>(definition.editable_fields ?? [])
-  const defaults: Record<string, unknown> = { is_utility_output: definition.io === 'output', routing_locked: false, consumable: true, probability: 1 }
+  const defaults: Record<string, unknown> = {
+    is_utility_output: definition.io === 'output',
+    routing_locked: false,
+    consumable: true,
+    probability: 1,
+  }
   const result: Partial<Resource> = {}
   for (const [key, value] of Object.entries(patch)) {
     if (value === undefined) continue
     const expected = port[key] ?? defaults[key]
-    if (JSON.stringify(value) === JSON.stringify(expected) && !(preserveExplicit && editable.has(key))) continue
+    if (
+      JSON.stringify(value) === JSON.stringify(expected) &&
+      !(preserveExplicit && editable.has(key))
+    )
+      continue
     if (!editable.has(key)) throw new Error(`Fixed recipe type port field: ${port._uid}.${key}`)
     result[key] = value
   }
@@ -30,8 +46,14 @@ function validateOverrides(data: RecipeNodeData, port: Resource, patch: Partial<
  */
 export function captureRecipeTypeUtilityOverrides(input: RecipeNodeData): RecipeNodeData {
   const definition = getRecipeTypeDefinition(input.recipe_type_id)
-  const data = { ...input, recipe_type_parameters: definition.parseParameters(input.recipe_type_parameters ?? {}) }
-  const defaults = deriveRecipeTypeUtilities(data.recipe_type_id!, data.recipe_type_parameters ?? {})
+  const data = {
+    ...input,
+    recipe_type_parameters: definition.parseParameters(input.recipe_type_parameters ?? {}),
+  }
+  const defaults = deriveRecipeTypeUtilities(
+    data.recipe_type_id!,
+    data.recipe_type_parameters ?? {},
+  )
   const overrides: NonNullable<RecipeNodeData['recipe_type_utility_overrides']> = {}
   for (const [generated, existing] of [
     [defaults.utilityInputs, data.base_utility_inputs ?? data.base_inputs ?? data.inputs],
@@ -39,12 +61,22 @@ export function captureRecipeTypeUtilityOverrides(input: RecipeNodeData): Recipe
   ] as const) {
     const consumed = new Set<Resource>()
     for (const port of generated) {
-      const match = existing.find(candidate => !consumed.has(candidate) && candidate._uid === port._uid)
-        ?? existing.find(candidate => !consumed.has(candidate) && candidate.utility_type === port.utility_type)
+      const match =
+        existing.find(candidate => !consumed.has(candidate) && candidate._uid === port._uid) ??
+        existing.find(
+          candidate => !consumed.has(candidate) && candidate.utility_type === port.utility_type,
+        )
       if (!match) continue
       consumed.add(match)
       const explicit = data.recipe_type_utility_overrides?.[port._uid!] ?? {}
-      const patch = Object.fromEntries(Object.entries(match).filter(([key, value]) => !['portId', '_uid'].includes(key) && value !== undefined && (Object.hasOwn(explicit, key) || JSON.stringify(value) !== JSON.stringify(port[key]))))
+      const patch = Object.fromEntries(
+        Object.entries(match).filter(
+          ([key, value]) =>
+            !['portId', '_uid'].includes(key) &&
+            value !== undefined &&
+            (Object.hasOwn(explicit, key) || JSON.stringify(value) !== JSON.stringify(port[key])),
+        ),
+      )
       const override = validateOverrides(data, port, patch, true)
       if (Object.keys(override).length > 0) overrides[port._uid!] = override
     }
@@ -57,11 +89,22 @@ export function captureRecipeTypeUtilityOverrides(input: RecipeNodeData): Recipe
  * @returns Material inputs, generated/custom utilities and canonical overrides.
  */
 export function resolveRecipeTypeUtilities(input: RecipeNodeData) {
-  const data = input.recipe_type_utility_overrides === undefined ? captureRecipeTypeUtilityOverrides(input) : input
-  const defaults = deriveRecipeTypeUtilities(data.recipe_type_id!, data.recipe_type_parameters ?? {})
-  const knownKeys = new Set([...defaults.utilityInputs, ...defaults.utilityOutputs].map(port => port._uid!))
-  const knownTypes = new Set([...defaults.utilityInputs, ...defaults.utilityOutputs].map(port => port.utility_type!))
-  const isReserved = (port: Resource) => knownKeys.has(port._uid ?? '') || knownTypes.has(port.utility_type ?? '')
+  const data =
+    input.recipe_type_utility_overrides === undefined
+      ? captureRecipeTypeUtilityOverrides(input)
+      : input
+  const defaults = deriveRecipeTypeUtilities(
+    data.recipe_type_id!,
+    data.recipe_type_parameters ?? {},
+  )
+  const knownKeys = new Set(
+    [...defaults.utilityInputs, ...defaults.utilityOutputs].map(port => port._uid!),
+  )
+  const knownTypes = new Set(
+    [...defaults.utilityInputs, ...defaults.utilityOutputs].map(port => port.utility_type!),
+  )
+  const isReserved = (port: Resource) =>
+    knownKeys.has(port._uid ?? '') || knownTypes.has(port.utility_type ?? '')
   const rawInputs = data.base_inputs ?? data.inputs
   for (const port of rawInputs) {
     if (isReserved(port)) {
@@ -69,7 +112,8 @@ export function resolveRecipeTypeUtilities(input: RecipeNodeData) {
     }
   }
   for (const port of data.base_outputs ?? data.outputs) {
-    if (isReserved(port)) throw new Error(`Misplaced recipe type port: ${port._uid ?? port.utility_type}`)
+    if (isReserved(port))
+      throw new Error(`Misplaced recipe type port: ${port._uid ?? port.utility_type}`)
   }
   for (const key of Object.keys(data.recipe_type_utility_overrides ?? {})) {
     if (!knownKeys.has(key)) throw new Error(`Unknown recipeType utility override: ${key}`)
@@ -77,23 +121,35 @@ export function resolveRecipeTypeUtilities(input: RecipeNodeData) {
   const merge = (generated: Resource[], existing: Resource[]) => {
     const consumed = new Set<Resource>()
     const result = generated.map(port => {
-      const match = existing.find(candidate => !consumed.has(candidate) && candidate._uid === port._uid)
-        ?? existing.find(candidate => !consumed.has(candidate) && !knownKeys.has(candidate._uid ?? '') && candidate.utility_type === port.utility_type)
+      const match =
+        existing.find(candidate => !consumed.has(candidate) && candidate._uid === port._uid) ??
+        existing.find(
+          candidate =>
+            !consumed.has(candidate) &&
+            !knownKeys.has(candidate._uid ?? '') &&
+            candidate.utility_type === port.utility_type,
+        )
       if (match) consumed.add(match)
       if (match) {
         const { portId, _uid, ...fields } = match
-        void portId; void _uid
+        void portId
+        void _uid
         validateOverrides(data, port, fields)
       }
-      const overrides = validateOverrides(data, port, data.recipe_type_utility_overrides?.[port._uid!] ?? {}, true)
-      return { ...port, ...overrides,
-        portId: match?.portId,
-        _uid: port._uid }
+      const overrides = validateOverrides(
+        data,
+        port,
+        data.recipe_type_utility_overrides?.[port._uid!] ?? {},
+        true,
+      )
+      return { ...port, ...overrides, portId: match?.portId, _uid: port._uid }
     })
     const custom = existing.filter(port => !consumed.has(port))
     for (const port of custom) {
       if (isReserved(port)) {
-        throw new Error(`Duplicate or misplaced recipe type port: ${port._uid ?? port.utility_type}`)
+        throw new Error(
+          `Duplicate or misplaced recipe type port: ${port._uid ?? port.utility_type}`,
+        )
       }
     }
     return [...result, ...custom]

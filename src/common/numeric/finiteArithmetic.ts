@@ -27,7 +27,8 @@ function result(value: number, nonzero: boolean, context: string): number {
  * @returns Checked product.
  */
 export function multiplyFinite(a: number, b: number, context = 'multiply'): number {
-  operand(a, context); operand(b, context)
+  operand(a, context)
+  operand(b, context)
   return result(a * b, a !== 0 && b !== 0, context)
 }
 
@@ -38,7 +39,8 @@ export function multiplyFinite(a: number, b: number, context = 'multiply'): numb
  * @returns Checked quotient.
  */
 export function divideFinite(a: number, b: number, context = 'divide'): number {
-  operand(a, context); operand(b, context)
+  operand(a, context)
+  operand(b, context)
   if (b === 0) throw new Error(`${context}: division by zero`)
   return result(a / b, a !== 0, context)
 }
@@ -51,7 +53,8 @@ export function divideFinite(a: number, b: number, context = 'divide'): number {
  */
 export function powIntegerFinite(a: number, exponent: number, context = 'power'): number {
   operand(a, context)
-  if (!Number.isSafeInteger(exponent)) throw new Error(`${context}: exponent must be a safe integer`)
+  if (!Number.isSafeInteger(exponent))
+    throw new Error(`${context}: exponent must be a safe integer`)
   if (a === 0 && exponent < 0) throw new Error(`${context}: division by zero`)
   return result(a ** exponent, a !== 0 || exponent === 0, context)
 }

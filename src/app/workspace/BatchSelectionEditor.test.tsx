@@ -9,13 +9,19 @@ vi.mock('@/common/i18n', () => ({ useTranslation: () => ({ t: (key: string) => k
 // Child forms own draft validation; these views expose the chosen editor and
 // accepted selection while the real chooser, combobox and guard handle navigation.
 vi.mock('./BatchMachineLimitsEditor', () => ({
-  BatchMachineLimitsEditor: ({ selection }: { selection: string }) => <output data-editor="machine">{selection}</output>,
+  BatchMachineLimitsEditor: ({ selection }: { selection: string }) => (
+    <output data-editor="machine">{selection}</output>
+  ),
 }))
 vi.mock('./BatchEndpointModesEditor', () => ({
-  BatchEndpointModesEditor: ({ selection }: { selection: string }) => <output data-editor="endpoint">{selection}</output>,
+  BatchEndpointModesEditor: ({ selection }: { selection: string }) => (
+    <output data-editor="endpoint">{selection}</output>
+  ),
 }))
 vi.mock('./BatchModifiersEditor', () => ({
-  BatchModifiersEditor: ({ selection }: { selection: string }) => <output data-editor="modifier">{selection}</output>,
+  BatchModifiersEditor: ({ selection }: { selection: string }) => (
+    <output data-editor="modifier">{selection}</output>
+  ),
 }))
 const selection = '[["a","b"],[]]'
 
@@ -40,9 +46,16 @@ function expectEditor(operation: string) {
 }
 
 it('arbitrates the existing draft before entering modifier editing and cancelling its exit', async () => {
-  const guard = createEditorGuard(), discard = vi.fn()
+  const guard = createEditorGuard(),
+    discard = vi.fn()
   guard.register({ dirty: true, save: () => true, discard })
-  mount(<BatchSelectionEditor selection={selection} getDocumentIdentity={() => 'document'} request={guard.request} />)
+  mount(
+    <BatchSelectionEditor
+      selection={selection}
+      getDocumentIdentity={() => 'document'}
+      request={guard.request}
+    />,
+  )
   choose('modifier')
   expectEditor('machine')
   await act<void>(() => guard.discard())
@@ -57,7 +70,13 @@ it('arbitrates the existing draft before entering modifier editing and cancellin
 it('retains exactly one batch editor when operation switching is cancelled', async () => {
   const guard = createEditorGuard()
   guard.register({ dirty: true, save: () => true, discard: vi.fn() })
-  mount(<BatchSelectionEditor selection={selection} getDocumentIdentity={() => 'document'} request={guard.request} />)
+  mount(
+    <BatchSelectionEditor
+      selection={selection}
+      getDocumentIdentity={() => 'document'}
+      request={guard.request}
+    />,
+  )
   expectEditor('machine')
   choose('endpoint')
   expect(guard.getSnapshot().asking).toBe(true)
@@ -67,9 +86,16 @@ it('retains exactly one batch editor when operation switching is cancelled', asy
 })
 
 it('switches only after the old draft was saved, preserving its accepted selection', async () => {
-  const guard = createEditorGuard(), save = vi.fn(() => true)
+  const guard = createEditorGuard(),
+    save = vi.fn(() => true)
   guard.register({ dirty: true, save, discard: vi.fn() })
-  mount(<BatchSelectionEditor selection={selection} getDocumentIdentity={() => 'document'} request={guard.request} />)
+  mount(
+    <BatchSelectionEditor
+      selection={selection}
+      getDocumentIdentity={() => 'document'}
+      request={guard.request}
+    />,
+  )
   choose('endpoint')
   expectEditor('machine')
   await act(() => guard.save())
@@ -80,7 +106,13 @@ it('switches only after the old draft was saved, preserving its accepted selecti
 it('keeps the old batch editor when draft validation fails', async () => {
   const guard = createEditorGuard()
   guard.register({ dirty: true, save: () => false, discard: vi.fn() })
-  mount(<BatchSelectionEditor selection={selection} getDocumentIdentity={() => 'document'} request={guard.request} />)
+  mount(
+    <BatchSelectionEditor
+      selection={selection}
+      getDocumentIdentity={() => 'document'}
+      request={guard.request}
+    />,
+  )
   choose('endpoint')
   await act(() => guard.save())
   expectEditor('machine')

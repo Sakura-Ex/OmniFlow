@@ -52,32 +52,52 @@ export function useCanvasOperations({
   const isValidConnection = useCallback((connection: Connection) => {
     try {
       const state = useCanvasStore.getState()
-      return !connectionIssue(connection, graphPorts(state.nodes.filter((n) => n.id === connection.source || n.id === connection.target), useRecipeStore.getState().recipes, useSettingsStore.getState().units))
-    } catch { return false }
+      return !connectionIssue(
+        connection,
+        graphPorts(
+          state.nodes.filter(n => n.id === connection.source || n.id === connection.target),
+          useRecipeStore.getState().recipes,
+          useSettingsStore.getState().units,
+        ),
+      )
+    } catch {
+      return false
+    }
   }, [])
 
-  const onConnect = useCallback((params: Connection) => {
-    if (!isValidConnection(params)) return
-    takeSnapshot()
-    const edge: Edge = {
-      id: `e-${params.source}-${params.sourceHandle || ''}-${params.target}-${params.targetHandle || ''}-${Date.now()}`,
-      source: params.source!,
-      sourceHandle: params.sourceHandle,
-      target: params.target!,
-      targetHandle: params.targetHandle,
-      type: 'default',
-    }
-    setEdges(addEdge(edge, useCanvasStore.getState().edges))
-  }, [isValidConnection, setEdges, takeSnapshot])
+  const onConnect = useCallback(
+    (params: Connection) => {
+      if (!isValidConnection(params)) return
+      takeSnapshot()
+      const edge: Edge = {
+        id: `e-${params.source}-${params.sourceHandle || ''}-${params.target}-${params.targetHandle || ''}-${Date.now()}`,
+        source: params.source!,
+        sourceHandle: params.sourceHandle,
+        target: params.target!,
+        targetHandle: params.targetHandle,
+        type: 'default',
+      }
+      setEdges(addEdge(edge, useCanvasStore.getState().edges))
+    },
+    [isValidConnection, setEdges, takeSnapshot],
+  )
 
-  const onEdgeDoubleClick = useCallback((_: MouseEvent, edge: Edge) => {
-    takeSnapshot()
-    setEdges(useCanvasStore.getState().edges.filter((e) => e.id !== edge.id))
-  }, [setEdges, takeSnapshot])
+  const onEdgeDoubleClick = useCallback(
+    (_: MouseEvent, edge: Edge) => {
+      takeSnapshot()
+      setEdges(useCanvasStore.getState().edges.filter(e => e.id !== edge.id))
+    },
+    [setEdges, takeSnapshot],
+  )
 
   const handleAddSplitter = useCallback(() => {
     takeSnapshot()
-    useCanvasStore.getState().addNode({ id: makeId(), type: 'splitterNode', position: getViewportCenter(), data: createSplitterData() })
+    useCanvasStore.getState().addNode({
+      id: makeId(),
+      type: 'splitterNode',
+      position: getViewportCenter(),
+      data: createSplitterData(),
+    })
   }, [takeSnapshot, getViewportCenter])
 
   const handleAddSource = useCallback(() => {
@@ -87,8 +107,14 @@ export function useCanvasOperations({
     const newNode: Node = {
       id,
       type: 'sourceNode',
-      position: { x: center.x + (Math.random() - 0.5) * 100, y: center.y + (Math.random() - 0.5) * 100 },
-      data: { mode: 'infinite', ports: [{ id: `item_${id.slice(-4)}`, amount: 100, category: DEFAULT_RESOURCE_CATEGORY }] },
+      position: {
+        x: center.x + (Math.random() - 0.5) * 100,
+        y: center.y + (Math.random() - 0.5) * 100,
+      },
+      data: {
+        mode: 'infinite',
+        ports: [{ id: `item_${id.slice(-4)}`, amount: 100, category: DEFAULT_RESOURCE_CATEGORY }],
+      },
     }
     useCanvasStore.getState().addNode(newNode)
   }, [takeSnapshot, getViewportCenter])
@@ -112,7 +138,10 @@ export function useCanvasOperations({
     const newNode: GraphNodeOf<'recipeNode'> = {
       id,
       type: 'recipeNode',
-      position: { x: center.x + (Math.random() - 0.5) * 100, y: center.y + (Math.random() - 0.5) * 100 },
+      position: {
+        x: center.x + (Math.random() - 0.5) * 100,
+        y: center.y + (Math.random() - 0.5) * 100,
+      },
       data: nodeData,
     }
     useCanvasStore.getState().addRecipeNode(id, nodeData, newNode)
@@ -137,7 +166,10 @@ export function useCanvasOperations({
     const newNode: GraphNodeOf<'recipeNode'> = {
       id,
       type: 'recipeNode',
-      position: { x: center.x + (Math.random() - 0.5) * 100, y: center.y + (Math.random() - 0.5) * 100 },
+      position: {
+        x: center.x + (Math.random() - 0.5) * 100,
+        y: center.y + (Math.random() - 0.5) * 100,
+      },
       data: nodeData,
     }
     useCanvasStore.getState().addRecipeNode(id, nodeData, newNode)
@@ -150,8 +182,14 @@ export function useCanvasOperations({
     const newNode: Node = {
       id,
       type: 'targetNode',
-      position: { x: center.x + (Math.random() - 0.5) * 100, y: center.y + (Math.random() - 0.5) * 100 },
-      data: { mode: 'maximize', ports: [{ id: `demand_${id.slice(-4)}`, amount: 100, category: DEFAULT_RESOURCE_CATEGORY }] },
+      position: {
+        x: center.x + (Math.random() - 0.5) * 100,
+        y: center.y + (Math.random() - 0.5) * 100,
+      },
+      data: {
+        mode: 'maximize',
+        ports: [{ id: `demand_${id.slice(-4)}`, amount: 100, category: DEFAULT_RESOURCE_CATEGORY }],
+      },
     }
     useCanvasStore.getState().addNode(newNode)
   }, [takeSnapshot, getViewportCenter])
@@ -178,21 +216,22 @@ export function useCanvasOperations({
 
   const handleSelectAll = useCallback(() => {
     const state = useCanvasStore.getState()
-    setNodes(state.nodes.map((node) => ({ ...node, selected: true })))
-    setEdges(state.edges.map((edge) => ({ ...edge, selected: true })))
+    setNodes(state.nodes.map(node => ({ ...node, selected: true })))
+    setEdges(state.edges.map(edge => ({ ...edge, selected: true })))
   }, [setEdges, setNodes])
 
   const handleClearSelection = useCallback(() => {
     const state = useCanvasStore.getState()
-    setNodes(state.nodes.map((node) => ({ ...node, selected: false })))
-    setEdges(state.edges.map((edge) => ({ ...edge, selected: false })))
+    setNodes(state.nodes.map(node => ({ ...node, selected: false })))
+    setEdges(state.edges.map(edge => ({ ...edge, selected: false })))
   }, [setEdges, setNodes])
 
   return {
     isValidConnection,
     onConnect,
     onEdgeDoubleClick,
-    handleAddSource, handleAddSplitter,
+    handleAddSource,
+    handleAddSplitter,
     handleAddFurnace,
     handleAddCustomRecipe,
     handleAddTarget,

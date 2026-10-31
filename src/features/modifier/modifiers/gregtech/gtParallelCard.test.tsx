@@ -16,9 +16,17 @@ const render = (state: Record<string, unknown>) => {
     return null
   }
   const onChange = vi.fn()
-  renderToStaticMarkup(createElement(ParallelCardBody, {
-    state, onChange, Field: () => null, Toggle: () => null, Select, Slider: () => null, Input: () => null,
-  }))
+  renderToStaticMarkup(
+    createElement(ParallelCardBody, {
+      state,
+      onChange,
+      Field: () => null,
+      Toggle: () => null,
+      Select,
+      Slider: () => null,
+      Input: () => null,
+    }),
+  )
   return { received: received!, onChange }
 }
 

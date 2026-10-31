@@ -6,7 +6,10 @@ import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useSettingsStore } from './settings.store'
 import { useEdgeDisplayStore } from './edgeDisplay.store'
 
-afterEach(() => { useEdgeDisplayStore.setState({ showLabels: true }); vi.unstubAllGlobals() })
+afterEach(() => {
+  useEdgeDisplayStore.setState({ showLabels: true })
+  vi.unstubAllGlobals()
+})
 
 it('toggles only a local preference without changing document inputs or calculation identity', () => {
   const setItem = vi.fn()
@@ -14,7 +17,13 @@ it('toggles only a local preference without changing document inputs or calculat
   const before = captureDocument()
   const key = () => {
     const canvas = useCanvasStore.getState()
-    return calculationDocumentKey(canvas.nodes, canvas.edges, useRecipeStore.getState().recipes, canvas.networkConfiguration, useSettingsStore.getState().units)
+    return calculationDocumentKey(
+      canvas.nodes,
+      canvas.edges,
+      useRecipeStore.getState().recipes,
+      canvas.networkConfiguration,
+      useSettingsStore.getState().units,
+    )
   }
   const beforeKey = key()
   expect(useEdgeDisplayStore.getState().showLabels).toBe(true)
@@ -26,7 +35,11 @@ it('toggles only a local preference without changing document inputs or calculat
 })
 
 it('continues toggling when local storage is blocked', () => {
-  vi.stubGlobal('localStorage', { setItem: () => { throw new Error('blocked') } })
+  vi.stubGlobal('localStorage', {
+    setItem: () => {
+      throw new Error('blocked')
+    },
+  })
   useEdgeDisplayStore.getState().toggle()
   expect(useEdgeDisplayStore.getState().showLabels).toBe(false)
   useEdgeDisplayStore.getState().toggle()

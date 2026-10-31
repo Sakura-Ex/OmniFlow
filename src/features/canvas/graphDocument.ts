@@ -11,11 +11,17 @@ import { normalizeCanvasNode } from './canvas.validators'
  * @param edges - Canvas edges with persistent port handles.
  * @param recipes - Authoritative recipes keyed by node identity.
  */
-export function normalizeGraph(nodes: Node[], edges: Edge[], recipes: Record<string, RecipeNodeData> = {}) {
+export function normalizeGraph(
+  nodes: Node[],
+  edges: Edge[],
+  recipes: Record<string, RecipeNodeData> = {},
+) {
   const nextRecipes: Record<string, RecipeNodeData> = {}
-  const nextNodes = nodes.map((node) => {
+  const nextNodes = nodes.map(node => {
     const recipe = Object.hasOwn(recipes, node.id) ? recipes[node.id] : undefined
-    const normalized = normalizeCanvasNode(node.type === 'recipeNode' ? { ...node, data: recipe ?? node.data } : node)
+    const normalized = normalizeCanvasNode(
+      node.type === 'recipeNode' ? { ...node, data: recipe ?? node.data } : node,
+    )
     if (normalized.type === 'recipeNode') {
       const recipe = normalized.data
       assertRecipeNodeData(recipe)

@@ -7,12 +7,16 @@ const PlanningEditorContext = createContext<(nodeId?: string) => void>(() => und
 export const PlanningEditorProvider = PlanningEditorContext.Provider
 
 /** The application owns history and commits the sole authoritative boundary configuration. */
-const BoundaryCommitContext = createContext<(nodeId: string, portId: string, boundary: Boundary) => void>(() => undefined)
+const BoundaryCommitContext = createContext<
+  (nodeId: string, portId: string, boundary: Boundary) => void
+>(() => undefined)
 
 /** Provide direct endpoint edits separately, preserving the planning opener function API. */
 export const BoundaryCommitProvider = BoundaryCommitContext.Provider
 
-const BoundaryBatchCommitContext = createContext<(nodeId: string, boundaries: Record<string, Boundary>) => void>(() => undefined)
+const BoundaryBatchCommitContext = createContext<
+  (nodeId: string, boundaries: Record<string, Boundary>) => void
+>(() => undefined)
 
 /** Commit node-wide mode changes as a single history entry. */
 export const BoundaryBatchCommitProvider = BoundaryBatchCommitContext.Provider

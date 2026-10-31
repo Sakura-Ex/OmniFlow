@@ -75,22 +75,27 @@ export function computeAutoFillEndpoints(params: ComputeAutoFillParams): AutoFil
   const computed = runModifierPipeline(recipeNodeData, params.environment ?? DEFAULT_UNIT_SNAPSHOT)
   const canFill = (port: NormalizedResource) => {
     const policy = params.configuration?.ports[portKey(nodeId, portIdentity(port))]
-    return port.routing_mode !== 'global' && port.amount > 0 && port.consumable !== false && port.probability !== 0 && !policy?.boundary && (policy?.semantics.kind ?? 'flow') === 'flow'
+    return (
+      port.routing_mode !== 'global' &&
+      port.amount > 0 &&
+      port.consumable !== false &&
+      port.probability !== 0 &&
+      !policy?.boundary &&
+      (policy?.semantics.kind ?? 'flow') === 'flow'
+    )
   }
   const inputs = [...computed.recipe_inputs, ...computed.utility_inputs].filter(canFill)
   const outputs = [...computed.recipe_outputs, ...computed.utility_outputs].filter(canFill)
-  const recipeNode = allNodes.find((node) => node.id === nodeId)
+  const recipeNode = allNodes.find(node => node.id === nodeId)
   const position = recipeNode?.position ?? { x: 0, y: 0 }
 
-  const missingInputs = inputs.filter((input) =>
-    !allEdges.some(
-      (edge) => edge.target === nodeId && edge.targetHandle === portIdentity(input)
-    )
+  const missingInputs = inputs.filter(
+    input =>
+      !allEdges.some(edge => edge.target === nodeId && edge.targetHandle === portIdentity(input)),
   )
-  const missingOutputs = outputs.filter((output) =>
-    !allEdges.some(
-      (edge) => edge.source === nodeId && edge.sourceHandle === portIdentity(output)
-    )
+  const missingOutputs = outputs.filter(
+    output =>
+      !allEdges.some(edge => edge.source === nodeId && edge.sourceHandle === portIdentity(output)),
   )
 
   if (missingInputs.length === 0 && missingOutputs.length === 0) {
@@ -117,7 +122,24 @@ export function computeAutoFillEndpoints(params: ComputeAutoFillParams): AutoFil
       position: { x: leftX, y },
       data: {
         mode: 'infinite',
-        ports: [{ id: input.id, amount: cachedAmount === undefined ? 9999 : units.fromRate(cachedAmount, input.unit ?? defaultResourceUnit(input.category, input.id), 'rate_per_sec'), unit: input.unit, displayUnit: input.displayUnit, category: input.category, portId: endpointPortId, _uid: generateId() }],
+        ports: [
+          {
+            id: input.id,
+            amount:
+              cachedAmount === undefined
+                ? 9999
+                : units.fromRate(
+                    cachedAmount,
+                    input.unit ?? defaultResourceUnit(input.category, input.id),
+                    'rate_per_sec',
+                  ),
+            unit: input.unit,
+            displayUnit: input.displayUnit,
+            category: input.category,
+            portId: endpointPortId,
+            _uid: generateId(),
+          },
+        ],
       },
     })
 
@@ -145,7 +167,24 @@ export function computeAutoFillEndpoints(params: ComputeAutoFillParams): AutoFil
       position: { x: rightX, y },
       data: {
         mode: 'overflow',
-        ports: [{ id: output.id, amount: cachedAmount === undefined ? 0 : units.fromRate(cachedAmount, output.unit ?? defaultResourceUnit(output.category, output.id), 'rate_per_sec'), unit: output.unit, displayUnit: output.displayUnit, category: output.category, portId: endpointPortId, _uid: generateId() }],
+        ports: [
+          {
+            id: output.id,
+            amount:
+              cachedAmount === undefined
+                ? 0
+                : units.fromRate(
+                    cachedAmount,
+                    output.unit ?? defaultResourceUnit(output.category, output.id),
+                    'rate_per_sec',
+                  ),
+            unit: output.unit,
+            displayUnit: output.displayUnit,
+            category: output.category,
+            portId: endpointPortId,
+            _uid: generateId(),
+          },
+        ],
       },
     })
 

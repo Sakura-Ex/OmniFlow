@@ -1,14 +1,27 @@
-import { NetworkConfigurationSchema, type NetworkPortConfiguration } from '@/common/schemas/network.schema'
+import {
+  NetworkConfigurationSchema,
+  type NetworkPortConfiguration,
+} from '@/common/schemas/network.schema'
 import type { GraphPort } from './graphPorts'
-import { inspectNetworkTopology, type TopologyInspectionInput, type TopologyIssue } from './networkTopology'
+import {
+  inspectNetworkTopology,
+  type TopologyInspectionInput,
+  type TopologyIssue,
+} from './networkTopology'
 import { portKey } from '@/common/utils/portAddress'
 import { resolveMachineLimits, type MachineLimits } from './machineLimits'
 import { SplitterNodeDataSchema } from '@/common/schemas/splitter.schema'
 import { stripCalculationResults } from '@/common/utils/calculationState'
 
 /** Node-owned limits are shown once per network, separate from individual boundary ports. */
-export type NetworkNodeLimits = { nodeId: string; kind: 'machine'; values: MachineLimits }
-  | { nodeId: string; kind: 'splitter'; capacity: number | null; branches: { portId: string; ratio: number }[] }
+export type NetworkNodeLimits =
+  | { nodeId: string; kind: 'machine'; values: MachineLimits }
+  | {
+      nodeId: string
+      kind: 'splitter'
+      capacity: number | null
+      branches: { portId: string; ratio: number }[]
+    }
 
 /** A confirmed member retains its independent gross port and explicit boundary. */
 export interface NetworkMember extends GraphPort {
@@ -61,7 +74,10 @@ export interface NetworkOverview {
  * @param groups - Optional document organization for cross-group membership summaries.
  * @returns Networks indexed by persistent port address, plus complete located diagnostics.
  */
-export function inspectResourceNetworks(input: TopologyInspectionInput, groups: readonly NetworkGroupInput[] = []): NetworkOverview {
+export function inspectResourceNetworks(
+  input: TopologyInspectionInput,
+  groups: readonly NetworkGroupInput[] = [],
+): NetworkOverview {
   const topology = inspectNetworkTopology(input)
   const nodeTypes = new Map(input.nodes.map(node => [node.id, node.type ?? '']))
   const limitsByNode = new Map<string, NetworkNodeLimits>()
@@ -69,61 +85,120 @@ export function inspectResourceNetworks(input: TopologyInspectionInput, groups: 
     try {
       if (node.type === 'recipeNode' && input.recipes[node.id]) {
         const configured = input.configuration.machines[node.id]
-        const policy = configured !== undefined ? NetworkConfigurationSchema.shape.machines.parse({ [node.id]: configured })[node.id] : undefined
+        const policy =
+          configured !== undefined
+            ? NetworkConfigurationSchema.shape.machines.parse({ [node.id]: configured })[node.id]
+            : undefined
         const values = resolveMachineLimits(node.id, input.recipes[node.id], policy)
-        if ([values.installed, values.operatingUpper].some(value => value !== null && (!Number.isFinite(value) || value < 0))) throw new Error('Invalid machine limit')
+        if (
+          [values.installed, values.operatingUpper].some(
+            value => value !== null && (!Number.isFinite(value) || value < 0),
+          )
+        )
+          throw new Error('Invalid machine limit')
         limitsByNode.set(node.id, { nodeId: node.id, kind: 'machine', values })
       } else if (node.type === 'splitterNode') {
         const data = SplitterNodeDataSchema.parse(stripCalculationResults(node.data))
-        limitsByNode.set(node.id, { nodeId: node.id, kind: 'splitter', capacity: data.capacity, branches: data.outputs.map(port => ({ portId: port.portId, ratio: port.ratio })) })
+        limitsByNode.set(node.id, {
+          nodeId: node.id,
+          kind: 'splitter',
+          capacity: data.capacity,
+          branches: data.outputs.map(port => ({ portId: port.portId, ratio: port.ratio })),
+        })
       }
     } catch (error) {
-      topology.issues.push({ kind: 'configuration', nodeId: node.id, message: error instanceof Error ? error.message : String(error) })
+      topology.issues.push({
+        kind: 'configuration',
+        nodeId: node.id,
+        message: error instanceof Error ? error.message : String(error),
+      })
     }
   }
-  for (const id of Object.keys(input.configuration.machines)) if (nodeTypes.get(id) !== 'recipeNode') topology.issues.push({ kind: 'configuration', nodeId: id, message: 'Configuration references missing machine' })
-  const groupByNode = new Map(groups.flatMap(group => group.nodeIds.map(id => [id, group] as const)))
+  for (const id of Object.keys(input.configuration.machines))
+    if (nodeTypes.get(id) !== 'recipeNode')
+      topology.issues.push({
+        kind: 'configuration',
+        nodeId: id,
+        message: 'Configuration references missing machine',
+      })
+  const groupByNode = new Map(
+    groups.flatMap(group => group.nodeIds.map(id => [id, group] as const)),
+  )
   const edgesByNetwork = new Map<string, string[]>()
   for (const edge of topology.validEdges) {
     const id = topology.netByPort.get(portKey(edge.source, edge.sourceHandle!))!
     const edges = edgesByNetwork.get(id) ?? []
-    edges.push(edge.id); edgesByNetwork.set(id, edges)
+    edges.push(edge.id)
+    edgesByNetwork.set(id, edges)
   }
-  const networks = topology.nets.map(net => {
-    const members: NetworkMember[] = net.ports.map(port => {
-      const key = portKey(port.nodeId, port.portId)
-      const configured = input.configuration.ports[key]
-      // Inspection excludes malformed policies; parsing also resolves omitted defaults.
-      const policy = configured
-        ? NetworkConfigurationSchema.shape.ports.valueType.parse(configured)
-        : { scopeId: 'document', busId: 'default', semantics: { kind: 'flow' as const } }
-      return { ...port, key, nodeType: nodeTypes.get(port.nodeId)!, policy }
-    }).sort((a, b) => a.key.localeCompare(b.key))
-    const membership = new Map<string | null, NetworkGroupMembership>()
-    for (const member of members) {
-      const group = groupByNode.get(member.nodeId)
-      const id = group?.id ?? null
-      const summary = membership.get(id) ?? { groupId: id, name: group?.name ?? null, portKeys: [], inputs: [], outputs: [], hasOutsideMembers: false }
-      summary.portKeys.push(member.key)
-      summary[member.direction === 'input' ? 'inputs' : 'outputs'].push(member.key)
-      membership.set(id, summary)
-    }
-    for (const summary of membership.values()) summary.hasOutsideMembers = summary.portKeys.length < members.length
-    const nodeIds = [...new Set(members.map(member => member.nodeId))].sort()
-    const memberKeys = new Set(members.map(member => member.key))
-    const edgeIds = (edgesByNetwork.get(net.id) ?? []).sort()
-    const issues = topology.issues.filter(issue => {
-      if (issue.portKey) return memberKeys.has(issue.portKey)
-      if (issue.nodeId) return nodeIds.includes(issue.nodeId)
-      if (issue.edgeId) {
-        const edge = input.edges.find(edge => edge.id === issue.edgeId)
-        return Boolean(edge && (memberKeys.has(portKey(edge.source, edge.sourceHandle ?? '')) || memberKeys.has(portKey(edge.target, edge.targetHandle ?? ''))))
+  const networks = topology.nets
+    .map(net => {
+      const members: NetworkMember[] = net.ports
+        .map(port => {
+          const key = portKey(port.nodeId, port.portId)
+          const configured = input.configuration.ports[key]
+          // Inspection excludes malformed policies; parsing also resolves omitted defaults.
+          const policy = configured
+            ? NetworkConfigurationSchema.shape.ports.valueType.parse(configured)
+            : { scopeId: 'document', busId: 'default', semantics: { kind: 'flow' as const } }
+          return { ...port, key, nodeType: nodeTypes.get(port.nodeId)!, policy }
+        })
+        .sort((a, b) => a.key.localeCompare(b.key))
+      const membership = new Map<string | null, NetworkGroupMembership>()
+      for (const member of members) {
+        const group = groupByNode.get(member.nodeId)
+        const id = group?.id ?? null
+        const summary = membership.get(id) ?? {
+          groupId: id,
+          name: group?.name ?? null,
+          portKeys: [],
+          inputs: [],
+          outputs: [],
+          hasOutsideMembers: false,
+        }
+        summary.portKeys.push(member.key)
+        summary[member.direction === 'input' ? 'inputs' : 'outputs'].push(member.key)
+        membership.set(id, summary)
       }
-      return true
+      for (const summary of membership.values())
+        summary.hasOutsideMembers = summary.portKeys.length < members.length
+      const nodeIds = [...new Set(members.map(member => member.nodeId))].sort()
+      const memberKeys = new Set(members.map(member => member.key))
+      const edgeIds = (edgesByNetwork.get(net.id) ?? []).sort()
+      const issues = topology.issues.filter(issue => {
+        if (issue.portKey) return memberKeys.has(issue.portKey)
+        if (issue.nodeId) return nodeIds.includes(issue.nodeId)
+        if (issue.edgeId) {
+          const edge = input.edges.find(edge => edge.id === issue.edgeId)
+          return Boolean(
+            edge &&
+            (memberKeys.has(portKey(edge.source, edge.sourceHandle ?? '')) ||
+              memberKeys.has(portKey(edge.target, edge.targetHandle ?? ''))),
+          )
+        }
+        return true
+      })
+      return {
+        id: net.id,
+        resourceId: net.resourceId,
+        routing: net.global ? ('global' as const) : ('wired' as const),
+        ...(net.global
+          ? { scopeId: members[0].policy.scopeId, busId: members[0].policy.busId }
+          : {}),
+        members,
+        nodeIds,
+        edgeIds,
+        groups: [...membership.values()],
+        limits: nodeIds.flatMap(id => (limitsByNode.has(id) ? [limitsByNode.get(id)!] : [])),
+        issues,
+      }
     })
-    return { id: net.id, resourceId: net.resourceId, routing: net.global ? 'global' as const : 'wired' as const,
-      ...(net.global ? { scopeId: members[0].policy.scopeId, busId: members[0].policy.busId } : {}),
-      members, nodeIds, edgeIds, groups: [...membership.values()], limits: nodeIds.flatMap(id => limitsByNode.has(id) ? [limitsByNode.get(id)!] : []), issues }
-  }).sort((a, b) => a.id.localeCompare(b.id))
-  return { networks, networkByPort: new Map(networks.flatMap(network => network.members.map(member => [member.key, network]))), issues: topology.issues }
+    .sort((a, b) => a.id.localeCompare(b.id))
+  return {
+    networks,
+    networkByPort: new Map(
+      networks.flatMap(network => network.members.map(member => [member.key, network])),
+    ),
+    issues: topology.issues,
+  }
 }

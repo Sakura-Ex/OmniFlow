@@ -34,12 +34,18 @@ const READONLY_BASE: React.CSSProperties = {
  * @param root0.Field - Field wrapper component from the card shell.
  * @returns Rendered JSX for the probability output card body.
  */
-export function GtProbabilityOutputCardBody({ state, onChange, readOnly, recipeOutputs, Field }: ModifierCardRenderProps) {
+export function GtProbabilityOutputCardBody({
+  state,
+  onChange,
+  readOnly,
+  recipeOutputs,
+  Field,
+}: ModifierCardRenderProps) {
   const { t } = useTranslation()
-  const categories = useGlobalResourceTable((s) => s.categories)
+  const categories = useGlobalResourceTable(s => s.categories)
   const outputs: Resource[] = recipeOutputs ?? []
 
-  const chanceOutputs = outputs.filter((o) => {
+  const chanceOutputs = outputs.filter(o => {
     const p = o.probability
     return typeof p === 'number' && p > 0 && p < 1
   })
@@ -47,16 +53,23 @@ export function GtProbabilityOutputCardBody({ state, onChange, readOnly, recipeO
   if (chanceOutputs.length === 0) {
     return (
       <Field label={t('editor.chanceOutput')}>
-        <span style={{ color: 'var(--text-muted)', fontFamily: 'var(--mono)', fontSize: 12 }}>{t('editor.chanceHint')}</span>
+        <span style={{ color: 'var(--text-muted)', fontFamily: 'var(--mono)', fontSize: 12 }}>
+          {t('editor.chanceHint')}
+        </span>
       </Field>
     )
   }
 
   return (
     <>
-      {chanceOutputs.map((o) => {
-        const catDisplayName = categoryDisplayName(o.category, categories[o.category]?.displayName ?? o.category)
-        const boostKey = isResourceCategory(o.category) ? getBoostKey(buildResourceId(o.category, o.id)) : undefined
+      {chanceOutputs.map(o => {
+        const catDisplayName = categoryDisplayName(
+          o.category,
+          categories[o.category]?.displayName ?? o.category,
+        )
+        const boostKey = isResourceCategory(o.category)
+          ? getBoostKey(buildResourceId(o.category, o.id))
+          : undefined
         const boostValue = Number((boostKey ? state[boostKey] : undefined) ?? 0)
 
         return (
@@ -67,18 +80,16 @@ export function GtProbabilityOutputCardBody({ state, onChange, readOnly, recipeO
                 readOnly
                 style={{ ...READONLY_BASE, flex: '0 0 60px' }}
               />
-              <input
-                value={o.id}
-                readOnly
-                style={{ ...READONLY_BASE, flex: '1 1 auto' }}
-              />
+              <input value={o.id} readOnly style={{ ...READONLY_BASE, flex: '1 1 auto' }} />
               <input
                 type="number"
                 value={boostValue}
                 min={0}
                 step={0.01}
                 readOnly={readOnly || !boostKey}
-                onChange={(e) => { if (boostKey) onChange(boostKey, Number(e.target.value)) }}
+                onChange={e => {
+                  if (boostKey) onChange(boostKey, Number(e.target.value))
+                }}
                 style={{ flex: '0 0 80px', minWidth: 0 }}
               />
             </div>

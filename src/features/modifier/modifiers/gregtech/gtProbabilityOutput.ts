@@ -13,7 +13,7 @@ const BOOST_KEY_PREFIX = 'boost:'
  * @returns The index in the GT_VOLTAGE_TIERS array, or `-1` if not found.
  */
 function tierIndex(tierId: string): number {
-  return GT_VOLTAGE_TIERS.findIndex((t) => t.id === tierId)
+  return GT_VOLTAGE_TIERS.findIndex(t => t.id === tierId)
 }
 
 /**
@@ -35,7 +35,7 @@ export const gtProbabilityOutputModifier: RecipeModifierDefinition = {
     const baseEu = gtEuPerTick(ctx.baseline.utilityInputs, ctx.baseline.durationSeconds, ctx.units)
     if (baseEu <= 0) return {}
 
-    const recipeTierEntry = GT_VOLTAGE_TIERS.find((t) => t.euPerAmp >= baseEu)
+    const recipeTierEntry = GT_VOLTAGE_TIERS.find(t => t.euPerAmp >= baseEu)
     const recipeTierIdx = recipeTierEntry ? tierIndex(recipeTierEntry.id) : -1
 
     const hatches = toGtHatches(ctx.typeConfiguration.energyHatches)
@@ -48,16 +48,25 @@ export const gtProbabilityOutputModifier: RecipeModifierDefinition = {
     if (tierDiff === 0) return {}
 
     const applyBoost = <T extends Resource>(resources: readonly T[]): T[] =>
-      resources.map((r) => {
+      resources.map(r => {
         const p = r.probability
         if (typeof p !== 'number' || p <= 0 || p >= 1) return { ...r }
 
         const boostKey = `${BOOST_KEY_PREFIX}${buildResourceId(r.category, r.id)}`
         const boost = Number(uiState[boostKey] ?? 0)
-        if (!Number.isFinite(boost) || boost < 0) throw new Error(`Invalid gt_probability_output.${boostKey}: expected a nonnegative finite number`)
+        if (!Number.isFinite(boost) || boost < 0)
+          throw new Error(
+            `Invalid gt_probability_output.${boostKey}: expected a nonnegative finite number`,
+          )
         if (boost === 0) return { ...r }
 
-        const newProb = Math.min(1, sumFinite([p, multiplyFinite(boost, tierDiff, `Probability ${r.id} boost`)], `Probability ${r.id}`))
+        const newProb = Math.min(
+          1,
+          sumFinite(
+            [p, multiplyFinite(boost, tierDiff, `Probability ${r.id} boost`)],
+            `Probability ${r.id}`,
+          ),
+        )
         return { ...r, probability: newProb }
       })
 

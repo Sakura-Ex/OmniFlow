@@ -18,7 +18,7 @@ import styles from './CustomEdge.module.css'
  */
 function resolveEdgeColor(
   categories: Record<string, ResourceCategoryDef>,
-  handleId?: string | null
+  handleId?: string | null,
 ): string {
   if (!handleId) return FALLBACK_CATEGORY.themeColor
   const categoryId = getCategory(handleId)
@@ -64,22 +64,44 @@ export function CustomEdge({
   markerEnd,
 }: EdgeProps) {
   useTranslation()
-  const categories = useGlobalResourceTable((state) => state.categories)
-  const entries = useGlobalResourceTable((state) => state.entries)
+  const categories = useGlobalResourceTable(state => state.categories)
+  const entries = useGlobalResourceTable(state => state.entries)
   const showLabels = useEdgeDisplayStore(state => state.showLabels)
-  const edge = useCanvasStore((s) => s.edges.find((e) => e.id === id))
-  const source = useCanvasStore((s) => s.nodes.find((n) => n.id === edge?.source))
-  const target = useCanvasStore((s) => s.nodes.find((n) => n.id === edge?.target))
-  const sourceRecipe = useRecipeStore((s) => s.recipes[edge?.source ?? ''])
-  const targetRecipe = useRecipeStore((s) => s.recipes[edge?.target ?? ''])
-  const presentation = edgePresentation({ sourceHandle: sourceHandleId, targetHandle: targetHandleId }, source, target, sourceRecipe, targetRecipe)
+  const edge = useCanvasStore(s => s.edges.find(e => e.id === id))
+  const source = useCanvasStore(s => s.nodes.find(n => n.id === edge?.source))
+  const target = useCanvasStore(s => s.nodes.find(n => n.id === edge?.target))
+  const sourceRecipe = useRecipeStore(s => s.recipes[edge?.source ?? ''])
+  const targetRecipe = useRecipeStore(s => s.recipes[edge?.target ?? ''])
+  const presentation = edgePresentation(
+    { sourceHandle: sourceHandleId, targetHandle: targetHandleId },
+    source,
+    target,
+    sourceRecipe,
+    targetRecipe,
+  )
   const resourceId = presentation.resourceId
-  const label = resourceId ? entries[resourceId]?.displayName || resourceId : t('edge.resourceUnknown')
-  const nodeName = (node: typeof source, machineName?: string) => machineName || (typeof node?.data.label === 'string' && node.data.label) || node?.id || '?'
-  const connection = t('edge.connection', { source: nodeName(source, sourceRecipe?.machine_name), target: nodeName(target, targetRecipe?.machine_name) })
+  const label = resourceId
+    ? entries[resourceId]?.displayName || resourceId
+    : t('edge.resourceUnknown')
+  const nodeName = (node: typeof source, machineName?: string) =>
+    machineName || (typeof node?.data.label === 'string' && node.data.label) || node?.id || '?'
+  const connection = t('edge.connection', {
+    source: nodeName(source, sourceRecipe?.machine_name),
+    target: nodeName(target, targetRecipe?.machine_name),
+  })
   const identity = `${edge?.source ?? '?'} [${sourceHandleId ?? '?'}] → ${edge?.target ?? '?'} [${targetHandleId ?? '?'}]`
-  const resources = resourceId ?? `${presentation.source?.resourceId ?? '?'} → ${presentation.target?.resourceId ?? '?'}`
-  const description = [label, resources, connection, identity, presentation.reason ? t(`edge.${presentation.reason}`) : ''].filter(Boolean).join('\n')
+  const resources =
+    resourceId ??
+    `${presentation.source?.resourceId ?? '?'} → ${presentation.target?.resourceId ?? '?'}`
+  const description = [
+    label,
+    resources,
+    connection,
+    identity,
+    presentation.reason ? t(`edge.${presentation.reason}`) : '',
+  ]
+    .filter(Boolean)
+    .join('\n')
   const color = `color-mix(in srgb, ${resolveEdgeColor(categories, resourceId)} var(--resource-ink-weight), var(--text-strong))`
 
   const [edgePath, labelX, labelY] = getBezierPath({
@@ -93,22 +115,29 @@ export function CustomEdge({
 
   return (
     <>
-      <BaseEdge id={id} path={edgePath} style={{ stroke: color, strokeWidth: 2 }} markerEnd={markerEnd} />
-      {showLabels && <EdgeLabelRenderer>
-        <div
-          title={description}
-          aria-label={description}
-          role="note"
-          tabIndex={0}
-          style={{
-            transform: `translate(-50%, -50%) translate(${labelX}px,${labelY}px)`,
-            color,
-          }}
-          className={`${styles.label} nodrag nopan`}
-        >
-          {label}
-        </div>
-      </EdgeLabelRenderer>}
+      <BaseEdge
+        id={id}
+        path={edgePath}
+        style={{ stroke: color, strokeWidth: 2 }}
+        markerEnd={markerEnd}
+      />
+      {showLabels && (
+        <EdgeLabelRenderer>
+          <div
+            title={description}
+            aria-label={description}
+            role="note"
+            tabIndex={0}
+            style={{
+              transform: `translate(-50%, -50%) translate(${labelX}px,${labelY}px)`,
+              color,
+            }}
+            className={`${styles.label} nodrag nopan`}
+          >
+            {label}
+          </div>
+        </EdgeLabelRenderer>
+      )}
     </>
   )
 }

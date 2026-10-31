@@ -19,22 +19,37 @@ describe('current document validation', () => {
     expect(() => readCanvasDocument(expanded)).toThrow()
     expect(validateCanvasDocument(expanded).warnings).toEqual([])
     expect(readCanvasDocument(encodeCanvasDocument(expanded)).document).toEqual(expanded)
-    for (const version of [2, 3, 4, 5, 6, 7, 8, 9, '8', '1.0.1']) expect(() => readCanvasDocument({ ...baseline, version })).toThrow()
+    for (const version of [2, 3, 4, 5, 6, 7, 8, 9, '8', '1.0.1'])
+      expect(() => readCanvasDocument({ ...baseline, version })).toThrow()
     expect(() => validateCanvasDocument({ ...expanded, version: 7 })).toThrow()
     expect(() => validateCanvasDocument({ ...expanded, pluginApiVersion: 2 })).toThrow()
   })
 
   it('requires complete environment, registry, policies and group declarations', () => {
     const expanded = document()
-    for (const field of ['environment', 'registry', 'networkConfiguration'] as const) expect(() => validateCanvasDocument({ ...expanded, [field]: undefined })).toThrow()
-    expect(() => validateCanvasDocument({ ...expanded, ui: { ...expanded.ui, groups: undefined } })).toThrow()
-    expect(() => validateCanvasDocument({ ...expanded, environment: { ...expanded.environment, ticksPerSecond: 0 } })).toThrow()
+    for (const field of ['environment', 'registry', 'networkConfiguration'] as const)
+      expect(() => validateCanvasDocument({ ...expanded, [field]: undefined })).toThrow()
+    expect(() =>
+      validateCanvasDocument({ ...expanded, ui: { ...expanded.ui, groups: undefined } }),
+    ).toThrow()
+    expect(() =>
+      validateCanvasDocument({
+        ...expanded,
+        environment: { ...expanded.environment, ticksPerSecond: 0 },
+      }),
+    ).toThrow()
   })
 
   it('normalizes optional base port arrays from declared recipe inputs without mutating the source', () => {
     const expanded = createExampleDocument('simple')
     const recipe = fixtureValue(expanded.domain.recipes['node-2'])
-    for (const field of ['base_inputs', 'base_outputs', 'base_utility_inputs', 'base_utility_outputs'] as const) delete recipe[field]
+    for (const field of [
+      'base_inputs',
+      'base_outputs',
+      'base_utility_inputs',
+      'base_utility_outputs',
+    ] as const)
+      delete recipe[field]
     const before = structuredClone(expanded)
     const result = validateCanvasDocument(expanded).document
     const normalized = fixtureValue(result.domain.recipes['node-2'])
@@ -54,28 +69,63 @@ describe('current document validation', () => {
   })
 
   it('requires current recipe-type references and validates fixed-port overrides', () => {
-    const expanded = createExampleDocument('starter'), recipe = expanded.domain.recipes['node-1']
+    const expanded = createExampleDocument('starter'),
+      recipe = expanded.domain.recipes['node-1']
     delete recipe.recipe_type_id
     expect(() => validateCanvasDocument(expanded)).toThrow()
     recipe.recipe_type_id = 'gt_electric'
-    Object.assign(recipe, { recipe_type_utility_overrides: { 'utility-gt_energy': { category: 'item' } } })
+    Object.assign(recipe, {
+      recipe_type_utility_overrides: { 'utility-gt_energy': { category: 'item' } },
+    })
     expect(() => validateCanvasDocument(expanded)).toThrow('Fixed recipe type port field')
   })
 
   it('preserves declared compound units, prefixes and tick conversion through current JSON', () => {
-    const expanded = createExampleDocument('simple'), recipe = expanded.domain.recipes['node-2']
-    expanded.environment = { ...expanded.environment, ticksPerSecond: 40, definitions: [...expanded.environment.definitions, { id: 'custom', symbol: 'custom', scale: 2, derived: [{ baseUnitId: 'J', exponent: 1 }] }] }
+    const expanded = createExampleDocument('simple'),
+      recipe = expanded.domain.recipes['node-2']
+    expanded.environment = {
+      ...expanded.environment,
+      ticksPerSecond: 40,
+      definitions: [
+        ...expanded.environment.definitions,
+        { id: 'custom', symbol: 'custom', scale: 2, derived: [{ baseUnitId: 'J', exponent: 1 }] },
+      ],
+    }
     recipe.base_inputs = [
-      { portId: 'mass', category: 'mass', id: 'powder', amount: 1, unit: [{ baseUnitId: 'g', prefixId: 'k', exponent: 1 }] },
-      { portId: 'speed', category: 'speed', id: 'belt', amount: 10, unit: [{ baseUnitId: 'm', exponent: 1 }, { baseUnitId: 's', exponent: -1 }] },
+      {
+        portId: 'mass',
+        category: 'mass',
+        id: 'powder',
+        amount: 1,
+        unit: [{ baseUnitId: 'g', prefixId: 'k', exponent: 1 }],
+      },
+      {
+        portId: 'speed',
+        category: 'speed',
+        id: 'belt',
+        amount: 10,
+        unit: [
+          { baseUnitId: 'm', exponent: 1 },
+          { baseUnitId: 's', exponent: -1 },
+        ],
+      },
     ]
     recipe.inputs = recipe.base_inputs
     expanded.ui.edges = []
-    const restored = readCanvasDocument(encodeCanvasDocument(validateCanvasDocument(expanded).document)).document
-    expect(restored.domain.recipes['node-2'].base_inputs?.map(port => port.unit)).toEqual(recipe.base_inputs.map(port => port.unit))
+    const restored = readCanvasDocument(
+      encodeCanvasDocument(validateCanvasDocument(expanded).document),
+    ).document
+    expect(restored.domain.recipes['node-2'].base_inputs?.map(port => port.unit)).toEqual(
+      recipe.base_inputs.map(port => port.unit),
+    )
     const units = new UnitSystem(restored.environment)
     expect(units.unit('custom').conversionScale(units.unit('J'))).toBe(2)
-    expect(runModifierPipeline(restored.domain.recipes['node-2'], restored.environment).final_ports.every(({ port }) => Number.isFinite(port.quantity_amount))).toBe(true)
+    expect(
+      runModifierPipeline(
+        restored.domain.recipes['node-2'],
+        restored.environment,
+      ).final_ports.every(({ port }) => Number.isFinite(port.quantity_amount)),
+    ).toBe(true)
   })
 
   it('reconstructs JSON expressions, prefixes, derived relations and environment', () => {
@@ -95,12 +145,18 @@ describe('current document validation', () => {
       },
       {
         expression: units.unit('m').divide(units.unit('s')).expression,
-        expectedExpression: [{ baseUnitId: 'm', exponent: 1 }, { baseUnitId: 's', exponent: -1 }],
+        expectedExpression: [
+          { baseUnitId: 'm', exponent: 1 },
+          { baseUnitId: 's', exponent: -1 },
+        ],
         normalized: { scale: 1, dimensions: { m: 1, s: -1 } },
       },
       {
         expression: units.unit('EU').divide(units.unit('tick')).expression,
-        expectedExpression: [{ baseUnitId: 'EU', exponent: 1 }, { baseUnitId: 'tick', exponent: -1 }],
+        expectedExpression: [
+          { baseUnitId: 'EU', exponent: 1 },
+          { baseUnitId: 'tick', exponent: -1 },
+        ],
         normalized: { scale: 20, dimensions: { EU: 1, s: -1 } },
       },
     ]
@@ -115,10 +171,13 @@ describe('current document validation', () => {
   })
 
   it('resolves optional current units against the owning registry and rejects undeclared atoms', () => {
-    const expanded = document(), recipe = expanded.domain.recipes.r
+    const expanded = document(),
+      recipe = expanded.domain.recipes.r
     delete recipe.base_inputs![0].unit
     delete recipe.inputs[0].unit
-    expect(validateCanvasDocument(expanded).document.domain.recipes.r.base_inputs![0].unit).toEqual([{ baseUnitId: 'item', exponent: 1 }])
+    expect(validateCanvasDocument(expanded).document.domain.recipes.r.base_inputs![0].unit).toEqual(
+      [{ baseUnitId: 'item', exponent: 1 }],
+    )
     expanded.registry.categories.item.base_unit = 'unregistered'
     expect(() => validateCanvasDocument(expanded)).toThrow('Unknown unit')
   })
@@ -146,17 +205,33 @@ describe('current document validation', () => {
   })
 
   it('rejects incompatible endpoint display units while preserving valid rate prefixes', () => {
-    const expanded = document(), source = expanded.ui.nodes.find(node => node.type === 'sourceNode')!
-    fixtureValue(fixtureValue(source.data.ports)[0]).displayUnit = [{ baseUnitId: 'item', prefixId: 'k', exponent: 1 }, { baseUnitId: 's', exponent: -1 }]
+    const expanded = document(),
+      source = expanded.ui.nodes.find(node => node.type === 'sourceNode')!
+    fixtureValue(fixtureValue(source.data.ports)[0]).displayUnit = [
+      { baseUnitId: 'item', prefixId: 'k', exponent: 1 },
+      { baseUnitId: 's', exponent: -1 },
+    ]
     expect(() => validateCanvasDocument(expanded)).not.toThrow()
-    fixtureValue(fixtureValue(source.data.ports)[0]).displayUnit = [{ baseUnitId: 'g', exponent: 1 }, { baseUnitId: 's', exponent: -1 }]
+    fixtureValue(fixtureValue(source.data.ports)[0]).displayUnit = [
+      { baseUnitId: 'g', exponent: 1 },
+      { baseUnitId: 's', exponent: -1 },
+    ]
     expect(() => validateCanvasDocument(expanded)).toThrow('Incompatible')
   })
 
   it('accepts declared modifier state and rejects non-scalar values at document ingress', () => {
-    const expanded = document(), recipe = expanded.domain.recipes.r!
-    recipe.active_modifiers = [{ instance_id: 'chance', definition_id: 'chance_output', uiState: { targetResourceId: 'item:ore', probability: 0.5 } }]
-    expect(validateCanvasDocument(expanded).document.domain.recipes.r!.active_modifiers).toEqual(recipe.active_modifiers)
+    const expanded = document(),
+      recipe = expanded.domain.recipes.r!
+    recipe.active_modifiers = [
+      {
+        instance_id: 'chance',
+        definition_id: 'chance_output',
+        uiState: { targetResourceId: 'item:ore', probability: 0.5 },
+      },
+    ]
+    expect(validateCanvasDocument(expanded).document.domain.recipes.r!.active_modifiers).toEqual(
+      recipe.active_modifiers,
+    )
     const invalidStates: [Record<string, unknown>, string][] = [
       [{ targetResourceId: {}, probability: 0.5 }, 'targetResourceId'],
       [{ targetResourceId: [], probability: 0.5 }, 'targetResourceId'],
@@ -166,35 +241,57 @@ describe('current document validation', () => {
     ]
     for (const [uiState, key] of invalidStates) {
       recipe.active_modifiers[0]!.uiState = uiState
-      expect(() => validateCanvasDocument(expanded)).toThrow(new RegExp(`recipe "r".*chance.*chance_output.*${key}`))
+      expect(() => validateCanvasDocument(expanded)).toThrow(
+        new RegExp(`recipe "r".*chance.*chance_output.*${key}`),
+      )
     }
-    recipe.active_modifiers = [{ instance_id: 'missing', definition_id: 'unknown_modifier', uiState: {} }]
+    recipe.active_modifiers = [
+      { instance_id: 'missing', definition_id: 'unknown_modifier', uiState: {} },
+    ]
     expect(() => validateCanvasDocument(expanded)).toThrow('Unknown modifier: unknown_modifier')
     delete recipe.active_modifiers
     expect(() => validateCanvasDocument(expanded)).not.toThrow()
   })
 
   it('validates toggle modifier state at document ingress', () => {
-    const expanded = document(), recipe = expanded.domain.recipes.r!
+    const expanded = document(),
+      recipe = expanded.domain.recipes.r!
     recipe.recipe_type_id = 'gt_electric'
-    recipe.active_modifiers = [{ instance_id: 'overclock', definition_id: 'gt_overclocker', uiState: { perfectOverclock: true } }]
+    recipe.active_modifiers = [
+      {
+        instance_id: 'overclock',
+        definition_id: 'gt_overclocker',
+        uiState: { perfectOverclock: true },
+      },
+    ]
     expect(() => validateCanvasDocument(expanded)).not.toThrow()
     recipe.active_modifiers[0]!.uiState = { perfectOverclock: 'true' }
-    expect(() => validateCanvasDocument(expanded)).toThrow(/recipe "r".*overclock.*gt_overclocker.*perfectOverclock/)
+    expect(() => validateCanvasDocument(expanded)).toThrow(
+      /recipe "r".*overclock.*gt_overclocker.*perfectOverclock/,
+    )
   })
 
   it('preserves explicit network policies and validates exclusive group membership', () => {
-    const expanded = document(), ids = expanded.ui.nodes.map(node => node.id)
+    const expanded = document(),
+      ids = expanded.ui.nodes.map(node => node.id)
     expanded.networkConfiguration.machines.r = { installed: 2, operatingUpper: 1.2 }
-    expanded.ui.groups = [{ id: 'first', name: 'Area', nodeIds: [ids[0]] }, { id: 'second', name: 'Area', nodeIds: [ids[1]] }]
+    expanded.ui.groups = [
+      { id: 'first', name: 'Area', nodeIds: [ids[0]] },
+      { id: 'second', name: 'Area', nodeIds: [ids[1]] },
+    ]
     const original = structuredClone(expanded)
-    expect(readCanvasDocument(encodeCanvasDocument(expanded)).document.networkConfiguration).toEqual(expanded.networkConfiguration)
+    expect(
+      readCanvasDocument(encodeCanvasDocument(expanded)).document.networkConfiguration,
+    ).toEqual(expanded.networkConfiguration)
     expect(validateCanvasDocument(expanded).document.ui.groups).toEqual(expanded.ui.groups)
     expect(expanded).toEqual(original)
     for (const groups of [
       [...expanded.ui.groups, { id: 'third', name: 'Other', nodeIds: [ids[0]] }],
       [{ id: 'first', name: 'Area', nodeIds: ['missing'] }],
       [expanded.ui.groups[0], { ...expanded.ui.groups[1], id: 'first' }],
-    ]) expect(() => validateCanvasDocument({ ...expanded, ui: { ...expanded.ui, groups } })).toThrow()
+    ])
+      expect(() =>
+        validateCanvasDocument({ ...expanded, ui: { ...expanded.ui, groups } }),
+      ).toThrow()
   })
 })

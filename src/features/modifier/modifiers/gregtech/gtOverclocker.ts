@@ -11,7 +11,7 @@ import { DEFAULT_UNIT_SNAPSHOT } from '@/common/units/defaults'
  * @returns The tier index, or -1 when unknown.
  */
 function tierIndex(tierId: string): number {
-  return GT_VOLTAGE_TIERS.findIndex((tier) => tier.id === tierId)
+  return GT_VOLTAGE_TIERS.findIndex(tier => tier.id === tierId)
 }
 
 /** Result of evaluating the GregTech overclocking algorithm. */
@@ -70,7 +70,7 @@ function evaluateGtOverclock(
   baseEuPerTick: number,
   workingEuPerTick: number,
   baseDurationSeconds: number,
-  units: UnitSystem = new UnitSystem(DEFAULT_UNIT_SNAPSHOT)
+  units: UnitSystem = new UnitSystem(DEFAULT_UNIT_SNAPSHOT),
 ): GtOverclockResult {
   const hatches = toGtHatches(uiState.energyHatches)
   const { totalEuPerTick, highestTier } = computePowerPool(hatches)
@@ -78,22 +78,25 @@ function evaluateGtOverclock(
   const baseTicks = Math.max(1, Math.floor(units.secondsToTicks(baseDurationSeconds)))
 
   const noop = (eu: number): GtOverclockResult => ({
-    canStart: false, actualOverclockCount: 0,
-    finalEuPerTick: eu, finalDurationScale: 1,
-    finalTicks: baseTicks, finalDurationSeconds: units.ticksToSeconds(baseTicks),
-    totalEuPerTick, highestTier,
+    canStart: false,
+    actualOverclockCount: 0,
+    finalEuPerTick: eu,
+    finalDurationScale: 1,
+    finalTicks: baseTicks,
+    finalDurationSeconds: units.ticksToSeconds(baseTicks),
+    totalEuPerTick,
+    highestTier,
   })
 
   if (workingEuPerTick <= 0 || totalEuPerTick <= 0) return noop(workingEuPerTick)
 
   if (tierIndex('ULV') < 0) return noop(workingEuPerTick)
 
-  const recipeTierIdx = tierIndex(
-    GT_VOLTAGE_TIERS.find((t) => t.euPerAmp >= baseEuPerTick)?.id ?? ''
-  )
+  const recipeTierIdx = tierIndex(GT_VOLTAGE_TIERS.find(t => t.euPerAmp >= baseEuPerTick)?.id ?? '')
   const maxTierIdx = tierIndex(highestTier)
 
-  if (recipeTierIdx < 0 || recipeTierIdx > maxTierIdx || workingEuPerTick > totalEuPerTick) return noop(workingEuPerTick)
+  if (recipeTierIdx < 0 || recipeTierIdx > maxTierIdx || workingEuPerTick > totalEuPerTick)
+    return noop(workingEuPerTick)
 
   const perfect = Boolean(uiState.perfectOverclock)
   const timeDivisor = perfect ? 4 : 2
@@ -102,7 +105,13 @@ function evaluateGtOverclock(
   let oc = 0
 
   while (multiplyFinite(eu, 4, 'Overclock power') <= totalEuPerTick) {
-    const nextTicks = Math.floor(divideFinite(baseTicks, powIntegerFinite(timeDivisor, oc + 1, 'Overclock duration divisor'), 'Overclock ticks'))
+    const nextTicks = Math.floor(
+      divideFinite(
+        baseTicks,
+        powIntegerFinite(timeDivisor, oc + 1, 'Overclock duration divisor'),
+        'Overclock ticks',
+      ),
+    )
     if (nextTicks < 1) break
     eu = multiplyFinite(eu, 4, 'Overclock power')
     ticks = nextTicks
@@ -110,10 +119,21 @@ function evaluateGtOverclock(
   }
 
   return {
-    canStart: true, actualOverclockCount: oc,
-    finalEuPerTick: eu, finalDurationScale: oc === 0 ? 1 : divideFinite(1, powIntegerFinite(timeDivisor, oc, 'Overclock duration divisor'), 'Overclock duration scale'),
-    finalTicks: ticks, finalDurationSeconds: units.ticksToSeconds(ticks),
-    totalEuPerTick, highestTier,
+    canStart: true,
+    actualOverclockCount: oc,
+    finalEuPerTick: eu,
+    finalDurationScale:
+      oc === 0
+        ? 1
+        : divideFinite(
+            1,
+            powIntegerFinite(timeDivisor, oc, 'Overclock duration divisor'),
+            'Overclock duration scale',
+          ),
+    finalTicks: ticks,
+    finalDurationSeconds: units.ticksToSeconds(ticks),
+    totalEuPerTick,
+    highestTier,
   }
 }
 
@@ -149,7 +169,7 @@ export const gtOverclockerModifier: RecipeModifierDefinition = {
       baseEu,
       workingEu,
       ctx.durationSeconds,
-      ctx.units
+      ctx.units,
     )
 
     if (!result.canStart) {
@@ -158,13 +178,27 @@ export const gtOverclockerModifier: RecipeModifierDefinition = {
 
     return {
       durationSeconds: result.finalDurationSeconds,
-      utilityInputs: ctx.utilityInputs.map((r) =>
+      utilityInputs: ctx.utilityInputs.map(r =>
         r.utility_type === 'energy:gt_eu'
-          ? { ...r, amount: ctx.units.fromRate(
-            multiplyFinite(ctx.units.toRate(r.amount, r.unit ?? [{ baseUnitId: 'EU', exponent: 1 }], r.time_base, ctx.durationSeconds), powIntegerFinite(4, result.actualOverclockCount, 'Overclock rate factor'), `Overclock ${r.id} rate`),
-            r.unit ?? [{ baseUnitId: 'EU', exponent: 1 }], r.time_base, result.finalDurationSeconds
-          ) }
-          : { ...r }
+          ? {
+              ...r,
+              amount: ctx.units.fromRate(
+                multiplyFinite(
+                  ctx.units.toRate(
+                    r.amount,
+                    r.unit ?? [{ baseUnitId: 'EU', exponent: 1 }],
+                    r.time_base,
+                    ctx.durationSeconds,
+                  ),
+                  powIntegerFinite(4, result.actualOverclockCount, 'Overclock rate factor'),
+                  `Overclock ${r.id} rate`,
+                ),
+                r.unit ?? [{ baseUnitId: 'EU', exponent: 1 }],
+                r.time_base,
+                result.finalDurationSeconds,
+              ),
+            }
+          : { ...r },
       ),
     }
   },

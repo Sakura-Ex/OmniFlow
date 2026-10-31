@@ -31,18 +31,37 @@ export interface GraphPort {
  * @param environment - Serializable environment, definitions and prefixes.
  * @param configuration - Optional mathematical semantics for current document ports.
  */
-export function graphPorts(nodes: Node[], recipes: Record<string, RecipeNodeData>, environment: UnitSnapshot = DEFAULT_UNIT_SNAPSHOT, configuration?: NetworkConfiguration): GraphPort[] {
+export function graphPorts(
+  nodes: Node[],
+  recipes: Record<string, RecipeNodeData>,
+  environment: UnitSnapshot = DEFAULT_UNIT_SNAPSHOT,
+  configuration?: NetworkConfiguration,
+): GraphPort[] {
   const ports = nodes.flatMap((node): GraphPort[] => {
     switch (node.type) {
-      case 'splitterNode': return splitterPorts(node.id, node.data)
+      case 'splitterNode':
+        return splitterPorts(node.id, node.data)
       case 'recipeNode': {
         const data = recipes[node.id]
         if (!data) throw new Error(`Missing recipe: ${node.id}`)
         const payload = runModifierPipeline(data, environment)
-        return payload.final_ports.map(({ port, direction }) => ({ nodeId: node.id, portId: portIdentity(port), direction, resourceId: buildResourceId(port.category, port.id), port }))
+        return payload.final_ports.map(({ port, direction }) => ({
+          nodeId: node.id,
+          portId: portIdentity(port),
+          direction,
+          resourceId: buildResourceId(port.category, port.id),
+          port,
+        }))
       }
       case 'sourceNode':
-      case 'targetNode': return identifyPorts<EndpointPort>(node.data.ports ?? [], 'endpoint').map((port) => ({ nodeId: node.id, portId: portIdentity(port), direction: node.type === 'sourceNode' ? 'output' : 'input', resourceId: buildResourceId(port.category, port.id), port }))
+      case 'targetNode':
+        return identifyPorts<EndpointPort>(node.data.ports ?? [], 'endpoint').map(port => ({
+          nodeId: node.id,
+          portId: portIdentity(port),
+          direction: node.type === 'sourceNode' ? 'output' : 'input',
+          resourceId: buildResourceId(port.category, port.id),
+          port,
+        }))
     }
   })
   const units = new UnitSystem(environment)
@@ -50,10 +69,18 @@ export function graphPorts(nodes: Node[], recipes: Record<string, RecipeNodeData
   for (const p of ports) {
     const expression = p.port.unit ?? defaultResourceUnit(p.port.category, p.port.id)
     const semantics = configuration?.ports[portKey(p.nodeId, p.portId)]?.semantics.kind ?? 'flow'
-    const rateUnit = semantics === 'flow' ? units.rateQuantity(1, expression, 'rate_per_sec', 1).unit : units.expression(expression)
+    const rateUnit =
+      semantics === 'flow'
+        ? units.rateQuantity(1, expression, 'rate_per_sec', 1).unit
+        : units.expression(expression)
     const rateDimensions = units.registry.normalize(rateUnit.expression).dimensions
-    const signature = JSON.stringify(Object.entries(rateDimensions).filter(([, e]) => e).sort(([a], [b]) => compareCodeUnits(a, b)))
-    if (dimensions.has(p.resourceId) && dimensions.get(p.resourceId) !== signature) throw new Error(`Incompatible units at ${p.nodeId}/${p.portId} for ${p.resourceId}`)
+    const signature = JSON.stringify(
+      Object.entries(rateDimensions)
+        .filter(([, e]) => e)
+        .sort(([a], [b]) => compareCodeUnits(a, b)),
+    )
+    if (dimensions.has(p.resourceId) && dimensions.get(p.resourceId) !== signature)
+      throw new Error(`Incompatible units at ${p.nodeId}/${p.portId} for ${p.resourceId}`)
     dimensions.set(p.resourceId, signature)
   }
   return ports
@@ -66,16 +93,38 @@ export function graphPorts(nodes: Node[], recipes: Record<string, RecipeNodeData
  * @param ports - Independent ports to inspect.
  * @param index - Optional prevalidated node/port index for large graph compilation.
  */
-export function connectionIssue(connection: Connection | Edge, ports: GraphPort[], index?: ReadonlyMap<string, GraphPort>): string | null {
+export function connectionIssue(
+  connection: Connection | Edge,
+  ports: GraphPort[],
+  index?: ReadonlyMap<string, GraphPort>,
+): string | null {
   const source = index
-    ? connection.source != null && connection.sourceHandle != null ? index.get(portKey(connection.source, connection.sourceHandle)) : undefined
-    : ports.find((p) => p.nodeId === connection.source && p.portId === connection.sourceHandle && p.direction === 'output')
+    ? connection.source != null && connection.sourceHandle != null
+      ? index.get(portKey(connection.source, connection.sourceHandle))
+      : undefined
+    : ports.find(
+        p =>
+          p.nodeId === connection.source &&
+          p.portId === connection.sourceHandle &&
+          p.direction === 'output',
+      )
   const target = index
-    ? connection.target != null && connection.targetHandle != null ? index.get(portKey(connection.target, connection.targetHandle)) : undefined
-    : ports.find((p) => p.nodeId === connection.target && p.portId === connection.targetHandle && p.direction === 'input')
-  if (!source || source.direction !== 'output') return `Missing output port: ${connection.source}/${connection.sourceHandle}`
-  if (!target || target.direction !== 'input') return `Missing input port: ${connection.target}/${connection.targetHandle}`
-  if (source.resourceId !== target.resourceId) return `Incompatible resources: ${source.resourceId} / ${target.resourceId}`
-  if (source.port.routing_mode === 'global' || target.port.routing_mode === 'global') return 'Global ports cannot have physical edges'
+    ? connection.target != null && connection.targetHandle != null
+      ? index.get(portKey(connection.target, connection.targetHandle))
+      : undefined
+    : ports.find(
+        p =>
+          p.nodeId === connection.target &&
+          p.portId === connection.targetHandle &&
+          p.direction === 'input',
+      )
+  if (!source || source.direction !== 'output')
+    return `Missing output port: ${connection.source}/${connection.sourceHandle}`
+  if (!target || target.direction !== 'input')
+    return `Missing input port: ${connection.target}/${connection.targetHandle}`
+  if (source.resourceId !== target.resourceId)
+    return `Incompatible resources: ${source.resourceId} / ${target.resourceId}`
+  if (source.port.routing_mode === 'global' || target.port.routing_mode === 'global')
+    return 'Global ports cannot have physical edges'
   return null
 }

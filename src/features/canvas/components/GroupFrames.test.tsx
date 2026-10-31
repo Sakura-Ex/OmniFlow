@@ -5,8 +5,15 @@ import { GroupFrames } from './GroupFrames'
 
 const flow = vi.hoisted(() => ({ nodes: [] as Node[], viewport: { x: 0, y: 0, zoom: 1 } }))
 vi.mock('reactflow', () => ({ useNodes: () => flow.nodes, useViewport: () => flow.viewport }))
-vi.mock('@/common/i18n', () => ({ useTranslation: () => ({ t: (key: string, values?: { count: number }) => values ? `${values.count} nodes` : key }) }))
-const groups = [{ id: 'g1', name: 'Same name', nodeIds: ['a', 'b'] }, { id: 'g2', name: 'Same name', nodeIds: ['c'] }]
+vi.mock('@/common/i18n', () => ({
+  useTranslation: () => ({
+    t: (key: string, values?: { count: number }) => (values ? `${values.count} nodes` : key),
+  }),
+}))
+const groups = [
+  { id: 'g1', name: 'Same name', nodeIds: ['a', 'b'] },
+  { id: 'g2', name: 'Same name', nodeIds: ['c'] },
+]
 beforeEach(() => {
   flow.viewport = { x: 30, y: -20, zoom: 0.5 }
   flow.nodes = [
@@ -27,20 +34,26 @@ it('renders distinct same-named groups from measured graph nodes with the viewpo
   expect(html).not.toContain('workspace.groupFrameSelected')
   expect({ groups, nodes: flow.nodes }).toEqual(before)
   flow.nodes = flow.nodes.map(node => ({ ...node, selected: true }))
-  expect(renderToStaticMarkup(<GroupFrames groups={groups} />)).toContain('Same name · 2 nodes · workspace.groupFrameSelected')
+  expect(renderToStaticMarkup(<GroupFrames groups={groups} />)).toContain(
+    'Same name · 2 nodes · workspace.groupFrameSelected',
+  )
 })
 
 it('follows dragging, measurement, zoom and membership updates without retaining geometry', () => {
   const first = renderToStaticMarkup(<GroupFrames groups={groups} />)
-  flow.nodes = flow.nodes.map(node => node.id === 'a' ? { ...node, position: { x: 20, y: 10 }, width: 150 } : node)
+  flow.nodes = flow.nodes.map(node =>
+    node.id === 'a' ? { ...node, position: { x: 20, y: 10 }, width: 150 } : node,
+  )
   flow.viewport = { x: 80, y: 40, zoom: 1.25 }
-  const next = renderToStaticMarkup(<GroupFrames groups={[{ ...groups[0], name: 'Renamed', nodeIds: ['a'] }]} />)
+  const next = renderToStaticMarkup(
+    <GroupFrames groups={[{ ...groups[0], name: 'Renamed', nodeIds: ['a'] }]} />,
+  )
   expect(next).not.toBe(first)
   expect(next).toContain('translate(80px, 40px) scale(1.25)')
   expect(next).toContain('left:-4px;top:-54px;width:198px;height:148px')
   expect(next).toContain('Renamed · 1 nodes')
   expect(next).not.toContain('data-group-id="g2"')
-  flow.nodes = flow.nodes.map(node => node.id === 'a' ? { ...node, width: undefined } : node)
+  flow.nodes = flow.nodes.map(node => (node.id === 'a' ? { ...node, width: undefined } : node))
   expect(renderToStaticMarkup(<GroupFrames groups={groups} />)).not.toContain('data-group-id="g1"')
 })
 

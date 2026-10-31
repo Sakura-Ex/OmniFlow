@@ -51,7 +51,9 @@ describe('UI translation', () => {
     expect(categoryDisplayName('item', '物品')).toBe('Items')
     expect(categoryDisplayName('item', '我的物品')).toBe('我的物品')
     expect(categoryDisplayName('custom', '物品')).toBe('物品')
-    expect(recipeTypeDisplayName('custom_generic', '通用自定义配方类型')).toBe('Generic custom recipe type')
+    expect(recipeTypeDisplayName('custom_generic', '通用自定义配方类型')).toBe(
+      'Generic custom recipe type',
+    )
     expect(recipeTypeDisplayName('custom_generic', '我的机器')).toBe('我的机器')
   })
 })

@@ -5,9 +5,10 @@ import { ResourceDefinitionRow, type ResourceDefinitionRowProps } from './Resour
 import type { ColumnDef } from './ResourceDefinitionRow.config'
 import styles from './ResourceDefinitionRow.module.css'
 
-
 /** Props for the `ResourceDefinitionList` component. */
-type ResourceDefinitionListProps<T extends Record<string, unknown> & { _uid?: string; portId?: string }> = {
+type ResourceDefinitionListProps<
+  T extends Record<string, unknown> & { _uid?: string; portId?: string },
+> = {
   items: T[]
   columns: ColumnDef[]
 
@@ -66,7 +67,9 @@ type ResourceDefinitionListProps<T extends Record<string, unknown> & { _uid?: st
  * @param root0.getIoToggleLocked
  * @returns Rendered JSX for the resource definition list.
  */
-export function ResourceDefinitionList<T extends Record<string, unknown> & { _uid?: string; portId?: string }>({
+export function ResourceDefinitionList<
+  T extends Record<string, unknown> & { _uid?: string; portId?: string },
+>({
   items,
   columns,
   emptyMessage,
@@ -92,10 +95,7 @@ export function ResourceDefinitionList<T extends Record<string, unknown> & { _ui
   getIoToggleLocked,
 }: ResourceDefinitionListProps<T>) {
   const { t } = useTranslation()
-  const gridTemplate = useMemo(
-    () => columns.map((c) => c.width ?? 'auto').join(' '),
-    [columns],
-  )
+  const gridTemplate = useMemo(() => columns.map(c => c.width ?? 'auto').join(' '), [columns])
 
   return (
     <div className={styles.tableViewport}>
@@ -103,14 +103,20 @@ export function ResourceDefinitionList<T extends Record<string, unknown> & { _ui
         className={`${styles.row} ${styles['row--resource-route-header']}`}
         style={{ '--resource-columns': gridTemplate } as CSSProperties}
       >
-        {columns.map((col) => (
-          <span className={styles['row-header-item']} key={col.id} title={col.headerKey ? t(col.headerKey) : undefined}>
+        {columns.map(col => (
+          <span
+            className={styles['row-header-item']}
+            key={col.id}
+            title={col.headerKey ? t(col.headerKey) : undefined}
+          >
             {col.headerKey ? t(col.headerKey) : ''}
           </span>
         ))}
       </div>
 
-      {items.length === 0 && <p className={styles.empty}>{emptyMessage ?? t('editor.emptyResources')}</p>}
+      {items.length === 0 && (
+        <p className={styles.empty}>{emptyMessage ?? t('editor.emptyResources')}</p>
+      )}
 
       {items.map((item, index) => {
         const rowProps: ResourceDefinitionRowProps = {

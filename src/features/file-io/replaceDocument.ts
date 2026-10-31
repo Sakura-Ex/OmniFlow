@@ -1,7 +1,11 @@
 import { flushSync } from 'react-dom'
 import type { Edge } from 'reactflow'
 import type { GraphNode as Node } from '@/common/types/graphNode'
-import { readCanvasDocument, type ParsedCanvasDocument, type PersistedCanvasDocument } from './canvasDocument'
+import {
+  readCanvasDocument,
+  type ParsedCanvasDocument,
+  type PersistedCanvasDocument,
+} from './canvasDocument'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
@@ -22,7 +26,11 @@ interface ReplacementAdapters {
  * @param adapters - Graph and result replacement callbacks.
  * @returns Rebuilt nodes for the application's synchronous references.
  */
-export function applyDocumentSnapshot(snapshot: PersistedCanvasDocument, commit: (action: () => void) => void, adapters: ReplacementAdapters): Node[] {
+export function applyDocumentSnapshot(
+  snapshot: PersistedCanvasDocument,
+  commit: (action: () => void) => void,
+  adapters: ReplacementAdapters,
+): Node[] {
   const { document } = readCanvasDocument(snapshot)
   let nodes = document.ui.nodes
   commit(() => {
@@ -39,8 +47,14 @@ export function applyDocumentSnapshot(snapshot: PersistedCanvasDocument, commit:
  * @param adapters - Existing graph setters and normalization callbacks.
  * @returns Normalized nodes for the caller's synchronous refs.
  */
-export function replaceDocument(document: ParsedCanvasDocument, adapters: ReplacementAdapters): Node[] {
-  flushSync(() => { adapters.setNodes([]); adapters.setEdges([]) })
+export function replaceDocument(
+  document: ParsedCanvasDocument,
+  adapters: ReplacementAdapters,
+): Node[] {
+  flushSync(() => {
+    adapters.setNodes([])
+    adapters.setEdges([])
+  })
   useRecipeStore.setState({ recipes: {} })
   useSettingsStore.getState().setEnvironment(document.environment)
   useGlobalResourceTable.getState().restore(document.registry)

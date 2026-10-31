@@ -11,12 +11,22 @@ import { createMachineInstallationProjector } from './installation'
  * @returns Machine records; missing solutions retain unknown quantities rather than zero.
  */
 export function constraintTrialInstallation(model: CompiledNetwork, response: LPResponse) {
-  const projectInstallation = response.solution ? createMachineInstallationProjector(model, response) : null
-  return model.provenance.variables.flatMap((origin, column) => origin.kind === 'operation' && origin.nodeId ? [{
-    nodeId: origin.nodeId,
-    // Validated solutions have exactly one value per compiled variable, in order.
-    quantities: response.solution ? projectInstallation!(response.solution.values[column]!, column) : null,
-  }] : [])
+  const projectInstallation = response.solution
+    ? createMachineInstallationProjector(model, response)
+    : null
+  return model.provenance.variables.flatMap((origin, column) =>
+    origin.kind === 'operation' && origin.nodeId
+      ? [
+          {
+            nodeId: origin.nodeId,
+            // Validated solutions have exactly one value per compiled variable, in order.
+            quantities: response.solution
+              ? projectInstallation!(response.solution.values[column]!, column)
+              : null,
+          },
+        ]
+      : [],
+  )
 }
 
 /** List explicitly configured flow deliveries whose demand can be explored separately.
@@ -24,10 +34,14 @@ export function constraintTrialInstallation(model: CompiledNetwork, response: LP
  * @returns Port identities and labels for the analysis target selector.
  */
 export function capacityAnalysisTargets(model: CompiledNetwork) {
-  return model.ports.filter(port => {
-    const boundary = model.configuration.ports[port.key]?.boundary
-    return port.semantics === 'flow' && boundary?.kind === 'delivery' && boundary.mode !== 'maximize'
-  }).map(port => ({ key: port.key, nodeId: port.nodeId, resourceId: port.resourceId }))
+  return model.ports
+    .filter(port => {
+      const boundary = model.configuration.ports[port.key]?.boundary
+      return (
+        port.semantics === 'flow' && boundary?.kind === 'delivery' && boundary.mode !== 'maximize'
+      )
+    })
+    .map(port => ({ key: port.key, nodeId: port.nodeId, resourceId: port.resourceId }))
 }
 
 /** Identify existing cost layers that can be promoted without splitting mixed objectives.
@@ -36,14 +50,29 @@ export function capacityAnalysisTargets(model: CompiledNetwork) {
  */
 export function costAnalysisTargets(model: CompiledNetwork) {
   // LPRequestSchema bounds objective columns; assembleModel keeps provenance in the same column order.
-  return model.request.objectives.filter(objective => objective.coefficients.length > 0 && objective.coefficients.every(term => term.value > 0) &&
-    objective.coefficients.some(term => ['source', 'spill'].includes(model.provenance.variables[term.col]!.kind))).map(objective => ({
-    id: objective.id, priority: objective.priority,
-    resources: [...new Set(objective.coefficients.flatMap(term => {
-      const origin = model.provenance.variables[term.col]!
-      return model.ports.filter(port => origin.portKeys.includes(port.key)).map(port => port.resourceId)
-    }))],
-  }))
+  return model.request.objectives
+    .filter(
+      objective =>
+        objective.coefficients.length > 0 &&
+        objective.coefficients.every(term => term.value > 0) &&
+        objective.coefficients.some(term =>
+          ['source', 'spill'].includes(model.provenance.variables[term.col]!.kind),
+        ),
+    )
+    .map(objective => ({
+      id: objective.id,
+      priority: objective.priority,
+      resources: [
+        ...new Set(
+          objective.coefficients.flatMap(term => {
+            const origin = model.provenance.variables[term.col]!
+            return model.ports
+              .filter(port => origin.portKeys.includes(port.key))
+              .map(port => port.resourceId)
+          }),
+        ),
+      ],
+    }))
 }
 
 /** One finite domain constraint available for explicit trial selection. */
@@ -64,8 +93,17 @@ export function constraintTrialQuantities(model: CompiledNetwork) {
   const units = new UnitSystem(model.environment)
   return model.provenance.variables.map(origin => {
     const port = model.ports.find(item => origin.portKeys.includes(item.key))
-    return { kind: origin.kind, nodeId: origin.nodeId, resourceId: origin.kind === 'operation' ? undefined : port?.resourceId,
-      unit: origin.kind === 'operation' ? 'operating_equivalent' : port ? units.expression(port.unit).toString() : undefined }
+    return {
+      kind: origin.kind,
+      nodeId: origin.nodeId,
+      resourceId: origin.kind === 'operation' ? undefined : port?.resourceId,
+      unit:
+        origin.kind === 'operation'
+          ? 'operating_equivalent'
+          : port
+            ? units.expression(port.unit).toString()
+            : undefined,
+    }
   })
 }
 
@@ -73,7 +111,10 @@ export function constraintTrialQuantities(model: CompiledNetwork) {
  * @param input - Captured domain input.
  * @returns Compiled baseline and eligible finite constraints; exact targets remain fixed.
  */
-export function constraintTrialChoices(input: NetworkCompileInput): { model: CompiledNetwork; choices: ConstraintTrialChoice[] } {
+export function constraintTrialChoices(input: NetworkCompileInput): {
+  model: CompiledNetwork
+  choices: ConstraintTrialChoice[]
+} {
   const model = compileNetwork(input)
   const units = new UnitSystem(model.environment)
   const choices: ConstraintTrialChoice[] = []
@@ -85,16 +126,44 @@ export function constraintTrialChoices(input: NetworkCompileInput): { model: Com
     const unit = port ? units.expression(port.unit).toString() : ''
     if (origin.kind === 'operation' && origin.nodeId) {
       const upper = model.configuration.machines[origin.nodeId]?.operatingUpper
-      if (upper !== null && upper !== undefined) choices.push({ id: variable.id, kind: 'operation', change: { kind: 'operation', nodeId: origin.nodeId, upper }, nodeIds: [origin.nodeId], unit: 'operating_equivalent' })
+      if (upper !== null && upper !== undefined)
+        choices.push({
+          id: variable.id,
+          kind: 'operation',
+          change: { kind: 'operation', nodeId: origin.nodeId, upper },
+          nodeIds: [origin.nodeId],
+          unit: 'operating_equivalent',
+        })
     } else if (origin.kind === 'splitter' && origin.nodeId) {
-      choices.push({ id: variable.id, kind: 'splitter', change: { kind: 'splitter', nodeId: origin.nodeId, upper: variable.upper }, nodeIds: [origin.nodeId], resourceId: port?.resourceId, unit })
+      choices.push({
+        id: variable.id,
+        kind: 'splitter',
+        change: { kind: 'splitter', nodeId: origin.nodeId, upper: variable.upper },
+        nodeIds: [origin.nodeId],
+        resourceId: port?.resourceId,
+        unit,
+      })
     } else {
       // Supported graph entry points ensure nonempty node IDs, retained by collectPorts.
       // assembleModel adds only source/delivery/spill variables beyond operations and splitters.
       // Each boundary origin carries port.nodeId and exactly [port.key] from assembleModel.
-      const address = origin.portKeys[0]!, boundary = model.configuration.ports[address]?.boundary
-      if (!boundary || boundary.kind === 'forbid_spill' || boundary.capacity === null || (boundary.kind === 'delivery' && boundary.mode === 'exact')) continue
-      choices.push({ id: variable.id, kind: boundary.kind, change: { kind: 'boundary', portKey: address, upper: boundary.capacity }, nodeIds: [origin.nodeId!], resourceId: port?.resourceId, unit })
+      const address = origin.portKeys[0]!,
+        boundary = model.configuration.ports[address]?.boundary
+      if (
+        !boundary ||
+        boundary.kind === 'forbid_spill' ||
+        boundary.capacity === null ||
+        (boundary.kind === 'delivery' && boundary.mode === 'exact')
+      )
+        continue
+      choices.push({
+        id: variable.id,
+        kind: boundary.kind,
+        change: { kind: 'boundary', portKey: address, upper: boundary.capacity },
+        nodeIds: [origin.nodeId!],
+        resourceId: port?.resourceId,
+        unit,
+      })
     }
   }
   for (const [id, origin] of Object.entries(model.provenance.rows)) {
@@ -102,8 +171,18 @@ export function constraintTrialChoices(input: NetworkCompileInput): { model: Com
     const port = model.ports.find(item => item.netId === origin.netId)
     const semantics = port && model.configuration.ports[port.key]?.semantics
     if (!port || semantics?.kind !== 'capacity') continue
-    choices.push({ id, kind: 'capacity', change: { kind: 'capacity', portKey: port.key, upper: semantics.available },
-      nodeIds: [...new Set(model.ports.filter(item => item.netId === origin.netId).map(item => item.nodeId))], resourceId: port.resourceId, unit: units.expression(port.unit).toString() })
+    choices.push({
+      id,
+      kind: 'capacity',
+      change: { kind: 'capacity', portKey: port.key, upper: semantics.available },
+      nodeIds: [
+        ...new Set(
+          model.ports.filter(item => item.netId === origin.netId).map(item => item.nodeId),
+        ),
+      ],
+      resourceId: port.resourceId,
+      unit: units.expression(port.unit).toString(),
+    })
   }
   return { model, choices }
 }

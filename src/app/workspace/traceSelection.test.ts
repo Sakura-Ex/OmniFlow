@@ -1,26 +1,47 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { compilerFixture } from '../../../fixtures/compiler/cases'
 import { useSettingsStore } from '@/features/settings/settings.store'
-import { applyTraceSelection, readTraceInput, traceInputKey, traceSelectionScope } from './traceSelection'
+import {
+  applyTraceSelection,
+  readTraceInput,
+  traceInputKey,
+  traceSelectionScope,
+} from './traceSelection'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { createEditorGuard } from './editorGuard'
 
 const initial = { canvas: useCanvasStore.getState(), recipes: useRecipeStore.getState() }
-afterEach(() => { useCanvasStore.setState(initial.canvas); useRecipeStore.setState(initial.recipes) })
+afterEach(() => {
+  useCanvasStore.setState(initial.canvas)
+  useRecipeStore.setState(initial.recipes)
+})
 
 describe('trace preview boundaries', () => {
   it('preserves selection on draft cancellation and rejects a preview invalidated by saving', async () => {
     const input = compilerFixture()
-    useCanvasStore.setState({ nodes: input.nodes, edges: input.edges, networkConfiguration: input.configuration! })
+    useCanvasStore.setState({
+      nodes: input.nodes,
+      edges: input.edges,
+      networkConfiguration: input.configuration!,
+    })
     useRecipeStore.setState({ recipes: input.recipes })
-    const baseline = traceInputKey(readTraceInput()), guard = createEditorGuard()
+    const baseline = traceInputKey(readTraceInput()),
+      guard = createEditorGuard()
     let outcome: string | undefined
-    guard.register({ dirty: true, discard: () => {}, save: () => {
-      useRecipeStore.setState({ recipes: { ...input.recipes, r: { ...input.recipes.r, duration_seconds: 2 } } })
-      return true
-    } })
-    const apply = () => { outcome = applyTraceSelection(baseline, { nodeIds: ['r'], edgeIds: [], hasPath: true }) }
+    guard.register({
+      dirty: true,
+      discard: () => {},
+      save: () => {
+        useRecipeStore.setState({
+          recipes: { ...input.recipes, r: { ...input.recipes.r, duration_seconds: 2 } },
+        })
+        return true
+      },
+    })
+    const apply = () => {
+      outcome = applyTraceSelection(baseline, { nodeIds: ['r'], edgeIds: [], hasPath: true })
+    }
     guard.request(apply)
     expect(guard.getSnapshot().asking).toBe(true)
     expect(outcome).toBeUndefined()
@@ -33,12 +54,22 @@ describe('trace preview boundaries', () => {
   })
   it('replaces nodes and edges atomically without changing persisted fields or calculation status', () => {
     const input = compilerFixture()
-    useCanvasStore.setState({ nodes: input.nodes, edges: input.edges, networkConfiguration: input.configuration!, isDirty: false, calculationStatus: 'success' })
+    useCanvasStore.setState({
+      nodes: input.nodes,
+      edges: input.edges,
+      networkConfiguration: input.configuration!,
+      isDirty: false,
+      calculationStatus: 'success',
+    })
     useRecipeStore.setState({ recipes: input.recipes })
     const baseline = traceInputKey(readTraceInput())
-    expect(applyTraceSelection(baseline, { nodeIds: [], edgeIds: [], hasPath: false })).toBe('empty')
+    expect(applyTraceSelection(baseline, { nodeIds: [], edgeIds: [], hasPath: false })).toBe(
+      'empty',
+    )
     expect(useCanvasStore.getState().nodes).toBe(input.nodes)
-    expect(applyTraceSelection(baseline, { nodeIds: ['r', 't'], edgeIds: ['b'], hasPath: true })).toBe('applied')
+    expect(
+      applyTraceSelection(baseline, { nodeIds: ['r', 't'], edgeIds: ['b'], hasPath: true }),
+    ).toBe('applied')
     const canvas = useCanvasStore.getState()
     expect(canvas.nodes.filter(node => node.selected).map(node => node.id)).toEqual(['r', 't'])
     expect(canvas.edges.filter(edge => edge.selected).map(edge => edge.id)).toEqual(['b'])
@@ -48,7 +79,11 @@ describe('trace preview boundaries', () => {
   })
   it('ignores selection changes but invalidates changed recipes and connections', () => {
     const fixture = compilerFixture()
-    const input = { ...fixture, configuration: fixture.configuration!, environment: useSettingsStore.getState().units }
+    const input = {
+      ...fixture,
+      configuration: fixture.configuration!,
+      environment: useSettingsStore.getState().units,
+    }
     const before = traceInputKey(input)
     input.nodes[0].selected = true
     input.edges[0].selected = true
@@ -67,6 +102,8 @@ describe('trace preview boundaries', () => {
       { ...base, id: 'hidden', hidden: true },
       { ...base, id: 'unknown', width: undefined },
     ]
-    expect(traceSelectionScope(nodes, { x: 0, y: 0, zoom: 2 }, { width: 100, height: 100 })).toEqual({ hidden: 1, outside: 1, unknown: 1 })
+    expect(
+      traceSelectionScope(nodes, { x: 0, y: 0, zoom: 2 }, { width: 100, height: 100 }),
+    ).toEqual({ hidden: 1, outside: 1, unknown: 1 })
   })
 })

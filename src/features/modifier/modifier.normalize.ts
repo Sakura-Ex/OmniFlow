@@ -54,7 +54,9 @@ export function toResource(port: Partial<Resource>): Resource {
     unit: port.unit,
     displayUnit: port.displayUnit,
     occupancy_basis: port.occupancy_basis,
-    scaling: port.scaling ?? (port.occupancy_basis === 'per_parallel_slot' ? 'per_parallel_slot' : undefined),
+    scaling:
+      port.scaling ??
+      (port.occupancy_basis === 'per_parallel_slot' ? 'per_parallel_slot' : undefined),
     category: normalizeCategory(port.category),
     id: String(port.id ?? ''),
     amount: normalizeAmount(port.amount),
@@ -91,12 +93,18 @@ export function ensureRecipeDataShape(input: RecipeNodeData): RecipeNodeData & {
   active_modifiers: ActiveModifier[]
 } {
   const definition = getRecipeTypeDefinition(input.recipe_type_id)
-  const data = { ...input, recipe_type_parameters: definition.parseParameters(input.recipe_type_parameters ?? {}) }
-  const baseInputsRaw = (data.base_inputs ?? data.inputs) ?? []
-  const baseOutputsRaw = (data.base_outputs ?? data.outputs) ?? []
+  const data = {
+    ...input,
+    recipe_type_parameters: definition.parseParameters(input.recipe_type_parameters ?? {}),
+  }
+  const baseInputsRaw = data.base_inputs ?? data.inputs ?? []
+  const baseOutputsRaw = data.base_outputs ?? data.outputs ?? []
   const recipe_type_id = definition.id
 
-  const utilities = resolveRecipeTypeUtilities({ ...data, base_inputs: baseInputsRaw.map(toResource) })
+  const utilities = resolveRecipeTypeUtilities({
+    ...data,
+    base_inputs: baseInputsRaw.map(toResource),
+  })
   const base_inputs = utilities.materials
   const base_utility_inputs = utilities.utilityInputs
   const base_utility_outputs = utilities.utilityOutputs
@@ -106,10 +114,10 @@ export function ensureRecipeDataShape(input: RecipeNodeData): RecipeNodeData & {
 
   const userModifiers: ActiveModifier[] = data.active_modifiers ?? []
 
-  const userDefIds = new Set(userModifiers.map((m) => m.definition_id))
+  const userDefIds = new Set(userModifiers.map(m => m.definition_id))
   const missingDefaults = (recipeType.default_modifiers ?? [])
-    .filter((d) => !userDefIds.has(d))
-    .map((d) => ({
+    .filter(d => !userDefIds.has(d))
+    .map(d => ({
       instance_id: `default:${d}`,
       definition_id: d,
       uiState: createDefaultModifierState(d),
@@ -123,7 +131,11 @@ export function ensureRecipeDataShape(input: RecipeNodeData): RecipeNodeData & {
     if (!Object.hasOwn(traits, key)) throw new Error(`Unknown recipe type configuration: ${key}`)
   }
   for (const [traitKey, traitDef] of Object.entries(traits)) {
-    recipe_type_configuration[traitKey] = traitDef.parse(data.recipe_type_configuration?.[traitKey] === undefined ? structuredClone(traitDef.default) : data.recipe_type_configuration[traitKey])
+    recipe_type_configuration[traitKey] = traitDef.parse(
+      data.recipe_type_configuration?.[traitKey] === undefined
+        ? structuredClone(traitDef.default)
+        : data.recipe_type_configuration[traitKey],
+    )
   }
 
   const used = new Set<string>()

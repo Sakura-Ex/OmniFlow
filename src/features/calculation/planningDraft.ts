@@ -31,7 +31,9 @@ function ownsPort(address: string, nodeId: string): boolean {
   try {
     const pair: unknown = JSON.parse(address)
     return Array.isArray(pair) && pair.length === 2 && pair[0] === nodeId
-  } catch { return false }
+  } catch {
+    return false
+  }
 }
 
 /** Extract only the policy fields edited by the current scope.
@@ -39,11 +41,17 @@ function ownsPort(address: string, nodeId: string): boolean {
  * @param nodeId - Optional focused object; omitted means the entire document.
  * @returns The scope's independent comparison shape.
  */
-export function planningScope(configuration: NetworkConfiguration, nodeId?: string): NetworkConfiguration {
+export function planningScope(
+  configuration: NetworkConfiguration,
+  nodeId?: string,
+): NetworkConfiguration {
   if (!nodeId) return configuration
-  return { version: 1,
+  return {
+    version: 1,
     machines: configuration.machines[nodeId] ? { [nodeId]: configuration.machines[nodeId] } : {},
-    ports: Object.fromEntries(Object.entries(configuration.ports).filter(([address]) => ownsPort(address, nodeId))),
+    ports: Object.fromEntries(
+      Object.entries(configuration.ports).filter(([address]) => ownsPort(address, nodeId)),
+    ),
   }
 }
 
@@ -53,10 +61,30 @@ export function planningScope(configuration: NetworkConfiguration, nodeId?: stri
  * @returns Stable semantic baseline key.
  */
 function planningKey(inputs: PlanningInputs, nodeId?: string): string {
-  const nodes = (nodeId ? inputs.nodes.filter(node => node.id === nodeId) : inputs.nodes).slice().sort((a, b) => a.id.localeCompare(b.id))
-  const edges = (nodeId ? inputs.edges.filter(edge => edge.source === nodeId || edge.target === nodeId) : inputs.edges).slice().sort((a, b) => a.id.localeCompare(b.id))
-  const recipes = nodeId ? Object.fromEntries(Object.entries(inputs.recipes).filter(([id]) => id === nodeId)) : inputs.recipes
-  return documentKey(JSON.parse(calculationDocumentKey(nodes, edges, recipes, planningScope(inputs.configuration, nodeId), inputs.environment)))
+  const nodes = (nodeId ? inputs.nodes.filter(node => node.id === nodeId) : inputs.nodes)
+    .slice()
+    .sort((a, b) => a.id.localeCompare(b.id))
+  const edges = (
+    nodeId
+      ? inputs.edges.filter(edge => edge.source === nodeId || edge.target === nodeId)
+      : inputs.edges
+  )
+    .slice()
+    .sort((a, b) => a.id.localeCompare(b.id))
+  const recipes = nodeId
+    ? Object.fromEntries(Object.entries(inputs.recipes).filter(([id]) => id === nodeId))
+    : inputs.recipes
+  return documentKey(
+    JSON.parse(
+      calculationDocumentKey(
+        nodes,
+        edges,
+        recipes,
+        planningScope(inputs.configuration, nodeId),
+        inputs.environment,
+      ),
+    ),
+  )
 }
 
 /** Capture the meanings and values shown throughout one editing session.
@@ -73,7 +101,10 @@ export function capturePlanningBaseline(inputs: PlanningInputs, nodeId?: string)
  * @param current - Latest authoritative model.
  * @returns A failure code, or null when the scope is unchanged.
  */
-export function planningConflict(baseline: PlanningBaseline, current: PlanningInputs): 'missing' | 'conflict' | null {
+export function planningConflict(
+  baseline: PlanningBaseline,
+  current: PlanningInputs,
+): 'missing' | 'conflict' | null {
   if (baseline.nodeId && !current.nodes.some(node => node.id === baseline.nodeId)) return 'missing'
   return planningKey(current, baseline.nodeId) === baseline.key ? null : 'conflict'
 }
@@ -84,17 +115,44 @@ export function planningConflict(baseline: PlanningBaseline, current: PlanningIn
  * @param current - Current model read immediately before the transaction.
  * @returns A validated complete configuration, or a located editing failure.
  */
-export function preparePlanningCommit(baseline: PlanningBaseline, draft: NetworkConfiguration, current: PlanningInputs):
-  { ok: true; configuration: NetworkConfiguration } | { ok: false; reason: 'missing' | 'conflict' | 'invalid'; message?: string } {
+export function preparePlanningCommit(
+  baseline: PlanningBaseline,
+  draft: NetworkConfiguration,
+  current: PlanningInputs,
+):
+  | { ok: true; configuration: NetworkConfiguration }
+  | { ok: false; reason: 'missing' | 'conflict' | 'invalid'; message?: string } {
   const conflict = planningConflict(baseline, current)
   if (conflict) return { ok: false, reason: conflict }
   const nodeId = baseline.nodeId
   const scoped = planningScope(draft, nodeId)
-  const merged = nodeId ? {
-    ...current.configuration,
-    machines: { ...Object.fromEntries(Object.entries(current.configuration.machines).filter(([id]) => id !== nodeId)), ...scoped.machines },
-    ports: { ...Object.fromEntries(Object.entries(current.configuration.ports).filter(([address]) => !ownsPort(address, nodeId))), ...scoped.ports },
-  } : draft
+  const merged = nodeId
+    ? {
+        ...current.configuration,
+        machines: {
+          ...Object.fromEntries(
+            Object.entries(current.configuration.machines).filter(([id]) => id !== nodeId),
+          ),
+          ...scoped.machines,
+        },
+        ports: {
+          ...Object.fromEntries(
+            Object.entries(current.configuration.ports).filter(
+              ([address]) => !ownsPort(address, nodeId),
+            ),
+          ),
+          ...scoped.ports,
+        },
+      }
+    : draft
   const parsed = NetworkConfigurationSchema.safeParse(merged)
-  return parsed.success ? { ok: true, configuration: parsed.data } : { ok: false, reason: 'invalid', message: parsed.error.issues.map(issue => `${issue.path.join('.')}: ${issue.message}`).join('\n') }
+  return parsed.success
+    ? { ok: true, configuration: parsed.data }
+    : {
+        ok: false,
+        reason: 'invalid',
+        message: parsed.error.issues
+          .map(issue => `${issue.path.join('.')}: ${issue.message}`)
+          .join('\n'),
+      }
 }

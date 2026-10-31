@@ -8,23 +8,45 @@ import { useEdgeDisplayStore } from '@/features/settings/edgeDisplay.store'
 import { CustomEdge } from './CustomEdge'
 
 vi.mock('reactflow', async original => ({
-  ...await original<typeof import('reactflow')>(),
+  ...(await original<typeof import('reactflow')>()),
   EdgeLabelRenderer: ({ children }: { children: ReactNode }) => children,
   BaseEdge: ({ path }: { path: string }) => <path d={path} />,
 }))
 vi.mock('../canvas.store', async original => {
   const module = await original<typeof import('../canvas.store')>()
-  return { ...module, useCanvasStore: Object.assign((select: (state: ReturnType<typeof module.useCanvasStore.getState>) => unknown) => select(module.useCanvasStore.getState()), module.useCanvasStore) }
+  return {
+    ...module,
+    useCanvasStore: Object.assign(
+      (select: (state: ReturnType<typeof module.useCanvasStore.getState>) => unknown) =>
+        select(module.useCanvasStore.getState()),
+      module.useCanvasStore,
+    ),
+  }
 })
 vi.mock('@/features/resource-registry/registry.store', async original => {
   const module = await original<typeof import('@/features/resource-registry/registry.store')>()
-  return { ...module, useGlobalResourceTable: Object.assign((select: (state: ReturnType<typeof module.useGlobalResourceTable.getState>) => unknown) => select(module.useGlobalResourceTable.getState()), module.useGlobalResourceTable) }
+  return {
+    ...module,
+    useGlobalResourceTable: Object.assign(
+      (select: (state: ReturnType<typeof module.useGlobalResourceTable.getState>) => unknown) =>
+        select(module.useGlobalResourceTable.getState()),
+      module.useGlobalResourceTable,
+    ),
+  }
 })
 vi.mock('@/features/settings/edgeDisplay.store', async original => {
   const module = await original<typeof import('@/features/settings/edgeDisplay.store')>()
-  return { ...module, useEdgeDisplayStore: Object.assign((select: (state: ReturnType<typeof module.useEdgeDisplayStore.getState>) => unknown) => select(module.useEdgeDisplayStore.getState()), module.useEdgeDisplayStore) }
+  return {
+    ...module,
+    useEdgeDisplayStore: Object.assign(
+      (select: (state: ReturnType<typeof module.useEdgeDisplayStore.getState>) => unknown) =>
+        select(module.useEdgeDisplayStore.getState()),
+      module.useEdgeDisplayStore,
+    ),
+  }
 })
-const canvas = useCanvasStore.getState(), registry = useGlobalResourceTable.getState()
+const canvas = useCanvasStore.getState(),
+  registry = useGlobalResourceTable.getState()
 afterEach(() => {
   useCanvasStore.setState(canvas, true)
   useGlobalResourceTable.setState(registry, true)
@@ -35,12 +57,37 @@ it('shows registered names with exact connection identity, hides labels only, an
   const port = { category: 'item', id: 'ore', amount: 1 }
   useCanvasStore.setState({
     nodes: [
-      { id: 's', type: 'sourceNode' as const, position: { x: 0, y: 0 }, data: { label: 'Mine', ports: [{ ...port, portId: 'out' }] } },
-      { id: 't', type: 'targetNode' as const, position: { x: 300, y: 0 }, data: { label: 'Delivery', ports: [{ ...port, portId: 'in' }] } },
-    ], edges: [{ id: 'edge', source: 's', target: 't', sourceHandle: 'out', targetHandle: 'in' }],
+      {
+        id: 's',
+        type: 'sourceNode' as const,
+        position: { x: 0, y: 0 },
+        data: { label: 'Mine', ports: [{ ...port, portId: 'out' }] },
+      },
+      {
+        id: 't',
+        type: 'targetNode' as const,
+        position: { x: 300, y: 0 },
+        data: { label: 'Delivery', ports: [{ ...port, portId: 'in' }] },
+      },
+    ],
+    edges: [{ id: 'edge', source: 's', target: 't', sourceHandle: 'out', targetHandle: 'in' }],
   })
-  useGlobalResourceTable.setState({ entries: { ...registry.entries, 'item:ore': { fullId: 'item:ore', displayName: 'Iron ore' } } })
-  const props: ComponentProps<typeof CustomEdge> = { id: 'edge', source: 's', target: 't', sourceX: 0, sourceY: 0, targetX: 300, targetY: 0, sourcePosition: Position.Right, targetPosition: Position.Left, sourceHandleId: 'out', targetHandleId: 'in' }
+  useGlobalResourceTable.setState({
+    entries: { ...registry.entries, 'item:ore': { fullId: 'item:ore', displayName: 'Iron ore' } },
+  })
+  const props: ComponentProps<typeof CustomEdge> = {
+    id: 'edge',
+    source: 's',
+    target: 't',
+    sourceX: 0,
+    sourceY: 0,
+    targetX: 300,
+    targetY: 0,
+    sourcePosition: Position.Right,
+    targetPosition: Position.Left,
+    sourceHandleId: 'out',
+    targetHandleId: 'in',
+  }
   const render = () => renderToStaticMarkup(<CustomEdge {...props} />)
   const visible = render()
   expect(visible).toContain('>Iron ore</div>')
@@ -52,7 +99,15 @@ it('shows registered names with exact connection identity, hides labels only, an
   expect(hidden).toContain('<path')
   expect(hidden).not.toContain('Iron ore')
   useEdgeDisplayStore.setState({ showLabels: true })
-  useCanvasStore.setState({ nodes: useCanvasStore.getState().nodes.map(node => node.type === 'targetNode' && node.id === 't' ? { ...node, data: { ...node.data, ports: [{ ...port, id: 'plate', portId: 'in' }] } } : node) })
+  useCanvasStore.setState({
+    nodes: useCanvasStore
+      .getState()
+      .nodes.map(node =>
+        node.type === 'targetNode' && node.id === 't'
+          ? { ...node, data: { ...node.data, ports: [{ ...port, id: 'plate', portId: 'in' }] } }
+          : node,
+      ),
+  })
   expect(render()).toContain('>资源未知</div>')
   expect(render()).toContain('两端资源身份不一致')
 })

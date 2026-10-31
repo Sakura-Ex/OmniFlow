@@ -17,7 +17,11 @@ export interface ComputationDetails {
   final_ports: { port: NormalizedResource; direction: 'input' | 'output' }[]
   eligibility: { eligible: boolean; reasons: string[] }
   actual_parallel: number
-  bom_occupancy: { resource: Resource; basis: 'per_parallel_slot' | 'per_running_machine' | 'per_installed_machine'; amount: number }[]
+  bom_occupancy: {
+    resource: Resource
+    basis: 'per_parallel_slot' | 'per_running_machine' | 'per_installed_machine'
+    amount: number
+  }[]
   trace: ModifierTrace[]
   cache_key: string
 }

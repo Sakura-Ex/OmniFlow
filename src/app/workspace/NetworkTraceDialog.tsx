@@ -4,13 +4,21 @@ import { useTranslation, type UiTranslationKey } from '@/common/i18n'
 import { translateDiagnostic } from '@/common/i18n/translateDiagnostic'
 import { inspectNetworkTopology } from '@/features/calculation/networkTopology'
 import { traceNetwork, type NetworkTraceMode } from '@/features/calculation/networkTrace'
-import { applyTraceSelection, readTraceInput, traceInputKey, traceSelectionScope } from './traceSelection'
+import {
+  applyTraceSelection,
+  readTraceInput,
+  traceInputKey,
+  traceSelectionScope,
+} from './traceSelection'
 import styles from './NetworkTraceDialog.module.css'
 
 const modeLabels: Record<NetworkTraceMode, UiTranslationKey> = {
-  upstream: 'action.selectUpstream', downstream: 'action.selectDownstream',
-  directUpstream: 'action.selectDirectUpstream', directDownstream: 'action.selectDirectDownstream',
-  connected: 'action.selectConnectedLine', between: 'action.selectBetweenNodes',
+  upstream: 'action.selectUpstream',
+  downstream: 'action.selectDownstream',
+  directUpstream: 'action.selectDirectUpstream',
+  directDownstream: 'action.selectDirectDownstream',
+  connected: 'action.selectConnectedLine',
+  between: 'action.selectBetweenNodes',
 }
 
 /** Dialog inputs supplied by the application composition layer. */
@@ -36,64 +44,146 @@ export function NetworkTraceDialog({ mode, includeGlobalBus, viewport, request, 
   const dialog = useRef<HTMLDialogElement>(null)
   const [input, setInput] = useState(readTraceInput)
   const [seeds] = useState(() => input.nodes.filter(node => node.selected).map(node => node.id))
-  const [start, setStart] = useState(''), [end, setEnd] = useState('')
+  const [start, setStart] = useState(''),
+    [end, setEnd] = useState('')
   const [changed, setChanged] = useState(false)
   const [includeBus, setIncludeBus] = useState(includeGlobalBus)
   const topology = useMemo(() => inspectNetworkTopology(input), [input])
   const ready = mode !== 'between' || Boolean(start && end && start !== end)
-  const result = ready ? traceNetwork(topology, { mode, seeds, start, end, includeGlobalBus: includeBus }) : null
+  const result = ready
+    ? traceNetwork(topology, { mode, seeds, start, end, includeGlobalBus: includeBus })
+    : null
   const ids = new Set(result?.nodeIds)
   const members = input.nodes.filter(node => ids.has(node.id))
   const bounds = document.querySelector('.react-flow')?.getBoundingClientRect()
   const scope = traceSelectionScope(members, viewport, bounds ?? { width: 0, height: 0 })
   const name = (id: string) => {
     const node = input.nodes.find(node => node.id === id)
-    const resources = node?.type === 'sourceNode' || node?.type === 'targetNode' ? node.data.ports : undefined
-    return input.recipes[id]?.machine_name || node?.data.label || resources?.map(port => port.id).join(' · ') || id
+    const resources =
+      node?.type === 'sourceNode' || node?.type === 'targetNode' ? node.data.ports : undefined
+    return (
+      input.recipes[id]?.machine_name ||
+      node?.data.label ||
+      resources?.map(port => port.id).join(' · ') ||
+      id
+    )
   }
   useEffect(() => {
-    const element = dialog.current, focus = document.activeElement
+    const element = dialog.current,
+      focus = document.activeElement
     element?.showModal()
     return () => {
       element?.close()
       if (focus instanceof HTMLElement && focus.isConnected) focus.focus({ preventScroll: true })
     }
   }, [])
-  const apply = () => request(() => {
-    if (!result) return
-    const outcome = applyTraceSelection(traceInputKey(input), result)
-    if (outcome === 'stale') {
-      setInput(readTraceInput()); setChanged(true)
-      return
-    }
-    if (outcome === 'applied') onClose()
-  })
-  return <dialog ref={dialog} className={styles.dialog} aria-labelledby="trace-title" onCancel={event => { event.preventDefault(); onClose() }}>
-    <h2 id="trace-title">{t('trace.title')}</h2>
-    <p>{t(modeLabels[mode])}</p>
-    {mode === 'between' && <div className={styles.endpoints}>
-      <label>{t('workspace.source')}<select value={start} onChange={event => setStart(event.target.value)}>
-        <option value="">{t('trace.chooseEndpoint')}</option>
-        {seeds.filter(id => input.nodes.some(node => node.id === id)).map(id => <option key={id} value={id} disabled={id === end}>{name(id)} · {id}</option>)}
-      </select></label>
-      <label>{t('workspace.target')}<select value={end} onChange={event => setEnd(event.target.value)}>
-        <option value="">{t('trace.chooseEndpoint')}</option>
-        {seeds.filter(id => input.nodes.some(node => node.id === id)).map(id => <option key={id} value={id} disabled={id === start}>{name(id)} · {id}</option>)}
-      </select></label>
-    </div>}
-    <label><input type="checkbox" checked={includeBus} onChange={event => setIncludeBus(event.target.checked)} />{t('action.includeGlobalBus')}</label>
-    <p>{t('trace.effect')}</p>
-    {changed && <p role="status">{t('trace.changed')}</p>}
-    {result && <div aria-live="polite">
-      {!result.hasPath ? <p>{t('trace.noPath')}</p> : <>
-        <p>{t('trace.counts', { nodes: members.length, edges: result.edgeIds.length })}</p>
-        <p>{t('trace.scope', scope)}</p>
-        <details><summary>{t('trace.members')}</summary><ul>{members.map(node => <li key={node.id}>{name(node.id)} · {node.id}</li>)}</ul></details>
-      </>}
-    </div>}
-    {topology.issues.length > 0 && <details className={styles.issues}><summary>{t('trace.issues', { count: topology.issues.length })}</summary>
-      <p>{t('trace.incomplete')}</p><ul>{topology.issues.map((issue, index) => <li key={index}>{issue.nodeId || issue.edgeId || issue.portKey}: {translateDiagnostic(issue.message)}</li>)}</ul>
-    </details>}
-    <footer><button onClick={onClose} autoFocus>{t('workspace.cancelGroupName')}</button><button disabled={!result?.hasPath || !members.length} onClick={apply}>{t('trace.apply')}</button></footer>
-  </dialog>
+  const apply = () =>
+    request(() => {
+      if (!result) return
+      const outcome = applyTraceSelection(traceInputKey(input), result)
+      if (outcome === 'stale') {
+        setInput(readTraceInput())
+        setChanged(true)
+        return
+      }
+      if (outcome === 'applied') onClose()
+    })
+  return (
+    <dialog
+      ref={dialog}
+      className={styles.dialog}
+      aria-labelledby="trace-title"
+      onCancel={event => {
+        event.preventDefault()
+        onClose()
+      }}
+    >
+      <h2 id="trace-title">{t('trace.title')}</h2>
+      <p>{t(modeLabels[mode])}</p>
+      {mode === 'between' && (
+        <div className={styles.endpoints}>
+          <label>
+            {t('workspace.source')}
+            <select value={start} onChange={event => setStart(event.target.value)}>
+              <option value="">{t('trace.chooseEndpoint')}</option>
+              {seeds
+                .filter(id => input.nodes.some(node => node.id === id))
+                .map(id => (
+                  <option key={id} value={id} disabled={id === end}>
+                    {name(id)} · {id}
+                  </option>
+                ))}
+            </select>
+          </label>
+          <label>
+            {t('workspace.target')}
+            <select value={end} onChange={event => setEnd(event.target.value)}>
+              <option value="">{t('trace.chooseEndpoint')}</option>
+              {seeds
+                .filter(id => input.nodes.some(node => node.id === id))
+                .map(id => (
+                  <option key={id} value={id} disabled={id === start}>
+                    {name(id)} · {id}
+                  </option>
+                ))}
+            </select>
+          </label>
+        </div>
+      )}
+      <label>
+        <input
+          type="checkbox"
+          checked={includeBus}
+          onChange={event => setIncludeBus(event.target.checked)}
+        />
+        {t('action.includeGlobalBus')}
+      </label>
+      <p>{t('trace.effect')}</p>
+      {changed && <p role="status">{t('trace.changed')}</p>}
+      {result && (
+        <div aria-live="polite">
+          {!result.hasPath ? (
+            <p>{t('trace.noPath')}</p>
+          ) : (
+            <>
+              <p>{t('trace.counts', { nodes: members.length, edges: result.edgeIds.length })}</p>
+              <p>{t('trace.scope', scope)}</p>
+              <details>
+                <summary>{t('trace.members')}</summary>
+                <ul>
+                  {members.map(node => (
+                    <li key={node.id}>
+                      {name(node.id)} · {node.id}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            </>
+          )}
+        </div>
+      )}
+      {topology.issues.length > 0 && (
+        <details className={styles.issues}>
+          <summary>{t('trace.issues', { count: topology.issues.length })}</summary>
+          <p>{t('trace.incomplete')}</p>
+          <ul>
+            {topology.issues.map((issue, index) => (
+              <li key={index}>
+                {issue.nodeId || issue.edgeId || issue.portKey}:{' '}
+                {translateDiagnostic(issue.message)}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      <footer>
+        <button onClick={onClose} autoFocus>
+          {t('workspace.cancelGroupName')}
+        </button>
+        <button disabled={!result?.hasPath || !members.length} onClick={apply}>
+          {t('trace.apply')}
+        </button>
+      </footer>
+    </dialog>
+  )
 }

@@ -11,7 +11,8 @@ import { readCanvasDocument } from './canvasDocument'
 import { applyDocumentSnapshot } from './replaceDocument'
 import fixture from '../../../fixtures/canvas/cost-alternatives.json'
 
-const capture = () => captureSnapshot(useCanvasStore.getState().nodes, useCanvasStore.getState().edges)
+const capture = () =>
+  captureSnapshot(useCanvasStore.getState().nodes, useCanvasStore.getState().edges)
 const initial = capture()
 const restore = (snapshot: ReturnType<typeof capture>) => {
   restoreSnapshot(snapshot)
@@ -19,15 +20,24 @@ const restore = (snapshot: ReturnType<typeof capture>) => {
   useCanvasStore.getState().setEdges(snapshot.edges)
 }
 afterEach(() => restore(initial))
-const adapters = () => ({ setNodes: useCanvasStore.getState().setNodes, setEdges: useCanvasStore.getState().setEdges,
-  normalizeCanvasNode, resetSystemStats: useCanvasStore.getState().invalidateCalculation })
+const adapters = () => ({
+  setNodes: useCanvasStore.getState().setNodes,
+  setEdges: useCanvasStore.getState().setEdges,
+  normalizeCanvasNode,
+  resetSystemStats: useCanvasStore.getState().invalidateCalculation,
+})
 
 it('applies complete saved inputs as one reversible edit without acknowledging a file save', () => {
-  const before = captureDocument(), baseline = createSaveBaseline(before), history = createHistory({ capture, restore })
+  const before = captureDocument(),
+    baseline = createSaveBaseline(before),
+    history = createHistory({ capture, restore })
   const { document } = readCanvasDocument(fixture)
   document.environment = { ...document.environment, ticksPerSecond: 60 }
   document.ui.nodeDisplayMode = 'detailed'
-  document.registry.entries = { 'item:ore': { fullId: 'item:ore', displayName: 'Named ore' }, 'item:plate': { fullId: 'item:plate' } }
+  document.registry.entries = {
+    'item:ore': { fullId: 'item:ore', displayName: 'Named ore' },
+    'item:plate': { fullId: 'item:plate' },
+  }
   document.ui.groups = [{ id: 'saved-group', name: 'Saved machines', nodeIds: ['r'] }]
   const scenario = createScenarioSnapshot('Candidate', document)
   const saved = structuredClone(scenario)
@@ -47,15 +57,24 @@ it('applies complete saved inputs as one reversible edit without acknowledging a
 })
 
 it('rolls back nodes, recipes, units and display when application fails midway', () => {
-  const before = captureDocument(), history = createHistory({ capture, restore })
+  const before = captureDocument(),
+    history = createHistory({ capture, restore })
   const scenario = createScenarioSnapshot('Candidate', readCanvasDocument(fixture).document)
-  expect(() => applyDocumentSnapshot(scenario.document, history.commit, { ...adapters(), normalizeCanvasNode: () => { throw new Error('normalization failed') } })).toThrow('normalization failed')
+  expect(() =>
+    applyDocumentSnapshot(scenario.document, history.commit, {
+      ...adapters(),
+      normalizeCanvasNode: () => {
+        throw new Error('normalization failed')
+      },
+    }),
+  ).toThrow('normalization failed')
   expect(captureDocument()).toEqual(before)
   expect(history.canUndo()).toBe(false)
 })
 
 it('validates saved content before entering the document transaction', () => {
-  const before = captureDocument(), commit = vi.fn()
+  const before = captureDocument(),
+    commit = vi.fn()
   const scenario = createScenarioSnapshot('Candidate', readCanvasDocument(fixture).document)
   scenario.document = { version: 999 } as unknown as typeof scenario.document
   expect(() => applyDocumentSnapshot(scenario.document, commit, adapters())).toThrow()

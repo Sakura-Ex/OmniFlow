@@ -14,10 +14,30 @@ import styles from './ModifierBadges.module.css'
  */
 export function ModifierDetails({ modifiers }: { modifiers: ActiveModifier[] }) {
   useTranslation()
-  return <ol className={styles.details}>{modifiers.map(instance => {
-    const { name, settings } = modifierPresentation(instance)
-    return <li key={instance.instance_id}><strong>{name}</strong><dl>{settings.length ? settings.map(setting => <div key={setting.key}><dt>{setting.label}</dt><dd>{setting.value}</dd></div>) : <div>{t('canvas.modifierDefaults')}</div>}</dl></li>
-  })}</ol>
+  return (
+    <ol className={styles.details}>
+      {modifiers.map(instance => {
+        const { name, settings } = modifierPresentation(instance)
+        return (
+          <li key={instance.instance_id}>
+            <strong>{name}</strong>
+            <dl>
+              {settings.length ? (
+                settings.map(setting => (
+                  <div key={setting.key}>
+                    <dt>{setting.label}</dt>
+                    <dd>{setting.value}</dd>
+                  </div>
+                ))
+              ) : (
+                <div>{t('canvas.modifierDefaults')}</div>
+              )}
+            </dl>
+          </li>
+        )
+      })}
+    </ol>
+  )
 }
 
 /** Inspect one configured instance with pointer, keyboard or touch.
@@ -31,17 +51,44 @@ function ModifierBadge({ instance, position }: { instance: ActiveModifier; posit
   const tooltipId = useId()
   const { name, settings } = modifierPresentation(instance)
   const label = t('canvas.modifierPosition', { position, name })
-  return <li className={styles.item} onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
-    <button type="button" className={`${styles.badge} nodrag nopan`} aria-label={label} aria-describedby={open ? tooltipId : undefined}
-      onFocus={() => setOpen(true)} onBlur={() => setOpen(false)} onClick={event => { event.stopPropagation(); setOpen(true) }}
-      onKeyDown={event => { event.stopPropagation(); if (event.key === 'Escape') setOpen(false) }}>
-      <Icon name={modifierUIRegistry[instance.definition_id]?.icon ?? 'wand'} size={16} />
-    </button>
-    <span id={tooltipId} role="tooltip" hidden={!open} className={styles.tooltip}>
-      <strong>{label}</strong>
-      {settings.length ? settings.map(setting => <span key={setting.key}>{setting.label}: {setting.value}</span>) : <span>{t('canvas.modifierDefaults')}</span>}
-    </span>
-  </li>
+  return (
+    <li
+      className={styles.item}
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+    >
+      <button
+        type="button"
+        className={`${styles.badge} nodrag nopan`}
+        aria-label={label}
+        aria-describedby={open ? tooltipId : undefined}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        onClick={event => {
+          event.stopPropagation()
+          setOpen(true)
+        }}
+        onKeyDown={event => {
+          event.stopPropagation()
+          if (event.key === 'Escape') setOpen(false)
+        }}
+      >
+        <Icon name={modifierUIRegistry[instance.definition_id]?.icon ?? 'wand'} size={16} />
+      </button>
+      <span id={tooltipId} role="tooltip" hidden={!open} className={styles.tooltip}>
+        <strong>{label}</strong>
+        {settings.length ? (
+          settings.map(setting => (
+            <span key={setting.key}>
+              {setting.label}: {setting.value}
+            </span>
+          ))
+        ) : (
+          <span>{t('canvas.modifierDefaults')}</span>
+        )}
+      </span>
+    </li>
+  )
 }
 
 /** Compact ordered glyphs directly after the machine title; overflow retains all settings.
@@ -53,8 +100,25 @@ export function ModifierBadges({ modifiers }: { modifiers: ActiveModifier[] }) {
   useTranslation()
   if (!modifiers.length) return null
   const visible = modifiers.length > 4 ? modifiers.slice(0, 3) : modifiers
-  return <ol className={styles.badges} aria-label={t('recipeDisplay.modifiers', { count: modifiers.length })}>
-    {visible.map((instance, index) => <ModifierBadge key={instance.instance_id} instance={instance} position={index + 1} />)}
-    {visible.length < modifiers.length && <li className={styles.overflow}><NodeDetails title={t('recipeDisplay.modifiers', { count: modifiers.length })} label={t('canvas.moreModifiers', { count: modifiers.length })} triggerContent={`+${modifiers.length - visible.length}`}><ModifierDetails modifiers={modifiers} /></NodeDetails></li>}
-  </ol>
+  return (
+    <ol
+      className={styles.badges}
+      aria-label={t('recipeDisplay.modifiers', { count: modifiers.length })}
+    >
+      {visible.map((instance, index) => (
+        <ModifierBadge key={instance.instance_id} instance={instance} position={index + 1} />
+      ))}
+      {visible.length < modifiers.length && (
+        <li className={styles.overflow}>
+          <NodeDetails
+            title={t('recipeDisplay.modifiers', { count: modifiers.length })}
+            label={t('canvas.moreModifiers', { count: modifiers.length })}
+            triggerContent={`+${modifiers.length - visible.length}`}
+          >
+            <ModifierDetails modifiers={modifiers} />
+          </NodeDetails>
+        </li>
+      )}
+    </ol>
+  )
 }

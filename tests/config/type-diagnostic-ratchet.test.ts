@@ -5,31 +5,49 @@ import path from 'node:path'
 import { execFileSync, spawnSync } from 'node:child_process'
 import ts from 'typescript'
 import {
-  baselinePath, collectDiagnostics, compareDiagnostics, fingerprintDiagnostic,
-  runRatchet, sha256, validateBaseline, verifyTrust,
+  baselinePath,
+  collectDiagnostics,
+  compareDiagnostics,
+  fingerprintDiagnostic,
+  runRatchet,
+  sha256,
+  validateBaseline,
+  verifyTrust,
 } from '../../scripts/validation/type-diagnostic-ratchet.mjs'
 import { canonicalSyntax } from '../../scripts/validation/diagnostic-syntax-identity.mjs'
 
 const temporary: string[] = []
 afterEach(() => {
-  for (const directory of temporary.splice(0)) fs.rmSync(directory, { recursive: true, force: true })
+  for (const directory of temporary.splice(0))
+    fs.rmSync(directory, { recursive: true, force: true })
 })
 
 function project() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'omniflow-ratchet-'))
   temporary.push(root)
-  fs.writeFileSync(path.join(root, 'tsconfig.audit.json'), JSON.stringify({
-    // These isolated compiler fixtures use primitives, never browser globals.
-    // Avoid repeatedly parsing the DOM library during Git/diagnostic round trips.
-    compilerOptions: { strict: true, noUncheckedIndexedAccess: true, lib: ['es5'], types: [], skipLibCheck: true, noEmit: true },
-    include: ['*.ts'],
-  }))
+  fs.writeFileSync(
+    path.join(root, 'tsconfig.audit.json'),
+    JSON.stringify({
+      // These isolated compiler fixtures use primitives, never browser globals.
+      // Avoid repeatedly parsing the DOM library during Git/diagnostic round trips.
+      compilerOptions: {
+        strict: true,
+        noUncheckedIndexedAccess: true,
+        lib: ['es5'],
+        types: [],
+        skipLibCheck: true,
+        noEmit: true,
+      },
+      include: ['*.ts'],
+    }),
+  )
   fs.writeFileSync(path.join(root, 'value.ts'), 'export const value: string = 1\n')
   return { root }
 }
 
 function gitAt(root: string) {
-  return (...args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: 'pipe' })
+  return (...args: string[]) =>
+    execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: 'pipe' })
 }
 
 let repositoryTemplate: string
@@ -40,7 +58,15 @@ beforeAll(() => {
   const git = gitAt(repositoryTemplate)
   git('init')
   git('add', '.')
-  git('-c', 'user.name=Ratchet Test', '-c', 'user.email=ratchet@example.invalid', 'commit', '-m', 'initial')
+  git(
+    '-c',
+    'user.name=Ratchet Test',
+    '-c',
+    'user.email=ratchet@example.invalid',
+    'commit',
+    '-m',
+    'initial',
+  )
 })
 
 afterAll(() => {
@@ -59,19 +85,47 @@ function gitProject() {
 
 function baseline(entries = [finding('const value: string = 1')]) {
   const grouped = new Map<string, ReturnType<typeof finding> & { count: number }>()
-  for (const entry of entries) grouped.set(entry.fingerprint, { ...entry, count: (grouped.get(entry.fingerprint)?.count ?? 0) + 1 })
-  return { schemaVersion: 1, metadata: { tool: 'typescript', version: ts.version, config: 'tsconfig.audit.json',
-    configHash: 'a'.repeat(64), fingerprintVersion: 3 }, total: entries.length, diagnostics: [...grouped.values()] }
+  for (const entry of entries)
+    grouped.set(entry.fingerprint, {
+      ...entry,
+      count: (grouped.get(entry.fingerprint)?.count ?? 0) + 1,
+    })
+  return {
+    schemaVersion: 1,
+    metadata: {
+      tool: 'typescript',
+      version: ts.version,
+      config: 'tsconfig.audit.json',
+      configHash: 'a'.repeat(64),
+      fingerprintVersion: 3,
+    },
+    total: entries.length,
+    diagnostics: [...grouped.values()],
+  }
 }
 
 function finding(text: string, needle = 'value', last = false) {
   const file = ts.createSourceFile('/project/example.ts', text, ts.ScriptTarget.Latest, true)
-  return fingerprintDiagnostic({ file, start: last ? text.lastIndexOf(needle) : text.indexOf(needle), length: needle.length,
-    code: 2322, category: ts.DiagnosticCategory.Error, messageText: 'Type number is not assignable to string.' }, '/project')
+  return fingerprintDiagnostic(
+    {
+      file,
+      start: last ? text.lastIndexOf(needle) : text.indexOf(needle),
+      length: needle.length,
+      code: 2322,
+      category: ts.DiagnosticCategory.Error,
+      messageText: 'Type number is not assignable to string.',
+    },
+    '/project',
+  )
 }
 
 function syntax(text: string, tsx = false) {
-  const file = ts.createSourceFile(tsx ? 'example.tsx' : 'example.ts', text, ts.ScriptTarget.Latest, true)
+  const file = ts.createSourceFile(
+    tsx ? 'example.tsx' : 'example.ts',
+    text,
+    ts.ScriptTarget.Latest,
+    true,
+  )
   expect(file.parseDiagnostics).toEqual([])
   return canonicalSyntax(file, file)
 }
@@ -80,8 +134,15 @@ function actualFindings(text: string, tsx = false) {
   const { root } = project()
   const filename = path.join(root, tsx ? 'value.tsx' : 'value.ts')
   fs.writeFileSync(filename, text)
-  const program = ts.createProgram([filename], { strict: true, noUncheckedIndexedAccess: true,
-    lib: ['lib.es5.d.ts'], types: [], skipLibCheck: true, noEmit: true, jsx: ts.JsxEmit.Preserve })
+  const program = ts.createProgram([filename], {
+    strict: true,
+    noUncheckedIndexedAccess: true,
+    lib: ['lib.es5.d.ts'],
+    types: [],
+    skipLibCheck: true,
+    noEmit: true,
+    jsx: ts.JsxEmit.Preserve,
+  })
   const file = program.getSourceFile(filename)!
   expect(program.getSyntacticDiagnostics(file)).toEqual([])
   return { root, diagnostics: program.getSemanticDiagnostics(file) }
@@ -90,8 +151,14 @@ function actualFindings(text: string, tsx = false) {
 describe('v3 syntax identity', () => {
   it.each([
     ['const value: string = 1', '// unrelated\nconst value:\n string =\n 1;'],
-    ["it('label', x => { const value: string = x })", 'it("label", (x) => {\nconst value: string = x;\n});'],
-    ['chain.filter(x => x).map(x => { const value: string = x })', 'chain\n .filter((x) => x)\n .map((x) => {\n const value: string = x;\n });'],
+    [
+      "it('label', x => { const value: string = x })",
+      'it("label", (x) => {\nconst value: string = x;\n});',
+    ],
+    [
+      'chain.filter(x => x).map(x => { const value: string = x })',
+      'chain\n .filter((x) => x)\n .map((x) => {\n const value: string = x;\n });',
+    ],
     ["const value = accepts('a', { a: 1 })", 'const value = accepts(\n "a",\n {\n a: 1,\n },\n);'],
     ['const value = ((left + right)) * scale', 'const value = (left + right) * scale;'],
   ])('keeps local context, scope and span stable across formatting', (before, after) => {
@@ -132,7 +199,10 @@ describe('v3 syntax identity', () => {
     ['class X extends Y {}', 'class X implements Y {}'],
     ['declare namespace X {}', 'namespace X {}'],
     ['using x = value', 'await using x = value'],
-    ['type T = { readonly [K in keyof X]?: X[K] }', 'type T = { -readonly [K in keyof X]-?: X[K] }'],
+    [
+      'type T = { readonly [K in keyof X]?: X[K] }',
+      'type T = { -readonly [K in keyof X]-?: X[K] }',
+    ],
     ['const x = input?.value', 'const x = input.value'],
     ['const x = [1,,2]', 'const x = [1,2]'],
     ['for (a;;b) {}', 'for (;a;b) {}'],
@@ -142,41 +212,61 @@ describe('v3 syntax identity', () => {
   })
 
   it('retains optional-chain propagation across otherwise removable parentheses', () => {
-    expect(syntax('const value = (input?.member).name')).not.toBe(syntax('const value = input?.member.name'))
-    expect(finding('const value = (input?.member).name').fingerprint)
-      .not.toBe(finding('const value = input?.member.name').fingerprint)
+    expect(syntax('const value = (input?.member).name')).not.toBe(
+      syntax('const value = input?.member.name'),
+    )
+    expect(finding('const value = (input?.member).name').fingerprint).not.toBe(
+      finding('const value = input?.member.name').fingerprint,
+    )
     expect(syntax('const value = (input?.member)')).toBe(syntax('const value = input?.member'))
   })
 
   it('preserves JSX text spaces while ignoring parser-marked JSX trivia', () => {
-    expect(syntax('const x = <div>a b</div>', true)).not.toBe(syntax('const x = <div>a  b</div>', true))
-    expect(syntax('const x = <div>\n <span />\n</div>', true)).toBe(syntax('const x = <div>\n    <span />\n  </div>', true))
+    expect(syntax('const x = <div>a b</div>', true)).not.toBe(
+      syntax('const x = <div>a  b</div>', true),
+    )
+    expect(syntax('const x = <div>\n <span />\n</div>', true)).toBe(
+      syntax('const x = <div>\n    <span />\n  </div>', true),
+    )
   })
 
   it('normalizes equivalent JSX static text without erasing text differences', () => {
-    expect(syntax('const value = <Component> </Component>', true))
-      .toBe(syntax('const value = <Component>\n {" "}\n</Component>', true))
-    expect(syntax('const value = <Component>a b &amp; c</Component>', true))
-      .toBe(syntax('const value = <Component>a{" "}b &amp; c</Component>', true))
-    expect(syntax('const value = <Component>a b</Component>', true))
-      .not.toBe(syntax('const value = <Component>a{"  "}b</Component>', true))
-    expect(syntax('const value = <Component>{input}</Component>', true))
-      .not.toBe(syntax('const value = <Component>{other}</Component>', true))
+    expect(syntax('const value = <Component> </Component>', true)).toBe(
+      syntax('const value = <Component>\n {" "}\n</Component>', true),
+    )
+    expect(syntax('const value = <Component>a b &amp; c</Component>', true)).toBe(
+      syntax('const value = <Component>a{" "}b &amp; c</Component>', true),
+    )
+    expect(syntax('const value = <Component>a b</Component>', true)).not.toBe(
+      syntax('const value = <Component>a{"  "}b</Component>', true),
+    )
+    expect(syntax('const value = <Component>{input}</Component>', true)).not.toBe(
+      syntax('const value = <Component>{other}</Component>', true),
+    )
   })
 
   it('keeps real missing-component diagnostics stable when JSX space becomes an expression', () => {
-    const first = actualFindings('export const value = <MissingComponent padding="long attribute"> </MissingComponent>', true)
-    const second = actualFindings('export const value = <MissingComponent\n padding="long attribute">\n {" "}\n</MissingComponent>', true)
+    const first = actualFindings(
+      'export const value = <MissingComponent padding="long attribute"> </MissingComponent>',
+      true,
+    )
+    const second = actualFindings(
+      'export const value = <MissingComponent\n padding="long attribute">\n {" "}\n</MissingComponent>',
+      true,
+    )
     expect(first.diagnostics.map(diagnostic => diagnostic.code)).toEqual([2304, 2304])
     expect(second.diagnostics.map(diagnostic => diagnostic.code)).toEqual([2304, 2304])
-    expect(first.diagnostics.map(diagnostic => fingerprintDiagnostic(diagnostic, first.root)))
-      .toEqual(second.diagnostics.map(diagnostic => fingerprintDiagnostic(diagnostic, second.root)))
+    expect(
+      first.diagnostics.map(diagnostic => fingerprintDiagnostic(diagnostic, first.root)),
+    ).toEqual(second.diagnostics.map(diagnostic => fingerprintDiagnostic(diagnostic, second.root)))
   })
 
   it('retains call-owner type arguments for identical real errors inside callbacks', () => {
     const declaration = 'declare function factory<T>(callback: () => void): void\n'
     const first = actualFindings(declaration + 'factory<number>(() => { const value: string = 1 })')
-    const second = actualFindings(declaration + 'factory<string>(() => { const value: string = 1 })')
+    const second = actualFindings(
+      declaration + 'factory<string>(() => { const value: string = 1 })',
+    )
     expect(first.diagnostics.map(diagnostic => diagnostic.code)).toEqual([2322])
     expect(second.diagnostics.map(diagnostic => diagnostic.code)).toEqual([2322])
     const before = fingerprintDiagnostic(first.diagnostics[0], first.root)
@@ -189,24 +279,33 @@ describe('v3 syntax identity', () => {
   })
 
   it('retains named owners and callback labels without sibling positions', () => {
-    expect(finding('function B() { const value: string = 1 }').fingerprint)
-      .not.toBe(finding('function A() { const value: string = 1 }').fingerprint)
-    expect(finding("it('other', () => { const value: string = 1 })").fingerprint)
-      .not.toBe(finding("it('label', () => { const value: string = 1 })").fingerprint)
-    expect(finding("it('unrelated', () => {}); it('label', () => { const value: string = 1 })"))
-      .toEqual(finding("it('label', () => { const value: string = 1 })"))
+    expect(finding('function B() { const value: string = 1 }').fingerprint).not.toBe(
+      finding('function A() { const value: string = 1 }').fingerprint,
+    )
+    expect(finding("it('other', () => { const value: string = 1 })").fingerprint).not.toBe(
+      finding("it('label', () => { const value: string = 1 })").fingerprint,
+    )
+    expect(
+      finding("it('unrelated', () => {}); it('label', () => { const value: string = 1 })"),
+    ).toEqual(finding("it('label', () => { const value: string = 1 })"))
   })
 
   it('does not attach unrelated sibling statements or branch bodies to an error', () => {
-    expect(finding('function A() { const value: string = 1; accepts(1) }'))
-      .toEqual(finding('function A() { accepts(2); const value: string = 1; accepts(3) }'))
-    expect(finding('if (value === 1) { accepts(1) }'))
-      .toEqual(finding('if (value === 1) { accepts(2); accepts(3) }'))
+    expect(finding('function A() { const value: string = 1; accepts(1) }')).toEqual(
+      finding('function A() { accepts(2); const value: string = 1; accepts(3) }'),
+    )
+    expect(finding('if (value === 1) { accepts(1) }')).toEqual(
+      finding('if (value === 1) { accepts(2); accepts(3) }'),
+    )
   })
 
   it('uses format-stable v3 as the only current collection and baseline identity', () => {
-    const before = actualFindings("declare function it(label: string, fn: (input: number) => void): void\nit('label', input => { const value: string = input })")
-    const after = actualFindings('declare function it(label: string, fn: (input: number) => void): void;\nit("label", (input) => {\n const value: string = input;\n});')
+    const before = actualFindings(
+      "declare function it(label: string, fn: (input: number) => void): void\nit('label', input => { const value: string = input })",
+    )
+    const after = actualFindings(
+      'declare function it(label: string, fn: (input: number) => void): void;\nit("label", (input) => {\n const value: string = input;\n});',
+    )
     expect(before.diagnostics).toHaveLength(1)
     expect(after.diagnostics).toHaveLength(1)
     const original = fingerprintDiagnostic(before.diagnostics[0], before.root)
@@ -215,11 +314,17 @@ describe('v3 syntax identity', () => {
     expect(collected.metadata.fingerprintVersion).toBe(3)
     expect(collected.diagnostics).toEqual([{ ...original, count: 1 }])
     expect(validateBaseline(collected)).toBe(collected)
-    expect(() => validateBaseline({ ...collected, metadata: { ...collected.metadata, fingerprintVersion: 2 } })).toThrow('incompatible')
+    expect(() =>
+      validateBaseline({
+        ...collected,
+        metadata: { ...collected.metadata, fingerprintVersion: 2 },
+      }),
+    ).toThrow('incompatible')
   })
 
   it('uses the full diagnostic range for owners while retaining parameter-only owners', () => {
-    const declaration = 'declare function update(next: { id: string } | ((prev: { id: string }) => { id: string })): void\n'
+    const declaration =
+      'declare function update(next: { id: string } | ((prev: { id: string }) => { id: string })): void\n'
     const first = actualFindings(declaration + 'update(prev => ({ ...prev, id: 1 }))')
     const second = actualFindings(declaration + 'update((prev) => ({\n ...prev,\n id: 1,\n}))')
     expect(first.diagnostics.map(diagnostic => diagnostic.code)).toEqual([2345])
@@ -232,16 +337,27 @@ describe('v3 syntax identity', () => {
   })
 
   it('retains actual same-owner multiplicities and replacement findings', () => {
-    const before = actualFindings('declare function accepts(x: string): void\nexport function A() { accepts(1) }')
-    const duplicated = actualFindings('declare function accepts(x: string): void\nexport function A() { accepts(1); accepts(1) }')
-    const replaced = actualFindings('declare function accepts(x: string): void\nexport function A() { accepts(2) }')
+    const before = actualFindings(
+      'declare function accepts(x: string): void\nexport function A() { accepts(1) }',
+    )
+    const duplicated = actualFindings(
+      'declare function accepts(x: string): void\nexport function A() { accepts(1); accepts(1) }',
+    )
+    const replaced = actualFindings(
+      'declare function accepts(x: string): void\nexport function A() { accepts(2) }',
+    )
     expect(before.diagnostics).toHaveLength(1)
     expect(duplicated.diagnostics).toHaveLength(2)
     const fingerprint = fingerprintDiagnostic(before.diagnostics[0], before.root).fingerprint
-    expect(duplicated.diagnostics.map(diagnostic => fingerprintDiagnostic(diagnostic, duplicated.root).fingerprint))
-      .toEqual([fingerprint, fingerprint])
+    expect(
+      duplicated.diagnostics.map(
+        diagnostic => fingerprintDiagnostic(diagnostic, duplicated.root).fingerprint,
+      ),
+    ).toEqual([fingerprint, fingerprint])
     expect(replaced.diagnostics).toHaveLength(1)
-    expect(fingerprintDiagnostic(replaced.diagnostics[0], replaced.root).fingerprint).not.toBe(fingerprint)
+    expect(fingerprintDiagnostic(replaced.diagnostics[0], replaced.root).fingerprint).not.toBe(
+      fingerprint,
+    )
   })
 
   it('rejects unapproved v2 trusted baselines regardless of explicit hashes', () => {
@@ -253,15 +369,31 @@ describe('v3 syntax identity', () => {
     fs.mkdirSync(path.dirname(filename), { recursive: true })
     fs.writeFileSync(filename, oldBytes)
     git('add', '.')
-    git('-c', 'user.name=Ratchet Test', '-c', 'user.email=ratchet@example.invalid', 'commit', '-m', 'unapproved v2')
+    git(
+      '-c',
+      'user.name=Ratchet Test',
+      '-c',
+      'user.email=ratchet@example.invalid',
+      'commit',
+      '-m',
+      'unapproved v2',
+    )
     const current = baseline()
-    for (const submitted of [current, baseline([finding('const value: string = 1'), finding('const value: string = 1')]),
+    for (const submitted of [
+      current,
+      baseline([finding('const value: string = 1'), finding('const value: string = 1')]),
       { ...current, metadata: { ...current.metadata, version: 'other' } },
       { ...current, metadata: { ...current.metadata, configHash: 'b'.repeat(64) } },
-      baseline([finding('const value: string = 2')]), baseline([])]) {
+      baseline([finding('const value: string = 2')]),
+      baseline([]),
+    ]) {
       const bytes = JSON.stringify(submitted)
-      for (const hash of [undefined, sha256(bytes), sha256(oldBytes),
-        '2b434d8f308a1846664564eb4ccf8d27b23b4249ac68af687444558e1b70ba32']) {
+      for (const hash of [
+        undefined,
+        sha256(bytes),
+        sha256(oldBytes),
+        '2b434d8f308a1846664564eb4ccf8d27b23b4249ac68af687444558e1b70ba32',
+      ]) {
         expect(() => verifyTrust(root, 'HEAD', bytes, hash)).toThrow('Unapproved v2')
       }
     }
@@ -274,16 +406,27 @@ describe('v3 syntax identity', () => {
 describe('strict diagnostic ratchet', () => {
   it('keeps real Git baselines portable between roots with spaces and inherited paths', () => {
     const { root, git } = gitProject()
-    fs.writeFileSync(path.join(root, 'tsconfig.base.json'), JSON.stringify({
-      compilerOptions: { paths: { '@/*': ['./*'] } },
-    }))
+    fs.writeFileSync(
+      path.join(root, 'tsconfig.base.json'),
+      JSON.stringify({
+        compilerOptions: { paths: { '@/*': ['./*'] } },
+      }),
+    )
     const configFile = path.join(root, 'tsconfig.audit.json')
     const config = JSON.parse(fs.readFileSync(configFile, 'utf8'))
     config.extends = './tsconfig.base.json'
     fs.writeFileSync(configFile, JSON.stringify(config))
     runRatchet({ root, command: 'bootstrap' })
     git('add', '.')
-    git('-c', 'user.name=Ratchet Test', '-c', 'user.email=ratchet@example.invalid', 'commit', '-m', 'portable baseline')
+    git(
+      '-c',
+      'user.name=Ratchet Test',
+      '-c',
+      'user.email=ratchet@example.invalid',
+      'commit',
+      '-m',
+      'portable baseline',
+    )
     const moved = fs.mkdtempSync(path.join(os.tmpdir(), 'omniflow ratchet moved '))
     temporary.push(moved)
     fs.cpSync(root, moved, { recursive: true })
@@ -291,7 +434,11 @@ describe('strict diagnostic ratchet', () => {
     const relocated = collectDiagnostics(moved)
     expect(relocated.diagnostics).toEqual(original.diagnostics)
     expect(relocated.metadata).toEqual(original.metadata)
-    expect(runRatchet({ root: moved })).toMatchObject({ status: 'pass', baselineTotal: 1, currentTotal: 1 })
+    expect(runRatchet({ root: moved })).toMatchObject({
+      status: 'pass',
+      baselineTotal: 1,
+      currentTotal: 1,
+    })
     const changed = JSON.parse(fs.readFileSync(path.join(moved, 'tsconfig.base.json'), 'utf8'))
     changed.compilerOptions.paths['@/*'] = ['./different/*']
     fs.writeFileSync(path.join(moved, 'tsconfig.base.json'), JSON.stringify(changed))
@@ -303,21 +450,27 @@ describe('strict diagnostic ratchet', () => {
     old.metadata.version = '6.0.3'
     old.metadata.configHash = '05acd280a68af100dbc443245b1b633c365fb24f0abf15bae023129724b4fb7c'
     const portable = structuredClone(old)
-    portable.metadata.configHash = 'bfdd43b704182a229586121f6b2d8e1c4e277b9137800aa2c21e7662b5f0345f'
+    portable.metadata.configHash =
+      'bfdd43b704182a229586121f6b2d8e1c4e277b9137800aa2c21e7662b5f0345f'
     expect(compareDiagnostics(old, portable)).toEqual([])
     expect(() => compareDiagnostics(portable, old)).toThrow('metadata')
     for (const metadata of [
       { ...portable.metadata, configHash: 'b'.repeat(64) },
       { ...portable.metadata, version: '6.0.4' },
       { ...portable.metadata, fingerprintVersion: 2 },
-    ]) expect(() => compareDiagnostics(old, { ...portable, metadata })).toThrow()
+    ])
+      expect(() => compareDiagnostics(old, { ...portable, metadata })).toThrow()
     const otherLegacy = structuredClone(old)
     otherLegacy.metadata.configHash = 'c'.repeat(64)
     expect(() => compareDiagnostics(otherLegacy, portable)).toThrow('metadata')
     const replacement = baseline([finding('const value: string = 2')])
     replacement.metadata = portable.metadata
     expect(compareDiagnostics(old, replacement)).toHaveLength(1)
-    const increased = { ...portable, total: 2, diagnostics: [{ ...portable.diagnostics[0], count: 2 }] }
+    const increased = {
+      ...portable,
+      total: 2,
+      diagnostics: [{ ...portable.diagnostics[0], count: 2 }],
+    }
     expect(compareDiagnostics(old, increased)).toEqual([expect.objectContaining({ count: 1 })])
     const incompatibleOld = { ...old, metadata: { ...old.metadata, version: '6.0.4' } }
     const incompatibleNew = { ...portable, metadata: { ...portable.metadata, version: '6.0.4' } }
@@ -336,10 +489,17 @@ describe('strict diagnostic ratchet', () => {
     const moved = fs.mkdtempSync(path.join(os.tmpdir(), 'omniflow legacy config moved '))
     temporary.push(moved)
     const dependencies = path.resolve('node_modules')
-    const linkDependencies = (directory: string) => fs.symlinkSync(dependencies, path.join(directory, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir')
+    const linkDependencies = (directory: string) =>
+      fs.symlinkSync(
+        dependencies,
+        path.join(directory, 'node_modules'),
+        process.platform === 'win32' ? 'junction' : 'dir',
+      )
     linkDependencies(root)
     const current = collectDiagnostics(root)
-    expect(current.metadata.configHash).toBe('bfdd43b704182a229586121f6b2d8e1c4e277b9137800aa2c21e7662b5f0345f')
+    expect(current.metadata.configHash).toBe(
+      'bfdd43b704182a229586121f6b2d8e1c4e277b9137800aa2c21e7662b5f0345f',
+    )
     expect(current.total).toBe(1)
     const old = structuredClone(current)
     old.metadata.configHash = '05acd280a68af100dbc443245b1b633c365fb24f0abf15bae023129724b4fb7c'
@@ -348,23 +508,43 @@ describe('strict diagnostic ratchet', () => {
     fs.mkdirSync(path.dirname(filename), { recursive: true })
     fs.writeFileSync(filename, bytes)
     git('add', '--', 'tsconfig.audit.json', 'tsconfig.app.json', 'src', baselinePath)
-    git('-c', 'user.name=Ratchet Test', '-c', 'user.email=ratchet@example.invalid', 'commit', '-m', 'trusted legacy config baseline')
+    git(
+      '-c',
+      'user.name=Ratchet Test',
+      '-c',
+      'user.email=ratchet@example.invalid',
+      'commit',
+      '-m',
+      'trusted legacy config baseline',
+    )
     const base = git('rev-parse', 'HEAD').trim()
-    fs.cpSync(root, moved, { recursive: true, filter: file => path.basename(file) !== 'node_modules' })
+    fs.cpSync(root, moved, {
+      recursive: true,
+      filter: file => path.basename(file) !== 'node_modules',
+    })
     linkDependencies(moved)
     const movedFilename = path.join(moved, baselinePath)
     expect(collectDiagnostics(moved)).toEqual(current)
     const report = runRatchet({ root: moved, base })
-    expect(report).toMatchObject({ status: 'pass', commit: base, baselineTotal: 1, currentTotal: 1,
-      baselineChange: { status: 'unchanged' }, metadata: current.metadata })
+    expect(report).toMatchObject({
+      status: 'pass',
+      commit: base,
+      baselineTotal: 1,
+      currentTotal: 1,
+      baselineChange: { status: 'unchanged' },
+      metadata: current.metadata,
+    })
     expect(fs.readFileSync(movedFilename, 'utf8')).toBe(bytes)
     expect(() => runRatchet({ root: moved, base, command: 'prune' })).toThrow('strict reduction')
     const canonicalBytes = JSON.stringify(current, null, 2) + '\n'
-    expect(() => verifyTrust(moved, base, canonicalBytes, sha256(canonicalBytes))).toThrow('Baseline changed')
+    expect(() => verifyTrust(moved, base, canonicalBytes, sha256(canonicalBytes))).toThrow(
+      'Baseline changed',
+    )
     for (const tampered of [
       { ...current, diagnostics: [{ ...current.diagnostics[0], count: 2 }], total: 2 },
       { ...current, diagnostics: [{ ...finding('const value: string = 2'), count: 1 }] },
-    ]) expect(() => verifyTrust(moved, base, JSON.stringify(tampered))).toThrow('Baseline changed')
+    ])
+      expect(() => verifyTrust(moved, base, JSON.stringify(tampered))).toThrow('Baseline changed')
     const audit = path.join(moved, 'tsconfig.audit.json')
     const configBytes = fs.readFileSync(audit, 'utf8')
     const config = JSON.parse(configBytes)
@@ -376,18 +556,32 @@ describe('strict diagnostic ratchet', () => {
     fs.writeFileSync(audit, configBytes)
     const valueFile = path.join(moved, 'src/value.ts')
     fs.writeFileSync(valueFile, 'export const replacement: string = 1\n')
-    expect(runRatchet({ root: moved, base })).toMatchObject({ status: 'regression', newDiagnosticCount: 1 })
+    expect(runRatchet({ root: moved, base })).toMatchObject({
+      status: 'regression',
+      newDiagnosticCount: 1,
+    })
     expect(() => runRatchet({ root: moved, base, command: 'prune' })).toThrow('new fingerprints')
     fs.writeFileSync(valueFile, 'export const value: string = "fixed"\n')
-    expect(runRatchet({ root: moved, base, command: 'prune' })).toMatchObject({ status: 'pruned', removedDiagnosticCount: 1 })
+    expect(runRatchet({ root: moved, base, command: 'prune' })).toMatchObject({
+      status: 'pruned',
+      removedDiagnosticCount: 1,
+    })
     const pruned = JSON.parse(fs.readFileSync(movedFilename, 'utf8'))
     expect(pruned.metadata).toEqual(current.metadata)
-    expect(runRatchet({ root: moved, base })).toMatchObject({ status: 'pass', commit: base,
-      baselineChange: { status: 'monotonic-prune', removedDiagnosticCount: 1 } })
+    expect(runRatchet({ root: moved, base })).toMatchObject({
+      status: 'pass',
+      commit: base,
+      baselineChange: { status: 'monotonic-prune', removedDiagnosticCount: 1 },
+    })
     fs.writeFileSync(valueFile, 'export const value: string = 1\n')
-    expect(runRatchet({ root: moved, base })).toMatchObject({ status: 'regression', newDiagnosticCount: 1 })
+    expect(runRatchet({ root: moved, base })).toMatchObject({
+      status: 'regression',
+      newDiagnosticCount: 1,
+    })
     fs.writeFileSync(movedFilename, canonicalBytes)
-    expect(() => runRatchet({ root: moved, base, expectedHash: sha256(canonicalBytes) })).toThrow('Baseline changed')
+    expect(() => runRatchet({ root: moved, base, expectedHash: sha256(canonicalBytes) })).toThrow(
+      'Baseline changed',
+    )
     expect(gitAt(moved)('rev-parse', 'HEAD').trim()).toBe(base)
   })
 
@@ -417,7 +611,8 @@ describe('strict diagnostic ratchet', () => {
 
   it('distinguishes identical real compiler errors transferred between functions in one file', () => {
     const { root } = project()
-    const source = (first: string, second: string) => `export function A() {\n  const value: string = ${first}\n  return value\n}\nexport function B() {\n  const value: string = ${second}\n  return value\n}\n`
+    const source = (first: string, second: string) =>
+      `export function A() {\n  const value: string = ${first}\n  return value\n}\nexport function B() {\n  const value: string = ${second}\n  return value\n}\n`
     const filename = path.join(root, 'value.ts')
     fs.writeFileSync(filename, source('1', '"ok"'))
     const old = collectDiagnostics(root)
@@ -432,7 +627,9 @@ describe('strict diagnostic ratchet', () => {
     expect(added).toHaveLength(1)
     expect(added[0].scope).not.toEqual(old.diagnostics[0].scope)
     expect(added[0].scope.some(owner => owner.startsWith('FunctionDeclaration:'))).toBe(true)
-    expect(old.diagnostics[0].scope.some(owner => owner.startsWith('FunctionDeclaration:'))).toBe(true)
+    expect(old.diagnostics[0].scope.some(owner => owner.startsWith('FunctionDeclaration:'))).toBe(
+      true,
+    )
   })
 
   it('requires explicit initial trust and detects baseline changes against Git', () => {
@@ -445,7 +642,15 @@ describe('strict diagnostic ratchet', () => {
     fs.mkdirSync(path.dirname(path.join(root, baselinePath)), { recursive: true })
     fs.writeFileSync(path.join(root, baselinePath), bytes)
     git('add', '.')
-    git('-c', 'user.name=Ratchet Test', '-c', 'user.email=ratchet@example.invalid', 'commit', '-m', 'baseline')
+    git(
+      '-c',
+      'user.name=Ratchet Test',
+      '-c',
+      'user.email=ratchet@example.invalid',
+      'commit',
+      '-m',
+      'baseline',
+    )
     expect(verifyTrust(root, 'HEAD', bytes).trust).toBe('git')
     expect(verifyTrust(root, 'HEAD', bytes, '0'.repeat(64)).trust).toBe('git')
     // The real baseline commit must not advance another copy's refs or index,
@@ -455,25 +660,40 @@ describe('strict diagnostic ratchet', () => {
       expect(gitAt(other)('status', '--porcelain')).toBe('')
       expect(fs.existsSync(path.join(other, baselinePath))).toBe(false)
     }
-    expect(() => verifyTrust(root, 'HEAD', `${bytes} `, sha256(`${bytes} `))).toThrow('Baseline changed')
+    expect(() => verifyTrust(root, 'HEAD', `${bytes} `, sha256(`${bytes} `))).toThrow(
+      'Baseline changed',
+    )
     expect(() => verifyTrust(root, 'missing-ref', bytes)).toThrow()
   })
 
   it('checks real compiler diagnostics across unchanged callers and never rewrites a baseline', () => {
     const { root, git } = gitProject()
     fs.writeFileSync(path.join(root, 'value.ts'), 'export const value = "ok"\n')
-    fs.writeFileSync(path.join(root, 'caller.ts'), 'import { value } from "./value"\nexport const result: string = value\n')
+    fs.writeFileSync(
+      path.join(root, 'caller.ts'),
+      'import { value } from "./value"\nexport const result: string = value\n',
+    )
     runRatchet({ root, command: 'bootstrap' })
     const bytes = fs.readFileSync(path.join(root, baselinePath), 'utf8')
     expect(runRatchet({ root, expectedHash: sha256(bytes) }).status).toBe('pass')
     expect(() => runRatchet({ root, command: 'bootstrap' })).toThrow('overwrite')
     git('add', '.')
-    git('-c', 'user.name=Ratchet Test', '-c', 'user.email=ratchet@example.invalid', 'commit', '-m', 'baseline')
+    git(
+      '-c',
+      'user.name=Ratchet Test',
+      '-c',
+      'user.email=ratchet@example.invalid',
+      'commit',
+      '-m',
+      'baseline',
+    )
     fs.writeFileSync(path.join(root, 'value.ts'), 'export const value = 1\n')
     const report = runRatchet({ root })
     expect(report.status).toBe('regression')
     expect(report.changedFiles).toEqual(['value.ts'])
-    expect(report.newDiagnostics).toEqual([expect.objectContaining({ file: 'caller.ts', fileChanged: false, code: 2322 })])
+    expect(report.newDiagnostics).toEqual([
+      expect.objectContaining({ file: 'caller.ts', fileChanged: false, code: 2322 }),
+    ])
     expect(fs.readFileSync(path.join(root, baselinePath), 'utf8')).toBe(bytes)
   })
 
@@ -482,32 +702,67 @@ describe('strict diagnostic ratchet', () => {
     runRatchet({ root, command: 'bootstrap' })
     const filename = path.join(root, baselinePath)
     const originalBytes = fs.readFileSync(filename, 'utf8')
-    expect(() => runRatchet({ root, command: 'prune', expectedHash: sha256(originalBytes) })).toThrow('already present')
+    expect(() =>
+      runRatchet({ root, command: 'prune', expectedHash: sha256(originalBytes) }),
+    ).toThrow('already present')
     git('add', '.')
-    git('-c', 'user.name=Ratchet Test', '-c', 'user.email=ratchet@example.invalid', 'commit', '-m', 'baseline')
+    git(
+      '-c',
+      'user.name=Ratchet Test',
+      '-c',
+      'user.email=ratchet@example.invalid',
+      'commit',
+      '-m',
+      'baseline',
+    )
     fs.writeFileSync(path.join(root, 'value.ts'), 'export const value: string = "fixed"\n')
     expect(runRatchet({ root }).status).toBe('pass')
     expect(fs.readFileSync(filename, 'utf8')).toBe(originalBytes)
-    expect(runRatchet({ root, command: 'prune' })).toMatchObject({ status: 'pruned', previousTotal: 1, currentTotal: 0 })
+    expect(runRatchet({ root, command: 'prune' })).toMatchObject({
+      status: 'pruned',
+      previousTotal: 1,
+      currentTotal: 0,
+    })
     const prunedBytes = fs.readFileSync(filename, 'utf8')
-    expect(runRatchet({ root })).toMatchObject({ status: 'pass', baselineChange: { status: 'monotonic-prune', removedDiagnosticCount: 1 } })
+    expect(runRatchet({ root })).toMatchObject({
+      status: 'pass',
+      baselineChange: { status: 'monotonic-prune', removedDiagnosticCount: 1 },
+    })
     expect(() => runRatchet({ root, command: 'prune' })).toThrow('strict reduction')
     git('add', '.')
-    git('-c', 'user.name=Ratchet Test', '-c', 'user.email=ratchet@example.invalid', 'commit', '-m', 'pruned baseline')
+    git(
+      '-c',
+      'user.name=Ratchet Test',
+      '-c',
+      'user.email=ratchet@example.invalid',
+      'commit',
+      '-m',
+      'pruned baseline',
+    )
     fs.writeFileSync(path.join(root, 'value.ts'), 'export const value: string = 1\n')
     expect(runRatchet({ root })).toMatchObject({ status: 'regression', newDiagnosticCount: 1 })
     expect(() => runRatchet({ root, command: 'prune' })).toThrow('new fingerprints')
     expect(fs.readFileSync(filename, 'utf8')).toBe(prunedBytes)
     // Reintroducing the original allowance cannot be authorized with its hash.
     fs.writeFileSync(filename, originalBytes)
-    expect(() => runRatchet({ root, expectedHash: sha256(originalBytes) })).toThrow('Baseline changed')
+    expect(() => runRatchet({ root, expectedHash: sha256(originalBytes) })).toThrow(
+      'Baseline changed',
+    )
   })
 
   it('refuses pruning when fixed old debt is mixed with a new finding', () => {
     const { root, git } = gitProject()
     runRatchet({ root, command: 'bootstrap' })
     git('add', '.')
-    git('-c', 'user.name=Ratchet Test', '-c', 'user.email=ratchet@example.invalid', 'commit', '-m', 'baseline')
+    git(
+      '-c',
+      'user.name=Ratchet Test',
+      '-c',
+      'user.email=ratchet@example.invalid',
+      'commit',
+      '-m',
+      'baseline',
+    )
     const filename = path.join(root, baselinePath)
     const bytes = fs.readFileSync(filename, 'utf8')
     fs.writeFileSync(path.join(root, 'value.ts'), 'export const replacement: string = 1\n')

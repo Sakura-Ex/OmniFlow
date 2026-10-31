@@ -1,7 +1,12 @@
 import type { CalculationNodeResult } from '@/common/types/api'
 import type { UnitExpression } from '@/common/types/units'
 import type { ValueOf } from '@/common/types/common'
-import type { Resource, UtilityOverrides, ComputedNodePayload, RoutingMode } from '@/common/types/resource'
+import type {
+  Resource,
+  UtilityOverrides,
+  ComputedNodePayload,
+  RoutingMode,
+} from '@/common/types/resource'
 
 /**
  * A recipe port is a type alias for {@link Resource}, representing an input or
@@ -175,4 +180,6 @@ export interface RecipeNodeData extends CalculationNodeResult {
 }
 
 /** The endpoint resource editor changes ports; boundary modes belong to network configuration. */
-export interface EndpointPortPatch { ports: EndpointPort[] }
+export interface EndpointPortPatch {
+  ports: EndpointPort[]
+}

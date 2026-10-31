@@ -13,8 +13,18 @@ interface ResourceLayoutPort {
  * @param groups - Distinct input/output and utility regions, including empty regions.
  * @returns Stable key that changes when port order, category headers or routing change.
  */
-export function resourceGeometrySignature(groups: readonly (readonly ResourceLayoutPort[])[]): string {
-  return JSON.stringify(groups.map(ports => groupPortsByCategory(ports).map(port => [portIdentity(port), port.utility_type ?? port.category, port.routing_mode ?? 'wired'])))
+export function resourceGeometrySignature(
+  groups: readonly (readonly ResourceLayoutPort[])[],
+): string {
+  return JSON.stringify(
+    groups.map(ports =>
+      groupPortsByCategory(ports).map(port => [
+        portIdentity(port),
+        port.utility_type ?? port.category,
+        port.routing_mode ?? 'wired',
+      ]),
+    ),
+  )
 }
 
 /** Track draft branch rows separately from the handles that are actually connectable.
@@ -23,7 +33,11 @@ export function resourceGeometrySignature(groups: readonly (readonly ResourceLay
  * @param committedOutputIds - Persisted branches whose handles may be rendered.
  * @returns Stable key including the draft-to-committed handle transition.
  */
-export function splitterGeometrySignature(inputId: string, shownOutputIds: readonly string[], committedOutputIds: readonly string[]): string {
+export function splitterGeometrySignature(
+  inputId: string,
+  shownOutputIds: readonly string[],
+  committedOutputIds: readonly string[],
+): string {
   const committed = new Set(committedOutputIds)
   return JSON.stringify([inputId, shownOutputIds.map(id => [id, committed.has(id)])])
 }

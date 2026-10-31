@@ -1,5 +1,9 @@
 import type { NetworkConfiguration } from '@/common/schemas/network.schema'
-import type { RecipeLibraryEntry, RecipeLibraryHead, RecipeLibraryImport } from '@/common/types/recipeLibrary'
+import type {
+  RecipeLibraryEntry,
+  RecipeLibraryHead,
+  RecipeLibraryImport,
+} from '@/common/types/recipeLibrary'
 import type { UnitSnapshot } from '@/common/types/units'
 import Dexie, { type Table } from 'dexie'
 import type { Edge } from 'reactflow'
@@ -167,11 +171,11 @@ class OmniFlowDB extends Dexie {
       projectRecipes: [
         '&id, projectId, recipeId, machineName, system, *tags',
         'source, importRecordId',
-        '[projectId+recipeId]'
+        '[projectId+recipeId]',
       ].join(','),
 
       tags: '&id, projectId, [projectId+name]',
-      importRecords: '&id, projectId, fileHash'
+      importRecords: '&id, projectId, fileHash',
     })
 
     this.version(2).stores({

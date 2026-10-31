@@ -9,7 +9,8 @@ function permutations(values: number[]): number[][] {
   return values.length === 0
     ? [[]]
     : values.flatMap((value, i) =>
-      permutations(values.filter((_, j) => i !== j)).map(rest => [value, ...rest]))
+        permutations(values.filter((_, j) => i !== j)).map(rest => [value, ...rest]),
+      )
 }
 
 describe('finite binary64 arithmetic', () => {
@@ -69,6 +70,8 @@ describe('finite binary64 arithmetic', () => {
     })
   })
   it('explicitly refuses an intermediate range overflow', () => {
-    expect(() => sumFinite([Number.MAX_VALUE, Number.MAX_VALUE, -Number.MAX_VALUE])).toThrow(/overflow/)
+    expect(() => sumFinite([Number.MAX_VALUE, Number.MAX_VALUE, -Number.MAX_VALUE])).toThrow(
+      /overflow/,
+    )
   })
 })

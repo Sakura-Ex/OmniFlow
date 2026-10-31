@@ -10,7 +10,9 @@ import { captureDocument } from '../captureDocument'
 import { useFileIO } from './useFileIO'
 
 const original = useCanvasStore.getState()
-const onLoaded = vi.fn(), onSaved = vi.fn(), confirmReplace = vi.fn(() => true)
+const onLoaded = vi.fn(),
+  onSaved = vi.fn(),
+  confirmReplace = vi.fn(() => true)
 const readers: ControlledReader[] = []
 
 /** Control only the browser IO boundary; React and document stores remain real. */
@@ -21,29 +23,47 @@ class ControlledReader {
   onerror: (() => void) | null = null
   onabort: (() => void) | null = null
   /** Record this reader as the pending read so a test can settle it explicitly. */
-  readAsText() { readers.push(this) }
+  readAsText() {
+    readers.push(this)
+  }
   /** Reject the pending read through its error callback inside `act`. */
-  fail() { act(() => this.onerror?.()) }
+  fail() {
+    act(() => this.onerror?.())
+  }
   /** Report an intentional abort through its abort callback inside `act`. */
-  abort() { act(() => this.onabort?.()) }
+  abort() {
+    act(() => this.onabort?.())
+  }
   /**
    * Deliver the given text as a successful read inside `act`.
    * @param text - Canvas JSON returned as the reader result.
    */
-  finish(text: string) { this.result = text; act(() => this.onload?.()) }
+  finish(text: string) {
+    this.result = text
+    act(() => this.onload?.())
+  }
 }
 
 beforeEach(() => {
   useCanvasStore.getState().resetCanvas()
-  useCanvasStore.getState().setNodes([{ id: 'original', type: 'sourceNode', position: { x: 10, y: 20 }, data: { ports: [] } }])
+  useCanvasStore
+    .getState()
+    .setNodes([
+      { id: 'original', type: 'sourceNode', position: { x: 10, y: 20 }, data: { ports: [] } },
+    ])
   readers.length = 0
-  onLoaded.mockReset(); onSaved.mockReset(); confirmReplace.mockClear()
+  onLoaded.mockReset()
+  onSaved.mockReset()
+  confirmReplace.mockClear()
   vi.stubGlobal('FileReader', ControlledReader)
   vi.stubGlobal('alert', vi.fn())
   vi.spyOn(console, 'error').mockImplementation(() => {})
   setLocale('zh-CN')
 })
-afterEach(() => { act(() => useCanvasStore.setState(original, true)); vi.restoreAllMocks() })
+afterEach(() => {
+  act(() => useCanvasStore.setState(original, true))
+  vi.restoreAllMocks()
+})
 
 /**
  * Render the file input with live document refs and the actual history transaction.
@@ -53,16 +73,34 @@ afterEach(() => { act(() => useCanvasStore.setState(original, true)); vi.restore
  */
 function Harness({ identity }: { identity: object }) {
   const canvas = useCanvasStore()
-  const nodesRef = useRef(canvas.nodes), edgesRef = useRef(canvas.edges), fileInputRef = useRef<HTMLInputElement>(null)
+  const nodesRef = useRef(canvas.nodes),
+    edgesRef = useRef(canvas.edges),
+    fileInputRef = useRef<HTMLInputElement>(null)
   const identityRef = useRef(identity)
-  useLayoutEffect(() => { nodesRef.current = canvas.nodes; edgesRef.current = canvas.edges; identityRef.current = identity }, [canvas.nodes, canvas.edges, identity])
+  useLayoutEffect(() => {
+    nodesRef.current = canvas.nodes
+    edgesRef.current = canvas.edges
+    identityRef.current = identity
+  }, [canvas.nodes, canvas.edges, identity])
   const history = useUndoRedo({ setNodes: canvas.setNodes, setEdges: canvas.setEdges })
-  const io = useFileIO({ storageKey: 'file-io-lifecycle', fileInputRef, nodesRef, edgesRef,
-    setNodes: canvas.setNodes, setEdges: canvas.setEdges, commitEdit: history.commitEdit,
-    confirmReplace, onLoaded, onSaved, normalizeCanvasNode: node => node,
-    resetSystemStats: canvas.resetCalculationState, getDocumentIdentity: () => identityRef.current,
+  const io = useFileIO({
+    storageKey: 'file-io-lifecycle',
+    fileInputRef,
+    nodesRef,
+    edgesRef,
+    setNodes: canvas.setNodes,
+    setEdges: canvas.setEdges,
+    commitEdit: history.commitEdit,
+    confirmReplace,
+    onLoaded,
+    onSaved,
+    normalizeCanvasNode: node => node,
+    resetSystemStats: canvas.resetCalculationState,
+    getDocumentIdentity: () => identityRef.current,
     requestDocumentEdit: action => action(),
-    runDocumentOperation: () => { throw new Error("Local opening is covered by application document integration tests") },
+    runDocumentOperation: () => {
+      throw new Error('Local opening is covered by application document integration tests')
+    },
   })
   return <input type="file" ref={fileInputRef} onChange={io.handleImportJson} />
 }
@@ -73,7 +111,10 @@ function Harness({ identity }: { identity: object }) {
  */
 function selectFile() {
   const input = required<HTMLInputElement>('input[type=file]')
-  Object.defineProperty(input, 'files', { configurable: true, value: [new File(['{}'], 'canvas.json')] })
+  Object.defineProperty(input, 'files', {
+    configurable: true,
+    value: [new File(['{}'], 'canvas.json')],
+  })
   void act(() => input.dispatchEvent(new Event('change', { bubbles: true })))
   expect(input.value).toBe('')
   return fixtureValue(readers.at(-1))
@@ -82,23 +123,26 @@ function selectFile() {
 it.each([
   ['zh-CN', '文件读取失败，请重新选择文件后重试'],
   ['en', 'Could not read the file. Select it again and retry.'],
-] as const)('reports a safe read failure in %s, preserves the document and permits retry', (locale, message) => {
-  mount(<Harness identity={{}} />)
-  setLocale(locale)
-  const before = captureDocument()
-  selectFile().fail()
-  expect(alert).toHaveBeenCalledExactlyOnceWith(message)
-  expect(confirmReplace).not.toHaveBeenCalled()
-  expect(onLoaded).not.toHaveBeenCalled()
-  expect(onSaved).not.toHaveBeenCalled()
-  expect(captureDocument()).toEqual(before)
-  const next = structuredClone(before)
-  fixtureValue(next.ui.nodes[0]).id = 'retried'
-  selectFile().finish(JSON.stringify(next))
-  expect(onLoaded).toHaveBeenCalledOnce()
-  expect(useCanvasStore.getState().nodes.map(node => node.id)).toEqual(['retried'])
-  expect(alert).toHaveBeenCalledTimes(1)
-})
+] as const)(
+  'reports a safe read failure in %s, preserves the document and permits retry',
+  (locale, message) => {
+    mount(<Harness identity={{}} />)
+    setLocale(locale)
+    const before = captureDocument()
+    selectFile().fail()
+    expect(alert).toHaveBeenCalledExactlyOnceWith(message)
+    expect(confirmReplace).not.toHaveBeenCalled()
+    expect(onLoaded).not.toHaveBeenCalled()
+    expect(onSaved).not.toHaveBeenCalled()
+    expect(captureDocument()).toEqual(before)
+    const next = structuredClone(before)
+    fixtureValue(next.ui.nodes[0]).id = 'retried'
+    selectFile().finish(JSON.stringify(next))
+    expect(onLoaded).toHaveBeenCalledOnce()
+    expect(useCanvasStore.getState().nodes.map(node => node.id)).toEqual(['retried'])
+    expect(alert).toHaveBeenCalledTimes(1)
+  },
+)
 
 it('keeps read errors distinct from invalid JSON feedback', () => {
   mount(<Harness identity={{}} />)
@@ -110,7 +154,8 @@ it('keeps read errors distinct from invalid JSON feedback', () => {
 })
 
 it('ignores a superseded read error across rerenders while reporting the current failure', () => {
-  const identity = {}, view = mount(<Harness identity={identity} />)
+  const identity = {},
+    view = mount(<Harness identity={identity} />)
   const first = selectFile()
   view.render(<Harness identity={identity} />)
   const second = selectFile()
@@ -123,7 +168,8 @@ it('ignores a superseded read error across rerenders while reporting the current
 
 it('ignores failures and completions from the previous document identity', () => {
   const view = mount(<Harness identity={{}} />)
-  const before = captureDocument(), reader = selectFile()
+  const before = captureDocument(),
+    reader = selectFile()
   view.render(<Harness identity={{}} />)
   reader.fail()
   reader.finish(JSON.stringify(before))
@@ -142,20 +188,28 @@ it('does not report an intentional reader abort as a read error', () => {
   expect(captureDocument()).toEqual(before)
 })
 
-it.each(['failure', 'success', 'invalid JSON'] as const)('ignores a late %s after its owner unmounts', outcome => {
-  const view = mount(<Harness identity={{}} />)
-  const before = captureDocument(), reader = selectFile()
-  view.unmount()
-  if (outcome === 'failure') reader.fail()
-  else reader.finish(outcome === 'success' ? JSON.stringify(before) : '{invalid')
-  expect(alert).not.toHaveBeenCalled()
-  expect(confirmReplace).not.toHaveBeenCalled()
-  expect(onLoaded).not.toHaveBeenCalled()
-  expect(captureDocument()).toEqual(before)
-})
+it.each(['failure', 'success', 'invalid JSON'] as const)(
+  'ignores a late %s after its owner unmounts',
+  outcome => {
+    const view = mount(<Harness identity={{}} />)
+    const before = captureDocument(),
+      reader = selectFile()
+    view.unmount()
+    if (outcome === 'failure') reader.fail()
+    else reader.finish(outcome === 'success' ? JSON.stringify(before) : '{invalid')
+    expect(alert).not.toHaveBeenCalled()
+    expect(confirmReplace).not.toHaveBeenCalled()
+    expect(onLoaded).not.toHaveBeenCalled()
+    expect(captureDocument()).toEqual(before)
+  },
+)
 
 it('accepts current reads after StrictMode effect replay and invalidates them on unmount', () => {
-  const view = mount(<StrictMode><Harness identity={{}} /></StrictMode>)
+  const view = mount(
+    <StrictMode>
+      <Harness identity={{}} />
+    </StrictMode>,
+  )
   selectFile().fail()
   expect(alert).toHaveBeenCalledExactlyOnceWith('文件读取失败，请重新选择文件后重试')
   selectFile().finish(JSON.stringify(captureDocument()))

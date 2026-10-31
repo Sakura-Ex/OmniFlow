@@ -20,18 +20,26 @@ it.each([
    * Render the selected language through the real external-store subscription.
    * @returns The translated menu label for the active locale.
    */
-  function Consumer() { const { t } = useTranslation(); return <output>{t('menu.file')}</output> }
+  function Consumer() {
+    const { t } = useTranslation()
+    return <output>{t('menu.file')}</output>
+  }
   mount(<Consumer />)
   expect(required('output').textContent).toBe(label)
   expect(document.documentElement.lang).toBe(locale)
 })
 
 it.each(['available', 'read-denied', 'write-denied', 'storage-denied'] as const)(
-  'keeps page language and rendered labels aligned across toggles with %s storage', async failure => {
-    const denied = () => { throw new DOMException('Storage denied', 'SecurityError') }
+  'keeps page language and rendered labels aligned across toggles with %s storage',
+  async failure => {
+    const denied = () => {
+      throw new DOMException('Storage denied', 'SecurityError')
+    }
     if (failure === 'read-denied') vi.spyOn(Storage.prototype, 'getItem').mockImplementation(denied)
-    if (failure === 'write-denied') vi.spyOn(Storage.prototype, 'setItem').mockImplementation(denied)
-    if (failure === 'storage-denied') vi.spyOn(window, 'localStorage', 'get').mockImplementation(denied)
+    if (failure === 'write-denied')
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(denied)
+    if (failure === 'storage-denied')
+      vi.spyOn(window, 'localStorage', 'get').mockImplementation(denied)
     const { useTranslation } = await import('./index')
     /**
      * Exercise language changes through a mounted consumer.
@@ -39,10 +47,19 @@ it.each(['available', 'read-denied', 'write-denied', 'storage-denied'] as const)
      */
     function Consumer() {
       const { locale, setLocale, t } = useTranslation()
-      return <><output>{t('menu.file')}</output><button onClick={() => setLocale(locale === 'en' ? 'zh-CN' : 'en')}>Switch</button></>
+      return (
+        <>
+          <output>{t('menu.file')}</output>
+          <button onClick={() => setLocale(locale === 'en' ? 'zh-CN' : 'en')}>Switch</button>
+        </>
+      )
     }
     mount(<Consumer />)
-    for (const [locale, label] of [['zh-CN', '文件'], ['en', 'File'], ['zh-CN', '文件']]) {
+    for (const [locale, label] of [
+      ['zh-CN', '文件'],
+      ['en', 'File'],
+      ['zh-CN', '文件'],
+    ]) {
       expect(required('output').textContent).toBe(label)
       expect(document.documentElement.lang).toBe(locale)
       click(button('Switch'))

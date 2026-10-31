@@ -5,7 +5,10 @@ import { constraintTrialQuantities, constraintTrialInstallation } from './constr
 import type { CalculationNodeResult } from '@/common/types/api'
 
 /** A result always retains the exact model used to interpret its vector. */
-export interface ScenarioCalculation { model: CompiledNetwork; response: LPResponse }
+export interface ScenarioCalculation {
+  model: CompiledNetwork
+  response: LPResponse
+}
 
 /** Numerical values belong to their own objective definitions; ranking requires matching definitions. */
 export interface ScenarioObjectiveComparison {
@@ -21,17 +24,29 @@ export interface ScenarioObjectiveComparison {
  * @returns Stable objective definitions independent of column ordering.
  */
 function objectiveDefinitions(model: CompiledNetwork) {
-  return [...model.request.objectives].sort((a, b) => a.priority - b.priority).map(objective => ({
-    ...objective,
-    coefficients: objective.coefficients.map(term => {
-      const origin = model.provenance.variables[term.col]
-      return { id: model.request.variables[term.col].id, value: term.value, kind: origin.kind,
-        ports: origin.portKeys.map(key => {
-          const port = model.ports.find(item => item.key === key)
-          return port ? { key, resourceId: port.resourceId, semantics: port.semantics, unit: port.unit } : { key }
-        }).sort((a, b) => a.key.localeCompare(b.key)) }
-    }).sort((a, b) => a.id.localeCompare(b.id)),
-  }))
+  return [...model.request.objectives]
+    .sort((a, b) => a.priority - b.priority)
+    .map(objective => ({
+      ...objective,
+      coefficients: objective.coefficients
+        .map(term => {
+          const origin = model.provenance.variables[term.col]
+          return {
+            id: model.request.variables[term.col].id,
+            value: term.value,
+            kind: origin.kind,
+            ports: origin.portKeys
+              .map(key => {
+                const port = model.ports.find(item => item.key === key)
+                return port
+                  ? { key, resourceId: port.resourceId, semantics: port.semantics, unit: port.unit }
+                  : { key }
+              })
+              .sort((a, b) => a.key.localeCompare(b.key)),
+          }
+        })
+        .sort((a, b) => a.id.localeCompare(b.id)),
+    }))
 }
 
 /** Compare final objective values without assuming vector columns or priority IDs have the same meaning.
@@ -39,24 +54,60 @@ function objectiveDefinitions(model: CompiledNetwork) {
  * @param candidate - Request-bound candidate calculation.
  * @returns Per-layer values; changed objectives or unit definitions prevent a ranking.
  */
-export function compareScenarioObjectives(baseline: ScenarioCalculation, candidate: ScenarioCalculation): ScenarioObjectiveComparison[] {
-  const comparable = documentKey(baseline.model.environment) === documentKey(candidate.model.environment) &&
-    documentKey(objectiveDefinitions(baseline.model)) === documentKey(objectiveDefinitions(candidate.model))
+export function compareScenarioObjectives(
+  baseline: ScenarioCalculation,
+  candidate: ScenarioCalculation,
+): ScenarioObjectiveComparison[] {
+  const comparable =
+    documentKey(baseline.model.environment) === documentKey(candidate.model.environment) &&
+    documentKey(objectiveDefinitions(baseline.model)) ===
+      documentKey(objectiveDefinitions(candidate.model))
   const value = (calculation: ScenarioCalculation, id: string) => {
     const objective = calculation.model.request.objectives.find(item => item.id === id)
     if (!objective || !calculation.response.solution) return null
-    const result = objective.coefficients.reduce((sum, term) => sum + term.value * calculation.response.solution!.values[term.col], 0) / objective.normalization_scale
+    const result =
+      objective.coefficients.reduce(
+        (sum, term) => sum + term.value * calculation.response.solution!.values[term.col],
+        0,
+      ) / objective.normalization_scale
     return Number.isFinite(result) ? result : null
   }
-  const ids = [...new Set([...baseline.model.request.objectives, ...candidate.model.request.objectives].map(item => item.id))]
+  const ids = [
+    ...new Set(
+      [...baseline.model.request.objectives, ...candidate.model.request.objectives].map(
+        item => item.id,
+      ),
+    ),
+  ]
   return ids.map(id => {
-    const before = value(baseline, id), after = value(candidate, id)
+    const before = value(baseline, id),
+      after = value(candidate, id)
     const delta = comparable && before !== null && after !== null ? after - before : null
     const objective = baseline.model.request.objectives.find(item => item.id === id)
-    const tolerance = objective ? 2 * (objective.abs_tolerance + objective.rel_tolerance * Math.max(Math.abs(before ?? 0), Math.abs(after ?? 0))) : 0
-    const proven = baseline.response.status === 'success' && candidate.response.status === 'success' && delta !== null
-    return { id, baseline: before, candidate: after, delta,
-      conclusion: !comparable ? 'incomparable' : !proven ? 'unproven' : delta < -tolerance ? 'improved' : delta > tolerance ? 'worsened' : 'unchanged' }
+    const tolerance = objective
+      ? 2 *
+        (objective.abs_tolerance +
+          objective.rel_tolerance * Math.max(Math.abs(before ?? 0), Math.abs(after ?? 0)))
+      : 0
+    const proven =
+      baseline.response.status === 'success' &&
+      candidate.response.status === 'success' &&
+      delta !== null
+    return {
+      id,
+      baseline: before,
+      candidate: after,
+      delta,
+      conclusion: !comparable
+        ? 'incomparable'
+        : !proven
+          ? 'unproven'
+          : delta < -tolerance
+            ? 'improved'
+            : delta > tolerance
+              ? 'worsened'
+              : 'unchanged',
+    }
   })
 }
 
@@ -80,23 +131,40 @@ export interface ScenarioComparisonRun {
  * @returns Validated results without changing the canvas or persisted scenarios.
  */
 export async function runScenarioComparison(options: {
-  baseline: NetworkCompileInput; candidate: NetworkCompileInput; requestPrefix: string; budgetMs: number
-  solve: (request: LPRequest) => Promise<LPResponse>; isCurrent: () => boolean; now?: () => number
+  baseline: NetworkCompileInput
+  candidate: NetworkCompileInput
+  requestPrefix: string
+  budgetMs: number
+  solve: (request: LPRequest) => Promise<LPResponse>
+  isCurrent: () => boolean
+  now?: () => number
 }): Promise<ScenarioComparisonRun> {
-  if (!Number.isFinite(options.budgetMs) || options.budgetMs <= 0 || options.budgetMs > 60000) throw new Error('Comparison budget must be between 0 and 60000 ms')
-  const now = options.now ?? (() => performance.now()), deadline = now() + options.budgetMs
+  if (!Number.isFinite(options.budgetMs) || options.budgetMs <= 0 || options.budgetMs > 60000)
+    throw new Error('Comparison budget must be between 0 and 60000 ms')
+  const now = options.now ?? (() => performance.now()),
+    deadline = now() + options.budgetMs
   const inputs = structuredClone([options.baseline, options.candidate])
-  const models = inputs.map((input, index) => compileNetwork({ ...input, requestId: `${options.requestPrefix}:${index}`, documentRevision: 0 }))
+  const models = inputs.map((input, index) =>
+    compileNetwork({
+      ...input,
+      requestId: `${options.requestPrefix}:${index}`,
+      documentRevision: 0,
+    }),
+  )
   const result: ScenarioComparisonRun = { status: 'complete', objectives: [] }
   const cancelled = (): ScenarioComparisonRun => ({ status: 'cancelled', objectives: [] })
   for (const [index, model] of models.entries()) {
     if (!options.isCurrent()) return cancelled()
     const remaining = Math.floor(deadline - now())
     if (remaining <= 0) return { ...result, status: 'budget_exhausted' }
-    const request = { ...model.request, solver_options: { ...model.request.solver_options, time_limit_ms: remaining } }
+    const request = {
+      ...model.request,
+      solver_options: { ...model.request.solver_options, time_limit_ms: remaining },
+    }
     let response: LPResponse
-    try { response = await options.solve(request) }
-    catch (error) {
+    try {
+      response = await options.solve(request)
+    } catch (error) {
       if (!options.isCurrent()) return cancelled()
       if (now() >= deadline) return { ...result, status: 'budget_exhausted' }
       throw error
@@ -134,11 +202,18 @@ export interface ScenarioQuantityComparison {
  */
 function variableMeaning(model: CompiledNetwork, column: number): string {
   const origin = model.provenance.variables[column]
-  return documentKey({ kind: origin.kind, nodeId: origin.nodeId, unit: origin.unit,
-    ports: origin.portKeys.map(key => {
-      const port = model.ports.find(item => item.key === key)
-      return port ? { key, resourceId: port.resourceId, semantics: port.semantics, unit: port.unit } : { key }
-    }).sort((a, b) => a.key.localeCompare(b.key)),
+  return documentKey({
+    kind: origin.kind,
+    nodeId: origin.nodeId,
+    unit: origin.unit,
+    ports: origin.portKeys
+      .map(key => {
+        const port = model.ports.find(item => item.key === key)
+        return port
+          ? { key, resourceId: port.resourceId, semantics: port.semantics, unit: port.unit }
+          : { key }
+      })
+      .sort((a, b) => a.key.localeCompare(b.key)),
   })
 }
 
@@ -147,7 +222,10 @@ function variableMeaning(model: CompiledNetwork, column: number): string {
  * @param after - Candidate value, or unknown.
  * @returns Candidate minus baseline, preserving unknowns and arithmetic overflow.
  */
-function quantityDelta(before: number | null | undefined, after: number | null | undefined): number | null {
+function quantityDelta(
+  before: number | null | undefined,
+  after: number | null | undefined,
+): number | null {
   if (before === null || before === undefined || after === null || after === undefined) return null
   const delta = after - before
   return Number.isFinite(delta) ? delta : null
@@ -158,23 +236,41 @@ function quantityDelta(before: number | null | undefined, after: number | null |
  * @param candidate - Validated candidate calculation.
  * @returns Numeric differences only for matching meanings; never an optimality ranking.
  */
-export function compareScenarioQuantities(baseline: ScenarioCalculation, candidate: ScenarioCalculation): ScenarioQuantityComparison[] {
+export function compareScenarioQuantities(
+  baseline: ScenarioCalculation,
+  candidate: ScenarioCalculation,
+): ScenarioQuantityComparison[] {
   const describe = (calculation: ScenarioCalculation) => {
     const labels = constraintTrialQuantities(calculation.model)
-    return new Map(calculation.model.request.variables.map((variable, column) => {
-      // The compiler creates one provenance record per variable; labels preserve that order.
-      const label = labels[column]!
-      return [variable.id, { meaning: variableMeaning(calculation.model, column),
-        quantity: { ...label, value: calculation.response.solution?.values[column] ?? null } }]
-    }))
+    return new Map(
+      calculation.model.request.variables.map((variable, column) => {
+        // The compiler creates one provenance record per variable; labels preserve that order.
+        const label = labels[column]!
+        return [
+          variable.id,
+          {
+            meaning: variableMeaning(calculation.model, column),
+            quantity: { ...label, value: calculation.response.solution?.values[column] ?? null },
+          },
+        ]
+      }),
+    )
   }
-  const before = describe(baseline), after = describe(candidate)
-  const sameEnvironment = documentKey(baseline.model.environment) === documentKey(candidate.model.environment)
+  const before = describe(baseline),
+    after = describe(candidate)
+  const sameEnvironment =
+    documentKey(baseline.model.environment) === documentKey(candidate.model.environment)
   return [...new Set([...before.keys(), ...after.keys()])].map(id => {
-    const left = before.get(id), right = after.get(id)
+    const left = before.get(id),
+      right = after.get(id)
     const comparable = sameEnvironment && !!left && !!right && left.meaning === right.meaning
-    return { id, baseline: left?.quantity ?? null, candidate: right?.quantity ?? null, comparable,
-      delta: comparable ? quantityDelta(left.quantity.value, right.quantity.value) : null }
+    return {
+      id,
+      baseline: left?.quantity ?? null,
+      candidate: right?.quantity ?? null,
+      comparable,
+      delta: comparable ? quantityDelta(left.quantity.value, right.quantity.value) : null,
+    }
   })
 }
 
@@ -186,7 +282,12 @@ export interface ScenarioInstallationComparison {
   baseline: CalculationNodeResult | null
   candidate: CalculationNodeResult | null
   comparable: boolean
-  delta: { planned_installed: number | null; existing_installed: number | null; additional_installed: number | null; utilization: number | null } | null
+  delta: {
+    planned_installed: number | null
+    existing_installed: number | null
+    additional_installed: number | null
+    utilization: number | null
+  } | null
 }
 
 /** Compare machine installation evidence without inventing inventory or integer optimality.
@@ -194,19 +295,48 @@ export interface ScenarioInstallationComparison {
  * @param candidate - Validated candidate model and result.
  * @returns Independently projected values with unknowns retained and no automatic ranking.
  */
-export function compareScenarioInstallations(baseline: ScenarioCalculation, candidate: ScenarioCalculation): ScenarioInstallationComparison[] {
-  const before = new Map(constraintTrialInstallation(baseline.model, baseline.response).map(row => [row.nodeId, row.quantities]))
-  const after = new Map(constraintTrialInstallation(candidate.model, candidate.response).map(row => [row.nodeId, row.quantities]))
+export function compareScenarioInstallations(
+  baseline: ScenarioCalculation,
+  candidate: ScenarioCalculation,
+): ScenarioInstallationComparison[] {
+  const before = new Map(
+    constraintTrialInstallation(baseline.model, baseline.response).map(row => [
+      row.nodeId,
+      row.quantities,
+    ]),
+  )
+  const after = new Map(
+    constraintTrialInstallation(candidate.model, candidate.response).map(row => [
+      row.nodeId,
+      row.quantities,
+    ]),
+  )
   const quantities = compareScenarioQuantities(baseline, candidate)
   return [...new Set([...before.keys(), ...after.keys()])].map(nodeId => {
-    const left = before.get(nodeId) ?? null, right = after.get(nodeId) ?? null
-    const comparable = quantities.some(row => row.baseline?.kind === 'operation' && row.baseline.nodeId === nodeId && row.comparable)
-    return { nodeId, baselinePresent: before.has(nodeId), candidatePresent: after.has(nodeId), baseline: left, candidate: right, comparable,
-      delta: comparable && left && right ? {
-        planned_installed: quantityDelta(left.planned_installed, right.planned_installed),
-        existing_installed: quantityDelta(left.existing_installed, right.existing_installed),
-        additional_installed: quantityDelta(left.additional_installed, right.additional_installed),
-        utilization: quantityDelta(left.utilization, right.utilization),
-      } : null }
+    const left = before.get(nodeId) ?? null,
+      right = after.get(nodeId) ?? null
+    const comparable = quantities.some(
+      row => row.baseline?.kind === 'operation' && row.baseline.nodeId === nodeId && row.comparable,
+    )
+    return {
+      nodeId,
+      baselinePresent: before.has(nodeId),
+      candidatePresent: after.has(nodeId),
+      baseline: left,
+      candidate: right,
+      comparable,
+      delta:
+        comparable && left && right
+          ? {
+              planned_installed: quantityDelta(left.planned_installed, right.planned_installed),
+              existing_installed: quantityDelta(left.existing_installed, right.existing_installed),
+              additional_installed: quantityDelta(
+                left.additional_installed,
+                right.additional_installed,
+              ),
+              utilization: quantityDelta(left.utilization, right.utilization),
+            }
+          : null,
+    }
   })
 }

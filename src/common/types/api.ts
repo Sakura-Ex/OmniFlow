@@ -12,7 +12,14 @@ export type CalculationNodeResult = {
   actual_amounts?: Record<string, number>
 }
 /** Separate gross boundary totals on one conserved Net. */
-export type NetSummary = { id: string; resourceId: string; portKeys: string[]; source: number; delivery: number; spill: number }
+export type NetSummary = {
+  id: string
+  resourceId: string
+  portKeys: string[]
+  source: number
+  delivery: number
+  spill: number
+}
 /** Startup evidence is separate from steady-state feasibility; each declaration carries its canonical material quantity. */
 export type StartupChecklist = {
   status: 'needs_confirmation' | 'not_assessed'
@@ -23,7 +30,8 @@ export type StartupChecklist = {
 }
 /** Internal view model; HTTP transport uses LPResponse exclusively. */
 export type CalculateResponse = {
-  status: 'success' | 'invalid_model' | 'unbounded' | 'infeasible' | 'limit_reached' | 'solver_error'
+  status:
+    'success' | 'invalid_model' | 'unbounded' | 'infeasible' | 'limit_reached' | 'solver_error'
   startup?: StartupChecklist
   bom?: Record<string, number>
   has_verified_solution?: boolean
@@ -33,5 +41,10 @@ export type CalculateResponse = {
   system_spills?: Record<string, number>
   net_summaries?: NetSummary[]
   message?: string
-  errors?: Array<{ node_id?: string | null; path: Array<string | number>; code: string; message: string }>
+  errors?: Array<{
+    node_id?: string | null
+    path: Array<string | number>
+    code: string
+    message: string
+  }>
 }

@@ -11,39 +11,60 @@ import { useUndoRedo } from '@/features/canvas/hooks/useUndoRedo'
 import { portKey } from '@/common/utils/portAddress'
 import { useClipboard } from './useClipboard'
 import { readCanvasDocument } from '../canvasDocument'
-import type { AuthorizedDocumentOperation, DocumentOperationResult } from '@/common/types/documentOperation'
+import type {
+  AuthorizedDocumentOperation,
+  DocumentOperationResult,
+} from '@/common/types/documentOperation'
 import { captureDocument } from '../captureDocument'
 
 /** Exercise preparation with an immediate authorized commit; application arbitration has its own real integration suite.
  * @param operation - Feature preparation at the injected application boundary.
  * @returns The synchronous commit result.
  */
-async function runDocumentOperation<T>(operation: AuthorizedDocumentOperation<T>): Promise<DocumentOperationResult<T>> {
+async function runDocumentOperation<T>(
+  operation: AuthorizedDocumentOperation<T>,
+): Promise<DocumentOperationResult<T>> {
   let value!: T
-  await operation.prepare(commit => { operation.verify(); value = commit() })
+  await operation.prepare(commit => {
+    operation.verify()
+    value = commit()
+  })
   return { status: 'committed', value }
 }
 
-const initial = { canvas: useCanvasStore.getState(), recipes: useRecipeStore.getState(), registry: useGlobalResourceTable.getState() }
+const initial = {
+  canvas: useCanvasStore.getState(),
+  recipes: useRecipeStore.getState(),
+  registry: useGlobalResourceTable.getState(),
+}
 const identity = {}
 const writeText = vi.fn<(text: string) => Promise<void>>()
 // Observe the real handlers' completion, including commands that intentionally make no edit.
 const commands = vi.fn<(operation: Promise<unknown>) => void>()
 beforeEach(() => {
   const fixture = compilerFixture()
-  useCanvasStore.setState({ nodes: fixture.nodes.map(node => ({ ...node, selected: true })), edges: fixture.edges, networkConfiguration: fixture.configuration, groups: [] })
+  useCanvasStore.setState({
+    nodes: fixture.nodes.map(node => ({ ...node, selected: true })),
+    edges: fixture.edges,
+    networkConfiguration: fixture.configuration,
+    groups: [],
+  })
   useRecipeStore.setState({ recipes: {} })
-  useRecipeStore.getState().setRecipe('r', { ...fixtureValue(fixture.recipes.r), machine_name: 'Authoritative recipe' })
+  useRecipeStore
+    .getState()
+    .setRecipe('r', { ...fixtureValue(fixture.recipes.r), machine_name: 'Authoritative recipe' })
   commands.mockClear()
   writeText.mockReset().mockResolvedValue(undefined)
   vi.stubGlobal('navigator', { clipboard: { writeText } })
   vi.stubGlobal('alert', vi.fn())
 })
-afterEach(() => act(() => {
-  useCanvasStore.setState(initial.canvas, true)
-  useRecipeStore.setState(initial.recipes, true)
-  useGlobalResourceTable.setState(initial.registry, true)
-}))
+afterEach(() =>
+  act(() => {
+    useCanvasStore.setState(initial.canvas, true)
+    useRecipeStore.setState(initial.recipes, true)
+    useGlobalResourceTable.setState(initial.registry, true)
+  }),
+)
 
 /** Mount clipboard commands with actual store subscriptions and undo transactions.
  * @param root0 - Document session properties.
@@ -51,9 +72,16 @@ afterEach(() => act(() => {
  * @param root0.requestDocumentEdit - Application draft decision boundary.
  * @returns Clipboard and undo controls.
  */
-function Harness({ documentIdentity = identity, requestDocumentEdit = action => action() }: { documentIdentity?: object; requestDocumentEdit?: (action: () => void) => void }) {
+function Harness({
+  documentIdentity = identity,
+  requestDocumentEdit = action => action(),
+}: {
+  documentIdentity?: object
+  requestDocumentEdit?: (action: () => void) => void
+}) {
   const canvas = useCanvasStore()
-  const nodesRef = useRef(canvas.nodes), edgesRef = useRef(canvas.edges)
+  const nodesRef = useRef(canvas.nodes),
+    edgesRef = useRef(canvas.edges)
   const currentIdentity = useRef(documentIdentity)
   useLayoutEffect(() => {
     nodesRef.current = canvas.nodes
@@ -61,35 +89,65 @@ function Harness({ documentIdentity = identity, requestDocumentEdit = action => 
     currentIdentity.current = documentIdentity
   }, [canvas.nodes, canvas.edges, documentIdentity])
   const history = useUndoRedo({ setNodes: canvas.setNodes, setEdges: canvas.setEdges })
-  const clipboard = useClipboard({ nodesRef, edgesRef, setNodes: canvas.setNodes, setEdges: canvas.setEdges, commitEdit: history.commitEdit,
-    onDeleteSelected: () => history.commitEdit(() => useCanvasStore.getState().deleteSelected()), getDocumentIdentity: () => currentIdentity.current, requestDocumentEdit, runDocumentOperation })
-  return <>
-    <button onClick={() => commands(clipboard.handleCopy())}>Copy</button>
-    <button onClick={() => commands(clipboard.handleCut())}>Cut</button>
-    <button onClick={() => commands(clipboard.handlePaste())}>Paste</button>
-    <button onClick={clipboard.handleDuplicate}>Duplicate</button>
-    <button onClick={history.undo} disabled={!history.canUndo}>Undo</button>
-  </>
+  const clipboard = useClipboard({
+    nodesRef,
+    edgesRef,
+    setNodes: canvas.setNodes,
+    setEdges: canvas.setEdges,
+    commitEdit: history.commitEdit,
+    onDeleteSelected: () => history.commitEdit(() => useCanvasStore.getState().deleteSelected()),
+    getDocumentIdentity: () => currentIdentity.current,
+    requestDocumentEdit,
+    runDocumentOperation,
+  })
+  return (
+    <>
+      <button onClick={() => commands(clipboard.handleCopy())}>Copy</button>
+      <button onClick={() => commands(clipboard.handleCut())}>Cut</button>
+      <button onClick={() => commands(clipboard.handlePaste())}>Paste</button>
+      <button onClick={clipboard.handleDuplicate}>Duplicate</button>
+      <button onClick={history.undo} disabled={!history.canUndo}>
+        Undo
+      </button>
+    </>
+  )
 }
 
-it.each(['rejected', 'unavailable'] as const)('preserves nodes when clipboard writing is %s even when reading old data succeeds', async failure => {
-  mount(<Harness />)
-  click(button('Copy'))
-  await act(async () => { await fixtureValue(commands.mock.lastCall)[0] })
-  const oldText = fixtureValue(writeText.mock.calls[0])[0]
-  const original = useCanvasStore.getState().nodes
-  vi.spyOn(console, 'warn').mockImplementation(() => {})
-  if (failure === 'rejected') writeText.mockRejectedValue(new Error('denied'))
-  vi.stubGlobal('navigator', { clipboard: { writeText: failure === 'rejected' ? writeText : undefined, readText: () => Promise.resolve(oldText) } })
-  click(button('Cut'))
-  await act(async () => { await fixtureValue(commands.mock.lastCall)[0] })
-  expect(useCanvasStore.getState().nodes).toBe(original)
-  expect(button('Undo').disabled).toBe(true)
-})
+it.each(['rejected', 'unavailable'] as const)(
+  'preserves nodes when clipboard writing is %s even when reading old data succeeds',
+  async failure => {
+    mount(<Harness />)
+    click(button('Copy'))
+    await act(async () => {
+      await fixtureValue(commands.mock.lastCall)[0]
+    })
+    const oldText = fixtureValue(writeText.mock.calls[0])[0]
+    const original = useCanvasStore.getState().nodes
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    if (failure === 'rejected') writeText.mockRejectedValue(new Error('denied'))
+    vi.stubGlobal('navigator', {
+      clipboard: {
+        writeText: failure === 'rejected' ? writeText : undefined,
+        readText: () => Promise.resolve(oldText),
+      },
+    })
+    click(button('Cut'))
+    await act(async () => {
+      await fixtureValue(commands.mock.lastCall)[0]
+    })
+    expect(useCanvasStore.getState().nodes).toBe(original)
+    expect(button('Undo').disabled).toBe(true)
+  },
+)
 
 it('waits for successful writing, cuts once, and restores the complete graph with undo', async () => {
   let finish!: () => void
-  writeText.mockImplementation(() => new Promise(resolve => { finish = resolve }))
+  writeText.mockImplementation(
+    () =>
+      new Promise(resolve => {
+        finish = resolve
+      }),
+  )
   mount(<Harness />)
   click(button('Cut'))
   expect(useCanvasStore.getState().nodes).toHaveLength(3)
@@ -103,35 +161,68 @@ it('waits for successful writing, cuts once, and restores the complete graph wit
   click(button('Undo'))
   expect(useCanvasStore.getState().nodes.map(node => node.id)).toEqual(['r', 's', 't'])
   expect(useCanvasStore.getState().edges).toHaveLength(2)
-  expect(fixtureValue(useRecipeStore.getState().recipes.r).machine_name).toBe('Authoritative recipe')
+  expect(fixtureValue(useRecipeStore.getState().recipes.r).machine_name).toBe(
+    'Authoritative recipe',
+  )
   expect(button('Undo').disabled).toBe(true)
 })
 
-it.each(['selection', 'replacement', 'recipe', 'unmount'] as const)('retains original objects if %s changes while writing', async change => {
-  let finish!: () => void
-  writeText.mockImplementation(() => new Promise(resolve => { finish = resolve }))
-  const view = mount(<Harness />)
-  click(button('Cut'))
-  if (change === 'selection') act(() => useCanvasStore.getState().setNodes(useCanvasStore.getState().nodes.map(node => ({ ...node, selected: node.id === 's' }))))
-  if (change === 'replacement') view.render(<Harness documentIdentity={{}} />)
-  if (change === 'recipe') act(() => { useRecipeStore.getState().setRecipe('r', { ...fixtureValue(useRecipeStore.getState().recipes.r), machine_name: 'Edited during write' }) })
-  if (change === 'unmount') view.unmount()
-  const original = useCanvasStore.getState().nodes
-  await act(async () => {
-    finish()
-    await fixtureValue(commands.mock.lastCall)[0]
-  })
-  expect(useCanvasStore.getState().nodes).toBe(original)
-  expect(original).toHaveLength(3)
-})
+it.each(['selection', 'replacement', 'recipe', 'unmount'] as const)(
+  'retains original objects if %s changes while writing',
+  async change => {
+    let finish!: () => void
+    writeText.mockImplementation(
+      () =>
+        new Promise(resolve => {
+          finish = resolve
+        }),
+    )
+    const view = mount(<Harness />)
+    click(button('Cut'))
+    if (change === 'selection')
+      act(() =>
+        useCanvasStore
+          .getState()
+          .setNodes(
+            useCanvasStore.getState().nodes.map(node => ({ ...node, selected: node.id === 's' })),
+          ),
+      )
+    if (change === 'replacement') view.render(<Harness documentIdentity={{}} />)
+    if (change === 'recipe')
+      act(() => {
+        useRecipeStore.getState().setRecipe('r', {
+          ...fixtureValue(useRecipeStore.getState().recipes.r),
+          machine_name: 'Edited during write',
+        })
+      })
+    if (change === 'unmount') view.unmount()
+    const original = useCanvasStore.getState().nodes
+    await act(async () => {
+      finish()
+      await fixtureValue(commands.mock.lastCall)[0]
+    })
+    expect(useCanvasStore.getState().nodes).toBe(original)
+    expect(original).toHaveLength(3)
+  },
+)
 
 it('rechecks object identity after a newly opened draft delays cut approval', async () => {
   let accept!: () => void
-  mount(<Harness requestDocumentEdit={action => { accept = action }} />)
+  mount(
+    <Harness
+      requestDocumentEdit={action => {
+        accept = action
+      }}
+    />,
+  )
   click(button('Cut'))
-  await act(async () => { await fixtureValue(commands.mock.lastCall)[0] })
+  await act(async () => {
+    await fixtureValue(commands.mock.lastCall)[0]
+  })
   expect(useCanvasStore.getState().nodes).toHaveLength(3)
-  act(() => useCanvasStore.getState().setNodes(useCanvasStore.getState().nodes.map(node => ({ ...node }))))
+  act(() =>
+    useCanvasStore.getState().setNodes(useCanvasStore.getState().nodes.map(node => ({ ...node }))),
+  )
   const original = useCanvasStore.getState().nodes
   act(() => accept())
   expect(useCanvasStore.getState().nodes).toBe(original)
@@ -140,7 +231,12 @@ it('rechecks object identity after a newly opened draft delays cut approval', as
 
 it('lets duplicate supersede a cut whose system write is still pending', async () => {
   let finish!: () => void
-  writeText.mockImplementation(() => new Promise(resolve => { finish = resolve }))
+  writeText.mockImplementation(
+    () =>
+      new Promise(resolve => {
+        finish = resolve
+      }),
+  )
   mount(<Harness />)
   click(button('Cut'))
   const cut = fixtureValue(commands.mock.lastCall)[0]
@@ -157,30 +253,58 @@ it('lets duplicate supersede a cut whose system write is still pending', async (
   expect(useCanvasStore.getState().nodes).toHaveLength(3)
 })
 
-it.each([false, true])('pastes a successfully cut graph into another document when system reading fails: %s', async readFails => {
-  const view = mount(<Harness />)
-  click(button('Cut'))
-  await act(async () => { await fixtureValue(commands.mock.lastCall)[0] })
-  const text = fixtureValue(writeText.mock.calls[0])[0]
-  expect(useCanvasStore.getState().nodes).toHaveLength(0)
-  view.render(<Harness documentIdentity={{}} />)
-  vi.stubGlobal('navigator', { clipboard: { readText: () => readFails ? Promise.reject(new Error('denied')) : Promise.resolve(text) } })
-  click(button('Paste'))
-  await act(async () => { await fixtureValue(commands.mock.lastCall)[0] })
-  expect(useCanvasStore.getState().nodes).toHaveLength(3)
-  const recipe = fixtureValue(useCanvasStore.getState().nodes.find(node => node.type === 'recipeNode'))
-  expect(recipe.id).not.toBe('r')
-  expect(fixtureValue(useRecipeStore.getState().recipes[recipe.id]).machine_name).toBe('Authoritative recipe')
-  expect(useCanvasStore.getState().edges).toHaveLength(2)
-})
+it.each([false, true])(
+  'pastes a successfully cut graph into another document when system reading fails: %s',
+  async readFails => {
+    const view = mount(<Harness />)
+    click(button('Cut'))
+    await act(async () => {
+      await fixtureValue(commands.mock.lastCall)[0]
+    })
+    const text = fixtureValue(writeText.mock.calls[0])[0]
+    expect(useCanvasStore.getState().nodes).toHaveLength(0)
+    view.render(<Harness documentIdentity={{}} />)
+    vi.stubGlobal('navigator', {
+      clipboard: {
+        readText: () => (readFails ? Promise.reject(new Error('denied')) : Promise.resolve(text)),
+      },
+    })
+    click(button('Paste'))
+    await act(async () => {
+      await fixtureValue(commands.mock.lastCall)[0]
+    })
+    expect(useCanvasStore.getState().nodes).toHaveLength(3)
+    const recipe = fixtureValue(
+      useCanvasStore.getState().nodes.find(node => node.type === 'recipeNode'),
+    )
+    expect(recipe.id).not.toBe('r')
+    expect(fixtureValue(useRecipeStore.getState().recipes[recipe.id]).machine_name).toBe(
+      'Authoritative recipe',
+    )
+    expect(useCanvasStore.getState().edges).toHaveLength(2)
+  },
+)
 
 it('serializes an earlier copy before a later cut so neither system nor fallback can revive the older graph', async () => {
   const finishes: Array<() => void> = []
   let systemText = ''
-  writeText.mockImplementation(text => new Promise(resolve => { finishes.push(() => { systemText = text; resolve() }) }))
+  writeText.mockImplementation(
+    text =>
+      new Promise(resolve => {
+        finishes.push(() => {
+          systemText = text
+          resolve()
+        })
+      }),
+  )
   mount(<Harness />)
   click(button('Copy'))
-  act(() => { useRecipeStore.getState().setRecipe('r', { ...fixtureValue(useRecipeStore.getState().recipes.r), machine_name: 'Newer cut' }) })
+  act(() => {
+    useRecipeStore.getState().setRecipe('r', {
+      ...fixtureValue(useRecipeStore.getState().recipes.r),
+      machine_name: 'Newer cut',
+    })
+  })
   click(button('Cut'))
   expect(writeText).toHaveBeenCalledTimes(1)
   expect(useCanvasStore.getState().nodes).toHaveLength(3)
@@ -195,21 +319,36 @@ it('serializes an earlier copy before a later cut so neither system nor fallback
     await fixtureValue(commands.mock.lastCall)[0]
   })
   expect(useCanvasStore.getState().nodes).toHaveLength(0)
-  expect(fixtureValue(readCanvasDocument(JSON.parse(systemText)).document.domain.recipes.r).machine_name).toBe('Newer cut')
+  expect(
+    fixtureValue(readCanvasDocument(JSON.parse(systemText)).document.domain.recipes.r).machine_name,
+  ).toBe('Newer cut')
   vi.stubGlobal('navigator', { clipboard: { readText: () => Promise.reject(new Error('denied')) } })
   click(button('Paste'))
-  await act(async () => { await fixtureValue(commands.mock.lastCall)[0] })
-  const recipe = fixtureValue(useCanvasStore.getState().nodes.find(node => node.type === 'recipeNode'))
+  await act(async () => {
+    await fixtureValue(commands.mock.lastCall)[0]
+  })
+  const recipe = fixtureValue(
+    useCanvasStore.getState().nodes.find(node => node.type === 'recipeNode'),
+  )
   expect(fixtureValue(useRecipeStore.getState().recipes[recipe.id]).machine_name).toBe('Newer cut')
 })
 
 it('invalidates a pending paste on unmount before it can write the shared stores', async () => {
   const view = mount(<Harness />)
   click(button('Copy'))
-  await act(async () => { await fixtureValue(commands.mock.lastCall)[0] })
+  await act(async () => {
+    await fixtureValue(commands.mock.lastCall)[0]
+  })
   const text = fixtureValue(writeText.mock.calls[0])[0]
   let finish!: (value: string) => void
-  vi.stubGlobal('navigator', { clipboard: { readText: () => new Promise<string>(resolve => { finish = resolve }) } })
+  vi.stubGlobal('navigator', {
+    clipboard: {
+      readText: () =>
+        new Promise<string>(resolve => {
+          finish = resolve
+        }),
+    },
+  })
   click(button('Paste'))
   view.unmount()
   const original = useCanvasStore.getState().nodes
@@ -220,81 +359,115 @@ it('invalidates a pending paste on unmount before it can write the shared stores
   expect(useCanvasStore.getState().nodes).toBe(original)
 })
 
-it.each([false, true])('keeps write ordering across remount even if the older write fails: %s', async fails => {
-  const finishes: Array<() => void> = []
-  let systemText = ''
-  writeText.mockImplementation(text => new Promise((resolve, reject) => {
-    const index = finishes.length
-    finishes.push(() => {
-      if (index === 0 && fails) { reject(new Error('denied')); return }
-      systemText = text
-      resolve()
+it.each([false, true])(
+  'keeps write ordering across remount even if the older write fails: %s',
+  async fails => {
+    const finishes: Array<() => void> = []
+    let systemText = ''
+    writeText.mockImplementation(
+      text =>
+        new Promise((resolve, reject) => {
+          const index = finishes.length
+          finishes.push(() => {
+            if (index === 0 && fails) {
+              reject(new Error('denied'))
+              return
+            }
+            systemText = text
+            resolve()
+          })
+        }),
+    )
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const view = mount(<Harness />)
+    click(button('Copy'))
+    view.unmount()
+    act(() => {
+      useRecipeStore.getState().setRecipe('r', {
+        ...fixtureValue(useRecipeStore.getState().recipes.r),
+        machine_name: 'New mount cut',
+      })
     })
-  }))
-  vi.spyOn(console, 'warn').mockImplementation(() => {})
-  const view = mount(<Harness />)
-  click(button('Copy'))
-  view.unmount()
-  act(() => { useRecipeStore.getState().setRecipe('r', { ...fixtureValue(useRecipeStore.getState().recipes.r), machine_name: 'New mount cut' }) })
-  mount(<Harness documentIdentity={{}} />)
-  click(button('Cut'))
-  expect(writeText).toHaveBeenCalledTimes(1)
-  expect(useCanvasStore.getState().nodes).toHaveLength(3)
-  await act(async () => {
-    fixtureValue(finishes[0])()
-    await fixtureValue(commands.mock.calls[0])[0]
-  })
-  expect(writeText).toHaveBeenCalledTimes(2)
-  await act(async () => {
-    fixtureValue(finishes[1])()
-    await fixtureValue(commands.mock.lastCall)[0]
-  })
-  expect(useCanvasStore.getState().nodes).toHaveLength(0)
-  expect(fixtureValue(readCanvasDocument(JSON.parse(systemText)).document.domain.recipes.r).machine_name).toBe('New mount cut')
-})
+    mount(<Harness documentIdentity={{}} />)
+    click(button('Cut'))
+    expect(writeText).toHaveBeenCalledTimes(1)
+    expect(useCanvasStore.getState().nodes).toHaveLength(3)
+    await act(async () => {
+      fixtureValue(finishes[0])()
+      await fixtureValue(commands.mock.calls[0])[0]
+    })
+    expect(writeText).toHaveBeenCalledTimes(2)
+    await act(async () => {
+      fixtureValue(finishes[1])()
+      await fixtureValue(commands.mock.lastCall)[0]
+    })
+    expect(useCanvasStore.getState().nodes).toHaveLength(0)
+    expect(
+      fixtureValue(readCanvasDocument(JSON.parse(systemText)).document.domain.recipes.r)
+        .machine_name,
+    ).toBe('New mount cut')
+  },
+)
 
 it('preserves ordinary copy fallback when the system clipboard is unavailable', async () => {
   vi.stubGlobal('navigator', {})
   mount(<Harness />)
   click(button('Copy'))
-  await act(async () => { await fixtureValue(commands.mock.lastCall)[0] })
+  await act(async () => {
+    await fixtureValue(commands.mock.lastCall)[0]
+  })
   click(button('Paste'))
-  await act(async () => { await fixtureValue(commands.mock.lastCall)[0] })
+  await act(async () => {
+    await fixtureValue(commands.mock.lastCall)[0]
+  })
   expect(useCanvasStore.getState().nodes).toHaveLength(6)
 })
 
-it.each(['fallback paste', 'duplicate'] as const)('cleans optional undefined styles and isolates %s from its source', async operation => {
-  const canvas = useCanvasStore.getState()
-  const nodes = canvas.nodes.map(node => ({ ...node, style: { color: '#123456', backgroundColor: undefined } }))
-  const edges = canvas.edges.map(edge => ({ ...edge, style: { stroke: '#654321', strokeWidth: undefined } }))
-  const before = structuredClone({ nodes, edges })
-  useCanvasStore.setState({ nodes, edges })
-  // These optional React Flow style fields can be present with undefined values.
-  // Use the in-memory payload so a system JSON write cannot hide lost cleaning.
-  vi.stubGlobal('navigator', {})
-  mount(<Harness />)
-  if (operation === 'fallback paste') {
-    click(button('Copy'))
-    await act(async () => { await fixtureValue(commands.mock.lastCall)[0] })
-    click(button('Paste'))
-    await act(async () => { await fixtureValue(commands.mock.lastCall)[0] })
-  } else click(button('Duplicate'))
+it.each(['fallback paste', 'duplicate'] as const)(
+  'cleans optional undefined styles and isolates %s from its source',
+  async operation => {
+    const canvas = useCanvasStore.getState()
+    const nodes = canvas.nodes.map(node => ({
+      ...node,
+      style: { color: '#123456', backgroundColor: undefined },
+    }))
+    const edges = canvas.edges.map(edge => ({
+      ...edge,
+      style: { stroke: '#654321', strokeWidth: undefined },
+    }))
+    const before = structuredClone({ nodes, edges })
+    useCanvasStore.setState({ nodes, edges })
+    // These optional React Flow style fields can be present with undefined values.
+    // Use the in-memory payload so a system JSON write cannot hide lost cleaning.
+    vi.stubGlobal('navigator', {})
+    mount(<Harness />)
+    if (operation === 'fallback paste') {
+      click(button('Copy'))
+      await act(async () => {
+        await fixtureValue(commands.mock.lastCall)[0]
+      })
+      click(button('Paste'))
+      await act(async () => {
+        await fixtureValue(commands.mock.lastCall)[0]
+      })
+    } else click(button('Duplicate'))
 
-  const copiedNodes = useCanvasStore.getState().nodes.slice(nodes.length)
-  const copiedEdges = useCanvasStore.getState().edges.slice(edges.length)
-  expect(copiedNodes).toHaveLength(nodes.length)
-  expect(copiedEdges).toHaveLength(edges.length)
-  for (const node of copiedNodes) expect(node.style).toStrictEqual({ color: '#123456' })
-  for (const edge of copiedEdges) expect(edge.style).toStrictEqual({ stroke: '#654321' })
-  const nodeStyle = fixtureValue(fixtureValue(copiedNodes[0]).style)
-  const edgeStyle = fixtureValue(fixtureValue(copiedEdges[0]).style)
-  expect(nodeStyle).not.toBe(fixtureValue(nodes[0]).style)
-  expect(edgeStyle).not.toBe(fixtureValue(edges[0]).style)
-  nodeStyle.color = '#abcdef'
-  edgeStyle.stroke = '#fedcba'
-  expect({ nodes, edges }).toStrictEqual(before)
-  expect(alert).not.toHaveBeenCalled()
-})
+    const copiedNodes = useCanvasStore.getState().nodes.slice(nodes.length)
+    const copiedEdges = useCanvasStore.getState().edges.slice(edges.length)
+    expect(copiedNodes).toHaveLength(nodes.length)
+    expect(copiedEdges).toHaveLength(edges.length)
+    for (const node of copiedNodes) expect(node.style).toStrictEqual({ color: '#123456' })
+    for (const edge of copiedEdges) expect(edge.style).toStrictEqual({ stroke: '#654321' })
+    const nodeStyle = fixtureValue(fixtureValue(copiedNodes[0]).style)
+    const edgeStyle = fixtureValue(fixtureValue(copiedEdges[0]).style)
+    expect(nodeStyle).not.toBe(fixtureValue(nodes[0]).style)
+    expect(edgeStyle).not.toBe(fixtureValue(edges[0]).style)
+    nodeStyle.color = '#abcdef'
+    edgeStyle.stroke = '#fedcba'
+    expect({ nodes, edges }).toStrictEqual(before)
+    expect(alert).not.toHaveBeenCalled()
+  },
+)
 
 it('duplicates authoritative recipes, edges and boundary addresses as one reversible edit through real renders', () => {
   mount(<Harness />)
@@ -304,20 +477,37 @@ it('duplicates authoritative recipes, edges and boundary addresses as one revers
   expect(canvas.edges).toHaveLength(4)
   const recipe = fixtureValue(canvas.nodes.slice(3).find(node => node.type === 'recipeNode'))
   const source = fixtureValue(canvas.nodes.slice(3).find(node => node.type === 'sourceNode'))
-  expect(fixtureValue(useRecipeStore.getState().recipes[recipe.id]).machine_name).toBe('Authoritative recipe')
+  expect(fixtureValue(useRecipeStore.getState().recipes[recipe.id]).machine_name).toBe(
+    'Authoritative recipe',
+  )
   expect(recipe.position).toEqual({ x: 20, y: 20 })
   expect(source.type).toBe('sourceNode')
   if (source.type !== 'sourceNode') throw new Error('Expected cloned source')
   const sourcePort = fixtureValue(source.data.ports?.[0])
   expect(sourcePort.portId).not.toBe('s')
-  expect(canvas.networkConfiguration.ports[portKey(source.id, fixtureValue(sourcePort.portId))]).toEqual(initialPolicy())
-  expect(canvas.edges.slice(2).some(edge => edge.source === source.id && edge.target === recipe.id && edge.sourceHandle === sourcePort.portId)).toBe(true)
+  expect(
+    canvas.networkConfiguration.ports[portKey(source.id, fixtureValue(sourcePort.portId))],
+  ).toEqual(initialPolicy())
+  expect(
+    canvas.edges
+      .slice(2)
+      .some(
+        edge =>
+          edge.source === source.id &&
+          edge.target === recipe.id &&
+          edge.sourceHandle === sourcePort.portId,
+      ),
+  ).toBe(true)
   expect(canvas.nodes.slice(0, 3).every(node => node.selected === false)).toBe(true)
   click(button('Undo'))
   expect(useCanvasStore.getState().nodes.map(node => node.id)).toEqual(['r', 's', 't'])
   expect(useCanvasStore.getState().edges).toHaveLength(2)
   expect(useRecipeStore.getState().recipes[recipe.id]).toBeUndefined()
-  expect(useCanvasStore.getState().networkConfiguration.ports[portKey(source.id, fixtureValue(sourcePort.portId))]).toBeUndefined()
+  expect(
+    useCanvasStore.getState().networkConfiguration.ports[
+      portKey(source.id, fixtureValue(sourcePort.portId))
+    ],
+  ).toBeUndefined()
   expect(button('Undo').disabled).toBe(true)
   expect(alert).not.toHaveBeenCalled()
 })
@@ -325,27 +515,47 @@ it('duplicates authoritative recipes, edges and boundary addresses as one revers
 /** Independently identify the source boundary that must survive duplication.
  * @returns The fixture's source boundary.
  */
-function initialPolicy() { return fixtureValue(compilerFixture().configuration).ports[portKey('s', 's')] }
+function initialPolicy() {
+  return fixtureValue(compilerFixture().configuration).ports[portKey('s', 's')]
+}
 
 it('retains a copied payload and paste offsets across rerenders but clears the buffer on remount', async () => {
   const view = mount(<Harness />)
   click(button('Copy'))
-  await act(async () => { await fixtureValue(commands.mock.lastCall)[0] })
+  await act(async () => {
+    await fixtureValue(commands.mock.lastCall)[0]
+  })
   const copied = readCanvasDocument(JSON.parse(fixtureValue(writeText.mock.calls[0])[0])).document
   expect(fixtureValue(copied.domain.recipes.r).machine_name).toBe('Authoritative recipe')
   view.render(<Harness />)
   click(button('Paste'))
-  await act(async () => { await fixtureValue(commands.mock.lastCall)[0] })
+  await act(async () => {
+    await fixtureValue(commands.mock.lastCall)[0]
+  })
   expect(useCanvasStore.getState().nodes).toHaveLength(6)
   click(button('Paste'))
-  await act(async () => { await fixtureValue(commands.mock.lastCall)[0] })
+  await act(async () => {
+    await fixtureValue(commands.mock.lastCall)[0]
+  })
   expect(useCanvasStore.getState().nodes).toHaveLength(9)
-  expect(useCanvasStore.getState().nodes.slice(3, 6).map(node => node.position)).toEqual(Array(3).fill({ x: 30, y: 30 }))
-  expect(useCanvasStore.getState().nodes.slice(6).map(node => node.position)).toEqual(Array(3).fill({ x: 60, y: 60 }))
+  expect(
+    useCanvasStore
+      .getState()
+      .nodes.slice(3, 6)
+      .map(node => node.position),
+  ).toEqual(Array(3).fill({ x: 30, y: 30 }))
+  expect(
+    useCanvasStore
+      .getState()
+      .nodes.slice(6)
+      .map(node => node.position),
+  ).toEqual(Array(3).fill({ x: 60, y: 60 }))
   view.unmount()
   mount(<Harness />)
   click(button('Paste'))
-  await act(async () => { await fixtureValue(commands.mock.lastCall)[0] })
+  await act(async () => {
+    await fixtureValue(commands.mock.lastCall)[0]
+  })
   expect(useCanvasStore.getState().nodes).toHaveLength(9)
   expect(button('Undo').disabled).toBe(true)
 })
@@ -354,7 +564,9 @@ it('rejects a missing recipe authority before copying or duplicating a stale can
   mount(<Harness />)
   act(() => useRecipeStore.getState().removeRecipe('r'))
   click(button('Copy'))
-  await act(async () => { await fixtureValue(commands.mock.lastCall)[0] })
+  await act(async () => {
+    await fixtureValue(commands.mock.lastCall)[0]
+  })
   expect(alert).toHaveBeenLastCalledWith('Missing recipe: r')
   expect(writeText).not.toHaveBeenCalled()
   click(button('Duplicate'))
@@ -367,10 +579,14 @@ it('rejects a missing recipe authority before copying or duplicating a stale can
 it('supersedes pending reads across rerenders and rejects a read after document replacement', async () => {
   const view = mount(<Harness />)
   click(button('Copy'))
-  await act(async () => { await fixtureValue(commands.mock.lastCall)[0] })
+  await act(async () => {
+    await fixtureValue(commands.mock.lastCall)[0]
+  })
   const text = fixtureValue(writeText.mock.calls[0])[0]
   const reads: Array<(value: string) => void> = []
-  vi.stubGlobal('navigator', { clipboard: { readText: () => new Promise<string>(resolve => reads.push(resolve)) } })
+  vi.stubGlobal('navigator', {
+    clipboard: { readText: () => new Promise<string>(resolve => reads.push(resolve)) },
+  })
   click(button('Paste'))
   const olderPaste = fixtureValue(commands.mock.lastCall)[0]
   view.render(<Harness />)
@@ -399,7 +615,12 @@ it('supersedes pending reads across rerenders and rejects a read after document 
 
 it('keeps the newer cut pending when the older serialized write succeeds first', async () => {
   const finishes: Array<() => void> = []
-  writeText.mockImplementation(() => new Promise<void>(resolve => { finishes.push(resolve) }))
+  writeText.mockImplementation(
+    () =>
+      new Promise<void>(resolve => {
+        finishes.push(resolve)
+      }),
+  )
   mount(<Harness />)
   const original = captureDocument()
   click(button('Cut'))
@@ -431,11 +652,20 @@ it('keeps the newer cut pending when the older serialized write succeeds first',
 it('ignores an older read that returns first without consuming the newer paste or its offset', async () => {
   mount(<Harness />)
   click(button('Copy'))
-  await act(async () => { await fixtureValue(commands.mock.lastCall)[0] })
+  await act(async () => {
+    await fixtureValue(commands.mock.lastCall)[0]
+  })
   const text = fixtureValue(writeText.mock.calls[0])[0]
   const original = captureDocument()
   const reads: Array<(value: string) => void> = []
-  vi.stubGlobal('navigator', { clipboard: { readText: () => new Promise<string>(resolve => { reads.push(resolve) }) } })
+  vi.stubGlobal('navigator', {
+    clipboard: {
+      readText: () =>
+        new Promise<string>(resolve => {
+          reads.push(resolve)
+        }),
+    },
+  })
   click(button('Paste'))
   const olderPaste = fixtureValue(commands.mock.lastCall)[0]
   click(button('Paste'))
@@ -453,7 +683,12 @@ it('ignores an older read that returns first without consuming the newer paste o
     await newerPaste
   })
   expect(useCanvasStore.getState().nodes).toHaveLength(6)
-  expect(useCanvasStore.getState().nodes.slice(3).map(node => node.position)).toEqual(Array(3).fill({ x: 30, y: 30 }))
+  expect(
+    useCanvasStore
+      .getState()
+      .nodes.slice(3)
+      .map(node => node.position),
+  ).toEqual(Array(3).fill({ x: 30, y: 30 }))
   expect(useCanvasStore.getState().edges).toHaveLength(4)
   const afterFirstPaste = captureDocument()
 
@@ -463,7 +698,12 @@ it('ignores an older read that returns first without consuming the newer paste o
     await fixtureValue(commands.mock.lastCall)[0]
   })
   expect(useCanvasStore.getState().nodes).toHaveLength(9)
-  expect(useCanvasStore.getState().nodes.slice(6).map(node => node.position)).toEqual(Array(3).fill({ x: 60, y: 60 }))
+  expect(
+    useCanvasStore
+      .getState()
+      .nodes.slice(6)
+      .map(node => node.position),
+  ).toEqual(Array(3).fill({ x: 60, y: 60 }))
   expect(useCanvasStore.getState().edges).toHaveLength(6)
   click(button('Undo'))
   expect(captureDocument()).toEqual(afterFirstPaste)

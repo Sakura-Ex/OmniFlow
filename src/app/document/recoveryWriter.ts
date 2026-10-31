@@ -7,13 +7,19 @@ import { saveDocumentRecovery } from '@/features/file-io/documentRecovery'
  * @param reportError - Publish only the latest session's write outcome.
  * @returns Input observation, explicit retry and lifecycle controls.
  */
-export function createRecoveryWriter(capture: () => DocumentCapture, reportError: (error: string | null) => void) {
+export function createRecoveryWriter(
+  capture: () => DocumentCapture,
+  reportError: (error: string | null) => void,
+) {
   let session = { id: generateId(), createdAt: new Date().toISOString(), revision: 0 }
   let observed = capture().key
   let recovered = observed
   let timer: ReturnType<typeof setTimeout> | undefined
   let disposed = false
-  const cancel = () => { if (timer !== undefined) clearTimeout(timer); timer = undefined }
+  const cancel = () => {
+    if (timer !== undefined) clearTimeout(timer)
+    timer = undefined
+  }
   const write = () => {
     cancel()
     if (disposed) return
@@ -27,10 +33,20 @@ export function createRecoveryWriter(capture: () => DocumentCapture, reportError
     let document: DocumentCapture['document']
     let key: string
     try {
-      ({ document, key } = capture())
-    } catch (error) { fail(error); return }
+      ;({ document, key } = capture())
+    } catch (error) {
+      fail(error)
+      return
+    }
     observed = key
-    void saveDocumentRecovery({ id: owner.id, createdAt: owner.createdAt, updatedAt: new Date().toISOString(), reason: 'automatic', revision, document }).then(() => {
+    void saveDocumentRecovery({
+      id: owner.id,
+      createdAt: owner.createdAt,
+      updatedAt: new Date().toISOString(),
+      reason: 'automatic',
+      revision,
+      document,
+    }).then(() => {
       if (disposed || owner !== session || revision !== owner.revision) return
       recovered = key
       reportError(null)
@@ -51,6 +67,9 @@ export function createRecoveryWriter(capture: () => DocumentCapture, reportError
       observed = recovered = capture().key
       if (!disposed) reportError(null)
     },
-    dispose() { disposed = true; cancel() },
+    dispose() {
+      disposed = true
+      cancel()
+    },
   }
 }

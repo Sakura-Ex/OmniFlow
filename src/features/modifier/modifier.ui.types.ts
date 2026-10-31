@@ -15,11 +15,31 @@ export interface ModifierCardRenderProps {
   /** Injected Toggle switch control component. */
   Toggle: FC<{ label: string; checked: boolean; onChange: (v: boolean) => void }>
   /** Injected Select dropdown control component. */
-  Select: FC<{ label: string; value: string; options: string[]; onChange: (v: string) => void; invalidLabel?: string; 'aria-invalid'?: boolean }>
+  Select: FC<{
+    label: string
+    value: string
+    options: string[]
+    onChange: (v: string) => void
+    invalidLabel?: string
+    'aria-invalid'?: boolean
+  }>
   /** Injected Slider control component. */
-  Slider: FC<{ label: string; value: number; min: number; max: number; onChange: (v: number) => void }>
+  Slider: FC<{
+    label: string
+    value: number
+    min: number
+    max: number
+    onChange: (v: number) => void
+  }>
   /** Injected Number input control component. */
-  Input: FC<{ label: string; value: number; onChange: (v: number) => void; min?: number; max?: number; step?: number }>
+  Input: FC<{
+    label: string
+    value: number
+    onChange: (v: number) => void
+    min?: number
+    max?: number
+    step?: number
+  }>
   /** Recipe inputs available for context-aware UI rendering. */
   recipeInputs?: Resource[]
   /** Recipe outputs available for context-aware UI rendering. */

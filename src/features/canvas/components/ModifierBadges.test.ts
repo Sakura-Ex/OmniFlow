@@ -7,7 +7,11 @@ import { modifierRegistry } from '@/features/modifier/modifier.registry'
 import { modifierUIRegistry } from '@/features/modifier/modifier.ui.registry'
 import { ModifierBadges, ModifierDetails } from './ModifierBadges'
 
-const instance = (id: string, definition = 'time_multiplier', uiState = {}): ActiveModifier => ({ instance_id: id, definition_id: definition, uiState })
+const instance = (id: string, definition = 'time_multiplier', uiState = {}): ActiveModifier => ({
+  instance_id: id,
+  definition_id: definition,
+  uiState,
+})
 
 describe('modifier inspection', () => {
   it('gives every builtin definition a distinct UI glyph without changing its calculation definition', () => {
@@ -18,14 +22,21 @@ describe('modifier inspection', () => {
 
   it('shows effective schema defaults while preserving explicit false and zero settings', () => {
     const normal = modifierPresentation(instance('oc', 'gt_overclocker'))
-    const perfect = modifierPresentation(instance('oc', 'gt_overclocker', { perfectOverclock: true }))
+    const perfect = modifierPresentation(
+      instance('oc', 'gt_overclocker', { perfectOverclock: true }),
+    )
     expect(normal.settings[0].value).toBe('关闭')
     expect(perfect.settings[0].value).toBe('开启')
-    expect(modifierPresentation(instance('time', 'time_multiplier', { multiplier: 0 })).settings[0].value).toBe('0')
+    expect(
+      modifierPresentation(instance('time', 'time_multiplier', { multiplier: 0 })).settings[0]
+        .value,
+    ).toBe('0')
   })
 
   it('retains repeated instances and their own settings in pipeline order, including overflow', () => {
-    const modifiers = Array.from({ length: 5 }, (_, index) => instance(`m${index}`, 'time_multiplier', { multiplier: index + 1 }))
+    const modifiers = Array.from({ length: 5 }, (_, index) =>
+      instance(`m${index}`, 'time_multiplier', { multiplier: index + 1 }),
+    )
     const markup = renderToStaticMarkup(createElement(ModifierBadges, { modifiers }))
     expect(markup).toContain('+2')
     expect(markup).toContain('查看全部 5 项修饰器及配置')
@@ -38,8 +49,13 @@ describe('modifier inspection', () => {
 
   it('keeps unknown extension identity and configuration readable and omits an empty strip', () => {
     const unknown = instance('extension', 'vendor:modifier', { strength: 3 })
-    expect(modifierPresentation(unknown)).toEqual({ name: 'vendor:modifier', settings: [{ key: 'strength', label: 'strength', value: '3' }] })
-    expect(renderToStaticMarkup(createElement(ModifierBadges, { modifiers: [unknown] }))).toContain('vendor:modifier')
+    expect(modifierPresentation(unknown)).toEqual({
+      name: 'vendor:modifier',
+      settings: [{ key: 'strength', label: 'strength', value: '3' }],
+    })
+    expect(renderToStaticMarkup(createElement(ModifierBadges, { modifiers: [unknown] }))).toContain(
+      'vendor:modifier',
+    )
     expect(renderToStaticMarkup(createElement(ModifierBadges, { modifiers: [] }))).toBe('')
   })
 })

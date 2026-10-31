@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { INVALID_MODIFIER_OPTION, modifierValueText, type ModifierValueKind } from './modifierValueText'
+import {
+  INVALID_MODIFIER_OPTION,
+  modifierValueText,
+  type ModifierValueKind,
+} from './modifierValueText'
 
 const kinds: ModifierValueKind[] = ['boolean', 'string', 'number', 'scalar']
 
@@ -25,8 +29,14 @@ describe('modifier value presentation', () => {
     expect(modifierValueText('', 'string')).toEqual({ text: '', invalid: false })
     expect(modifierValueText(7, 'string')).toEqual({ text: '7', invalid: false })
     expect(modifierValueText(0, 'string')).toEqual({ text: '0', invalid: false })
-    expect(modifierValueText(Number.NaN, 'string')).toEqual({ text: '非法值 · 数字', invalid: true })
-    expect(modifierValueText(Number.POSITIVE_INFINITY, 'string')).toEqual({ text: '非法值 · 数字', invalid: true })
+    expect(modifierValueText(Number.NaN, 'string')).toEqual({
+      text: '非法值 · 数字',
+      invalid: true,
+    })
+    expect(modifierValueText(Number.POSITIVE_INFINITY, 'string')).toEqual({
+      text: '非法值 · 数字',
+      invalid: true,
+    })
   })
 
   it('accepts finite numbers and nonblank numeric strings in a number control', () => {
@@ -47,15 +57,24 @@ describe('modifier value presentation', () => {
     expect(modifierValueText({}, 'boolean')).toEqual({ text: '非法值 · 对象', invalid: true })
     expect(modifierValueText([], 'boolean')).toEqual({ text: '非法值 · 数组', invalid: true })
     expect(modifierValueText(1, 'boolean')).toEqual({ text: '非法值 · 数字', invalid: true })
-    expect(modifierValueText('yes', 'boolean')).toEqual({ text: '非法值 · 未知类型', invalid: true })
+    expect(modifierValueText('yes', 'boolean')).toEqual({
+      text: '非法值 · 未知类型',
+      invalid: true,
+    })
     expect(modifierValueText(true, 'string')).toEqual({ text: '非法值 · 布尔', invalid: true })
     expect(modifierValueText({}, 'string')).toEqual({ text: '非法值 · 对象', invalid: true })
     expect(modifierValueText([], 'string')).toEqual({ text: '非法值 · 数组', invalid: true })
   })
 
   it('rejects nonfinite numbers, blank strings and other shapes in a number control', () => {
-    expect(modifierValueText(Number.NaN, 'number')).toEqual({ text: '非法值 · 数字', invalid: true })
-    expect(modifierValueText(Number.POSITIVE_INFINITY, 'number')).toEqual({ text: '非法值 · 数字', invalid: true })
+    expect(modifierValueText(Number.NaN, 'number')).toEqual({
+      text: '非法值 · 数字',
+      invalid: true,
+    })
+    expect(modifierValueText(Number.POSITIVE_INFINITY, 'number')).toEqual({
+      text: '非法值 · 数字',
+      invalid: true,
+    })
     expect(modifierValueText('', 'number')).toEqual({ text: '非法值 · 未知类型', invalid: true })
     expect(modifierValueText('   ', 'number')).toEqual({ text: '非法值 · 未知类型', invalid: true })
     expect(modifierValueText('bad', 'number')).toEqual({ text: '非法值 · 未知类型', invalid: true })
@@ -67,7 +86,13 @@ describe('modifier value presentation', () => {
   it('rejects objects, arrays, nonfinite numbers and opaque shapes in a scalar control', () => {
     expect(modifierValueText({}, 'scalar')).toEqual({ text: '非法值 · 对象', invalid: true })
     expect(modifierValueText([], 'scalar')).toEqual({ text: '非法值 · 数组', invalid: true })
-    expect(modifierValueText(Number.NaN, 'scalar')).toEqual({ text: '非法值 · 数字', invalid: true })
-    expect(modifierValueText(() => undefined, 'scalar')).toEqual({ text: '非法值 · 未知类型', invalid: true })
+    expect(modifierValueText(Number.NaN, 'scalar')).toEqual({
+      text: '非法值 · 数字',
+      invalid: true,
+    })
+    expect(modifierValueText(() => undefined, 'scalar')).toEqual({
+      text: '非法值 · 未知类型',
+      invalid: true,
+    })
   })
 })

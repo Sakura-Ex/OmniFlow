@@ -13,7 +13,9 @@ export interface RecipeProducerCatalog {
  * @param entries - Current library heads, with their captured environments.
  * @returns Lookup evidence only; resource identity does not prove a feasible supply chain.
  */
-export function buildRecipeProducerCatalog(entries: readonly RecipeLibraryEntry[]): RecipeProducerCatalog {
+export function buildRecipeProducerCatalog(
+  entries: readonly RecipeLibraryEntry[],
+): RecipeProducerCatalog {
   const outputs = new Map<string, Set<string>>()
   const resources = new Map<string, string>()
   const unavailable: RecipeProducerCatalog['unavailable'] = []
@@ -22,7 +24,11 @@ export function buildRecipeProducerCatalog(entries: readonly RecipeLibraryEntry[
     const ids = new Set<string>()
     outputs.set(entry.id, ids)
     if (!payload.eligibility.eligible) {
-      unavailable.push({ entryId: entry.id, name: entry.name, reasons: [...payload.eligibility.reasons] })
+      unavailable.push({
+        entryId: entry.id,
+        name: entry.name,
+        reasons: [...payload.eligibility.reasons],
+      })
       continue
     }
     for (const { direction, port } of payload.final_ports) {
@@ -32,7 +38,13 @@ export function buildRecipeProducerCatalog(entries: readonly RecipeLibraryEntry[
       if (!resources.has(id)) resources.set(id, entry.registry.entries[id]?.displayName ?? id)
     }
   }
-  return { outputs, resources: [...resources].sort(([a], [b]) => a.localeCompare(b)).map(([id, name]) => ({ id, name })), unavailable }
+  return {
+    outputs,
+    resources: [...resources]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([id, name]) => ({ id, name })),
+    unavailable,
+  }
 }
 
 /** Combine text search with an exact positive-output resource match.
@@ -42,13 +54,28 @@ export function buildRecipeProducerCatalog(entries: readonly RecipeLibraryEntry[
  * @param outputResourceId - Complete resource identity; empty means all recipes.
  * @returns Matching entries without changing library records or the selection.
  */
-export function filterRecipeProducers(entries: readonly RecipeLibraryEntry[], catalog: RecipeProducerCatalog, query: string, outputResourceId: string): RecipeLibraryEntry[] {
+export function filterRecipeProducers(
+  entries: readonly RecipeLibraryEntry[],
+  catalog: RecipeProducerCatalog,
+  query: string,
+  outputResourceId: string,
+): RecipeLibraryEntry[] {
   const search = query.trim().toLocaleLowerCase()
   return entries.filter(entry => {
     if (outputResourceId && !catalog.outputs.get(entry.id)?.has(outputResourceId)) return false
-    return [entry.name, entry.recipeId, entry.sourceId, entry.sourceName ?? '', ...entry.tags,
-      ...[...(entry.recipe.base_inputs ?? []), ...(entry.recipe.base_outputs ?? [])].map(port => buildResourceId(port.category, port.id)),
-      ...catalog.outputs.get(entry.id) ?? [],
-    ].join(' ').toLocaleLowerCase().includes(search)
+    return [
+      entry.name,
+      entry.recipeId,
+      entry.sourceId,
+      entry.sourceName ?? '',
+      ...entry.tags,
+      ...[...(entry.recipe.base_inputs ?? []), ...(entry.recipe.base_outputs ?? [])].map(port =>
+        buildResourceId(port.category, port.id),
+      ),
+      ...(catalog.outputs.get(entry.id) ?? []),
+    ]
+      .join(' ')
+      .toLocaleLowerCase()
+      .includes(search)
   })
 }

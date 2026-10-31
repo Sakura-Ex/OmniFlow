@@ -118,11 +118,17 @@ export function MenuBar(props: MenuBarProps) {
   const nodeDisplayMode = useNodeDisplayStore(state => state.mode)
   const triggers = useRef<Record<string, HTMLButtonElement | null>>({})
   const {
-    openMenu, setOpenMenu, menuRef, handleMenuAction,
-    hasSelection = true, hasSelectedNodes = true, hasSelectedEdges = true,
-    hasSelectedRecipes = true, hasCanvasContent = true,
+    openMenu,
+    setOpenMenu,
+    menuRef,
+    handleMenuAction,
+    hasSelection = true,
+    hasSelectedNodes = true,
+    hasSelectedEdges = true,
+    hasSelectedRecipes = true,
+    hasCanvasContent = true,
   } = props
-  const menus: Record<typeof menuIds[number], (MenuAction | null)[]> = {
+  const menus: Record<(typeof menuIds)[number], (MenuAction | null)[]> = {
     file: [
       { label: t('action.new'), icon: 'plus', action: props.onNewCanvas },
       { label: t('action.open'), icon: 'folder', action: props.handleLoadCanvas },
@@ -140,62 +146,230 @@ export function MenuBar(props: MenuBarProps) {
       { label: t('action.example'), icon: 'folder', action: props.onOpenExample },
     ],
     edit: [
-      { label: t('action.undo'), icon: 'undo', action: props.undo, shortcut: shortcut('Z'), disabled: props.canUndo === false },
-      { label: t('action.redo'), icon: 'redo', action: props.redo, shortcut: shortcut('Shift+Z / Y'), disabled: props.canRedo === false },
+      {
+        label: t('action.undo'),
+        icon: 'undo',
+        action: props.undo,
+        shortcut: shortcut('Z'),
+        disabled: props.canUndo === false,
+      },
+      {
+        label: t('action.redo'),
+        icon: 'redo',
+        action: props.redo,
+        shortcut: shortcut('Shift+Z / Y'),
+        disabled: props.canRedo === false,
+      },
       null,
-      { label: t('action.cut'), icon: 'cut', action: props.handleCut, shortcut: shortcut('X'), disabled: !hasSelectedNodes },
-      { label: t('action.copy'), icon: 'copy', action: async () => { await props.handleCopy() }, shortcut: shortcut('C'), disabled: !hasSelectedNodes },
-      { label: t('action.paste'), icon: 'paste', action: props.handlePaste, shortcut: shortcut('V') },
-      { label: t('action.duplicate'), icon: 'duplicate', action: props.handleDuplicate, shortcut: shortcut('D'), disabled: !hasSelectedNodes },
+      {
+        label: t('action.cut'),
+        icon: 'cut',
+        action: props.handleCut,
+        shortcut: shortcut('X'),
+        disabled: !hasSelectedNodes,
+      },
+      {
+        label: t('action.copy'),
+        icon: 'copy',
+        action: async () => {
+          await props.handleCopy()
+        },
+        shortcut: shortcut('C'),
+        disabled: !hasSelectedNodes,
+      },
+      {
+        label: t('action.paste'),
+        icon: 'paste',
+        action: props.handlePaste,
+        shortcut: shortcut('V'),
+      },
+      {
+        label: t('action.duplicate'),
+        icon: 'duplicate',
+        action: props.handleDuplicate,
+        shortcut: shortcut('D'),
+        disabled: !hasSelectedNodes,
+      },
       null,
-      { label: t('action.delete'), icon: 'trash', action: props.handleDeleteSelected, shortcut: 'Del / ⌫', disabled: !hasSelection, danger: true },
-      { label: t('action.deleteNodes'), icon: 'trash', action: props.handleDeleteSelectedNodes, disabled: !hasSelectedNodes, danger: true },
-      { label: t('action.deleteEdges'), icon: 'unlink', action: props.handleDeleteSelectedEdges, disabled: !hasSelectedEdges, danger: true },
+      {
+        label: t('action.delete'),
+        icon: 'trash',
+        action: props.handleDeleteSelected,
+        shortcut: 'Del / ⌫',
+        disabled: !hasSelection,
+        danger: true,
+      },
+      {
+        label: t('action.deleteNodes'),
+        icon: 'trash',
+        action: props.handleDeleteSelectedNodes,
+        disabled: !hasSelectedNodes,
+        danger: true,
+      },
+      {
+        label: t('action.deleteEdges'),
+        icon: 'unlink',
+        action: props.handleDeleteSelectedEdges,
+        disabled: !hasSelectedEdges,
+        danger: true,
+      },
       null,
-      { label: t('action.autofill'), icon: 'wand', action: props.handleAutoFillSelected, disabled: !hasSelectedRecipes },
-      { label: t('action.clear'), icon: 'clear', action: props.handleClear, disabled: !hasCanvasContent, danger: true },
+      {
+        label: t('action.autofill'),
+        icon: 'wand',
+        action: props.handleAutoFillSelected,
+        disabled: !hasSelectedRecipes,
+      },
+      {
+        label: t('action.clear'),
+        icon: 'clear',
+        action: props.handleClear,
+        disabled: !hasCanvasContent,
+        danger: true,
+      },
     ],
     select: [
-      { label: t('action.selectAll'), icon: 'selectAll', action: props.handleSelectAll, shortcut: shortcut('A'), disabled: !hasCanvasContent },
-      { label: t('action.clearSelection'), icon: 'clearSelection', action: props.handleClearSelection, shortcut: 'Esc', disabled: !hasSelection },
-      { label: t('action.invertSelection'), icon: 'selectAll', action: props.handleInvertSelection, disabled: !hasCanvasContent },
+      {
+        label: t('action.selectAll'),
+        icon: 'selectAll',
+        action: props.handleSelectAll,
+        shortcut: shortcut('A'),
+        disabled: !hasCanvasContent,
+      },
+      {
+        label: t('action.clearSelection'),
+        icon: 'clearSelection',
+        action: props.handleClearSelection,
+        shortcut: 'Esc',
+        disabled: !hasSelection,
+      },
+      {
+        label: t('action.invertSelection'),
+        icon: 'selectAll',
+        action: props.handleInvertSelection,
+        disabled: !hasCanvasContent,
+      },
       null,
-      { label: t('action.selectUpstream'), icon: 'undo', action: props.onTraceSelection ? () => props.onTraceSelection!('upstream') : undefined, disabled: !hasSelectedNodes },
-      { label: t('action.selectDownstream'), icon: 'redo', action: props.onTraceSelection ? () => props.onTraceSelection!('downstream') : undefined, disabled: !hasSelectedNodes },
-      { label: t('action.selectDirectUpstream'), icon: 'undo', action: props.onTraceSelection ? () => props.onTraceSelection!('directUpstream') : undefined, disabled: !hasSelectedNodes },
-      { label: t('action.selectDirectDownstream'), icon: 'redo', action: props.onTraceSelection ? () => props.onTraceSelection!('directDownstream') : undefined, disabled: !hasSelectedNodes },
-      { label: t('action.selectConnectedLine'), icon: 'link', action: props.onTraceSelection ? () => props.onTraceSelection!('connected') : undefined, disabled: !hasSelectedNodes },
-      { label: t('action.selectBetweenNodes'), icon: 'link', action: props.onTraceSelection ? () => props.onTraceSelection!('between') : undefined, disabled: props.selectedNodeCount !== 2 },
+      {
+        label: t('action.selectUpstream'),
+        icon: 'undo',
+        action: props.onTraceSelection ? () => props.onTraceSelection!('upstream') : undefined,
+        disabled: !hasSelectedNodes,
+      },
+      {
+        label: t('action.selectDownstream'),
+        icon: 'redo',
+        action: props.onTraceSelection ? () => props.onTraceSelection!('downstream') : undefined,
+        disabled: !hasSelectedNodes,
+      },
+      {
+        label: t('action.selectDirectUpstream'),
+        icon: 'undo',
+        action: props.onTraceSelection
+          ? () => props.onTraceSelection!('directUpstream')
+          : undefined,
+        disabled: !hasSelectedNodes,
+      },
+      {
+        label: t('action.selectDirectDownstream'),
+        icon: 'redo',
+        action: props.onTraceSelection
+          ? () => props.onTraceSelection!('directDownstream')
+          : undefined,
+        disabled: !hasSelectedNodes,
+      },
+      {
+        label: t('action.selectConnectedLine'),
+        icon: 'link',
+        action: props.onTraceSelection ? () => props.onTraceSelection!('connected') : undefined,
+        disabled: !hasSelectedNodes,
+      },
+      {
+        label: t('action.selectBetweenNodes'),
+        icon: 'link',
+        action: props.onTraceSelection ? () => props.onTraceSelection!('between') : undefined,
+        disabled: props.selectedNodeCount !== 2,
+      },
       null,
-      { label: t('action.includeGlobalBus'), icon: 'link', action: props.onToggleGlobalBus, checked: props.includeGlobalBus },
+      {
+        label: t('action.includeGlobalBus'),
+        icon: 'link',
+        action: props.onToggleGlobalBus,
+        checked: props.includeGlobalBus,
+      },
     ],
     arrange: [
-      ...([['horizontal', 'action.arrangeLeftToRight'], ['vertical', 'action.arrangeTopToBottom']] as const).map(([direction, label]): MenuAction => ({
-        label: t(label), icon: 'wand',
+      ...(
+        [
+          ['horizontal', 'action.arrangeLeftToRight'],
+          ['vertical', 'action.arrangeTopToBottom'],
+        ] as const
+      ).map(([direction, label]): MenuAction => ({
+        label: t(label),
+        icon: 'wand',
         action: props.onProductionLayout ? () => props.onProductionLayout!(direction) : undefined,
         disabled: (props.selectedNodeCount ?? 0) < 2,
       })),
-      ...([['horizontal', 'action.arrangeGroupsLeftToRight'], ['vertical', 'action.arrangeGroupsTopToBottom']] as const).map(([direction, label]): MenuAction => ({
-        label: t(label), icon: 'folder',
-        action: props.onProductionLayout ? () => props.onProductionLayout!(direction, true) : undefined,
+      ...(
+        [
+          ['horizontal', 'action.arrangeGroupsLeftToRight'],
+          ['vertical', 'action.arrangeGroupsTopToBottom'],
+        ] as const
+      ).map(([direction, label]): MenuAction => ({
+        label: t(label),
+        icon: 'folder',
+        action: props.onProductionLayout
+          ? () => props.onProductionLayout!(direction, true)
+          : undefined,
         disabled: (props.selectedNodeCount ?? 0) < 2,
       })),
       null,
-      ...([['left', 'action.alignLeft'], ['center', 'action.alignCenter'], ['right', 'action.alignRight'], ['top', 'action.alignTop'], ['middle', 'action.alignMiddle'], ['bottom', 'action.alignBottom']] as const).map(([direction, label]): MenuAction => ({
+      ...(
+        [
+          ['left', 'action.alignLeft'],
+          ['center', 'action.alignCenter'],
+          ['right', 'action.alignRight'],
+          ['top', 'action.alignTop'],
+          ['middle', 'action.alignMiddle'],
+          ['bottom', 'action.alignBottom'],
+        ] as const
+      ).map(([direction, label]): MenuAction => ({
         label: t(label),
-        icon: 'selectAll', action: props.onManualLayout ? () => props.onManualLayout!(direction) : undefined,
+        icon: 'selectAll',
+        action: props.onManualLayout ? () => props.onManualLayout!(direction) : undefined,
         disabled: (props.selectedNodeCount ?? 0) < 2,
       })),
       null,
-      ...([['horizontal', 'action.distributeHorizontally'], ['vertical', 'action.distributeVertically']] as const).map(([direction, label]): MenuAction => ({
+      ...(
+        [
+          ['horizontal', 'action.distributeHorizontally'],
+          ['vertical', 'action.distributeVertically'],
+        ] as const
+      ).map(([direction, label]): MenuAction => ({
         label: t(label),
-        icon: 'selectAll', action: props.onManualLayout ? () => props.onManualLayout!(direction) : undefined,
+        icon: 'selectAll',
+        action: props.onManualLayout ? () => props.onManualLayout!(direction) : undefined,
         disabled: (props.selectedNodeCount ?? 0) < 3,
       })),
       null,
-      { label: t('action.groupSelection'), icon: 'folder', action: props.onGroupSelection, disabled: !hasSelectedNodes },
-      { label: t('action.renameGroup'), icon: 'folder', action: props.onRenameGroup, disabled: !props.hasSelectedGroup },
-      { label: t('action.ungroup'), icon: 'unlink', action: props.onUngroup, disabled: !props.hasSelectedGroup },
+      {
+        label: t('action.groupSelection'),
+        icon: 'folder',
+        action: props.onGroupSelection,
+        disabled: !hasSelectedNodes,
+      },
+      {
+        label: t('action.renameGroup'),
+        icon: 'folder',
+        action: props.onRenameGroup,
+        disabled: !props.hasSelectedGroup,
+      },
+      {
+        label: t('action.ungroup'),
+        icon: 'unlink',
+        action: props.onUngroup,
+        disabled: !props.hasSelectedGroup,
+      },
     ],
     add: [
       { label: t('action.recipe'), icon: 'plus', action: props.handleAddFurnace },
@@ -206,27 +380,69 @@ export function MenuBar(props: MenuBarProps) {
       { label: t('action.customRecipe'), icon: 'plus', action: props.handleAddCustomRecipe },
     ],
     view: [
-      { label: t('action.fitView'), icon: 'fitView', action: props.handleFitView, disabled: !hasCanvasContent },
-      { label: t('action.focusSelection'), icon: 'fitView', action: props.handleFocusSelection, disabled: !hasSelection },
-      { label: t('action.returnView'), icon: 'undo', action: props.onReturnView, disabled: !props.canReturnView },
+      {
+        label: t('action.fitView'),
+        icon: 'fitView',
+        action: props.handleFitView,
+        disabled: !hasCanvasContent,
+      },
+      {
+        label: t('action.focusSelection'),
+        icon: 'fitView',
+        action: props.handleFocusSelection,
+        disabled: !hasSelection,
+      },
+      {
+        label: t('action.returnView'),
+        icon: 'undo',
+        action: props.onReturnView,
+        disabled: !props.canReturnView,
+      },
       { label: t('action.zoom100'), icon: 'fitView', action: props.handleZoom100 },
       { label: t('action.locateProblemNodes'), icon: 'warning', action: props.onOpenProblems },
       { label: t('build.title'), icon: 'folder', action: props.onOpenConstructionReport },
-      { label: t('scan.title'), icon: 'settings', action: props.onOpenParameterScan, disabled: !hasCanvasContent },
+      {
+        label: t('scan.title'),
+        icon: 'settings',
+        action: props.onOpenParameterScan,
+        disabled: !hasCanvasContent,
+      },
       null,
-      { label: t('action.results'), icon: 'check', action: props.onToggleResults, checked: props.showResults },
-      { label: t('action.edgeLabels'), icon: 'link', action: props.onToggleEdgeLabels, checked: props.showEdgeLabels },
+      {
+        label: t('action.results'),
+        icon: 'check',
+        action: props.onToggleResults,
+        checked: props.showResults,
+      },
+      {
+        label: t('action.edgeLabels'),
+        icon: 'link',
+        action: props.onToggleEdgeLabels,
+        checked: props.showEdgeLabels,
+      },
       null,
       ...NODE_DISPLAY_MODES.map((mode, index): MenuAction => ({
-        label: t(`nodeDisplay.${mode}`), icon: 'selectAll', radio: true,
+        label: t(`nodeDisplay.${mode}`),
+        icon: 'selectAll',
+        radio: true,
         groupLabel: index === 0 ? t('nodeDisplay.label') : undefined,
         checked: nodeDisplayMode === mode,
         action: () => useNodeDisplayStore.getState().selectMode(mode),
       })),
     ],
     layout: [
-      { label: t('action.leftSidebar'), icon: 'folder', action: props.onToggleObjects, checked: props.showObjects ?? false },
-      { label: t('action.rightSidebar'), icon: 'settings', action: props.onToggleProperties, checked: props.showProperties ?? false },
+      {
+        label: t('action.leftSidebar'),
+        icon: 'folder',
+        action: props.onToggleObjects,
+        checked: props.showObjects ?? false,
+      },
+      {
+        label: t('action.rightSidebar'),
+        icon: 'settings',
+        action: props.onToggleProperties,
+        checked: props.showProperties ?? false,
+      },
     ],
     settings: [],
     help: [
@@ -237,7 +453,9 @@ export function MenuBar(props: MenuBarProps) {
   }
   const focusItems = (id: string, last = false) => {
     requestAnimationFrame(() => {
-      const items = menuRef.current?.querySelectorAll<HTMLButtonElement>(`[data-menu="${id}"] button:not(:disabled)`)
+      const items = menuRef.current?.querySelectorAll<HTMLButtonElement>(
+        `[data-menu="${id}"] button:not(:disabled)`,
+      )
       items?.[last ? items.length - 1 : 0]?.focus()
     })
   }
@@ -249,15 +467,28 @@ export function MenuBar(props: MenuBarProps) {
     if (openMenu) triggers.current[openMenu]?.focus()
     setOpenMenu(null)
   }
-  const onTriggerKeyDown = (event: KeyboardEvent<HTMLButtonElement>, id: typeof menuIds[number]) => {
-    if (['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Escape'].includes(event.key)) {
+  const onTriggerKeyDown = (
+    event: KeyboardEvent<HTMLButtonElement>,
+    id: (typeof menuIds)[number],
+  ) => {
+    if (
+      ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Escape'].includes(
+        event.key,
+      )
+    ) {
       event.preventDefault()
       event.stopPropagation()
       if (event.key === 'Escape') closeMenu()
-      else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { if (id !== 'settings') switchMenu(id, true, event.key === 'ArrowUp') }
-      else {
+      else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        if (id !== 'settings') switchMenu(id, true, event.key === 'ArrowUp')
+      } else {
         const index = menuIds.indexOf(id)
-        const next = event.key === 'Home' ? 0 : event.key === 'End' ? menuIds.length - 1 : (index + (event.key === 'ArrowRight' ? 1 : -1) + menuIds.length) % menuIds.length
+        const next =
+          event.key === 'Home'
+            ? 0
+            : event.key === 'End'
+              ? menuIds.length - 1
+              : (index + (event.key === 'ArrowRight' ? 1 : -1) + menuIds.length) % menuIds.length
         // The fixed nonempty menu tuple and member ID keep this index in bounds.
         const nextId = menuIds[next]!
         triggers.current[nextId]?.focus()
@@ -265,32 +496,48 @@ export function MenuBar(props: MenuBarProps) {
       }
     }
   }
-  const onMenuKeyDown = (event: KeyboardEvent<HTMLDivElement>, id: typeof menuIds[number]) => {
+  const onMenuKeyDown = (event: KeyboardEvent<HTMLDivElement>, id: (typeof menuIds)[number]) => {
     if (event.key === 'Tab') {
       setOpenMenu(null)
       return
     }
-    if (!['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Escape'].includes(event.key)) return
+    if (
+      !['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Escape'].includes(
+        event.key,
+      )
+    )
+      return
     event.preventDefault()
     event.stopPropagation()
     if (event.key === 'Escape') closeMenu()
     else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-      const index = (menuIds.indexOf(id) + (event.key === 'ArrowRight' ? 1 : -1) + menuIds.length) % menuIds.length
+      const index =
+        (menuIds.indexOf(id) + (event.key === 'ArrowRight' ? 1 : -1) + menuIds.length) %
+        menuIds.length
       // Wrapping a member index stays within the fixed nonempty menu tuple.
       const nextId = menuIds[index]!
       triggers.current[nextId]?.focus()
       switchMenu(nextId, true)
     } else {
-      const items = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')]
+      const items = [
+        ...event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'),
+      ]
       const current = items.indexOf(document.activeElement as HTMLButtonElement)
-      const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : (current + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length
+      const next =
+        event.key === 'Home'
+          ? 0
+          : event.key === 'End'
+            ? items.length - 1
+            : (current + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length
       items[next]?.focus()
     }
   }
-  const renderMenu = (id: typeof menuIds[number]) => (
+  const renderMenu = (id: (typeof menuIds)[number]) => (
     <div className={styles.group} key={id}>
       <button
-        ref={element => { triggers.current[id] = element }}
+        ref={element => {
+          triggers.current[id] = element
+        }}
         className={styles.trigger}
         type="button"
         role="menuitem"
@@ -299,8 +546,13 @@ export function MenuBar(props: MenuBarProps) {
         aria-controls={id === 'settings' ? 'application-settings' : `canvas-menu-${id}`}
         id={`canvas-menu-trigger-${id}`}
         data-workspace-properties-toggle={id === 'layout' ? '' : undefined}
-        onClick={() => { if (id === 'settings') handleMenuAction(props.onOpenSettings); else setOpenMenu(openMenu === id ? null : id) }}
-        onPointerEnter={() => { if (openMenu && openMenu !== id) switchMenu(id) }}
+        onClick={() => {
+          if (id === 'settings') handleMenuAction(props.onOpenSettings)
+          else setOpenMenu(openMenu === id ? null : id)
+        }}
+        onPointerEnter={() => {
+          if (openMenu && openMenu !== id) switchMenu(id)
+        }}
         onKeyDown={event => onTriggerKeyDown(event, id)}
       >
         {t(`menu.${id}`)}
@@ -315,47 +567,89 @@ export function MenuBar(props: MenuBarProps) {
           data-menu={id}
           onKeyDown={event => onMenuKeyDown(event, id)}
         >
-          {menus[id].map((item, index) => item === null
-            ? <div key={`divider-${index}`} role="separator" className={styles.divider} />
-            : <div key={item.label} role="presentation">
-              {item.groupLabel && <div className={styles.groupLabel}>{item.groupLabel}</div>}
-              <button
-                className={`${styles.item} ${item.danger ? styles.danger : ''}`}
-                type="button"
-                role={item.radio ? 'menuitemradio' : item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
-                aria-checked={item.checked}
-                disabled={!item.action || item.disabled}
-                onClick={item.action && !item.disabled ? () => {
-                  triggers.current[id]?.focus()
-                  handleMenuAction(() => { void item.action?.() })
-                } : undefined}
-              >
-                <span className={styles.itemIcon}><Icon name={item.checked ? 'check' : item.icon} /></span>
-                <span className={styles.label}>{item.label}</span>
-                <span className={styles.hint}>{!item.action ? t('common.unavailable') : item.shortcut}</span>
-              </button></div>)}
+          {menus[id].map((item, index) =>
+            item === null ? (
+              <div key={`divider-${index}`} role="separator" className={styles.divider} />
+            ) : (
+              <div key={item.label} role="presentation">
+                {item.groupLabel && <div className={styles.groupLabel}>{item.groupLabel}</div>}
+                <button
+                  className={`${styles.item} ${item.danger ? styles.danger : ''}`}
+                  type="button"
+                  role={
+                    item.radio
+                      ? 'menuitemradio'
+                      : item.checked === undefined
+                        ? 'menuitem'
+                        : 'menuitemcheckbox'
+                  }
+                  aria-checked={item.checked}
+                  disabled={!item.action || item.disabled}
+                  onClick={
+                    item.action && !item.disabled
+                      ? () => {
+                          triggers.current[id]?.focus()
+                          handleMenuAction(() => {
+                            void item.action?.()
+                          })
+                        }
+                      : undefined
+                  }
+                >
+                  <span className={styles.itemIcon}>
+                    <Icon name={item.checked ? 'check' : item.icon} />
+                  </span>
+                  <span className={styles.label}>{item.label}</span>
+                  <span className={styles.hint}>
+                    {!item.action ? t('common.unavailable') : item.shortcut}
+                  </span>
+                </button>
+              </div>
+            ),
+          )}
         </div>
       )}
     </div>
   )
-  const status = props.isCalculating ? 'running' : props.status?.kind ?? 'idle'
+  const status = props.isCalculating ? 'running' : (props.status?.kind ?? 'idle')
   return (
     <div className={styles.bar} ref={menuRef}>
       <div className={styles.menus} role="menubar" aria-label="OmniFlow">
         {mainMenuIds.map(renderMenu)}
       </div>
-      <button className={styles.calculate} type="button" disabled={props.isCalculating} onClick={() => { setOpenMenu(null); void props.handleCalculate() }}>
-        <Icon name="bolt" />{t(props.isCalculating ? 'calculation.running' : 'calculation.calculate')}
+      <button
+        className={styles.calculate}
+        type="button"
+        disabled={props.isCalculating}
+        onClick={() => {
+          setOpenMenu(null)
+          void props.handleCalculate()
+        }}
+      >
+        <Icon name="bolt" />
+        {t(props.isCalculating ? 'calculation.running' : 'calculation.calculate')}
       </button>
-      <div className={`${styles.status} ${styles[status]}`} role="status" title={props.status?.message || t(`calculation.${status}`)}>
+      <div
+        className={`${styles.status} ${styles[status]}`}
+        role="status"
+        title={props.status?.message || t(`calculation.${status}`)}
+      >
         <span className={styles.statusDot} aria-hidden="true" />
         <span className={styles.statusText}>{t(`calculation.${status}`)}</span>
       </div>
       <div className={styles.utilities} role="menubar" aria-label={t('menu.settings')}>
         {utilityMenuIds.map(renderMenu)}
       </div>
-      {props.documentName && <span className={styles.status} title={props.documentName}><span className={styles.statusText}>{props.documentName}</span></span>}
-      {props.isDirty && <span className={styles.status} role="status">{t('shell.unsaved')}</span>}
+      {props.documentName && (
+        <span className={styles.status} title={props.documentName}>
+          <span className={styles.statusText}>{props.documentName}</span>
+        </span>
+      )}
+      {props.isDirty && (
+        <span className={styles.status} role="status">
+          {t('shell.unsaved')}
+        </span>
+      )}
     </div>
   )
 }

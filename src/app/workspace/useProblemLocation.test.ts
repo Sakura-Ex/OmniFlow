@@ -7,26 +7,54 @@ import { useProblemLocation } from './useProblemLocation'
 const state = vi.hoisted<{ value: unknown }>(() => ({ value: null }))
 vi.mock('@/features/canvas/canvas.store', async original => {
   const module = await original<typeof import('@/features/canvas/canvas.store')>()
-  return { ...module, useCanvasStore: Object.assign((selector: (value: ReturnType<typeof module.useCanvasStore.getState>) => unknown) => selector(module.useCanvasStore.getState()), module.useCanvasStore) }
+  return {
+    ...module,
+    useCanvasStore: Object.assign(
+      (selector: (value: ReturnType<typeof module.useCanvasStore.getState>) => unknown) =>
+        selector(module.useCanvasStore.getState()),
+      module.useCanvasStore,
+    ),
+  }
 })
 vi.mock('@/features/recipe/recipe.store', async original => {
   const module = await original<typeof import('@/features/recipe/recipe.store')>()
-  return { ...module, useRecipeStore: Object.assign((selector: (value: ReturnType<typeof module.useRecipeStore.getState>) => unknown) => selector(module.useRecipeStore.getState()), module.useRecipeStore) }
+  return {
+    ...module,
+    useRecipeStore: Object.assign(
+      (selector: (value: ReturnType<typeof module.useRecipeStore.getState>) => unknown) =>
+        selector(module.useRecipeStore.getState()),
+      module.useRecipeStore,
+    ),
+  }
 })
 vi.mock('@/features/settings/settings.store', async original => {
   const module = await original<typeof import('@/features/settings/settings.store')>()
-  return { ...module, useSettingsStore: Object.assign((selector: (value: ReturnType<typeof module.useSettingsStore.getState>) => unknown) => selector(module.useSettingsStore.getState()), module.useSettingsStore) }
+  return {
+    ...module,
+    useSettingsStore: Object.assign(
+      (selector: (value: ReturnType<typeof module.useSettingsStore.getState>) => unknown) =>
+        selector(module.useSettingsStore.getState()),
+      module.useSettingsStore,
+    ),
+  }
 })
 vi.mock('react', async original => ({
-  ...await original<typeof import('react')>(),
+  ...(await original<typeof import('react')>()),
   useMemo: (factory: () => unknown) => factory(),
   useCallback: (callback: unknown) => callback,
-  useState: () => [state.value, (value: unknown) => { state.value = value }],
+  useState: () => [
+    state.value,
+    (value: unknown) => {
+      state.value = value
+    },
+  ],
   useSyncExternalStore: (_subscribe: unknown, getSnapshot: () => unknown) => getSnapshot(),
 }))
 
 const initial = useCanvasStore.getState()
-const nodes = [{ id: 'a', type: 'sourceNode' as const, position: { x: 0, y: 0 }, data: { ports: [] } }]
+const nodes = [
+  { id: 'a', type: 'sourceNode' as const, position: { x: 0, y: 0 }, data: { ports: [] } },
+]
 beforeEach(() => useCanvasStore.setState({ nodes }))
 const recipes = useRecipeStore.getState()
 const settings = useSettingsStore.getState()
@@ -43,7 +71,13 @@ it('does not mutate stores or selection and keeps highlights through view-only c
   useProblemLocation().locate({ nodeIds: [node.id] })
   expect(useCanvasStore.getState()).toBe(canvas)
   expect(useRecipeStore.getState()).toBe(recipes)
-  useCanvasStore.setState({ nodes: canvas.nodes.map(item => ({ ...item, selected: item.id !== node.id, position: { x: 100, y: 200 } })) })
+  useCanvasStore.setState({
+    nodes: canvas.nodes.map(item => ({
+      ...item,
+      selected: item.id !== node.id,
+      position: { x: 100, y: 200 },
+    })),
+  })
   expect(useProblemLocation().nodeIds.has(node.id)).toBe(true)
   useProblemLocation().clear()
   expect(useProblemLocation().location).toBeNull()

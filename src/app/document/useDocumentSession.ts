@@ -20,8 +20,13 @@ export function useDocumentSession() {
   const recovery = useRef<ReturnType<typeof createRecoveryWriter> | null>(null)
   const getDocumentIdentity = useCallback(() => identity.current, [])
   // Whole-document edits invalidate pending work but remain edits of this recovery session.
-  const invalidateDocumentIdentity = useCallback(() => { identity.current = Symbol('document') }, [])
-  const markOpened = useCallback(() => { invalidateDocumentIdentity(); recovery.current?.replace() }, [invalidateDocumentIdentity])
+  const invalidateDocumentIdentity = useCallback(() => {
+    identity.current = Symbol('document')
+  }, [])
+  const markOpened = useCallback(() => {
+    invalidateDocumentIdentity()
+    recovery.current?.replace()
+  }, [invalidateDocumentIdentity])
   const [capture] = useState(createDocumentCapture)
   const baseline = useRef(capture().key)
   const update = useCallback(() => {
@@ -42,18 +47,46 @@ export function useDocumentSession() {
     baseline.current = capture(true).key
     recovery.current = createRecoveryWriter(() => capture(true), setRecoveryError)
     update()
-    const dispose = [useCanvasStore.subscribe(update), useRecipeStore.subscribe(update),
-      useSettingsStore.subscribe(update), useGlobalResourceTable.subscribe(update), useNodeDisplayStore.subscribe(update)]
+    const dispose = [
+      useCanvasStore.subscribe(update),
+      useRecipeStore.subscribe(update),
+      useSettingsStore.subscribe(update),
+      useGlobalResourceTable.subscribe(update),
+      useNodeDisplayStore.subscribe(update),
+    ]
     const leave = (event: BeforeUnloadEvent) => {
       if (baseline.current === capture(true).key) return
       event.preventDefault()
       event.returnValue = ''
     }
     window.addEventListener('beforeunload', leave)
-    return () => { recovery.current?.dispose(); recovery.current = null; invalidateDocumentIdentity(); dispose.forEach(stop => stop()); window.removeEventListener('beforeunload', leave) }
+    return () => {
+      recovery.current?.dispose()
+      recovery.current = null
+      invalidateDocumentIdentity()
+      dispose.forEach(stop => stop())
+      window.removeEventListener('beforeunload', leave)
+    }
   }, [capture, update, invalidateDocumentIdentity])
-  const markSaved = useCallback((snapshot: PersistedCanvasDocument) => { baseline.current = documentKey(snapshot); update() }, [update])
-  const confirmReplace = useCallback(() => baseline.current === capture(true).key || window.confirm(t('shell.discardDocument')), [capture])
+  const markSaved = useCallback(
+    (snapshot: PersistedCanvasDocument) => {
+      baseline.current = documentKey(snapshot)
+      update()
+    },
+    [update],
+  )
+  const confirmReplace = useCallback(
+    () => baseline.current === capture(true).key || window.confirm(t('shell.discardDocument')),
+    [capture],
+  )
   const retryRecovery = useCallback(() => recovery.current?.retry(), [])
-  return { markSaved, confirmReplace, getDocumentIdentity, markOpened, invalidateDocumentIdentity, recoveryError, retryRecovery }
+  return {
+    markSaved,
+    confirmReplace,
+    getDocumentIdentity,
+    markOpened,
+    invalidateDocumentIdentity,
+    recoveryError,
+    retryRecovery,
+  }
 }

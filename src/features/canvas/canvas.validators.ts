@@ -10,8 +10,12 @@ import { GraphNodeSchema } from '@/common/schemas/graphNode.schema'
 /** Node kinds with the arrays guaranteed by normalization. */
 type NormalizedCanvasNode =
   | (Omit<GraphNodeOf<'recipeNode'>, 'data'> & { data: ReturnType<typeof ensureRecipeDataShape> })
-  | (Omit<GraphNodeOf<'sourceNode'>, 'data'> & { data: GraphNodeOf<'sourceNode'>['data'] & { ports: EndpointPort[] } })
-  | (Omit<GraphNodeOf<'targetNode'>, 'data'> & { data: GraphNodeOf<'targetNode'>['data'] & { ports: EndpointPort[] } })
+  | (Omit<GraphNodeOf<'sourceNode'>, 'data'> & {
+      data: GraphNodeOf<'sourceNode'>['data'] & { ports: EndpointPort[] }
+    })
+  | (Omit<GraphNodeOf<'targetNode'>, 'data'> & {
+      data: GraphNodeOf<'targetNode'>['data'] & { ports: EndpointPort[] }
+    })
   | GraphNodeOf<'splitterNode'>
 
 /** Check a proposed canvas payload at the application boundary.
@@ -41,10 +45,27 @@ export function normalizeCanvasNode(node: GraphNode): NormalizedCanvasNode {
       assertRecipeNodeData(data)
       return { ...node, data: ensureRecipeDataShape(data) }
     }
-    case 'sourceNode': return { ...node, data: normalizeEndpointData({ ...stripCalculationResults(node.data), mode: node.data.mode ?? 'infinite' }) }
-    case 'targetNode': return { ...node, data: normalizeEndpointData({ ...stripCalculationResults(node.data), mode: node.data.mode ?? 'maximize' }) }
+    case 'sourceNode':
+      return {
+        ...node,
+        data: normalizeEndpointData({
+          ...stripCalculationResults(node.data),
+          mode: node.data.mode ?? 'infinite',
+        }),
+      }
+    case 'targetNode':
+      return {
+        ...node,
+        data: normalizeEndpointData({
+          ...stripCalculationResults(node.data),
+          mode: node.data.mode ?? 'maximize',
+        }),
+      }
     case 'splitterNode': {
-      const normalized: GraphNodeOf<'splitterNode'> = { ...node, data: SplitterNodeDataSchema.parse(stripCalculationResults(node.data)) }
+      const normalized: GraphNodeOf<'splitterNode'> = {
+        ...node,
+        data: SplitterNodeDataSchema.parse(stripCalculationResults(node.data)),
+      }
       return normalized
     }
   }

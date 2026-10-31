@@ -12,9 +12,11 @@ export function applyGraphNodeChanges(changes: NodeChange[], nodes: GraphNode[])
   return applyNodeChanges<unknown>(changes, nodes).map(node => {
     const previous = existing.get(node.id)
     if (node === previous) return previous
-    if (!previous || previous.type !== node.type || previous.data !== node.data) return GraphNodeSchema.parse(node)
+    if (!previous || previous.type !== node.type || previous.data !== node.data)
+      return GraphNodeSchema.parse(node)
     const { type: _type, data: _data, ...layout } = node
-    void _type; void _data
+    void _type
+    void _data
     return { ...previous, ...layout }
   })
 }

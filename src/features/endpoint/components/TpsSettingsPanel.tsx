@@ -13,10 +13,16 @@ import styles from './TpsSettingsPanel.module.css'
  * @param root0.embedded - Render within the full settings page.
  * @returns Rendered JSX element for the TPS settings panel.
  */
-export function TpsSettingsPanel({ onClose, embedded }: { onClose: () => void; embedded?: boolean }) {
+export function TpsSettingsPanel({
+  onClose,
+  embedded,
+}: {
+  onClose: () => void
+  embedded?: boolean
+}) {
   useTranslation()
-  const tps = useSettingsStore((s) => s.tps)
-  const setTps = useSettingsStore((s) => s.setTps)
+  const tps = useSettingsStore(s => s.tps)
+  const setTps = useSettingsStore(s => s.setTps)
   const commitEdit = useDocumentEdit()
   const [edit, setEdit] = useState({ base: tps, text: String(tps) })
   const draft = edit.base === tps ? edit.text : String(tps)
@@ -25,7 +31,9 @@ export function TpsSettingsPanel({ onClose, embedded }: { onClose: () => void; e
     if (!input.reportValidity() || !draft.trim()) return
     const value = Number(draft)
     if (!Number.isFinite(value) || value <= 0) return
-    commitEdit(() => { if (value !== tps) setTps(value) })
+    commitEdit(() => {
+      if (value !== tps) setTps(value)
+    })
     setEdit({ base: value, text: String(value) })
   }
 
@@ -36,9 +44,13 @@ export function TpsSettingsPanel({ onClose, embedded }: { onClose: () => void; e
       onClose={onClose}
       embedded={embedded}
     >
-      {!embedded && <p className={styles.hint}>
-        <code>TPS</code> {t('canvas.controls_the_conversion_between_game_ticks_and')} <code>20</code>{t('canvas.changes_update_all_instantaneous_rates_and_displays')}
-      </p>}
+      {!embedded && (
+        <p className={styles.hint}>
+          <code>TPS</code> {t('canvas.controls_the_conversion_between_game_ticks_and')}{' '}
+          <code>20</code>
+          {t('canvas.changes_update_all_instantaneous_rates_and_displays')}
+        </p>
+      )}
 
       <div className={styles['list-section']}>
         <div className={styles.table}>
@@ -56,11 +68,18 @@ export function TpsSettingsPanel({ onClose, embedded }: { onClose: () => void; e
               step={1}
               required
               value={draft}
-              onChange={(event) => setEdit({ base: tps, text: event.target.value })}
-              onBlur={(event) => commit(event.currentTarget)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur() }
-                if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setEdit({ base: tps, text: String(tps) }) }
+              onChange={event => setEdit({ base: tps, text: event.target.value })}
+              onBlur={event => commit(event.currentTarget)}
+              onKeyDown={event => {
+                if (event.key === 'Enter') {
+                  event.preventDefault()
+                  event.currentTarget.blur()
+                }
+                if (event.key === 'Escape') {
+                  event.preventDefault()
+                  event.stopPropagation()
+                  setEdit({ base: tps, text: String(tps) })
+                }
               }}
             />
           </div>

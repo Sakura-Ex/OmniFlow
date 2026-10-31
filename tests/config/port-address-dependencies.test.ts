@@ -11,25 +11,43 @@ const { options } = ts.parseJsonConfigFileContent(config.config, ts.sys, root)
 function runtimeSpecifiers(source: ts.SourceFile): string[] {
   const specifiers: string[] = []
   const add = (specifier: ts.Expression | undefined) => {
-    if (!specifier || !ts.isStringLiteralLike(specifier)) throw new Error('Nonliteral runtime dependency')
+    if (!specifier || !ts.isStringLiteralLike(specifier))
+      throw new Error('Nonliteral runtime dependency')
     specifiers.push(specifier.text)
   }
   const visit = (node: ts.Node) => {
     if (ts.isImportDeclaration(node)) {
       const clause = node.importClause
       const bindings = clause?.namedBindings
-      const onlyTypes = clause?.isTypeOnly || (clause && !clause.name && bindings && ts.isNamedImports(bindings)
-        && bindings.elements.length > 0 && bindings.elements.every(element => element.isTypeOnly))
+      const onlyTypes =
+        clause?.isTypeOnly ||
+        (clause &&
+          !clause.name &&
+          bindings &&
+          ts.isNamedImports(bindings) &&
+          bindings.elements.length > 0 &&
+          bindings.elements.every(element => element.isTypeOnly))
       if (!onlyTypes) add(node.moduleSpecifier)
     } else if (ts.isExportDeclaration(node) && node.moduleSpecifier) {
       const bindings = node.exportClause
-      const onlyTypes = node.isTypeOnly || (bindings && ts.isNamedExports(bindings)
-        && bindings.elements.length > 0 && bindings.elements.every(element => element.isTypeOnly))
+      const onlyTypes =
+        node.isTypeOnly ||
+        (bindings &&
+          ts.isNamedExports(bindings) &&
+          bindings.elements.length > 0 &&
+          bindings.elements.every(element => element.isTypeOnly))
       if (!onlyTypes) add(node.moduleSpecifier)
-    } else if (ts.isCallExpression(node) && (node.expression.kind === ts.SyntaxKind.ImportKeyword
-      || (ts.isIdentifier(node.expression) && node.expression.text === 'require'))) {
+    } else if (
+      ts.isCallExpression(node) &&
+      (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+        (ts.isIdentifier(node.expression) && node.expression.text === 'require'))
+    ) {
       add(node.arguments[0])
-    } else if (ts.isImportEqualsDeclaration(node) && !node.isTypeOnly && ts.isExternalModuleReference(node.moduleReference)) {
+    } else if (
+      ts.isImportEqualsDeclaration(node) &&
+      !node.isTypeOnly &&
+      ts.isExternalModuleReference(node.moduleReference)
+    ) {
       add(node.moduleReference.expression)
     }
     ts.forEachChild(node, visit)
@@ -59,7 +77,9 @@ it.each([
   "const load = () => require('./topology')",
   "import topology = require('./topology')",
 ])('detects runtime dependency syntax: %s', code => {
-  expect(runtimeSpecifiers(ts.createSourceFile('probe.ts', code, ts.ScriptTarget.Latest, true))).toEqual(['./topology'])
+  expect(
+    runtimeSpecifiers(ts.createSourceFile('probe.ts', code, ts.ScriptTarget.Latest, true)),
+  ).toEqual(['./topology'])
 })
 
 it.each([
@@ -69,12 +89,19 @@ it.each([
   "export { type Value } from './topology'",
   "type Value = import('./topology').Value",
 ])('excludes erased type dependencies: %s', code => {
-  expect(runtimeSpecifiers(ts.createSourceFile('probe.ts', code, ts.ScriptTarget.Latest, true))).toEqual([])
+  expect(
+    runtimeSpecifiers(ts.createSourceFile('probe.ts', code, ts.ScriptTarget.Latest, true)),
+  ).toEqual([])
 })
 
-it.each(['import(target)', 'require(target)'])('rejects unresolved runtime dependencies: %s', code => {
-  expect(() => runtimeSpecifiers(ts.createSourceFile('probe.ts', code, ts.ScriptTarget.Latest, true))).toThrow('Nonliteral runtime dependency')
-})
+it.each(['import(target)', 'require(target)'])(
+  'rejects unresolved runtime dependencies: %s',
+  code => {
+    expect(() =>
+      runtimeSpecifiers(ts.createSourceFile('probe.ts', code, ts.ScriptTarget.Latest, true)),
+    ).toThrow('Nonliteral runtime dependency')
+  },
+)
 
 it('keeps the persistent address primitive dependency-free and graph ports independent of legacy topology', () => {
   const primitive = resolve(root, 'src/common/utils/portAddress.ts')

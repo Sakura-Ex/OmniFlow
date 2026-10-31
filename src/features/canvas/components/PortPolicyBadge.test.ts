@@ -6,10 +6,15 @@ import { PortSupplyStatus } from './PortSupplyStatus'
 import type { NetworkPortConfiguration } from '@/common/schemas/network.schema'
 
 it('uses quantity formatting for capacity and state, and rate formatting for flow caps', () => {
-  const policy: NetworkPortConfiguration = { scopeId: 'document', busId: 'default', semantics: { kind: 'capacity', available: 2 } }
+  const policy: NetworkPortConfiguration = {
+    scopeId: 'document',
+    busId: 'default',
+    semantics: { kind: 'capacity', available: 2 },
+  }
   const formatAmount = (amount: number) => `${amount * 1000} mL/s`
   const formatQuantity = (amount: number) => `${amount * 1000} mL`
-  const render = () => renderToStaticMarkup(createElement(PortPolicyBadge, { policy, formatAmount, formatQuantity }))
+  const render = () =>
+    renderToStaticMarkup(createElement(PortPolicyBadge, { policy, formatAmount, formatQuantity }))
   expect(render()).toContain('容量 2000 mL')
   expect(render()).not.toContain('mL/s')
   policy.semantics = { kind: 'state', actual: 3 }
@@ -21,9 +26,21 @@ it('uses quantity formatting for capacity and state, and rate formatting for flo
 })
 
 it('hides routine flow policy text together while preserving non-flow semantics in summary views', () => {
-  const policy: NetworkPortConfiguration = { scopeId: 'document', busId: 'default', semantics: { kind: 'flow' } }
+  const policy: NetworkPortConfiguration = {
+    scopeId: 'document',
+    busId: 'default',
+    semantics: { kind: 'flow' },
+  }
   const formatAmount = (amount: number) => `${amount} L/s`
-  const render = (presentation: 'summary' | 'detailed') => renderToStaticMarkup(createElement(PortPolicyBadge, { policy, formatAmount, formatQuantity: amount => `${amount} L`, presentation }))
+  const render = (presentation: 'summary' | 'detailed') =>
+    renderToStaticMarkup(
+      createElement(PortPolicyBadge, {
+        policy,
+        formatAmount,
+        formatQuantity: amount => `${amount} L`,
+        presentation,
+      }),
+    )
   const boundaries: NonNullable<NetworkPortConfiguration['boundary']>[] = [
     { kind: 'source', capacity: null },
     { kind: 'source', capacity: 4 },
@@ -43,8 +60,19 @@ it('hides routine flow policy text together while preserving non-flow semantics 
 })
 
 it('marks only explicit flow supply, independently of routing identity', () => {
-  const policy: NetworkPortConfiguration = { scopeId: 'document', busId: 'power', semantics: { kind: 'flow' } }
-  const render = () => renderToStaticMarkup(createElement(PortSupplyStatus, { name: 'Water', policy, formatAmount: amount => `${amount * 1000} mL/s` }))
+  const policy: NetworkPortConfiguration = {
+    scopeId: 'document',
+    busId: 'power',
+    semantics: { kind: 'flow' },
+  }
+  const render = () =>
+    renderToStaticMarkup(
+      createElement(PortSupplyStatus, {
+        name: 'Water',
+        policy,
+        formatAmount: amount => `${amount * 1000} mL/s`,
+      }),
+    )
   expect(render()).toBe('')
   policy.boundary = { kind: 'source', capacity: null }
   expect(render()).toContain('role="img"')
