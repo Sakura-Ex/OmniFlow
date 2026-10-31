@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { createAddCommands } from '../commands/addCommands'
 import { createArrangeCommands } from '../commands/arrangeCommands'
 import { createSelectCommands } from '../commands/selectCommands'
 import { createCanvasMutationCommands } from '../commands/canvasMutationCommands'
@@ -88,11 +89,13 @@ function MenuHarness(props: { initial?: string | null; overrides?: Partial<MenuB
         resetGuard: noop,
         resetWorkspace: noop,
       })}
-      handleAddSplitter={noop}
-      handleAddSource={noop}
-      handleAddFurnace={noop}
-      handleAddTarget={noop}
-      handleAddCustomRecipe={noop}
+      addCommands={createAddCommands({
+        handleAddFurnace: noop,
+        handleAddSource: noop,
+        handleAddTarget: noop,
+        handleAddSplitter: noop,
+        handleAddCustomRecipe: noop,
+      })}
       handleFitView={noop}
       handleCalculate={asyncNoop}
       onOpenSettings={noop}

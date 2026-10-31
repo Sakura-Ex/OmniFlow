@@ -1,3 +1,4 @@
+import type { AddCommands } from '../commands/addCommands'
 import type { ArrangeCommands } from '../commands/arrangeCommands'
 import type { CanvasMutationCommands } from '../commands/canvasMutationCommands'
 import type { HistoryCommands } from '../commands/historyCommands'
@@ -26,11 +27,7 @@ export type MenuBarProps = {
   clipboardCommands: ClipboardCommands
   selectCommands: SelectCommands
   canvasMutationCommands: CanvasMutationCommands
-  handleAddSplitter: () => void
-  handleAddSource: () => void
-  handleAddFurnace: () => void
-  handleAddTarget: () => void
-  handleAddCustomRecipe: () => void
+  addCommands: AddCommands
   handleFitView: () => void
   handleCalculate: () => Promise<void>
   onOpenSettings: () => void
@@ -160,12 +157,12 @@ export function MenuBar(props: MenuBarProps) {
       commandItem(props.arrangeCommands.ungroup),
     ],
     add: [
-      { label: t('action.recipe'), icon: 'plus', action: props.handleAddFurnace },
-      { label: t('action.source'), icon: 'plus', action: props.handleAddSource },
-      { label: t('action.target'), icon: 'plus', action: props.handleAddTarget },
-      { label: t('action.splitter'), icon: 'plus', action: props.handleAddSplitter },
+      commandItem(props.addCommands.recipe),
+      commandItem(props.addCommands.source),
+      commandItem(props.addCommands.target),
+      commandItem(props.addCommands.splitter),
       null,
-      { label: t('action.customRecipe'), icon: 'plus', action: props.handleAddCustomRecipe },
+      commandItem(props.addCommands.customRecipe),
     ],
     view: [
       {

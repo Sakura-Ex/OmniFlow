@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { fixtureValue } from '../../../fixtures/assertions'
+import { createAddCommands } from './addCommands'
 import { createCanvasMutationCommands } from './canvasMutationCommands'
 import { createClipboardCommands } from './clipboardCommands'
 import { dispatchCommand } from './command'
@@ -234,11 +235,7 @@ function Harness() {
       selectCommands,
       arrangeCommands: arrangeMenu.commands,
       canvasMutationCommands,
-      handleAddSplitter: noop,
-      handleAddSource: noop,
-      handleAddFurnace: noop,
-      handleAddTarget: noop,
-      handleAddCustomRecipe: noop,
+      addCommands: createAddCommands(operations),
       handleFitView: noop,
       handleCalculate: async () => {},
       onOpenSettings: noop,
@@ -265,6 +262,10 @@ function Harness() {
         menuRef={useRef<HTMLDivElement>(null)}
         openMenu={openMenu}
         setOpenMenu={setOpenMenu}
+        hasSelection={
+          canvas.nodes.some(node => node.selected) || canvas.edges.some(edge => edge.selected)
+        }
+        hasCanvasContent={canvas.nodes.length > 0}
         isDirty={canvas.isDirty}
         documentName={file.activeDocumentName}
       />
@@ -324,6 +325,104 @@ function choose(label: Parameters<typeof t>[0]) {
   if (!document.querySelector('#canvas-menu-file')) click(required('#canvas-menu-trigger-file'))
   click(button(t(label)))
 }
+
+const addCases = [
+  ['action.recipe', 'recipeNode', 'gt_electric'],
+  ['action.source', 'sourceNode', null],
+  ['action.target', 'targetNode', null],
+  ['action.splitter', 'splitterNode', null],
+  ['action.customRecipe', 'recipeNode', 'custom_generic'],
+] as const
+
+it('retains Add order, the separator after splitter, plus icons and no shortcuts', () => {
+  view = mount(<Harness />)
+  click(required('#canvas-menu-trigger-add'))
+  const menu = required('#canvas-menu-add')
+  const items = Array.from(menu.querySelectorAll<HTMLButtonElement>('button'))
+  expect(items.map(item => item.textContent)).toEqual(addCases.map(([label]) => t(label)))
+  expect(Array.from(menu.children).map(item => item.role)).toEqual([
+    'presentation',
+    'presentation',
+    'presentation',
+    'presentation',
+    'separator',
+    'presentation',
+  ])
+  for (const item of items) {
+    expect(item.disabled).toBe(false)
+    expect(item.querySelector('svg path')?.getAttribute('d')).toBe('M12 5v14M5 12h14')
+    expect(item.querySelector(`.${fixtureValue(menuStyles.hint)}`)?.textContent).toBe('')
+  }
+})
+
+it.each(addCases)(
+  'creates %s directly with a dirty draft, then undoes/redoes the complete document once',
+  (label, type, recipeType) => {
+    seedArrange(0)
+    view = mount(<Harness />)
+    const before = captureDocument()
+    const recipesBefore = structuredClone(useRecipeStore.getState().recipes)
+    const draft = { dirty: true, save: vi.fn(() => false), discard: vi.fn() }
+    act(() => guard.register(draft))
+    click(required('#canvas-menu-trigger-add'))
+    click(button(t(label)))
+    const after = captureDocument()
+    const added = fixtureValue(after.ui.nodes.at(-1))
+    expect(after.ui.nodes).toHaveLength(before.ui.nodes.length + 1)
+    expect(after.ui.nodes.slice(0, -1)).toEqual(before.ui.nodes)
+    expect(added.type).toBe(type)
+    expect(after.ui.groups).toEqual(before.ui.groups)
+    expect(after.ui.edges).toEqual(before.ui.edges)
+    expect(after.environment).toEqual(before.environment)
+    // The electric recipe registers its generated utility dependency in the compact DTO.
+    expect(after.registry).toEqual({
+      ...before.registry,
+      entries: {
+        ...before.registry.entries,
+        ...(recipeType === 'gt_electric' ? { 'energy:gt_eu': {} } : {}),
+      },
+    })
+    if (recipeType) {
+      expect(useRecipeStore.getState().recipes).toMatchObject(recipesBefore)
+      expect(Object.keys(useRecipeStore.getState().recipes)).toHaveLength(
+        Object.keys(recipesBefore).length + 1,
+      )
+      expect(useRecipeStore.getState().recipes[added.id]?.recipe_type_id).toBe(recipeType)
+      expect(readCanvasDocument(after).document.domain.recipes[added.id]?.recipe_type_id).toBe(
+        recipeType,
+      )
+    } else expect(useRecipeStore.getState().recipes).toEqual(recipesBefore)
+    expect(useCanvasStore.getState().isDirty).toBe(true)
+    expect(history.canUndo).toBe(true)
+    expect(guard.getSnapshot().asking).toBe(false)
+    expect(document.querySelector('[role=dialog], dialog')).toBeNull()
+    expect(guard.hasDraft()).toBe(true)
+    expect(draft.save).not.toHaveBeenCalled()
+    expect(draft.discard).not.toHaveBeenCalled()
+    act(() => guard.register(null))
+    invokeHistory('undo', 'menu')
+    expect(captureDocument()).toEqual(before)
+    expect(useRecipeStore.getState().recipes).toEqual(recipesBefore)
+    expect(history.canUndo).toBe(false)
+    expect(history.canRedo).toBe(true)
+    invokeHistory('redo', 'menu')
+    expect(captureDocument()).toEqual(after)
+    expect(history.canUndo).toBe(true)
+    expect(history.canRedo).toBe(false)
+  },
+)
+
+it.each(addCases)('creates %s on an empty canvas without selection or content gating', label => {
+  view = mount(<Harness />)
+  expect(useCanvasStore.getState().nodes).toHaveLength(0)
+  click(required('#canvas-menu-trigger-add'))
+  const item = button(t(label))
+  expect(item.disabled).toBe(false)
+  click(item)
+  expect(useCanvasStore.getState().nodes).toHaveLength(1)
+  expect(history.canUndo).toBe(true)
+  expect(guard.getSnapshot().asking).toBe(false)
+})
 
 it('preserves File order, unavailable extraction and the absence of shortcuts', () => {
   view = mount(<Harness />)

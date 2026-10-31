@@ -43,9 +43,10 @@ OmniFlow 进行固定工况下的稳态产线规划。用户指定配方、机�
 
 应用层可以组合多个领域；领域计算不得依赖页面或 React 编辑控件。共用目录只接收跨领域基础设施，不承载某个功能的编排。依赖方向由 `eslint.config.js` 检查。
 
-`src/app/commands/` 已统一绑定 File、撤销／重做、剪贴板、画布删除／补全／清空、Select 及 Arrange 的元数据、可用性和原有入口授权。同一组绑定供菜单与已有快捷键使用；`command.ts` 只判断可用性并调用，不重复授权。快捷键文字与按键规则共用 `shortcutMetadata.ts`，File、追踪和 Arrange 动作没有新增快捷键。
+`src/app/commands/` 已统一绑定 File、撤销／重做、剪贴板、画布删除／补全／清空、Select、Arrange 及 Add 的元数据、可用性和原有入口授权。同一组绑定供菜单与已有快捷键使用；`command.ts` 只判断可用性并调用，不重复授权。快捷键文字与按键规则共用 `shortcutMetadata.ts`，File、追踪、Arrange 和 Add 动作没有新增快捷键。
 `useFileCommands.ts` 拥有 File 窗口状态，`useSelectCommands.ts` 拥有追踪预览模式、入口视口与总线选项；视口仅在入口授权通过后的事件中读取。全选／取消选择保留草稿授权，反选和总线开关直接执行；追踪预览入口与确认应用是独立授权阶段，最终应用及过期预览检查仍由 `NetworkTraceDialog`／`traceSelection.ts` 管理。
 `useArrangeCommands.ts` 拥有布局反馈和执行编排，在原有授权通过后重读画布及测量信息，成功只提交一次可撤销编辑。菜单和侧栏共用同一个 `createGroupActions` 请求入口，保留目标捕获、文档身份复验及授权后命名的时序；完整选组规则同时用于菜单可用性和点击目标解析。
+Add 的节点／配方创建与快照历史继续由 `useCanvasOperations` 管理，入口保留直接调用政策。
 文档 IO、剪贴板异步授权、保存基准与历史仍由原 owner 管理。其余菜单组继续按组迁移，同时删除对应旧 props／定义；全部组迁移后移除剩余 legacy 接线并统一快捷键路由，不保留双源。
 
 前端拥有资源、端口、网络和配方的含义。后端只处理通用变量、约束和目标，不根据节点类型补建供应、排放或目标。

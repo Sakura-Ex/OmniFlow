@@ -1,3 +1,4 @@
+import { createAddCommands } from '@/app/commands/addCommands'
 import { createHistoryCommands } from '@/app/commands/historyCommands'
 import { createClipboardCommands } from '@/app/commands/clipboardCommands'
 import { useArrangeCommands } from '@/app/commands/useArrangeCommands'
@@ -287,6 +288,13 @@ export default function App() {
     setEdges,
     takeSnapshot,
     getViewportCenter,
+  })
+  const addCommands = createAddCommands({
+    handleAddFurnace,
+    handleAddSource,
+    handleAddTarget,
+    handleAddSplitter,
+    handleAddCustomRecipe,
   })
 
   const backgroundDotColor = 'var(--canvas-dot)'
@@ -846,11 +854,7 @@ export default function App() {
                   clipboardCommands={clipboardCommands}
                   selectCommands={selectCommands}
                   canvasMutationCommands={canvasMutationCommands}
-                  handleAddSplitter={handleAddSplitter}
-                  handleAddSource={handleAddSource}
-                  handleAddFurnace={handleAddFurnace}
-                  handleAddTarget={handleAddTarget}
-                  handleAddCustomRecipe={handleAddCustomRecipe}
+                  addCommands={addCommands}
                   handleFitView={handleFitView}
                   handleCalculate={handleCalculate}
                   onOpenSettings={() => guard.request(() => setShowSettings(true))}
