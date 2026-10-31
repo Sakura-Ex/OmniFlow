@@ -2,6 +2,8 @@
 import { fixtureValue } from '../../../fixtures/assertions'
 import { createCanvasMutationCommands } from './canvasMutationCommands'
 import { createClipboardCommands } from './clipboardCommands'
+import { useArrangeCommands } from './useArrangeCommands'
+import type { Node } from 'reactflow'
 import { useSelectCommands } from './useSelectCommands'
 import { NetworkTraceDialog } from '../workspace/NetworkTraceDialog'
 import { useClipboard } from '@/features/file-io/hooks/useClipboard'
@@ -48,6 +50,8 @@ const initialRegistry = useGlobalResourceTable.getState()
 const initialDisplay = useNodeDisplayStore.getState()
 let guard: ReturnType<typeof useEditorGuard>, history: ReturnType<typeof useUndoRedo>
 let session: ReturnType<typeof useDocumentSession>, workspace: ReturnType<typeof useWorkspace>
+const getMeasuredNodes = vi.fn<() => Node[] | undefined>(() => undefined)
+const groupRejected = vi.fn()
 let pendingIO: void | Promise<unknown>
 const getTraceViewport = vi.fn(() => ({ x: 10, y: 20, zoom: 1 }))
 const clipboardCompletions = vi.fn<(operation: Promise<void>) => Promise<void>>(
@@ -57,6 +61,8 @@ let view: ReturnType<typeof mount> | undefined
 const readText = vi.fn<() => Promise<string>>()
 const writeText = vi.fn<(text: string) => Promise<void>>()
 beforeEach(async () => {
+  getMeasuredNodes.mockClear()
+  groupRejected.mockClear()
   clipboardCompletions.mockClear()
   getTraceViewport.mockClear()
   await db.localDocuments.clear()
@@ -196,6 +202,15 @@ function Harness() {
     },
     getViewport: getTraceViewport,
   })
+  const arrangeMenu = useArrangeCommands({
+    ...canvas,
+    request: currentGuard.request,
+    commitEdit: currentHistory.commitEdit,
+    getDocumentIdentity: currentSession.getDocumentIdentity,
+    getMeasuredNodes,
+    promptGroupName: initialName => window.prompt(t('workspace.groupName'), initialName),
+    onGroupRejected: groupRejected,
+  })
   const noop = () => {}
   const otherActions: Omit<MenuBarProps, 'fileCommands' | 'menuRef' | 'openMenu' | 'setOpenMenu'> =
     {
@@ -212,6 +227,7 @@ function Harness() {
         request: currentGuard.request,
       }),
       selectCommands,
+      arrangeCommands: arrangeMenu.commands,
       canvasMutationCommands,
       handleAddSplitter: noop,
       handleAddSource: noop,
@@ -247,6 +263,9 @@ function Harness() {
         isDirty={canvas.isDirty}
         documentName={file.activeDocumentName}
       />
+      {arrangeMenu.layoutFailure && (
+        <output data-layout-failure>{arrangeMenu.layoutFailure}</output>
+      )}
       {traceMode && (
         <NetworkTraceDialog
           mode={traceMode}

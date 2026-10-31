@@ -1,3 +1,4 @@
+import type { ArrangeCommands } from '../commands/arrangeCommands'
 import type { CanvasMutationCommands } from '../commands/canvasMutationCommands'
 import type { HistoryCommands } from '../commands/historyCommands'
 import type { ClipboardCommands } from '../commands/clipboardCommands'
@@ -11,8 +12,6 @@ import styles from './MenuBar.module.css'
 import { shortcutLabel as shortcut } from './shortcutLabel'
 import { useNodeDisplayStore } from '@/features/settings/nodeDisplay.store'
 import { NODE_DISPLAY_MODES } from '@/common/types/nodeDisplay'
-import type { ManualLayoutAction } from '@/features/canvas/manualLayout'
-import type { ProductionLayoutDirection } from '@/features/canvas/productionLayout'
 
 /** Optional capabilities stay visibly unavailable until a real handler is supplied. */
 export type MenuBarProps = {
@@ -35,13 +34,7 @@ export type MenuBarProps = {
   handleFitView: () => void
   handleCalculate: () => Promise<void>
   onOpenSettings: () => void
-  onManualLayout?: (action: ManualLayoutAction) => void
-  onProductionLayout?: (direction: ProductionLayoutDirection, byGroup?: boolean) => void
-  selectedNodeCount?: number
-  onGroupSelection?: () => void
-  onRenameGroup?: () => void
-  onUngroup?: () => void
-  hasSelectedGroup?: boolean
+  arrangeCommands: ArrangeCommands
   handleFocusSelection?: () => void
   handleZoom100?: () => void
   onOpenParameterScan?: () => void
@@ -61,7 +54,6 @@ export type MenuBarProps = {
   showResults?: boolean
   showEdgeLabels?: boolean
   hasSelection?: boolean
-  hasSelectedNodes?: boolean
   hasCanvasContent?: boolean
   isCalculating?: boolean
   status?: {
@@ -101,7 +93,6 @@ export function MenuBar(props: MenuBarProps) {
     menuRef,
     handleMenuAction,
     hasSelection = true,
-    hasSelectedNodes = true,
     hasCanvasContent = true,
   } = props
   const commandItem = (command: Command | null): MenuAction | null =>
@@ -149,77 +140,24 @@ export function MenuBar(props: MenuBarProps) {
       commandItem(props.selectCommands.includeGlobalBus),
     ],
     arrange: [
-      ...(
-        [
-          ['horizontal', 'action.arrangeLeftToRight'],
-          ['vertical', 'action.arrangeTopToBottom'],
-        ] as const
-      ).map(([direction, label]): MenuAction => ({
-        label: t(label),
-        icon: 'wand',
-        action: props.onProductionLayout ? () => props.onProductionLayout!(direction) : undefined,
-        disabled: (props.selectedNodeCount ?? 0) < 2,
-      })),
-      ...(
-        [
-          ['horizontal', 'action.arrangeGroupsLeftToRight'],
-          ['vertical', 'action.arrangeGroupsTopToBottom'],
-        ] as const
-      ).map(([direction, label]): MenuAction => ({
-        label: t(label),
-        icon: 'folder',
-        action: props.onProductionLayout
-          ? () => props.onProductionLayout!(direction, true)
-          : undefined,
-        disabled: (props.selectedNodeCount ?? 0) < 2,
-      })),
+      commandItem(props.arrangeCommands.productionHorizontal),
+      commandItem(props.arrangeCommands.productionVertical),
+      commandItem(props.arrangeCommands.groupedHorizontal),
+      commandItem(props.arrangeCommands.groupedVertical),
       null,
-      ...(
-        [
-          ['left', 'action.alignLeft'],
-          ['center', 'action.alignCenter'],
-          ['right', 'action.alignRight'],
-          ['top', 'action.alignTop'],
-          ['middle', 'action.alignMiddle'],
-          ['bottom', 'action.alignBottom'],
-        ] as const
-      ).map(([direction, label]): MenuAction => ({
-        label: t(label),
-        icon: 'selectAll',
-        action: props.onManualLayout ? () => props.onManualLayout!(direction) : undefined,
-        disabled: (props.selectedNodeCount ?? 0) < 2,
-      })),
+      commandItem(props.arrangeCommands.left),
+      commandItem(props.arrangeCommands.center),
+      commandItem(props.arrangeCommands.right),
+      commandItem(props.arrangeCommands.top),
+      commandItem(props.arrangeCommands.middle),
+      commandItem(props.arrangeCommands.bottom),
       null,
-      ...(
-        [
-          ['horizontal', 'action.distributeHorizontally'],
-          ['vertical', 'action.distributeVertically'],
-        ] as const
-      ).map(([direction, label]): MenuAction => ({
-        label: t(label),
-        icon: 'selectAll',
-        action: props.onManualLayout ? () => props.onManualLayout!(direction) : undefined,
-        disabled: (props.selectedNodeCount ?? 0) < 3,
-      })),
+      commandItem(props.arrangeCommands.horizontal),
+      commandItem(props.arrangeCommands.vertical),
       null,
-      {
-        label: t('action.groupSelection'),
-        icon: 'folder',
-        action: props.onGroupSelection,
-        disabled: !hasSelectedNodes,
-      },
-      {
-        label: t('action.renameGroup'),
-        icon: 'folder',
-        action: props.onRenameGroup,
-        disabled: !props.hasSelectedGroup,
-      },
-      {
-        label: t('action.ungroup'),
-        icon: 'unlink',
-        action: props.onUngroup,
-        disabled: !props.hasSelectedGroup,
-      },
+      commandItem(props.arrangeCommands.create),
+      commandItem(props.arrangeCommands.rename),
+      commandItem(props.arrangeCommands.ungroup),
     ],
     add: [
       { label: t('action.recipe'), icon: 'plus', action: props.handleAddFurnace },

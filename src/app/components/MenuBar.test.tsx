@@ -1,3 +1,4 @@
+import { createArrangeCommands } from '../commands/arrangeCommands'
 import { createSelectCommands } from '../commands/selectCommands'
 import { createCanvasMutationCommands } from '../commands/canvasMutationCommands'
 import { createClipboardCommands } from '../commands/clipboardCommands'
@@ -111,7 +112,7 @@ function text(node: ReactNode): string {
  */
 function productionCommands(
   selectedNodeCount: number,
-  onProductionLayout?: MenuBarProps['onProductionLayout'],
+  onProductionLayout?: Parameters<typeof createArrangeCommands>[0]['onProductionLayout'],
   overrides: Partial<MenuBarProps> = {},
 ) {
   const noop = vi.fn(),
@@ -177,8 +178,17 @@ function productionCommands(
     handleFitView: noop,
     handleCalculate: asyncNoop,
     onOpenSettings: noop,
-    selectedNodeCount,
-    onProductionLayout,
+    arrangeCommands: createArrangeCommands({
+      nodes: Array.from({ length: selectedNodeCount }, (_, index) => ({
+        id: String(index),
+        type: 'sourceNode',
+        position: { x: 0, y: 0 },
+        selected: true,
+        data: { ports: [] },
+      })),
+      groups: [],
+      onProductionLayout,
+    }),
     ...overrides,
   }
   const controls = elements(MenuBar(props))

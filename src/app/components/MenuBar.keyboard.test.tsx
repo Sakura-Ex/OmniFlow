@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { createArrangeCommands } from '../commands/arrangeCommands'
 import { createSelectCommands } from '../commands/selectCommands'
 import { createCanvasMutationCommands } from '../commands/canvasMutationCommands'
 import { createClipboardCommands } from '../commands/clipboardCommands'
@@ -61,6 +62,7 @@ function MenuHarness(props: { initial?: string | null; overrides?: Partial<MenuB
         handlePaste: asyncNoop,
         handleDuplicate: noop,
       })}
+      arrangeCommands={createArrangeCommands({ nodes: [], groups: [] })}
       selectCommands={createSelectCommands({
         nodes: [],
         edges: [],

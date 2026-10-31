@@ -1,5 +1,6 @@
 import { createHistoryCommands } from '@/app/commands/historyCommands'
 import { createClipboardCommands } from '@/app/commands/clipboardCommands'
+import { useArrangeCommands } from '@/app/commands/useArrangeCommands'
 import { useSelectCommands } from '@/app/commands/useSelectCommands'
 import { useFileCommands } from '@/app/commands/useFileCommands'
 import { runAuthorizedDocumentOperation } from '@/app/document/authorizedDocumentOperation'
@@ -63,16 +64,6 @@ import type { EditorFailure } from '@/app/editors/editorCommit'
 import { useCalculation } from '@/features/calculation/hooks/useCalculation'
 import { useNodeOperations } from '@/features/recipe/hooks/useNodeOperations'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
-import {
-  arrangeNodes,
-  type ManualLayoutAction,
-  type LayoutFailure,
-} from '@/features/canvas/manualLayout'
-import {
-  arrangeProduction,
-  type ProductionLayoutDirection,
-} from '@/features/canvas/productionLayout'
-import { createGroupActions } from '@/app/workspace/groupActions'
 import { MenuBar } from '@/app/components/MenuBar'
 import { SettingsPage } from '@/app/components/SettingsPage'
 import { ShortcutHelp } from '@/app/components/ShortcutHelp'
@@ -204,17 +195,9 @@ export default function App() {
   const [showShortcuts, setShowShortcuts] = useState(false)
   const [showResults, setShowResults] = useState(true)
   const showEdgeLabels = useEdgeDisplayStore(state => state.showLabels)
-  const [layoutFailure, setLayoutFailure] = useState<LayoutFailure | null>(null)
   const calculationStatus = useCanvasStore(state => state.calculationStatus)
   const isDirty = useCanvasStore(state => state.isDirty)
   const groups = useCanvasStore(state => state.groups)
-  const selectedNodeIds = nodes.filter(node => node.selected).map(node => node.id)
-  const selectedGroup = groups.find(
-    group =>
-      group.nodeIds.length > 0 &&
-      group.nodeIds.length === selectedNodeIds.length &&
-      group.nodeIds.every(id => selectedNodeIds.includes(id)),
-  )
   const displayedNodes = useMemo(
     () => presentFlowNodes(nodes, networkInspection.nodeIds, problemLocation.nodeIds),
     [nodes, networkInspection.nodeIds, problemLocation.nodeIds],
@@ -358,65 +341,23 @@ export default function App() {
     await applyLibrarySelection(plan, { guard, getDocumentIdentity, commit: commitEdit })
     void reactFlowRef.current?.fitView({ nodes: plan.nodes, padding: 0.3, maxZoom: 1 })
   }
-  const handleManualLayout = (action: ManualLayoutAction) =>
-    guard.request(() => {
-      const canvas = useCanvasStore.getState()
-      const result = arrangeNodes(canvas.nodes, action)
-      if (!result.ok) {
-        setLayoutFailure(result.reason)
-        return
-      }
-      setLayoutFailure(null)
-      commitEdit(() => canvas.setNodes(result.nodes))
-    })
-  const handleProductionLayout = (direction: ProductionLayoutDirection, byGroup = false) =>
-    guard.request(() => {
-      const canvas = useCanvasStore.getState()
-      const result = arrangeProduction(
-        canvas.nodes,
-        canvas.edges,
-        reactFlowRef.current?.getNodes(),
-        { direction, ...(byGroup && { groups: canvas.groups }) },
-      )
-      if (!result.ok) {
-        setLayoutFailure(result.reason)
-        return
-      }
-      setLayoutFailure(null)
-      commitEdit(() => canvas.setNodes(result.nodes))
-    })
-  const requestGroup = createGroupActions({
+  const {
+    commands: arrangeCommands,
+    layoutFailure,
+    clearLayoutFailure,
+    requestGroup,
+  } = useArrangeCommands({
+    nodes,
+    groups,
     request: guard.request,
     getDocumentIdentity,
-    commit: commitEdit,
-    onRejected: reason => {
+    commitEdit,
+    getMeasuredNodes: () => reactFlowRef.current?.getNodes(),
+    promptGroupName: initialName => window.prompt(t('workspace.groupName'), initialName),
+    onGroupRejected: reason => {
       if (reason === 'conflict' || reason === 'missing') window.alert(t(`workspace.${reason}`))
     },
   })
-  const handleGroup = (action: 'create' | 'rename' | 'ungroup') => {
-    const canvas = useCanvasStore.getState()
-    const ids = canvas.nodes.filter(node => node.selected).map(node => node.id)
-    const group = canvas.groups.find(
-      item =>
-        item.nodeIds.length > 0 &&
-        item.nodeIds.length === ids.length &&
-        item.nodeIds.every(id => ids.includes(id)),
-    )
-    if (action === 'create' ? !ids.length : !group) return
-    const intent =
-      action === 'create'
-        ? { kind: action, name: '' }
-        : action === 'rename'
-          ? { kind: action, groupId: group!.id, name: '' }
-          : { kind: action, groupId: group!.id }
-    requestGroup(intent, {
-      selectionSensitive: true,
-      resolveName:
-        action === 'ungroup'
-          ? undefined
-          : () => window.prompt(t('workspace.groupName'), action === 'rename' ? group!.name : ''),
-    })
-  }
   const workspace = useWorkspace({
     nodes,
     edges,
@@ -849,14 +790,7 @@ export default function App() {
                   hasSelection={
                     nodes.some(node => node.selected) || edges.some(edge => edge.selected)
                   }
-                  hasSelectedNodes={nodes.some(node => node.selected)}
-                  selectedNodeCount={nodes.filter(node => node.selected).length}
-                  onManualLayout={handleManualLayout}
-                  onProductionLayout={handleProductionLayout}
-                  onGroupSelection={() => handleGroup('create')}
-                  onRenameGroup={() => handleGroup('rename')}
-                  onUngroup={() => handleGroup('ungroup')}
-                  hasSelectedGroup={Boolean(selectedGroup)}
+                  arrangeCommands={arrangeCommands}
                   isCalculating={calculationStatus === 'running'}
                   status={{ kind: calculationStatus }}
                   showObjects={workspace.objects}
@@ -947,7 +881,7 @@ export default function App() {
                   {layoutFailure && (
                     <div className="toast-error" role="status">
                       {t(`layout.failure.${layoutFailure}`)}
-                      <button aria-label={t('canvas.close')} onClick={() => setLayoutFailure(null)}>
+                      <button aria-label={t('canvas.close')} onClick={clearLayoutFailure}>
                         <Icon name="close" />
                       </button>
                     </div>
