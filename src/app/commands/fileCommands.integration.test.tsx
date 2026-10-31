@@ -1,6 +1,7 @@
 import { CoreResultSummary } from '@/features/canvas/components/CoreResultSummary'
 import { useViewCommands } from './useViewCommands'
 import { useEdgeDisplayStore } from '@/features/settings/edgeDisplay.store'
+import { calculationDocumentKey } from '@/features/calculation/calculationSession'
 import { ConstructionReportDialog } from '../workspace/ConstructionReportDialog'
 import { ParameterScanDialog } from '../workspace/ParameterScanDialog'
 // @vitest-environment jsdom
@@ -1635,4 +1636,286 @@ it('authorizes trace entry and final application separately, capturing the viewp
   ).toEqual(['attached'])
   expect(getTraceViewport).toHaveBeenCalledOnce()
   expect(history.canUndo).toBe(false)
+})
+
+/** Invoke the real View menu, reopening it after each command.
+ * @param label - Localized View action.
+ */
+function chooseView(label: Parameters<typeof t>[0]) {
+  if (!document.querySelector('#canvas-menu-view')) click(required('#canvas-menu-trigger-view'))
+  click(button(t(label)))
+}
+
+const viewLabels = [
+  'action.fitView',
+  'action.focusSelection',
+  'action.returnView',
+  'action.zoom100',
+  'action.locateProblemNodes',
+  'build.title',
+  'scan.title',
+  'action.results',
+  'action.edgeLabels',
+  'nodeDisplay.compact',
+  'nodeDisplay.standard',
+  'nodeDisplay.detailed',
+] as const
+
+it('retains all twelve View rows, original separators, radio grouping and no shortcuts', () => {
+  view = mount(<Harness />)
+  click(required('#canvas-menu-trigger-view'))
+  const menu = required('#canvas-menu-view')
+  const items = Array.from(menu.querySelectorAll<HTMLButtonElement>('button'))
+  expect(items.map(item => item.textContent)).toEqual(viewLabels.map(label => t(label)))
+  expect(Array.from(menu.children).map(item => item.role)).toEqual([
+    ...Array<string>(7).fill('presentation'),
+    'separator',
+    'presentation',
+    'presentation',
+    'separator',
+    'presentation',
+    'presentation',
+    'presentation',
+  ])
+  expect(items.map(item => item.role)).toEqual([
+    ...Array<string>(7).fill('menuitem'),
+    'menuitemcheckbox',
+    'menuitemcheckbox',
+    'menuitemradio',
+    'menuitemradio',
+    'menuitemradio',
+  ])
+  expect(items.slice(7).map(item => item.getAttribute('aria-checked'))).toEqual([
+    'true',
+    'true',
+    'true',
+    'false',
+    'false',
+  ])
+  expect(menu.querySelectorAll('.' + fixtureValue(menuStyles.groupLabel))).toHaveLength(1)
+  expect(menu.querySelector('.' + fixtureValue(menuStyles.groupLabel))?.textContent).toBe(
+    t('nodeDisplay.label'),
+  )
+  expect(items.map(item => item.disabled)).toEqual([
+    true,
+    true,
+    true,
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+  ])
+  for (const item of items)
+    expect(item.querySelector('.' + fixtureValue(menuStyles.hint))?.textContent).toBe('')
+  expect(viewFlow.fitView).not.toHaveBeenCalled()
+  expect(viewFlow.zoomTo).not.toHaveBeenCalled()
+  expect(viewFlow.getViewport).not.toHaveBeenCalled()
+  expect(required('[data-view-results]').textContent).toBe('true')
+  expect(required('[data-problem-request]').textContent).toBe('0')
+  expect(document.querySelector('dialog')).toBeNull()
+})
+
+it.each([0, 1])(
+  'navigates directly with a dirty draft and %s selected nodes plus an edge',
+  count => {
+    seedArrange(count)
+    useCanvasStore.getState().setEdges([{ id: 'ab', source: 'a', target: 'b', selected: true }])
+    view = mount(<Harness />)
+    const before = captureDocument()
+    const draft = { dirty: true, save: vi.fn(() => false), discard: vi.fn() }
+    act(() => guard.register(draft))
+    chooseView('action.fitView')
+    expect(viewFlow.fitView).toHaveBeenLastCalledWith({ padding: 0.2 })
+    chooseView('action.focusSelection')
+    expect(viewFlow.fitView).toHaveBeenLastCalledWith({
+      nodes: useCanvasStore.getState().nodes.filter(node => ['a', 'b'].includes(node.id)),
+      padding: 0.3,
+    })
+    chooseView('action.zoom100')
+    expect(viewFlow.zoomTo).toHaveBeenCalledExactlyOnceWith(1)
+    chooseView('action.locateProblemNodes')
+    chooseView('action.locateProblemNodes')
+    expect(required('[data-problem-request]').textContent).toBe('2')
+    act(() => workspace.locateMany(['a']))
+    expect(workspace.canReturn).toBe(true)
+    chooseView('action.returnView')
+    expect(viewFlow.setViewport).toHaveBeenCalledExactlyOnceWith({ x: 37, y: -12, zoom: 0.65 })
+    expect(workspace.canReturn).toBe(false)
+    click(required('#canvas-menu-trigger-view'))
+    expect(button(t('action.returnView')).disabled).toBe(true)
+    expect(guard.getSnapshot().asking).toBe(false)
+    expect(guard.hasDraft()).toBe(true)
+    expect(draft.save).not.toHaveBeenCalled()
+    expect(draft.discard).not.toHaveBeenCalled()
+    expect(captureDocument()).toEqual(before)
+    expect(history.canUndo).toBe(false)
+    expect(useCanvasStore.getState().isDirty).toBe(false)
+  },
+)
+
+it('keeps node-only focus available and disables focus when the last selection is cleared', () => {
+  seedArrange(1)
+  view = mount(<Harness />)
+  chooseView('action.focusSelection')
+  expect(viewFlow.fitView).toHaveBeenLastCalledWith({
+    nodes: [fixtureValue(useCanvasStore.getState().nodes[0])],
+    padding: 0.3,
+  })
+  act(() =>
+    useCanvasStore
+      .getState()
+      .setNodes(useCanvasStore.getState().nodes.map(node => ({ ...node, selected: false }))),
+  )
+  click(required('#canvas-menu-trigger-view'))
+  expect(button(t('action.focusSelection')).disabled).toBe(true)
+  expect(button(t('action.fitView')).disabled).toBe(false)
+  expect(button(t('scan.title')).disabled).toBe(false)
+})
+
+it('toggles presentation directly and reversibly, preserving domain identity and existing history/dirty policy', () => {
+  seedArrange(0)
+  view = mount(<Harness />)
+  act(() => history.commitEdit(() => useSettingsStore.getState().setTps(41)))
+  act(() => history.undo())
+  expect(history.canUndo).toBe(false)
+  expect(history.canRedo).toBe(true)
+  const before = captureDocument()
+  const canvas = useCanvasStore.getState()
+  const key = calculationDocumentKey(
+    canvas.nodes,
+    canvas.edges,
+    useRecipeStore.getState().recipes,
+    canvas.networkConfiguration,
+    useSettingsStore.getState().units,
+  )
+  act(() => guard.register({ dirty: true, save: () => false, discard: () => {} }))
+  for (const expected of [false, true]) {
+    chooseView('action.results')
+    expect(required('[data-view-results]').textContent).toBe(String(expected))
+    chooseView('action.edgeLabels')
+    expect(useEdgeDisplayStore.getState().showLabels).toBe(expected)
+    expect(localStorage.getItem('omniflow.ui.edgeLabels')).toBe(String(expected))
+    expect(captureDocument()).toEqual(before)
+    expect(useCanvasStore.getState().isDirty).toBe(false)
+  }
+  for (const mode of ['compact', 'standard', 'detailed', 'compact'] as const) {
+    chooseView(
+      mode === 'compact'
+        ? 'nodeDisplay.compact'
+        : mode === 'standard'
+          ? 'nodeDisplay.standard'
+          : 'nodeDisplay.detailed',
+    )
+    expect(useNodeDisplayStore.getState().mode).toBe(mode)
+    expect(localStorage.getItem('omniflow.ui.nodeDisplayMode')).toBe(mode)
+    expect(captureDocument()).toEqual({ ...before, ui: { ...before.ui, nodeDisplayMode: mode } })
+    // Display is already persisted in the document; the real session retains its dirty policy.
+    expect(useCanvasStore.getState().isDirty).toBe(mode !== 'compact')
+    click(required('#canvas-menu-trigger-view'))
+    expect(
+      Array.from(required('#canvas-menu-view').querySelectorAll('[role="menuitemradio"]')).map(
+        item => item.getAttribute('aria-checked'),
+      ),
+    ).toEqual(['compact', 'standard', 'detailed'].map(value => String(value === mode)))
+    expect(guard.getSnapshot().asking).toBe(false)
+    expect(history.canUndo).toBe(false)
+    expect(history.canRedo).toBe(true)
+    expect(
+      calculationDocumentKey(
+        canvas.nodes,
+        canvas.edges,
+        useRecipeStore.getState().recipes,
+        canvas.networkConfiguration,
+        useSettingsStore.getState().units,
+      ),
+    ).toBe(key)
+    expect(useCanvasStore.getState().nodes).toBe(canvas.nodes)
+    expect(useCanvasStore.getState().edges).toBe(canvas.edges)
+  }
+  act(() => guard.register(null))
+  act(() => history.redo())
+  expect(useSettingsStore.getState().tps).toBe(41)
+  act(() => history.undo())
+  expect(captureDocument()).toEqual(before)
+})
+
+it.each(['build.title', 'scan.title'] as const)(
+  'retains draft cancellation, failed save, acceptance and direct close for %s',
+  async label => {
+    if (label === 'scan.title') seedArrange(0)
+    view = mount(<Harness />)
+    const before = captureDocument()
+    const draft = {
+      dirty: true,
+      save: vi.fn(() => false),
+      discard: vi.fn(() => {
+        draft.dirty = false
+      }),
+    }
+    act(() => guard.register(draft))
+    chooseView(label)
+    expect(guard.getSnapshot().asking).toBe(true)
+    expect(document.querySelector('#construction-report-title, #parameter-scan-title')).toBeNull()
+    click(button(t('workspace.keepEditing')))
+    expect(document.querySelector('dialog')).toBeNull()
+    chooseView(label)
+    click(button(t('workspace.saveContinue')))
+    await eventually(() => expect(guard.getSnapshot().failed).toBe(true))
+    expect(document.querySelector('#construction-report-title, #parameter-scan-title')).toBeNull()
+    expect(document.querySelector('dialog')).toBeNull()
+    chooseView(label)
+    click(button(t('workspace.discard')))
+    expect(
+      document.querySelector('#construction-report-title, #parameter-scan-title'),
+    ).not.toBeNull()
+    act(() => guard.register({ dirty: true, save: () => false, discard: () => {} }))
+    click(button(t('common.close')))
+    expect(document.querySelector('dialog')).toBeNull()
+    expect(guard.getSnapshot().asking).toBe(false)
+    expect(guard.hasDraft()).toBe(true)
+    const savedDraft = {
+      dirty: true,
+      save: vi.fn(() => {
+        savedDraft.dirty = false
+        return true
+      }),
+      discard: vi.fn(),
+    }
+    act(() => guard.register(savedDraft))
+    chooseView(label)
+    click(button(t('workspace.saveContinue')))
+    await eventually(() =>
+      expect(
+        document.querySelector('#construction-report-title, #parameter-scan-title'),
+      ).not.toBeNull(),
+    )
+    click(button(t('common.close')))
+    expect(document.querySelector('dialog')).toBeNull()
+    expect(captureDocument()).toEqual(before)
+    expect(history.canUndo).toBe(false)
+  },
+)
+
+it('restores results from the existing summary control while retaining reversible menu visibility', () => {
+  view = mount(<Harness />)
+  act(() => guard.register({ dirty: true, save: () => false, discard: () => {} }))
+  const details = required<HTMLButtonElement>('button[aria-label="' + t('summary.details') + '"]')
+  chooseView('action.results')
+  expect(required('[data-view-results]').textContent).toBe('false')
+  click(details)
+  expect(required('[data-view-results]').textContent).toBe('true')
+  expect(details.getAttribute('aria-expanded')).toBe('true')
+  chooseView('action.results')
+  expect(details.getAttribute('aria-expanded')).toBe('false')
+  chooseView('action.results')
+  expect(details.getAttribute('aria-expanded')).toBe('true')
+  click(details)
+  expect(details.getAttribute('aria-expanded')).toBe('false')
+  expect(required('[data-view-results]').textContent).toBe('true')
+  expect(guard.getSnapshot().asking).toBe(false)
 })

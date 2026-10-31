@@ -1,3 +1,4 @@
+import { dispatchCommand } from '../commands/command'
 import { createViewCommands } from '../commands/viewCommands'
 import { createAddCommands } from '../commands/addCommands'
 import { createArrangeCommands } from '../commands/arrangeCommands'
@@ -247,4 +248,66 @@ it('opens recovery snapshots immediately after scenarios in the File menu', () =
   commands[index].props.onClick!()
   expect(onOpenRecovery).toHaveBeenCalledOnce()
   expect(menu.handleMenuAction).toHaveBeenCalledOnce()
+})
+
+it('keeps every View row visibly unavailable without its owning capability', () => {
+  const viewCommands = createViewCommands({
+    nodes: [
+      {
+        id: 'a',
+        type: 'sourceNode',
+        position: { x: 0, y: 0 },
+        selected: true,
+        data: { ports: [] },
+      },
+    ],
+    edges: [],
+    canReturn: true,
+    showResults: true,
+    showEdgeLabels: true,
+    nodeDisplayMode: 'standard',
+  })
+  const menu = productionCommands(0, undefined, { openMenu: 'view', viewCommands })
+  const items = menu.controls.filter(
+    control =>
+      control.type === 'button' &&
+      ['menuitem', 'menuitemcheckbox', 'menuitemradio'].includes(control.props.role ?? '') &&
+      text(control).endsWith('common.unavailable'),
+  )
+  expect(items).toHaveLength(12)
+  expect(items.every(item => item.props.disabled && !item.props.onClick)).toBe(true)
+  const { nodeDisplay, ...actions } = viewCommands
+  for (const command of [...Object.values(actions), ...nodeDisplay])
+    expect(dispatchCommand(command)).toBeUndefined()
+})
+
+it('shares View context availability between the real menu and command dispatch', () => {
+  const run = vi.fn()
+  const viewCommands = createViewCommands({
+    nodes: [],
+    edges: [],
+    canReturn: false,
+    showResults: true,
+    showEdgeLabels: true,
+    nodeDisplayMode: 'compact',
+    onFitView: run,
+    onFocusSelection: run,
+    onReturnView: run,
+    onParameterScan: run,
+  })
+  const menu = productionCommands(0, undefined, { openMenu: 'view', viewCommands })
+  for (const command of [
+    viewCommands.fitView,
+    viewCommands.focusSelection,
+    viewCommands.returnView,
+    viewCommands.parameterScan,
+  ]) {
+    const item = menu.controls.find(
+      control => control.type === 'button' && text(control) === command.labelKey,
+    )
+    expect(item?.props.disabled).toBe(true)
+    expect(item?.props.onClick).toBeUndefined()
+    void dispatchCommand(command)
+  }
+  expect(run).not.toHaveBeenCalled()
 })
