@@ -153,6 +153,34 @@ describe('current document validation', () => {
     expect(() => validateCanvasDocument(expanded)).toThrow('Incompatible')
   })
 
+  it('accepts declared modifier state and rejects non-scalar values at document ingress', () => {
+    const expanded = document(), recipe = expanded.domain.recipes.r!
+    recipe.active_modifiers = [{ instance_id: 'chance', definition_id: 'chance_output', uiState: { targetResourceId: 'item:ore', probability: 0.5 } }]
+    expect(validateCanvasDocument(expanded).document.domain.recipes.r!.active_modifiers).toEqual(recipe.active_modifiers)
+    const invalidStates: [Record<string, unknown>, string][] = [
+      [{ targetResourceId: {}, probability: 0.5 }, 'targetResourceId'],
+      [{ targetResourceId: [], probability: 0.5 }, 'targetResourceId'],
+      [{ targetResourceId: true, probability: 0.5 }, 'targetResourceId'],
+      [{ targetResourceId: 'item:ore', probability: {} }, 'probability'],
+      [{ targetResourceId: 'item:ore', probability: null }, 'probability'],
+    ]
+    for (const [uiState, key] of invalidStates) {
+      recipe.active_modifiers[0]!.uiState = uiState
+      expect(() => validateCanvasDocument(expanded)).toThrow(new RegExp(`recipe "r".*chance.*chance_output.*${key}`))
+    }
+    recipe.active_modifiers = [{ instance_id: 'missing', definition_id: 'unknown_modifier', uiState: {} }]
+    expect(() => validateCanvasDocument(expanded)).toThrow('Unknown modifier: unknown_modifier')
+  })
+
+  it('validates toggle modifier state at document ingress', () => {
+    const expanded = document(), recipe = expanded.domain.recipes.r!
+    recipe.recipe_type_id = 'gt_electric'
+    recipe.active_modifiers = [{ instance_id: 'overclock', definition_id: 'gt_overclocker', uiState: { perfectOverclock: true } }]
+    expect(() => validateCanvasDocument(expanded)).not.toThrow()
+    recipe.active_modifiers[0]!.uiState = { perfectOverclock: 'true' }
+    expect(() => validateCanvasDocument(expanded)).toThrow(/recipe "r".*overclock.*gt_overclocker.*perfectOverclock/)
+  })
+
   it('preserves explicit network policies and validates exclusive group membership', () => {
     const expanded = document(), ids = expanded.ui.nodes.map(node => node.id)
     expanded.networkConfiguration.machines.r = { installed: 2, operatingUpper: 1.2 }

@@ -1,5 +1,6 @@
 import { validateResourceRegistryIdentity } from '@/common/utils/resourceId'
 import { validateRecipeResourceCategories } from '@/common/utils/recipeResources'
+import { validateModifierInstances } from '@/features/modifier/modifier.validation'
 import { db } from '@/common/db/omniflowDb'
 import type { RecipeLibraryEntry, RecipeLibraryHead } from '@/common/types/recipeLibrary'
 import { generateId } from '@/common/utils/id'
@@ -114,6 +115,7 @@ export async function assertLibraryBaseline(baseline: string): Promise<Inspected
 export function libraryEntryContentKey(entry: Pick<RecipeLibraryEntry, 'name' | 'tags' | 'recipe' | 'environment' | 'registry'>): string {
   validateResourceRegistryIdentity(entry.registry)
   validateRecipeResourceCategories(entry.recipe, 'library.recipe')
+  validateModifierInstances(entry.recipe.active_modifiers ?? [])
   const required = recipeLibraryDependencies(entry.recipe, entry.environment, entry.registry)
   return canonicalLibraryContent({ name: entry.name, tags: entry.tags,
     content: encodeLibraryRecipeContent({ recipe: entry.recipe, ...required }) })

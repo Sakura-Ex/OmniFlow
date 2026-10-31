@@ -11,6 +11,7 @@ import { useGlobalResourceTable } from '@/features/resource-registry/registry.st
 import { configureEndpointPorts } from '@/features/calculation/endpointConfiguration'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { disconnectNewGlobalPorts, editableRoutingPorts } from '@/features/recipe/routingTransitions'
+import { validateModifierInstances } from '@/features/modifier/modifier.validation'
 
 /** Save failures shared by all node editor containers; internal failures require diagnostics. */
 export type EditorFailure = 'missing' | 'conflict' | 'invalid' | 'internal'
@@ -56,6 +57,8 @@ export function commitRecipeEditor(id: string, data: RecipeNodeData, baseline: s
     if (useCanvasStore.getState().nodes.find(node => node.id === id)?.type !== 'recipeNode') return { ok: false, reason: 'missing' }
     const validation = validateRecipeDraft(data)
     if (!validation.success) return { ok: false, reason: 'invalid', cause: validation.error }
+    try { validateModifierInstances(data.active_modifiers ?? []) }
+    catch (cause) { return { ok: false, reason: 'invalid', cause } }
     commit(() => {
       const previous = useRecipeStore.getState().recipes[id]
       const saved = useRecipeStore.getState().setRecipe(id, stripCalculationResults(data))

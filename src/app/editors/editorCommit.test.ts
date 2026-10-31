@@ -126,6 +126,19 @@ describe('node editor document transactions', () => {
     expect(commit).not.toHaveBeenCalled()
   })
 
+  it('rejects illegal modifier state before entering the transaction', () => {
+    const baseline = nodeEditorBaseline('r')
+    const commit = vi.fn()
+    const invalid = { ...recipe(), active_modifiers: [{ instance_id: 'chance', definition_id: 'chance_output', uiState: { targetResourceId: 'item:ore', probability: 'invalid' } }] }
+    expectInvalidCause(commitRecipeEditor('r', invalid, baseline, commit, setNodes))
+    expect(commit).not.toHaveBeenCalled()
+    expect(nodeEditorBaseline('r')).toBe(baseline)
+    const valid = { ...recipe(), active_modifiers: [{ instance_id: 'chance', definition_id: 'chance_output', uiState: { targetResourceId: 'item:ore', probability: 0.5 } }] }
+    const edits = history()
+    expect(commitRecipeEditor('r', valid, baseline, edits.commit, setNodes)).toEqual({ ok: true })
+    expect(useRecipeStore.getState().recipes.r!.active_modifiers).toEqual(valid.active_modifiers)
+  })
+
   it('separates endpoint validation from failed transactions and preserves the original failure', () => {
     useCanvasStore.getState().setNodes([{ id: 's', type: 'sourceNode', position: { x: 0, y: 0 }, data: { ports: [{ portId: 'p', category: 'item', id: 'ore', amount: 1 }] } }])
     const baseline = nodeEditorBaseline('s')

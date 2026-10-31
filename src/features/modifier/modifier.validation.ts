@@ -55,6 +55,21 @@ export function validateModifierSequence(instances: readonly ActiveModifier[]): 
   }
 }
 
+/** Validate every instance at ingress without repairing, dropping or reordering the sequence.
+ * @param instances - Exact modifier sequence from a document, editor draft or library entry.
+ */
+export function validateModifierInstances(instances: readonly ActiveModifier[]): void {
+  for (const instance of instances) {
+    const definition = getModifierById(instance.definition_id)
+    if (!definition) throw new Error(`Unknown modifier: ${instance.definition_id}`)
+    try {
+      validateModifierState(definition, instance.uiState)
+    } catch (cause) {
+      throw new Error(`Invalid modifier state: ${instance.instance_id} (${instance.definition_id}): ${cause instanceof Error ? cause.message : String(cause)}`, { cause })
+    }
+  }
+}
+
 /** Validate declared modifier settings without rebuilding the recipe context.
  * @param definition - Modifier whose UI schema owns the parameter contract.
  * @param state - Persisted or editor state for this instance.

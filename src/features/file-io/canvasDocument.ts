@@ -19,6 +19,7 @@ import { ResourceSchema } from '@/common/schemas/resource.schema'
 import { UnitSystem } from '@/common/units/UnitSystem'
 import { defaultResourceUnit, legacyUnit } from '@/common/units/defaults'
 import { normalizeGraph } from '@/features/canvas/graphDocument'
+import { validateModifierInstances } from '@/features/modifier/modifier.validation'
 import { decodeCanvasDocument, ExpandedRegistrySchema } from './compactDocument'
 export { CANVAS_DOCUMENT_VERSION, encodeCanvasDocument, type PersistedCanvasDocument } from './compactDocument'
 
@@ -85,6 +86,10 @@ export function validateCanvasDocument(input: unknown): { document: ParsedCanvas
     for (const group of ['inputs', 'outputs', 'base_inputs', 'base_outputs', 'base_utility_inputs', 'base_utility_outputs'] as const) {
       if (recipes[id][group]) recipes[id][group] = recipes[id][group].map(validatePort)
     }
+  }
+  for (const [id, recipe] of Object.entries(recipes)) {
+    try { validateModifierInstances(recipe.active_modifiers ?? []) }
+    catch (cause) { throw new Error(`recipe ${JSON.stringify(id)}: ${cause instanceof Error ? cause.message : String(cause)}`, { cause }) }
   }
   const nodes = parsed.ui.nodes.map((node): Node => {
     if (node.type === 'splitterNode') {

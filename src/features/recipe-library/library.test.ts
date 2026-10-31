@@ -5,7 +5,7 @@ import { db } from '@/common/db/omniflowDb'
 import examplePackage from '../../../fixtures/recipes/basic-library.json?raw'
 import exampleFixture from '../../../fixtures/recipes/basic-library.json'
 import { parseRecipePackage } from './recipePackage'
-import { commitRecipeImport, currentLibraryEntries, libraryEntryHistory, previewLibraryHistoryRestore, previewRecipeImport, readRecipeLibrary } from './library'
+import { commitRecipeImport, currentLibraryEntries, libraryEntryContentKey, libraryEntryHistory, previewLibraryHistoryRestore, previewRecipeImport, readRecipeLibrary } from './library'
 import { captureDocument } from '@/features/file-io/captureDocument'
 
 beforeEach(async () => {
@@ -176,6 +176,18 @@ describe('local library import transactions', () => {
     expect(await db.recipeLibraryImports.count()).toBe(0)
     await expect(commitRecipeImport(preview, accept, false)).resolves.toHaveLength(2)
   })
+})
+
+it('rejects library content whose modifier state is not executable', async () => {
+  const candidate = previewRecipeImport(parse(), [], await readRecipeLibrary()).rows[0]!.candidate
+  const content = { name: candidate.name, tags: candidate.tags, recipe: candidate.recipe, environment: candidate.environment, registry: candidate.registry }
+  expect(() => libraryEntryContentKey(content)).not.toThrow()
+  const invalid = structuredClone(content)
+  invalid.recipe.active_modifiers = [{ instance_id: 'chance', definition_id: 'chance_output', uiState: { probability: 'invalid' } }]
+  expect(() => libraryEntryContentKey(invalid)).toThrow(/chance.*chance_output.*probability/)
+  const unknown = structuredClone(content)
+  unknown.recipe.active_modifiers = [{ instance_id: 'missing', definition_id: 'unknown_modifier', uiState: {} }]
+  expect(() => libraryEntryContentKey(unknown)).toThrow('Unknown modifier: unknown_modifier')
 })
 
 it.each(['item:custom', 'item_custom'])('validates unused category declarations before trimming old DB records: %s', async category => {
