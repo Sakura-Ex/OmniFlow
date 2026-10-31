@@ -2,7 +2,7 @@
   {
     "id": "equality--1-zero",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "equality--1-zero",
       "document_revision": 1,
       "compiler_fingerprint": "acceptance:equality--1-zero",
@@ -76,7 +76,7 @@
   {
     "id": "equality--1-half",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "equality--1-half",
       "document_revision": 1,
       "compiler_fingerprint": "acceptance:equality--1-half",
@@ -150,7 +150,7 @@
   {
     "id": "equality--1-threshold",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "equality--1-threshold",
       "document_revision": 1,
       "compiler_fingerprint": "acceptance:equality--1-threshold",
@@ -224,7 +224,7 @@
   {
     "id": "equality--1-above",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "equality--1-above",
       "document_revision": 1,
       "compiler_fingerprint": "acceptance:equality--1-above",
@@ -298,7 +298,7 @@
   {
     "id": "equality-1-zero",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "equality-1-zero",
       "document_revision": 1,
       "compiler_fingerprint": "acceptance:equality-1-zero",
@@ -372,7 +372,7 @@
   {
     "id": "equality-1-half",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "equality-1-half",
       "document_revision": 1,
       "compiler_fingerprint": "acceptance:equality-1-half",
@@ -446,7 +446,7 @@
   {
     "id": "equality-1-threshold",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "equality-1-threshold",
       "document_revision": 1,
       "compiler_fingerprint": "acceptance:equality-1-threshold",
@@ -520,7 +520,7 @@
   {
     "id": "equality-1-above",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "equality-1-above",
       "document_revision": 1,
       "compiler_fingerprint": "acceptance:equality-1-above",
@@ -594,7 +594,7 @@
   {
     "id": "inequality--1-zero",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "inequality--1-zero",
       "document_revision": 1,
       "compiler_fingerprint": "acceptance:inequality--1-zero",
@@ -668,7 +668,7 @@
   {
     "id": "inequality--1-half",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "inequality--1-half",
       "document_revision": 1,
       "compiler_fingerprint": "acceptance:inequality--1-half",
@@ -742,7 +742,7 @@
   {
     "id": "inequality--1-threshold",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "inequality--1-threshold",
       "document_revision": 1,
       "compiler_fingerprint": "acceptance:inequality--1-threshold",
@@ -816,7 +816,7 @@
   {
     "id": "inequality--1-above",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "inequality--1-above",
       "document_revision": 1,
       "compiler_fingerprint": "acceptance:inequality--1-above",
@@ -890,7 +890,7 @@
   {
     "id": "inequality-1-zero",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "inequality-1-zero",
       "document_revision": 1,
       "compiler_fingerprint": "acceptance:inequality-1-zero",
@@ -964,7 +964,7 @@
   {
     "id": "inequality-1-half",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "inequality-1-half",
       "document_revision": 1,
       "compiler_fingerprint": "acceptance:inequality-1-half",
@@ -1038,7 +1038,7 @@
   {
     "id": "inequality-1-threshold",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "inequality-1-threshold",
       "document_revision": 1,
       "compiler_fingerprint": "acceptance:inequality-1-threshold",
@@ -1112,7 +1112,7 @@
   {
     "id": "inequality-1-above",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "inequality-1-above",
       "document_revision": 1,
       "compiler_fingerprint": "acceptance:inequality-1-above",
@@ -1186,7 +1186,7 @@
   {
     "id": "tiny-rhs",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "tiny-rhs",
       "document_revision": 1,
       "compiler_fingerprint": "acceptance:tiny-rhs",
@@ -1260,7 +1260,7 @@
   {
     "id": "duplicate-cancellation",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "duplicate-cancellation",
       "document_revision": 1,
       "compiler_fingerprint": "acceptance:duplicate-cancellation",
@@ -1344,7 +1344,7 @@
   {
     "id": "duplicate-permutation",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "duplicate-permutation",
       "document_revision": 1,
       "compiler_fingerprint": "acceptance:duplicate-permutation",
@@ -1428,7 +1428,7 @@
   {
     "id": "column-cancellation",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "column-cancellation",
       "document_revision": 1,
       "compiler_fingerprint": "acceptance:column-cancellation",
@@ -1542,7 +1542,7 @@
   {
     "id": "cancellation-mismatch",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "cancellation-mismatch",
       "document_revision": 1,
       "compiler_fingerprint": "acceptance:cancellation-mismatch",
@@ -1636,7 +1636,7 @@
   {
     "id": "inactive-upper",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "inactive-upper",
       "document_revision": 1,
       "compiler_fingerprint": "acceptance:inactive-upper",
@@ -1704,7 +1704,7 @@
   {
     "id": "inactive-lower",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "inactive-lower",
       "document_revision": 1,
       "compiler_fingerprint": "acceptance:inactive-lower",
@@ -1772,7 +1772,7 @@
   {
     "id": "one-lower-pass",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "one-lower-pass",
       "document_revision": 1,
       "compiler_fingerprint": "acceptance:one-lower-pass",
@@ -1840,7 +1840,7 @@
   {
     "id": "one-lower-fail",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "one-lower-fail",
       "document_revision": 1,
       "compiler_fingerprint": "acceptance:one-lower-fail",
@@ -1908,7 +1908,7 @@
   {
     "id": "one-upper-pass",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "one-upper-pass",
       "document_revision": 1,
       "compiler_fingerprint": "acceptance:one-upper-pass",
@@ -1976,7 +1976,7 @@
   {
     "id": "one-upper-fail",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "one-upper-fail",
       "document_revision": 1,
       "compiler_fingerprint": "acceptance:one-upper-fail",
@@ -2044,7 +2044,7 @@
   {
     "id": "product-overflow",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "product-overflow",
       "document_revision": 1,
       "compiler_fingerprint": "acceptance:product-overflow",
@@ -2118,7 +2118,7 @@
   {
     "id": "sum-overflow",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "sum-overflow",
       "document_revision": 1,
       "compiler_fingerprint": "acceptance:sum-overflow",
@@ -2212,7 +2212,7 @@
   {
     "id": "residual-overflow",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "residual-overflow",
       "document_revision": 1,
       "compiler_fingerprint": "acceptance:residual-overflow",
@@ -2286,7 +2286,7 @@
   {
     "id": "product-underflow",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "product-underflow",
       "document_revision": 1,
       "compiler_fingerprint": "acceptance:product-underflow",

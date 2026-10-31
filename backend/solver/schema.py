@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
-SCHEMA_VERSION: Literal["omniflow.lp.v2"] = "omniflow.lp.v2"
+SCHEMA_VERSION: Literal["omniflow.solver.lp.v2"] = "omniflow.solver.lp.v2"
 MAX_SAFE_INTEGER = 9_007_199_254_740_991
 Identifier = Annotated[str, Field(strict=True, min_length=1, max_length=200)]
 Finite = Annotated[float, Field(strict=True, allow_inf_nan=False)]
@@ -74,7 +74,7 @@ class SolverOptions(WireModel):
 class LPRequest(WireModel):
     """Carry mathematical data and opaque caller revision identifiers."""
 
-    schema_version: Literal["omniflow.lp.v2"]
+    schema_version: Literal["omniflow.solver.lp.v2"]
     request_id: Identifier
     document_revision: Index
     compiler_fingerprint: Identifier
@@ -227,7 +227,7 @@ class Timings(WireModel):
 class LPResponse(WireModel):
     """Return truthful stage completion and only verified usable solutions."""
 
-    schema_version: Literal["omniflow.lp.v2"] = SCHEMA_VERSION
+    schema_version: Literal["omniflow.solver.lp.v2"] = SCHEMA_VERSION
     request_id: str | None
     document_revision: Index | None
     compiler_fingerprint: str | None

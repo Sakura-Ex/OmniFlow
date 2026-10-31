@@ -2,7 +2,7 @@
   {
     "id": "T09-slow-production",
     "response": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "slow-production",
       "document_revision": 7,
       "compiler_fingerprint": "math:slow-production:v1",
@@ -247,7 +247,7 @@
   {
     "id": "T23-fractional-duplicates",
     "response": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "fractional-duplicates",
       "document_revision": 8,
       "compiler_fingerprint": "math:fractional-duplicates:v1",
@@ -407,7 +407,7 @@
   {
     "id": "T16-unbounded",
     "response": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "unbounded",
       "document_revision": 9,
       "compiler_fingerprint": "math:unbounded:v1",
@@ -457,7 +457,7 @@
   {
     "id": "infeasible-bound",
     "response": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "infeasible-bound",
       "document_revision": 10,
       "compiler_fingerprint": "math:infeasible-bound:v1",
@@ -507,7 +507,7 @@
   {
     "id": "constant-infeasible",
     "response": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "constant-infeasible",
       "document_revision": 11,
       "compiler_fingerprint": "math:constant-infeasible:v1",
@@ -557,7 +557,7 @@
   {
     "id": "empty-feasible",
     "response": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "empty-feasible",
       "document_revision": 12,
       "compiler_fingerprint": "math:empty-feasible:v1",
@@ -640,7 +640,7 @@
   {
     "id": "v2-lexicographic-degradation-1",
     "response": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "v2-lexicographic-degradation-1",
       "document_revision": 1,
       "compiler_fingerprint": "math:v2-lexicographic-degradation-1",
@@ -789,7 +789,7 @@
   {
     "id": "v2-lexicographic-degradation-1e-10",
     "response": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "v2-lexicographic-degradation-1e-10",
       "document_revision": 1,
       "compiler_fingerprint": "math:v2-lexicographic-degradation-1e-10",
@@ -938,7 +938,7 @@
   {
     "id": "v2-lexicographic-degradation-1e+10",
     "response": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "v2-lexicographic-degradation-1e+10",
       "document_revision": 1,
       "compiler_fingerprint": "math:v2-lexicographic-degradation-1e+10",
@@ -1087,7 +1087,7 @@
   {
     "id": "v2-canonical-objective-normalization",
     "response": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "v2-canonical-objective-normalization",
       "document_revision": 1,
       "compiler_fingerprint": "math:v2-canonical-objective-normalization",
@@ -1182,7 +1182,7 @@
   {
     "id": "T21-verified-first-layer-timeout",
     "response": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "slow-production",
       "document_revision": 7,
       "compiler_fingerprint": "math:slow-production:v1",
@@ -1365,7 +1365,7 @@
   {
     "id": "solver-exception",
     "response": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "slow-production",
       "document_revision": 7,
       "compiler_fingerprint": "math:slow-production:v1",
@@ -1415,7 +1415,7 @@
   {
     "id": "invalid-model",
     "response": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": null,
       "document_revision": null,
       "compiler_fingerprint": null,
@@ -1425,7 +1425,7 @@
       "diagnostics": [
         {
           "code": "literal_error",
-          "message": "Input should be 'omniflow.lp.v2'",
+          "message": "Input should be 'omniflow.solver.lp.v2'",
           "path": [
             "schema_version"
           ],

@@ -3,7 +3,7 @@
     "id": "invalid-utf8",
     "http_status": 422,
     "response": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": null,
       "document_revision": null,
       "compiler_fingerprint": null,
@@ -34,7 +34,7 @@
     "id": "excessive-depth",
     "http_status": 422,
     "response": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": null,
       "document_revision": null,
       "compiler_fingerprint": null,

@@ -78,7 +78,7 @@ async def body_decoding_failure(request: Request, error: HTTPException) -> Respo
 @app.get("/api/health")
 async def health() -> dict[str, str]:
     """Provide a cheap event-loop responsiveness probe."""
-    return {"status": "ok", "schema_version": "omniflow.lp.v2"}
+    return {"status": "ok", "schema_version": "omniflow.solver.lp.v2"}
 
 
 

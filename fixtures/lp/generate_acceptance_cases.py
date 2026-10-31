@@ -24,7 +24,7 @@ def add(name, terms, values, rhs=0.0, kind="equality", bounds=None, accept=True)
         "entries": [{"row": 0, "col": c, "value": a} for c, a in terms],
     }
     request = {
-        "schema_version": "omniflow.lp.v2",
+        "schema_version": "omniflow.solver.lp.v2",
         "request_id": name,
         "document_revision": 1,
         "compiler_fingerprint": "acceptance:" + name,
