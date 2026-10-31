@@ -11,6 +11,7 @@ export interface Command {
   keys?: readonly ShortcutKey[]
   enabled?: boolean
   danger?: boolean
+  checked?: boolean
   run?: () => void | Promise<void>
 }
 
