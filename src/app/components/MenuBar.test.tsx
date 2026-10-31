@@ -133,19 +133,7 @@ function productionCommands(
   const noop = vi.fn(),
     asyncNoop = async () => {}
   const handleMenuAction = vi.fn((action: () => void) => action())
-  const props: Parameters<typeof createCommandRegistry>[0] &
-    Omit<
-      MenuBarProps,
-      | 'fileCommands'
-      | 'historyCommands'
-      | 'clipboardCommands'
-      | 'selectCommands'
-      | 'canvasMutationCommands'
-      | 'addCommands'
-      | 'arrangeCommands'
-      | 'viewCommands'
-      | 'shellCommands'
-    > = {
+  const props: Parameters<typeof createCommandRegistry>[0] & Omit<MenuBarProps, 'registry'> = {
     menuRef: { current: null },
     openMenu: 'arrange',
     setOpenMenu: noop,
@@ -233,19 +221,7 @@ function productionCommands(
     ...overrides,
   }
   const registry = createCommandRegistry(props)
-  // Temporary fixture adapter; removed with the MenuBar API switch in step 5.
-  const legacy = {
-    fileCommands: props.file,
-    historyCommands: props.history,
-    clipboardCommands: props.clipboard,
-    selectCommands: props.select,
-    canvasMutationCommands: props.mutations,
-    addCommands: props.add,
-    arrangeCommands: props.arrange,
-    viewCommands: props.view,
-    shellCommands: props.shell,
-  }
-  const controls = elements(MenuBar({ ...props, ...legacy }))
+  const controls = elements(MenuBar({ ...props, registry }))
   const buttons = [
     'action.arrangeLeftToRight',
     'action.arrangeTopToBottom',

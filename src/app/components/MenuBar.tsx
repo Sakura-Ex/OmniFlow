@@ -1,11 +1,4 @@
-import type { ShellCommands } from '../commands/shellCommands'
-import type { ViewCommands } from '../commands/viewCommands'
-import type { AddCommands } from '../commands/addCommands'
-import type { ArrangeCommands } from '../commands/arrangeCommands'
-import type { CanvasMutationCommands } from '../commands/canvasMutationCommands'
-import type { HistoryCommands } from '../commands/historyCommands'
-import type { ClipboardCommands } from '../commands/clipboardCommands'
-import type { SelectCommands } from '../commands/selectCommands'
+import type { CommandRegistry } from '../commands/registry'
 import { useRef } from 'react'
 import { dispatchCommand, isCommandAvailable, type Command } from '../commands/command'
 import type { ComponentProps, KeyboardEvent, RefObject } from 'react'
@@ -16,21 +9,13 @@ import { shortcutLabel as shortcut } from './shortcutLabel'
 
 /** Optional capabilities stay visibly unavailable until a real handler is supplied. */
 export type MenuBarProps = {
-  fileCommands: readonly (Command | null)[]
+  registry: CommandRegistry
   isDirty?: boolean
   documentName?: string | null
   menuRef: RefObject<HTMLDivElement | null>
   openMenu: string | null
   setOpenMenu: (menu: string | null) => void
   handleMenuAction: (action: () => void) => void
-  historyCommands: HistoryCommands
-  clipboardCommands: ClipboardCommands
-  selectCommands: SelectCommands
-  canvasMutationCommands: CanvasMutationCommands
-  addCommands: AddCommands
-  viewCommands: ViewCommands
-  shellCommands: ShellCommands
-  arrangeCommands: ArrangeCommands
   status?: {
     kind: 'idle' | 'running' | 'success' | 'feasible' | 'stale' | 'error' | 'retained'
     message?: string
@@ -76,88 +61,6 @@ export function MenuBar(props: MenuBarProps) {
           disabled: !isCommandAvailable(command),
           shortcut: command.keys ? shortcut(command.keys) : undefined,
         }
-  const menus: Record<(typeof menuIds)[number], (MenuAction | null)[]> = {
-    file: props.fileCommands.map(commandItem),
-    edit: [
-      commandItem(props.historyCommands.undo),
-      commandItem(props.historyCommands.redo),
-      null,
-      commandItem(props.clipboardCommands.cut),
-      commandItem(props.clipboardCommands.copy),
-      commandItem(props.clipboardCommands.paste),
-      commandItem(props.clipboardCommands.duplicate),
-      null,
-      commandItem(props.canvasMutationCommands.delete),
-      commandItem(props.canvasMutationCommands.deleteNodes),
-      commandItem(props.canvasMutationCommands.deleteEdges),
-      null,
-      commandItem(props.canvasMutationCommands.autoFill),
-      commandItem(props.canvasMutationCommands.clear),
-    ],
-    select: [
-      commandItem(props.selectCommands.selectAll),
-      commandItem(props.selectCommands.clearSelection),
-      commandItem(props.selectCommands.invertSelection),
-      null,
-      commandItem(props.selectCommands.upstream),
-      commandItem(props.selectCommands.downstream),
-      commandItem(props.selectCommands.directUpstream),
-      commandItem(props.selectCommands.directDownstream),
-      commandItem(props.selectCommands.connected),
-      commandItem(props.selectCommands.between),
-      null,
-      commandItem(props.selectCommands.includeGlobalBus),
-    ],
-    arrange: [
-      commandItem(props.arrangeCommands.productionHorizontal),
-      commandItem(props.arrangeCommands.productionVertical),
-      commandItem(props.arrangeCommands.groupedHorizontal),
-      commandItem(props.arrangeCommands.groupedVertical),
-      null,
-      commandItem(props.arrangeCommands.left),
-      commandItem(props.arrangeCommands.center),
-      commandItem(props.arrangeCommands.right),
-      commandItem(props.arrangeCommands.top),
-      commandItem(props.arrangeCommands.middle),
-      commandItem(props.arrangeCommands.bottom),
-      null,
-      commandItem(props.arrangeCommands.horizontal),
-      commandItem(props.arrangeCommands.vertical),
-      null,
-      commandItem(props.arrangeCommands.create),
-      commandItem(props.arrangeCommands.rename),
-      commandItem(props.arrangeCommands.ungroup),
-    ],
-    add: [
-      commandItem(props.addCommands.recipe),
-      commandItem(props.addCommands.source),
-      commandItem(props.addCommands.target),
-      commandItem(props.addCommands.splitter),
-      null,
-      commandItem(props.addCommands.customRecipe),
-    ],
-    view: [
-      commandItem(props.viewCommands.fitView),
-      commandItem(props.viewCommands.focusSelection),
-      commandItem(props.viewCommands.returnView),
-      commandItem(props.viewCommands.zoom100),
-      commandItem(props.viewCommands.locateProblems),
-      commandItem(props.viewCommands.constructionReport),
-      commandItem(props.viewCommands.parameterScan),
-      null,
-      commandItem(props.viewCommands.results),
-      commandItem(props.viewCommands.edgeLabels),
-      null,
-      ...props.viewCommands.nodeDisplay.map(commandItem),
-    ],
-    layout: [commandItem(props.shellCommands.objects), commandItem(props.shellCommands.properties)],
-    settings: [],
-    help: [
-      commandItem(props.shellCommands.shortcuts),
-      commandItem(props.shellCommands.guide),
-      commandItem(props.shellCommands.about),
-    ],
-  }
   const focusItems = (id: string, last = false) => {
     requestAnimationFrame(() => {
       const items = menuRef.current?.querySelectorAll<HTMLButtonElement>(
@@ -251,13 +154,13 @@ export function MenuBar(props: MenuBarProps) {
         aria-haspopup={id === 'settings' ? 'dialog' : 'menu'}
         aria-expanded={id === 'settings' ? undefined : openMenu === id}
         aria-controls={id === 'settings' ? 'application-settings' : `canvas-menu-${id}`}
-        disabled={id === 'settings' && !isCommandAvailable(props.shellCommands.settings)}
+        disabled={id === 'settings' && !isCommandAvailable(props.registry.settings)}
         id={`canvas-menu-trigger-${id}`}
         data-workspace-properties-toggle={id === 'layout' ? '' : undefined}
         onClick={() => {
           if (id === 'settings')
             handleMenuAction(() => {
-              void dispatchCommand(props.shellCommands.settings)
+              void dispatchCommand(props.registry.settings)
             })
           else setOpenMenu(openMenu === id ? null : id)
         }}
@@ -266,7 +169,7 @@ export function MenuBar(props: MenuBarProps) {
         }}
         onKeyDown={event => onTriggerKeyDown(event, id)}
       >
-        {t(id === 'settings' ? props.shellCommands.settings.labelKey : `menu.${id}`)}
+        {t(id === 'settings' ? props.registry.settings.labelKey : `menu.${id}`)}
         {id !== 'settings' && <Icon name="chevronDown" size={12} />}
       </button>
       {openMenu === id && (
@@ -278,7 +181,7 @@ export function MenuBar(props: MenuBarProps) {
           data-menu={id}
           onKeyDown={event => onMenuKeyDown(event, id)}
         >
-          {menus[id].map((item, index) =>
+          {props.registry.menus[id].map(commandItem).map((item, index) =>
             item === null ? (
               <div key={`divider-${index}`} role="separator" className={styles.divider} />
             ) : (
@@ -322,7 +225,7 @@ export function MenuBar(props: MenuBarProps) {
       )}
     </div>
   )
-  const status = !props.shellCommands.calculate.enabled ? 'running' : (props.status?.kind ?? 'idle')
+  const status = !props.registry.calculate.enabled ? 'running' : (props.status?.kind ?? 'idle')
   return (
     <div className={styles.bar} ref={menuRef}>
       <div className={styles.menus} role="menubar" aria-label="OmniFlow">
@@ -331,14 +234,14 @@ export function MenuBar(props: MenuBarProps) {
       <button
         className={styles.calculate}
         type="button"
-        disabled={!isCommandAvailable(props.shellCommands.calculate)}
+        disabled={!isCommandAvailable(props.registry.calculate)}
         onClick={() => {
           setOpenMenu(null)
-          void dispatchCommand(props.shellCommands.calculate)
+          void dispatchCommand(props.registry.calculate)
         }}
       >
-        <Icon name={props.shellCommands.calculate.icon} />
-        {t(props.shellCommands.calculate.labelKey)}
+        <Icon name={props.registry.calculate.icon} />
+        {t(props.registry.calculate.labelKey)}
       </button>
       <div
         className={`${styles.status} ${styles[status]}`}

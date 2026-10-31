@@ -118,22 +118,9 @@ function MenuHarness(props: {
     }),
     ...overrides,
   }
-  // Temporary fixture adapter; removed with the MenuBar API switch in step 5.
-  const legacy = {
-    fileCommands: bindings.file,
-    historyCommands: bindings.history,
-    clipboardCommands: bindings.clipboard,
-    selectCommands: bindings.select,
-    canvasMutationCommands: bindings.mutations,
-    addCommands: bindings.add,
-    arrangeCommands: bindings.arrange,
-    viewCommands: bindings.view,
-    shellCommands: bindings.shell,
-  }
   return (
     <MenuBar
-      {...legacy}
-      {...{ registry: createCommandRegistry(bindings) }}
+      registry={createCommandRegistry(bindings)}
       handleMenuAction={action => {
         action()
         setOpenMenu(null)

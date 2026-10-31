@@ -444,7 +444,7 @@ export default function App() {
   const handleNewDocument = useCallback(() => {
     if (handleNewCanvas()) void reactFlowRef.current?.setViewport({ x: 0, y: 0, zoom: 1 })
   }, [handleNewCanvas])
-  const { registry, file, select, arrange, view, shell, bindings } = useApplicationCommands({
+  const { registry, file, select, arrange, view, shell } = useApplicationCommands({
     nodes,
     edges,
     groups,
@@ -700,15 +700,7 @@ export default function App() {
             <div className={workspaceStyles.canvas}>
               <div className={workspaceStyles.canvasOverlay}>
                 <MenuBar
-                  fileCommands={bindings.file}
-                  historyCommands={bindings.history}
-                  clipboardCommands={bindings.clipboard}
-                  selectCommands={bindings.select}
-                  canvasMutationCommands={bindings.mutations}
-                  addCommands={bindings.add}
-                  arrangeCommands={bindings.arrange}
-                  viewCommands={bindings.view}
-                  shellCommands={bindings.shell}
+                  registry={registry}
                   isDirty={isDirty}
                   documentName={activeDocumentName}
                   status={{ kind: calculationStatus }}

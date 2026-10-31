@@ -1,31 +1,26 @@
+import 'fake-indexeddb/auto'
+import * as commandDispatch from './command'
+import type { CommandRegistry } from './registry'
+import { useApplicationCommands } from './useApplicationCommands'
 import { useWorkspacePreferences } from '../workspace/workspacePreferences'
 import { useCalculation } from '@/features/calculation/hooks/useCalculation'
 import { requestCalculation } from '@/features/calculation/calculationTransport'
 import { compilerFixture } from '../../../fixtures/compiler/cases'
-import { useShellCommands } from './useShellCommands'
 import { CoreResultSummary } from '@/features/canvas/components/CoreResultSummary'
-import { useViewCommands } from './useViewCommands'
 import { useEdgeDisplayStore } from '@/features/settings/edgeDisplay.store'
 import { calculationDocumentKey } from '@/features/calculation/calculationSession'
 import { ConstructionReportDialog } from '../workspace/ConstructionReportDialog'
 import { ParameterScanDialog } from '../workspace/ParameterScanDialog'
 // @vitest-environment jsdom
 import { fixtureValue } from '../../../fixtures/assertions'
-import { createAddCommands } from './addCommands'
-import { createCanvasMutationCommands } from './canvasMutationCommands'
-import { createClipboardCommands } from './clipboardCommands'
 import { dispatchCommand } from './command'
-import { useArrangeCommands } from './useArrangeCommands'
 import type { FitViewOptions, Node, ReactFlowInstance } from 'reactflow'
-import { useSelectCommands } from './useSelectCommands'
 import { NetworkTraceDialog } from '../workspace/NetworkTraceDialog'
 import { useClipboard } from '@/features/file-io/hooks/useClipboard'
 import { readCanvasDocument } from '@/features/file-io/canvasDocument'
 import { useCanvasOperations } from '@/features/canvas/hooks/useCanvasOperations'
 import { useNodeOperations } from '@/features/recipe/hooks/useNodeOperations'
 import { useWorkspace } from '../workspace/useWorkspace'
-import { createHistoryCommands } from './historyCommands'
-import 'fake-indexeddb/auto'
 import { act, useLayoutEffect, useRef, useState } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { mount, click, change, button, required, eventually } from '../../../tests/helpers/reactDom'
@@ -40,7 +35,7 @@ import { captureDocument } from '@/features/file-io/captureDocument'
 import { applyDocumentSnapshot } from '@/features/file-io/replaceDocument'
 import { useFileIO } from '@/features/file-io/hooks/useFileIO'
 import { useUndoRedo } from '@/features/canvas/hooks/useUndoRedo'
-import { MenuBar, type MenuBarProps } from '../components/MenuBar'
+import { MenuBar } from '../components/MenuBar'
 import { useDocumentSession } from '../document/useDocumentSession'
 import { runAuthorizedDocumentOperation } from '../document/authorizedDocumentOperation'
 import { useEditorGuard } from '../workspace/useEditorGuard'
@@ -48,7 +43,6 @@ import { DraftLeaveDialog } from '../workspace/DraftLeaveDialog'
 import { LocalDocumentsDialog } from '../workspace/LocalDocumentsDialog'
 import { ScenarioDialog } from '../workspace/ScenarioDialog'
 import { RecoverySnapshotsDialog } from '../workspace/RecoverySnapshotsDialog'
-import { useFileCommands } from './useFileCommands'
 import { useKeyboardShortcuts } from './useKeyboardShortcuts'
 import { canvasShortcuts } from './shortcutMetadata'
 import { shortcutLabel } from '../components/shortcutLabel'
@@ -73,8 +67,9 @@ const viewFlow = {
 }
 let guard: ReturnType<typeof useEditorGuard>, history: ReturnType<typeof useUndoRedo>
 let session: ReturnType<typeof useDocumentSession>, workspace: ReturnType<typeof useWorkspace>
-let shell: ReturnType<typeof useShellCommands>
-let arrange: ReturnType<typeof useArrangeCommands>
+let shell: ReturnType<typeof useApplicationCommands>['shell']
+let commandRegistry: CommandRegistry
+let arrange: ReturnType<typeof useApplicationCommands>['arrange']
 const getMeasuredNodes = vi.fn<() => Node[] | undefined>(() => undefined)
 const groupRejected = vi.fn()
 let pendingIO: void | Promise<unknown>
@@ -166,16 +161,6 @@ function Harness({ calculate = async () => {} }: { calculate?: () => Promise<voi
     ...canvas,
     ...currentHistory,
   })
-  const canvasMutationCommands = createCanvasMutationCommands({
-    ...canvas,
-    ...operations,
-    ...nodeOperations,
-    request: currentGuard.request,
-    confirmReplace: currentSession.confirmReplace,
-    invalidateDocumentIdentity: currentSession.invalidateDocumentIdentity,
-    resetGuard: currentGuard.reset,
-    resetWorkspace: currentWorkspace.reset,
-  })
   const clipboard = useClipboard({
     nodesRef,
     edgesRef,
@@ -193,12 +178,13 @@ function Harness({ calculate = async () => {} }: { calculate?: () => Promise<voi
           : currentGuard.getSignal(),
       }),
   })
+  const fileInputRef = useRef<HTMLInputElement>(null)
   const [openMenu, setOpenMenu] = useState<string | null>('file')
   const file = useFileIO({
     storageKey,
     nodesRef,
     edgesRef,
-    fileInputRef: useRef<HTMLInputElement>(null),
+    fileInputRef,
     setNodes: canvas.setNodes,
     setEdges: canvas.setEdges,
     commitEdit: currentHistory.commitEdit,
@@ -213,107 +199,91 @@ function Harness({ calculate = async () => {} }: { calculate?: () => Promise<voi
     normalizeCanvasNode: node => node,
     resetSystemStats: canvas.resetCalculationState,
     getDocumentIdentity: currentSession.getDocumentIdentity,
-    requestDocumentEdit: currentGuard.request,
+    requestDocumentEdit: (action, cancel) =>
+      currentGuard.request(action, reason => {
+        if (reason === 'cancelled' || reason === 'save-failed' || reason === 'discard-failed')
+          fileMenu.closeLocalDocuments()
+        cancel?.()
+      }),
     runDocumentOperation: operation =>
-      runAuthorizedDocumentOperation(currentGuard.request, operation),
+      runAuthorizedDocumentOperation(
+        (action, cancel, signal) =>
+          currentGuard.request(
+            action,
+            reason => {
+              if (reason === 'cancelled' || reason === 'save-failed' || reason === 'discard-failed')
+                fileMenu.closeLocalDocuments()
+              cancel?.(reason)
+            },
+            signal,
+          ),
+        {
+          ...operation,
+          signal: operation.signal
+            ? AbortSignal.any([operation.signal, currentGuard.getSignal()])
+            : currentGuard.getSignal(),
+        },
+      ),
   })
-  const fileMenu = useFileCommands({
-    request: currentGuard.request,
-    newDocument: () => {
-      file.handleNewCanvas()
-    },
-    save: () => (pendingIO = file.handleSaveCanvas()),
-    importJson: file.handleImportClick,
-    exportJson: file.handleExportJson,
-  })
-  const {
-    commands: selectCommands,
-    traceMode,
-    traceViewport,
-    includeGlobalBus,
-    closeTrace,
-  } = useSelectCommands({
-    ...canvas,
-    ...operations,
-    request: currentGuard.request,
-    handleInvertSelection: () => {
-      canvas.setNodes(canvas.nodes.map(node => ({ ...node, selected: !node.selected })))
-      canvas.setEdges(canvas.edges.map(edge => ({ ...edge, selected: !edge.selected })))
-    },
-    getViewport: getTraceViewport,
-  })
-  const arrangeMenu = useArrangeCommands({
+  const application = useApplicationCommands({
     ...canvas,
     request: currentGuard.request,
-    commitEdit: currentHistory.commitEdit,
-    getDocumentIdentity: currentSession.getDocumentIdentity,
-    getMeasuredNodes,
+    resetGuard: currentGuard.reset,
+    operations,
+    autoFillSelected: nodeOperations.handleAutoFillSelected,
+    history: currentHistory,
+    clipboard: {
+      ...clipboard,
+      handleCut: () => clipboardCompletions(clipboard.handleCut()),
+      handlePaste: () => clipboardCompletions(clipboard.handlePaste()),
+    },
+    document: currentSession,
+    file: {
+      newDocument: () => {
+        file.handleNewCanvas()
+      },
+      save: () => (pendingIO = file.handleSaveCanvas()),
+      importJson: file.handleImportClick,
+      exportJson: file.handleExportJson,
+    },
+    workspace: currentWorkspace,
+    flow: {
+      getViewport: getTraceViewport,
+      getMeasuredNodes,
+      fitView: options => {
+        void flow.current.fitView(options)
+      },
+      zoomTo: zoom => {
+        void flow.current.zoomTo(zoom)
+      },
+    },
     promptGroupName: initialName => window.prompt(t('workspace.groupName'), initialName),
     onGroupRejected: groupRejected,
-  })
-  useLayoutEffect(() => {
-    arrange = arrangeMenu
-  })
-  const viewMenu = useViewCommands({
-    ...canvas,
-    request: currentGuard.request,
-    canReturn: currentWorkspace.canReturn,
-    returnView: currentWorkspace.returnView,
-    fitView: options => flow.current.fitView(options),
-    zoomTo: zoom => flow.current.zoomTo(zoom),
-  })
-  const shellMenu = useShellCommands({
-    request: currentGuard.request,
-    objects: currentWorkspace.objects,
-    properties: currentWorkspace.properties,
-    toggleObjects: currentWorkspace.toggleObjects,
-    toggleProperties: () =>
-      currentWorkspace.properties
-        ? currentWorkspace.closeProperties()
-        : currentWorkspace.openProperties(
-            canvas.nodes.filter(node => node.selected).length === 1 &&
-              !canvas.edges.some(edge => edge.selected)
-              ? canvas.nodes.find(node => node.selected)!.id
-              : null,
-          ),
     calculate,
     isCalculating: canvas.calculationStatus === 'running',
   })
+  const {
+    registry,
+    file: fileMenu,
+    select,
+    arrange: arrangeMenu,
+    view: viewMenu,
+    shell: shellMenu,
+  } = application
   useLayoutEffect(() => {
+    commandRegistry = registry
     shell = shellMenu
+    arrange = arrangeMenu
   })
-  const otherActions: Omit<MenuBarProps, 'fileCommands' | 'menuRef' | 'openMenu' | 'setOpenMenu'> =
-    {
-      handleMenuAction: action => {
-        action()
-        setOpenMenu(null)
-      },
-      historyCommands: createHistoryCommands({ request: currentGuard.request, ...currentHistory }),
-      clipboardCommands: createClipboardCommands({
-        ...canvas,
-        ...clipboard,
-        handleCut: () => clipboardCompletions(clipboard.handleCut()),
-        handlePaste: () => clipboardCompletions(clipboard.handlePaste()),
-        request: currentGuard.request,
-      }),
-      selectCommands,
-      arrangeCommands: arrangeMenu.commands,
-      canvasMutationCommands,
-      addCommands: createAddCommands(operations),
-      viewCommands: viewMenu.commands,
-      shellCommands: shellMenu.commands,
-      status: { kind: canvas.calculationStatus },
-    }
   useKeyboardShortcuts({
-    commands: [
-      otherActions.selectCommands.selectAll,
-      otherActions.selectCommands.clearSelection,
-      ...Object.values(otherActions.clipboardCommands),
-      otherActions.historyCommands.undo,
-      otherActions.historyCommands.redo,
-      canvasMutationCommands.delete,
-    ],
-    isEditing: currentGuard.asking || traceMode !== null || openMenu !== null,
+    commands: registry.keyboardCommands,
+    isEditing:
+      currentWorkspace.recipeWindow ||
+      currentGuard.asking ||
+      shellMenu.showSettings ||
+      shellMenu.showShortcuts ||
+      select.traceMode !== null ||
+      openMenu !== null,
   })
   const apply: Parameters<typeof RecoverySnapshotsDialog>[0]['onApply'] = snapshot => {
     applyDocumentSnapshot(snapshot, currentHistory.commitEdit, {
@@ -326,9 +296,24 @@ function Harness({ calculate = async () => {} }: { calculate?: () => Promise<voi
   }
   return (
     <>
+      <input
+        ref={fileInputRef}
+        type="file"
+        data-import
+        onChange={event => {
+          const input = event.currentTarget
+          currentGuard.request(() => {
+            void file.handleImportJson({ target: input } as React.ChangeEvent<HTMLInputElement>)
+          })
+        }}
+      />
       <MenuBar
-        {...otherActions}
-        fileCommands={fileMenu.commands}
+        registry={registry}
+        status={{ kind: canvas.calculationStatus }}
+        handleMenuAction={action => {
+          action()
+          setOpenMenu(null)
+        }}
         menuRef={useRef<HTMLDivElement>(null)}
         openMenu={openMenu}
         setOpenMenu={setOpenMenu}
@@ -338,7 +323,13 @@ function Harness({ calculate = async () => {} }: { calculate?: () => Promise<voi
       <output data-shell-settings>{String(shellMenu.showSettings)}</output>
       <output data-shell-shortcuts>{String(shellMenu.showShortcuts)}</output>
       <output data-shell-help>{shellMenu.helpPage}</output>
-      <button onClick={shellMenu.openSettings}>Planning settings</button>
+      <button
+        onClick={() => {
+          void dispatchCommand(registry.settings)
+        }}
+      >
+        Planning settings
+      </button>
       <CoreResultSummary showDetails={viewMenu.showResults} onShowDetails={viewMenu.openResults} />
       <output data-view-results>{String(viewMenu.showResults)}</output>
       <output data-problem-request>{viewMenu.problemBrowserRequest}</output>
@@ -349,13 +340,13 @@ function Harness({ calculate = async () => {} }: { calculate?: () => Promise<voi
       {arrangeMenu.layoutFailure && (
         <output data-layout-failure>{arrangeMenu.layoutFailure}</output>
       )}
-      {traceMode && (
+      {select.traceMode && (
         <NetworkTraceDialog
-          mode={traceMode}
-          includeGlobalBus={includeGlobalBus}
-          viewport={traceViewport}
+          mode={select.traceMode}
+          includeGlobalBus={select.includeGlobalBus}
+          viewport={select.traceViewport}
           request={currentGuard.request}
-          onClose={closeTrace}
+          onClose={select.closeTrace}
         />
       )}
       {currentGuard.asking && (
@@ -685,7 +676,11 @@ it.each([0, 1, 2, 3])(
       'presentation',
       'presentation',
     ])
-    expect(Object.values(arrange.commands).map(command => command.icon)).toEqual([
+    expect(
+      commandRegistry.menus.arrange
+        .filter(command => command !== null)
+        .map(command => command.icon),
+    ).toEqual([
       'wand',
       'wand',
       'folder',
@@ -695,7 +690,11 @@ it.each([0, 1, 2, 3])(
       'folder',
       'unlink',
     ])
-    expect(Object.values(arrange.commands).every(command => command.keys === undefined)).toBe(true)
+    expect(
+      commandRegistry.menus.arrange
+        .filter(command => command !== null)
+        .every(command => command.keys === undefined),
+    ).toBe(true)
     for (const item of items.filter(item => item.disabled)) click(item)
     expect(guard.getSnapshot().asking).toBe(false)
     expect(history.canUndo).toBe(false)
@@ -831,15 +830,31 @@ it.each(['create', 'rename', 'ungroup'] as const)(
 it('rechecks complete group membership when dispatching a formerly enabled binding', () => {
   seedArrange(2)
   view = mount(<Harness />)
-  const rename = arrange.commands.rename
+  const rename = fixtureValue(
+    commandRegistry.menus.arrange
+      .filter(command => command !== null)
+      .find(command => command.id === 'arrange.rename'),
+  )
   const prompt = vi.spyOn(window, 'prompt')
   act(() => {
     const canvas = useCanvasStore.getState()
     canvas.setNodes(canvas.nodes.map(node => ({ ...node, selected: node.id === 'a' })))
     guard.register({ dirty: true, save: () => false, discard: () => {} })
   })
-  expect(arrange.commands.rename.enabled).toBe(false)
-  expect(arrange.commands.ungroup.enabled).toBe(false)
+  expect(
+    fixtureValue(
+      commandRegistry.menus.arrange
+        .filter(command => command !== null)
+        .find(command => command.id === 'arrange.rename'),
+    ).enabled,
+  ).toBe(false)
+  expect(
+    fixtureValue(
+      commandRegistry.menus.arrange
+        .filter(command => command !== null)
+        .find(command => command.id === 'arrange.ungroup'),
+    ).enabled,
+  ).toBe(false)
   act(() => {
     void dispatchCommand(rename)
   })
@@ -1991,14 +2006,27 @@ it('presents Layout checks and Help order without introducing shortcuts', () => 
   expect(
     Array.from(document.querySelectorAll('#canvas-menu-help button')).map(row => row.textContent),
   ).toEqual([t('action.shortcuts'), t('action.guide'), t('action.about')])
-  expect(Object.values(shell.commands)).toHaveLength(7)
-  expect(Object.values(shell.commands).every(command => !('keys' in command))).toBe(true)
+  expect([
+    ...commandRegistry.menus.layout,
+    ...commandRegistry.menus.help,
+    commandRegistry.settings,
+    commandRegistry.calculate,
+  ]).toHaveLength(7)
+  expect(
+    [
+      ...commandRegistry.menus.layout,
+      ...commandRegistry.menus.help,
+      commandRegistry.settings,
+      commandRegistry.calculate,
+    ].every(command => command !== null && !('keys' in command)),
+  ).toBe(true)
 })
 
 it.each(['menu', 'planning'] as const)(
   'shares Settings admission through %s and preserves history on cancel, failed save and acceptance',
   async entry => {
     seedArrange(1)
+    const dispatch = vi.spyOn(commandDispatch, 'dispatchCommand')
     view = mount(<Harness />)
     const before = captureDocument()
     const draft = { dirty: true, save: vi.fn(() => false), discard: vi.fn() }
@@ -2007,7 +2035,9 @@ it.each(['menu', 'planning'] as const)(
       click(
         entry === 'menu' ? required('#canvas-menu-trigger-settings') : button('Planning settings'),
       )
+    const settings = commandRegistry.settings
     open()
+    expect(dispatch.mock.calls.at(-1)?.[0]).toBe(settings)
     expect(guard.getSnapshot().asking).toBe(true)
     expect(shell.showSettings).toBe(false)
     click(button(t('workspace.keepEditing')))

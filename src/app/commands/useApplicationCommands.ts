@@ -120,7 +120,7 @@ export function useApplicationCommands(capabilities: ApplicationCommandCapabilit
     calculate: capabilities.calculate,
     isCalculating: capabilities.isCalculating,
   })
-  const bindings = {
+  const registry = createCommandRegistry({
     file: fileCommands,
     select: selectCommands,
     arrange: arrangeCommands,
@@ -139,8 +139,6 @@ export function useApplicationCommands(capabilities: ApplicationCommandCapabilit
       resetGuard: capabilities.resetGuard,
       resetWorkspace: workspace.reset,
     }),
-  }
-  const registry = createCommandRegistry(bindings)
-  // Old menu callers use these same objects until their step-5 API migration.
-  return { registry, file, select, arrange, view, shell, bindings }
+  })
+  return { registry, file, select, arrange, view, shell }
 }

@@ -10,7 +10,7 @@ type ShellActions = Pick<
 
 /** Own the existing Help/Settings UI state and their direct or authorized entry actions.
  * @param actions - Existing workspace actions, calculation owner and draft admission.
- * @returns Seven commands, dialog state and shared Settings admission for planning links.
+ * @returns Seven commands, dialog state and direct close actions.
  */
 export function useShellCommands(actions: ShellActions) {
   const [showSettings, setShowSettings] = useState(false)
@@ -28,7 +28,6 @@ export function useShellCommands(actions: ShellActions) {
     showSettings,
     showShortcuts,
     helpPage,
-    openSettings,
     closeSettings: () => setShowSettings(false),
     closeShortcuts: () => setShowShortcuts(false),
     closeHelp: () => setHelpPage(null),
