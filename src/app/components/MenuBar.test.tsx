@@ -98,6 +98,26 @@ function text(node: ReactNode): string {
   return typeof node === 'string' ? node : ''
 }
 
+it('closes the menu before dispatching the primary calculation command', () => {
+  const calls: string[] = []
+  const { controls } = productionCommands(0, undefined, {
+    setOpenMenu: value => calls.push(value === null ? 'close' : 'open'),
+    shellCommands: createShellCommands({
+      objects: false,
+      properties: false,
+      openSettings: () => {},
+      calculate: () => {
+        calls.push('calculate')
+        return Promise.resolve()
+      },
+      isCalculating: false,
+    }),
+  })
+  controls
+    .find(control => control.type === 'button' && text(control) === 'calculation.calculate')!
+    .props.onClick?.()
+  expect(calls).toEqual(['close', 'calculate'])
+})
 /** Supply all existing shell capabilities while isolating production-layout commands.
  * @param selectedNodeCount - Number of selected nodes shown by the application.
  * @param onProductionLayout - Shared application handler, or an unavailable capability.

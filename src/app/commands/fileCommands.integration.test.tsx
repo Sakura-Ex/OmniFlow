@@ -1,3 +1,7 @@
+import { useWorkspacePreferences } from '../workspace/workspacePreferences'
+import { useCalculation } from '@/features/calculation/hooks/useCalculation'
+import { requestCalculation } from '@/features/calculation/calculationTransport'
+import { compilerFixture } from '../../../fixtures/compiler/cases'
 import { useShellCommands } from './useShellCommands'
 import { CoreResultSummary } from '@/features/canvas/components/CoreResultSummary'
 import { useViewCommands } from './useViewCommands'
@@ -50,6 +54,9 @@ import { canvasShortcuts } from './shortcutMetadata'
 import { shortcutLabel } from '../components/shortcutLabel'
 import menuStyles from '../components/MenuBar.module.css'
 
+vi.mock('@/features/calculation/calculationTransport', () => ({ requestCalculation: vi.fn() }))
+
+const initialPanels = useWorkspacePreferences.getState()
 const dangerClass = fixtureValue(menuStyles.danger)
 const storageKey = 'file-commands-integration'
 const initialCanvas = useCanvasStore.getState()
@@ -66,6 +73,7 @@ const viewFlow = {
 }
 let guard: ReturnType<typeof useEditorGuard>, history: ReturnType<typeof useUndoRedo>
 let session: ReturnType<typeof useDocumentSession>, workspace: ReturnType<typeof useWorkspace>
+let shell: ReturnType<typeof useShellCommands>
 let arrange: ReturnType<typeof useArrangeCommands>
 const getMeasuredNodes = vi.fn<() => Node[] | undefined>(() => undefined)
 const groupRejected = vi.fn()
@@ -78,6 +86,8 @@ let view: ReturnType<typeof mount> | undefined
 const readText = vi.fn<() => Promise<string>>()
 const writeText = vi.fn<(text: string) => Promise<void>>()
 beforeEach(async () => {
+  useWorkspacePreferences.setState({ objects: true, properties: false })
+  vi.mocked(requestCalculation).mockReset()
   viewFlow.fitView.mockClear()
   viewFlow.zoomTo.mockClear()
   viewFlow.getViewport.mockClear()
@@ -107,6 +117,7 @@ beforeEach(async () => {
 })
 afterEach(() => {
   view?.unmount()
+  useWorkspacePreferences.setState(initialPanels, true)
   useCanvasStore.setState(initialCanvas, true)
   useSettingsStore.setState(initialSettings, true)
   useRecipeStore.setState(initialRecipes, true)
@@ -117,9 +128,11 @@ afterEach(() => {
 })
 
 /** Mount document command menus and keyboard with real mutation owners and modal actions.
+ * @param root0 - Optional calculation executor for primary-button integration.
+ * @param root0.calculate - Production calculation owner or a controlled executor.
  * @returns The menu and the real File dialogs.
  */
-function Harness() {
+function Harness({ calculate = async () => {} }: { calculate?: () => Promise<void> }) {
   const canvas = useCanvasStore()
   const currentGuard = useEditorGuard()
   const currentHistory = useUndoRedo({ setNodes: canvas.setNodes, setEdges: canvas.setEdges })
@@ -263,8 +276,11 @@ function Harness() {
               ? canvas.nodes.find(node => node.selected)!.id
               : null,
           ),
-    calculate: async () => {},
+    calculate,
     isCalculating: canvas.calculationStatus === 'running',
+  })
+  useLayoutEffect(() => {
+    shell = shellMenu
   })
   const otherActions: Omit<MenuBarProps, 'fileCommands' | 'menuRef' | 'openMenu' | 'setOpenMenu'> =
     {
@@ -313,6 +329,10 @@ function Harness() {
         isDirty={canvas.isDirty}
         documentName={file.activeDocumentName}
       />
+      <output data-shell-settings>{String(shellMenu.showSettings)}</output>
+      <output data-shell-shortcuts>{String(shellMenu.showShortcuts)}</output>
+      <output data-shell-help>{shellMenu.helpPage}</output>
+      <button onClick={shellMenu.openSettings}>Planning settings</button>
       <CoreResultSummary showDetails={viewMenu.showResults} onShowDetails={viewMenu.openResults} />
       <output data-view-results>{String(viewMenu.showResults)}</output>
       <output data-problem-request>{viewMenu.problemBrowserRequest}</output>
@@ -1935,4 +1955,268 @@ it('restores results from the existing summary control while retaining reversibl
   expect(details.getAttribute('aria-expanded')).toBe('false')
   expect(required('[data-view-results]').textContent).toBe('true')
   expect(guard.getSnapshot().asking).toBe(false)
+})
+
+/** Invoke the real Layout or Help row after opening its menu.
+ * @param menu - Existing shell menu.
+ * @param label - Localized row to invoke.
+ */
+function chooseShell(menu: 'layout' | 'help', label: Parameters<typeof t>[0]) {
+  click(required(`#canvas-menu-trigger-${menu}`))
+  click(button(t(label)))
+}
+
+it('presents Layout checks and Help order without introducing shortcuts', () => {
+  view = mount(<Harness />)
+  click(required('#canvas-menu-trigger-layout'))
+  const rows = Array.from(
+    document.querySelectorAll<HTMLButtonElement>('#canvas-menu-layout button'),
+  )
+  expect(rows.map(row => row.textContent)).toEqual([
+    t('action.leftSidebar'),
+    t('action.rightSidebar'),
+  ])
+  expect(rows.map(row => row.getAttribute('role'))).toEqual([
+    'menuitemcheckbox',
+    'menuitemcheckbox',
+  ])
+  expect(rows.map(row => row.getAttribute('aria-checked'))).toEqual(['true', 'false'])
+  click(required('#canvas-menu-trigger-help'))
+  expect(
+    Array.from(document.querySelectorAll('#canvas-menu-help button')).map(row => row.textContent),
+  ).toEqual([t('action.shortcuts'), t('action.guide'), t('action.about')])
+  expect(Object.values(shell.commands)).toHaveLength(7)
+  expect(Object.values(shell.commands).every(command => !('keys' in command))).toBe(true)
+})
+
+it.each(['menu', 'planning'] as const)(
+  'shares Settings admission through %s and preserves history on cancel, failed save and acceptance',
+  async entry => {
+    seedArrange(1)
+    view = mount(<Harness />)
+    const before = captureDocument()
+    const draft = { dirty: true, save: vi.fn(() => false), discard: vi.fn() }
+    act(() => guard.register(draft))
+    const open = () =>
+      click(
+        entry === 'menu' ? required('#canvas-menu-trigger-settings') : button('Planning settings'),
+      )
+    open()
+    expect(guard.getSnapshot().asking).toBe(true)
+    expect(shell.showSettings).toBe(false)
+    click(button(t('workspace.keepEditing')))
+    expect(shell.showSettings).toBe(false)
+    open()
+    click(button(t('workspace.saveContinue')))
+    await eventually(() => expect(guard.getSnapshot().failed).toBe(true))
+    expect(shell.showSettings).toBe(false)
+    open()
+    click(button(t('workspace.discard')))
+    expect(shell.showSettings).toBe(true)
+    act(() => shell.closeSettings())
+    expect(shell.showSettings).toBe(false)
+    expect(captureDocument()).toEqual(before)
+    expect(history.canUndo).toBe(false)
+    expect(draft.save).toHaveBeenCalledOnce()
+    expect(draft.discard).toHaveBeenCalledOnce()
+  },
+)
+
+it('opens Settings after a real draft save and keeps that edit as exactly one undo step', async () => {
+  seedArrange(1)
+  view = mount(<Harness />)
+  const before = captureDocument()
+  const save = vi.fn(() => {
+    history.commitEdit(() => {
+      const canvas = useCanvasStore.getState()
+      canvas.setNodes(
+        canvas.nodes.map(node => ({
+          ...node,
+          position: { ...node.position, x: node.position.x + 10 },
+        })),
+      )
+    })
+    return true
+  })
+  act(() => guard.register({ dirty: true, save, discard: () => {} }))
+  click(required('#canvas-menu-trigger-settings'))
+  expect(shell.showSettings).toBe(false)
+  click(button(t('workspace.saveContinue')))
+  await eventually(() => expect(shell.showSettings).toBe(true))
+  expect(save).toHaveBeenCalledOnce()
+  const after = captureDocument()
+  expect(after).not.toEqual(before)
+  act(() => {
+    shell.closeSettings()
+    guard.register(null)
+  })
+  invokeHistory('undo', 'menu')
+  expect(captureDocument()).toEqual(before)
+  expect(history.canUndo).toBe(false)
+  invokeHistory('redo', 'menu')
+  expect(captureDocument()).toEqual(after)
+})
+
+it.each([
+  ['action.shortcuts', 'shortcuts'],
+  ['action.guide', 'guide'],
+  ['action.about', 'about'],
+] as const)('opens and closes %s directly while a dirty draft survives', (label, page) => {
+  seedArrange(0)
+  view = mount(<Harness />)
+  const before = captureDocument()
+  const draft = { dirty: true, save: vi.fn(() => false), discard: vi.fn() }
+  act(() => guard.register(draft))
+  chooseShell('help', label)
+  expect(shell.showShortcuts).toBe(page === 'shortcuts')
+  expect(shell.helpPage).toBe(page === 'shortcuts' ? null : page)
+  expect(document.querySelector('#canvas-menu-help')).toBeNull()
+  expect(guard.getSnapshot().asking).toBe(false)
+  act(() => {
+    shell.closeShortcuts()
+    shell.closeHelp()
+  })
+  expect(shell.showShortcuts).toBe(false)
+  expect(shell.helpPage).toBeNull()
+  expect(guard.hasDraft()).toBe(true)
+  expect(draft.save).not.toHaveBeenCalled()
+  expect(draft.discard).not.toHaveBeenCalled()
+  expect(captureDocument()).toEqual(before)
+  expect(history.canUndo).toBe(false)
+})
+
+it.each([false, true])('retains workspace Layout authorization on narrow=%s', narrow => {
+  vi.stubGlobal('matchMedia', () => ({
+    matches: narrow,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }))
+  seedArrange(1)
+  view = mount(<Harness />)
+  const before = captureDocument()
+  const draft = { dirty: true, save: vi.fn(() => false), discard: vi.fn() }
+  act(() => guard.register(draft))
+  chooseShell('layout', 'action.leftSidebar')
+  expect(workspace.objects).toBe(false)
+  expect(guard.getSnapshot().asking).toBe(false)
+  chooseShell('layout', 'action.leftSidebar')
+  expect(workspace.objects).toBe(true)
+  expect(guard.getSnapshot().asking).toBe(false)
+  chooseShell('layout', 'action.leftSidebar')
+  chooseShell('layout', 'action.rightSidebar')
+  expect(guard.getSnapshot().asking).toBe(true)
+  click(button(t('workspace.discard')))
+  expect(workspace.properties).toBe(true)
+  expect(workspace.target.id).toBe('a')
+  chooseShell('layout', 'action.leftSidebar')
+  expect(guard.getSnapshot().asking).toBe(narrow)
+  if (narrow) {
+    expect(workspace.objects).toBe(false)
+    click(button(t('workspace.keepEditing')))
+    expect(workspace.properties).toBe(true)
+    chooseShell('layout', 'action.leftSidebar')
+    click(button(t('workspace.discard')))
+  }
+  expect(workspace.objects).toBe(true)
+  expect(workspace.properties).toBe(!narrow)
+  chooseShell('layout', 'action.leftSidebar')
+  expect(workspace.objects).toBe(false)
+  expect(guard.getSnapshot().asking).toBe(false)
+  expect(captureDocument()).toEqual(before)
+  expect(history.canUndo).toBe(false)
+})
+
+it.each([
+  [0, false],
+  [1, false],
+  [2, false],
+  [1, true],
+] as const)(
+  'resolves the right-sidebar target for %s selected nodes and selectedEdge=%s',
+  (count, selectedEdge) => {
+    seedArrange(count)
+    if (selectedEdge)
+      useCanvasStore
+        .getState()
+        .setEdges(useCanvasStore.getState().edges.map(edge => ({ ...edge, selected: true })))
+    view = mount(<Harness />)
+    chooseShell('layout', 'action.rightSidebar')
+    expect(workspace.target.id).toBe(count === 1 && !selectedEdge ? 'a' : null)
+    const before = captureDocument()
+    act(() => guard.register({ dirty: true, save: () => false, discard: () => {} }))
+    chooseShell('layout', 'action.rightSidebar')
+    expect(workspace.properties).toBe(true)
+    click(button(t('workspace.keepEditing')))
+    expect(workspace.properties).toBe(true)
+    chooseShell('layout', 'action.rightSidebar')
+    click(button(t('workspace.discard')))
+    expect(workspace.properties).toBe(false)
+    expect(captureDocument()).toEqual(before)
+    expect(history.canUndo).toBe(false)
+  },
+)
+
+/** Use the production calculation owner behind the real primary button.
+ * @returns The existing menu harness bound to the real calculation executor.
+ */
+function CalculationHarness() {
+  const { handleCalculate } = useCalculation()
+  return <Harness calculate={handleCalculate} />
+}
+
+it('dispatches Calculate directly on empty canvas with a dirty draft', () => {
+  const calculate = vi.fn(async () => {})
+  view = mount(<Harness calculate={calculate} />)
+  const before = captureDocument()
+  const draft = { dirty: true, save: vi.fn(() => false), discard: vi.fn() }
+  act(() => guard.register(draft))
+  click(button(t('calculation.calculate')))
+  expect(calculate).toHaveBeenCalledOnce()
+  expect(document.querySelector('#canvas-menu-file')).toBeNull()
+  expect(guard.getSnapshot().asking).toBe(false)
+  expect(draft.save).not.toHaveBeenCalled()
+  expect(draft.discard).not.toHaveBeenCalled()
+  expect(captureDocument()).toEqual(before)
+  expect(history.canUndo).toBe(false)
+})
+
+it('keeps Calculate running-only availability, label and status with the real calculation owner', async () => {
+  const input = compilerFixture()
+  useRecipeStore.setState({ recipes: input.recipes })
+  useCanvasStore.setState({
+    nodes: input.nodes,
+    edges: input.edges,
+    networkConfiguration: input.configuration!,
+  })
+  let rejectRun: (error: Error) => void = () => {
+    throw new Error('Run has not started')
+  }
+  vi.mocked(requestCalculation).mockImplementation(
+    () =>
+      new Promise((_, reject) => {
+        rejectRun = reject
+      }),
+  )
+  view = mount(<CalculationHarness />)
+  const before = captureDocument()
+  const draft = { dirty: true, save: vi.fn(() => false), discard: vi.fn() }
+  act(() => guard.register(draft))
+  click(button(t('calculation.calculate')))
+  expect(requestCalculation).toHaveBeenCalledOnce()
+  expect(button(t('calculation.running')).disabled).toBe(true)
+  expect(document.querySelectorAll('[role=status]')[0]?.textContent).toBe(t('calculation.running'))
+  expect(guard.getSnapshot().asking).toBe(false)
+  click(button(t('calculation.running')))
+  expect(requestCalculation).toHaveBeenCalledOnce()
+  act(() => {
+    rejectRun(new Error('controlled transport failure'))
+  })
+  await eventually(() => expect(useCanvasStore.getState().calculationStatus).toBe('error'))
+  expect(button(t('calculation.calculate')).disabled).toBe(false)
+  expect(useCanvasStore.getState().calculationStatus).toBe('error')
+  expect(document.querySelectorAll('[role=status]')[0]?.textContent).toBe(t('calculation.error'))
+  expect(captureDocument()).toEqual(before)
+  expect(history.canUndo).toBe(false)
+  expect(draft.save).not.toHaveBeenCalled()
+  expect(draft.discard).not.toHaveBeenCalled()
 })
