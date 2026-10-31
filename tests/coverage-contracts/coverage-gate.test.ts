@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
+import * as prettier from 'prettier'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import {
@@ -36,6 +37,18 @@ function project() {
   git(root, 'add', '.')
   git(root, 'commit', '-qm', 'fixture')
   return root
+}
+// Config-less legacy fixtures deliberately exercise the conservative raw path.
+// Formatting fixtures use the actual repository options and installed formatter.
+const formatOptions = JSON.parse(fs.readFileSync(path.join(repository, '.prettierrc.json'), 'utf8'))
+const formatted = (source: string, file = 'example.ts') => prettier.format(source, { ...formatOptions, filepath: file })
+function enableFormatting(root: string) {
+  write(root, '.prettierrc.json', fs.readFileSync(path.join(repository, '.prettierrc.json'), 'utf8'))
+}
+function commitSource(root: string, source: string, file = 'src/common/utils/example.ts') {
+  write(root, file, source)
+  git(root, 'add', '.')
+  git(root, 'commit', '-qm', 'unformatted trusted source')
 }
 const loc = (line: number, end = line) => ({ start: { line, column: 0 }, end: { line: end, column: 20 } })
 function coverage(hits = [1, 1]) {
@@ -130,6 +143,128 @@ describe('actual Git change and baseline contracts', () => {
     expect(changes.get('src/untracked.tsx')?.lines).toContain(1)
     expect(changes.has('src/ignored.test.ts')).toBe(false)
   })
+  it('removes only mechanical TS/TSX formatting against the fixed cumulative base', async () => {
+    const root = project()
+    enableFormatting(root)
+    const sources = {
+      'src/common/utils/example.ts': 'export function choose(value:boolean){if(value){return "first";}return "other";}\n',
+      'src/View.tsx': 'export const View=()=>{return <section title="hello"><span>World</span></section>;};\n',
+    }
+    for (const [file, source] of Object.entries(sources)) write(root, file, source)
+    git(root, 'add', '.'); git(root, 'commit', '-qm', 'unformatted cumulative base')
+    const base = git(root, 'rev-parse', 'HEAD')
+    for (const [file, source] of Object.entries(sources)) write(root, file, await formatted(source, file))
+    git(root, 'add', '.'); git(root, 'commit', '-qm', 'mechanical formatting')
+    const changes = changedLines(root, base)
+    expect(changedLines(path.relative(repository, root), base)).toEqual(changes)
+    for (const file of Object.keys(sources)) {
+      expect(changes.get(file)?.lines).toEqual([])
+      expect(changes.get(file)?.comparison).toMatchObject({ mode: 'prettier', version: '3.9.10', configSha256: sha256(fs.readFileSync(path.join(root, '.prettierrc.json'))) })
+    }
+    const current = fs.readFileSync(path.join(root, 'src/common/utils/example.ts'), 'utf8')
+    write(root, 'src/common/utils/example.ts', current.replace("'other'", "'third'"))
+    const cumulative = changedLines(root, base).get('src/common/utils/example.ts')
+    expect(cumulative?.lines).toEqual([current.split('\n').findIndex(line => line.includes("'other'")) + 1])
+  })
+  it.each([
+    { from: 'value > 0', to: 'value < 0' },
+    { from: 'return 2', to: 'return 3' },
+  ])('retains equal-length semantic edits: $from -> $to', async ({ from, to }) => {
+    const root = project()
+    enableFormatting(root)
+    const original = 'export function choose(value:number){if(value > 0){return 1;}return 2;}\n'
+    commitSource(root, original)
+    const current = await formatted(original.replace(from, to))
+    write(root, 'src/common/utils/example.ts', current)
+    const change = changedLines(root, 'HEAD').get('src/common/utils/example.ts')
+    const changed = current.split('\n').findIndex(line => line.includes(to)) + 1
+    expect(change?.comparison.mode).toBe('prettier')
+    expect(change?.lines).toEqual([changed])
+  })
+  it('keeps canonical multiline hunks in current coverage coordinates', async () => {
+    const root = project()
+    enableFormatting(root)
+    const original = 'export const payload={firstResourceIdentifier:"aaaaaaaaaaaaaaaaaaaaaaaaa",secondResourceIdentifier:"bbbbbbbbbbbbbbbbbbbbbbbbb",thirdResourceIdentifier:"ccccccccccccccccccccccccc"};export function choose(value:boolean){return value ? payload : null;}\n'
+    commitSource(root, original)
+    const current = await formatted(original.replace('bbbbbbbbbbbbbbbbbbbbbbbbb', 'ddddddddddddddddddddddddd'))
+    write(root, 'src/common/utils/example.ts', current)
+    const line = current.split('\n').findIndex(text => text.includes('ddddddddddddddddddddddddd')) + 1
+    expect(line).toBeGreaterThan(1)
+    const change = changedLines(root, 'HEAD').get('src/common/utils/example.ts')
+    expect(change?.lines).toEqual([line])
+    const record = coverage([1, 0])
+    record.statementMap[0] = loc(1, line)
+    record.statementMap[1] = loc(line + 2)
+    expect(measureFile(record, new Set(change?.lines)).diff.statements).toEqual({ total: 1, covered: 1 })
+  })
+  it('keeps raw fallback explicit for non-clean and config-less current sources', async () => {
+    const root = project()
+    const original = 'export const value=1;export const other=2;\n'
+    commitSource(root, original)
+    write(root, 'src/common/utils/example.ts', await formatted(original))
+    expect(changedLines(root, 'HEAD').get('src/common/utils/example.ts')?.comparison).toMatchObject({ mode: 'raw', reason: 'no-prettier-config' })
+    enableFormatting(root)
+    write(root, 'src/common/utils/example.ts', original.replace('other=2', 'other=3'))
+    const raw = changedLines(root, 'HEAD').get('src/common/utils/example.ts')
+    expect(raw?.comparison).toMatchObject({ mode: 'raw', reason: 'current-not-format-clean' })
+    expect(raw?.lines).toEqual([1])
+    write(root, '.prettierignore', 'src/common/utils/example.ts\n')
+    write(root, 'src/common/utils/example.ts', await formatted(original))
+    const ignored = changedLines(root, 'HEAD').get('src/common/utils/example.ts')
+    expect(ignored?.comparison).toMatchObject({ mode: 'raw', reason: 'prettier-ignored' })
+    expect(ignored?.lines).toEqual([1, 2])
+  })
+  it('covers every current line of new/renamed files and keeps deleted paths empty', async () => {
+    const root = project()
+    enableFormatting(root)
+    const original = 'export function choose(value:boolean){if(value){return 1;}return 2;}\n'
+    commitSource(root, original)
+    git(root, 'mv', 'src/common/utils/example.ts', 'src/renamed.ts')
+    const current = await formatted(original)
+    write(root, 'src/renamed.ts', current)
+    write(root, 'src/added.ts', current); git(root, 'add', 'src/added.ts')
+    write(root, 'src/untracked.tsx', current)
+    const changes = changedLines(root, 'HEAD')
+    const all = current.trimEnd().split('\n').map((_, index) => index + 1)
+    for (const file of ['src/renamed.ts', 'src/added.ts', 'src/untracked.tsx']) expect(changes.get(file)?.lines).toEqual(all)
+    expect(changes.get('src/common/utils/example.ts')).toEqual({ deleted: true, lines: [] })
+  })
+  it.each([
+    { source: 'export function choose(){const removed=1;return 2;}\n', removed: 'const removed=1;', lines: [1, 2] },
+    { source: 'export function choose(value:boolean){if(value)return 1;return 2;}\n', removed: 'if(value)return 1;', lines: [1, 2] },
+    { source: 'export function choose(value:boolean){if(value)return 1;return 2;}\n', removed: 'return 2;', lines: [2, 3] },
+  ])('attributes zero-added-line semantic deletion of $removed to surviving lines', async ({ source, removed, lines }) => {
+    const root = project()
+    enableFormatting(root)
+    commitSource(root, source)
+    write(root, 'src/common/utils/example.ts', await formatted(source.replace(removed, '')))
+    const change = changedLines(root, 'HEAD').get('src/common/utils/example.ts')
+    expect(change?.comparison.mode).toBe('prettier')
+    expect(change?.lines).toEqual(lines)
+    const result = evaluateCoverage(root, { 'src/common/utils/example.ts': coverage([1, 0]) }, changedLines(root, 'HEAD'), baseline)
+    expect(result.violations).toContainEqual(expect.objectContaining({ rule: 'core-diff' }))
+    write(root, 'src/common/utils/example.ts', '')
+    expect(changedLines(root, 'HEAD').get('src/common/utils/example.ts')?.lines).toEqual([])
+  })
+  it('fails visibly on current/base parse failures and malformed formatter config', async () => {
+    const root = project()
+    enableFormatting(root)
+    write(root, 'src/common/utils/example.ts', 'export const value = (\n')
+    expect(() => changedLines(root, 'HEAD')).toThrow(/Coverage diff formatting failed: src\/common\/utils\/example.ts/)
+    commitSource(root, 'export const value = (\n')
+    write(root, 'src/common/utils/example.ts', await formatted('export const value = 1'))
+    expect(() => changedLines(root, 'HEAD')).toThrow(/Coverage diff formatting failed: src\/common\/utils\/example.ts/)
+    write(root, '.prettierrc.json', '{invalid')
+    expect(() => changedLines(root, 'HEAD')).toThrow(/Coverage diff formatting failed/)
+  })
+  it('retains backend raw hunks and deletion ownership without loading frontend configuration', () => {
+    const root = project()
+    write(root, 'backend/example.py', 'def choose(value):\n    if (\n        value\n        and value > 0\n    ):\n        return 1\n    return 2\n')
+    git(root, 'add', '.'); git(root, 'commit', '-qm', 'backend condition')
+    write(root, '.prettierrc.json', '{invalid')
+    write(root, 'backend/example.py', 'def choose(value):\n    if (\n        value\n    ):\n        return 1\n    return 2\n')
+    expect(changedLines(root, 'HEAD', 'backend').get('backend/example.py')).toEqual({ deleted: false, lines: [3, 4] })
+  })
   it('never permits a new hash to bypass a decreased trusted baseline', () => {
     const root = project()
     expect(verifyBaseline(root, 'HEAD').trust).toBe('git')
@@ -202,14 +337,38 @@ describe('gate decisions and fail-closed execution', () => {
     expect(fs.existsSync(path.join(output, 'coverage/coverage-final.json'))).toBe(false)
     expect(fs.readFileSync(path.join(output, 'coverage.log'), 'utf8')).toContain('MODULE_NOT_FOUND')
   })
-  it('runs real Vitest instrumentation, persists detailed evidence and detects an uncovered new core branch', () => {
+  it('runs real instrumentation for pure formatting and uncovered semantic changes', async () => {
     const root = project()
     fs.symlinkSync(path.join(repository, 'node_modules'), path.join(root, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir')
     write(root, 'package.json', '{"type":"module"}')
     write(root, 'vitest.config.mjs', `export default { test: { include: ['src/**/*.test.ts'], coverage: { provider: 'v8', include: ['src/**/*.ts'], exclude: ['src/**/*.test.ts'] } } }`)
-    write(root, 'src/common/utils/example.ts', 'export function choose(value: boolean) {\n  if (value) return 1\n  return 2\n}\n')
+    enableFormatting(root)
+    const original = 'export function choose(value:boolean){if(value)return 1;return 2;}\n'
+    commitSource(root, original)
+    const current = await formatted(original)
+    write(root, 'src/common/utils/example.ts', current)
     write(root, 'src/common/utils/example.test.ts', `import { expect, it } from 'vitest'\nimport { choose } from './example'\nit('positive case', () => { expect(choose(true)).toBe(1) })\n`)
-    const result = runCoverageGate({ root })
+    const formatOnly = runCoverageGate({ root })
+    expect(formatOnly.error).toBeUndefined()
+    expect(formatOnly.status).toBe('pass')
+    expect(formatOnly.coreDiff.branches.pct).toBeNull()
+    expect(formatOnly.overall.branches.covered).toBeLessThan(formatOnly.overall.branches.total)
+    const formatChange = formatOnly.changes['src/common/utils/example.ts']
+    expect(formatChange.lines).toEqual([])
+    expect(formatChange.comparison.currentSha256).toBe(formatOnly.inputs['src/common/utils/example.ts'])
+    expect(formatChange.comparison.configSha256).toBe(formatOnly.inputs['.prettierrc.json'])
+    const saved = JSON.parse(fs.readFileSync(path.join(root, 'artifacts/coverage-gate/latest/summary.json'), 'utf8'))
+    expect(saved.changes['src/common/utils/example.ts'].comparison).toEqual(formatChange.comparison)
+    const semanticResults = []
+    for (const [from, to] of [['return 2', 'return 3'], ['if (value)', 'if (value === true)']]) {
+      write(root, 'src/common/utils/example.ts', current.replace(from, to))
+      const semantic = runCoverageGate({ root })
+      expect(semantic.error).toBeUndefined()
+      expect(semantic.status).toBe('fail')
+      expect(semantic.violations).toContainEqual(expect.objectContaining({ rule: 'core-diff' }))
+      semanticResults.push(semantic)
+    }
+    const result = semanticResults[semanticResults.length - 1]
     const evidenceParent = path.join(repository, 'artifacts/coverage-gate')
     fs.mkdirSync(evidenceParent, { recursive: true })
     fs.cpSync(path.join(root, 'artifacts/coverage-gate/latest'), fs.mkdtempSync(path.join(evidenceParent, 'instrumentation-')), { recursive: true })

@@ -32,28 +32,74 @@ export function sourceFiles(root, scope = 'frontend') {
     .filter(file => isSource(file) && fs.existsSync(path.join(root, file))).sort()
 }
 
+const sourceLineCount = source => source.split('\n').length - Number(source.endsWith('\n') || !source)
+
+function diffLines(diff, scope, currentLines = 0) {
+  const lines = new Set()
+  for (const match of diff.matchAll(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/gm)) {
+    const start = Number(match[1]); const count = match[2] === undefined ? 1 : Number(match[2])
+    // A removed continuation can change its surviving Python condition.
+    if (count === 0) {
+      if (scope === 'backend') { lines.add(Math.max(1, start)); lines.add(start + 1) }
+      // Canonical deletion hunks still change surviving frontend control flow.
+      // Bound adjacent owners to real current lines; an empty file stays empty.
+      else for (const line of [Math.max(1, start), start + 1]) if (line <= currentLines) lines.add(line)
+    }
+    for (let line = start; line < start + count; line++) lines.add(line)
+  }
+  return [...lines].sort((a, b) => a - b)
+}
+
+function canonicalDiff(root, before, current) {
+  const parent = path.join(root, 'artifacts')
+  fs.mkdirSync(parent, { recursive: true })
+  const directory = fs.mkdtempSync(path.join(parent, 'coverage-diff-'))
+  try {
+    const oldPath = path.join(directory, 'base'); const newPath = path.join(directory, 'current')
+    fs.writeFileSync(oldPath, before); fs.writeFileSync(newPath, current)
+    const execution = spawnSync('git', ['diff', '--no-index', '--no-ext-diff', '--no-textconv', '--no-renames', '--no-color', '--unified=0', '--', oldPath, newPath], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+    if (execution.error || ![0, 1].includes(execution.status)) fail(`Canonical coverage diff failed: ${execution.error?.message ?? execution.stderr}`)
+    return execution.stdout
+  } finally { fs.rmSync(directory, { recursive: true, force: true }) }
+}
+
 export function changedLines(root, base, scope = 'frontend') {
+  root = path.resolve(root)
   const { root: sourceRoot, isSource } = scopeFor(scope)
-  const result = new Map()
+  const result = new Map(); const pending = []
   // No rename detection: a moved destination is tested in full, never silently
   // assigned the old file's coverage. Deleted paths have no current executable code.
   const tracked = git(root, ['diff', '--no-renames', '--name-only', '-z', base, '--', sourceRoot]).split('\0')
   const untracked = git(root, ['ls-files', '--others', '--exclude-standard', '-z', '--', sourceRoot]).split('\0')
+  const baseFiles = scope === 'frontend' ? new Set(git(root, ['ls-tree', '-r', '--name-only', '-z', base, '--', sourceRoot]).split('\0')) : null
   for (const file of new Set([...tracked, ...untracked].filter(isSource))) {
     if (!fs.existsSync(path.join(root, file))) { result.set(file, { deleted: true, lines: [] }); continue }
-    const lines = new Set()
-    if (untracked.includes(file)) {
-      fs.readFileSync(path.join(root, file), 'utf8').split('\n').forEach((_, index) => lines.add(index + 1))
+    const current = fs.readFileSync(path.join(root, file), 'utf8')
+    if (untracked.includes(file) || (baseFiles && !baseFiles.has(file))) {
+      const count = scope === 'backend' ? current.split('\n').length : sourceLineCount(current)
+      result.set(file, { deleted: false, lines: Array.from({ length: count }, (_, index) => index + 1) })
+    } else if (scope === 'frontend') {
+      pending.push({ file, current, before: git(root, ['show', `${base}:${file}`]) })
     } else {
-      const diff = git(root, ['diff', '--no-ext-diff', '--no-textconv', '--no-renames', '--unified=0', base, '--', file])
-      for (const match of diff.matchAll(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/gm)) {
-        const start = Number(match[1]); const count = match[2] === undefined ? 1 : Number(match[2])
-        // A removed continuation can change its surviving Python condition.
-        if (scope === 'backend' && count === 0) { lines.add(Math.max(1, start)); lines.add(start + 1) }
-        for (let line = start; line < start + count; line++) lines.add(line)
-      }
+      const diff = git(root, ['diff', '--no-ext-diff', '--no-textconv', '--no-renames', '--no-color', '--unified=0', base, '--', file])
+      result.set(file, { deleted: false, lines: diffLines(diff, scope) })
     }
-    result.set(file, { deleted: false, lines: [...lines].sort((a, b) => a - b) })
+  }
+  if (pending.length) {
+    // Config-less isolated repositories retain the raw-text contract. Production
+    // normalization uses the same explicit root config as the formatting baseline.
+    const helper = fileURLToPath(new URL('./format-coverage-base.mjs', import.meta.url))
+    const formatted = JSON.parse(execFileSync(process.execPath, [helper], {
+      cwd: root, input: JSON.stringify({ root, files: pending }), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024,
+      stdio: ['pipe', 'pipe', 'pipe'],
+    }))
+    for (const [index, { file, current }] of pending.entries()) {
+      const { before, comparison } = formatted[index]
+      const diff = comparison.mode === 'prettier'
+        ? canonicalDiff(root, before, current)
+        : git(root, ['diff', '--no-ext-diff', '--no-textconv', '--no-renames', '--no-color', '--unified=0', base, '--', file])
+      result.set(file, { deleted: false, lines: diffLines(diff, scope, comparison.mode === 'prettier' ? sourceLineCount(current) : 0), comparison })
+    }
   }
   return result
 }
