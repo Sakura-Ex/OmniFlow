@@ -1,3 +1,5 @@
+import type { Command } from './command'
+import type { ShortcutKey } from '@/common/utils/keyboardShortcut'
 // @vitest-environment jsdom
 import { createElement } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -10,7 +12,13 @@ import { createEditorGuard } from '../workspace/editorGuard'
 import { canvasShortcuts } from './shortcutMetadata'
 
 /** Hook props shared by the real React harness. */
-type Params = Parameters<typeof useKeyboardShortcuts>[0]
+type Params = {
+  isEditing: boolean
+  selectCommands: ReturnType<typeof createSelectCommands>
+  clipboardCommands: ReturnType<typeof createClipboardCommands>
+  historyCommands: ReturnType<typeof createHistoryCommands>
+  deleteCommand: Command & { keys: readonly ShortcutKey[] }
+}
 
 /** Create independently observable canvas actions.
  * @returns Fresh action spies.
@@ -43,7 +51,7 @@ function Harness(
       Pick<Params, 'selectCommands' | 'deleteCommand' | 'clipboardCommands'>
     >,
 ) {
-  useKeyboardShortcuts({
+  const bindings = {
     ...props,
     selectCommands:
       props.selectCommands ??
@@ -92,6 +100,17 @@ function Harness(
       canUndo: props.canUndo ?? true,
       canRedo: props.canRedo ?? true,
     }),
+  }
+  useKeyboardShortcuts({
+    isEditing: props.isEditing,
+    commands: [
+      bindings.selectCommands.selectAll,
+      bindings.selectCommands.clearSelection,
+      ...Object.values(bindings.clipboardCommands),
+      bindings.historyCommands.undo,
+      bindings.historyCommands.redo,
+      bindings.deleteCommand,
+    ],
   })
   return null
 }

@@ -486,10 +486,7 @@ export default function App() {
     else void dispatchCommand(registry.settings)
   }
   useKeyboardShortcuts({
-    historyCommands: bindings.history,
-    selectCommands: bindings.select,
-    clipboardCommands: bindings.clipboard,
-    deleteCommand: bindings.mutations.delete,
+    commands: registry.keyboardCommands,
     isEditing:
       workspace.recipeWindow ||
       guard.asking ||

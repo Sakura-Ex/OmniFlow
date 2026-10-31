@@ -305,8 +305,14 @@ function Harness({ calculate = async () => {} }: { calculate?: () => Promise<voi
       status: { kind: canvas.calculationStatus },
     }
   useKeyboardShortcuts({
-    ...otherActions,
-    deleteCommand: canvasMutationCommands.delete,
+    commands: [
+      otherActions.selectCommands.selectAll,
+      otherActions.selectCommands.clearSelection,
+      ...Object.values(otherActions.clipboardCommands),
+      otherActions.historyCommands.undo,
+      otherActions.historyCommands.redo,
+      canvasMutationCommands.delete,
+    ],
     isEditing: currentGuard.asking || traceMode !== null || openMenu !== null,
   })
   const apply: Parameters<typeof RecoverySnapshotsDialog>[0]['onApply'] = snapshot => {
