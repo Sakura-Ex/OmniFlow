@@ -1,3 +1,4 @@
+import { canvasShortcuts } from '../commands/shortcutMetadata'
 import { useRef } from 'react'
 import { dispatchCommand, isCommandAvailable, type Command } from '../commands/command'
 import type { ComponentProps, KeyboardEvent, RefObject } from 'react'
@@ -129,60 +130,59 @@ export function MenuBar(props: MenuBarProps) {
             icon: command.icon,
             action: command.run ? () => dispatchCommand(command) : undefined,
             disabled: !isCommandAvailable(command),
-            shortcut: command.shortcut ? shortcut(command.shortcut) : undefined,
           },
     ),
     edit: [
       {
-        label: t('action.undo'),
+        label: t(canvasShortcuts.undo.labelKey),
         icon: 'undo',
         action: props.undo,
-        shortcut: shortcut('Z'),
+        shortcut: shortcut(canvasShortcuts.undo.keys),
         disabled: props.canUndo === false,
       },
       {
-        label: t('action.redo'),
+        label: t(canvasShortcuts.redo.labelKey),
         icon: 'redo',
         action: props.redo,
-        shortcut: shortcut('Shift+Z / Y'),
+        shortcut: shortcut(canvasShortcuts.redo.keys),
         disabled: props.canRedo === false,
       },
       null,
       {
-        label: t('action.cut'),
+        label: t(canvasShortcuts.cut.labelKey),
         icon: 'cut',
         action: props.handleCut,
-        shortcut: shortcut('X'),
+        shortcut: shortcut(canvasShortcuts.cut.keys),
         disabled: !hasSelectedNodes,
       },
       {
-        label: t('action.copy'),
+        label: t(canvasShortcuts.copy.labelKey),
         icon: 'copy',
         action: async () => {
           await props.handleCopy()
         },
-        shortcut: shortcut('C'),
+        shortcut: shortcut(canvasShortcuts.copy.keys),
         disabled: !hasSelectedNodes,
       },
       {
-        label: t('action.paste'),
+        label: t(canvasShortcuts.paste.labelKey),
         icon: 'paste',
         action: props.handlePaste,
-        shortcut: shortcut('V'),
+        shortcut: shortcut(canvasShortcuts.paste.keys),
       },
       {
-        label: t('action.duplicate'),
+        label: t(canvasShortcuts.duplicate.labelKey),
         icon: 'duplicate',
         action: props.handleDuplicate,
-        shortcut: shortcut('D'),
+        shortcut: shortcut(canvasShortcuts.duplicate.keys),
         disabled: !hasSelectedNodes,
       },
       null,
       {
-        label: t('action.delete'),
+        label: t(canvasShortcuts.delete.labelKey),
         icon: 'trash',
         action: props.handleDeleteSelected,
-        shortcut: 'Del / ⌫',
+        shortcut: shortcut(canvasShortcuts.delete.keys),
         disabled: !hasSelection,
         danger: true,
       },
@@ -217,17 +217,17 @@ export function MenuBar(props: MenuBarProps) {
     ],
     select: [
       {
-        label: t('action.selectAll'),
+        label: t(canvasShortcuts.selectAll.labelKey),
         icon: 'selectAll',
         action: props.handleSelectAll,
-        shortcut: shortcut('A'),
+        shortcut: shortcut(canvasShortcuts.selectAll.keys),
         disabled: !hasCanvasContent,
       },
       {
-        label: t('action.clearSelection'),
+        label: t(canvasShortcuts.clearSelection.labelKey),
         icon: 'clearSelection',
         action: props.handleClearSelection,
-        shortcut: 'Esc',
+        shortcut: shortcut(canvasShortcuts.clearSelection.keys),
         disabled: !hasSelection,
       },
       {

@@ -7,7 +7,6 @@ export interface Command {
   id: string
   labelKey: UiTranslationKey
   icon: ComponentProps<typeof Icon>['name']
-  shortcut?: string
   enabled?: boolean
   run?: () => void | Promise<void>
 }

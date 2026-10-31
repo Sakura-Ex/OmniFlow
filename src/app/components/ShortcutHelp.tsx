@@ -1,18 +1,9 @@
 import { useEffect, useRef } from 'react'
 import { Icon } from '@/common/components/Icon'
-import { useTranslation, type UiTranslationKey } from '@/common/i18n'
+import { useTranslation } from '@/common/i18n'
+import { canvasShortcuts } from '../commands/shortcutMetadata'
 import styles from './ShortcutHelp.module.css'
 import { shortcutLabel } from './shortcutLabel'
-
-const shortcuts: Array<[UiTranslationKey, string]> = [
-  ['action.undo', 'Z'],
-  ['action.redo', 'Shift+Z / Y'],
-  ['action.copy', 'C'],
-  ['action.cut', 'X'],
-  ['action.paste', 'V'],
-  ['action.duplicate', 'D'],
-  ['action.selectAll', 'A'],
-]
 
 /** Show only shortcuts supported by the canvas command handler.
  * @param props - Dialog close action.
@@ -22,11 +13,6 @@ const shortcuts: Array<[UiTranslationKey, string]> = [
 export function ShortcutHelp({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation()
   const dialog = useRef<HTMLDialogElement>(null)
-  const labels: Array<readonly [UiTranslationKey, string]> = [
-    ...shortcuts.map(([key, chord]) => [key, shortcutLabel(chord)] as const),
-    ['action.clearSelection', 'Escape'],
-    ['action.delete', 'Delete / Backspace'],
-  ]
   useEffect(() => {
     const element = dialog.current,
       focus = document.activeElement
@@ -54,11 +40,11 @@ export function ShortcutHelp({ onClose }: { onClose: () => void }) {
       </header>
       <p>{t('help.shortcutsHint')}</p>
       <dl>
-        {labels.map(([key, chord]) => (
-          <div key={key}>
-            <dt>{t(key)}</dt>
+        {Object.values(canvasShortcuts).map(shortcut => (
+          <div key={shortcut.labelKey}>
+            <dt>{t(shortcut.labelKey)}</dt>
             <dd>
-              <kbd>{chord}</kbd>
+              <kbd>{shortcutLabel(shortcut.keys, false)}</kbd>
             </dd>
           </div>
         ))}

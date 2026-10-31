@@ -1,8 +1,21 @@
 import { useEffect } from 'react'
+import { matchesShortcut, type ShortcutKey } from '@/common/utils/keyboardShortcut'
+
+/** Existing callback identities; application metadata supplies their key alternatives. */
+export type CanvasShortcutAction =
+  | 'undo'
+  | 'redo'
+  | 'selectAll'
+  | 'clearSelection'
+  | 'copy'
+  | 'cut'
+  | 'paste'
+  | 'duplicate'
+  | 'delete'
 
 /** Parameters for the `useKeyboardShortcuts` hook. */
 type UseKeyboardShortcutsParams = {
-  takeSnapshot: () => void
+  shortcuts: Readonly<Record<CanvasShortcutAction, { keys: readonly ShortcutKey[] }>>
   undo: () => void
   redo: () => void
   handleSelectAll: () => void
@@ -20,7 +33,7 @@ type UseKeyboardShortcutsParams = {
  * Ctrl+D, Ctrl+A, Delete, Escape, etc.).
  *
  * @param root0 - Hook parameters.
- * @param root0.takeSnapshot - Pushes the current state onto the undo stack.
+ * @param root0.shortcuts - Key metadata supplied by the application command surface.
  * @param root0.undo - Undo callback.
  * @param root0.redo - Redo callback.
  * @param root0.handleSelectAll - Select-all callback.
@@ -33,7 +46,7 @@ type UseKeyboardShortcutsParams = {
  * @param root0.isEditing - When `true`, keyboard shortcuts are suppressed.
  */
 export function useKeyboardShortcuts({
-  takeSnapshot,
+  shortcuts,
   undo,
   redo,
   handleSelectAll,
@@ -67,34 +80,31 @@ export function useKeyboardShortcuts({
         return
       }
 
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+      const matches = (action: CanvasShortcutAction) => matchesShortcut(e, shortcuts[action].keys)
+      if (matches('selectAll')) {
         e.preventDefault()
         handleSelectAll()
-      } else if (e.key === 'Escape') {
+      } else if (matches('clearSelection')) {
         handleClearSelection()
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
+      } else if (matches('copy')) {
         e.preventDefault()
         void handleCopy()
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'x') {
+      } else if (matches('cut')) {
         e.preventDefault()
         void handleCut()
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v') {
+      } else if (matches('paste')) {
         e.preventDefault()
         void handlePaste()
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
+      } else if (matches('duplicate')) {
         e.preventDefault()
         handleDuplicate()
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+      } else if (matches('undo')) {
         e.preventDefault()
-        if (e.shiftKey) {
-          redo()
-        } else {
-          undo()
-        }
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+        undo()
+      } else if (matches('redo')) {
         e.preventDefault()
         redo()
-      } else if (e.key === 'Delete' || e.key === 'Backspace') {
+      } else if (matches('delete')) {
         e.preventDefault()
         onDelete()
       }
@@ -112,7 +122,7 @@ export function useKeyboardShortcuts({
     isEditing,
     onDelete,
     redo,
-    takeSnapshot,
+    shortcuts,
     undo,
   ])
 }

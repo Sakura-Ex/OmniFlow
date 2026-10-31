@@ -1,3 +1,4 @@
+import { canvasShortcuts } from '@/app/commands/shortcutMetadata'
 import { useFileCommands } from '@/app/commands/useFileCommands'
 import { runAuthorizedDocumentOperation } from '@/app/document/authorizedDocumentOperation'
 import type { GraphNode as RFNode } from '@/common/types/graphNode'
@@ -523,7 +524,7 @@ export default function App() {
   })
 
   useKeyboardShortcuts({
-    takeSnapshot,
+    shortcuts: canvasShortcuts,
     undo: () => guard.request(undo),
     redo: () => guard.request(redo),
     handleSelectAll: () => guard.request(handleSelectAll),

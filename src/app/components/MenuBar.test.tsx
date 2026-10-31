@@ -53,6 +53,13 @@ it.each([
   ).toBe(true)
   expect(help).toContain(`<kbd>${modifier}+A</kbd>`)
   expect(help).toContain(`<kbd>${modifier}+Shift+Z / ${modifier}+Y</kbd>`)
+  expect(help).toContain('<kbd>Delete / Backspace</kbd>')
+  expect(help).toContain('<kbd>Escape</kbd>')
+  for (const label of ['action.deleteDel / ⌫', 'action.clearSelectionEsc']) {
+    expect([...menu.controls, ...select.controls].some(control => text(control) === label)).toBe(
+      true,
+    )
+  }
 })
 
 it.each([

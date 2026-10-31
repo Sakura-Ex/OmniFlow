@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { createElement } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { mount } from '../../../../tests/helpers/reactDom'
-import { useKeyboardShortcuts } from './useKeyboardShortcuts'
+import { mount } from '../../../tests/helpers/reactDom'
+import { useKeyboardShortcuts } from '@/features/canvas/hooks/useKeyboardShortcuts'
+import { canvasShortcuts } from './shortcutMetadata'
 
 /** Hook props shared by the real React harness. */
 type Params = Parameters<typeof useKeyboardShortcuts>[0]
@@ -12,7 +13,6 @@ type Params = Parameters<typeof useKeyboardShortcuts>[0]
  */
 function callbacks() {
   return {
-    takeSnapshot: vi.fn(),
     undo: vi.fn(),
     redo: vi.fn(),
     handleSelectAll: vi.fn(),
@@ -30,8 +30,8 @@ function callbacks() {
  * @param props - Current shortcut callbacks and editing state.
  * @returns No rendered UI.
  */
-function Harness(props: Params) {
-  useKeyboardShortcuts(props)
+function Harness(props: Omit<Params, 'shortcuts'> & Partial<Pick<Params, 'shortcuts'>>) {
+  useKeyboardShortcuts({ ...props, shortcuts: props.shortcuts ?? canvasShortcuts })
   return null
 }
 
@@ -178,4 +178,33 @@ it('stops consuming keyboard events after unmount', () => {
   expect(press('z', document.body, { ctrlKey: true }).defaultPrevented).toBe(false)
   expect(actions.onDelete).toHaveBeenCalledOnce()
   expect(actions.undo).not.toHaveBeenCalled()
+})
+
+it('uses the supplied keys instead of interpreting labels or retaining old copy keys', () => {
+  const { actions, render } = register()
+  render(
+    createElement(Harness, {
+      ...actions,
+      isEditing: false,
+      shortcuts: { ...canvasShortcuts, copy: { keys: [{ key: 'K', primary: true }] } },
+    }),
+  )
+  expect(press('c', document.body, { ctrlKey: true }).defaultPrevented).toBe(false)
+  expect(actions.handleCopy).not.toHaveBeenCalled()
+  expect(press('k', document.body, { metaKey: true }).defaultPrevented).toBe(true)
+  expect(actions.handleCopy).toHaveBeenCalledOnce()
+})
+
+it('retains plain-key consumption and the existing permissive modifier combinations', () => {
+  const { actions } = register()
+  expect(press('Escape').defaultPrevented).toBe(false)
+  expect(actions.handleClearSelection).toHaveBeenCalledOnce()
+  for (const key of ['Delete', 'Backspace'])
+    expect(press(key, document.body, { ctrlKey: true, shiftKey: true }).defaultPrevented).toBe(true)
+  expect(actions.onDelete).toHaveBeenCalledTimes(2)
+  expect(press('c').defaultPrevented).toBe(false)
+  expect(
+    press('C', document.body, { metaKey: true, shiftKey: true, altKey: true }).defaultPrevented,
+  ).toBe(true)
+  expect(actions.handleCopy).toHaveBeenCalledOnce()
 })
