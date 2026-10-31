@@ -1,3 +1,8 @@
+import { CoreResultSummary } from '@/features/canvas/components/CoreResultSummary'
+import { useViewCommands } from './useViewCommands'
+import { useEdgeDisplayStore } from '@/features/settings/edgeDisplay.store'
+import { ConstructionReportDialog } from '../workspace/ConstructionReportDialog'
+import { ParameterScanDialog } from '../workspace/ParameterScanDialog'
 // @vitest-environment jsdom
 import { fixtureValue } from '../../../fixtures/assertions'
 import { createAddCommands } from './addCommands'
@@ -5,7 +10,7 @@ import { createCanvasMutationCommands } from './canvasMutationCommands'
 import { createClipboardCommands } from './clipboardCommands'
 import { dispatchCommand } from './command'
 import { useArrangeCommands } from './useArrangeCommands'
-import type { Node } from 'reactflow'
+import type { FitViewOptions, Node, ReactFlowInstance } from 'reactflow'
 import { useSelectCommands } from './useSelectCommands'
 import { NetworkTraceDialog } from '../workspace/NetworkTraceDialog'
 import { useClipboard } from '@/features/file-io/hooks/useClipboard'
@@ -50,6 +55,13 @@ const initialSettings = useSettingsStore.getState()
 const initialRecipes = useRecipeStore.getState()
 const initialRegistry = useGlobalResourceTable.getState()
 const initialDisplay = useNodeDisplayStore.getState()
+const initialEdgeDisplay = useEdgeDisplayStore.getState()
+const viewFlow = {
+  fitView: vi.fn<(options?: FitViewOptions) => void>(),
+  zoomTo: vi.fn<(zoom: number) => void>(),
+  getViewport: vi.fn(() => ({ x: 37, y: -12, zoom: 0.65 })),
+  setViewport: vi.fn(),
+}
 let guard: ReturnType<typeof useEditorGuard>, history: ReturnType<typeof useUndoRedo>
 let session: ReturnType<typeof useDocumentSession>, workspace: ReturnType<typeof useWorkspace>
 let arrange: ReturnType<typeof useArrangeCommands>
@@ -64,6 +76,14 @@ let view: ReturnType<typeof mount> | undefined
 const readText = vi.fn<() => Promise<string>>()
 const writeText = vi.fn<(text: string) => Promise<void>>()
 beforeEach(async () => {
+  viewFlow.fitView.mockClear()
+  viewFlow.zoomTo.mockClear()
+  viewFlow.getViewport.mockClear()
+  viewFlow.setViewport.mockClear()
+  useNodeDisplayStore.getState().restoreMode('compact')
+  useEdgeDisplayStore.setState({ showLabels: true })
+  localStorage.removeItem('omniflow.ui.nodeDisplayMode')
+  localStorage.removeItem('omniflow.ui.edgeLabels')
   getMeasuredNodes.mockClear()
   groupRejected.mockClear()
   clipboardCompletions.mockClear()
@@ -90,6 +110,7 @@ afterEach(() => {
   useRecipeStore.setState(initialRecipes, true)
   useGlobalResourceTable.setState(initialRegistry, true)
   useNodeDisplayStore.setState(initialDisplay, true)
+  useEdgeDisplayStore.setState(initialEdgeDisplay, true)
   vi.restoreAllMocks()
 })
 
@@ -103,10 +124,11 @@ function Harness() {
   const currentSession = useDocumentSession()
   const nodesRef = useRef(canvas.nodes),
     edgesRef = useRef(canvas.edges)
+  const flow = useRef(viewFlow as unknown as ReactFlowInstance)
   const currentWorkspace = useWorkspace({
     nodes: canvas.nodes,
     edges: canvas.edges,
-    flow: useRef(null),
+    flow,
     request: currentGuard.request,
     activate: () => {},
   })
@@ -217,6 +239,14 @@ function Harness() {
   useLayoutEffect(() => {
     arrange = arrangeMenu
   })
+  const viewMenu = useViewCommands({
+    ...canvas,
+    request: currentGuard.request,
+    canReturn: currentWorkspace.canReturn,
+    returnView: currentWorkspace.returnView,
+    fitView: options => flow.current.fitView(options),
+    zoomTo: zoom => flow.current.zoomTo(zoom),
+  })
   const noop = () => {}
   const otherActions: Omit<MenuBarProps, 'fileCommands' | 'menuRef' | 'openMenu' | 'setOpenMenu'> =
     {
@@ -236,7 +266,7 @@ function Harness() {
       arrangeCommands: arrangeMenu.commands,
       canvasMutationCommands,
       addCommands: createAddCommands(operations),
-      handleFitView: noop,
+      viewCommands: viewMenu.commands,
       handleCalculate: async () => {},
       onOpenSettings: noop,
     }
@@ -262,13 +292,16 @@ function Harness() {
         menuRef={useRef<HTMLDivElement>(null)}
         openMenu={openMenu}
         setOpenMenu={setOpenMenu}
-        hasSelection={
-          canvas.nodes.some(node => node.selected) || canvas.edges.some(edge => edge.selected)
-        }
-        hasCanvasContent={canvas.nodes.length > 0}
         isDirty={canvas.isDirty}
         documentName={file.activeDocumentName}
       />
+      <CoreResultSummary showDetails={viewMenu.showResults} onShowDetails={viewMenu.openResults} />
+      <output data-view-results>{String(viewMenu.showResults)}</output>
+      <output data-problem-request>{viewMenu.problemBrowserRequest}</output>
+      {viewMenu.showConstructionReport && (
+        <ConstructionReportDialog onClose={viewMenu.closeConstructionReport} />
+      )}
+      {viewMenu.showParameterScan && <ParameterScanDialog onClose={viewMenu.closeParameterScan} />}
       {arrangeMenu.layoutFailure && (
         <output data-layout-failure>{arrangeMenu.layoutFailure}</output>
       )}

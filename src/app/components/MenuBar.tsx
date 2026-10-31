@@ -1,3 +1,4 @@
+import type { ViewCommands } from '../commands/viewCommands'
 import type { AddCommands } from '../commands/addCommands'
 import type { ArrangeCommands } from '../commands/arrangeCommands'
 import type { CanvasMutationCommands } from '../commands/canvasMutationCommands'
@@ -11,8 +12,6 @@ import { Icon } from '@/common/components/Icon'
 import { useTranslation } from '@/common/i18n'
 import styles from './MenuBar.module.css'
 import { shortcutLabel as shortcut } from './shortcutLabel'
-import { useNodeDisplayStore } from '@/features/settings/nodeDisplay.store'
-import { NODE_DISPLAY_MODES } from '@/common/types/nodeDisplay'
 
 /** Optional capabilities stay visibly unavailable until a real handler is supplied. */
 export type MenuBarProps = {
@@ -28,30 +27,17 @@ export type MenuBarProps = {
   selectCommands: SelectCommands
   canvasMutationCommands: CanvasMutationCommands
   addCommands: AddCommands
-  handleFitView: () => void
+  viewCommands: ViewCommands
   handleCalculate: () => Promise<void>
   onOpenSettings: () => void
   arrangeCommands: ArrangeCommands
-  handleFocusSelection?: () => void
-  handleZoom100?: () => void
-  onOpenParameterScan?: () => void
-  onOpenConstructionReport?: () => void
-  onOpenProblems?: () => void
-  onReturnView?: () => void
-  canReturnView?: boolean
   onToggleObjects?: () => void
   onToggleProperties?: () => void
   showObjects?: boolean
   showProperties?: boolean
-  onToggleResults?: () => void
-  onToggleEdgeLabels?: () => void
   onOpenShortcuts?: () => void
   onOpenGuide?: () => void
   onOpenAbout?: () => void
-  showResults?: boolean
-  showEdgeLabels?: boolean
-  hasSelection?: boolean
-  hasCanvasContent?: boolean
   isCalculating?: boolean
   status?: {
     kind: 'idle' | 'running' | 'success' | 'feasible' | 'stale' | 'error' | 'retained'
@@ -82,22 +68,16 @@ const menuIds = [...mainMenuIds, ...utilityMenuIds] as const
  */
 export function MenuBar(props: MenuBarProps) {
   const { t } = useTranslation()
-  const nodeDisplayMode = useNodeDisplayStore(state => state.mode)
   const triggers = useRef<Record<string, HTMLButtonElement | null>>({})
-  const {
-    openMenu,
-    setOpenMenu,
-    menuRef,
-    handleMenuAction,
-    hasSelection = true,
-    hasCanvasContent = true,
-  } = props
+  const { openMenu, setOpenMenu, menuRef, handleMenuAction } = props
   const commandItem = (command: Command | null): MenuAction | null =>
     command === null
       ? null
       : {
           danger: command.danger,
           checked: command.checked,
+          radio: command.radio,
+          groupLabel: command.groupLabelKey ? t(command.groupLabelKey) : undefined,
           label: t(command.labelKey),
           icon: command.icon,
           action: command.run ? () => dispatchCommand(command) : undefined,
@@ -165,55 +145,18 @@ export function MenuBar(props: MenuBarProps) {
       commandItem(props.addCommands.customRecipe),
     ],
     view: [
-      {
-        label: t('action.fitView'),
-        icon: 'fitView',
-        action: props.handleFitView,
-        disabled: !hasCanvasContent,
-      },
-      {
-        label: t('action.focusSelection'),
-        icon: 'fitView',
-        action: props.handleFocusSelection,
-        disabled: !hasSelection,
-      },
-      {
-        label: t('action.returnView'),
-        icon: 'undo',
-        action: props.onReturnView,
-        disabled: !props.canReturnView,
-      },
-      { label: t('action.zoom100'), icon: 'fitView', action: props.handleZoom100 },
-      { label: t('action.locateProblemNodes'), icon: 'warning', action: props.onOpenProblems },
-      { label: t('build.title'), icon: 'folder', action: props.onOpenConstructionReport },
-      {
-        label: t('scan.title'),
-        icon: 'settings',
-        action: props.onOpenParameterScan,
-        disabled: !hasCanvasContent,
-      },
+      commandItem(props.viewCommands.fitView),
+      commandItem(props.viewCommands.focusSelection),
+      commandItem(props.viewCommands.returnView),
+      commandItem(props.viewCommands.zoom100),
+      commandItem(props.viewCommands.locateProblems),
+      commandItem(props.viewCommands.constructionReport),
+      commandItem(props.viewCommands.parameterScan),
       null,
-      {
-        label: t('action.results'),
-        icon: 'check',
-        action: props.onToggleResults,
-        checked: props.showResults,
-      },
-      {
-        label: t('action.edgeLabels'),
-        icon: 'link',
-        action: props.onToggleEdgeLabels,
-        checked: props.showEdgeLabels,
-      },
+      commandItem(props.viewCommands.results),
+      commandItem(props.viewCommands.edgeLabels),
       null,
-      ...NODE_DISPLAY_MODES.map((mode, index): MenuAction => ({
-        label: t(`nodeDisplay.${mode}`),
-        icon: 'selectAll',
-        radio: true,
-        groupLabel: index === 0 ? t('nodeDisplay.label') : undefined,
-        checked: nodeDisplayMode === mode,
-        action: () => useNodeDisplayStore.getState().selectMode(mode),
-      })),
+      ...props.viewCommands.nodeDisplay.map(commandItem),
     ],
     layout: [
       {

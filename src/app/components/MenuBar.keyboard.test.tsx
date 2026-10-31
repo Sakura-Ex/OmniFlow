@@ -1,3 +1,4 @@
+import { createViewCommands } from '../commands/viewCommands'
 // @vitest-environment jsdom
 import { createAddCommands } from '../commands/addCommands'
 import { createArrangeCommands } from '../commands/arrangeCommands'
@@ -96,7 +97,14 @@ function MenuHarness(props: { initial?: string | null; overrides?: Partial<MenuB
         handleAddSplitter: noop,
         handleAddCustomRecipe: noop,
       })}
-      handleFitView={noop}
+      viewCommands={createViewCommands({
+        nodes: [],
+        edges: [],
+        canReturn: false,
+        showResults: true,
+        showEdgeLabels: true,
+        nodeDisplayMode: 'compact',
+      })}
       handleCalculate={asyncNoop}
       onOpenSettings={noop}
       handleMenuAction={action => {

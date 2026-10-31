@@ -1,3 +1,4 @@
+import { useViewCommands } from '@/app/commands/useViewCommands'
 import { createAddCommands } from '@/app/commands/addCommands'
 import { createHistoryCommands } from '@/app/commands/historyCommands'
 import { createClipboardCommands } from '@/app/commands/clipboardCommands'
@@ -56,7 +57,6 @@ import { useTheme } from '@/hooks/useTheme'
 import { useClickOutside } from '@/hooks/useClickOutside'
 import { useCanvasOperations } from '@/features/canvas/hooks/useCanvasOperations'
 import { useClipboard } from '@/features/file-io/hooks/useClipboard'
-import { useEdgeDisplayStore } from '@/features/settings/edgeDisplay.store'
 import { useFileIO } from '@/features/file-io/hooks/useFileIO'
 import { createCanvasMutationCommands } from '@/app/commands/canvasMutationCommands'
 import { useKeyboardShortcuts } from '@/app/commands/useKeyboardShortcuts'
@@ -194,8 +194,6 @@ export default function App() {
   const setEdges = useCallback((value: RFEdge[]) => _setEdges(value), [_setEdges])
   const [openMenu, setOpenMenu] = useState<string | null>(null)
   const [showShortcuts, setShowShortcuts] = useState(false)
-  const [showResults, setShowResults] = useState(true)
-  const showEdgeLabels = useEdgeDisplayStore(state => state.showLabels)
   const calculationStatus = useCanvasStore(state => state.calculationStatus)
   const isDirty = useCanvasStore(state => state.isDirty)
   const groups = useCanvasStore(state => state.groups)
@@ -527,9 +525,28 @@ export default function App() {
       openMenu !== null,
   })
 
-  const handleFitView = useCallback(() => {
-    reactFlowRef.current?.fitView({ padding: 0.2 })
-  }, [])
+  const {
+    commands: viewCommands,
+    showResults,
+    showConstructionReport,
+    showParameterScan,
+    problemBrowserRequest,
+    openResults,
+    closeConstructionReport,
+    closeParameterScan,
+  } = useViewCommands({
+    nodes,
+    edges,
+    request: guard.request,
+    canReturn: workspace.canReturn,
+    returnView: workspace.returnView,
+    fitView: options => {
+      void reactFlowRef.current?.fitView(options)
+    },
+    zoomTo: zoom => {
+      void reactFlowRef.current?.zoomTo(zoom)
+    },
+  })
 
   const handleMenuAction = useCallback((action: () => void) => {
     action()
@@ -542,7 +559,6 @@ export default function App() {
 
   useClickOutside(menuRef, () => setOpenMenu(null))
 
-  const [problemBrowserRequest, setProblemBrowserRequest] = useState(0)
   const applySavedDocument = (document: PersistedCanvasDocument) => {
     nodesRef.current = applyDocumentSnapshot(document, commitEdit, {
       setNodes,
@@ -556,10 +572,8 @@ export default function App() {
     closeNetworkInspection()
     clearProblemLocation()
   }
-  const [showConstructionReport, setShowConstructionReport] = useState(false)
   const [helpPage, setHelpPage] = useState<'guide' | 'about' | null>(null)
   const [loadedGraphToFit, setLoadedGraphToFit] = useState<RFNode[] | null>(null)
-  const [showParameterScan, setShowParameterScan] = useState(false)
   const [trialLimit, setTrialLimit] = useState<string | null>(null)
   const [supplyTarget, setSupplyTarget] = useState<RecipeSupplyAddress | null>(null)
   const handleNewDocument = useCallback(() => {
@@ -685,9 +699,7 @@ export default function App() {
             />
           )}
           {helpPage && <ProductHelpDialog page={helpPage} onClose={() => setHelpPage(null)} />}
-          {showConstructionReport && (
-            <ConstructionReportDialog onClose={() => setShowConstructionReport(false)} />
-          )}
+          {showConstructionReport && <ConstructionReportDialog onClose={closeConstructionReport} />}
           {supplyTarget && (
             <RecipeSupplyDialog
               address={supplyTarget}
@@ -706,7 +718,7 @@ export default function App() {
               }}
             />
           )}
-          {showParameterScan && <ParameterScanDialog onClose={() => setShowParameterScan(false)} />}
+          {showParameterScan && <ParameterScanDialog onClose={closeParameterScan} />}
           {trialLimit !== null && (
             <ConstraintTrialDialog
               limitId={trialLimit || undefined}
@@ -794,10 +806,6 @@ export default function App() {
                   fileCommands={fileCommands}
                   isDirty={isDirty}
                   documentName={activeDocumentName}
-                  hasCanvasContent={nodes.length > 0}
-                  hasSelection={
-                    nodes.some(node => node.selected) || edges.some(edge => edge.selected)
-                  }
                   arrangeCommands={arrangeCommands}
                   isCalculating={calculationStatus === 'running'}
                   status={{ kind: calculationStatus }}
@@ -814,38 +822,9 @@ export default function App() {
                             : null,
                         )
                   }
-                  showEdgeLabels={showEdgeLabels}
-                  onToggleEdgeLabels={() => useEdgeDisplayStore.getState().toggle()}
-                  onOpenConstructionReport={() =>
-                    guard.request(() => setShowConstructionReport(true))
-                  }
-                  onOpenParameterScan={() => guard.request(() => setShowParameterScan(true))}
-                  onOpenProblems={() => setProblemBrowserRequest(value => value + 1)}
-                  onReturnView={workspace.returnView}
-                  canReturnView={workspace.canReturn}
-                  showResults={showResults}
-                  onToggleResults={() => setShowResults(value => !value)}
                   onOpenShortcuts={() => setShowShortcuts(true)}
                   onOpenGuide={() => setHelpPage('guide')}
                   onOpenAbout={() => setHelpPage('about')}
-                  handleFocusSelection={() => {
-                    const selected = new Set(
-                      nodes.filter(node => node.selected).map(node => node.id),
-                    )
-                    edges
-                      .filter(edge => edge.selected)
-                      .forEach(edge => {
-                        selected.add(edge.source)
-                        selected.add(edge.target)
-                      })
-                    void reactFlowRef.current?.fitView({
-                      nodes: nodes.filter(node => selected.has(node.id)),
-                      padding: 0.3,
-                    })
-                  }}
-                  handleZoom100={() => {
-                    void reactFlowRef.current?.zoomTo(1)
-                  }}
                   menuRef={menuRef}
                   openMenu={openMenu}
                   setOpenMenu={setOpenMenu}
@@ -855,7 +834,7 @@ export default function App() {
                   selectCommands={selectCommands}
                   canvasMutationCommands={canvasMutationCommands}
                   addCommands={addCommands}
-                  handleFitView={handleFitView}
+                  viewCommands={viewCommands}
                   handleCalculate={handleCalculate}
                   onOpenSettings={() => guard.request(() => setShowSettings(true))}
                 />
@@ -913,10 +892,7 @@ export default function App() {
                   />
                 </div>
               </div>
-              <CoreResultSummary
-                showDetails={showResults}
-                onShowDetails={() => setShowResults(true)}
-              />
+              <CoreResultSummary showDetails={showResults} onShowDetails={openResults} />
               {networkInspection.address && (
                 <NetworkOverviewPanel
                   inspection={networkInspection}

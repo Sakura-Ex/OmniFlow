@@ -1,3 +1,4 @@
+import { createViewCommands } from '../commands/viewCommands'
 import { createAddCommands } from '../commands/addCommands'
 import { createArrangeCommands } from '../commands/arrangeCommands'
 import { createSelectCommands } from '../commands/selectCommands'
@@ -17,17 +18,6 @@ vi.mock('react', async original => ({
   useRef: (current: unknown) => ({ current }),
 }))
 vi.mock('@/common/i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
-vi.mock('@/features/settings/nodeDisplay.store', async original => {
-  const module = await original<typeof import('@/features/settings/nodeDisplay.store')>()
-  return {
-    ...module,
-    useNodeDisplayStore: Object.assign(
-      (select: (state: ReturnType<typeof module.useNodeDisplayStore.getState>) => unknown) =>
-        select(module.useNodeDisplayStore.getState()),
-      module.useNodeDisplayStore,
-    ),
-  }
-})
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -178,7 +168,14 @@ function productionCommands(
       handleAddSplitter: noop,
       handleAddCustomRecipe: noop,
     }),
-    handleFitView: noop,
+    viewCommands: createViewCommands({
+      nodes: [],
+      edges: [],
+      canReturn: false,
+      showResults: true,
+      showEdgeLabels: true,
+      nodeDisplayMode: 'compact',
+    }),
     handleCalculate: asyncNoop,
     onOpenSettings: noop,
     arrangeCommands: createArrangeCommands({

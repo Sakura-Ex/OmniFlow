@@ -12,6 +12,8 @@ export interface Command {
   enabled?: boolean
   danger?: boolean
   checked?: boolean
+  radio?: boolean
+  groupLabelKey?: UiTranslationKey
   run?: () => void | Promise<void>
 }
 
