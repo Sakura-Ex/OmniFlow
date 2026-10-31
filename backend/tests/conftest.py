@@ -18,7 +18,7 @@ def client():
 def production_graph():
     """Provide an explicit conserved 10/s ore-to-plate mathematical model."""
     return {
-        "schema_version": "omniflow.lp.v2", "request_id": "production",
+        "schema_version": "omniflow.solver.lp.v2", "request_id": "production",
         "document_revision": 1, "compiler_fingerprint": "production:v2",
         "variables": [{"id": name, "lower": 0, "upper": upper}
                       for name, upper in [("source", 10), ("operation", None), ("delivery", None)]],

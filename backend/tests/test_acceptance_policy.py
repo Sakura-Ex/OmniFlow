@@ -25,7 +25,7 @@ def test_v1_requests_are_rejected_atomically(client, production_graph):
     production_graph['schema_version'] = 'omniflow.lp.v1'
     result = client.post('/api/calculate', json=production_graph)
     assert result.status_code == 422
-    assert result.json()['schema_version'] == 'omniflow.lp.v2'
+    assert result.json()['schema_version'] == 'omniflow.solver.lp.v2'
     assert result.json()['status'] == 'invalid_model'
 
 

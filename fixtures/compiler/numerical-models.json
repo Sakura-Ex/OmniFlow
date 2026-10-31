@@ -2,7 +2,7 @@
   {
     "id": "numeric-recirculation",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "compiler-test",
       "document_revision": 1,
       "compiler_fingerprint": "network-v1:433a2a0",

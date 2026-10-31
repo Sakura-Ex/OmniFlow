@@ -2,7 +2,7 @@
   {
     "id": "T13-explicit-spill-enables-branch",
     "response": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "splitter-test",
       "document_revision": 1,
       "compiler_fingerprint": "network-v1:ad4a6c00",
@@ -224,7 +224,7 @@
   {
     "id": "T14-fractional-operation-and-catalyst",
     "response": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "compiler-test",
       "document_revision": 1,
       "compiler_fingerprint": "network-v1:a3edaec2",
@@ -426,7 +426,7 @@
   {
     "id": "T24-idle-automatic-installation",
     "response": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "compiler-test",
       "document_revision": 1,
       "compiler_fingerprint": "network-v1:c9e1b0be",
@@ -608,7 +608,7 @@
   {
     "id": "T24-idle-fixed-installation",
     "response": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "compiler-test",
       "document_revision": 1,
       "compiler_fingerprint": "network-v1:64bc275b",
@@ -790,7 +790,7 @@
   {
     "id": "T18-dispatchable-power-100-capacity-60-load",
     "response": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "compiler-test",
       "document_revision": 1,
       "compiler_fingerprint": "network-v1:fa1bccf9",

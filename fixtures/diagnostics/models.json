@@ -2,7 +2,7 @@
   {
     "id": "T03",
     "original": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "compiler-test",
       "document_revision": 1,
       "compiler_fingerprint": "network-v1:dee47da3",
@@ -80,7 +80,7 @@
       }
     },
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "diagnostic-T03",
       "document_revision": 1,
       "compiler_fingerprint": "network-v1:dee47da3:diagnostic",
@@ -219,7 +219,7 @@
   {
     "id": "T04",
     "original": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "compiler-test",
       "document_revision": 1,
       "compiler_fingerprint": "network-v1:c393e0cd",
@@ -304,7 +304,7 @@
       }
     },
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "diagnostic-T04",
       "document_revision": 1,
       "compiler_fingerprint": "network-v1:c393e0cd:diagnostic",

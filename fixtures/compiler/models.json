@@ -2,7 +2,7 @@
   {
     "id": "T02-explicit-source",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "compiler-test",
       "document_revision": 1,
       "compiler_fingerprint": "network-v1:569329b8",
@@ -104,7 +104,7 @@
   {
     "id": "T04-closed-coproduct",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "compiler-test",
       "document_revision": 1,
       "compiler_fingerprint": "network-v1:3c127236",
@@ -213,7 +213,7 @@
   {
     "id": "T04-explicit-spill",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "compiler-test",
       "document_revision": 1,
       "compiler_fingerprint": "network-v1:cce2ac5b",
@@ -333,7 +333,7 @@
   {
     "id": "T03-exact-demand-infeasible",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "compiler-test",
       "document_revision": 1,
       "compiler_fingerprint": "network-v1:83314a66",
@@ -418,7 +418,7 @@
   {
     "id": "T05-capacity-is-upper-bound",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "compiler-test",
       "document_revision": 1,
       "compiler_fingerprint": "network-v1:21476edf",
@@ -530,7 +530,7 @@
   {
     "id": "T05-capacity-quantity-independent-of-cycle",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "compiler-test",
       "document_revision": 1,
       "compiler_fingerprint": "network-v1:ed622411",
@@ -642,7 +642,7 @@
   {
     "id": "T05-fixed-capacity-load-exceeds-available",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "compiler-test",
       "document_revision": 1,
       "compiler_fingerprint": "network-v1:a4dbf634",
@@ -744,7 +744,7 @@
   {
     "id": "T17-fixed-infrastructure-load",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "compiler-test",
       "document_revision": 1,
       "compiler_fingerprint": "network-v1:8d7be056",
@@ -846,7 +846,7 @@
   {
     "id": "T09-slow-recipe-product-priority",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "compiler-test",
       "document_revision": 1,
       "compiler_fingerprint": "network-v1:26f1e55a",
@@ -948,7 +948,7 @@
   {
     "id": "T23-fractional-throughput",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "compiler-test",
       "document_revision": 1,
       "compiler_fingerprint": "network-v1:c842cbe8",
@@ -1050,7 +1050,7 @@
   {
     "id": "T02-explicit-infinite-source",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "compiler-test",
       "document_revision": 1,
       "compiler_fingerprint": "network-v1:b9101ea1",
@@ -1139,7 +1139,7 @@
   {
     "id": "T18-fixed-state-qualified",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "compiler-test",
       "document_revision": 1,
       "compiler_fingerprint": "network-v1:ac607570",
@@ -1241,7 +1241,7 @@
   {
     "id": "T22-same-variable-gross-input-output",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "compiler-test",
       "document_revision": 1,
       "compiler_fingerprint": "network-v1:ab1fe44f",
@@ -1343,7 +1343,7 @@
   {
     "id": "T05-spill-receives-entire-shared-net",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "compiler-test",
       "document_revision": 1,
       "compiler_fingerprint": "network-v1:bcbb32ef",
@@ -1440,7 +1440,7 @@
   {
     "id": "same-level-normalized-weight",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "compiler-test",
       "document_revision": 1,
       "compiler_fingerprint": "network-v1:ecc8d5d",
@@ -1552,7 +1552,7 @@
   {
     "id": "same-level-fixed-ratio",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "compiler-test",
       "document_revision": 1,
       "compiler_fingerprint": "network-v1:9d59024c",
@@ -1681,7 +1681,7 @@
   {
     "id": "at-least-delivery-default-minimum-operation",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "compiler-test",
       "document_revision": 1,
       "compiler_fingerprint": "network-v1:8ff759a0",
@@ -1770,7 +1770,7 @@
   {
     "id": "T11-final-dynamic-ports-compiled-once",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "compiler-test",
       "document_revision": 1,
       "compiler_fingerprint": "network-v1:bfe98a0a",
@@ -1872,7 +1872,7 @@
   {
     "id": "T07-isolated-water-net-cannot-borrow-surplus",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "compiler-test",
       "document_revision": 1,
       "compiler_fingerprint": "network-v1:3f26d3a9",
@@ -1974,7 +1974,7 @@
   {
     "id": "T08-independent-processing-and-cooling-water",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "compiler-test",
       "document_revision": 1,
       "compiler_fingerprint": "network-v1:9822973e",
@@ -2094,7 +2094,7 @@
   {
     "id": "T10-micro-coproduct-L-display",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "compiler-test",
       "document_revision": 1,
       "compiler_fingerprint": "network-v1:a5ec4644",
@@ -2214,7 +2214,7 @@
   {
     "id": "T10-micro-coproduct-mL-display",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "compiler-test",
       "document_revision": 1,
       "compiler_fingerprint": "network-v1:a5ec4644",
@@ -2334,7 +2334,7 @@
   {
     "id": "T13-fixed-40-60",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "splitter-test",
       "document_revision": 1,
       "compiler_fingerprint": "network-v1:169d3812",
@@ -2445,7 +2445,7 @@
   {
     "id": "T13-blocked-branch-blocks-allocation",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "splitter-test",
       "document_revision": 1,
       "compiler_fingerprint": "network-v1:84f42a71",
@@ -2541,7 +2541,7 @@
   {
     "id": "T13-explicit-spill-enables-branch",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "splitter-test",
       "document_revision": 1,
       "compiler_fingerprint": "network-v1:ad4a6c00",
@@ -2648,7 +2648,7 @@
   {
     "id": "T13-fractional-capacity",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "splitter-test",
       "document_revision": 1,
       "compiler_fingerprint": "network-v1:5b012a78",
@@ -2759,7 +2759,7 @@
   {
     "id": "T13-branch-delivery-bottleneck",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "splitter-test",
       "document_revision": 1,
       "compiler_fingerprint": "network-v1:917f5b62",
@@ -2870,7 +2870,7 @@
   {
     "id": "T13-spill-capacity-bottleneck",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "splitter-test",
       "document_revision": 1,
       "compiler_fingerprint": "network-v1:b4b79914",
@@ -2977,7 +2977,7 @@
   {
     "id": "T13-zero-branch-does-not-block",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "splitter-test",
       "document_revision": 1,
       "compiler_fingerprint": "network-v1:6d808611",
@@ -3068,7 +3068,7 @@
   {
     "id": "T14-fractional-operation-and-catalyst",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "compiler-test",
       "document_revision": 1,
       "compiler_fingerprint": "network-v1:a3edaec2",
@@ -3159,7 +3159,7 @@
   {
     "id": "T24-idle-automatic-installation",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "compiler-test",
       "document_revision": 1,
       "compiler_fingerprint": "network-v1:c9e1b0be",
@@ -3239,7 +3239,7 @@
   {
     "id": "T24-idle-fixed-installation",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "compiler-test",
       "document_revision": 1,
       "compiler_fingerprint": "network-v1:64bc275b",
@@ -3319,7 +3319,7 @@
   {
     "id": "T18-dispatchable-power-100-capacity-60-load",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "compiler-test",
       "document_revision": 1,
       "compiler_fingerprint": "network-v1:fa1bccf9",
@@ -3393,7 +3393,7 @@
   {
     "id": "explicit-recipe-input-sufficient-supply",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "compiler-test",
       "document_revision": 1,
       "compiler_fingerprint": "network-v1:2f98dbde",
@@ -3482,7 +3482,7 @@
   {
     "id": "explicit-recipe-input-limited-supply",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "compiler-test",
       "document_revision": 1,
       "compiler_fingerprint": "network-v1:775878ce",
@@ -3584,7 +3584,7 @@
   {
     "id": "explicit-recipe-input-zero-supply-stops-operation",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "compiler-test",
       "document_revision": 1,
       "compiler_fingerprint": "network-v1:7b146de",
@@ -3686,7 +3686,7 @@
   {
     "id": "explicit-recipe-input-supply-cannot-leak-between-nets",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "compiler-test",
       "document_revision": 1,
       "compiler_fingerprint": "network-v1:5c37b22f",
@@ -3788,7 +3788,7 @@
   {
     "id": "explicit-recipe-input-sufficient-supply-unbounded-product",
     "request": {
-      "schema_version": "omniflow.lp.v2",
+      "schema_version": "omniflow.solver.lp.v2",
       "request_id": "compiler-test",
       "document_revision": 1,
       "compiler_fingerprint": "network-v1:80d3cb78",

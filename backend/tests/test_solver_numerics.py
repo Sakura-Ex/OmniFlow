@@ -20,7 +20,7 @@ from backend.solver.schema import Variable
 
 def interval_model(cost=-1.0, upper=None, coefficient=None, rhs=1.0, scale=1.0):
     """Build an independent interval LP with an analytic endpoint optimum."""
-    return dict(schema_version="omniflow.lp.v2", request_id="numerics", document_revision=0,
+    return dict(schema_version="omniflow.solver.lp.v2", request_id="numerics", document_revision=0,
                 compiler_fingerprint="analytic", variables=[dict(id="x", lower=0, upper=upper)],
                 equalities=dict(row_ids=[], rhs=[], entries=[]),
                 inequalities=dict(row_ids=[] if coefficient is None else ["cap"],

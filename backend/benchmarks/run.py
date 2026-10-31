@@ -61,7 +61,7 @@ def model(kind: str, size: int) -> dict:
                 row([(col, 1), (source, -1 / size)])
         objective.append(dict(col=delivery, value=-1))
         costs.extend(dict(col=col, value=1) for col in operations)
-    return dict(schema_version='omniflow.lp.v2', request_id=f'bench:{kind}:{size}',
+    return dict(schema_version='omniflow.solver.lp.v2', request_id=f'bench:{kind}:{size}',
                 document_revision=1, compiler_fingerprint=f'benchmark:v1:{kind}:{size}',
                 variables=variables, equalities=dict(row_ids=row_ids, rhs=rhs, entries=entries),
                 inequalities=dict(row_ids=[], rhs=[], entries=[]),
