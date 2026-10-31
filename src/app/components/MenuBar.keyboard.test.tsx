@@ -1,3 +1,4 @@
+import { createCommandRegistry } from '../commands/registry'
 import { createShellCommands } from '../commands/shellCommands'
 import { createViewCommands } from '../commands/viewCommands'
 // @vitest-environment jsdom
@@ -35,84 +36,104 @@ function flushFrames() {
  * @param props.overrides - Command availability and selection context.
  * @returns The controlled menu under test.
  */
-function MenuHarness(props: { initial?: string | null; overrides?: Partial<MenuBarProps> }) {
+function MenuHarness(props: {
+  initial?: string | null
+  overrides?: Partial<MenuBarProps> & Partial<Parameters<typeof createCommandRegistry>[0]>
+}) {
   const { initial = null, overrides = {} } = props
   const [openMenu, setOpenMenu] = useState(initial)
   const menuRef = useRef<HTMLDivElement>(null)
   const noop = vi.fn(),
     asyncNoop = async () => {}
+  const bindings = {
+    file: createFileCommands({
+      request: createEditorGuard().request,
+      save: noop,
+      openLocalDocuments: noop,
+      exportJson: noop,
+      importJson: noop,
+    }),
+    history: createHistoryCommands({
+      request: createEditorGuard().request,
+      undo: noop,
+      redo: noop,
+      canUndo: false,
+      canRedo: false,
+    }),
+    clipboard: createClipboardCommands({
+      nodes: [],
+      request: createEditorGuard().request,
+      handleCopy: asyncNoop,
+      handleCut: asyncNoop,
+      handlePaste: asyncNoop,
+      handleDuplicate: noop,
+    }),
+    arrange: createArrangeCommands({ nodes: [], groups: [] }),
+    select: createSelectCommands({
+      nodes: [],
+      edges: [],
+      request: createEditorGuard().request,
+      handleSelectAll: noop,
+      handleClearSelection: noop,
+      handleInvertSelection: noop,
+      onTraceSelection: noop,
+      includeGlobalBus: false,
+      onToggleGlobalBus: noop,
+    }),
+    mutations: createCanvasMutationCommands({
+      nodes: [],
+      edges: [],
+      request: createEditorGuard().request,
+      handleDeleteSelected: noop,
+      handleDeleteSelectedNodes: noop,
+      handleDeleteSelectedEdges: noop,
+      handleAutoFillSelected: noop,
+      handleClear: noop,
+      confirmReplace: () => true,
+      invalidateDocumentIdentity: noop,
+      resetGuard: noop,
+      resetWorkspace: noop,
+    }),
+    add: createAddCommands({
+      handleAddFurnace: noop,
+      handleAddSource: noop,
+      handleAddTarget: noop,
+      handleAddSplitter: noop,
+      handleAddCustomRecipe: noop,
+    }),
+    view: createViewCommands({
+      nodes: [],
+      edges: [],
+      canReturn: false,
+      showResults: true,
+      showEdgeLabels: true,
+      nodeDisplayMode: 'compact',
+    }),
+    shell: createShellCommands({
+      objects: false,
+      properties: false,
+      openSettings: noop,
+      calculate: asyncNoop,
+      isCalculating: false,
+    }),
+    ...overrides,
+  }
+  // Temporary fixture adapter; removed with the MenuBar API switch in step 5.
+  const legacy = {
+    fileCommands: bindings.file,
+    historyCommands: bindings.history,
+    clipboardCommands: bindings.clipboard,
+    selectCommands: bindings.select,
+    canvasMutationCommands: bindings.mutations,
+    addCommands: bindings.add,
+    arrangeCommands: bindings.arrange,
+    viewCommands: bindings.view,
+    shellCommands: bindings.shell,
+  }
   return (
     <MenuBar
-      fileCommands={createFileCommands({
-        request: createEditorGuard().request,
-        save: noop,
-        openLocalDocuments: noop,
-        exportJson: noop,
-        importJson: noop,
-      })}
-      historyCommands={createHistoryCommands({
-        request: createEditorGuard().request,
-        undo: noop,
-        redo: noop,
-        canUndo: false,
-        canRedo: false,
-      })}
-      clipboardCommands={createClipboardCommands({
-        nodes: [],
-        request: createEditorGuard().request,
-        handleCopy: asyncNoop,
-        handleCut: asyncNoop,
-        handlePaste: asyncNoop,
-        handleDuplicate: noop,
-      })}
-      arrangeCommands={createArrangeCommands({ nodes: [], groups: [] })}
-      selectCommands={createSelectCommands({
-        nodes: [],
-        edges: [],
-        request: createEditorGuard().request,
-        handleSelectAll: noop,
-        handleClearSelection: noop,
-        handleInvertSelection: noop,
-        onTraceSelection: noop,
-        includeGlobalBus: false,
-        onToggleGlobalBus: noop,
-      })}
-      canvasMutationCommands={createCanvasMutationCommands({
-        nodes: [],
-        edges: [],
-        request: createEditorGuard().request,
-        handleDeleteSelected: noop,
-        handleDeleteSelectedNodes: noop,
-        handleDeleteSelectedEdges: noop,
-        handleAutoFillSelected: noop,
-        handleClear: noop,
-        confirmReplace: () => true,
-        invalidateDocumentIdentity: noop,
-        resetGuard: noop,
-        resetWorkspace: noop,
-      })}
-      addCommands={createAddCommands({
-        handleAddFurnace: noop,
-        handleAddSource: noop,
-        handleAddTarget: noop,
-        handleAddSplitter: noop,
-        handleAddCustomRecipe: noop,
-      })}
-      viewCommands={createViewCommands({
-        nodes: [],
-        edges: [],
-        canReturn: false,
-        showResults: true,
-        showEdgeLabels: true,
-        nodeDisplayMode: 'compact',
-      })}
-      shellCommands={createShellCommands({
-        objects: false,
-        properties: false,
-        openSettings: noop,
-        calculate: asyncNoop,
-        isCalculating: false,
-      })}
+      {...legacy}
+      {...{ registry: createCommandRegistry(bindings) }}
       handleMenuAction={action => {
         action()
         setOpenMenu(null)
@@ -154,7 +175,7 @@ it.each([
       <MenuHarness
         initial={from}
         overrides={{
-          shellCommands: createShellCommands({
+          shell: createShellCommands({
             objects: false,
             properties: false,
             openSettings: vi.fn(),
@@ -181,7 +202,7 @@ it('keeps Settings a direct destination when moving from an open menu', () => {
     <MenuHarness
       initial="layout"
       overrides={{
-        shellCommands: createShellCommands({
+        shell: createShellCommands({
           objects: false,
           properties: false,
           openSettings: vi.fn(),

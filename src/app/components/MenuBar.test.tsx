@@ -1,3 +1,4 @@
+import { createCommandRegistry } from '../commands/registry'
 import { createShellCommands } from '../commands/shellCommands'
 import { dispatchCommand } from '../commands/command'
 import { createViewCommands } from '../commands/viewCommands'
@@ -102,7 +103,7 @@ it('closes the menu before dispatching the primary calculation command', () => {
   const calls: string[] = []
   const { controls } = productionCommands(0, undefined, {
     setOpenMenu: value => calls.push(value === null ? 'close' : 'open'),
-    shellCommands: createShellCommands({
+    shell: createShellCommands({
       objects: false,
       properties: false,
       openSettings: () => {},
@@ -127,31 +128,43 @@ it('closes the menu before dispatching the primary calculation command', () => {
 function productionCommands(
   selectedNodeCount: number,
   onProductionLayout?: Parameters<typeof createArrangeCommands>[0]['onProductionLayout'],
-  overrides: Partial<MenuBarProps> = {},
+  overrides: Partial<MenuBarProps> & Partial<Parameters<typeof createCommandRegistry>[0]> = {},
 ) {
   const noop = vi.fn(),
     asyncNoop = async () => {}
   const handleMenuAction = vi.fn((action: () => void) => action())
-  const props: MenuBarProps = {
+  const props: Parameters<typeof createCommandRegistry>[0] &
+    Omit<
+      MenuBarProps,
+      | 'fileCommands'
+      | 'historyCommands'
+      | 'clipboardCommands'
+      | 'selectCommands'
+      | 'canvasMutationCommands'
+      | 'addCommands'
+      | 'arrangeCommands'
+      | 'viewCommands'
+      | 'shellCommands'
+    > = {
     menuRef: { current: null },
     openMenu: 'arrange',
     setOpenMenu: noop,
     handleMenuAction,
-    fileCommands: createFileCommands({
+    file: createFileCommands({
       request: createEditorGuard().request,
       save: noop,
       openLocalDocuments: noop,
       exportJson: noop,
       importJson: noop,
     }),
-    historyCommands: createHistoryCommands({
+    history: createHistoryCommands({
       request: createEditorGuard().request,
       undo: noop,
       redo: noop,
       canUndo: true,
       canRedo: true,
     }),
-    clipboardCommands: createClipboardCommands({
+    clipboard: createClipboardCommands({
       nodes: [],
       request: createEditorGuard().request,
       handleCopy: asyncNoop,
@@ -159,7 +172,7 @@ function productionCommands(
       handlePaste: asyncNoop,
       handleDuplicate: noop,
     }),
-    selectCommands: createSelectCommands({
+    select: createSelectCommands({
       nodes: [],
       edges: [],
       request: createEditorGuard().request,
@@ -170,7 +183,7 @@ function productionCommands(
       includeGlobalBus: false,
       onToggleGlobalBus: noop,
     }),
-    canvasMutationCommands: createCanvasMutationCommands({
+    mutations: createCanvasMutationCommands({
       nodes: [],
       edges: [],
       request: createEditorGuard().request,
@@ -184,14 +197,14 @@ function productionCommands(
       resetGuard: noop,
       resetWorkspace: noop,
     }),
-    addCommands: createAddCommands({
+    add: createAddCommands({
       handleAddFurnace: noop,
       handleAddSource: noop,
       handleAddTarget: noop,
       handleAddSplitter: noop,
       handleAddCustomRecipe: noop,
     }),
-    viewCommands: createViewCommands({
+    view: createViewCommands({
       nodes: [],
       edges: [],
       canReturn: false,
@@ -199,14 +212,14 @@ function productionCommands(
       showEdgeLabels: true,
       nodeDisplayMode: 'compact',
     }),
-    shellCommands: createShellCommands({
+    shell: createShellCommands({
       objects: false,
       properties: false,
       openSettings: noop,
       calculate: asyncNoop,
       isCalculating: false,
     }),
-    arrangeCommands: createArrangeCommands({
+    arrange: createArrangeCommands({
       nodes: Array.from({ length: selectedNodeCount }, (_, index) => ({
         id: String(index),
         type: 'sourceNode',
@@ -219,7 +232,20 @@ function productionCommands(
     }),
     ...overrides,
   }
-  const controls = elements(MenuBar(props))
+  const registry = createCommandRegistry(props)
+  // Temporary fixture adapter; removed with the MenuBar API switch in step 5.
+  const legacy = {
+    fileCommands: props.file,
+    historyCommands: props.history,
+    clipboardCommands: props.clipboard,
+    selectCommands: props.select,
+    canvasMutationCommands: props.mutations,
+    addCommands: props.add,
+    arrangeCommands: props.arrange,
+    viewCommands: props.view,
+    shellCommands: props.shell,
+  }
+  const controls = elements(MenuBar({ ...props, ...legacy }))
   const buttons = [
     'action.arrangeLeftToRight',
     'action.arrangeTopToBottom',
@@ -228,7 +254,7 @@ function productionCommands(
   ].map(key =>
     controls.find(control => control.type === 'button' && text(control).startsWith(key))!,
   )
-  return { buttons, handleMenuAction, controls }
+  return { buttons, handleMenuAction, controls, registry }
 }
 
 it('dispatches ordinary and grouped directions through the same application menu handler', () => {
@@ -261,7 +287,7 @@ it('opens recovery snapshots immediately after scenarios in the File menu', () =
   const onOpenRecovery = vi.fn()
   const menu = productionCommands(0, undefined, {
     openMenu: 'file',
-    fileCommands: createFileCommands({
+    file: createFileCommands({
       request: createEditorGuard().request,
       openRecovery: onOpenRecovery,
     }),
@@ -294,7 +320,7 @@ it('keeps every View row visibly unavailable without its owning capability', () 
     showEdgeLabels: true,
     nodeDisplayMode: 'standard',
   })
-  const menu = productionCommands(0, undefined, { openMenu: 'view', viewCommands })
+  const menu = productionCommands(0, undefined, { openMenu: 'view', view: viewCommands })
   const items = menu.controls.filter(
     control =>
       control.type === 'button' &&
@@ -322,7 +348,7 @@ it('shares View context availability between the real menu and command dispatch'
     onReturnView: run,
     onParameterScan: run,
   })
-  const menu = productionCommands(0, undefined, { openMenu: 'view', viewCommands })
+  const menu = productionCommands(0, undefined, { openMenu: 'view', view: viewCommands })
   for (const command of [
     viewCommands.fitView,
     viewCommands.focusSelection,

@@ -9,6 +9,8 @@ export interface Command {
   labelKey: UiTranslationKey
   icon: ComponentProps<typeof Icon>['name']
   keys?: readonly ShortcutKey[]
+  /** Matched canvas keys consume their native default unless the owner opts out. */
+  preventDefault?: boolean
   enabled?: boolean
   danger?: boolean
   checked?: boolean

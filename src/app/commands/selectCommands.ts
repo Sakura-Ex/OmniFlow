@@ -51,6 +51,7 @@ export function createSelectCommands(bindings: SelectBindings) {
     clearSelection: {
       ...canvasShortcuts.clearSelection,
       id: 'select.clear',
+      preventDefault: false,
       icon: 'clearSelection',
       enabled: selectedNodeCount > 0 || bindings.edges.some(edge => edge.selected),
       run: guarded(bindings.handleClearSelection),
