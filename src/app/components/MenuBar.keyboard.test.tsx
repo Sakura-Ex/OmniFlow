@@ -1,3 +1,4 @@
+import { createShellCommands } from '../commands/shellCommands'
 import { createViewCommands } from '../commands/viewCommands'
 // @vitest-environment jsdom
 import { createAddCommands } from '../commands/addCommands'
@@ -105,8 +106,13 @@ function MenuHarness(props: { initial?: string | null; overrides?: Partial<MenuB
         showEdgeLabels: true,
         nodeDisplayMode: 'compact',
       })}
-      handleCalculate={asyncNoop}
-      onOpenSettings={noop}
+      shellCommands={createShellCommands({
+        objects: false,
+        properties: false,
+        openSettings: noop,
+        calculate: asyncNoop,
+        isCalculating: false,
+      })}
       handleMenuAction={action => {
         action()
         setOpenMenu(null)
@@ -144,7 +150,21 @@ it.each([
 ])(
   'switches from menu items to the same focused destination: %s %s -> %s',
   (from, pressed, to, first) => {
-    mount(<MenuHarness initial={from} overrides={{ onOpenShortcuts: vi.fn() }} />)
+    mount(
+      <MenuHarness
+        initial={from}
+        overrides={{
+          shellCommands: createShellCommands({
+            objects: false,
+            properties: false,
+            openSettings: vi.fn(),
+            calculate: async () => {},
+            isCalculating: false,
+            openShortcuts: vi.fn(),
+          }),
+        }}
+      />,
+    )
     const origin = required<HTMLButtonElement>(`#canvas-menu-${from} button:not(:disabled)`)
     act(() => origin.focus())
     key(origin, pressed)
@@ -157,7 +177,21 @@ it.each([
 )
 
 it('keeps Settings a direct destination when moving from an open menu', () => {
-  mount(<MenuHarness initial="layout" overrides={{ onToggleObjects: vi.fn() }} />)
+  mount(
+    <MenuHarness
+      initial="layout"
+      overrides={{
+        shellCommands: createShellCommands({
+          objects: false,
+          properties: false,
+          openSettings: vi.fn(),
+          calculate: async () => {},
+          isCalculating: false,
+          toggleObjects: vi.fn(),
+        }),
+      }}
+    />,
+  )
   const origin = required<HTMLButtonElement>('#canvas-menu-layout button:not(:disabled)')
   act(() => origin.focus())
   key(origin, 'ArrowRight')

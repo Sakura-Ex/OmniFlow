@@ -1,3 +1,4 @@
+import { useShellCommands } from '@/app/commands/useShellCommands'
 import { useViewCommands } from '@/app/commands/useViewCommands'
 import { createAddCommands } from '@/app/commands/addCommands'
 import { createHistoryCommands } from '@/app/commands/historyCommands'
@@ -193,7 +194,6 @@ export default function App() {
   const setNodes = useCallback((value: RFNode[]) => _setNodes(value), [_setNodes])
   const setEdges = useCallback((value: RFEdge[]) => _setEdges(value), [_setEdges])
   const [openMenu, setOpenMenu] = useState<string | null>(null)
-  const [showShortcuts, setShowShortcuts] = useState(false)
   const calculationStatus = useCanvasStore(state => state.calculationStatus)
   const isDirty = useCanvasStore(state => state.isDirty)
   const groups = useCanvasStore(state => state.groups)
@@ -206,7 +206,6 @@ export default function App() {
     [edges, networkInspection.edgeIds, problemLocation.edgeIds, locale],
   )
   const { theme, toggleTheme } = useTheme()
-  const [showSettings, setShowSettings] = useState(false)
   const [browserTab, setBrowserTab] = useState<'production' | 'recipes'>('production')
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const reactFlowRef = useRef<ReactFlowInstance | null>(null)
@@ -380,8 +379,33 @@ export default function App() {
         handleEditEndpoint(node.id, node.type === 'sourceNode' ? 'source' : 'target', node.data)
     },
   })
+  const {
+    commands: shellCommands,
+    showSettings,
+    showShortcuts,
+    helpPage,
+    openSettings,
+    closeSettings,
+    closeShortcuts,
+    closeHelp,
+  } = useShellCommands({
+    request: guard.request,
+    objects: workspace.objects,
+    properties: workspace.properties,
+    toggleObjects: workspace.toggleObjects,
+    toggleProperties: () =>
+      workspace.properties
+        ? workspace.closeProperties()
+        : workspace.openProperties(
+            nodes.filter(n => n.selected).length === 1 && !edges.some(edge => edge.selected)
+              ? nodes.find(n => n.selected)!.id
+              : null,
+          ),
+    calculate: handleCalculate,
+    isCalculating: calculationStatus === 'running',
+  })
   const openPlanning = (id?: string) =>
-    id ? workspace.openProperties(id, 'boundaries') : guard.request(() => setShowSettings(true))
+    id ? workspace.openProperties(id, 'boundaries') : openSettings()
   const propertyNode = nodes.find(node => node.id === workspace.target.id)
 
   const { updateNodeData, autoFillEndpoints, handleAutoFillSelected } = useNodeOperations({
@@ -572,7 +596,6 @@ export default function App() {
     closeNetworkInspection()
     clearProblemLocation()
   }
-  const [helpPage, setHelpPage] = useState<'guide' | 'about' | null>(null)
   const [loadedGraphToFit, setLoadedGraphToFit] = useState<RFNode[] | null>(null)
   const [trialLimit, setTrialLimit] = useState<string | null>(null)
   const [supplyTarget, setSupplyTarget] = useState<RecipeSupplyAddress | null>(null)
@@ -657,11 +680,7 @@ export default function App() {
       <main className="app-shell" data-theme={theme}>
         <section className="canvas-shell">
           {showSettings && (
-            <SettingsPage
-              theme={theme}
-              toggleTheme={toggleTheme}
-              onClose={() => setShowSettings(false)}
-            />
+            <SettingsPage theme={theme} toggleTheme={toggleTheme} onClose={closeSettings} />
           )}
           {pasteReview && <ClipboardPasteDialog {...pasteReview} />}
           {guard.asking && (
@@ -698,7 +717,7 @@ export default function App() {
               onClose={closeLocalDocuments}
             />
           )}
-          {helpPage && <ProductHelpDialog page={helpPage} onClose={() => setHelpPage(null)} />}
+          {helpPage && <ProductHelpDialog page={helpPage} onClose={closeHelp} />}
           {showConstructionReport && <ConstructionReportDialog onClose={closeConstructionReport} />}
           {supplyTarget && (
             <RecipeSupplyDialog
@@ -735,7 +754,7 @@ export default function App() {
               onClose={closeTrace}
             />
           )}
-          {showShortcuts && <ShortcutHelp onClose={() => setShowShortcuts(false)} />}
+          {showShortcuts && <ShortcutHelp onClose={closeShortcuts} />}
           <input
             ref={fileInputRef}
             type="file"
@@ -807,24 +826,8 @@ export default function App() {
                   isDirty={isDirty}
                   documentName={activeDocumentName}
                   arrangeCommands={arrangeCommands}
-                  isCalculating={calculationStatus === 'running'}
                   status={{ kind: calculationStatus }}
-                  showObjects={workspace.objects}
-                  showProperties={workspace.properties}
-                  onToggleObjects={workspace.toggleObjects}
-                  onToggleProperties={() =>
-                    workspace.properties
-                      ? workspace.closeProperties()
-                      : workspace.openProperties(
-                          nodes.filter(n => n.selected).length === 1 &&
-                            !edges.some(edge => edge.selected)
-                            ? nodes.find(n => n.selected)!.id
-                            : null,
-                        )
-                  }
-                  onOpenShortcuts={() => setShowShortcuts(true)}
-                  onOpenGuide={() => setHelpPage('guide')}
-                  onOpenAbout={() => setHelpPage('about')}
+                  shellCommands={shellCommands}
                   menuRef={menuRef}
                   openMenu={openMenu}
                   setOpenMenu={setOpenMenu}
@@ -835,8 +838,6 @@ export default function App() {
                   canvasMutationCommands={canvasMutationCommands}
                   addCommands={addCommands}
                   viewCommands={viewCommands}
-                  handleCalculate={handleCalculate}
-                  onOpenSettings={() => guard.request(() => setShowSettings(true))}
                 />
 
                 <div className="canvas-notices">

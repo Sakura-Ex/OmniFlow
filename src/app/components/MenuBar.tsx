@@ -1,3 +1,4 @@
+import type { ShellCommands } from '../commands/shellCommands'
 import type { ViewCommands } from '../commands/viewCommands'
 import type { AddCommands } from '../commands/addCommands'
 import type { ArrangeCommands } from '../commands/arrangeCommands'
@@ -28,17 +29,8 @@ export type MenuBarProps = {
   canvasMutationCommands: CanvasMutationCommands
   addCommands: AddCommands
   viewCommands: ViewCommands
-  handleCalculate: () => Promise<void>
-  onOpenSettings: () => void
+  shellCommands: ShellCommands
   arrangeCommands: ArrangeCommands
-  onToggleObjects?: () => void
-  onToggleProperties?: () => void
-  showObjects?: boolean
-  showProperties?: boolean
-  onOpenShortcuts?: () => void
-  onOpenGuide?: () => void
-  onOpenAbout?: () => void
-  isCalculating?: boolean
   status?: {
     kind: 'idle' | 'running' | 'success' | 'feasible' | 'stale' | 'error' | 'retained'
     message?: string
@@ -158,25 +150,12 @@ export function MenuBar(props: MenuBarProps) {
       null,
       ...props.viewCommands.nodeDisplay.map(commandItem),
     ],
-    layout: [
-      {
-        label: t('action.leftSidebar'),
-        icon: 'folder',
-        action: props.onToggleObjects,
-        checked: props.showObjects ?? false,
-      },
-      {
-        label: t('action.rightSidebar'),
-        icon: 'settings',
-        action: props.onToggleProperties,
-        checked: props.showProperties ?? false,
-      },
-    ],
+    layout: [commandItem(props.shellCommands.objects), commandItem(props.shellCommands.properties)],
     settings: [],
     help: [
-      { label: t('action.shortcuts'), icon: 'selectAll', action: props.onOpenShortcuts },
-      { label: t('action.guide'), icon: 'folder', action: props.onOpenGuide },
-      { label: t('action.about'), icon: 'settings', action: props.onOpenAbout },
+      commandItem(props.shellCommands.shortcuts),
+      commandItem(props.shellCommands.guide),
+      commandItem(props.shellCommands.about),
     ],
   }
   const focusItems = (id: string, last = false) => {
@@ -272,10 +251,14 @@ export function MenuBar(props: MenuBarProps) {
         aria-haspopup={id === 'settings' ? 'dialog' : 'menu'}
         aria-expanded={id === 'settings' ? undefined : openMenu === id}
         aria-controls={id === 'settings' ? 'application-settings' : `canvas-menu-${id}`}
+        disabled={id === 'settings' && !isCommandAvailable(props.shellCommands.settings)}
         id={`canvas-menu-trigger-${id}`}
         data-workspace-properties-toggle={id === 'layout' ? '' : undefined}
         onClick={() => {
-          if (id === 'settings') handleMenuAction(props.onOpenSettings)
+          if (id === 'settings')
+            handleMenuAction(() => {
+              void dispatchCommand(props.shellCommands.settings)
+            })
           else setOpenMenu(openMenu === id ? null : id)
         }}
         onPointerEnter={() => {
@@ -283,7 +266,7 @@ export function MenuBar(props: MenuBarProps) {
         }}
         onKeyDown={event => onTriggerKeyDown(event, id)}
       >
-        {t(`menu.${id}`)}
+        {t(id === 'settings' ? props.shellCommands.settings.labelKey : `menu.${id}`)}
         {id !== 'settings' && <Icon name="chevronDown" size={12} />}
       </button>
       {openMenu === id && (
@@ -339,7 +322,7 @@ export function MenuBar(props: MenuBarProps) {
       )}
     </div>
   )
-  const status = props.isCalculating ? 'running' : (props.status?.kind ?? 'idle')
+  const status = !props.shellCommands.calculate.enabled ? 'running' : (props.status?.kind ?? 'idle')
   return (
     <div className={styles.bar} ref={menuRef}>
       <div className={styles.menus} role="menubar" aria-label="OmniFlow">
@@ -348,14 +331,14 @@ export function MenuBar(props: MenuBarProps) {
       <button
         className={styles.calculate}
         type="button"
-        disabled={props.isCalculating}
+        disabled={!isCommandAvailable(props.shellCommands.calculate)}
         onClick={() => {
           setOpenMenu(null)
-          void props.handleCalculate()
+          void dispatchCommand(props.shellCommands.calculate)
         }}
       >
-        <Icon name="bolt" />
-        {t(props.isCalculating ? 'calculation.running' : 'calculation.calculate')}
+        <Icon name={props.shellCommands.calculate.icon} />
+        {t(props.shellCommands.calculate.labelKey)}
       </button>
       <div
         className={`${styles.status} ${styles[status]}`}

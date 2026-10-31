@@ -1,3 +1,4 @@
+import { useShellCommands } from './useShellCommands'
 import { CoreResultSummary } from '@/features/canvas/components/CoreResultSummary'
 import { useViewCommands } from './useViewCommands'
 import { useEdgeDisplayStore } from '@/features/settings/edgeDisplay.store'
@@ -248,7 +249,23 @@ function Harness() {
     fitView: options => flow.current.fitView(options),
     zoomTo: zoom => flow.current.zoomTo(zoom),
   })
-  const noop = () => {}
+  const shellMenu = useShellCommands({
+    request: currentGuard.request,
+    objects: currentWorkspace.objects,
+    properties: currentWorkspace.properties,
+    toggleObjects: currentWorkspace.toggleObjects,
+    toggleProperties: () =>
+      currentWorkspace.properties
+        ? currentWorkspace.closeProperties()
+        : currentWorkspace.openProperties(
+            canvas.nodes.filter(node => node.selected).length === 1 &&
+              !canvas.edges.some(edge => edge.selected)
+              ? canvas.nodes.find(node => node.selected)!.id
+              : null,
+          ),
+    calculate: async () => {},
+    isCalculating: canvas.calculationStatus === 'running',
+  })
   const otherActions: Omit<MenuBarProps, 'fileCommands' | 'menuRef' | 'openMenu' | 'setOpenMenu'> =
     {
       handleMenuAction: action => {
@@ -268,8 +285,8 @@ function Harness() {
       canvasMutationCommands,
       addCommands: createAddCommands(operations),
       viewCommands: viewMenu.commands,
-      handleCalculate: async () => {},
-      onOpenSettings: noop,
+      shellCommands: shellMenu.commands,
+      status: { kind: canvas.calculationStatus },
     }
   useKeyboardShortcuts({
     ...otherActions,

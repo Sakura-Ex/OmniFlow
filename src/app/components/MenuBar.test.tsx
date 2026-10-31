@@ -1,3 +1,4 @@
+import { createShellCommands } from '../commands/shellCommands'
 import { dispatchCommand } from '../commands/command'
 import { createViewCommands } from '../commands/viewCommands'
 import { createAddCommands } from '../commands/addCommands'
@@ -96,6 +97,7 @@ function text(node: ReactNode): string {
   if (isValidElement<ControlProps>(node)) return text(node.props.children)
   return typeof node === 'string' ? node : ''
 }
+
 /** Supply all existing shell capabilities while isolating production-layout commands.
  * @param selectedNodeCount - Number of selected nodes shown by the application.
  * @param onProductionLayout - Shared application handler, or an unavailable capability.
@@ -177,8 +179,13 @@ function productionCommands(
       showEdgeLabels: true,
       nodeDisplayMode: 'compact',
     }),
-    handleCalculate: asyncNoop,
-    onOpenSettings: noop,
+    shellCommands: createShellCommands({
+      objects: false,
+      properties: false,
+      openSettings: noop,
+      calculate: asyncNoop,
+      isCalculating: false,
+    }),
     arrangeCommands: createArrangeCommands({
       nodes: Array.from({ length: selectedNodeCount }, (_, index) => ({
         id: String(index),
