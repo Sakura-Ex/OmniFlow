@@ -1,0 +1,11 @@
+# Persist the formatter-owned directory/suffix pairs across Windows checkouts.
+src/**/*.ts text eol=lf
+src/**/*.tsx text eol=lf
+tests/**/*.ts text eol=lf
+tests/**/*.tsx text eol=lf
+scripts/**/*.ts text eol=lf
+scripts/**/*.mjs text eol=lf
+scripts/**/*.mts text eol=lf
+
+# Preserve existing checkout behavior for the byte-trusted policy exception.
+scripts/validation/coverage-policy.mjs !text !eol

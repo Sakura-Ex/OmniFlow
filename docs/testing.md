@@ -40,6 +40,14 @@ Config fingerprints normalize both the checkout root itself and paths below it. 
 
 `npm run coverage:gate` instruments the full source and infrastructure test inventory, then checks the trusted frontend baseline and incremental coverage policy. It uses the project budgets without global worker/timeout overrides. `test:coverage` produces coverage reports without evaluating that baseline/policy. Coverage includes all `src/**/*.{ts,tsx}` except test and declaration files. `coverage:gate:backend` runs real pytest instrumentation; on Windows pass `-- --python .venv/Scripts/python.exe`. Coverage baseline/policy pins and failure checks are unchanged. Evidence goes under `artifacts/quality/`, `artifacts/coverage/` or `artifacts/coverage-gate/`.
 
+## Source formatting
+
+Prettier is pinned to exact devDependency version 3.9.10. Run `npm run format:check` to inspect formatting or `npm run format` to write it. Both commands use the local package binary and the same explicit globs: `src/**/*.{ts,tsx}`, `tests/**/*.{ts,tsx}` and `scripts/**/*.{mjs,mts,ts}`. Configuration is owned by `.prettierrc.json`: two spaces, no semicolons, single quotes, print width 100, arrow parentheses only when needed, trailing commas and LF endings. `.gitattributes` enforces LF for the same directory/suffix pairs on checkout, including Windows with `core.autocrlf=true`; the byte-trusted policy exception and files outside these pairs retain their existing attributes.
+
+`.prettierignore` excludes fixtures, documentation, artifacts, dependencies, build/coverage output, snapshots and generated content. CSS, HTML, images, Python, PowerShell, JSON and existing root configuration files are outside the command globs. The exact `scripts/validation/coverage-policy.mjs` exception preserves byte-trusted coverage policy text; future semantic changes to its thresholds, classification or validation require separate policy review. Formatting must not rewrite policy/baseline pins or change the trusted base.
+
+Formatting commands are currently opt-in: neither `quality:check` nor CI invokes `format:check`. Existing source has not received the mechanical baseline, so `format:check` reports existing differences and exits 1. Applying that baseline is separate work, after diagnostic identity and incremental coverage handling support format-only changes; do not format source merely to make this setup check pass.
+
 ## Change budgets
 
 `npm run diff:budget -- --staged` checks the index against HEAD without using HEAD's message. `--commit <sha>` checks an actual commit against its first parent (root commits against the empty tree). `--range <base>..<head>` checks **every** commit reachable from head but not base, including merged branches, and separately checks the net endpoint diff. An intermediate oversized commit still fails when later changes reduce the net diff. Use full fetched history; missing HEAD/base/endpoints are usage errors, not skipped checks.
