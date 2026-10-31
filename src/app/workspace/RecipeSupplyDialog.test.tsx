@@ -240,6 +240,7 @@ it.each(['initial', 'preview'] as const)(
       expect(readRecipeLibrary).toHaveBeenCalledTimes(2)
     }
     void act(() => required('dialog').dispatchEvent(new Event('cancel', { cancelable: true })))
+    expect(onClose).toHaveBeenCalledTimes(phase === 'initial' ? 1 : 0)
     root.unmount()
     await act(async () => {
       resolve({
@@ -251,6 +252,75 @@ it.each(['initial', 'preview'] as const)(
       await read
     })
     expect(previewRecipeSupply).not.toHaveBeenCalled()
+    expect(modal.close).toHaveBeenCalledOnce()
+  },
+)
+it.each(['preview', 'apply'] as const)(
+  'rejects synchronous %s cancellation, then permits dismissal after failure',
+  async phase => {
+    const root = render()
+    await choose()
+    const cancel = () => {
+      const event = new Event('cancel', { cancelable: true })
+      required('dialog').dispatchEvent(event)
+      expect(event.defaultPrevented).toBe(true)
+      expect(onClose).not.toHaveBeenCalled()
+    }
+    let reject!: (failure: Error) => void
+    const pending = new Promise<never>((_resolve, fail) => {
+      reject = fail
+    })
+    if (phase === 'preview') {
+      vi.mocked(readRecipeLibrary).mockImplementationOnce(() => {
+        cancel()
+        return pending
+      })
+      click(button('library.previewNodes'))
+    } else {
+      await generate()
+      onInstantiate.mockImplementationOnce(() => {
+        cancel()
+        return pending
+      })
+      click(button('supply.addConnect'))
+    }
+    expect(required<HTMLDialogElement>('dialog').open).toBe(true)
+    await act(async () => {
+      reject(new Error('owner failed'))
+      await pending.catch(() => {})
+    })
+    expect(required('[role=alert]').textContent).toBe('owner failed')
+    expect(modal.show).toHaveBeenCalledOnce()
+    act(() => {
+      required('dialog').dispatchEvent(new Event('cancel', { cancelable: true }))
+    })
+    expect(onClose).toHaveBeenCalledOnce()
+    root.unmount()
+    expect(modal.close).toHaveBeenCalledOnce()
+  },
+)
+
+it.each(['resolve', 'reject'] as const)(
+  'isolates late insertion %s after owner cleanup without another close request',
+  async settlement => {
+    let resolve!: () => void, reject!: (failure: Error) => void
+    const pending = new Promise<void>((done, fail) => {
+      resolve = done
+      reject = fail
+    })
+    onInstantiate.mockReturnValueOnce(pending)
+    const root = render()
+    await choose()
+    await generate()
+    click(button('supply.addConnect'))
+    root.unmount()
+    await act(async () => {
+      if (settlement === 'resolve') resolve()
+      else reject(new Error('late insertion failure'))
+      await pending.catch(() => {})
+    })
+    expect(onClose).not.toHaveBeenCalled()
+    expect(onInstantiate).toHaveBeenCalledOnce()
     expect(modal.close).toHaveBeenCalledOnce()
   },
 )

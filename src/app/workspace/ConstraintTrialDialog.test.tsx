@@ -23,6 +23,7 @@ import { constraintTrialChoices } from '@/features/calculation/constraintTrialCh
 import { verifyCalculationEvidence } from '@/features/calculation/verifyCalculationEvidence'
 import { captureTrialInput } from './trialDocument'
 import { ConstraintTrialDialog } from './ConstraintTrialDialog'
+import { createEditorGuard } from './editorGuard'
 
 vi.mock('@/common/i18n', () => ({
   useTranslation: () => ({ locale: 'en', t: (key: string) => key }),
@@ -148,6 +149,96 @@ afterEach(() =>
     useRecipeStore.setState(recipes, true)
     useSettingsStore.setState(settings, true)
   }),
+)
+
+it.each(['cancel', 'invalid', 'throw', 'discard'] as const)(
+  'releases the native trial immediately on draft %s and yields cleanup focus',
+  async outcome => {
+    const origin = document.body.appendChild(document.createElement('button'))
+    origin.focus()
+    const guard = createEditorGuard()
+    guard.register({
+      dirty: true,
+      save: () => {
+        if (outcome === 'throw') throw new Error('save failed')
+        return false
+      },
+      discard: () => {
+        throw new Error('discard failed')
+      },
+    })
+    const root = render(guard.request)
+    selectTrial()
+    await finish()
+    const dialog = required<HTMLDialogElement>('dialog')
+    const field = document.body.appendChild(document.createElement('input'))
+    const focus = vi.spyOn(origin, 'focus')
+    onClose.mockImplementationOnce(() => {
+      expect(dialog.open).toBe(false)
+      field.focus()
+    })
+    click(button('trial.apply'))
+    expect(guard.getSnapshot().asking).toBe(true)
+    await act(async () => {
+      if (outcome === 'cancel') guard.cancel()
+      else if (outcome === 'discard') guard.discard()
+      else await guard.save()
+    })
+    expect(onClose).toHaveBeenCalledOnce()
+    expect(commit).not.toHaveBeenCalled()
+    expect(guard.hasDraft()).toBe(true)
+    expect(guard.getSnapshot()).toMatchObject({ asking: false, returnFocus: true })
+    expect(modal.close).toHaveBeenCalledOnce()
+    root.unmount()
+    expect(modal.close).toHaveBeenCalledOnce()
+    expect(focus).not.toHaveBeenCalled()
+    expect(document.activeElement).toBe(field)
+  },
+)
+
+it.each(['cancel', 'button'] as const)(
+  'allows running %s dismissal and aborts independent owner signals before native cleanup',
+  async dismissal => {
+    let applicationSignal: AbortSignal | undefined, apply: (() => void) | undefined
+    const root = render((action, _cancel, signal) => {
+      apply = action
+      applicationSignal = signal
+      return 'pending'
+    })
+    selectTrial()
+    await finish()
+    click(button('trial.apply'))
+    const pending = deferred()
+    vi.mocked(requestCalculation).mockReturnValueOnce(pending.promise)
+    click(button('trial.run'))
+    const [submitted, options] = vi.mocked(requestCalculation).mock.calls[2]!
+    expect(applicationSignal).not.toBe(options.signal)
+    expect(applicationSignal?.aborted).toBe(false)
+    expect(options.signal.aborted).toBe(false)
+    if (dismissal === 'cancel') {
+      const event = new Event('cancel', { cancelable: true })
+      act(() => {
+        required('dialog').dispatchEvent(event)
+      })
+      expect(event.defaultPrevented).toBe(true)
+    } else click(button('common.close'))
+    expect(onClose).toHaveBeenCalledOnce()
+    expect(options.signal.aborted).toBe(false)
+    modal.close.mockImplementationOnce(() => {
+      expect(applicationSignal?.aborted).toBe(true)
+      expect(options.signal.aborted).toBe(true)
+      apply?.()
+      expect(commit).not.toHaveBeenCalled()
+    })
+    root.unmount()
+    expect(modal.close).toHaveBeenCalledOnce()
+    await act(async () => {
+      pending.resolve(response(submitted))
+      await pending.promise
+    })
+    expect(requestCalculation).toHaveBeenCalledTimes(3)
+    expect(onClose).toHaveBeenCalledOnce()
+  },
 )
 
 it('requires a finite increase and an existing objective, solves isolated models, then explicitly applies the reviewed bound', async () => {

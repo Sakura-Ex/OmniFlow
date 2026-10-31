@@ -1,5 +1,6 @@
 import type { RequestDocumentEdit } from '@/common/types/documentOperation'
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useModalDialog } from '@/common/components/useModalDialog'
 import { useTranslation } from '@/common/i18n'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
@@ -112,7 +113,6 @@ export function ConstraintTrialDialog({
     generation: 0,
     controller: null as AbortController | null,
   })
-  const dialog = useRef<HTMLDialogElement>(null)
   const restoreFocus = useRef(true)
   const application = useRef(new AbortController())
   const choice = prepared.choices.find(item => item.id === choiceId)
@@ -137,22 +137,21 @@ export function ConstraintTrialDialog({
     return `${[...new Set(terms)].join(' + ')} · ${t('trial.priority', { value: objective?.priority ?? 0 })}`
   }
   useEffect(() => {
-    const element = dialog.current,
-      focus = document.activeElement,
-      active = lifecycle.current
+    const active = lifecycle.current
     active.active = true
     application.current = new AbortController()
-    element?.showModal()
     return () => {
       active.active = false
       application.current.abort()
       active.generation++
       active.controller?.abort()
-      element?.close()
-      if (restoreFocus.current && focus instanceof HTMLElement && focus.isConnected)
-        focus.focus({ preventScroll: true })
     }
   }, [lifecycle])
+  // Invalidate both owner requests before releasing the modal and restoring focus.
+  const { ref: dialog, onCancel } = useModalDialog({
+    onRequestClose: onClose,
+    restoreFocus: previous => (restoreFocus.current ? previous : null),
+  })
   const cancel = () => {
     lifecycle.current.generation++
     lifecycle.current.controller?.abort()
@@ -251,10 +250,7 @@ export function ConstraintTrialDialog({
       ref={dialog}
       className={styles.dialog}
       aria-labelledby="trial-title"
-      onCancel={event => {
-        event.preventDefault()
-        onClose()
-      }}
+      onCancel={onCancel}
     >
       <h2 id="trial-title">{t('trial.title')}</h2>
       <p>{t(cost ? 'trial.costScope' : analysisTarget ? 'trial.capacityScope' : 'trial.scope')}</p>

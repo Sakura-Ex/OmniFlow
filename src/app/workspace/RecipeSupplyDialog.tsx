@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useModalDialog } from '@/common/components/useModalDialog'
 import { Combobox } from '@/common/components/Combobox'
 import { useTranslation } from '@/common/i18n'
 import { parseResourceId } from '@/common/utils/resourceId'
@@ -46,7 +47,6 @@ export function RecipeSupplyDialog({
   onClose: () => void
 }) {
   const { t } = useTranslation()
-  const dialog = useRef<HTMLDialogElement>(null)
   const lifetime = useRef({ active: false, busy: false })
   const [library, setLibrary] = useState<RecipeLibrarySnapshot>({ entries: [], heads: [] })
   const [loading, setLoading] = useState(true)
@@ -71,12 +71,9 @@ export function RecipeSupplyDialog({
     }
   })()
   useEffect(() => {
-    const state = lifetime.current,
-      element = dialog.current,
-      focus = document.activeElement
+    const state = lifetime.current
     let cancelled = false
     state.active = true
-    element?.showModal()
     void readRecipeLibrary().then(
       value => {
         if (!cancelled && state.active) {
@@ -94,10 +91,10 @@ export function RecipeSupplyDialog({
     return () => {
       cancelled = true
       state.active = false
-      element?.close()
-      if (focus instanceof HTMLElement && focus.isConnected) focus.focus({ preventScroll: true })
     }
   }, [])
+  // Reads and insertion remain owner-managed; loading alone does not block dismissal.
+  const { ref: dialog, onCancel } = useModalDialog({ onRequestClose: () => close() })
   const targetResource = target.port?.resourceId
   const catalog = useMemo(() => {
     try {
@@ -193,10 +190,7 @@ export function RecipeSupplyDialog({
       ref={dialog}
       className={styles.dialog}
       aria-labelledby="recipe-supply-title"
-      onCancel={event => {
-        event.preventDefault()
-        close()
-      }}
+      onCancel={onCancel}
     >
       <h2 id="recipe-supply-title">{t('supply.title')}</h2>
       <p>{t('supply.scope')}</p>

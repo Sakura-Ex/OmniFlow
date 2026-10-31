@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
+import { useModalDialog } from '@/common/components/useModalDialog'
 import type { Viewport } from 'reactflow'
 import { useTranslation, type UiTranslationKey } from '@/common/i18n'
 import { translateDiagnostic } from '@/common/i18n/translateDiagnostic'
@@ -41,7 +42,7 @@ interface Props {
  */
 export function NetworkTraceDialog({ mode, includeGlobalBus, viewport, request, onClose }: Props) {
   const { t } = useTranslation()
-  const dialog = useRef<HTMLDialogElement>(null)
+  const { ref: dialog, onCancel } = useModalDialog({ onRequestClose: onClose })
   const [input, setInput] = useState(readTraceInput)
   const [seeds] = useState(() => input.nodes.filter(node => node.selected).map(node => node.id))
   const [start, setStart] = useState(''),
@@ -68,15 +69,6 @@ export function NetworkTraceDialog({ mode, includeGlobalBus, viewport, request, 
       id
     )
   }
-  useEffect(() => {
-    const element = dialog.current,
-      focus = document.activeElement
-    element?.showModal()
-    return () => {
-      element?.close()
-      if (focus instanceof HTMLElement && focus.isConnected) focus.focus({ preventScroll: true })
-    }
-  }, [])
   const apply = () =>
     request(() => {
       if (!result) return
@@ -93,10 +85,7 @@ export function NetworkTraceDialog({ mode, includeGlobalBus, viewport, request, 
       ref={dialog}
       className={styles.dialog}
       aria-labelledby="trace-title"
-      onCancel={event => {
-        event.preventDefault()
-        onClose()
-      }}
+      onCancel={onCancel}
     >
       <h2 id="trace-title">{t('trace.title')}</h2>
       <p>{t(modeLabels[mode])}</p>
