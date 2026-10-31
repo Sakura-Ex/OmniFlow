@@ -35,7 +35,8 @@ export const chanceOutputModifier: RecipeModifierDefinition = {
   evaluate: (ctx: PipelineContext, uiState: Record<string, unknown>) => {
     const prob = Number(uiState.probability)
     const normalizedProb = Number.isFinite(prob) ? Math.max(0, Math.min(1, prob)) : 1
-    const targetId = String(uiState.targetResourceId || '')
+    const raw = uiState.targetResourceId
+    const targetId = typeof raw === 'string' ? raw : typeof raw === 'number' ? (raw === 0 || Number.isNaN(raw) ? '' : String(raw)) : ''
 
     const scaleOutputs = <T extends Resource>(arr: readonly T[]): T[] =>
       arr.map((r) => {

@@ -8,6 +8,7 @@ import { modifierUIRegistry } from '@/features/modifier/modifier.ui.registry'
 import type { Resource } from '@/common/types/resource'
 import styles from './ModifierCardShell.module.css'
 import { Combobox } from '@/common/components/Combobox'
+import { INVALID_MODIFIER_OPTION, modifierValueText } from '@/features/modifier/modifierValueText'
 
 /** Props for the `ModifierCardShell` component. */
 interface ModifierCardShellProps {
@@ -43,10 +44,18 @@ const Toggle: ModifierCardRenderProps['Toggle'] = ({ label, checked, onChange })
   </label>
 )
 
-const Select: FC<ComponentProps<ModifierCardRenderProps['Select']> & { emptyLabel?: string }> = ({ label, value, options, onChange, emptyLabel }) => (
+const Select: FC<ComponentProps<ModifierCardRenderProps['Select']> & { emptyLabel?: string }> = ({ label, value, options, onChange, emptyLabel, invalidLabel, 'aria-invalid': ariaInvalid }) => (
   <label className={styles.control}>
     <span>{label}</span>
-    <Combobox value={value} onChange={onChange} aria-label={label} options={options.map(option => ({ value: option, label: option || emptyLabel || option }))} />
+    <Combobox
+      value={value}
+      onChange={onChange}
+      aria-label={label}
+      aria-invalid={ariaInvalid}
+      options={options.map(option => option === INVALID_MODIFIER_OPTION
+        ? { value: option, label: invalidLabel ?? option, disabled: true }
+        : { value: option, label: option || emptyLabel || option })}
+    />
   </label>
 )
 
@@ -134,27 +143,39 @@ export function ModifierCardShell({
         const currentValue = state[control.key]
         const labelKey = modifierControlKeys[`${modifier.id}.${control.key}`]
         const label = labelKey ? t(labelKey) : control.label
+        const kind = control.type === 'toggle' ? 'boolean' : control.type === 'select' ? 'string' : 'number'
+        const { text, invalid } = modifierValueText(currentValue, kind)
         if (control.type === 'toggle') {
+          if (invalid) {
+            return <Field key={control.key} label={label}><span className={styles.readOnlyValue} aria-invalid="true">{text}</span></Field>
+          }
           return <Toggle key={control.key} label={label} checked={Boolean(currentValue)} onChange={(v) => { if (!readOnly) onChange(control.key, v) }} />
         }
         if (control.type === 'select') {
           const options = control.options ?? []
           const emptyLabel = modifier.id === 'chance_output' && control.key === 'targetResourceId' ? t('editor.allOutputs') : undefined
           if (readOnly) {
-            return <Field key={control.key} label={label}><span className={styles.readOnlyValue}>{String(currentValue ?? '') || emptyLabel}</span></Field>
+            return <Field key={control.key} label={label}><span className={styles.readOnlyValue}>{text || emptyLabel}</span></Field>
           }
-          return <Select key={control.key} label={label} value={String(currentValue ?? '')} options={options} emptyLabel={emptyLabel} onChange={(v) => onChange(control.key, v)} />
+          if (invalid) {
+            return <Select key={control.key} label={label} value={INVALID_MODIFIER_OPTION} options={[...options, INVALID_MODIFIER_OPTION]} emptyLabel={emptyLabel} invalidLabel={text} aria-invalid onChange={(v) => onChange(control.key, v)} />
+          }
+          return <Select key={control.key} label={label} value={text} options={options} emptyLabel={emptyLabel} onChange={(v) => onChange(control.key, v)} />
+        }
+        const numeric = Number(text)
+        if (invalid) {
+          return <Field key={control.key} label={label}><span className={styles.readOnlyValue} aria-invalid="true">{text}</span></Field>
         }
         if (control.type === 'slider') {
           if (readOnly) {
-            return <Field key={control.key} label={label}><span className={styles.readOnlyValue}>{Number(currentValue ?? 0)}</span></Field>
+            return <Field key={control.key} label={label}><span className={styles.readOnlyValue}>{numeric}</span></Field>
           }
-          return <Slider key={control.key} label={label} value={Number(currentValue ?? 0)} min={(control.min as number) ?? 0} max={(control.max as number) ?? 8} onChange={(v) => { if (!readOnly) onChange(control.key, v) }} />
+          return <Slider key={control.key} label={label} value={numeric} min={(control.min as number) ?? 0} max={(control.max as number) ?? 8} onChange={(v) => { if (!readOnly) onChange(control.key, v) }} />
         }
         if (readOnly) {
-          return <Field key={control.key} label={label}><span className={styles.readOnlyValue}>{Number(currentValue ?? 0)}</span></Field>
+          return <Field key={control.key} label={label}><span className={styles.readOnlyValue}>{numeric}</span></Field>
         }
-        return <Input key={control.key} label={label} value={Number(currentValue ?? 0)} min={control.min} max={control.max} step={control.step} onChange={(v) => onChange(control.key, v)} />
+        return <Input key={control.key} label={label} value={numeric} min={control.min} max={control.max} step={control.step} onChange={(v) => onChange(control.key, v)} />
       })}
     </div>
   )

@@ -32,7 +32,9 @@ export function ScenarioConditionDetails({ changes, objectNames }: { changes: Sc
     }
     if (typeof input === 'boolean') return t(input ? 'scenario.yes' : 'scenario.no')
     if (input === '') return t('scenario.emptyString')
-    return typeof input === 'object' ? JSON.stringify(input) : String(input)
+    if (typeof input === 'number') return String(input)
+    if (typeof input === 'string') return input
+    return JSON.stringify(input) ?? t('scenario.unset')
   }
   return <div>{changes.map(change => <details key={`${change.category}:${change.id}`}>
     <summary>{t(`scenario.category.${change.category}`)} · {objectNames?.has(change.id) ? `${objectNames.get(change.id)} · ${change.id}` : change.id} · {t(`scenario.change.${change.kind}`)}</summary>

@@ -14,6 +14,7 @@ export interface ComboboxProps {
   disabled?: boolean
   className?: string
   'aria-label'?: string
+  'aria-invalid'?: boolean
   id?: string
   placeholder?: string
   allowCustom?: boolean
@@ -106,6 +107,7 @@ export function Combobox(props: ComboboxProps) {
       className={`${styles.input}${className ? ` ${className}` : ''}`}
       role="combobox"
       aria-label={props['aria-label']}
+      aria-invalid={props['aria-invalid']}
       aria-autocomplete="list"
       aria-expanded={expanded}
       aria-controls={expanded ? listId : undefined}

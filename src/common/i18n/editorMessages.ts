@@ -105,7 +105,12 @@ export const editorZhCN = {
   "editor.efficiencyMultiplier": "效率倍率",
   "editor.targetOutputId": "目标产出 ID",
   "editor.allOutputs": "全部输出",
-  "editor.probability": "概率 (0-1)"
+  "editor.probability": "概率 (0-1)",
+  "editor.invalidValueObject": "非法值 · 对象",
+  "editor.invalidValueArray": "非法值 · 数组",
+  "editor.invalidValueBoolean": "非法值 · 布尔",
+  "editor.invalidValueNumber": "非法值 · 数字",
+  "editor.invalidValueUnknown": "非法值 · 未知类型"
 } as const
 
 export const editorEn: Record<keyof typeof editorZhCN, string> = {
@@ -214,7 +219,12 @@ export const editorEn: Record<keyof typeof editorZhCN, string> = {
   "editor.efficiencyMultiplier": "Efficiency Multiplier",
   "editor.targetOutputId": "Target Output ID",
   "editor.allOutputs": "All outputs",
-  "editor.probability": "Probability (0-1)"
+  "editor.probability": "Probability (0-1)",
+  "editor.invalidValueObject": "Invalid value · object",
+  "editor.invalidValueArray": "Invalid value · array",
+  "editor.invalidValueBoolean": "Invalid value · boolean",
+  "editor.invalidValueNumber": "Invalid value · number",
+  "editor.invalidValueUnknown": "Invalid value · unknown type"
 }
 /** Built-in modifier presentation uses stable IDs; plugin names remain intact. */
 export const modifierNameKeys: Readonly<Record<string, keyof typeof editorZhCN | undefined>> = {
