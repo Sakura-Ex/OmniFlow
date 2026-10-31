@@ -1,3 +1,4 @@
+import type { CanvasMutationCommands } from '../commands/canvasMutationCommands'
 import type { HistoryCommands } from '../commands/historyCommands'
 import { canvasShortcuts } from '../commands/shortcutMetadata'
 import { useRef } from 'react'
@@ -29,16 +30,12 @@ export type MenuBarProps = {
   handleDuplicate: () => void
   handleSelectAll: () => void
   handleClearSelection: () => void
-  handleDeleteSelected: () => void
-  handleDeleteSelectedNodes: () => void
-  handleDeleteSelectedEdges: () => void
-  handleClear: () => void
+  canvasMutationCommands: CanvasMutationCommands
   handleAddSplitter: () => void
   handleAddSource: () => void
   handleAddFurnace: () => void
   handleAddTarget: () => void
   handleAddCustomRecipe: () => void
-  handleAutoFillSelected: () => void
   handleFitView: () => void
   handleCalculate: () => Promise<void>
   onOpenSettings: () => void
@@ -73,8 +70,6 @@ export type MenuBarProps = {
   showEdgeLabels?: boolean
   hasSelection?: boolean
   hasSelectedNodes?: boolean
-  hasSelectedEdges?: boolean
-  hasSelectedRecipes?: boolean
   hasCanvasContent?: boolean
   isCalculating?: boolean
   status?: {
@@ -115,14 +110,13 @@ export function MenuBar(props: MenuBarProps) {
     handleMenuAction,
     hasSelection = true,
     hasSelectedNodes = true,
-    hasSelectedEdges = true,
-    hasSelectedRecipes = true,
     hasCanvasContent = true,
   } = props
   const commandItem = (command: Command | null): MenuAction | null =>
     command === null
       ? null
       : {
+          danger: command.danger,
           label: t(command.labelKey),
           icon: command.icon,
           action: command.run ? () => dispatchCommand(command) : undefined,
@@ -165,42 +159,12 @@ export function MenuBar(props: MenuBarProps) {
         disabled: !hasSelectedNodes,
       },
       null,
-      {
-        label: t(canvasShortcuts.delete.labelKey),
-        icon: 'trash',
-        action: props.handleDeleteSelected,
-        shortcut: shortcut(canvasShortcuts.delete.keys),
-        disabled: !hasSelection,
-        danger: true,
-      },
-      {
-        label: t('action.deleteNodes'),
-        icon: 'trash',
-        action: props.handleDeleteSelectedNodes,
-        disabled: !hasSelectedNodes,
-        danger: true,
-      },
-      {
-        label: t('action.deleteEdges'),
-        icon: 'unlink',
-        action: props.handleDeleteSelectedEdges,
-        disabled: !hasSelectedEdges,
-        danger: true,
-      },
+      commandItem(props.canvasMutationCommands.delete),
+      commandItem(props.canvasMutationCommands.deleteNodes),
+      commandItem(props.canvasMutationCommands.deleteEdges),
       null,
-      {
-        label: t('action.autofill'),
-        icon: 'wand',
-        action: props.handleAutoFillSelected,
-        disabled: !hasSelectedRecipes,
-      },
-      {
-        label: t('action.clear'),
-        icon: 'clear',
-        action: props.handleClear,
-        disabled: !hasCanvasContent,
-        danger: true,
-      },
+      commandItem(props.canvasMutationCommands.autoFill),
+      commandItem(props.canvasMutationCommands.clear),
     ],
     select: [
       {

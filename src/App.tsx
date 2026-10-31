@@ -55,6 +55,7 @@ import { useCanvasOperations } from '@/features/canvas/hooks/useCanvasOperations
 import { useClipboard } from '@/features/file-io/hooks/useClipboard'
 import { useEdgeDisplayStore } from '@/features/settings/edgeDisplay.store'
 import { useFileIO } from '@/features/file-io/hooks/useFileIO'
+import { createCanvasMutationCommands } from '@/app/commands/canvasMutationCommands'
 import { useKeyboardShortcuts } from '@/app/commands/useKeyboardShortcuts'
 import { useNodeEditor } from '@/app/editors/useNodeEditor'
 import type { EditorFailure } from '@/app/editors/editorCommit'
@@ -525,6 +526,20 @@ export default function App() {
     resetSystemStats,
   })
 
+  const canvasMutationCommands = createCanvasMutationCommands({
+    nodes,
+    edges,
+    request: guard.request,
+    handleDeleteSelected,
+    handleDeleteSelectedNodes,
+    handleDeleteSelectedEdges,
+    handleAutoFillSelected,
+    handleClear,
+    confirmReplace,
+    invalidateDocumentIdentity,
+    resetGuard,
+    resetWorkspace,
+  })
   const historyCommands = createHistoryCommands({ ...history, request: guard.request })
   useKeyboardShortcuts({
     shortcuts: canvasShortcuts,
@@ -543,7 +558,7 @@ export default function App() {
       })
     },
     handleDuplicate: () => guard.request(handleDuplicate),
-    onDelete: () => guard.request(handleDeleteSelected),
+    deleteCommand: canvasMutationCommands.delete,
     isEditing:
       workspace.recipeWindow ||
       guard.asking ||
@@ -842,10 +857,6 @@ export default function App() {
                   onRenameGroup={() => handleGroup('rename')}
                   onUngroup={() => handleGroup('ungroup')}
                   hasSelectedGroup={Boolean(selectedGroup)}
-                  hasSelectedEdges={edges.some(edge => edge.selected)}
-                  hasSelectedRecipes={nodes.some(
-                    node => node.selected && node.type === 'recipeNode',
-                  )}
                   isCalculating={calculationStatus === 'running'}
                   status={{ kind: calculationStatus }}
                   showObjects={workspace.objects}
@@ -916,25 +927,12 @@ export default function App() {
                   handleDuplicate={() => guard.request(handleDuplicate)}
                   handleSelectAll={() => guard.request(handleSelectAll)}
                   handleClearSelection={() => guard.request(handleClearSelection)}
-                  handleDeleteSelected={() => guard.request(handleDeleteSelected)}
-                  handleDeleteSelectedNodes={() => guard.request(handleDeleteSelectedNodes)}
-                  handleDeleteSelectedEdges={() => guard.request(handleDeleteSelectedEdges)}
-                  handleClear={() =>
-                    guard.request(() => {
-                      if (confirmReplace()) {
-                        handleClear()
-                        invalidateDocumentIdentity()
-                        guard.reset()
-                        workspace.reset()
-                      }
-                    })
-                  }
+                  canvasMutationCommands={canvasMutationCommands}
                   handleAddSplitter={handleAddSplitter}
                   handleAddSource={handleAddSource}
                   handleAddFurnace={handleAddFurnace}
                   handleAddTarget={handleAddTarget}
                   handleAddCustomRecipe={handleAddCustomRecipe}
-                  handleAutoFillSelected={() => guard.request(handleAutoFillSelected)}
                   handleFitView={handleFitView}
                   handleCalculate={handleCalculate}
                   onOpenSettings={() => guard.request(() => setShowSettings(true))}

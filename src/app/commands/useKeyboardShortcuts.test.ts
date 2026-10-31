@@ -33,16 +33,23 @@ function callbacks() {
  * @returns No rendered UI.
  */
 function Harness(
-  props: Omit<Params, 'shortcuts' | 'historyCommands'> & {
+  props: Omit<Params, 'shortcuts' | 'historyCommands' | 'deleteCommand'> & {
     undo: () => void
     redo: () => void
+    onDelete: () => void
     canUndo?: boolean
     canRedo?: boolean
-  } & Partial<Pick<Params, 'shortcuts'>>,
+  } & Partial<Pick<Params, 'shortcuts' | 'deleteCommand'>>,
 ) {
   useKeyboardShortcuts({
     ...props,
     shortcuts: props.shortcuts ?? canvasShortcuts,
+    deleteCommand: props.deleteCommand ?? {
+      ...canvasShortcuts.delete,
+      id: 'edit.delete',
+      icon: 'trash',
+      run: props.onDelete,
+    },
     historyCommands: createHistoryCommands({
       request: createEditorGuard().request,
       ...props,

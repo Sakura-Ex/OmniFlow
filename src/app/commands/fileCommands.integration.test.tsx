@@ -1,4 +1,9 @@
 // @vitest-environment jsdom
+import { fixtureValue } from '../../../fixtures/assertions'
+import { createCanvasMutationCommands } from './canvasMutationCommands'
+import { useCanvasOperations } from '@/features/canvas/hooks/useCanvasOperations'
+import { useNodeOperations } from '@/features/recipe/hooks/useNodeOperations'
+import { useWorkspace } from '../workspace/useWorkspace'
 import { createHistoryCommands } from './historyCommands'
 import 'fake-indexeddb/auto'
 import { act, useLayoutEffect, useRef, useState } from 'react'
@@ -27,7 +32,9 @@ import { useFileCommands } from './useFileCommands'
 import { useKeyboardShortcuts } from './useKeyboardShortcuts'
 import { canvasShortcuts } from './shortcutMetadata'
 import { shortcutLabel } from '../components/shortcutLabel'
+import menuStyles from '../components/MenuBar.module.css'
 
+const dangerClass = fixtureValue(menuStyles.danger)
 const storageKey = 'file-commands-integration'
 const initialCanvas = useCanvasStore.getState()
 const initialSettings = useSettingsStore.getState()
@@ -35,6 +42,7 @@ const initialRecipes = useRecipeStore.getState()
 const initialRegistry = useGlobalResourceTable.getState()
 const initialDisplay = useNodeDisplayStore.getState()
 let guard: ReturnType<typeof useEditorGuard>, history: ReturnType<typeof useUndoRedo>
+let pendingIO: void | Promise<unknown>
 let view: ReturnType<typeof mount> | undefined
 beforeEach(async () => {
   await db.localDocuments.clear()
@@ -42,6 +50,11 @@ beforeEach(async () => {
   localStorage.removeItem(storageKey)
   useCanvasStore.getState().resetCanvas()
   vi.stubGlobal('alert', vi.fn())
+  vi.stubGlobal('matchMedia', () => ({
+    matches: false,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }))
   vi.spyOn(window, 'confirm').mockReturnValue(true)
 })
 afterEach(() => {
@@ -54,21 +67,49 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-/** Mount File/history menus and global keyboard with real document owners and modal actions.
+/** Mount document command menus and keyboard with real mutation owners and modal actions.
  * @returns The menu and the real File dialogs.
  */
 function Harness() {
   const canvas = useCanvasStore()
   const currentGuard = useEditorGuard()
   const currentHistory = useUndoRedo({ setNodes: canvas.setNodes, setEdges: canvas.setEdges })
-  const session = useDocumentSession()
+  const currentSession = useDocumentSession()
   const nodesRef = useRef(canvas.nodes),
     edgesRef = useRef(canvas.edges)
+  const currentWorkspace = useWorkspace({
+    nodes: canvas.nodes,
+    edges: canvas.edges,
+    flow: useRef(null),
+    request: currentGuard.request,
+    activate: () => {},
+  })
   useLayoutEffect(() => {
     guard = currentGuard
     history = currentHistory
     nodesRef.current = canvas.nodes
     edgesRef.current = canvas.edges
+  })
+  const operations = useCanvasOperations({
+    ...canvas,
+    ...currentHistory,
+    getViewportCenter: () => ({ x: 0, y: 0 }),
+  })
+  const nodeOperations = useNodeOperations({
+    nodesRef,
+    edgesRef,
+    ...canvas,
+    ...currentHistory,
+  })
+  const canvasMutationCommands = createCanvasMutationCommands({
+    ...canvas,
+    ...operations,
+    ...nodeOperations,
+    request: currentGuard.request,
+    confirmReplace: currentSession.confirmReplace,
+    invalidateDocumentIdentity: currentSession.invalidateDocumentIdentity,
+    resetGuard: currentGuard.reset,
+    resetWorkspace: currentWorkspace.reset,
   })
   const [openMenu, setOpenMenu] = useState<string | null>('file')
   const file = useFileIO({
@@ -79,17 +120,17 @@ function Harness() {
     setNodes: canvas.setNodes,
     setEdges: canvas.setEdges,
     commitEdit: currentHistory.commitEdit,
-    confirmReplace: session.confirmReplace,
-    onSaved: session.markSaved,
+    confirmReplace: currentSession.confirmReplace,
+    onSaved: currentSession.markSaved,
     onLoaded: snapshot => {
-      session.markOpened()
-      session.markSaved(snapshot)
+      currentSession.markOpened()
+      currentSession.markSaved(snapshot)
       currentHistory.clearHistory()
       currentGuard.reset()
     },
     normalizeCanvasNode: node => node,
     resetSystemStats: canvas.resetCalculationState,
-    getDocumentIdentity: session.getDocumentIdentity,
+    getDocumentIdentity: currentSession.getDocumentIdentity,
     requestDocumentEdit: currentGuard.request,
     runDocumentOperation: operation =>
       runAuthorizedDocumentOperation(currentGuard.request, operation),
@@ -99,7 +140,7 @@ function Harness() {
     newDocument: () => {
       file.handleNewCanvas()
     },
-    save: file.handleSaveCanvas,
+    save: () => (pendingIO = file.handleSaveCanvas()),
     importJson: file.handleImportClick,
     exportJson: file.handleExportJson,
   })
@@ -117,16 +158,12 @@ function Harness() {
       handleDuplicate: noop,
       handleSelectAll: noop,
       handleClearSelection: noop,
-      handleDeleteSelected: noop,
-      handleDeleteSelectedNodes: noop,
-      handleDeleteSelectedEdges: noop,
-      handleClear: noop,
+      canvasMutationCommands,
       handleAddSplitter: noop,
       handleAddSource: noop,
       handleAddFurnace: noop,
       handleAddTarget: noop,
       handleAddCustomRecipe: noop,
-      handleAutoFillSelected: noop,
       handleFitView: noop,
       handleCalculate: async () => {},
       onOpenSettings: noop,
@@ -134,7 +171,7 @@ function Harness() {
   useKeyboardShortcuts({
     ...otherActions,
     shortcuts: canvasShortcuts,
-    onDelete: otherActions.handleDeleteSelected,
+    deleteCommand: canvasMutationCommands.delete,
     isEditing: currentGuard.asking || openMenu !== null,
   })
   const apply: Parameters<typeof RecoverySnapshotsDialog>[0]['onApply'] = snapshot => {
@@ -144,7 +181,7 @@ function Harness() {
       normalizeCanvasNode: node => node,
       resetSystemStats: canvas.resetCalculationState,
     })
-    session.invalidateDocumentIdentity()
+    currentSession.invalidateDocumentIdentity()
   }
   return (
     <>
@@ -168,8 +205,8 @@ function Harness() {
       {fileMenu.localDocumentMode && (
         <LocalDocumentsDialog
           mode={fileMenu.localDocumentMode}
-          onSaveAs={file.handleSaveAs}
-          onOpen={file.handleOpenLocalDocument}
+          onSaveAs={name => (pendingIO = file.handleSaveAs(name))}
+          onOpen={(id, signal) => (pendingIO = file.handleOpenLocalDocument(id, signal))}
           onOpenSavedSlot={file.handleLoadCanvas}
           onClose={fileMenu.closeLocalDocuments}
         />
@@ -185,7 +222,7 @@ function Harness() {
         <RecoverySnapshotsDialog
           request={currentGuard.request}
           operationSignal={currentGuard.getSignal()}
-          getDocumentIdentity={session.getDocumentIdentity}
+          getDocumentIdentity={currentSession.getDocumentIdentity}
           onApply={apply}
           onClose={fileMenu.closeRecovery}
         />
@@ -222,6 +259,7 @@ it('preserves File order, unavailable extraction and the absence of shortcuts', 
     t('action.extractSelection') + t('common.unavailable'),
   ])
   expect(document.querySelectorAll('#canvas-menu-file [role=separator]')).toHaveLength(3)
+  for (const item of items) expect(item.classList.contains(dangerClass)).toBe(false)
 })
 
 it.each(['save', 'discard', 'cancel', 'failed'] as const)(
@@ -272,12 +310,18 @@ it('binds Save As, saves to that record and opens it through the real list', asy
   view = mount(<Harness />)
   choose('action.saveAs')
   change(required('dialog input'), 'Independent line')
-  click(button(t('localDocument.save')))
+  await act(async () => {
+    click(button(t('localDocument.save')))
+    await pendingIO
+  })
   await eventually(() => expect(document.querySelector('dialog')).toBeNull())
   const [record] = await db.localDocuments.toArray()
   if (!record) throw new Error('Saved document missing')
   act(() => history.commitEdit(() => useSettingsStore.getState().setTps(40)))
   choose('action.save')
+  await act(async () => {
+    await pendingIO
+  })
   await eventually(() => expect(useCanvasStore.getState().isDirty).toBe(false))
   expect(localStorage.getItem(storageKey)).toBeNull()
   expect((await db.localDocuments.get(record.id))?.document).toEqual(captureDocument())
@@ -287,7 +331,10 @@ it('binds Save As, saves to that record and opens it through the real list', asy
     expect(document.querySelector('option[value="' + record.id + '"]')).not.toBeNull(),
   )
   change(required('dialog select'), record.id)
-  click(button(t('localDocument.openSelected')))
+  await act(async () => {
+    click(button(t('localDocument.openSelected')))
+    await pendingIO
+  })
   await eventually(() => expect(document.querySelector('dialog')).toBeNull())
   expect(captureDocument().environment.ticksPerSecond).toBe(40)
   expect(useCanvasStore.getState().isDirty).toBe(false)

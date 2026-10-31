@@ -10,6 +10,7 @@ export interface Command {
   icon: ComponentProps<typeof Icon>['name']
   keys?: readonly ShortcutKey[]
   enabled?: boolean
+  danger?: boolean
   run?: () => void | Promise<void>
 }
 

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { createCanvasMutationCommands } from '../commands/canvasMutationCommands'
 import { createHistoryCommands } from '../commands/historyCommands'
 import { createFileCommands } from '../commands/fileCommands'
 import { createEditorGuard } from '../workspace/editorGuard'
@@ -56,16 +57,25 @@ function MenuHarness(props: { initial?: string | null; overrides?: Partial<MenuB
       handleDuplicate={noop}
       handleSelectAll={noop}
       handleClearSelection={noop}
-      handleDeleteSelected={noop}
-      handleDeleteSelectedNodes={noop}
-      handleDeleteSelectedEdges={noop}
-      handleClear={noop}
+      canvasMutationCommands={createCanvasMutationCommands({
+        nodes: [],
+        edges: [],
+        request: createEditorGuard().request,
+        handleDeleteSelected: noop,
+        handleDeleteSelectedNodes: noop,
+        handleDeleteSelectedEdges: noop,
+        handleAutoFillSelected: noop,
+        handleClear: noop,
+        confirmReplace: () => true,
+        invalidateDocumentIdentity: noop,
+        resetGuard: noop,
+        resetWorkspace: noop,
+      })}
       handleAddSplitter={noop}
       handleAddSource={noop}
       handleAddFurnace={noop}
       handleAddTarget={noop}
       handleAddCustomRecipe={noop}
-      handleAutoFillSelected={noop}
       handleFitView={noop}
       handleCalculate={asyncNoop}
       onOpenSettings={noop}

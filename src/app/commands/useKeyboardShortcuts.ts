@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { dispatchCommand } from './command'
+import { dispatchCommand, type Command } from './command'
 import type { HistoryCommands } from './historyCommands'
 import type { CanvasShortcutAction } from './shortcutMetadata'
 import { matchesShortcut, type ShortcutKey } from '@/common/utils/keyboardShortcut'
@@ -7,7 +7,10 @@ import { matchesShortcut, type ShortcutKey } from '@/common/utils/keyboardShortc
 /** Global routing; legacy callbacks are removed with their corresponding command group. */
 type UseKeyboardShortcutsParams = {
   shortcuts: Readonly<
-    Record<Exclude<CanvasShortcutAction, 'undo' | 'redo'>, { keys: readonly ShortcutKey[] }>
+    Record<
+      Exclude<CanvasShortcutAction, 'undo' | 'redo' | 'delete'>,
+      { keys: readonly ShortcutKey[] }
+    >
   >
   historyCommands: HistoryCommands
   handleSelectAll: () => void
@@ -16,7 +19,7 @@ type UseKeyboardShortcutsParams = {
   handleCut: () => void
   handlePaste: () => void
   handleDuplicate: () => void
-  onDelete: () => void
+  deleteCommand: Command & { keys: readonly ShortcutKey[] }
   isEditing: boolean
 }
 
@@ -33,7 +36,7 @@ type UseKeyboardShortcutsParams = {
  * @param root0.handleCut - Cut callback.
  * @param root0.handlePaste - Paste callback.
  * @param root0.handleDuplicate - Duplicate callback.
- * @param root0.onDelete - Delete-selected callback.
+ * @param root0.deleteCommand - Bound delete command, including availability and entry authorization.
  * @param root0.isEditing - When `true`, keyboard shortcuts are suppressed.
  */
 export function useKeyboardShortcuts({
@@ -45,7 +48,7 @@ export function useKeyboardShortcuts({
   handleCut,
   handlePaste,
   handleDuplicate,
-  onDelete,
+  deleteCommand,
   isEditing,
 }: UseKeyboardShortcutsParams) {
   useEffect(() => {
@@ -70,7 +73,7 @@ export function useKeyboardShortcuts({
         return
       }
 
-      const matches = (action: Exclude<CanvasShortcutAction, 'undo' | 'redo'>) =>
+      const matches = (action: Exclude<CanvasShortcutAction, 'undo' | 'redo' | 'delete'>) =>
         matchesShortcut(e, shortcuts[action].keys)
       if (matches('selectAll')) {
         e.preventDefault()
@@ -95,9 +98,9 @@ export function useKeyboardShortcuts({
       } else if (matchesShortcut(e, historyCommands.redo.keys)) {
         e.preventDefault()
         void dispatchCommand(historyCommands.redo)
-      } else if (matches('delete')) {
+      } else if (matchesShortcut(e, deleteCommand.keys)) {
         e.preventDefault()
-        onDelete()
+        void dispatchCommand(deleteCommand)
       }
     }
 
@@ -111,7 +114,7 @@ export function useKeyboardShortcuts({
     handlePaste,
     handleSelectAll,
     isEditing,
-    onDelete,
+    deleteCommand,
     historyCommands,
     shortcuts,
   ])
