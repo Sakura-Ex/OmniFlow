@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react'
 import { Icon } from '@/common/components/Icon'
+import { useModalDialog } from '@/common/components/useModalDialog'
 import { useTranslation } from '@/common/i18n'
 import { isCommandAvailable, type Command } from '../commands/command'
 import styles from './ShortcutHelp.module.css'
@@ -19,25 +19,13 @@ export function ShortcutHelp({
   onClose: () => void
 }) {
   const { t } = useTranslation()
-  const dialog = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    const element = dialog.current,
-      focus = document.activeElement
-    element?.showModal()
-    return () => {
-      element?.close()
-      if (focus instanceof HTMLElement && focus.isConnected) focus.focus({ preventScroll: true })
-    }
-  }, [])
+  const { ref, onCancel } = useModalDialog({ onRequestClose: onClose })
   return (
     <dialog
-      ref={dialog}
+      ref={ref}
       className={styles.dialog}
       aria-labelledby="shortcut-help-title"
-      onCancel={event => {
-        event.preventDefault()
-        onClose()
-      }}
+      onCancel={onCancel}
     >
       <header>
         <h2 id="shortcut-help-title">{t('action.shortcuts')}</h2>

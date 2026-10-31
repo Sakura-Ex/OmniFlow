@@ -99,6 +99,31 @@ it.each(helpPages)('%s dismisses through the rendered close button', page => {
   expect(onClose).toHaveBeenCalledOnce()
 })
 
+it.each(helpPages)('%s uses updated owner callbacks and allows a declined close to retry', page => {
+  const first = vi.fn()
+  const next = vi.fn()
+  const view = mount(helpDialog(page, first))
+  const dialog = required<HTMLDialogElement>('dialog')
+  const cancel = () => {
+    const event = new Event('cancel', { cancelable: true })
+    void act(() => dialog.dispatchEvent(event))
+    expect(event.defaultPrevented).toBe(true)
+  }
+  cancel()
+  expect(first).toHaveBeenCalledOnce()
+  expect(dialog.open).toBe(true)
+  view.render(helpDialog(page, next))
+  cancel()
+  click(required<HTMLButtonElement>('dialog button'))
+  expect(first).toHaveBeenCalledOnce()
+  expect(next).toHaveBeenCalledTimes(2)
+  expect(modal.show).toHaveBeenCalledOnce()
+  expect(modal.close).not.toHaveBeenCalled()
+  view.unmount()
+  expect(modal.close).toHaveBeenCalledExactlyOnceWith(dialog)
+  expect(next).toHaveBeenCalledTimes(2)
+})
+
 it.each(helpPages)('%s restores the connected focus origin on cleanup', page => {
   const origin = document.body.appendChild(document.createElement('button'))
   origin.focus()

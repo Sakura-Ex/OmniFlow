@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react'
 import { version } from '../../../package.json'
+import { useModalDialog } from '@/common/components/useModalDialog'
 import { useTranslation } from '@/common/i18n'
 import styles from '../workspace/ConstraintTrialDialog.module.css'
 
@@ -28,25 +28,13 @@ export function ProductHelpDialog({
   onClose: () => void
 }) {
   const { t } = useTranslation()
-  const dialog = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    const element = dialog.current,
-      focus = document.activeElement
-    element?.showModal()
-    return () => {
-      element?.close()
-      if (focus instanceof HTMLElement && focus.isConnected) focus.focus({ preventScroll: true })
-    }
-  }, [])
+  const { ref, onCancel } = useModalDialog({ onRequestClose: onClose })
   return (
     <dialog
-      ref={dialog}
+      ref={ref}
       className={styles.dialog}
       aria-labelledby="product-help-title"
-      onCancel={event => {
-        event.preventDefault()
-        onClose()
-      }}
+      onCancel={onCancel}
     >
       <h2 id="product-help-title">{t(page === 'guide' ? 'guide.title' : 'about.title')}</h2>
       {page === 'guide' ? (
