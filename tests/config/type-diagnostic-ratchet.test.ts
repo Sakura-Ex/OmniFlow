@@ -6,8 +6,9 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import ts from 'typescript'
 import {
   baselinePath, collectDiagnostics, compareDiagnostics, fingerprintDiagnostic,
-  runRatchet, sha256, validateBaseline, verifyTrust,
+  candidateFingerprintVersion, fingerprintDiagnosticV3, runRatchet, sha256, validateBaseline, verifyTrust,
 } from '../../scripts/validation/type-diagnostic-ratchet.mjs'
+import { canonicalSyntax } from '../../scripts/validation/diagnostic-syntax-identity.mjs'
 
 const temporary: string[] = []
 afterEach(() => {
@@ -68,6 +69,210 @@ function baseline(entries = [finding('const value: string = 1')]) {
   return { schemaVersion: 1, metadata: { tool: 'typescript', version: ts.version, config: 'tsconfig.audit.json',
     configHash: 'a'.repeat(64), fingerprintVersion: 2 }, total: entries.length, diagnostics: [...grouped.values()] }
 }
+
+function candidateFinding(text: string, needle = 'value', last = false) {
+  const file = ts.createSourceFile('/project/example.ts', text, ts.ScriptTarget.Latest, true)
+  return fingerprintDiagnosticV3({ file, start: last ? text.lastIndexOf(needle) : text.indexOf(needle), length: needle.length,
+    code: 2322, category: ts.DiagnosticCategory.Error, messageText: 'Type number is not assignable to string.' }, '/project')
+}
+
+function syntax(text: string, tsx = false) {
+  const file = ts.createSourceFile(tsx ? 'example.tsx' : 'example.ts', text, ts.ScriptTarget.Latest, true)
+  expect(file.parseDiagnostics).toEqual([])
+  return canonicalSyntax(file, file)
+}
+
+function actualFindings(text: string, tsx = false) {
+  const { root } = project()
+  const filename = path.join(root, tsx ? 'value.tsx' : 'value.ts')
+  fs.writeFileSync(filename, text)
+  const program = ts.createProgram([filename], { strict: true, noUncheckedIndexedAccess: true,
+    lib: ['lib.es5.d.ts'], types: [], skipLibCheck: true, noEmit: true, jsx: ts.JsxEmit.Preserve })
+  const file = program.getSourceFile(filename)!
+  expect(program.getSyntacticDiagnostics(file)).toEqual([])
+  return { root, diagnostics: program.getSemanticDiagnostics(file) }
+}
+
+describe('candidate v3 syntax identity (not enabled for baseline checks)', () => {
+  it.each([
+    ['const value: string = 1', '// unrelated\nconst value:\n string =\n 1;'],
+    ["it('label', x => { const value: string = x })", 'it("label", (x) => {\nconst value: string = x;\n});'],
+    ['chain.filter(x => x).map(x => { const value: string = x })', 'chain\n .filter((x) => x)\n .map((x) => {\n const value: string = x;\n });'],
+    ["const value = accepts('a', { a: 1 })", 'const value = accepts(\n "a",\n {\n a: 1,\n },\n);'],
+    ['const value = ((left + right)) * scale', 'const value = (left + right) * scale;'],
+  ])('keeps local context, scope and span stable across formatting', (before, after) => {
+    expect(candidateFinding(after)).toEqual(candidateFinding(before))
+  })
+
+  it('normalizes diagnostic spans with the same syntax rule as context and owners', () => {
+    const before = "const result = source['a b'].map(x => x)"
+    const after = 'const result = source["a b"]\n .map((x) => x);'
+    const original = candidateFinding(before, "source['a b'].map(x => x)")
+    const formatted = candidateFinding(after, 'source["a b"]\n .map((x) => x)')
+    expect(formatted).toEqual(original)
+  })
+
+  it.each([
+    ['const value: string = 1', 'const value: string = 2'],
+    ['const value = accepts(1)', 'const value = accepts(2)'],
+    ['const value = left + right', 'const value = left - right'],
+    ['const value = input.first', 'const value = input.second'],
+    ['const value = input[0]', 'const value = input[1]'],
+    ['let value: string = 1', 'const value: string = 1'],
+    ['const value: string = 1', 'const value: unknown = 1'],
+    ["const value = 'a b'", "const value = 'a  b'"],
+    ['const value = tag`a\\nb`', 'const value = tag`a\nb`'],
+    ['const value = +input', 'const value = -input'],
+    ['const value = input++', 'const value = input--'],
+  ])('retains changed expressions, types, operators and literal contents', (before, after) => {
+    expect(candidateFinding(after).fingerprint).not.toBe(candidateFinding(before).fingerprint)
+  })
+
+  it.each([
+    ['type T = keyof X', 'type T = readonly X[]'],
+    ['type T = import("x")', 'type T = typeof import("x")'],
+    ['import type { X } from "x"', 'import { X } from "x"'],
+    ['import defer * as X from "x"', 'import * as X from "x"'],
+    ['export type { X }', 'export { X }'],
+    ['export = value', 'export default value'],
+    ['class X extends Y {}', 'class X implements Y {}'],
+    ['declare namespace X {}', 'namespace X {}'],
+    ['using x = value', 'await using x = value'],
+    ['type T = { readonly [K in keyof X]?: X[K] }', 'type T = { -readonly [K in keyof X]-?: X[K] }'],
+    ['const x = input?.value', 'const x = input.value'],
+    ['const x = [1,,2]', 'const x = [1,2]'],
+    ['for (a;;b) {}', 'for (;a;b) {}'],
+    ['function f() { return value }', 'function f() { return\nvalue }'],
+  ])('keeps semantic syntax omitted by a child-only AST walk', (before, after) => {
+    expect(syntax(before)).not.toBe(syntax(after))
+  })
+
+  it('retains optional-chain propagation across otherwise removable parentheses', () => {
+    expect(syntax('const value = (input?.member).name')).not.toBe(syntax('const value = input?.member.name'))
+    expect(candidateFinding('const value = (input?.member).name').fingerprint)
+      .not.toBe(candidateFinding('const value = input?.member.name').fingerprint)
+    expect(syntax('const value = (input?.member)')).toBe(syntax('const value = input?.member'))
+  })
+
+  it('preserves JSX text spaces while ignoring parser-marked JSX trivia', () => {
+    expect(syntax('const x = <div>a b</div>', true)).not.toBe(syntax('const x = <div>a  b</div>', true))
+    expect(syntax('const x = <div>\n <span />\n</div>', true)).toBe(syntax('const x = <div>\n    <span />\n  </div>', true))
+  })
+
+  it('normalizes equivalent JSX static text without erasing text differences', () => {
+    expect(syntax('const value = <Component> </Component>', true))
+      .toBe(syntax('const value = <Component>\n {" "}\n</Component>', true))
+    expect(syntax('const value = <Component>a b &amp; c</Component>', true))
+      .toBe(syntax('const value = <Component>a{" "}b &amp; c</Component>', true))
+    expect(syntax('const value = <Component>a b</Component>', true))
+      .not.toBe(syntax('const value = <Component>a{"  "}b</Component>', true))
+    expect(syntax('const value = <Component>{input}</Component>', true))
+      .not.toBe(syntax('const value = <Component>{other}</Component>', true))
+  })
+
+  it('keeps real missing-component diagnostics stable when JSX space becomes an expression', () => {
+    const first = actualFindings('export const value = <MissingComponent padding="long attribute"> </MissingComponent>', true)
+    const second = actualFindings('export const value = <MissingComponent\n padding="long attribute">\n {" "}\n</MissingComponent>', true)
+    expect(first.diagnostics.map(diagnostic => diagnostic.code)).toEqual([2304, 2304])
+    expect(second.diagnostics.map(diagnostic => diagnostic.code)).toEqual([2304, 2304])
+    expect(first.diagnostics.map(diagnostic => fingerprintDiagnosticV3(diagnostic, first.root)))
+      .toEqual(second.diagnostics.map(diagnostic => fingerprintDiagnosticV3(diagnostic, second.root)))
+  })
+
+  it('retains call-owner type arguments for identical real errors inside callbacks', () => {
+    const declaration = 'declare function factory<T>(callback: () => void): void\n'
+    const first = actualFindings(declaration + 'factory<number>(() => { const value: string = 1 })')
+    const second = actualFindings(declaration + 'factory<string>(() => { const value: string = 1 })')
+    expect(first.diagnostics.map(diagnostic => diagnostic.code)).toEqual([2322])
+    expect(second.diagnostics.map(diagnostic => diagnostic.code)).toEqual([2322])
+    const before = fingerprintDiagnosticV3(first.diagnostics[0], first.root)
+    const after = fingerprintDiagnosticV3(second.diagnostics[0], second.root)
+    expect(after.context).toBe(before.context)
+    expect(after.span).toBe(before.span)
+    expect(after.message).toBe(before.message)
+    expect(after.scope).not.toEqual(before.scope)
+    expect(after.fingerprint).not.toBe(before.fingerprint)
+  })
+
+  it('retains named owners and callback labels without sibling positions', () => {
+    expect(candidateFinding('function B() { const value: string = 1 }').fingerprint)
+      .not.toBe(candidateFinding('function A() { const value: string = 1 }').fingerprint)
+    expect(candidateFinding("it('other', () => { const value: string = 1 })").fingerprint)
+      .not.toBe(candidateFinding("it('label', () => { const value: string = 1 })").fingerprint)
+    expect(candidateFinding("it('unrelated', () => {}); it('label', () => { const value: string = 1 })"))
+      .toEqual(candidateFinding("it('label', () => { const value: string = 1 })"))
+  })
+
+  it('does not attach unrelated sibling statements or branch bodies to an error', () => {
+    expect(candidateFinding('function A() { const value: string = 1; accepts(1) }'))
+      .toEqual(candidateFinding('function A() { accepts(2); const value: string = 1; accepts(3) }'))
+    expect(candidateFinding('if (value === 1) { accepts(1) }'))
+      .toEqual(candidateFinding('if (value === 1) { accepts(2); accepts(3) }'))
+  })
+
+  it('dual-computes real diagnostics while v2 collection remains the default', () => {
+    const before = actualFindings("declare function it(label: string, fn: (input: number) => void): void\nit('label', input => { const value: string = input })")
+    const after = actualFindings('declare function it(label: string, fn: (input: number) => void): void;\nit("label", (input) => {\n const value: string = input;\n});')
+    expect(before.diagnostics).toHaveLength(1)
+    expect(after.diagnostics).toHaveLength(1)
+    const legacy = fingerprintDiagnostic(before.diagnostics[0], before.root)
+    const candidate = fingerprintDiagnosticV3(before.diagnostics[0], before.root)
+    expect(candidate).toEqual(fingerprintDiagnosticV3(after.diagnostics[0], after.root))
+    expect(legacy.fingerprint).not.toBe(fingerprintDiagnostic(after.diagnostics[0], after.root).fingerprint)
+    const collected = collectDiagnostics(before.root)
+    expect(collected.metadata.fingerprintVersion).toBe(2)
+    expect(collected.diagnostics).toEqual([{ ...legacy, count: 1 }])
+    expect(candidateFingerprintVersion).toBe(3)
+    expect(() => validateBaseline({ ...collected, metadata: { ...collected.metadata, fingerprintVersion: 3 } })).toThrow('incompatible')
+  })
+
+  it('uses the full diagnostic range for owners while retaining parameter-only owners', () => {
+    const declaration = 'declare function update(next: { id: string } | ((prev: { id: string }) => { id: string })): void\n'
+    const first = actualFindings(declaration + 'update(prev => ({ ...prev, id: 1 }))')
+    const second = actualFindings(declaration + 'update((prev) => ({\n ...prev,\n id: 1,\n}))')
+    expect(first.diagnostics.map(diagnostic => diagnostic.code)).toEqual([2345])
+    expect(second.diagnostics.map(diagnostic => diagnostic.code)).toEqual([2345])
+    const original = fingerprintDiagnosticV3(first.diagnostics[0], first.root)
+    expect(fingerprintDiagnosticV3(second.diagnostics[0], second.root)).toEqual(original)
+    expect(original.scope.some(owner => owner.startsWith('Parameter:'))).toBe(false)
+    const parameter = candidateFinding('const callback = (value: string) => value')
+    expect(parameter.scope.some(owner => owner.startsWith('Parameter:'))).toBe(true)
+  })
+
+  it('retains actual same-owner multiplicities and replacement findings', () => {
+    const before = actualFindings('declare function accepts(x: string): void\nexport function A() { accepts(1) }')
+    const duplicated = actualFindings('declare function accepts(x: string): void\nexport function A() { accepts(1); accepts(1) }')
+    const replaced = actualFindings('declare function accepts(x: string): void\nexport function A() { accepts(2) }')
+    expect(before.diagnostics).toHaveLength(1)
+    expect(duplicated.diagnostics).toHaveLength(2)
+    const fingerprint = fingerprintDiagnosticV3(before.diagnostics[0], before.root).fingerprint
+    expect(duplicated.diagnostics.map(diagnostic => fingerprintDiagnosticV3(diagnostic, duplicated.root).fingerprint))
+      .toEqual([fingerprint, fingerprint])
+    expect(replaced.diagnostics).toHaveLength(1)
+    expect(fingerprintDiagnosticV3(replaced.diagnostics[0], replaced.root).fingerprint).not.toBe(fingerprint)
+  })
+
+  it('keeps the future exact-hash migration behind existing Git trust until separately approved', () => {
+    const { root, git } = gitProject()
+    const previous = baseline()
+    const oldBytes = JSON.stringify(previous)
+    const filename = path.join(root, baselinePath)
+    fs.mkdirSync(path.dirname(filename), { recursive: true })
+    fs.writeFileSync(filename, oldBytes)
+    git('add', '.')
+    git('-c', 'user.name=Ratchet Test', '-c', 'user.email=ratchet@example.invalid', 'commit', '-m', 'trusted v2')
+    const candidate = { ...previous, metadata: { ...previous.metadata, fingerprintVersion: 3 },
+      diagnostics: [{ ...candidateFinding('const value: string = 1'), count: 1 }] }
+    for (const submitted of [candidate, { ...candidate, total: 2 },
+      { ...candidate, metadata: { ...candidate.metadata, version: 'other' } },
+      { ...candidate, diagnostics: [{ ...candidateFinding('const value: string = 2'), count: 1 }] }]) {
+      const bytes = JSON.stringify(submitted)
+      expect(() => verifyTrust(root, 'HEAD', bytes, sha256(bytes))).toThrow()
+    }
+    expect(verifyTrust(root, 'HEAD', oldBytes).trust).toBe('git')
+    expect(fs.readFileSync(filename, 'utf8')).toBe(oldBytes)
+  })
+})
 
 describe('strict diagnostic ratchet', () => {
   it('keeps real Git baselines portable between roots with spaces and inherited paths', () => {

@@ -4,11 +4,15 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
+import { diagnosticSyntaxIdentity } from './diagnostic-syntax-identity.mjs'
 
 export const baselinePath = 'scripts/validation/type-diagnostic-baseline.json'
 const configPath = 'tsconfig.audit.json'
 const schemaVersion = 1
 const fingerprintVersion = 2
+// Temporary explicit replay API; switch/remove the v2 path only after reviewed
+// migration of the trusted baseline. Normal collect/check/prune remain v2.
+export const candidateFingerprintVersion = 3
 export const sha256 = value => createHash('sha256').update(value).digest('hex')
 const slash = value => value.replaceAll('\\', '/')
 const sorted = values => [...values].sort((a, b) => a < b ? -1 : a > b ? 1 : 0)
@@ -74,6 +78,17 @@ export function fingerprintDiagnostic(diagnostic, root) {
     context,
     scope: file ? declarationScope(file, start) : [],
     span: file ? file.text.slice(start, start + (diagnostic.length ?? 0)).replace(/\s+/g, ' ').trim() : '',
+  }
+  return { fingerprint: sha256(JSON.stringify(identity)), ...identity }
+}
+
+export function fingerprintDiagnosticV3(diagnostic, root) {
+  const identity = {
+    tool: 'typescript', code: diagnostic.code,
+    file: diagnostic.file ? slash(path.relative(root, diagnostic.file.fileName)) : '<project>',
+    category: ts.DiagnosticCategory[diagnostic.category],
+    message: normalize(ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'), root),
+    ...diagnosticSyntaxIdentity(diagnostic),
   }
   return { fingerprint: sha256(JSON.stringify(identity)), ...identity }
 }
