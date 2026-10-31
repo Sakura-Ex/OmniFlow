@@ -32,3 +32,14 @@ it('retains extension paths and escapes text without assigning machine semantics
   expect(html).not.toContain('<script>')
   expect(html).not.toContain('按运行量建议')
 })
+
+it('keeps saved object and array leaves as JSON instead of treating them as invalid', () => {
+  const html = renderToStaticMarkup(<ScenarioConditionDetails changes={[{
+    category: 'recipes', id: 'r', kind: 'changed', fields: [
+      { path: ['metadata'], baseline: { a: 1 }, candidate: [1, 'x'] },
+    ],
+  }]} />)
+  expect(html).toContain('<td>{&quot;a&quot;:1}</td>')
+  expect(html).toContain('<td>[1,&quot;x&quot;]</td>')
+  expect(html).not.toContain('非法值')
+})
