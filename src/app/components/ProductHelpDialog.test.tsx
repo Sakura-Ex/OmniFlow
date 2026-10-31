@@ -37,7 +37,7 @@ afterEach(() => vi.restoreAllMocks())
 const helpPages = ['guide', 'about', 'shortcuts'] as const
 const helpDialog = (page: (typeof helpPages)[number], onClose: () => void) =>
   page === 'shortcuts' ? (
-    <ShortcutHelp onClose={onClose} />
+    <ShortcutHelp commands={[]} onClose={onClose} />
   ) : (
     <ProductHelpDialog page={page} onClose={onClose} />
   )

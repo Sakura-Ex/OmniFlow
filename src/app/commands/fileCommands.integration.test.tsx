@@ -1,6 +1,9 @@
 import 'fake-indexeddb/auto'
+import * as shortcutHelp from '../components/ShortcutHelp'
 import * as commandDispatch from './command'
+import { ShortcutHelp } from '../components/ShortcutHelp'
 import type { CommandRegistry } from './registry'
+import { createLocalDocument } from '@/features/file-io/localDocuments'
 import { useApplicationCommands } from './useApplicationCommands'
 import { useWorkspacePreferences } from '../workspace/workspacePreferences'
 import { useCalculation } from '@/features/calculation/hooks/useCalculation'
@@ -307,6 +310,9 @@ function Harness({ calculate = async () => {} }: { calculate?: () => Promise<voi
           })
         }}
       />
+      {shellMenu.showShortcuts && (
+        <ShortcutHelp commands={registry.helpCommands} onClose={shellMenu.closeShortcuts} />
+      )}
       <MenuBar
         registry={registry}
         status={{ kind: canvas.calculationStatus }}
@@ -593,6 +599,214 @@ it('binds Save As, saves to that record and opens it through the real list', asy
   expect(useCanvasStore.getState().isDirty).toBe(false)
   expect(history.canUndo).toBe(false)
 })
+
+it.each(['local-open', 'import'] as const)(
+  'closes LocalDocuments through the event-time %s callback on every draft failure',
+  async entry => {
+    seedArrange(2)
+    view = mount(<Harness />)
+    const before = captureDocument()
+    const identity = session.getDocumentIdentity()
+    const incoming = { ...before, environment: { ...before.environment, ticksPerSecond: 40 } }
+    const record = await createLocalDocument('Incoming', incoming)
+    const readers: FileReader[] = []
+    if (entry === 'import') {
+      vi.spyOn(FileReader.prototype, 'readAsText').mockImplementation(function (this: FileReader) {
+        readers.push(this)
+      })
+    }
+    for (const reason of ['cancelled', 'save-failed', 'discard-failed'] as const) {
+      act(() => guard.register(null))
+      if (entry === 'import') {
+        const input = required<HTMLInputElement>('input[data-import]')
+        Object.defineProperty(input, 'files', {
+          configurable: true,
+          value: [new File(['{}'], 'line.json')],
+        })
+        act(() => {
+          input.dispatchEvent(new Event('change', { bubbles: true }))
+        })
+      }
+      choose('action.open')
+      await eventually(() =>
+        expect(document.querySelector('option[value="' + record.id + '"]')).not.toBeNull(),
+      )
+      const draft = {
+        dirty: true,
+        save: vi.fn(() => false),
+        discard: vi.fn(() => {
+          throw new Error('Discard failed')
+        }),
+      }
+      act(() => guard.register(draft))
+      if (entry === 'local-open') {
+        change(required('dialog select'), record.id)
+        click(button(t('localDocument.openSelected')))
+      } else {
+        const activeReader = fixtureValue(readers.at(-1))
+        Object.defineProperty(activeReader, 'result', { value: JSON.stringify(incoming) })
+        act(() => {
+          activeReader.dispatchEvent(new ProgressEvent('load'))
+        })
+      }
+      await eventually(() => expect(guard.getSnapshot().asking).toBe(true))
+      expect(
+        document.querySelector('dialog[aria-labelledby="local-documents-title"]'),
+      ).not.toBeNull()
+      click(
+        button(
+          t(
+            reason === 'cancelled'
+              ? 'workspace.keepEditing'
+              : reason === 'save-failed'
+                ? 'workspace.saveContinue'
+                : 'workspace.discard',
+          ),
+        ),
+      )
+      await eventually(() =>
+        expect(
+          document.querySelector('dialog[aria-labelledby="local-documents-title"]'),
+        ).toBeNull(),
+      )
+      if (entry === 'local-open')
+        await act(async () => {
+          await pendingIO
+        })
+      expect(guard.getSnapshot().asking).toBe(false)
+      expect(guard.hasDraft()).toBe(true)
+      expect(session.getDocumentIdentity()).toBe(identity)
+      expect(captureDocument()).toEqual(before)
+      expect(history.canUndo).toBe(false)
+      expect(draft.save).toHaveBeenCalledTimes(reason === 'save-failed' ? 1 : 0)
+      expect(draft.discard).toHaveBeenCalledTimes(reason === 'discard-failed' ? 1 : 0)
+    }
+  },
+)
+
+it.each([0, 2])(
+  'shares canonical metadata, availability and dispatch across actual entry points with %s selected',
+  count => {
+    seedArrange(count)
+    const dispatch = vi.spyOn(commandDispatch, 'dispatchCommand')
+    const helpRender = vi.spyOn(shortcutHelp, 'ShortcutHelp')
+    view = mount(<Harness />)
+    const canonical = Object.values(commandRegistry.menus)
+      .flat()
+      .filter(command => command !== null)
+    expect(commandRegistry.keyboardCommands.map(command => command.id).sort()).toEqual(
+      canonical
+        .filter(command => command.keys !== undefined)
+        .map(command => command.id)
+        .sort(),
+    )
+    for (const command of [...commandRegistry.keyboardCommands, ...commandRegistry.helpCommands])
+      expect(command).toBe(canonical.find(item => item.id === command.id))
+    expect(commandRegistry.keyboardCommands.map(command => command.id)).toEqual([
+      'select.all',
+      'select.clear',
+      'edit.copy',
+      'edit.cut',
+      'edit.paste',
+      'edit.duplicate',
+      'edit.undo',
+      'edit.redo',
+      'edit.delete',
+    ])
+    expect(commandRegistry.helpCommands.map(command => command.id)).toEqual([
+      'edit.undo',
+      'edit.redo',
+      'edit.copy',
+      'edit.cut',
+      'edit.paste',
+      'edit.duplicate',
+      'select.all',
+      'select.clear',
+      'edit.delete',
+    ])
+    for (const [menu, entries] of Object.entries(commandRegistry.menus)) {
+      if (menu === 'settings') continue
+      if (!document.querySelector('#canvas-menu-' + menu))
+        click(required('#canvas-menu-trigger-' + menu))
+      const rows = Array.from(
+        document.querySelectorAll<HTMLButtonElement>('#canvas-menu-' + menu + ' button'),
+      )
+      entries
+        .filter(command => command !== null)
+        .forEach((command, index) => {
+          const row = fixtureValue(rows[index])
+          expect(row.querySelector('.' + fixtureValue(menuStyles.label))?.textContent).toBe(
+            t(command.labelKey),
+          )
+          expect(row.disabled).toBe(!commandDispatch.isCommandAvailable(command))
+          expect(row.querySelector('.' + fixtureValue(menuStyles.hint))?.textContent).toBe(
+            !command.run
+              ? t('common.unavailable')
+              : command.keys
+                ? shortcutLabel(command.keys)
+                : '',
+          )
+        })
+    }
+    click(button(t('action.shortcuts')))
+    const helpCommands = fixtureValue(helpRender.mock.calls.at(-1))[0].commands
+    expect(helpCommands).toBe(commandRegistry.helpCommands)
+    const helpRows = Array.from(document.querySelectorAll('dialog dl > div'))
+    expect(helpRows).toHaveLength(helpCommands.length)
+    helpCommands.forEach((command, index) => {
+      const row = fixtureValue(helpRows[index])
+      expect(command).toBe(commandRegistry.keyboardCommands.find(item => item.id === command.id))
+      expect(row.querySelector('dt')?.textContent).toBe(t(command.labelKey))
+      expect(row.querySelector('kbd')?.textContent).toBe(
+        shortcutLabel(fixtureValue(command.keys), false),
+      )
+      expect(row.getAttribute('aria-disabled')).toBe(
+        String(!commandDispatch.isCommandAvailable(command)),
+      )
+    })
+    const suppressed = new KeyboardEvent('keydown', {
+      key: 'a',
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    })
+    const calls = dispatch.mock.calls.length
+    act(() => {
+      document.body.dispatchEvent(suppressed)
+    })
+    expect(dispatch).toHaveBeenCalledTimes(calls)
+    expect(suppressed.defaultPrevented).toBe(false)
+    click(required('dialog button'))
+    click(required('#canvas-menu-trigger-select'))
+    const selectAll = fixtureValue(
+      commandRegistry.keyboardCommands.find(command => command.id === 'select.all'),
+    )
+    const menuCommand = fixtureValue(
+      commandRegistry.menus.select
+        .filter(command => command !== null)
+        .find(command => command.id === 'select.all'),
+    )
+    expect(menuCommand).toBe(selectAll)
+    if (commandDispatch.isCommandAvailable(menuCommand)) {
+      click(button(t(menuCommand.labelKey) + shortcutLabel(fixtureValue(menuCommand.keys))))
+      expect(dispatch.mock.calls.at(-1)?.[0]).toBe(menuCommand)
+    } else click(required('#canvas-menu-trigger-select'))
+    const keyboardCommand = fixtureValue(
+      commandRegistry.keyboardCommands.find(command => command.id === 'select.all'),
+    )
+    const event = new KeyboardEvent('keydown', {
+      key: 'a',
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    })
+    act(() => {
+      document.body.dispatchEvent(event)
+    })
+    expect(dispatch.mock.calls.at(-1)?.[0]).toBe(keyboardCommand)
+    expect(event.defaultPrevented).toBe(true)
+  },
+)
 
 /** Seed measured outlines, a wired pair, a complete group and an untouched obstacle.
  * @param selectedCount - Number of selected nodes, in document order.

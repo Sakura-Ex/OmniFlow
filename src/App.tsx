@@ -632,7 +632,9 @@ export default function App() {
               onClose={select.closeTrace}
             />
           )}
-          {shell.showShortcuts && <ShortcutHelp onClose={shell.closeShortcuts} />}
+          {shell.showShortcuts && (
+            <ShortcutHelp commands={registry.helpCommands} onClose={shell.closeShortcuts} />
+          )}
           <input
             ref={fileInputRef}
             type="file"

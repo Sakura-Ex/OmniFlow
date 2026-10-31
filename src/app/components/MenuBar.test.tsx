@@ -1,6 +1,6 @@
 import { createCommandRegistry } from '../commands/registry'
 import { createShellCommands } from '../commands/shellCommands'
-import { dispatchCommand } from '../commands/command'
+import { dispatchCommand, type Command } from '../commands/command'
 import { createViewCommands } from '../commands/viewCommands'
 import { createAddCommands } from '../commands/addCommands'
 import { createArrangeCommands } from '../commands/arrangeCommands'
@@ -30,7 +30,9 @@ it.each([
 ])('uses consistent shortcut labels on %s', (platform, modifier) => {
   vi.stubGlobal('navigator', { platform })
   const menu = productionCommands(0, undefined, { openMenu: 'edit' })
-  const help = renderToStaticMarkup(<ShortcutHelp onClose={vi.fn()} />).replace(/\s*\+\s*/g, '+')
+  const help = renderToStaticMarkup(
+    <ShortcutHelp commands={menu.registry.helpCommands} onClose={vi.fn()} />,
+  ).replace(/\s*\+\s*/g, '+')
   for (const [action, chord] of [
     ['undo', `${modifier}+Z`],
     ['copy', `${modifier}+C`],
@@ -71,6 +73,20 @@ it.each([
     control => control.type === 'button' && text(control).startsWith('action.redo'),
   )!
   expect(text(redo)).toBe(`action.redo${modifier}+Shift+Z / ${modifier}+Y`)
+})
+
+it('renders Help from the current bound command rather than static shortcut metadata', () => {
+  vi.stubGlobal('navigator', { platform: 'Win32' })
+  const menu = productionCommands(0)
+  const command: Command = menu.registry.helpCommands[0]!
+  command.labelKey = 'action.copy'
+  command.keys = [{ key: 'K', primary: true }]
+  command.enabled = false
+  const html = renderToStaticMarkup(<ShortcutHelp commands={[command]} onClose={vi.fn()} />)
+  expect(html).toContain('<dt>action.copy</dt>')
+  expect(html).toContain('<kbd>Ctrl+K</kbd>')
+  expect(html).toContain('aria-disabled="true"')
+  expect(html).not.toContain('action.undo')
 })
 
 /** Menu interaction state exposed by the actual rendered buttons. */
