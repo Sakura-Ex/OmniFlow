@@ -387,3 +387,40 @@ describe('gate decisions and fail-closed execution', () => {
     expect(execution.command.some((argument: string) => /timeout|exclude|isolate/i.test(argument))).toBe(false)
   })
 })
+
+it('normalizes the pinned formatter second pass without reporting formatting as changed code', async () => {
+  const root = project()
+  enableFormatting(root)
+  // Reduced from compactDocument's port mapping; the pinned formatter needs two passes.
+  const original =
+    'export const outputs = ports.slice(1).map((port, index) => ({ ...encodePort(port, document), portId: port.portId, ratio: node.data.outputs[index].ratio }))\n'
+  const first = await formatted(original)
+  const second = await formatted(first)
+  const third = await formatted(second)
+  expect(first).not.toBe(second)
+  expect(second).toBe(third)
+  commitSource(root, original)
+  const file = 'src/common/utils/example.ts'
+  write(root, file, first)
+  const notClean = changedLines(root, 'HEAD').get(file)
+  expect(notClean?.comparison).toMatchObject({ mode: 'raw', reason: 'current-not-format-clean' })
+  expect(notClean?.lines.length).toBeGreaterThan(0)
+  write(root, file, second)
+  const clean = changedLines(root, 'HEAD').get(file)
+  expect(clean?.comparison.mode).toBe('prettier')
+  expect(clean?.lines).toEqual([])
+
+  // Exercise the same official CLI wrapper used by npm run format, once.
+  write(root, file, original)
+  execFileSync(
+    process.execPath,
+    [fileURLToPath(new URL('../../scripts/format-source.mjs', import.meta.url)), file],
+    { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] },
+  )
+  expect(fs.readFileSync(path.join(root, file), 'utf8')).toBe(second)
+  execFileSync(
+    process.execPath,
+    [fileURLToPath(new URL('../../node_modules/prettier/bin/prettier.cjs', import.meta.url)), '--check', file],
+    { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] },
+  )
+})

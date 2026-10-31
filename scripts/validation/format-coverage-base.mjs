@@ -48,7 +48,9 @@ try {
       }
       comparison.mode = 'prettier'
       comparison.baseSha256 = sha256(before)
-      result.push({ before: await prettier.format(before, { ...options, filepath }), comparison })
+      // The locked formatter can reflow method chains on its second pass.
+      const firstPass = await prettier.format(before, { ...options, filepath })
+      result.push({ before: await prettier.format(firstPass, { ...options, filepath }), comparison })
     } catch (error) {
       throw new Error(`${file}: ${error.message}`, { cause: error })
     }
