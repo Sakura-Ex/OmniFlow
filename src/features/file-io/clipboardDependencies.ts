@@ -8,6 +8,7 @@ import { previewModifierPipeline } from '@/features/modifier/modifier.pipeline'
 import { selectResourceRegistry, type ResourceRegistrySnapshot } from '@/features/resource-registry/resourceDependencies'
 
 /** Collect editable and generated ports without requiring a runnable network.
+ * Store-backed copy and compact-reader paste both supply normalized overrides and endpoint ports.
  * @param nodes - Copied nodes with authoritative recipe data.
  * @param environment - Environment used for generated-port previews.
  * @returns Referenced resource declarations, including dormant editing inputs.
@@ -19,10 +20,10 @@ function clipboardResources(nodes: Node[], environment: UnitSnapshot): Partial<R
       const recipe = requireRecipeNodeData(node.data)
       const payload = previewModifierPipeline(recipe, environment)
       resources.push(...recipe.inputs, ...recipe.outputs, ...flattenRecipeResources(recipe),
-        ...Object.values(recipe.recipe_type_utility_overrides ?? {}),
+        ...Object.values(recipe.recipe_type_utility_overrides!),
         ...payload.final_ports.map(item => item.port), ...payload.bom_occupancy.map(item => item.resource))
     } else if (node.type === 'splitterNode') resources.push(node.data.input, ...node.data.outputs)
-    else resources.push(...(node.data.ports ?? []))
+    else resources.push(...node.data.ports!)
   }
   return resources
 }
