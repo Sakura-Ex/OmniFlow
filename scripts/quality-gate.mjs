@@ -62,9 +62,8 @@ async function main() {
   ]
   const steps = [
     { id: 'type-ratchet', args: ratchetArgs },
-    { id: 'source-lint', args: ['node_modules/eslint/bin/eslint.js', '.', '--cache', '--cache-strategy', 'content',
-      '--cache-location', path.join(root, 'artifacts/quality/eslint-cache.json')] },
-    { id: 'changed-type-lint', args: ['scripts/validation/changed-file-check.mjs', '--scope', 'frontend', '--base', options.base] },
+    // Typed findings depend on other files and tsconfig contents, not just each file's bytes.
+    { id: 'source-lint', args: ['node_modules/eslint/bin/eslint.js', '.'] },
     { id: 'infrastructure-tests', report: 'infrastructure-tests.json', requiredTests: isolatedTests,
       args: ['node_modules/vitest/vitest.mjs', 'run', ...isolatedTests,
         '--reporter=default', '--reporter=json', `--outputFile=${path.join(output, 'infrastructure-tests.json')}`] },
@@ -120,7 +119,7 @@ async function main() {
     schemaVersion: 1, createdAt: new Date().toISOString(), head, base: options.base,
     status: results.every(step => step.status === 'pass') && changedDuringRun.length === 0 ? 'pass' : 'fail',
     durationMs, fastTargetMs: 10000, fastTargetMet: durationMs < 10000,
-    scope: 'Actual source lint, changed-file type-aware lint, strict TypeScript diagnostic ratchet, maintained guardrail tests and explicitly selected related tests; not the full product suite.',
+    scope: 'One uncached full default L1 type-aware lint, strict TypeScript diagnostic ratchet, maintained guardrail tests and explicitly selected related tests; not the full product suite.',
     inputs, changedDuringRun, steps: results,
   }
   await writeFile(path.join(output, 'summary.json'), JSON.stringify(report, null, 2) + '\n')

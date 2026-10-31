@@ -31,7 +31,7 @@ jobs:
         env:
           QUALITY_BASE_REF: ${{ github.event.pull_request.base.sha || (github.event.before != '0000000000000000000000000000000000000000' && github.event.before) || 'HEAD^' }}
         run: npm run diff:budget -- --range "$QUALITY_BASE_REF..HEAD" --output artifacts/diff-budget/latest.json
-      - name: Diagnostic ratchet, changed-file lint and guardrail contracts
+      - name: Diagnostic ratchet, one full L1 lint and guardrail contracts
         env:
           QUALITY_BASE_REF: ${{ github.event.pull_request.base.sha || (github.event.before != '0000000000000000000000000000000000000000' && github.event.before) || 'HEAD^' }}
         run: npm run quality:check
@@ -43,13 +43,10 @@ jobs:
           COVERAGE_BASE_REF: ${{ github.event.pull_request.base.sha || (github.event.before != '0000000000000000000000000000000000000000' && github.event.before) || 'HEAD^' }}
         run: npm run coverage:gate
       - run: npm run test:compat
-      # Advisory while the existing findings are triaged; see docs/testing.md.
+      # Strict TypeScript debt remains advisory; L1 ESLint blocks in quality:check.
       - name: Strict type audit
         continue-on-error: true
         run: npm run audit:types
-      - name: Type-aware lint audit
-        continue-on-error: true
-        run: npm run audit:lint
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -1,9 +1,11 @@
 import { ESLint } from 'eslint'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { join, relative } from 'node:path'
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { dirname, join, relative, sep } from 'node:path'
+import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import config from '../../eslint.config.js'
+import auditConfig from '../../eslint.audit.config.js'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 // Load the real configuration once through the test module graph rather than
@@ -43,16 +45,28 @@ describe('ESLint architecture boundaries', () => {
   })
   let unknownDirectory: string
   let unknownModule: string
+  const probeDirectories: string[] = []
+  const unclassifiedFiles: Record<string, string> = {}
 
   beforeAll(async () => {
     // Resolution must see a real local file: an unresolved import can be treated as external.
-    unknownDirectory = await mkdtemp(join(root, 'src', 'boundary-probe-'))
-    await writeFile(join(unknownDirectory, 'module.ts'), 'export const value = 1\n')
+    // Typed parsing needs physical files in the audit project, including unclassified paths.
+    for (const location of ['', 'features', 'common', 'assets']) {
+      const directory = await mkdtemp(join(root, 'src', location, 'boundary-probe-'))
+      probeDirectories.push(directory)
+      const file = join(directory, 'module.ts')
+      await writeFile(file, 'export const value = 1\n')
+      unclassifiedFiles[location] = relative(root, file).replaceAll('\\', '/')
+    }
+    unknownDirectory = probeDirectories[0]!
     unknownModule = relative(join(root, 'src'), join(unknownDirectory, 'module.ts')).replaceAll('\\', '/')
   })
 
   afterAll(async () => {
-    if (unknownDirectory) await rm(unknownDirectory, { recursive: true, force: true })
+    for (const directory of probeDirectories) {
+      if (!directory.startsWith(join(root, 'src') + sep)) throw new Error('Unexpected boundary fixture path')
+      await rm(directory, { recursive: true, force: true })
+    }
   })
 
   it.each([
@@ -98,16 +112,13 @@ describe('ESLint architecture boundaries', () => {
     expect(result.messages.map(message => message.ruleId)).toContain('no-restricted-syntax')
   })
 
-  it.each([
-    'src/unclassified.ts',
-    'src/features/unregistered/domain.ts',
-    'src/common/unregistered/helper.ts',
-    'src/assets/hidden-code.ts',
-  ])('rejects unclassified source code at %s even without imports', async filePath => {
-    const [result] = await eslint.lintText('export const value = 1\n', { filePath })
-    expect(result.messages.some(message => message.fatal)).toBe(false)
-    expect(result.messages.map(message => message.ruleId)).toContain('boundaries/no-unknown-files')
-  })
+  it.each(['', 'features', 'common', 'assets'])(
+    'rejects unclassified source code under src/%s even without imports', async location => {
+      const [result] = await eslint.lintText('export const value = 1\n', { filePath: unclassifiedFiles[location] })
+      expect(result.messages.some(message => message.fatal)).toBe(false)
+      expect(result.messages.map(message => message.ruleId)).toContain('boundaries/no-unknown-files')
+    },
+  )
 
   it.each(['alias', 'relative', 'extensionless'])('rejects a resolved unclassified target via %s', async form => {
     const specifier = form === 'relative' ? `../../${unknownModule}`
@@ -219,7 +230,7 @@ describe('ESLint architecture boundaries', () => {
 
   it('parses TSX and enforces boundaries for aliased TSX imports', async () => {
     const [result] = await eslint.lintText("import '@/features/canvas/components/RecipeNode'\nexport const Shared = () => <span />\n", {
-      filePath: 'src/common/components/BoundarySentinel.tsx',
+      filePath: 'src/common/components/Combobox.tsx',
     })
     expect(result.messages.some(message => message.fatal)).toBe(false)
     expect(result.messages.some(message => message.ruleId === 'boundaries/element-types')).toBe(true)
@@ -237,4 +248,82 @@ describe('ESLint architecture boundaries', () => {
     expect(result.messages.some(message => message.ruleId === 'boundaries/element-types')).toBe(forbidden)
     expect(result.messages.some(message => message.fatal)).toBe(false)
   })
+})
+
+describe('Default L1 type-aware lint', () => {
+  it('keeps the source audit as an alias of the default rule owner', () => {
+    expect(auditConfig).toBe(config)
+  })
+
+  it('checks unsafe and safe TS/TSX files together through the default CLI', async () => {
+    const artifacts = join(root, 'artifacts')
+    await mkdir(artifacts, { recursive: true })
+    const fixture = await mkdtemp(join(artifacts, 'eslint-l1-contract-'))
+    if (!fixture.startsWith(artifacts + sep)) throw new Error('Unexpected L1 fixture path')
+    try {
+      // Copy the owners unchanged. Relative project/resolver paths bind to this isolated project.
+      for (const file of ['eslint.config.js', 'eslint.audit.config.js', 'tsconfig.app.json', 'tsconfig.audit.json', 'package.json']) {
+        await copyFile(join(root, file), join(fixture, file))
+      }
+      const scripts = JSON.parse(await readFile(join(fixture, 'package.json'), 'utf8')).scripts
+      expect(scripts.lint).toBe('eslint .')
+      expect(scripts['audit:lint']).toBe('eslint src --config eslint.audit.config.js')
+      const cases = [
+        { file: 'src/common/utils/unsafe.ts', unsafe: true },
+        { file: 'src/common/components/Unsafe.tsx', unsafe: true },
+        { file: 'src/common/utils/safe.ts', unsafe: false },
+        { file: 'src/common/components/Safe.tsx', unsafe: false },
+      ]
+      const unsafeSource = 'export const parsed: { name: string } = JSON.parse("{}")\n'
+      const safeSource = [
+        'export const parsed: unknown = JSON.parse("{}")',
+        // Both assertions are necessary under the audit assumptions; L2 would reject them.
+        'export const read = (value: string | null, items: string[]) => [value!, items[0]!]',
+      ].join('\n') + '\n'
+      for (const item of cases) {
+        const target = join(fixture, item.file)
+        await mkdir(dirname(target), { recursive: true })
+        await writeFile(target, item.unsafe ? unsafeSource : safeSource)
+      }
+      // Real disk files are required: the CLI's single-run typed program can ignore stdin edits.
+      const lint = () => spawnSync(process.execPath, [
+        join(root, 'node_modules/eslint/bin/eslint.js'), '.', '--format', 'json',
+      ], { cwd: fixture, encoding: 'utf8' })
+      const mixed = lint()
+      expect(mixed.error).toBeUndefined()
+      expect(mixed.status, mixed.stderr || mixed.stdout).toBe(1)
+      const results = JSON.parse(mixed.stdout)
+      for (const item of cases) {
+        const matches = results.filter((result: { filePath: string }) => result.filePath === join(fixture, item.file))
+        expect(matches, item.file).toHaveLength(1)
+        const [result] = matches
+        expect(result.fatalErrorCount, item.file).toBe(0)
+        if (item.unsafe) {
+          expect(result.messages, item.file).toEqual(expect.arrayContaining([
+            expect.objectContaining({ ruleId: '@typescript-eslint/no-unsafe-assignment', severity: 2 }),
+          ]))
+        } else {
+          expect(result, item.file).toMatchObject({ errorCount: 0, warningCount: 0 })
+        }
+      }
+      for (const item of cases.filter(item => item.unsafe)) await writeFile(join(fixture, item.file), safeSource)
+      const safe = lint()
+      expect(safe.error).toBeUndefined()
+      expect(safe.status, safe.stderr || safe.stdout).toBe(0)
+      const safeResults = JSON.parse(safe.stdout)
+      for (const item of cases) {
+        const matches = safeResults.filter((result: { filePath: string }) => result.filePath === join(fixture, item.file))
+        expect(matches, item.file).toEqual([expect.objectContaining({ errorCount: 0, warningCount: 0, fatalErrorCount: 0 })])
+      }
+    } finally {
+      await rm(fixture, { recursive: true, force: true })
+    }
+  })
+
+  it.each(['tests/config/quality-gate.test.ts', 'scripts/compat/convertMainV2.ts', 'vite.config.ts'])(
+    'keeps non-source TypeScript usable without a typed project: %s', async filePath => {
+      const [result] = await eslint.lintText('export const parsed: { name: string } = JSON.parse("{}")\n', { filePath })
+      expect(result.messages).toEqual([])
+    },
+  )
 })

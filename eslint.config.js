@@ -40,6 +40,14 @@ export default defineConfig([
   },
   {
     files: ['src/**/*.{ts,tsx}'],
+    extends: [tseslint.configs.recommendedTypeChecked],
+    languageOptions: {
+      parserOptions: {
+        // Match the diagnostic ratchet's nullability and indexed-access assumptions.
+        project: './tsconfig.audit.json',
+        tsconfigRootDir: projectRoot,
+      },
+    },
     linterOptions: { noInlineConfig: true },
     plugins: { boundaries, jsdoc },
     settings: {
