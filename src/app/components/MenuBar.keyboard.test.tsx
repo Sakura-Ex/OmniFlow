@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { createSelectCommands } from '../commands/selectCommands'
 import { createCanvasMutationCommands } from '../commands/canvasMutationCommands'
 import { createClipboardCommands } from '../commands/clipboardCommands'
 import { createHistoryCommands } from '../commands/historyCommands'
@@ -60,8 +61,17 @@ function MenuHarness(props: { initial?: string | null; overrides?: Partial<MenuB
         handlePaste: asyncNoop,
         handleDuplicate: noop,
       })}
-      handleSelectAll={noop}
-      handleClearSelection={noop}
+      selectCommands={createSelectCommands({
+        nodes: [],
+        edges: [],
+        request: createEditorGuard().request,
+        handleSelectAll: noop,
+        handleClearSelection: noop,
+        handleInvertSelection: noop,
+        onTraceSelection: noop,
+        includeGlobalBus: false,
+        onToggleGlobalBus: noop,
+      })}
       canvasMutationCommands={createCanvasMutationCommands({
         nodes: [],
         edges: [],

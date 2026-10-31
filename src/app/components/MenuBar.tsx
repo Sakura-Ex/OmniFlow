@@ -1,7 +1,7 @@
 import type { CanvasMutationCommands } from '../commands/canvasMutationCommands'
 import type { HistoryCommands } from '../commands/historyCommands'
 import type { ClipboardCommands } from '../commands/clipboardCommands'
-import { canvasShortcuts } from '../commands/shortcutMetadata'
+import type { SelectCommands } from '../commands/selectCommands'
 import { useRef } from 'react'
 import { dispatchCommand, isCommandAvailable, type Command } from '../commands/command'
 import type { ComponentProps, KeyboardEvent, RefObject } from 'react'
@@ -13,7 +13,6 @@ import { useNodeDisplayStore } from '@/features/settings/nodeDisplay.store'
 import { NODE_DISPLAY_MODES } from '@/common/types/nodeDisplay'
 import type { ManualLayoutAction } from '@/features/canvas/manualLayout'
 import type { ProductionLayoutDirection } from '@/features/canvas/productionLayout'
-import type { NetworkTraceMode } from '@/features/calculation/networkTrace'
 
 /** Optional capabilities stay visibly unavailable until a real handler is supplied. */
 export type MenuBarProps = {
@@ -26,8 +25,7 @@ export type MenuBarProps = {
   handleMenuAction: (action: () => void) => void
   historyCommands: HistoryCommands
   clipboardCommands: ClipboardCommands
-  handleSelectAll: () => void
-  handleClearSelection: () => void
+  selectCommands: SelectCommands
   canvasMutationCommands: CanvasMutationCommands
   handleAddSplitter: () => void
   handleAddSource: () => void
@@ -39,15 +37,11 @@ export type MenuBarProps = {
   onOpenSettings: () => void
   onManualLayout?: (action: ManualLayoutAction) => void
   onProductionLayout?: (direction: ProductionLayoutDirection, byGroup?: boolean) => void
-  onTraceSelection?: (mode: NetworkTraceMode) => void
-  includeGlobalBus?: boolean
-  onToggleGlobalBus?: () => void
   selectedNodeCount?: number
   onGroupSelection?: () => void
   onRenameGroup?: () => void
   onUngroup?: () => void
   hasSelectedGroup?: boolean
-  handleInvertSelection?: () => void
   handleFocusSelection?: () => void
   handleZoom100?: () => void
   onOpenParameterScan?: () => void
@@ -115,6 +109,7 @@ export function MenuBar(props: MenuBarProps) {
       ? null
       : {
           danger: command.danger,
+          checked: command.checked,
           label: t(command.labelKey),
           icon: command.icon,
           action: command.run ? () => dispatchCommand(command) : undefined,
@@ -140,74 +135,18 @@ export function MenuBar(props: MenuBarProps) {
       commandItem(props.canvasMutationCommands.clear),
     ],
     select: [
-      {
-        label: t(canvasShortcuts.selectAll.labelKey),
-        icon: 'selectAll',
-        action: props.handleSelectAll,
-        shortcut: shortcut(canvasShortcuts.selectAll.keys),
-        disabled: !hasCanvasContent,
-      },
-      {
-        label: t(canvasShortcuts.clearSelection.labelKey),
-        icon: 'clearSelection',
-        action: props.handleClearSelection,
-        shortcut: shortcut(canvasShortcuts.clearSelection.keys),
-        disabled: !hasSelection,
-      },
-      {
-        label: t('action.invertSelection'),
-        icon: 'selectAll',
-        action: props.handleInvertSelection,
-        disabled: !hasCanvasContent,
-      },
+      commandItem(props.selectCommands.selectAll),
+      commandItem(props.selectCommands.clearSelection),
+      commandItem(props.selectCommands.invertSelection),
       null,
-      {
-        label: t('action.selectUpstream'),
-        icon: 'undo',
-        action: props.onTraceSelection ? () => props.onTraceSelection!('upstream') : undefined,
-        disabled: !hasSelectedNodes,
-      },
-      {
-        label: t('action.selectDownstream'),
-        icon: 'redo',
-        action: props.onTraceSelection ? () => props.onTraceSelection!('downstream') : undefined,
-        disabled: !hasSelectedNodes,
-      },
-      {
-        label: t('action.selectDirectUpstream'),
-        icon: 'undo',
-        action: props.onTraceSelection
-          ? () => props.onTraceSelection!('directUpstream')
-          : undefined,
-        disabled: !hasSelectedNodes,
-      },
-      {
-        label: t('action.selectDirectDownstream'),
-        icon: 'redo',
-        action: props.onTraceSelection
-          ? () => props.onTraceSelection!('directDownstream')
-          : undefined,
-        disabled: !hasSelectedNodes,
-      },
-      {
-        label: t('action.selectConnectedLine'),
-        icon: 'link',
-        action: props.onTraceSelection ? () => props.onTraceSelection!('connected') : undefined,
-        disabled: !hasSelectedNodes,
-      },
-      {
-        label: t('action.selectBetweenNodes'),
-        icon: 'link',
-        action: props.onTraceSelection ? () => props.onTraceSelection!('between') : undefined,
-        disabled: props.selectedNodeCount !== 2,
-      },
+      commandItem(props.selectCommands.upstream),
+      commandItem(props.selectCommands.downstream),
+      commandItem(props.selectCommands.directUpstream),
+      commandItem(props.selectCommands.directDownstream),
+      commandItem(props.selectCommands.connected),
+      commandItem(props.selectCommands.between),
       null,
-      {
-        label: t('action.includeGlobalBus'),
-        icon: 'link',
-        action: props.onToggleGlobalBus,
-        checked: props.includeGlobalBus,
-      },
+      commandItem(props.selectCommands.includeGlobalBus),
     ],
     arrange: [
       ...(

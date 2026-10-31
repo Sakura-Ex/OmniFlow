@@ -2,20 +2,13 @@ import { useEffect } from 'react'
 import { dispatchCommand, type Command } from './command'
 import type { HistoryCommands } from './historyCommands'
 import type { ClipboardCommands } from './clipboardCommands'
-import type { CanvasShortcutAction } from './shortcutMetadata'
+import type { SelectCommands } from './selectCommands'
 import { matchesShortcut, type ShortcutKey } from '@/common/utils/keyboardShortcut'
 
-/** Global routing; legacy callbacks are removed with their corresponding command group. */
+/** Route existing canvas keys through their owners' current bound commands. */
 type UseKeyboardShortcutsParams = {
-  shortcuts: Readonly<
-    Record<
-      Exclude<CanvasShortcutAction, 'undo' | 'redo' | 'delete' | keyof ClipboardCommands>,
-      { keys: readonly ShortcutKey[] }
-    >
-  >
   historyCommands: HistoryCommands
-  handleSelectAll: () => void
-  handleClearSelection: () => void
+  selectCommands: SelectCommands
   clipboardCommands: ClipboardCommands
   deleteCommand: Command & { keys: readonly ShortcutKey[] }
   isEditing: boolean
@@ -26,19 +19,15 @@ type UseKeyboardShortcutsParams = {
  * Ctrl+D, Ctrl+A, Delete, Escape, etc.).
  *
  * @param root0 - Hook parameters.
- * @param root0.shortcuts - Key metadata supplied by the application command surface.
  * @param root0.historyCommands - Bound history commands, including entry authorization.
- * @param root0.handleSelectAll - Select-all callback.
- * @param root0.handleClearSelection - Clear-selection callback.
+ * @param root0.selectCommands - Bound selection commands with their existing entry policies.
  * @param root0.clipboardCommands - Bound clipboard commands, including entry authorization.
  * @param root0.deleteCommand - Bound delete command, including availability and entry authorization.
  * @param root0.isEditing - When `true`, keyboard shortcuts are suppressed.
  */
 export function useKeyboardShortcuts({
-  shortcuts,
   historyCommands,
-  handleSelectAll,
-  handleClearSelection,
+  selectCommands,
   clipboardCommands,
   deleteCommand,
   isEditing,
@@ -65,15 +54,14 @@ export function useKeyboardShortcuts({
         return
       }
 
-      const matches = (action: keyof typeof shortcuts) => matchesShortcut(e, shortcuts[action].keys)
       const clipboardCommand = Object.values(clipboardCommands).find(command =>
         matchesShortcut(e, command.keys),
       )
-      if (matches('selectAll')) {
+      if (matchesShortcut(e, selectCommands.selectAll.keys)) {
         e.preventDefault()
-        handleSelectAll()
-      } else if (matches('clearSelection')) {
-        handleClearSelection()
+        void dispatchCommand(selectCommands.selectAll)
+      } else if (matchesShortcut(e, selectCommands.clearSelection.keys)) {
+        void dispatchCommand(selectCommands.clearSelection)
       } else if (clipboardCommand) {
         e.preventDefault()
         void dispatchCommand(clipboardCommand)
@@ -91,13 +79,5 @@ export function useKeyboardShortcuts({
 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [
-    handleClearSelection,
-    clipboardCommands,
-    handleSelectAll,
-    isEditing,
-    deleteCommand,
-    historyCommands,
-    shortcuts,
-  ])
+  }, [selectCommands, clipboardCommands, isEditing, deleteCommand, historyCommands])
 }

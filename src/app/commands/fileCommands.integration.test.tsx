@@ -2,6 +2,8 @@
 import { fixtureValue } from '../../../fixtures/assertions'
 import { createCanvasMutationCommands } from './canvasMutationCommands'
 import { createClipboardCommands } from './clipboardCommands'
+import { useSelectCommands } from './useSelectCommands'
+import { NetworkTraceDialog } from '../workspace/NetworkTraceDialog'
 import { useClipboard } from '@/features/file-io/hooks/useClipboard'
 import { readCanvasDocument } from '@/features/file-io/canvasDocument'
 import { useCanvasOperations } from '@/features/canvas/hooks/useCanvasOperations'
@@ -47,6 +49,7 @@ const initialDisplay = useNodeDisplayStore.getState()
 let guard: ReturnType<typeof useEditorGuard>, history: ReturnType<typeof useUndoRedo>
 let session: ReturnType<typeof useDocumentSession>, workspace: ReturnType<typeof useWorkspace>
 let pendingIO: void | Promise<unknown>
+const getTraceViewport = vi.fn(() => ({ x: 10, y: 20, zoom: 1 }))
 const clipboardCompletions = vi.fn<(operation: Promise<void>) => Promise<void>>(
   operation => operation,
 )
@@ -55,6 +58,7 @@ const readText = vi.fn<() => Promise<string>>()
 const writeText = vi.fn<(text: string) => Promise<void>>()
 beforeEach(async () => {
   clipboardCompletions.mockClear()
+  getTraceViewport.mockClear()
   await db.localDocuments.clear()
   await db.documentRecovery.clear()
   localStorage.removeItem(storageKey)
@@ -176,6 +180,22 @@ function Harness() {
     importJson: file.handleImportClick,
     exportJson: file.handleExportJson,
   })
+  const {
+    commands: selectCommands,
+    traceMode,
+    traceViewport,
+    includeGlobalBus,
+    closeTrace,
+  } = useSelectCommands({
+    ...canvas,
+    ...operations,
+    request: currentGuard.request,
+    handleInvertSelection: () => {
+      canvas.setNodes(canvas.nodes.map(node => ({ ...node, selected: !node.selected })))
+      canvas.setEdges(canvas.edges.map(edge => ({ ...edge, selected: !edge.selected })))
+    },
+    getViewport: getTraceViewport,
+  })
   const noop = () => {}
   const otherActions: Omit<MenuBarProps, 'fileCommands' | 'menuRef' | 'openMenu' | 'setOpenMenu'> =
     {
@@ -191,8 +211,7 @@ function Harness() {
         handlePaste: () => clipboardCompletions(clipboard.handlePaste()),
         request: currentGuard.request,
       }),
-      handleSelectAll: noop,
-      handleClearSelection: noop,
+      selectCommands,
       canvasMutationCommands,
       handleAddSplitter: noop,
       handleAddSource: noop,
@@ -205,9 +224,8 @@ function Harness() {
     }
   useKeyboardShortcuts({
     ...otherActions,
-    shortcuts: canvasShortcuts,
     deleteCommand: canvasMutationCommands.delete,
-    isEditing: currentGuard.asking || openMenu !== null,
+    isEditing: currentGuard.asking || traceMode !== null || openMenu !== null,
   })
   const apply: Parameters<typeof RecoverySnapshotsDialog>[0]['onApply'] = snapshot => {
     applyDocumentSnapshot(snapshot, currentHistory.commitEdit, {
@@ -229,6 +247,15 @@ function Harness() {
         isDirty={canvas.isDirty}
         documentName={file.activeDocumentName}
       />
+      {traceMode && (
+        <NetworkTraceDialog
+          mode={traceMode}
+          includeGlobalBus={includeGlobalBus}
+          viewport={traceViewport}
+          request={currentGuard.request}
+          onClose={closeTrace}
+        />
+      )}
       {currentGuard.asking && (
         <DraftLeaveDialog
           saving={currentGuard.saving}

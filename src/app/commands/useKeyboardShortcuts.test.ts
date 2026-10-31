@@ -5,6 +5,7 @@ import { mount } from '../../../tests/helpers/reactDom'
 import { useKeyboardShortcuts } from './useKeyboardShortcuts'
 import { createHistoryCommands } from './historyCommands'
 import { createClipboardCommands } from './clipboardCommands'
+import { createSelectCommands } from './selectCommands'
 import { createEditorGuard } from '../workspace/editorGuard'
 import { canvasShortcuts } from './shortcutMetadata'
 
@@ -34,14 +35,36 @@ function callbacks() {
  * @returns No rendered UI.
  */
 function Harness(
-  props: Omit<Params, 'shortcuts' | 'historyCommands' | 'deleteCommand' | 'clipboardCommands'> &
+  props: Omit<
+    Params,
+    'selectCommands' | 'historyCommands' | 'deleteCommand' | 'clipboardCommands'
+  > &
     ReturnType<typeof callbacks> & { canUndo?: boolean; canRedo?: boolean } & Partial<
-      Pick<Params, 'shortcuts' | 'deleteCommand' | 'clipboardCommands'>
+      Pick<Params, 'selectCommands' | 'deleteCommand' | 'clipboardCommands'>
     >,
 ) {
   useKeyboardShortcuts({
     ...props,
-    shortcuts: props.shortcuts ?? canvasShortcuts,
+    selectCommands:
+      props.selectCommands ??
+      createSelectCommands({
+        nodes: [
+          {
+            id: 'selected',
+            type: 'recipeNode',
+            position: { x: 0, y: 0 },
+            data: {},
+            selected: true,
+          },
+        ],
+        edges: [],
+        request: createEditorGuard().request,
+        ...props,
+        handleInvertSelection: () => {},
+        onTraceSelection: () => {},
+        includeGlobalBus: false,
+        onToggleGlobalBus: () => {},
+      }),
     clipboardCommands:
       props.clipboardCommands ??
       createClipboardCommands({
@@ -114,6 +137,7 @@ it('leaves dialog keys available without modifying the underlying canvas', () =>
       ['Delete', false],
       ['z', true],
       ['Escape', false],
+      ['a', true],
     ] as const) {
       expect(press(key, target, { ctrlKey }).defaultPrevented).toBe(false)
     }
@@ -157,13 +181,27 @@ it('preserves native input editing, prevented events and the explicit editing gu
     document.body.appendChild(target)
     expect(press('Delete', target).defaultPrevented).toBe(false)
     expect(press('z', target, { ctrlKey: true }).defaultPrevented).toBe(false)
+    expect(press('a', target, { ctrlKey: true }).defaultPrevented).toBe(false)
+    expect(press('Escape', target).defaultPrevented).toBe(false)
   }
   const prevented = new KeyboardEvent('keydown', { key: 'Delete', bubbles: true, cancelable: true })
   prevented.preventDefault()
   document.body.dispatchEvent(prevented)
+  const preventedSelect = new KeyboardEvent('keydown', {
+    key: 'a',
+    ctrlKey: true,
+    bubbles: true,
+    cancelable: true,
+  })
+  preventedSelect.preventDefault()
+  document.body.dispatchEvent(preventedSelect)
   for (const action of Object.values(actions)) expect(action).not.toHaveBeenCalled()
   render(createElement(Harness, { ...actions, isEditing: true }))
   expect(press('Delete').defaultPrevented).toBe(false)
+  expect(press('a', document.body, { ctrlKey: true }).defaultPrevented).toBe(false)
+  expect(press('Escape').defaultPrevented).toBe(false)
+  expect(actions.handleSelectAll).not.toHaveBeenCalled()
+  expect(actions.handleClearSelection).not.toHaveBeenCalled()
   expect(actions.onDelete).not.toHaveBeenCalled()
   render(createElement(Harness, { ...actions, isEditing: false }))
   expect(press('Delete').defaultPrevented).toBe(true)
@@ -300,4 +338,44 @@ it('takes Delete keys and availability from the current bound command', () => {
   )
   expect(press('F8').defaultPrevented).toBe(true)
   expect(actions.onDelete).toHaveBeenCalledOnce()
+})
+
+it('takes selection keys and availability from the current bindings while leaving Escape unconsumed', () => {
+  const { actions, render } = register()
+  const commands = createSelectCommands({
+    nodes: [],
+    edges: [],
+    request: createEditorGuard().request,
+    ...actions,
+    handleInvertSelection: () => {},
+    onTraceSelection: () => {},
+    includeGlobalBus: false,
+    onToggleGlobalBus: () => {},
+  })
+  const selectCommands: Params['selectCommands'] = {
+    ...commands,
+    selectAll: { ...commands.selectAll, keys: [{ key: 'K', primary: true }] },
+    clearSelection: { ...commands.clearSelection, keys: [{ key: 'F7' }] },
+  }
+  render(createElement(Harness, { ...actions, isEditing: false, selectCommands }))
+  expect(press('a', document.body, { ctrlKey: true }).defaultPrevented).toBe(false)
+  expect(press('k', document.body, { ctrlKey: true }).defaultPrevented).toBe(true)
+  expect(press('F7').defaultPrevented).toBe(false)
+  expect(actions.handleSelectAll).not.toHaveBeenCalled()
+  expect(actions.handleClearSelection).not.toHaveBeenCalled()
+  render(
+    createElement(Harness, {
+      ...actions,
+      isEditing: false,
+      selectCommands: {
+        ...selectCommands,
+        selectAll: { ...selectCommands.selectAll, enabled: true },
+        clearSelection: { ...selectCommands.clearSelection, enabled: true },
+      },
+    }),
+  )
+  press('k', document.body, { metaKey: true })
+  expect(press('F7').defaultPrevented).toBe(false)
+  expect(actions.handleSelectAll).toHaveBeenCalledOnce()
+  expect(actions.handleClearSelection).toHaveBeenCalledOnce()
 })

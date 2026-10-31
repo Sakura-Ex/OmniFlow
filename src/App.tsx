@@ -1,6 +1,6 @@
 import { createHistoryCommands } from '@/app/commands/historyCommands'
 import { createClipboardCommands } from '@/app/commands/clipboardCommands'
-import { canvasShortcuts } from '@/app/commands/shortcutMetadata'
+import { useSelectCommands } from '@/app/commands/useSelectCommands'
 import { useFileCommands } from '@/app/commands/useFileCommands'
 import { runAuthorizedDocumentOperation } from '@/app/document/authorizedDocumentOperation'
 import type { GraphNode as RFNode } from '@/common/types/graphNode'
@@ -99,7 +99,6 @@ import { useProblemLocation } from '@/app/workspace/useProblemLocation'
 import type { ProblemLocation } from '@/features/calculation/problemLocation'
 import { inspectionViewport } from '@/app/workspace/inspectionViewport'
 import { NetworkInspectorProvider } from '@/features/calculation/contexts/NetworkInspectorContext'
-import type { NetworkTraceMode } from '@/features/calculation/networkTrace'
 import { useWorkspace } from '@/app/workspace/useWorkspace'
 import { WorkspaceProperties } from '@/app/workspace/WorkspaceProperties'
 import workspaceStyles from '@/app/workspace/Workspace.module.css'
@@ -203,9 +202,6 @@ export default function App() {
   const setEdges = useCallback((value: RFEdge[]) => _setEdges(value), [_setEdges])
   const [openMenu, setOpenMenu] = useState<string | null>(null)
   const [showShortcuts, setShowShortcuts] = useState(false)
-  const [traceMode, setTraceMode] = useState<NetworkTraceMode | null>(null)
-  const [traceViewport, setTraceViewport] = useState({ x: 0, y: 0, zoom: 1 })
-  const [includeGlobalBus, setIncludeGlobalBus] = useState(false)
   const [showResults, setShowResults] = useState(true)
   const showEdgeLabels = useEdgeDisplayStore(state => state.showLabels)
   const [layoutFailure, setLayoutFailure] = useState<LayoutFailure | null>(null)
@@ -550,11 +546,27 @@ export default function App() {
     handlePaste,
     handleDuplicate,
   })
+  const {
+    commands: selectCommands,
+    traceMode,
+    traceViewport,
+    includeGlobalBus,
+    closeTrace,
+  } = useSelectCommands({
+    nodes,
+    edges,
+    request: guard.request,
+    handleSelectAll,
+    handleClearSelection,
+    handleInvertSelection: () => {
+      setNodes(nodes.map(node => ({ ...node, selected: !node.selected })))
+      setEdges(edges.map(edge => ({ ...edge, selected: !edge.selected })))
+    },
+    getViewport: () => reactFlowRef.current?.getViewport() ?? { x: 0, y: 0, zoom: 1 },
+  })
   useKeyboardShortcuts({
-    shortcuts: canvasShortcuts,
     historyCommands,
-    handleSelectAll: () => guard.request(handleSelectAll),
-    handleClearSelection: () => guard.request(handleClearSelection),
+    selectCommands,
     clipboardCommands,
     deleteCommand: canvasMutationCommands.delete,
     isEditing:
@@ -759,7 +771,7 @@ export default function App() {
               includeGlobalBus={includeGlobalBus}
               viewport={traceViewport}
               request={guard.request}
-              onClose={() => setTraceMode(null)}
+              onClose={closeTrace}
             />
           )}
           {showShortcuts && <ShortcutHelp onClose={() => setShowShortcuts(false)} />}
@@ -841,16 +853,6 @@ export default function App() {
                   selectedNodeCount={nodes.filter(node => node.selected).length}
                   onManualLayout={handleManualLayout}
                   onProductionLayout={handleProductionLayout}
-                  onTraceSelection={mode =>
-                    guard.request(() => {
-                      setTraceViewport(
-                        reactFlowRef.current?.getViewport() ?? { x: 0, y: 0, zoom: 1 },
-                      )
-                      setTraceMode(mode)
-                    })
-                  }
-                  includeGlobalBus={includeGlobalBus}
-                  onToggleGlobalBus={() => setIncludeGlobalBus(value => !value)}
                   onGroupSelection={() => handleGroup('create')}
                   onRenameGroup={() => handleGroup('rename')}
                   onUngroup={() => handleGroup('ungroup')}
@@ -884,10 +886,6 @@ export default function App() {
                   onOpenShortcuts={() => setShowShortcuts(true)}
                   onOpenGuide={() => setHelpPage('guide')}
                   onOpenAbout={() => setHelpPage('about')}
-                  handleInvertSelection={() => {
-                    setNodes(nodes.map(node => ({ ...node, selected: !node.selected })))
-                    setEdges(edges.map(edge => ({ ...edge, selected: !edge.selected })))
-                  }}
                   handleFocusSelection={() => {
                     const selected = new Set(
                       nodes.filter(node => node.selected).map(node => node.id),
@@ -912,8 +910,7 @@ export default function App() {
                   handleMenuAction={handleMenuAction}
                   historyCommands={historyCommands}
                   clipboardCommands={clipboardCommands}
-                  handleSelectAll={() => guard.request(handleSelectAll)}
-                  handleClearSelection={() => guard.request(handleClearSelection)}
+                  selectCommands={selectCommands}
                   canvasMutationCommands={canvasMutationCommands}
                   handleAddSplitter={handleAddSplitter}
                   handleAddSource={handleAddSource}
