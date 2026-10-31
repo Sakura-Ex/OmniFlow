@@ -2,6 +2,7 @@
 import { fixtureValue } from '../../../fixtures/assertions'
 import { createCanvasMutationCommands } from './canvasMutationCommands'
 import { createClipboardCommands } from './clipboardCommands'
+import { dispatchCommand } from './command'
 import { useArrangeCommands } from './useArrangeCommands'
 import type { Node } from 'reactflow'
 import { useSelectCommands } from './useSelectCommands'
@@ -50,6 +51,7 @@ const initialRegistry = useGlobalResourceTable.getState()
 const initialDisplay = useNodeDisplayStore.getState()
 let guard: ReturnType<typeof useEditorGuard>, history: ReturnType<typeof useUndoRedo>
 let session: ReturnType<typeof useDocumentSession>, workspace: ReturnType<typeof useWorkspace>
+let arrange: ReturnType<typeof useArrangeCommands>
 const getMeasuredNodes = vi.fn<() => Node[] | undefined>(() => undefined)
 const groupRejected = vi.fn()
 let pendingIO: void | Promise<unknown>
@@ -210,6 +212,9 @@ function Harness() {
     getMeasuredNodes,
     promptGroupName: initialName => window.prompt(t('workspace.groupName'), initialName),
     onGroupRejected: groupRejected,
+  })
+  useLayoutEffect(() => {
+    arrange = arrangeMenu
   })
   const noop = () => {}
   const otherActions: Omit<MenuBarProps, 'fileCommands' | 'menuRef' | 'openMenu' | 'setOpenMenu'> =
@@ -419,6 +424,279 @@ it('binds Save As, saves to that record and opens it through the real list', asy
   await eventually(() => expect(document.querySelector('dialog')).toBeNull())
   expect(captureDocument().environment.ticksPerSecond).toBe(40)
   expect(useCanvasStore.getState().isDirty).toBe(false)
+  expect(history.canUndo).toBe(false)
+})
+
+/** Seed measured outlines, a wired pair, a complete group and an untouched obstacle.
+ * @param selectedCount - Number of selected nodes, in document order.
+ */
+function seedArrange(selectedCount = 3) {
+  const canvas = useCanvasStore.getState()
+  canvas.setNodes(
+    ['a', 'b', 'c', 'obstacle'].map((id, index) => ({
+      id,
+      type: 'sourceNode',
+      selected: index < selectedCount,
+      width: 60,
+      height: 40,
+      position: { x: [0, 200, 500, 1500][index] ?? 0, y: [0, 100, 250, 1500][index] ?? 0 },
+      data: { ports: [] },
+    })),
+  )
+  canvas.setEdges([{ id: 'ab', source: 'a', target: 'b' }])
+  canvas.setGroups([
+    { id: 'area', name: 'Area', nodeIds: ['a', 'b'] },
+    { id: 'empty', name: 'Empty', nodeIds: [] },
+  ])
+}
+
+/** Invoke the real Arrange menu, reopening it after each action.
+ * @param label - Localized Arrange action.
+ */
+function chooseArrange(label: Parameters<typeof t>[0]) {
+  if (!document.querySelector('#canvas-menu-arrange'))
+    click(required('#canvas-menu-trigger-arrange'))
+  click(button(t(label)))
+}
+
+const layoutCases = [
+  ['action.arrangeLeftToRight', 'x', null],
+  ['action.arrangeTopToBottom', 'y', null],
+  ['action.arrangeGroupsLeftToRight', 'x', null],
+  ['action.arrangeGroupsTopToBottom', 'y', null],
+  ['action.alignLeft', 'x', [0, 0, 0]],
+  ['action.alignCenter', 'x', [250, 250, 250]],
+  ['action.alignRight', 'x', [500, 500, 500]],
+  ['action.alignTop', 'y', [0, 0, 0]],
+  ['action.alignMiddle', 'y', [125, 125, 125]],
+  ['action.alignBottom', 'y', [250, 250, 250]],
+  ['action.distributeHorizontally', 'x', [0, 250, 500]],
+  ['action.distributeVertically', 'y', [0, 125, 250]],
+] as const
+
+it.each([0, 1, 2, 3])(
+  'binds Arrange order, icons and availability for %s selected nodes',
+  count => {
+    seedArrange(count)
+    view = mount(<Harness />)
+    click(required('#canvas-menu-trigger-arrange'))
+    const items = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('#canvas-menu-arrange button'),
+    )
+    expect(items.map(item => item.textContent)).toEqual([
+      ...layoutCases.map(([label]) => t(label)),
+      t('action.groupSelection'),
+      t('action.renameGroup'),
+      t('action.ungroup'),
+    ])
+    expect(items.map(item => item.disabled)).toEqual([
+      ...Array<boolean>(10).fill(count < 2),
+      count < 3,
+      count < 3,
+      count < 1,
+      count !== 2,
+      count !== 2,
+    ])
+    expect(Array.from(required('#canvas-menu-arrange').children).map(item => item.role)).toEqual([
+      ...Array<string>(4).fill('presentation'),
+      'separator',
+      ...Array<string>(6).fill('presentation'),
+      'separator',
+      'presentation',
+      'presentation',
+      'separator',
+      'presentation',
+      'presentation',
+      'presentation',
+    ])
+    expect(Object.values(arrange.commands).map(command => command.icon)).toEqual([
+      'wand',
+      'wand',
+      'folder',
+      'folder',
+      ...Array<string>(8).fill('selectAll'),
+      'folder',
+      'folder',
+      'unlink',
+    ])
+    expect(Object.values(arrange.commands).every(command => command.keys === undefined)).toBe(true)
+    for (const item of items.filter(item => item.disabled)) click(item)
+    expect(guard.getSnapshot().asking).toBe(false)
+    expect(history.canUndo).toBe(false)
+    expect(getMeasuredNodes).not.toHaveBeenCalled()
+  },
+)
+
+it.each(layoutCases)(
+  'applies %s through MenuBar as one reversible edit',
+  (label, axis, positions) => {
+    seedArrange()
+    view = mount(<Harness />)
+    const before = captureDocument()
+    const obstacle = useCanvasStore.getState().nodes[3]
+    chooseArrange(label)
+    const after = captureDocument()
+    const nodes = useCanvasStore.getState().nodes
+    if (positions) expect(nodes.slice(0, 3).map(node => node.position[axis])).toEqual(positions)
+    else {
+      expect(fixtureValue(nodes[1]).position[axis]).toBeGreaterThan(
+        fixtureValue(nodes[0]).position[axis],
+      )
+      const cross = axis === 'x' ? 'y' : 'x'
+      expect(fixtureValue(nodes[1]).position[cross]).toBe(fixtureValue(nodes[0]).position[cross])
+    }
+    expect(getMeasuredNodes).toHaveBeenCalledTimes(positions ? 0 : 1)
+    expect(after).not.toEqual(before)
+    expect(nodes[3]).toBe(obstacle)
+    expect(after.ui.groups).toEqual(before.ui.groups)
+    expect(after.ui.edges).toEqual(before.ui.edges)
+    expect(nodes.slice(0, 3).every(node => node.selected)).toBe(true)
+    act(() => history.undo())
+    expect(captureDocument()).toEqual(before)
+    expect(history.canUndo).toBe(false)
+    act(() => history.redo())
+    expect(captureDocument()).toEqual(after)
+  },
+)
+
+it.each(['action.alignLeft', 'action.arrangeGroupsTopToBottom'] as const)(
+  'authorizes %s once, then reads live dimensions; failures add no history',
+  label => {
+    seedArrange()
+    view = mount(<Harness />)
+    const before = captureDocument()
+    const draft = {
+      dirty: true,
+      save: () => false,
+      discard: () => {
+        draft.dirty = false
+        const canvas = useCanvasStore.getState()
+        canvas.setNodes(canvas.nodes.map(node => ({ ...node, width: undefined })))
+      },
+    }
+    act(() => guard.register(draft))
+    chooseArrange(label)
+    expect(guard.getSnapshot().asking).toBe(true)
+    expect(getMeasuredNodes).not.toHaveBeenCalled()
+    click(button(t('workspace.keepEditing')))
+    expect(captureDocument()).toEqual(before)
+    expect(arrange.layoutFailure).toBeNull()
+    chooseArrange(label)
+    click(button(t('workspace.discard')))
+    expect(guard.getSnapshot().asking).toBe(false)
+    expect(required('[data-layout-failure]').textContent).toBe('dimensions')
+    expect(history.canUndo).toBe(false)
+    expect(useCanvasStore.getState().nodes.map(node => node.position)).toEqual(
+      before.ui.nodes.map(node => node.position),
+    )
+    act(() => {
+      const canvas = useCanvasStore.getState()
+      canvas.setNodes(canvas.nodes.map(node => ({ ...node, width: 60 })))
+    })
+    chooseArrange(label)
+    expect(document.querySelector('[data-layout-failure]')).toBeNull()
+    expect(history.canUndo).toBe(true)
+    act(() => history.undo())
+    expect(captureDocument()).toEqual(before)
+    expect(history.canUndo).toBe(false)
+  },
+)
+
+it.each(['create', 'rename', 'ungroup'] as const)(
+  'shares group authorization and transaction ownership for menu %s',
+  action => {
+    seedArrange(2)
+    view = mount(<Harness />)
+    const before = captureDocument()
+    const prompt = vi.spyOn(window, 'prompt').mockReturnValue(null)
+    const label = {
+      create: 'action.groupSelection',
+      rename: 'action.renameGroup',
+      ungroup: 'action.ungroup',
+    } as const
+    const draft = {
+      dirty: true,
+      save: () => false,
+      discard: () => {
+        draft.dirty = false
+      },
+    }
+    act(() => guard.register(draft))
+    chooseArrange(label[action])
+    expect(prompt).not.toHaveBeenCalled()
+    expect(guard.getSnapshot().asking).toBe(true)
+    click(button(t('workspace.keepEditing')))
+    expect(captureDocument()).toEqual(before)
+    chooseArrange(label[action])
+    click(button(t('workspace.discard')))
+    expect(guard.getSnapshot().asking).toBe(false)
+    if (action !== 'ungroup') {
+      expect(prompt).toHaveBeenCalledExactlyOnceWith(
+        t('workspace.groupName'),
+        action === 'rename' ? 'Area' : '',
+      )
+      expect(captureDocument()).toEqual(before)
+      expect(history.canUndo).toBe(false)
+      prompt.mockReturnValue('Named')
+      chooseArrange(label[action])
+    } else expect(prompt).not.toHaveBeenCalled()
+    const after = captureDocument()
+    if (action === 'ungroup') expect(after.ui.groups.map(group => group.id)).toEqual(['empty'])
+    else expect(after.ui.groups.find(group => group.name === 'Named')?.nodeIds).toEqual(['a', 'b'])
+    expect(groupRejected).not.toHaveBeenCalled()
+    act(() => history.undo())
+    expect(captureDocument()).toEqual(before)
+    expect(history.canUndo).toBe(false)
+    act(() => history.redo())
+    expect(captureDocument()).toEqual(after)
+  },
+)
+
+it('rechecks complete group membership when dispatching a formerly enabled binding', () => {
+  seedArrange(2)
+  view = mount(<Harness />)
+  const rename = arrange.commands.rename
+  const prompt = vi.spyOn(window, 'prompt')
+  act(() => {
+    const canvas = useCanvasStore.getState()
+    canvas.setNodes(canvas.nodes.map(node => ({ ...node, selected: node.id === 'a' })))
+    guard.register({ dirty: true, save: () => false, discard: () => {} })
+  })
+  expect(arrange.commands.rename.enabled).toBe(false)
+  expect(arrange.commands.ungroup.enabled).toBe(false)
+  act(() => {
+    void dispatchCommand(rename)
+  })
+  expect(guard.getSnapshot().asking).toBe(false)
+  expect(prompt).not.toHaveBeenCalled()
+  expect(history.canUndo).toBe(false)
+})
+
+it('retains the shared sidebar group request without a menu prompt or second guard', () => {
+  seedArrange(1)
+  view = mount(<Harness />)
+  const prompt = vi.spyOn(window, 'prompt')
+  const applied = vi.fn()
+  const before = captureDocument()
+  const draft = {
+    dirty: true,
+    save: () => false,
+    discard: () => {
+      draft.dirty = false
+    },
+  }
+  act(() => guard.register(draft))
+  act(() => arrange.requestGroup({ kind: 'create', name: 'Sidebar' }, { onApplied: applied }))
+  expect(captureDocument()).toEqual(before)
+  click(button(t('workspace.discard')))
+  expect(guard.getSnapshot().asking).toBe(false)
+  expect(applied).toHaveBeenCalledOnce()
+  expect(prompt).not.toHaveBeenCalled()
+  expect(useCanvasStore.getState().groups.find(group => group.name === 'Sidebar')?.nodeIds).toEqual(
+    ['a'],
+  )
+  act(() => history.undo())
+  expect(captureDocument()).toEqual(before)
   expect(history.canUndo).toBe(false)
 })
 
