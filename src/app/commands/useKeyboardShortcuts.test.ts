@@ -2,7 +2,9 @@
 import { createElement } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { mount } from '../../../tests/helpers/reactDom'
-import { useKeyboardShortcuts } from '@/features/canvas/hooks/useKeyboardShortcuts'
+import { useKeyboardShortcuts } from './useKeyboardShortcuts'
+import { createHistoryCommands } from './historyCommands'
+import { createEditorGuard } from '../workspace/editorGuard'
 import { canvasShortcuts } from './shortcutMetadata'
 
 /** Hook props shared by the real React harness. */
@@ -30,8 +32,24 @@ function callbacks() {
  * @param props - Current shortcut callbacks and editing state.
  * @returns No rendered UI.
  */
-function Harness(props: Omit<Params, 'shortcuts'> & Partial<Pick<Params, 'shortcuts'>>) {
-  useKeyboardShortcuts({ ...props, shortcuts: props.shortcuts ?? canvasShortcuts })
+function Harness(
+  props: Omit<Params, 'shortcuts' | 'historyCommands'> & {
+    undo: () => void
+    redo: () => void
+    canUndo?: boolean
+    canRedo?: boolean
+  } & Partial<Pick<Params, 'shortcuts'>>,
+) {
+  useKeyboardShortcuts({
+    ...props,
+    shortcuts: props.shortcuts ?? canvasShortcuts,
+    historyCommands: createHistoryCommands({
+      request: createEditorGuard().request,
+      ...props,
+      canUndo: props.canUndo ?? true,
+      canRedo: props.canRedo ?? true,
+    }),
+  })
   return null
 }
 
@@ -207,4 +225,14 @@ it('retains plain-key consumption and the existing permissive modifier combinati
     press('C', document.body, { metaKey: true, shiftKey: true, altKey: true }).defaultPrevented,
   ).toBe(true)
   expect(actions.handleCopy).toHaveBeenCalledOnce()
+})
+
+it('consumes unavailable history keys without running their actions or browser history', () => {
+  const actions = callbacks()
+  mount(createElement(Harness, { ...actions, isEditing: false, canUndo: false, canRedo: false }))
+  expect(press('z', document.body, { ctrlKey: true }).defaultPrevented).toBe(true)
+  expect(press('Z', document.body, { metaKey: true, shiftKey: true }).defaultPrevented).toBe(true)
+  expect(press('y', document.body, { ctrlKey: true, altKey: true }).defaultPrevented).toBe(true)
+  expect(actions.undo).not.toHaveBeenCalled()
+  expect(actions.redo).not.toHaveBeenCalled()
 })

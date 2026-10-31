@@ -1,23 +1,15 @@
 import { useEffect } from 'react'
+import { dispatchCommand } from './command'
+import type { HistoryCommands } from './historyCommands'
+import type { CanvasShortcutAction } from './shortcutMetadata'
 import { matchesShortcut, type ShortcutKey } from '@/common/utils/keyboardShortcut'
 
-/** Existing callback identities; application metadata supplies their key alternatives. */
-export type CanvasShortcutAction =
-  | 'undo'
-  | 'redo'
-  | 'selectAll'
-  | 'clearSelection'
-  | 'copy'
-  | 'cut'
-  | 'paste'
-  | 'duplicate'
-  | 'delete'
-
-/** Parameters for the `useKeyboardShortcuts` hook. */
+/** Global routing; legacy callbacks are removed with their corresponding command group. */
 type UseKeyboardShortcutsParams = {
-  shortcuts: Readonly<Record<CanvasShortcutAction, { keys: readonly ShortcutKey[] }>>
-  undo: () => void
-  redo: () => void
+  shortcuts: Readonly<
+    Record<Exclude<CanvasShortcutAction, 'undo' | 'redo'>, { keys: readonly ShortcutKey[] }>
+  >
+  historyCommands: HistoryCommands
   handleSelectAll: () => void
   handleClearSelection: () => void
   handleCopy: () => Promise<unknown>
@@ -29,13 +21,12 @@ type UseKeyboardShortcutsParams = {
 }
 
 /**
- * Registers global keyboard shortcuts for canvas actions (Ctrl+Z/Y, Ctrl+C/V,
+ * Owns application-wide keyboard routing for canvas actions (Ctrl+Z/Y, Ctrl+C/V,
  * Ctrl+D, Ctrl+A, Delete, Escape, etc.).
  *
  * @param root0 - Hook parameters.
  * @param root0.shortcuts - Key metadata supplied by the application command surface.
- * @param root0.undo - Undo callback.
- * @param root0.redo - Redo callback.
+ * @param root0.historyCommands - Bound history commands, including entry authorization.
  * @param root0.handleSelectAll - Select-all callback.
  * @param root0.handleClearSelection - Clear-selection callback.
  * @param root0.handleCopy - Copy callback.
@@ -47,8 +38,7 @@ type UseKeyboardShortcutsParams = {
  */
 export function useKeyboardShortcuts({
   shortcuts,
-  undo,
-  redo,
+  historyCommands,
   handleSelectAll,
   handleClearSelection,
   handleCopy,
@@ -80,7 +70,8 @@ export function useKeyboardShortcuts({
         return
       }
 
-      const matches = (action: CanvasShortcutAction) => matchesShortcut(e, shortcuts[action].keys)
+      const matches = (action: Exclude<CanvasShortcutAction, 'undo' | 'redo'>) =>
+        matchesShortcut(e, shortcuts[action].keys)
       if (matches('selectAll')) {
         e.preventDefault()
         handleSelectAll()
@@ -98,12 +89,12 @@ export function useKeyboardShortcuts({
       } else if (matches('duplicate')) {
         e.preventDefault()
         handleDuplicate()
-      } else if (matches('undo')) {
+      } else if (matchesShortcut(e, historyCommands.undo.keys)) {
         e.preventDefault()
-        undo()
-      } else if (matches('redo')) {
+        void dispatchCommand(historyCommands.undo)
+      } else if (matchesShortcut(e, historyCommands.redo.keys)) {
         e.preventDefault()
-        redo()
+        void dispatchCommand(historyCommands.redo)
       } else if (matches('delete')) {
         e.preventDefault()
         onDelete()
@@ -121,8 +112,7 @@ export function useKeyboardShortcuts({
     handleSelectAll,
     isEditing,
     onDelete,
-    redo,
+    historyCommands,
     shortcuts,
-    undo,
   ])
 }

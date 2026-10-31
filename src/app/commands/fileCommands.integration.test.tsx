@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { createHistoryCommands } from './historyCommands'
 import 'fake-indexeddb/auto'
 import { act, useLayoutEffect, useRef, useState } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -23,6 +24,9 @@ import { LocalDocumentsDialog } from '../workspace/LocalDocumentsDialog'
 import { ScenarioDialog } from '../workspace/ScenarioDialog'
 import { RecoverySnapshotsDialog } from '../workspace/RecoverySnapshotsDialog'
 import { useFileCommands } from './useFileCommands'
+import { useKeyboardShortcuts } from './useKeyboardShortcuts'
+import { canvasShortcuts } from './shortcutMetadata'
+import { shortcutLabel } from '../components/shortcutLabel'
 
 const storageKey = 'file-commands-integration'
 const initialCanvas = useCanvasStore.getState()
@@ -50,7 +54,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-/** Mount the File menu with real document owners and modal actions.
+/** Mount File/history menus and global keyboard with real document owners and modal actions.
  * @returns The menu and the real File dialogs.
  */
 function Harness() {
@@ -106,8 +110,7 @@ function Harness() {
         action()
         setOpenMenu(null)
       },
-      undo: currentHistory.undo,
-      redo: currentHistory.redo,
+      historyCommands: createHistoryCommands({ request: currentGuard.request, ...currentHistory }),
       handleCopy: async () => {},
       handleCut: noop,
       handlePaste: noop,
@@ -128,6 +131,12 @@ function Harness() {
       handleCalculate: async () => {},
       onOpenSettings: noop,
     }
+  useKeyboardShortcuts({
+    ...otherActions,
+    shortcuts: canvasShortcuts,
+    onDelete: otherActions.handleDeleteSelected,
+    isEditing: currentGuard.asking || openMenu !== null,
+  })
   const apply: Parameters<typeof RecoverySnapshotsDialog>[0]['onApply'] = snapshot => {
     applyDocumentSnapshot(snapshot, currentHistory.commitEdit, {
       setNodes: canvas.setNodes,
@@ -318,3 +327,168 @@ it.each(['scenario.title', 'recovery.title', 'action.export'] as const)(
     else expect(document.querySelector('dialog[open]')).not.toBeNull()
   },
 )
+
+/** Invoke history through its real menu row or global key event.
+ * @param action - History direction.
+ * @param entry - User entry point.
+ * @returns The consumed keyboard event, when applicable.
+ */
+function invokeHistory(action: 'undo' | 'redo', entry: 'menu' | 'keyboard') {
+  if (entry === 'menu') {
+    if (!document.querySelector('#canvas-menu-edit')) click(required('#canvas-menu-trigger-edit'))
+    click(button(t(canvasShortcuts[action].labelKey) + shortcutLabel(canvasShortcuts[action].keys)))
+    return
+  }
+  if (document.querySelector('#canvas-menu-file')) click(required('#canvas-menu-trigger-file'))
+  const event = new KeyboardEvent('keydown', {
+    key: action === 'undo' ? 'z' : 'y',
+    ctrlKey: true,
+    bubbles: true,
+    cancelable: true,
+  })
+  act(() => {
+    document.body.dispatchEvent(event)
+  })
+  return event
+}
+
+it('shares menu availability with keyboard dispatch and restores the whole document in both directions', () => {
+  view = mount(<Harness />)
+  click(required('#canvas-menu-trigger-edit'))
+  expect(required<HTMLButtonElement>('#canvas-menu-edit button').disabled).toBe(true)
+  click(required('#canvas-menu-trigger-edit'))
+  expect(invokeHistory('undo', 'keyboard')?.defaultPrevented).toBe(true)
+  expect(history.canUndo).toBe(false)
+  const before = captureDocument()
+  act(() =>
+    history.commitEdit(() => {
+      const canvas = useCanvasStore.getState()
+      canvas.addRecipeNode(
+        'machine',
+        {
+          recipe_id: 'machine',
+          machine_name: 'History machine',
+          system: 'custom',
+          recipe_type_id: 'custom_generic',
+          recipe_type_parameters: {},
+          duration_seconds: 1,
+          inputs: [],
+          outputs: [],
+          metadata: {},
+        },
+        { id: 'machine', type: 'recipeNode', position: { x: 10, y: 20 }, data: {} },
+      )
+      canvas.addNode({
+        id: 'source',
+        type: 'sourceNode',
+        position: { x: 0, y: 0 },
+        data: { ports: [] },
+      })
+      canvas.setEdges([{ id: 'wire', source: 'source', target: 'machine' }])
+      canvas.setGroups([{ id: 'area', name: 'Area', nodeIds: ['machine'] }])
+      canvas.setNetworkConfiguration({
+        ...canvas.networkConfiguration,
+        machines: { machine: { installed: 3, operatingUpper: null } },
+      })
+      useSettingsStore.getState().setTps(before.environment.ticksPerSecond + 1)
+      useGlobalResourceTable.getState().addCategory({
+        id: 'history-test',
+        displayName: 'History',
+        base_unit: 'history-widget',
+        themeColor: 'blue',
+        preferred_time_base: 'rate_per_tick',
+      })
+      useNodeDisplayStore.getState().restoreMode('detailed')
+    }),
+  )
+  const after = captureDocument()
+  expect(after).not.toEqual(before)
+  invokeHistory('undo', 'menu')
+  expect(captureDocument()).toEqual(before)
+  expect(useCanvasStore.getState().isDirty).toBe(false)
+  expect(history.canUndo).toBe(false)
+  expect(history.canRedo).toBe(true)
+  expect(invokeHistory('redo', 'keyboard')?.defaultPrevented).toBe(true)
+  expect(captureDocument()).toEqual(after)
+  expect(useRecipeStore.getState().recipes.machine?.machine_name).toBe('History machine')
+  expect(useCanvasStore.getState().isDirty).toBe(true)
+  invokeHistory('undo', 'keyboard')
+  expect(captureDocument()).toEqual(before)
+  invokeHistory('redo', 'menu')
+  expect(captureDocument()).toEqual(after)
+  expect(history.canRedo).toBe(false)
+  expect(invokeHistory('redo', 'keyboard')?.defaultPrevented).toBe(true)
+  expect(captureDocument()).toEqual(after)
+})
+
+it.each(['menu', 'keyboard'] as const)(
+  'preserves the real draft guard for history via %s, including failed and delayed saves',
+  async entry => {
+    view = mount(<Harness />)
+    const originalTps = captureDocument().environment.ticksPerSecond
+    act(() => history.commitEdit(() => useSettingsStore.getState().setTps(originalTps + 1)))
+    const before = captureDocument()
+    const draft = {
+      dirty: true,
+      save: vi.fn((): boolean | Promise<boolean> => false),
+      discard: vi.fn(),
+    }
+    act(() => guard.register(draft))
+    invokeHistory('undo', entry)
+    expect(guard.getSnapshot().asking).toBe(true)
+    expect(captureDocument()).toEqual(before)
+    click(button(t('workspace.keepEditing')))
+    expect(captureDocument()).toEqual(before)
+    expect(history.canUndo).toBe(true)
+    invokeHistory('undo', entry)
+    click(button(t('workspace.saveContinue')))
+    await eventually(() => expect(guard.getSnapshot().failed).toBe(true))
+    expect(captureDocument()).toEqual(before)
+    let finishSave: (saved: boolean) => void = () => {
+      throw new Error('Save not started')
+    }
+    draft.save.mockImplementation(
+      () =>
+        new Promise<boolean>(resolve => {
+          finishSave = resolve
+        }),
+    )
+    invokeHistory('undo', entry)
+    click(button(t('workspace.saveContinue')))
+    expect(guard.getSnapshot().saving).toBe(true)
+    expect(captureDocument()).toEqual(before)
+    expect(invokeHistory('redo', 'keyboard')?.defaultPrevented).toBe(false)
+    act(() => {
+      history.commitEdit(() => useSettingsStore.getState().setTps(originalTps + 2))
+      draft.dirty = false
+    })
+    await act(async () => {
+      finishSave(true)
+      await Promise.resolve()
+    })
+    expect(captureDocument()).toEqual(before)
+    expect(history.canRedo).toBe(true)
+    invokeHistory('redo', entry)
+    expect(captureDocument().environment.ticksPerSecond).toBe(originalTps + 2)
+    expect(history.canRedo).toBe(false)
+  },
+)
+
+it.each(['menu', 'keyboard'] as const)('guards Redo cancellation and discard via %s', entry => {
+  view = mount(<Harness />)
+  act(() => {
+    history.commitEdit(() => useSettingsStore.getState().setTps(37))
+    history.undo()
+    guard.register({ dirty: true, save: () => false, discard: () => {} })
+  })
+  const before = captureDocument()
+  invokeHistory('redo', entry)
+  expect(guard.getSnapshot().asking).toBe(true)
+  click(button(t('workspace.keepEditing')))
+  expect(captureDocument()).toEqual(before)
+  expect(history.canRedo).toBe(true)
+  invokeHistory('redo', entry)
+  click(button(t('workspace.discard')))
+  expect(captureDocument().environment.ticksPerSecond).toBe(37)
+  expect(history.canRedo).toBe(false)
+})

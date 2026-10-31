@@ -1,3 +1,4 @@
+import { createHistoryCommands } from '@/app/commands/historyCommands'
 import { canvasShortcuts } from '@/app/commands/shortcutMetadata'
 import { useFileCommands } from '@/app/commands/useFileCommands'
 import { runAuthorizedDocumentOperation } from '@/app/document/authorizedDocumentOperation'
@@ -54,7 +55,7 @@ import { useCanvasOperations } from '@/features/canvas/hooks/useCanvasOperations
 import { useClipboard } from '@/features/file-io/hooks/useClipboard'
 import { useEdgeDisplayStore } from '@/features/settings/edgeDisplay.store'
 import { useFileIO } from '@/features/file-io/hooks/useFileIO'
-import { useKeyboardShortcuts } from '@/features/canvas/hooks/useKeyboardShortcuts'
+import { useKeyboardShortcuts } from '@/app/commands/useKeyboardShortcuts'
 import { useNodeEditor } from '@/app/editors/useNodeEditor'
 import type { EditorFailure } from '@/app/editors/editorCommit'
 import { useCalculation } from '@/features/calculation/hooks/useCalculation'
@@ -235,10 +236,11 @@ export default function App() {
     updateNodeInternalsRef.current?.(nodeId)
   }, [])
 
-  const { takeSnapshot, commitEdit, clearHistory, undo, redo, canUndo, canRedo } = useUndoRedo({
+  const history = useUndoRedo({
     setNodes,
     setEdges,
   })
+  const { takeSnapshot, commitEdit, clearHistory } = history
   const commitBoundaries = useCallback(
     (nodeId: string, boundaries: Record<string, Boundary>) => {
       const canvas = useCanvasStore.getState()
@@ -523,10 +525,10 @@ export default function App() {
     resetSystemStats,
   })
 
+  const historyCommands = createHistoryCommands({ ...history, request: guard.request })
   useKeyboardShortcuts({
     shortcuts: canvasShortcuts,
-    undo: () => guard.request(undo),
-    redo: () => guard.request(redo),
+    historyCommands,
     handleSelectAll: () => guard.request(handleSelectAll),
     handleClearSelection: () => guard.request(handleClearSelection),
     handleCopy,
@@ -818,8 +820,6 @@ export default function App() {
                   fileCommands={fileCommands}
                   isDirty={isDirty}
                   documentName={activeDocumentName}
-                  canUndo={canUndo}
-                  canRedo={canRedo}
                   hasCanvasContent={nodes.length > 0}
                   hasSelection={
                     nodes.some(node => node.selected) || edges.some(edge => edge.selected)
@@ -901,8 +901,7 @@ export default function App() {
                   openMenu={openMenu}
                   setOpenMenu={setOpenMenu}
                   handleMenuAction={handleMenuAction}
-                  undo={() => guard.request(undo)}
-                  redo={() => guard.request(redo)}
+                  historyCommands={historyCommands}
                   handleCopy={handleCopy}
                   handleCut={() => {
                     guard.request(() => {

@@ -1,3 +1,4 @@
+import type { HistoryCommands } from '../commands/historyCommands'
 import { canvasShortcuts } from '../commands/shortcutMetadata'
 import { useRef } from 'react'
 import { dispatchCommand, isCommandAvailable, type Command } from '../commands/command'
@@ -21,8 +22,7 @@ export type MenuBarProps = {
   openMenu: string | null
   setOpenMenu: (menu: string | null) => void
   handleMenuAction: (action: () => void) => void
-  undo: () => void
-  redo: () => void
+  historyCommands: HistoryCommands
   handleCopy: () => Promise<unknown>
   handleCut: () => void
   handlePaste: () => void
@@ -71,8 +71,6 @@ export type MenuBarProps = {
   onOpenAbout?: () => void
   showResults?: boolean
   showEdgeLabels?: boolean
-  canUndo?: boolean
-  canRedo?: boolean
   hasSelection?: boolean
   hasSelectedNodes?: boolean
   hasSelectedEdges?: boolean
@@ -121,32 +119,21 @@ export function MenuBar(props: MenuBarProps) {
     hasSelectedRecipes = true,
     hasCanvasContent = true,
   } = props
+  const commandItem = (command: Command | null): MenuAction | null =>
+    command === null
+      ? null
+      : {
+          label: t(command.labelKey),
+          icon: command.icon,
+          action: command.run ? () => dispatchCommand(command) : undefined,
+          disabled: !isCommandAvailable(command),
+          shortcut: command.keys ? shortcut(command.keys) : undefined,
+        }
   const menus: Record<(typeof menuIds)[number], (MenuAction | null)[]> = {
-    file: props.fileCommands.map(command =>
-      command === null
-        ? null
-        : {
-            label: t(command.labelKey),
-            icon: command.icon,
-            action: command.run ? () => dispatchCommand(command) : undefined,
-            disabled: !isCommandAvailable(command),
-          },
-    ),
+    file: props.fileCommands.map(commandItem),
     edit: [
-      {
-        label: t(canvasShortcuts.undo.labelKey),
-        icon: 'undo',
-        action: props.undo,
-        shortcut: shortcut(canvasShortcuts.undo.keys),
-        disabled: props.canUndo === false,
-      },
-      {
-        label: t(canvasShortcuts.redo.labelKey),
-        icon: 'redo',
-        action: props.redo,
-        shortcut: shortcut(canvasShortcuts.redo.keys),
-        disabled: props.canRedo === false,
-      },
+      commandItem(props.historyCommands.undo),
+      commandItem(props.historyCommands.redo),
       null,
       {
         label: t(canvasShortcuts.cut.labelKey),

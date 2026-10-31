@@ -1,12 +1,14 @@
 import type { ComponentProps } from 'react'
 import type { Icon } from '@/common/components/Icon'
 import type { UiTranslationKey } from '@/common/i18n'
+import type { ShortcutKey } from '@/common/utils/keyboardShortcut'
 
 /** A bound command; business state and authorization remain with its owner. */
 export interface Command {
   id: string
   labelKey: UiTranslationKey
   icon: ComponentProps<typeof Icon>['name']
+  keys?: readonly ShortcutKey[]
   enabled?: boolean
   run?: () => void | Promise<void>
 }

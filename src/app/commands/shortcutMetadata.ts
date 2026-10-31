@@ -1,6 +1,5 @@
 import type { UiTranslationKey } from '@/common/i18n'
 import type { ShortcutKey } from '@/common/utils/keyboardShortcut'
-import type { CanvasShortcutAction } from '@/features/canvas/hooks/useKeyboardShortcuts'
 
 /** Existing canvas shortcut identities shared by menus, help and keyboard dispatch.
  * Select's A/Escape entries retain legacy callbacks until the following Select migration.
@@ -21,7 +20,7 @@ export const canvasShortcuts = {
   selectAll: { labelKey: 'action.selectAll', keys: [{ key: 'A', primary: true }] },
   clearSelection: { labelKey: 'action.clearSelection', keys: [{ key: 'Escape' }] },
   delete: { labelKey: 'action.delete', keys: [{ key: 'Delete' }, { key: 'Backspace' }] },
-} satisfies Record<
-  CanvasShortcutAction,
-  { labelKey: UiTranslationKey; keys: readonly ShortcutKey[] }
->
+} satisfies Record<string, { labelKey: UiTranslationKey; keys: readonly ShortcutKey[] }>
+
+/** Shortcut identities owned by the application metadata. */
+export type CanvasShortcutAction = keyof typeof canvasShortcuts

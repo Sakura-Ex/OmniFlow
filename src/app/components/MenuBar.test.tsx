@@ -1,3 +1,4 @@
+import { createHistoryCommands } from '../commands/historyCommands'
 import { createFileCommands } from '../commands/fileCommands'
 import { createEditorGuard } from '../workspace/editorGuard'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -125,8 +126,13 @@ function productionCommands(
       exportJson: noop,
       importJson: noop,
     }),
-    undo: noop,
-    redo: noop,
+    historyCommands: createHistoryCommands({
+      request: createEditorGuard().request,
+      undo: noop,
+      redo: noop,
+      canUndo: true,
+      canRedo: true,
+    }),
     handleCopy: asyncNoop,
     handleCut: noop,
     handlePaste: noop,

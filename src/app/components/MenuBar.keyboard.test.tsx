@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { createHistoryCommands } from '../commands/historyCommands'
 import { createFileCommands } from '../commands/fileCommands'
 import { createEditorGuard } from '../workspace/editorGuard'
 import { act, useRef, useState } from 'react'
@@ -42,8 +43,13 @@ function MenuHarness(props: { initial?: string | null; overrides?: Partial<MenuB
         exportJson: noop,
         importJson: noop,
       })}
-      undo={noop}
-      redo={noop}
+      historyCommands={createHistoryCommands({
+        request: createEditorGuard().request,
+        undo: noop,
+        redo: noop,
+        canUndo: false,
+        canRedo: false,
+      })}
       handleCopy={asyncNoop}
       handleCut={noop}
       handlePaste={noop}
@@ -100,12 +106,7 @@ it.each([
 ])(
   'switches from menu items to the same focused destination: %s %s -> %s',
   (from, pressed, to, first) => {
-    mount(
-      <MenuHarness
-        initial={from}
-        overrides={{ onOpenShortcuts: vi.fn(), canUndo: false, canRedo: false }}
-      />,
-    )
+    mount(<MenuHarness initial={from} overrides={{ onOpenShortcuts: vi.fn() }} />)
     const origin = required<HTMLButtonElement>(`#canvas-menu-${from} button:not(:disabled)`)
     act(() => origin.focus())
     key(origin, pressed)
