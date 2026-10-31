@@ -1,7 +1,9 @@
 import { expect, it } from 'vitest'
-import { spawnSync } from 'node:child_process'
-import { globSync, mkdtempSync, readFileSync, rmSync, mkdirSync } from 'node:fs'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { globSync, mkdtempSync, readFileSync, rmSync, mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import os from 'node:os'
+import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
@@ -92,6 +94,165 @@ it.each([false, true])(
       expect(packageScripts['quality:check']).toBe('node scripts/quality-gate.mjs')
     } finally {
       await runner.close()
+    }
+  },
+)
+
+it.each([false, true])(
+  'binds six gate steps, bootstrap trust and required evidence (tamper=%s)',
+  tamper => {
+    const fixture = mkdtempSync(path.join(os.tmpdir(), 'omniflow quality '))
+    const write = (file: string, text: string) => {
+      mkdirSync(path.dirname(path.join(fixture, file)), { recursive: true })
+      writeFileSync(path.join(fixture, file), text)
+    }
+    const git = (...args: string[]) =>
+      execFileSync(
+        'git',
+        [
+          '-c',
+          'core.autocrlf=false',
+          '-c',
+          'core.hooksPath=',
+          '-c',
+          'user.name=Quality Test',
+          '-c',
+          'user.email=quality@example.invalid',
+          ...args,
+        ],
+        { cwd: fixture, stdio: 'pipe' },
+      )
+    try {
+      const protectedFiles = [
+        'scripts/validation/type-diagnostic-baseline.json',
+        'scripts/validation/type-diagnostic-ratchet.mjs',
+        'scripts/validation/diagnostic-syntax-identity.mjs',
+        'scripts/validation/structure-baseline.json',
+        'scripts/validation/structure-ratchet.mjs',
+        'scripts/quality-gate.mjs',
+        'scripts/validation/changed-file-check.mjs',
+        'scripts/format-source.mjs',
+        'scripts/validation/test-execution-budget.mts',
+        'vitest.config.ts',
+        'eslint.config.js',
+        'eslint.audit.config.js',
+        'tsconfig.audit.json',
+        'tests/config/eslint-boundaries.test.ts',
+        'tests/config/type-diagnostic-ratchet.test.ts',
+        'tests/config/structure-ratchet.test.ts',
+        'tests/config/quality-gate.test.ts',
+        'package.json',
+        '.github/workflows/ci.yml',
+        '.prettierrc.json',
+        '.prettierignore',
+        '.gitattributes',
+        '.gitignore',
+      ]
+      for (const file of protectedFiles) write(file, readFileSync(path.join(root, file), 'utf8'))
+      write('.gitignore', 'node_modules/\nartifacts/\n')
+      write('package.json', '{"type":"module"}\n')
+      write('src/healthy.ts', 'export const value = 1\n')
+      const baseline =
+        JSON.stringify(
+          { schemaVersion: 1, metadata: { tool: 'structure', version: 1 }, files: {} },
+          null,
+          2,
+        ) + '\n'
+      write('scripts/validation/structure-baseline.json', baseline)
+      // Only expensive tools are stand-ins; Git, the gate and structure child remain real.
+      write('scripts/validation/type-diagnostic-ratchet.mjs', 'process.exit(0)\n')
+      write(
+        'node_modules/prettier/package.json',
+        readFileSync(path.join(root, 'node_modules/prettier/package.json'), 'utf8'),
+      )
+      write('node_modules/prettier/bin/prettier.cjs', 'process.exit(0)\n')
+      write(
+        'node_modules/eslint/bin/eslint.js',
+        [
+          "if (process.env.QUALITY_CONTRACT_MODE === 'tamper') {",
+          "const fs = require('node:fs');",
+          "for (const file of ['.prettierignore', '.gitattributes', '.gitignore']) fs.appendFileSync(file, '\\n# changed\\n')",
+          '}',
+        ].join('\n'),
+      )
+      write(
+        'node_modules/vitest/vitest.mjs',
+        [
+          "import fs from 'node:fs'; import path from 'node:path'",
+          'const args = process.argv.slice(2)',
+          "const output = args.find(arg => arg.startsWith('--outputFile=')).slice('--outputFile='.length)",
+          "const suites = args.includes('tests/config') ? ['tests/config/eslint-boundaries.test.ts'] : args.filter(arg => arg.endsWith('.test.ts'))",
+          'fs.writeFileSync(output, JSON.stringify({testResults: suites.map(file => ({ name: path.resolve(file), assertionResults:',
+          "process.env.QUALITY_CONTRACT_MODE === 'tamper' && file.endsWith('/structure-ratchet.test.ts') ? [] : [{status:'passed'}] }))}))",
+        ].join('\n'),
+      )
+      git('init', '--quiet')
+      git('add', '.', ':!scripts/validation/structure-baseline.json')
+      git('commit', '--quiet', '-m', 'fixture before structure adoption')
+      const run = (hash?: string) => {
+        const result = spawnSync(
+          process.execPath,
+          [
+            'scripts/quality-gate.mjs',
+            '--base',
+            'HEAD',
+            '--output',
+            'artifacts/result',
+            ...(hash ? ['--expected-structure-baseline-sha256', hash] : []),
+          ],
+          {
+            cwd: fixture,
+            encoding: 'utf8',
+            env: { ...process.env, QUALITY_CONTRACT_MODE: tamper ? 'tamper' : '' },
+          },
+        )
+        const report = JSON.parse(
+          readFileSync(path.join(fixture, 'artifacts/result/summary.json'), 'utf8'),
+        )
+        return { code: result.status, report }
+      }
+      const hash = createHash('sha256').update(baseline).digest('hex')
+      if (!tamper) {
+        const missingHash = run()
+        expect(missingHash.code).toBe(1)
+        expect(missingHash.report.steps.find(step => step.id === 'structure-ratchet').status).toBe(
+          'fail',
+        )
+      }
+      const result = run(hash)
+      expect(result.code).toBe(tamper ? 1 : 0)
+      expect(result.report.steps.map(step => step.id)).toEqual([
+        'type-ratchet',
+        'source-lint',
+        'format-check',
+        'structure-ratchet',
+        'infrastructure-tests',
+        'guardrail-tests',
+      ])
+      const structure = result.report.steps.find(step => step.id === 'structure-ratchet')
+      expect(structure.status).toBe('pass')
+      expect(structure.command).toContain(hash)
+      const format = result.report.steps.find(step => step.id === 'format-check')
+      expect(format.command.slice(1)).toEqual([
+        path.join(fixture, 'node_modules/prettier/bin/prettier.cjs'),
+        '--check',
+        'src/**/*.{ts,tsx}',
+        'tests/**/*.{ts,tsx}',
+        'scripts/**/*.{mjs,mts,ts}',
+      ])
+      const infrastructure = result.report.steps.find(step => step.id === 'infrastructure-tests')
+      expect(infrastructure.requiredSuites).toContainEqual({
+        file: 'tests/config/structure-ratchet.test.ts',
+        executedAssertions: tamper ? 0 : 1,
+      })
+      for (const file of protectedFiles)
+        expect(result.report.inputs[file]).toMatch(/^[a-f0-9]{64}$/)
+      expect(result.report.changedDuringRun.sort()).toEqual(
+        tamper ? ['.gitattributes', '.gitignore', '.prettierignore'] : [],
+      )
+      if (tamper) expect(infrastructure.status).toBe('fail')
+    } finally {
+      rmSync(fixture, { recursive: true, force: true })
     }
   },
 )

@@ -16,6 +16,7 @@ async function main() {
     '--base': 'base',
     '--output': 'output',
     '--expected-baseline-sha256': 'hash',
+    '--expected-structure-baseline-sha256': 'structureHash',
     '--test': 'test',
   }
   for (let i = 2; i < process.argv.length; i += 2) {
@@ -37,7 +38,7 @@ async function main() {
     JSON.stringify({ status: 'running', createdAt: new Date().toISOString() }) + '\n',
   )
   await Promise.all(
-    ['tests.json', 'infrastructure-tests.json', 'ratchet.json'].map(file =>
+    ['tests.json', 'infrastructure-tests.json', 'ratchet.json', 'structure.json'].map(file =>
       rm(path.join(output, file), { force: true }),
     ),
   )
@@ -59,6 +60,16 @@ async function main() {
   const protectedPaths = [
     'scripts/validation/type-diagnostic-baseline.json',
     'scripts/validation/type-diagnostic-ratchet.mjs',
+    'scripts/validation/diagnostic-syntax-identity.mjs',
+    'scripts/validation/structure-baseline.json',
+    'scripts/validation/structure-ratchet.mjs',
+    'scripts/format-source.mjs',
+    'scripts/validation/test-execution-budget.mts',
+    'vitest.config.ts',
+    '.prettierrc.json',
+    '.prettierignore',
+    '.gitattributes',
+    '.gitignore',
     'scripts/quality-gate.mjs',
     'scripts/validation/changed-file-check.mjs',
     'eslint.config.js',
@@ -66,6 +77,8 @@ async function main() {
     'tsconfig.audit.json',
     'tests/config/eslint-boundaries.test.ts',
     'tests/config/type-diagnostic-ratchet.test.ts',
+    'tests/config/structure-ratchet.test.ts',
+    'tests/config/quality-gate.test.ts',
     'package.json',
     '.github/workflows/ci.yml',
   ]
@@ -74,11 +87,15 @@ async function main() {
   async function captureInputs() {
     const files = [
       ...new Set([
+        ...protectedPaths,
         ...git('ls-files', '-z').split('\0'),
         ...git('ls-files', '--others', '--exclude-standard', '-z').split('\0'),
       ]),
     ]
-      .filter(file => /\.(?:[cm]?[jt]sx?|json|ya?ml|toml|py)$/.test(file))
+      .filter(
+        file =>
+          protectedPaths.includes(file) || /\.(?:[cm]?[jt]sx?|json|ya?ml|toml|py)$/.test(file),
+      )
       .sort()
     return Object.fromEntries(
       await Promise.all(
@@ -104,8 +121,22 @@ async function main() {
     path.join(output, 'ratchet.json'),
   ]
   if (options.hash) ratchetArgs.push('--expected-baseline-sha256', options.hash)
+  const structureArgs = [
+    'scripts/validation/structure-ratchet.mjs',
+    'check',
+    '--base',
+    options.base,
+    '--report',
+    path.join(output, 'structure.json'),
+  ]
+  if (options.structureHash) structureArgs.push('--expected-baseline-sha256', options.structureHash)
+  const formatter = JSON.parse(
+    await readFile(path.join(root, 'node_modules/prettier/package.json'), 'utf8'),
+  )
+  const formatterCli = path.resolve(root, 'node_modules/prettier', formatter.bin)
   const isolatedTests = [
     'tests/config/type-diagnostic-ratchet.test.ts',
+    'tests/config/structure-ratchet.test.ts',
     'tests/config/quality-gate.test.ts',
     'tests/config/changed-file-check.test.ts',
     // The launcher harness runs in isolated child processes. Require its assertions
@@ -116,6 +147,17 @@ async function main() {
     { id: 'type-ratchet', args: ratchetArgs },
     // Typed findings depend on other files and tsconfig contents, not just each file's bytes.
     { id: 'source-lint', args: ['node_modules/eslint/bin/eslint.js', '.'] },
+    {
+      id: 'format-check',
+      args: [
+        formatterCli,
+        '--check',
+        'src/**/*.{ts,tsx}',
+        'tests/**/*.{ts,tsx}',
+        'scripts/**/*.{mjs,mts,ts}',
+      ],
+    },
+    { id: 'structure-ratchet', args: structureArgs },
     {
       id: 'infrastructure-tests',
       report: 'infrastructure-tests.json',
@@ -224,7 +266,7 @@ async function main() {
     fastTargetMs: 10000,
     fastTargetMet: durationMs < 10000,
     scope:
-      'One uncached full default L1 type-aware lint, strict TypeScript diagnostic ratchet, maintained guardrail tests and explicitly selected related tests; not the full product suite.',
+      'One uncached full default L1 type-aware lint, strict TypeScript and structure ratchets, formatting check, maintained guardrail tests and explicitly selected related tests; not the full product suite.',
     inputs,
     changedDuringRun,
     steps: results,

@@ -30,7 +30,7 @@ Infrastructure contracts invoke real Git, TypeScript, ESLint, PowerShell and Pyt
 
 `npm run lint` uses `eslint.config.js` as the single rule owner: `src/**/*.{ts,tsx}` (including colocated tests) runs `recommendedTypeChecked` with `tsconfig.audit.json` (`strict` and `noUncheckedIndexedAccess`). Other files, including scripts and tests outside `src/`, retain the non-type-aware configuration. Source inline disables remain forbidden. This is L1, not the L2 `strictTypeChecked` preset; it does not change the TypeScript diagnostic baseline. `npm run audit:lint` remains a source-only compatibility command; `eslint.audit.config.js` re-exports the default configuration without additional rules.
 
-`npm run quality:check` runs the strict diagnostic ratchet, default L1 lint and maintained configuration guardrails, with optional related tests supplied by repeated `--test <path>`. The gate runs one full default lint without ESLint's per-file cache, because typed findings can change when dependencies or tsconfig contents change. It does not repeat frontend changed-file lint. For an optional incremental check, run `node scripts/validation/changed-file-check.mjs --scope frontend [--base ref]`; its standalone CLI and tests remain maintained, and package/configuration changes still select its full source scope. The gate retains separate infrastructure and boundary-test steps so temporary boundary fixtures cannot affect source scans. It is not the full product test suite.
+`npm run quality:check` has six steps: `type-ratchet`, `source-lint`, `format-check`, `structure-ratchet`, `infrastructure-tests` and `guardrail-tests`. Optional related tests use repeated `--test <path>`. The structure contracts are required isolated infrastructure suites; boundary fixtures run only after all repository scans end. The gate runs one full default lint without ESLint's per-file cache, because typed findings can change when dependencies or tsconfig contents change. It does not repeat frontend changed-file lint. For an optional incremental check, run `node scripts/validation/changed-file-check.mjs --scope frontend [--base ref]`; its standalone CLI and tests remain maintained, and package/configuration changes still select its full source scope. The gate retains separate infrastructure and boundary-test steps so temporary boundary fixtures cannot affect source scans. It is not the full product test suite.
 
 `tests/config/eslint-boundaries.test.ts` checks the actual default CLI with safe and unsafe JSON assignments in TS and TSX, audit compatibility, audit nullability/indexed-access assumptions and non-type-aware scope outside `src/`. CLI probes copy the unchanged ESLint/TypeScript configs into disposable projects under ignored `artifacts/`, lint two unsafe and two safe TS/TSX files together in one default CLI process, then verify an all-safe exit 0 in a second process, and clean up in `finally`; repository scanners never see those files. Unclassified import probes create uniquely named source directories only during the guardrail phase and remove them afterward. Run `node node_modules/vitest/vitest.mjs run tests/config/eslint-boundaries.test.ts` after source scans; do not run these boundary fixtures concurrently with repository lint/type scans.
 
@@ -63,7 +63,30 @@ Prettier is pinned to exact devDependency version 3.9.10. Run `npm run format:ch
 
 `.prettierignore` excludes fixtures, documentation, artifacts, dependencies, build/coverage output, snapshots and generated content. CSS, HTML, images, Python, PowerShell, JSON and existing root configuration files are outside the command globs. The exact `scripts/validation/coverage-policy.mjs` exception preserves byte-trusted coverage policy text; future semantic changes to its thresholds, classification or validation require separate policy review. Formatting must not rewrite policy/baseline pins or change the trusted base.
 
-Formatting commands are currently opt-in: neither `quality:check` nor CI invokes `format:check`. Existing source has not received the mechanical baseline, so `format:check` reports existing differences and exits 1. Diagnostic v3 identity and incremental coverage handling now support format-only changes; applying the mechanical source baseline remains separate work. Do not format source merely to make this setup check pass.
+The mechanical source baseline is applied. Formatting checks now block through `quality:check` and CI. The gate resolves the installed Prettier package's `bin` and uses the exact `format:check` globs and root ignore rules. Evidence hashes include protected inputs even without conventional extensions: `.prettierignore`, `.gitattributes` and `.gitignore` (which governs untracked discovery via `--exclude-standard`), alongside formatter configuration, the two-pass wrapper, diagnostic identity helper and test-budget inputs. Changes during a run fail the gate.
+
+## Structure ratchet
+
+`scripts/validation/structure-ratchet.mjs` measures physical lines, maximum line length and the count of lines over 120 characters in production `src/**/*.{ts,tsx}`. Tests/specs, declarations, generated paths, fixtures and the entire `src/common/i18n/` directory are excluded. CRLF/LF and the presence of a terminal newline do not inflate the measurements.
+
+Normal limits are 300 lines, 120 characters and zero long lines. `structure-baseline.json` stores only above-limit metrics. Each allowance is the greater of its normal limit and approved debt: healthy files and healthy metrics on indebted files can grow within the normal limits. “No new/increased debt” therefore does not freeze healthy file sizes. New above-limit metrics fail, including untracked production additions.
+
+Checks never rewrite the baseline. Explicit `prune` records improvements or removes deleted/fixed debt only when no metric increases and at least one allowance strictly decreases. Once pruned, recurrence beyond the reduced allowance fails. P3 reductions use this same workflow.
+
+Initial adoption uses an ignored candidate and human review of its canonical `baselineSha256`, followed by explicit bootstrap to an absent target:
+
+```powershell
+node scripts/validation/structure-ratchet.mjs candidate --report artifacts/structure-candidate.json
+node scripts/validation/structure-ratchet.mjs bootstrap --expected-baseline-sha256 <reviewed-hash>
+node scripts/validation/structure-ratchet.mjs check --expected-baseline-sha256 <reviewed-hash>
+node scripts/quality-gate.mjs --expected-structure-baseline-sha256 <reviewed-hash>
+# After the baseline is committed, ordinary checks trust HEAD; prune real reductions:
+node scripts/validation/structure-ratchet.mjs prune
+```
+
+The quality option forwards only to the structure tool. Its hash authorizes first introduction only when the selected trusted commit has no structure baseline; it cannot replace existing Git-trusted allowances. Bootstrap refuses an existing target or a baseline already trusted by Git. Subsequent changes require strict monotonic pruning. No bootstrap hash is pinned in package scripts.
+
+Both ratchets receive the unchanged `QUALITY_BASE_REF` (local default `HEAD`). CI whose real selected base predates the structure baseline fails without explicit bootstrap trust; report that adoption failure and retain the selected base. Local hash-verified checks do not establish a hosted CI pass.
 
 ## Change budgets
 
