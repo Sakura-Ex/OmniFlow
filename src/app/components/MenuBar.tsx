@@ -1,5 +1,6 @@
 import type { CanvasMutationCommands } from '../commands/canvasMutationCommands'
 import type { HistoryCommands } from '../commands/historyCommands'
+import type { ClipboardCommands } from '../commands/clipboardCommands'
 import { canvasShortcuts } from '../commands/shortcutMetadata'
 import { useRef } from 'react'
 import { dispatchCommand, isCommandAvailable, type Command } from '../commands/command'
@@ -24,10 +25,7 @@ export type MenuBarProps = {
   setOpenMenu: (menu: string | null) => void
   handleMenuAction: (action: () => void) => void
   historyCommands: HistoryCommands
-  handleCopy: () => Promise<unknown>
-  handleCut: () => void
-  handlePaste: () => void
-  handleDuplicate: () => void
+  clipboardCommands: ClipboardCommands
   handleSelectAll: () => void
   handleClearSelection: () => void
   canvasMutationCommands: CanvasMutationCommands
@@ -129,35 +127,10 @@ export function MenuBar(props: MenuBarProps) {
       commandItem(props.historyCommands.undo),
       commandItem(props.historyCommands.redo),
       null,
-      {
-        label: t(canvasShortcuts.cut.labelKey),
-        icon: 'cut',
-        action: props.handleCut,
-        shortcut: shortcut(canvasShortcuts.cut.keys),
-        disabled: !hasSelectedNodes,
-      },
-      {
-        label: t(canvasShortcuts.copy.labelKey),
-        icon: 'copy',
-        action: async () => {
-          await props.handleCopy()
-        },
-        shortcut: shortcut(canvasShortcuts.copy.keys),
-        disabled: !hasSelectedNodes,
-      },
-      {
-        label: t(canvasShortcuts.paste.labelKey),
-        icon: 'paste',
-        action: props.handlePaste,
-        shortcut: shortcut(canvasShortcuts.paste.keys),
-      },
-      {
-        label: t(canvasShortcuts.duplicate.labelKey),
-        icon: 'duplicate',
-        action: props.handleDuplicate,
-        shortcut: shortcut(canvasShortcuts.duplicate.keys),
-        disabled: !hasSelectedNodes,
-      },
+      commandItem(props.clipboardCommands.cut),
+      commandItem(props.clipboardCommands.copy),
+      commandItem(props.clipboardCommands.paste),
+      commandItem(props.clipboardCommands.duplicate),
       null,
       commandItem(props.canvasMutationCommands.delete),
       commandItem(props.canvasMutationCommands.deleteNodes),

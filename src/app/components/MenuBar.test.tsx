@@ -1,4 +1,5 @@
 import { createCanvasMutationCommands } from '../commands/canvasMutationCommands'
+import { createClipboardCommands } from '../commands/clipboardCommands'
 import { createHistoryCommands } from '../commands/historyCommands'
 import { createFileCommands } from '../commands/fileCommands'
 import { createEditorGuard } from '../workspace/editorGuard'
@@ -134,10 +135,14 @@ function productionCommands(
       canUndo: true,
       canRedo: true,
     }),
-    handleCopy: asyncNoop,
-    handleCut: noop,
-    handlePaste: noop,
-    handleDuplicate: noop,
+    clipboardCommands: createClipboardCommands({
+      nodes: [],
+      request: createEditorGuard().request,
+      handleCopy: asyncNoop,
+      handleCut: asyncNoop,
+      handlePaste: asyncNoop,
+      handleDuplicate: noop,
+    }),
     handleSelectAll: noop,
     handleClearSelection: noop,
     canvasMutationCommands: createCanvasMutationCommands({

@@ -1,4 +1,5 @@
 import { createHistoryCommands } from '@/app/commands/historyCommands'
+import { createClipboardCommands } from '@/app/commands/clipboardCommands'
 import { canvasShortcuts } from '@/app/commands/shortcutMetadata'
 import { useFileCommands } from '@/app/commands/useFileCommands'
 import { runAuthorizedDocumentOperation } from '@/app/document/authorizedDocumentOperation'
@@ -541,23 +542,20 @@ export default function App() {
     resetWorkspace,
   })
   const historyCommands = createHistoryCommands({ ...history, request: guard.request })
+  const clipboardCommands = createClipboardCommands({
+    nodes,
+    request: guard.request,
+    handleCopy,
+    handleCut,
+    handlePaste,
+    handleDuplicate,
+  })
   useKeyboardShortcuts({
     shortcuts: canvasShortcuts,
     historyCommands,
     handleSelectAll: () => guard.request(handleSelectAll),
     handleClearSelection: () => guard.request(handleClearSelection),
-    handleCopy,
-    handleCut: () => {
-      guard.request(() => {
-        void handleCut()
-      })
-    },
-    handlePaste: () => {
-      guard.request(() => {
-        void handlePaste()
-      })
-    },
-    handleDuplicate: () => guard.request(handleDuplicate),
+    clipboardCommands,
     deleteCommand: canvasMutationCommands.delete,
     isEditing:
       workspace.recipeWindow ||
@@ -913,18 +911,7 @@ export default function App() {
                   setOpenMenu={setOpenMenu}
                   handleMenuAction={handleMenuAction}
                   historyCommands={historyCommands}
-                  handleCopy={handleCopy}
-                  handleCut={() => {
-                    guard.request(() => {
-                      void handleCut()
-                    })
-                  }}
-                  handlePaste={() => {
-                    guard.request(() => {
-                      void handlePaste()
-                    })
-                  }}
-                  handleDuplicate={() => guard.request(handleDuplicate)}
+                  clipboardCommands={clipboardCommands}
                   handleSelectAll={() => guard.request(handleSelectAll)}
                   handleClearSelection={() => guard.request(handleClearSelection)}
                   canvasMutationCommands={canvasMutationCommands}

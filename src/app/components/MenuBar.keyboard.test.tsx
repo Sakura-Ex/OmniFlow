@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { createCanvasMutationCommands } from '../commands/canvasMutationCommands'
+import { createClipboardCommands } from '../commands/clipboardCommands'
 import { createHistoryCommands } from '../commands/historyCommands'
 import { createFileCommands } from '../commands/fileCommands'
 import { createEditorGuard } from '../workspace/editorGuard'
@@ -51,10 +52,14 @@ function MenuHarness(props: { initial?: string | null; overrides?: Partial<MenuB
         canUndo: false,
         canRedo: false,
       })}
-      handleCopy={asyncNoop}
-      handleCut={noop}
-      handlePaste={noop}
-      handleDuplicate={noop}
+      clipboardCommands={createClipboardCommands({
+        nodes: [],
+        request: createEditorGuard().request,
+        handleCopy: asyncNoop,
+        handleCut: asyncNoop,
+        handlePaste: asyncNoop,
+        handleDuplicate: noop,
+      })}
       handleSelectAll={noop}
       handleClearSelection={noop}
       canvasMutationCommands={createCanvasMutationCommands({
@@ -112,7 +117,7 @@ it.each([
 it.each([
   ['file', 'ArrowLeft', 'help', 'action.shortcuts'],
   ['help', 'ArrowRight', 'file', 'action.open'],
-  ['file', 'ArrowRight', 'edit', 'action.cut'],
+  ['file', 'ArrowRight', 'edit', 'action.paste'],
 ])(
   'switches from menu items to the same focused destination: %s %s -> %s',
   (from, pressed, to, first) => {

@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { dispatchCommand, type Command } from './command'
 import type { HistoryCommands } from './historyCommands'
+import type { ClipboardCommands } from './clipboardCommands'
 import type { CanvasShortcutAction } from './shortcutMetadata'
 import { matchesShortcut, type ShortcutKey } from '@/common/utils/keyboardShortcut'
 
@@ -8,17 +9,14 @@ import { matchesShortcut, type ShortcutKey } from '@/common/utils/keyboardShortc
 type UseKeyboardShortcutsParams = {
   shortcuts: Readonly<
     Record<
-      Exclude<CanvasShortcutAction, 'undo' | 'redo' | 'delete'>,
+      Exclude<CanvasShortcutAction, 'undo' | 'redo' | 'delete' | keyof ClipboardCommands>,
       { keys: readonly ShortcutKey[] }
     >
   >
   historyCommands: HistoryCommands
   handleSelectAll: () => void
   handleClearSelection: () => void
-  handleCopy: () => Promise<unknown>
-  handleCut: () => void
-  handlePaste: () => void
-  handleDuplicate: () => void
+  clipboardCommands: ClipboardCommands
   deleteCommand: Command & { keys: readonly ShortcutKey[] }
   isEditing: boolean
 }
@@ -32,10 +30,7 @@ type UseKeyboardShortcutsParams = {
  * @param root0.historyCommands - Bound history commands, including entry authorization.
  * @param root0.handleSelectAll - Select-all callback.
  * @param root0.handleClearSelection - Clear-selection callback.
- * @param root0.handleCopy - Copy callback.
- * @param root0.handleCut - Cut callback.
- * @param root0.handlePaste - Paste callback.
- * @param root0.handleDuplicate - Duplicate callback.
+ * @param root0.clipboardCommands - Bound clipboard commands, including entry authorization.
  * @param root0.deleteCommand - Bound delete command, including availability and entry authorization.
  * @param root0.isEditing - When `true`, keyboard shortcuts are suppressed.
  */
@@ -44,10 +39,7 @@ export function useKeyboardShortcuts({
   historyCommands,
   handleSelectAll,
   handleClearSelection,
-  handleCopy,
-  handleCut,
-  handlePaste,
-  handleDuplicate,
+  clipboardCommands,
   deleteCommand,
   isEditing,
 }: UseKeyboardShortcutsParams) {
@@ -73,25 +65,18 @@ export function useKeyboardShortcuts({
         return
       }
 
-      const matches = (action: Exclude<CanvasShortcutAction, 'undo' | 'redo' | 'delete'>) =>
-        matchesShortcut(e, shortcuts[action].keys)
+      const matches = (action: keyof typeof shortcuts) => matchesShortcut(e, shortcuts[action].keys)
+      const clipboardCommand = Object.values(clipboardCommands).find(command =>
+        matchesShortcut(e, command.keys),
+      )
       if (matches('selectAll')) {
         e.preventDefault()
         handleSelectAll()
       } else if (matches('clearSelection')) {
         handleClearSelection()
-      } else if (matches('copy')) {
+      } else if (clipboardCommand) {
         e.preventDefault()
-        void handleCopy()
-      } else if (matches('cut')) {
-        e.preventDefault()
-        void handleCut()
-      } else if (matches('paste')) {
-        e.preventDefault()
-        void handlePaste()
-      } else if (matches('duplicate')) {
-        e.preventDefault()
-        handleDuplicate()
+        void dispatchCommand(clipboardCommand)
       } else if (matchesShortcut(e, historyCommands.undo.keys)) {
         e.preventDefault()
         void dispatchCommand(historyCommands.undo)
@@ -108,10 +93,7 @@ export function useKeyboardShortcuts({
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [
     handleClearSelection,
-    handleCopy,
-    handleCut,
-    handleDuplicate,
-    handlePaste,
+    clipboardCommands,
     handleSelectAll,
     isEditing,
     deleteCommand,

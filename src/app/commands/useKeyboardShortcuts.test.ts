@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { mount } from '../../../tests/helpers/reactDom'
 import { useKeyboardShortcuts } from './useKeyboardShortcuts'
 import { createHistoryCommands } from './historyCommands'
+import { createClipboardCommands } from './clipboardCommands'
 import { createEditorGuard } from '../workspace/editorGuard'
 import { canvasShortcuts } from './shortcutMetadata'
 
@@ -33,17 +34,29 @@ function callbacks() {
  * @returns No rendered UI.
  */
 function Harness(
-  props: Omit<Params, 'shortcuts' | 'historyCommands' | 'deleteCommand'> & {
-    undo: () => void
-    redo: () => void
-    onDelete: () => void
-    canUndo?: boolean
-    canRedo?: boolean
-  } & Partial<Pick<Params, 'shortcuts' | 'deleteCommand'>>,
+  props: Omit<Params, 'shortcuts' | 'historyCommands' | 'deleteCommand' | 'clipboardCommands'> &
+    ReturnType<typeof callbacks> & { canUndo?: boolean; canRedo?: boolean } & Partial<
+      Pick<Params, 'shortcuts' | 'deleteCommand' | 'clipboardCommands'>
+    >,
 ) {
   useKeyboardShortcuts({
     ...props,
     shortcuts: props.shortcuts ?? canvasShortcuts,
+    clipboardCommands:
+      props.clipboardCommands ??
+      createClipboardCommands({
+        nodes: [
+          {
+            id: 'selected',
+            type: 'recipeNode',
+            position: { x: 0, y: 0 },
+            data: {},
+            selected: true,
+          },
+        ],
+        request: createEditorGuard().request,
+        ...props,
+      }),
     deleteCommand: props.deleteCommand ?? {
       ...canvasShortcuts.delete,
       id: 'edit.delete',
@@ -179,19 +192,25 @@ it('uses replacement callbacks after rerender and removes the listener on unmoun
   const { actions: original, render, unmount } = register()
   const replacement = callbacks()
   press('Delete')
+  press('c', document.body, { ctrlKey: true })
   expect(original.onDelete).toHaveBeenCalledOnce()
   render(createElement(Harness, { ...replacement, isEditing: false }))
   press('Delete')
   press('z', document.body, { ctrlKey: true })
+  press('c', document.body, { ctrlKey: true })
   expect(original.onDelete).toHaveBeenCalledOnce()
+  expect(original.handleCopy).toHaveBeenCalledOnce()
   expect(original.undo).not.toHaveBeenCalled()
   expect(replacement.onDelete).toHaveBeenCalledOnce()
   expect(replacement.undo).toHaveBeenCalledOnce()
+  expect(replacement.handleCopy).toHaveBeenCalledOnce()
   unmount()
   expect(press('Delete').defaultPrevented).toBe(false)
   expect(press('z', document.body, { ctrlKey: true }).defaultPrevented).toBe(false)
+  expect(press('c', document.body, { ctrlKey: true }).defaultPrevented).toBe(false)
   expect(replacement.onDelete).toHaveBeenCalledOnce()
   expect(replacement.undo).toHaveBeenCalledOnce()
+  expect(replacement.handleCopy).toHaveBeenCalledOnce()
 })
 
 it('stops consuming keyboard events after unmount', () => {
@@ -211,7 +230,21 @@ it('uses the supplied keys instead of interpreting labels or retaining old copy 
     createElement(Harness, {
       ...actions,
       isEditing: false,
-      shortcuts: { ...canvasShortcuts, copy: { keys: [{ key: 'K', primary: true }] } },
+      clipboardCommands: {
+        ...createClipboardCommands({
+          nodes: [],
+          request: createEditorGuard().request,
+          ...actions,
+        }),
+        copy: {
+          ...canvasShortcuts.copy,
+          id: 'edit.copy',
+          icon: 'copy',
+          enabled: true,
+          keys: [{ key: 'K', primary: true }],
+          run: actions.handleCopy,
+        },
+      },
     }),
   )
   expect(press('c', document.body, { ctrlKey: true }).defaultPrevented).toBe(false)

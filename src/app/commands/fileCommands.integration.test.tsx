@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 import { fixtureValue } from '../../../fixtures/assertions'
 import { createCanvasMutationCommands } from './canvasMutationCommands'
+import { createClipboardCommands } from './clipboardCommands'
+import { useClipboard } from '@/features/file-io/hooks/useClipboard'
+import { readCanvasDocument } from '@/features/file-io/canvasDocument'
 import { useCanvasOperations } from '@/features/canvas/hooks/useCanvasOperations'
 import { useNodeOperations } from '@/features/recipe/hooks/useNodeOperations'
 import { useWorkspace } from '../workspace/useWorkspace'
@@ -44,13 +47,22 @@ const initialDisplay = useNodeDisplayStore.getState()
 let guard: ReturnType<typeof useEditorGuard>, history: ReturnType<typeof useUndoRedo>
 let session: ReturnType<typeof useDocumentSession>, workspace: ReturnType<typeof useWorkspace>
 let pendingIO: void | Promise<unknown>
+const clipboardCompletions = vi.fn<(operation: Promise<void>) => Promise<void>>(
+  operation => operation,
+)
 let view: ReturnType<typeof mount> | undefined
+const readText = vi.fn<() => Promise<string>>()
+const writeText = vi.fn<(text: string) => Promise<void>>()
 beforeEach(async () => {
+  clipboardCompletions.mockClear()
   await db.localDocuments.clear()
   await db.documentRecovery.clear()
   localStorage.removeItem(storageKey)
   useCanvasStore.getState().resetCanvas()
   vi.stubGlobal('alert', vi.fn())
+  readText.mockReset().mockResolvedValue('')
+  writeText.mockReset().mockResolvedValue(undefined)
+  vi.stubGlobal('navigator', { clipboard: { readText, writeText } })
   vi.stubGlobal('matchMedia', () => ({
     matches: false,
     addEventListener: () => {},
@@ -114,6 +126,23 @@ function Harness() {
     resetGuard: currentGuard.reset,
     resetWorkspace: currentWorkspace.reset,
   })
+  const clipboard = useClipboard({
+    nodesRef,
+    edgesRef,
+    setNodes: canvas.setNodes,
+    setEdges: canvas.setEdges,
+    commitEdit: currentHistory.commitEdit,
+    onDeleteSelected: operations.handleDeleteSelected,
+    getDocumentIdentity: currentSession.getDocumentIdentity,
+    requestDocumentEdit: currentGuard.request,
+    runDocumentOperation: operation =>
+      runAuthorizedDocumentOperation(currentGuard.request, {
+        ...operation,
+        signal: operation.signal
+          ? AbortSignal.any([operation.signal, currentGuard.getSignal()])
+          : currentGuard.getSignal(),
+      }),
+  })
   const [openMenu, setOpenMenu] = useState<string | null>('file')
   const file = useFileIO({
     storageKey,
@@ -155,10 +184,13 @@ function Harness() {
         setOpenMenu(null)
       },
       historyCommands: createHistoryCommands({ request: currentGuard.request, ...currentHistory }),
-      handleCopy: async () => {},
-      handleCut: noop,
-      handlePaste: noop,
-      handleDuplicate: noop,
+      clipboardCommands: createClipboardCommands({
+        ...canvas,
+        ...clipboard,
+        handleCut: () => clipboardCompletions(clipboard.handleCut()),
+        handlePaste: () => clipboardCompletions(clipboard.handlePaste()),
+        request: currentGuard.request,
+      }),
       handleSelectAll: noop,
       handleClearSelection: noop,
       canvasMutationCommands,
@@ -542,6 +574,165 @@ it.each(['menu', 'keyboard'] as const)('guards Redo cancellation and discard via
   expect(captureDocument().environment.ticksPerSecond).toBe(37)
   expect(history.canRedo).toBe(false)
 })
+
+/** Invoke the same clipboard binding through its rendered menu or global keyboard entry.
+ * @param action - Clipboard operation.
+ * @param entry - User entry point.
+ * @returns The consumed keyboard event, when applicable.
+ */
+function invokeClipboard(
+  action: 'copy' | 'cut' | 'paste' | 'duplicate',
+  entry: 'menu' | 'keyboard',
+) {
+  if (entry === 'menu') {
+    if (!document.querySelector('#canvas-menu-edit')) click(required('#canvas-menu-trigger-edit'))
+    click(button(t(canvasShortcuts[action].labelKey) + shortcutLabel(canvasShortcuts[action].keys)))
+    return
+  }
+  for (const menu of ['file', 'edit']) {
+    if (document.querySelector('#canvas-menu-' + menu))
+      click(required('#canvas-menu-trigger-' + menu))
+  }
+  const event = new KeyboardEvent('keydown', {
+    key: { copy: 'c', cut: 'x', paste: 'v', duplicate: 'd' }[action],
+    ctrlKey: true,
+    bubbles: true,
+    cancelable: true,
+  })
+  act(() => {
+    document.body.dispatchEvent(event)
+  })
+  return event
+}
+
+it.each(['empty', 'edge-only'] as const)(
+  'shares Clipboard availability across menu and keyboard for %s selection',
+  async selection => {
+    if (selection === 'edge-only') {
+      seedMutations()
+      useCanvasStore
+        .getState()
+        .setNodes(useCanvasStore.getState().nodes.map(node => ({ ...node, selected: false })))
+    }
+    view = mount(<Harness />)
+    const before = captureDocument()
+    click(required('#canvas-menu-trigger-edit'))
+    for (const action of ['copy', 'cut', 'duplicate', 'paste'] as const) {
+      expect(
+        button(t(canvasShortcuts[action].labelKey) + shortcutLabel(canvasShortcuts[action].keys))
+          .disabled,
+      ).toBe(action !== 'paste')
+      if (action !== 'paste') invokeClipboard(action, 'menu')
+    }
+    for (const action of ['copy', 'cut', 'duplicate'] as const)
+      expect(invokeClipboard(action, 'keyboard')?.defaultPrevented).toBe(true)
+    expect(writeText).not.toHaveBeenCalled()
+    expect(readText).not.toHaveBeenCalled()
+    expect(captureDocument()).toEqual(before)
+    expect(history.canUndo).toBe(false)
+    invokeClipboard('paste', 'keyboard')
+    await eventually(() => expect(readText).toHaveBeenCalledOnce())
+  },
+)
+
+it.each(['menu', 'keyboard'] as const)(
+  'copies committed owner data without draft arbitration via %s',
+  async entry => {
+    seedMutations()
+    view = mount(<Harness />)
+    act(() => guard.register({ dirty: true, save: () => false, discard: () => {} }))
+    const before = captureDocument()
+    invokeClipboard('copy', entry)
+    await eventually(() => expect(writeText).toHaveBeenCalledOnce())
+    expect(guard.getSnapshot().asking).toBe(false)
+    expect(guard.hasDraft()).toBe(true)
+    expect(captureDocument()).toEqual(before)
+    expect(history.canUndo).toBe(false)
+    // Copy uses the authoritative recipe owner, including its selected group and policy.
+    const { document: payload } = readCanvasDocument(
+      JSON.parse(fixtureValue(writeText.mock.calls[0])[0]),
+    )
+    expect(payload.domain.recipes.machine?.machine_name).toBe('Machine')
+    expect(payload.ui.nodes.map(node => node.id)).toEqual(['machine'])
+    expect(payload.ui.groups).toEqual([{ id: 'area', name: 'Area', nodeIds: ['machine'] }])
+    expect(payload.networkConfiguration.machines.machine?.installed).toBe(3)
+  },
+)
+
+it.each([
+  ['cut', 'menu'],
+  ['cut', 'keyboard'],
+  ['paste', 'menu'],
+  ['paste', 'keyboard'],
+  ['duplicate', 'menu'],
+  ['duplicate', 'keyboard'],
+] as const)(
+  'guards %s via %s before I/O and commits one reversible edit',
+  async (action, entry) => {
+    seedMutations()
+    readText.mockResolvedValue(JSON.stringify(captureDocument()))
+    view = mount(<Harness />)
+    const before = captureDocument()
+    const draft = {
+      dirty: true,
+      save: () => false,
+      discard: () => {
+        draft.dirty = false
+      },
+    }
+    act(() => guard.register(draft))
+    invokeClipboard(action, entry)
+    expect(guard.getSnapshot().asking).toBe(true)
+    expect(readText).not.toHaveBeenCalled()
+    expect(writeText).not.toHaveBeenCalled()
+    expect(captureDocument()).toEqual(before)
+    click(button(t('workspace.keepEditing')))
+    expect(captureDocument()).toEqual(before)
+    invokeClipboard(action, entry)
+    click(button(t('workspace.discard')))
+    await eventually(() => expect(history.canUndo).toBe(true))
+    expect(useCanvasStore.getState().nodes).toHaveLength(
+      action === 'cut' ? 2 : action === 'paste' ? 6 : 4,
+    )
+    expect(writeText).toHaveBeenCalledTimes(action === 'cut' ? 1 : 0)
+    expect(readText).toHaveBeenCalledTimes(action === 'paste' ? 1 : 0)
+    const after = captureDocument()
+    invokeHistory('undo', 'menu')
+    expect(captureDocument()).toEqual(before)
+    expect(history.canUndo).toBe(false)
+    invokeHistory('redo', 'keyboard')
+    expect(captureDocument()).toEqual(after)
+  },
+)
+
+it.each(['cut', 'paste'] as const)(
+  'retains %s owner authorization when a draft opens during clipboard I/O',
+  async action => {
+    seedMutations()
+    let finish: (() => void) | undefined
+    if (action === 'paste') {
+      const text = JSON.stringify(captureDocument())
+      readText.mockImplementation(() => new Promise(resolve => (finish = () => resolve(text))))
+    } else {
+      writeText.mockImplementation(() => new Promise(resolve => (finish = resolve)))
+    }
+    view = mount(<Harness />)
+    const before = captureDocument()
+    invokeClipboard(action, 'keyboard')
+    await eventually(() => expect(action === 'paste' ? readText : writeText).toHaveBeenCalledOnce())
+    act(() => guard.register({ dirty: true, save: () => false, discard: () => {} }))
+    act(() => fixtureValue(finish)())
+    await eventually(() => expect(guard.getSnapshot().asking).toBe(true))
+    expect(captureDocument()).toEqual(before)
+    expect(history.canUndo).toBe(false)
+    click(button(t('workspace.keepEditing')))
+    await act(async () => {
+      await fixtureValue(clipboardCompletions.mock.lastCall)[0]
+    })
+    expect(captureDocument()).toEqual(before)
+    expect(history.canUndo).toBe(false)
+  },
+)
 
 /** Build an ordinary connected recipe and an independently selected connection. */
 function seedMutations() {
