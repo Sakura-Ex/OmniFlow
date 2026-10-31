@@ -33,7 +33,7 @@ function Controls() {
  * @returns Response accepted by the real hook validation.
  */
 function response(request: LPRequest, amount = 10): LPResponse {
-  return { schema_version: 'omniflow.lp.v2', request_id: request.request_id, document_revision: request.document_revision, compiler_fingerprint: request.compiler_fingerprint,
+  return { schema_version: 'omniflow.solver.lp.v2', request_id: request.request_id, document_revision: request.document_revision, compiler_fingerprint: request.compiler_fingerprint,
     status: 'limit_reached', solution: { variable_ids: request.variables.map(variable => variable.id), values: [amount, amount, amount], feasibility: { passed: true, absolute_tolerance: 1e-8, relative_tolerance: 1e-8, max_violation: 0, row_residuals: [], bound_slacks: [] } }, objective_results: [], diagnostics: [], model_stats: null, timings: { queue_ms: 0, solve_ms: 0, total_ms: 0 } }
 }
 /**

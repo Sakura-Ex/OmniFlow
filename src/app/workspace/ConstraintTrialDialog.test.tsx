@@ -58,7 +58,7 @@ function response(request: LPRequest): LPResponse {
     row_residuals: request.equalities.row_ids.map((row_id, index) => ({ row_id, kind: 'equality',
       activity: 0, rhs: request.equalities.rhs[index], residual: 0, slack: null, tolerance: 1e-7, violation: 0, passed: true })),
   }
-  const result = LPResponseSchema.parse({ schema_version: 'omniflow.lp.v2', request_id: request.request_id,
+  const result = LPResponseSchema.parse({ schema_version: 'omniflow.solver.lp.v2', request_id: request.request_id,
     document_revision: request.document_revision, compiler_fingerprint: request.compiler_fingerprint,
     status: 'limit_reached', solution: { variable_ids: request.variables.map(variable => variable.id), values: request.variables.map(() => 0), feasibility: evidence },
     objective_results: [], diagnostics: [], model_stats: null, timings: { queue_ms: 0, solve_ms: 0, total_ms: 0 } })

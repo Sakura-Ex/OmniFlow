@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { errorMessage } from '@/common/utils/errorMessage'
 
 /** Independent LP contract; the graph-based calculation API is replaced in PR-07. */
-export const LP_SCHEMA_VERSION = 'omniflow.lp.v2' as const
+export const LP_SCHEMA_VERSION = 'omniflow.solver.lp.v2' as const
 
 /** Server defaults are also enforced by backend/solver/schema.py and service.py. */
 const LP_LIMITS = {

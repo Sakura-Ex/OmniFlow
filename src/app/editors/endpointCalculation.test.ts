@@ -25,7 +25,7 @@ function Controls() {
  * @returns Matching solver envelope.
  */
 function response(request: LPRequest): LPResponse {
-  return { schema_version: 'omniflow.lp.v2', request_id: request.request_id, document_revision: request.document_revision, compiler_fingerprint: request.compiler_fingerprint,
+  return { schema_version: 'omniflow.solver.lp.v2', request_id: request.request_id, document_revision: request.document_revision, compiler_fingerprint: request.compiler_fingerprint,
     status: 'limit_reached', solution: { variable_ids: request.variables.map(variable => variable.id), values: [10, 10, 10], feasibility: { passed: true, absolute_tolerance: 1e-8, relative_tolerance: 1e-8, max_violation: 0, row_residuals: [], bound_slacks: [] } }, objective_results: [], diagnostics: [], model_stats: null, timings: { queue_ms: 0, solve_ms: 0, total_ms: 0 } }
 }
 beforeEach(() => {

@@ -348,7 +348,7 @@ exports[`compileNetwork frozen contracts from 4b15231 > T14-fractional-operation
       },
     ],
     "request_id": "compiler-test",
-    "schema_version": "omniflow.lp.v2",
+    "schema_version": "omniflow.solver.lp.v2",
     "solver_options": {
       "time_limit_ms": 10000,
     },
@@ -554,7 +554,7 @@ exports[`compileNetwork frozen contracts from 4b15231 > T18-dispatchable-power-1
       },
     ],
     "request_id": "compiler-test",
-    "schema_version": "omniflow.lp.v2",
+    "schema_version": "omniflow.solver.lp.v2",
     "solver_options": {
       "time_limit_ms": 10000,
     },
@@ -869,7 +869,7 @@ exports[`compileNetwork frozen contracts from 4b15231 > T24-idle-automatic-insta
       },
     ],
     "request_id": "compiler-test",
-    "schema_version": "omniflow.lp.v2",
+    "schema_version": "omniflow.solver.lp.v2",
     "solver_options": {
       "time_limit_ms": 10000,
     },
@@ -1184,7 +1184,7 @@ exports[`compileNetwork frozen contracts from 4b15231 > T24-idle-fixed-installat
       },
     ],
     "request_id": "compiler-test",
-    "schema_version": "omniflow.lp.v2",
+    "schema_version": "omniflow.solver.lp.v2",
     "solver_options": {
       "time_limit_ms": 10000,
     },
@@ -1616,7 +1616,7 @@ exports[`compileNetwork frozen contracts from 4b15231 > fixed capacity and state
       },
     ],
     "request_id": "compiler-test",
-    "schema_version": "omniflow.lp.v2",
+    "schema_version": "omniflow.solver.lp.v2",
     "solver_options": {
       "time_limit_ms": 10000,
     },
@@ -2018,7 +2018,7 @@ exports[`compileNetwork frozen contracts from 4b15231 > ratio deliveries and def
       },
     ],
     "request_id": "compiler-test",
-    "schema_version": "omniflow.lp.v2",
+    "schema_version": "omniflow.solver.lp.v2",
     "solver_options": {
       "time_limit_ms": 10000,
     },
@@ -2319,7 +2319,7 @@ exports[`compileNetwork frozen contracts from 4b15231 > recipe input supply pres
       },
     ],
     "request_id": "compiler-test",
-    "schema_version": "omniflow.lp.v2",
+    "schema_version": "omniflow.solver.lp.v2",
     "solver_options": {
       "time_limit_ms": 10000,
     },
@@ -2735,7 +2735,7 @@ exports[`compileNetwork frozen contracts from 4b15231 > recirculation preserves 
       },
     ],
     "request_id": "compiler-test",
-    "schema_version": "omniflow.lp.v2",
+    "schema_version": "omniflow.solver.lp.v2",
     "solver_options": {
       "time_limit_ms": 10000,
     },
@@ -3141,7 +3141,7 @@ exports[`compileNetwork frozen contracts from 4b15231 > splitter 40:60 preserves
       },
     ],
     "request_id": "splitter-test",
-    "schema_version": "omniflow.lp.v2",
+    "schema_version": "omniflow.solver.lp.v2",
     "solver_options": {
       "time_limit_ms": 10000,
     },
@@ -3472,7 +3472,7 @@ exports[`compileNetwork frozen contracts from 4b15231 > wired recipe preserves p
       },
     ],
     "request_id": "compiler-test",
-    "schema_version": "omniflow.lp.v2",
+    "schema_version": "omniflow.solver.lp.v2",
     "solver_options": {
       "time_limit_ms": 10000,
     },
