@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useModalDialog } from '@/common/components/useModalDialog'
 import { useTranslation } from '@/common/i18n'
 import { readCanvasDocument } from '@/features/file-io/canvasDocument'
 import { captureDocument } from '@/features/file-io/captureDocument'
@@ -37,7 +38,6 @@ export function ScenarioDialog({
   onApply: (snapshot: ScenarioSnapshot) => void
 }) {
   const { t } = useTranslation()
-  const dialog = useRef<HTMLDialogElement>(null)
   const [snapshots, setSnapshots] = useState<ScenarioSnapshot[]>([])
   const [issues, setIssues] = useState<Array<{ id: string; message: string }>>([])
   const [name, setName] = useState('')
@@ -52,12 +52,9 @@ export function ScenarioDialog({
   const lifetime = useRef({ active: false, read: 0 })
   useEffect(() => {
     const state = lifetime.current,
-      run = calculation.current,
-      element = dialog.current,
-      focus = document.activeElement
+      run = calculation.current
     let cancelled = false
     state.active = true
-    element?.showModal()
     const read = ++state.read
     void listScenarioSnapshots()
       .then(result => {
@@ -74,10 +71,14 @@ export function ScenarioDialog({
       state.active = false
       ++run.generation
       run.controller?.abort()
-      element?.close()
-      if (focus instanceof HTMLElement && focus.isConnected) focus.focus({ preventScroll: true })
     }
   }, [])
+  // Invalidate reads and abort comparison work before releasing the modal and restoring focus.
+  const { ref: dialog, onCancel } = useModalDialog({
+    onRequestClose: () => {
+      if (!busy) onClose()
+    },
+  })
   const baseline = snapshots.find(item => item.id === baselineId),
     candidate = snapshots.find(item => item.id === candidateId)
   const differences = useMemo(
@@ -177,10 +178,7 @@ export function ScenarioDialog({
       ref={dialog}
       className={styles.dialog}
       aria-labelledby="scenario-title"
-      onCancel={event => {
-        event.preventDefault()
-        if (!busy) onClose()
-      }}
+      onCancel={onCancel}
     >
       <h2 id="scenario-title">{t('scenario.title')}</h2>
       <p>{t('scenario.scope')}</p>

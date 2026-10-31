@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { act } from 'react'
 import {
   button,
@@ -26,7 +26,7 @@ vi.mock('@/features/file-io/localDocuments', () => ({
   hideLocalDocumentFromRecent: vi.fn(),
 }))
 const onSaveAs = vi.fn<(name: string) => Promise<void>>(),
-  onOpen = vi.fn<(id: string) => Promise<boolean>>(),
+  onOpen = vi.fn<(id: string, signal?: AbortSignal) => Promise<boolean>>(),
   onOpenSavedSlot = vi.fn(() => true),
   onClose = vi.fn()
 let records: LocalDocumentRecord[]
@@ -58,6 +58,27 @@ beforeEach(() => {
     .mockResolvedValue({ ...records[0]!, openedAt: null })
   onSaveAs.mockReset().mockResolvedValue(undefined)
   onOpen.mockReset().mockResolvedValue(true)
+})
+afterEach(() => vi.restoreAllMocks())
+it('keeps the same named task and uses current close callbacks without another read', () => {
+  const root = render('saveAs'),
+    input = required<HTMLInputElement>('input'),
+    close = vi.fn()
+  change(input, 'Retained name')
+  root.render(
+    <LocalDocumentsDialog mode="saveAs" onSaveAs={onSaveAs} onOpen={onOpen} onClose={close} />,
+  )
+  expect(required('input')).toBe(input)
+  expect(input.value).toBe('Retained name')
+  const event = new Event('cancel', { cancelable: true })
+  act(() => {
+    required('dialog').dispatchEvent(event)
+  })
+  expect(event.defaultPrevented).toBe(true)
+  expect(close).toHaveBeenCalledOnce()
+  expect(onClose).not.toHaveBeenCalled()
+  expect(modal.show).toHaveBeenCalledOnce()
+  expect(listLocalDocuments).not.toHaveBeenCalled()
 })
 it('validates names and retains input on save failure for retry', async () => {
   render('saveAs')
@@ -110,6 +131,8 @@ it('orders recent identities and preserves failed removal for retry', async () =
   expect(onClose).not.toHaveBeenCalled()
 })
 it('blocks duplicate/open cancel while busy and ignores completion after real unmount', async () => {
+  const origin = document.body.appendChild(document.createElement('button'))
+  origin.focus()
   const root = render()
   await eventually(() => expect(options()).toContain('first'))
   select('first')
@@ -117,13 +140,29 @@ it('blocks duplicate/open cancel while busy and ignores completion after real un
   const pending = new Promise<boolean>(done => {
     resolve = done
   })
-  onOpen.mockReturnValueOnce(pending)
+  onOpen.mockImplementationOnce(() => {
+    // Dispatch before React commits busy state: only the synchronous owner gate can reject it.
+    const event = new Event('cancel', { cancelable: true })
+    required('dialog').dispatchEvent(event)
+    expect(event.defaultPrevented).toBe(true)
+    return pending
+  })
   click(button('localDocument.openSelected'))
   click(button('localDocument.openSelected'))
   void act(() => required('dialog').dispatchEvent(new Event('cancel', { cancelable: true })))
   expect(onOpen).toHaveBeenCalledOnce()
   expect(onClose).not.toHaveBeenCalled()
+  const signal = onOpen.mock.calls[0]![1]!
+  const close = vi.spyOn(HTMLDialogElement.prototype, 'close').mockImplementation(function (
+    this: HTMLDialogElement,
+  ) {
+    expect(signal.aborted).toBe(true)
+    this.open = false
+    modal.close(this)
+  })
   root.unmount()
+  expect(close).toHaveBeenCalledOnce()
+  expect(document.activeElement).toBe(origin)
   await act(async () => {
     resolve(true)
     await pending

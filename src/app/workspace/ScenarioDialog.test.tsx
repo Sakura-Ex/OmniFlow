@@ -1,7 +1,16 @@
 // @vitest-environment jsdom
-import { beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { act } from 'react'
-import { button, change, click, eventually, mount, required } from '../../../tests/helpers/reactDom'
+import {
+  button,
+  change,
+  click,
+  eventually,
+  modal,
+  mount,
+  required,
+} from '../../../tests/helpers/reactDom'
+import { requestCalculation } from '@/features/calculation/calculationTransport'
 import { captureDocument } from '@/features/file-io/captureDocument'
 import {
   createScenarioSnapshot,
@@ -11,6 +20,7 @@ import {
 import { createEditorGuard } from './editorGuard'
 import { ScenarioDialog } from './ScenarioDialog'
 vi.mock('@/common/i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
+vi.mock('@/features/calculation/calculationTransport', () => ({ requestCalculation: vi.fn() }))
 vi.mock('@/features/file-io/scenarioSnapshots', async original => ({
   ...(await original<typeof import('@/features/file-io/scenarioSnapshots')>()),
   listScenarioSnapshots: vi.fn(),
@@ -28,6 +38,85 @@ beforeEach(() => {
   vi.mocked(listScenarioSnapshots).mockReset().mockResolvedValue({ snapshots: [], issues: [] })
   vi.mocked(saveScenarioSnapshot).mockReset().mockResolvedValue('saved-id')
 })
+afterEach(() => vi.restoreAllMocks())
+it('keeps the name and current close callback while rejecting Escape during persistence', async () => {
+  let reject!: (error: Error) => void
+  const write = new Promise<string>((_, fail) => {
+    reject = fail
+  })
+  vi.mocked(saveScenarioSnapshot).mockReturnValueOnce(write)
+  const root = render()
+  name('Retained')
+  const input = required<HTMLInputElement>('input'),
+    dialog = required<HTMLDialogElement>('dialog')
+  const close = vi.fn()
+  root.render(<ScenarioDialog request={guard.request} onClose={close} onApply={onApply} />)
+  expect(required('input')).toBe(input)
+  expect(input.value).toBe('Retained')
+  click(button('scenario.saveCurrent'))
+  const cancel = new Event('cancel', { cancelable: true })
+  act(() => {
+    dialog.dispatchEvent(cancel)
+  })
+  click(button('common.close'))
+  expect(cancel.defaultPrevented).toBe(true)
+  expect(close).not.toHaveBeenCalled()
+  expect(dialog.open).toBe(true)
+  await act(async () => {
+    reject(new Error('retry'))
+    await write.catch(() => {})
+  })
+  act(() => {
+    dialog.dispatchEvent(new Event('cancel', { cancelable: true }))
+  })
+  expect(close).toHaveBeenCalledOnce()
+  expect(onClose).not.toHaveBeenCalled()
+  expect(modal.show).toHaveBeenCalledOnce()
+})
+it.each(['close', 'escape'] as const)(
+  'allows %s during comparison and aborts before modal cleanup',
+  async reason => {
+    const snapshot = createScenarioSnapshot('Compared', captureDocument())
+    vi.mocked(listScenarioSnapshots).mockResolvedValue({ snapshots: [snapshot], issues: [] })
+    let reject!: (error: Error) => void
+    const comparison = new Promise<Awaited<ReturnType<typeof requestCalculation>>>((_, fail) => {
+      reject = fail
+    })
+    vi.mocked(requestCalculation).mockReturnValueOnce(comparison)
+    const root = render()
+    await eventually(() => expect(document.querySelectorAll('option')).toHaveLength(4))
+    for (const select of document.querySelectorAll('select')) change(select, snapshot.id)
+    click(button('scenario.calculate'))
+    expect(requestCalculation).toHaveBeenCalledOnce()
+    const signal = vi.mocked(requestCalculation).mock.calls[0]![1].signal
+    if (!signal) throw new Error('Missing comparison abort signal')
+    expect(signal.aborted).toBe(false)
+    expect(button('common.close').disabled).toBe(false)
+    if (reason === 'close') click(button('common.close'))
+    else {
+      const event = new Event('cancel', { cancelable: true })
+      act(() => {
+        required('dialog').dispatchEvent(event)
+      })
+      expect(event.defaultPrevented).toBe(true)
+    }
+    expect(onClose).toHaveBeenCalledOnce()
+    const close = vi.spyOn(HTMLDialogElement.prototype, 'close')
+    close.mockImplementation(function (this: HTMLDialogElement) {
+      expect(signal.aborted).toBe(true)
+      this.open = false
+      modal.close(this)
+    })
+    root.unmount()
+    expect(close).toHaveBeenCalledOnce()
+    await act(async () => {
+      reject(new Error('late comparison'))
+      await comparison.catch(() => {})
+    })
+    expect(requestCalculation).toHaveBeenCalledOnce()
+    expect(onClose).toHaveBeenCalledOnce()
+  },
+)
 it.each(['cancel', 'invalid'] as const)(
   'returns to the draft after %s without capturing',
   async outcome => {

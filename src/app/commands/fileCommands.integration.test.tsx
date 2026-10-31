@@ -4,6 +4,7 @@ import * as commandDispatch from './command'
 import { ShortcutHelp } from '../components/ShortcutHelp'
 import type { CommandRegistry } from './registry'
 import { createLocalDocument } from '@/features/file-io/localDocuments'
+import { saveDocumentRecovery } from '@/features/file-io/documentRecovery'
 import { useApplicationCommands } from './useApplicationCommands'
 import { useWorkspacePreferences } from '../workspace/workspacePreferences'
 import { useCalculation } from '@/features/calculation/hooks/useCalculation'
@@ -365,6 +366,7 @@ function Harness({ calculate = async () => {} }: { calculate?: () => Promise<voi
       )}
       {fileMenu.localDocumentMode && (
         <LocalDocumentsDialog
+          key={fileMenu.localDocumentMode}
           mode={fileMenu.localDocumentMode}
           onSaveAs={name => (pendingIO = file.handleSaveAs(name))}
           onOpen={(id, signal) => (pendingIO = file.handleOpenLocalDocument(id, signal))}
@@ -681,6 +683,85 @@ it.each(['local-open', 'import'] as const)(
       expect(draft.save).toHaveBeenCalledTimes(reason === 'save-failed' ? 1 : 0)
       expect(draft.discard).toHaveBeenCalledTimes(reason === 'discard-failed' ? 1 : 0)
     }
+  },
+)
+
+it.each(['initial', 'after-backup'] as const)(
+  'returns recovery focus to the retained draft after every %s guard failure',
+  async phase => {
+    view = mount(<Harness />)
+    const before = captureDocument(),
+      identity = session.getDocumentIdentity()
+    const now = '2026-11-01T00:00:00.000Z'
+    await saveDocumentRecovery({
+      id: 'modal-reviewed',
+      createdAt: now,
+      updatedAt: now,
+      reason: 'automatic',
+      revision: 1,
+      document: before,
+    })
+    const panel = document.body.appendChild(document.createElement('aside'))
+    panel.setAttribute('data-workspace-properties', '')
+    const field = panel.appendChild(document.createElement('input'))
+    field.value = 'Retained recovery draft'
+    const startDraft = () => {
+      guard.register({
+        dirty: true,
+        save: () => false,
+        discard: () => {
+          throw new Error('discard failed')
+        },
+      })
+    }
+    for (const reason of ['cancelled', 'save-failed', 'discard-failed'] as const) {
+      act(() => {
+        guard.register(null)
+        field.focus()
+      })
+      choose('recovery.title')
+      await eventually(() =>
+        expect(document.querySelector('option[value="modal-reviewed"]')).not.toBeNull(),
+      )
+      const dialog = required<HTMLDialogElement>('dialog[aria-labelledby="recovery-title"]')
+      change(required('dialog select'), 'modal-reviewed')
+      const afterBackup = (_key: unknown, record: { reason: string }) => {
+        if (record.reason === 'before_restore') act(startDraft)
+      }
+      if (phase === 'initial') act(startDraft)
+      else db.documentRecovery.hook('creating', afterBackup)
+      try {
+        await act(async () => {
+          button(t('recovery.restore')).click()
+          await vi.waitFor(() => expect(guard.getSnapshot().asking).toBe(true))
+        })
+        expect(dialog.open).toBe(true)
+        click(
+          button(
+            t(
+              reason === 'cancelled'
+                ? 'workspace.keepEditing'
+                : reason === 'save-failed'
+                  ? 'workspace.saveContinue'
+                  : 'workspace.discard',
+            ),
+          ),
+        )
+        await eventually(() => expect(document.activeElement).toBe(field))
+        expect(dialog.open).toBe(false)
+        expect(document.querySelector('dialog[aria-labelledby="recovery-title"]')).toBeNull()
+        expect(field.value).toBe('Retained recovery draft')
+        expect(guard.hasDraft()).toBe(true)
+        expect(captureDocument()).toEqual(before)
+        expect(session.getDocumentIdentity()).toBe(identity)
+        expect(history.canUndo).toBe(false)
+      } finally {
+        db.documentRecovery.hook('creating').unsubscribe(afterBackup)
+      }
+    }
+    expect(
+      (await db.documentRecovery.toArray()).filter(record => record.reason === 'before_restore'),
+    ).toHaveLength(phase === 'initial' ? 0 : 3)
   },
 )
 

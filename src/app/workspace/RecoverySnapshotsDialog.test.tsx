@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { act } from 'react'
 import {
   button,
@@ -21,6 +21,7 @@ import {
 import { captureDocument } from '@/features/file-io/captureDocument'
 import { RecoverySnapshotsDialog } from './RecoverySnapshotsDialog'
 import { createEditorGuard } from './editorGuard'
+import type { DocumentEditCancellation } from '@/common/types/documentOperation'
 vi.mock('@/common/i18n', () => ({
   useTranslation: () => ({ locale: 'en', t: (key: string) => key }),
 }))
@@ -33,8 +34,11 @@ vi.mock('@/features/file-io/captureDocument', () => ({ captureDocument: vi.fn() 
 const onClose = vi.fn(),
   onApply = vi.fn()
 let identity: symbol, source: DocumentRecoveryRecord
-let pending: (() => void) | undefined, cancelled: (() => void) | undefined
-const request = vi.fn<(action: () => void, cancel?: () => void) => void>(action => action())
+let pending: (() => void) | undefined,
+  cancelled: ((reason?: DocumentEditCancellation) => void) | undefined
+const request = vi.fn<
+  (action: () => void, cancel?: (reason?: DocumentEditCancellation) => void) => void
+>(action => action())
 const render = () =>
   mount(
     <RecoverySnapshotsDialog
@@ -45,7 +49,7 @@ const render = () =>
             accepted = true
             action()
           },
-          () => cancel?.('cancelled'),
+          reason => cancel?.(reason ?? 'cancelled'),
         )
         return accepted ? 'accepted' : 'pending'
       }}
@@ -96,6 +100,7 @@ beforeEach(() => {
   vi.mocked(saveDocumentRecovery).mockReset().mockResolvedValue('saved')
   request.mockReset().mockImplementation(action => action())
 })
+afterEach(() => vi.restoreAllMocks())
 it('backs up committed inputs before applying the selected recovery exactly once', async () => {
   await ready()
   expect(document.body.textContent).toContain('recovery.counts')
@@ -177,15 +182,27 @@ it('re-enters draft arbitration after storage and re-reads after delayed accepta
   expect(onApply).not.toHaveBeenCalled()
   expect(getDocumentRecovery).toHaveBeenCalledTimes(3)
 })
-it.each(['cancel', 'invalid', 'throw'] as const)(
+it.each(['cancel', 'invalid', 'throw', 'discard'] as const)(
   'returns to the retained draft after %s',
   async outcome => {
-    await ready()
+    const origin = document.body.appendChild(document.createElement('button'))
+    origin.focus()
+    const root = await ready()
+    const dialog = required<HTMLDialogElement>('dialog')
+    const field = document.body.appendChild(document.createElement('input'))
+    const focus = vi.spyOn(origin, 'focus')
+    onClose.mockImplementationOnce(() => {
+      expect(dialog.open).toBe(false)
+      field.focus()
+    })
     const guard = createEditorGuard(),
       discard = vi.fn()
     guard.register({
       dirty: true,
-      discard,
+      discard: () => {
+        discard()
+        throw new Error('discard failed')
+      },
       save: () => {
         if (outcome === 'throw') throw new Error('invalid')
         return false
@@ -196,12 +213,13 @@ it.each(['cancel', 'invalid', 'throw'] as const)(
     expect(guard.getSnapshot().asking).toBe(true)
     await act(async () => {
       if (outcome === 'cancel') guard.cancel()
+      else if (outcome === 'discard') guard.discard()
       else await guard.save()
     })
     await eventually(() => expect(onClose).toHaveBeenCalledOnce())
     expect(onApply).not.toHaveBeenCalled()
     expect(saveDocumentRecovery).not.toHaveBeenCalled()
-    expect(discard).not.toHaveBeenCalled()
+    expect(discard).toHaveBeenCalledTimes(outcome === 'discard' ? 1 : 0)
     expect(guard.hasDraft()).toBe(true)
     expect(guard.getSnapshot()).toMatchObject({
       asking: false,
@@ -209,8 +227,61 @@ it.each(['cancel', 'invalid', 'throw'] as const)(
       failed: outcome !== 'cancel',
     })
     expect(modal.close).toHaveBeenCalledOnce()
+    root.unmount()
+    expect(modal.close).toHaveBeenCalledOnce()
+    expect(focus).not.toHaveBeenCalled()
+    expect(document.activeElement).toBe(field)
   },
 )
+it('rejects synchronous busy Escape, retries after failure and aborts the owner before native cleanup', async () => {
+  const root = await ready(),
+    read = deferred<DocumentRecoveryRecord | undefined>()
+  vi.mocked(getDocumentRecovery).mockReturnValueOnce(read.promise)
+  let signal: AbortSignal | undefined
+  request.mockImplementationOnce(action => {
+    action()
+    const event = new Event('cancel', { cancelable: true })
+    required('dialog').dispatchEvent(event)
+    expect(event.defaultPrevented).toBe(true)
+  })
+  click(button('recovery.restore'))
+  expect(onClose).not.toHaveBeenCalled()
+  await act(async () => {
+    read.resolve(undefined)
+    await read.promise
+  })
+  act(() => {
+    required('dialog').dispatchEvent(new Event('cancel', { cancelable: true }))
+  })
+  expect(onClose).toHaveBeenCalledOnce()
+  root.unmount()
+  onClose.mockClear()
+  // A pending guard request receives this modal lifetime's abort before native release.
+  const next = mount(
+    <RecoverySnapshotsDialog
+      request={(_action, _cancel, current) => {
+        signal = current
+        return 'pending'
+      }}
+      getDocumentIdentity={() => identity}
+      onApply={onApply}
+      onClose={onClose}
+    />,
+  )
+  await eventually(() => expect(document.querySelector('option[value=source]')).not.toBeNull())
+  change(required<HTMLSelectElement>('select'), 'source')
+  click(button('recovery.restore'))
+  expect(signal?.aborted).toBe(false)
+  const close = vi.spyOn(HTMLDialogElement.prototype, 'close').mockImplementation(function (
+    this: HTMLDialogElement,
+  ) {
+    expect(signal?.aborted).toBe(true)
+    this.open = false
+  })
+  next.unmount()
+  expect(close).toHaveBeenCalledOnce()
+  expect(onClose).not.toHaveBeenCalled()
+})
 it('settles cancellation after backup and rejects replacement during the initial guard', async () => {
   const root = await ready()
   request

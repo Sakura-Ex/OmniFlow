@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useModalDialog } from '@/common/components/useModalDialog'
 import { useTranslation } from '@/common/i18n'
 import { hideLocalDocumentFromRecent, listLocalDocuments } from '@/features/file-io/localDocuments'
 import styles from './ConstraintTrialDialog.module.css'
@@ -31,7 +32,6 @@ export function LocalDocumentsDialog({
   onClose: () => void
 }) {
   const { t, locale } = useTranslation()
-  const dialog = useRef<HTMLDialogElement>(null)
   const opening = useRef(new AbortController())
   const lifetime = useRef({ active: false, busy: false, operation: 0, read: 0 })
   const [name, setName] = useState('')
@@ -60,23 +60,24 @@ export function LocalDocumentsDialog({
       })
   }
   useEffect(() => {
-    const state = lifetime.current,
-      element = dialog.current,
-      focus = document.activeElement
+    const state = lifetime.current
     state.active = true
     opening.current = new AbortController()
-    element?.showModal()
     if (mode !== 'saveAs') void readRecords()
     return () => {
       state.active = false
       ++state.read
       ++state.operation
       opening.current.abort()
-      element?.close()
-      if (focus instanceof HTMLElement && focus.isConnected) focus.focus({ preventScroll: true })
     }
     // Each mounted dialog owns one task; the application remounts when switching tasks.
   }, [mode])
+  // Invalidate the task and abort opening before modal cleanup restores the trigger.
+  const { ref: dialog, onCancel } = useModalDialog({
+    onRequestClose: () => {
+      if (!lifetime.current.busy) onClose()
+    },
+  })
   const run = async (action: (current: () => boolean) => void | Promise<void>) => {
     const state = lifetime.current
     if (!state.active || state.busy) return
@@ -112,10 +113,7 @@ export function LocalDocumentsDialog({
       ref={dialog}
       className={styles.dialog}
       aria-labelledby="local-documents-title"
-      onCancel={event => {
-        event.preventDefault()
-        if (!lifetime.current.busy) onClose()
-      }}
+      onCancel={onCancel}
     >
       <h2 id="local-documents-title">{t(`localDocument.${mode}`)}</h2>
       <p>

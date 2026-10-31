@@ -4,6 +4,7 @@ import type {
 } from '@/common/types/documentOperation'
 import { runAuthorizedDocumentOperation } from '../document/authorizedDocumentOperation'
 import { useEffect, useRef, useState } from 'react'
+import { useModalDialog } from '@/common/components/useModalDialog'
 import { useTranslation } from '@/common/i18n'
 import { generateId } from '@/common/utils/id'
 import { documentKey } from '@/common/utils/saveBaseline'
@@ -40,7 +41,6 @@ export function RecoverySnapshotsDialog({
   onClose: () => void
 }) {
   const { t, locale } = useTranslation()
-  const dialog = useRef<HTMLDialogElement>(null)
   const operationLifetime = useRef(new AbortController())
   const lifetime = useRef({
     active: false,
@@ -79,24 +79,25 @@ export function RecoverySnapshotsDialog({
     void readRecords()
   }
   useEffect(() => {
-    const state = lifetime.current,
-      element = dialog.current,
-      focus = document.activeElement
+    const state = lifetime.current
     state.active = true
     operationLifetime.current = new AbortController()
-    element?.showModal()
     void readRecords()
     return () => {
       state.active = false
       ++state.read
       ++state.operation
       operationLifetime.current.abort()
-      element?.close()
-      if (state.restoreFocus && focus instanceof HTMLElement && focus.isConnected)
-        focus.focus({ preventScroll: true })
     }
     // The first read belongs to this modal lifetime; user refreshes have their own generation.
   }, [])
+  // Owner invalidation precedes modal cleanup; draft cancellation can yield focus without a render.
+  const { ref: dialog, onCancel } = useModalDialog({
+    onRequestClose: () => {
+      if (!lifetime.current.busy) onClose()
+    },
+    restoreFocus: previous => (lifetime.current.restoreFocus ? previous : null),
+  })
   const selected = records.find(record => record.id === selectedId)
   const select = (id: string) => {
     lifetime.current.selected = id
@@ -213,10 +214,7 @@ export function RecoverySnapshotsDialog({
       ref={dialog}
       className={styles.dialog}
       aria-labelledby="recovery-title"
-      onCancel={event => {
-        event.preventDefault()
-        if (!lifetime.current.busy) onClose()
-      }}
+      onCancel={onCancel}
     >
       <h2 id="recovery-title">{t('recovery.title')}</h2>
       <p>{t('recovery.scope')}</p>
