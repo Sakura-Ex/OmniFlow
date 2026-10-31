@@ -2,7 +2,7 @@ import { assert, expect, it } from 'vitest'
 import { NetworkConfigurationSchema } from '@/common/schemas/network.schema'
 import { createExampleDocument } from './exampleDocuments'
 import { encodeCanvasDocument, readCanvasDocument, validateCanvasDocument } from './canvasDocument'
-import { readClipboardDocument } from './clipboardDocument'
+import { planClipboardPaste } from './clipboardPastePlan'
 import { NodeGroupSchema } from '@/features/canvas/nodeGroups'
 
 const reservedError = 'Unsupported identity: __proto__'
@@ -17,7 +17,7 @@ it.each(['recipeNode', 'sourceNode', 'targetNode'] as const)('rejects reserved %
   persistedNode.id = '__proto__'
   expandedNode.id = '__proto__'
   expect(() => readCanvasDocument(saved)).toThrow(reservedError)
-  expect(() => readClipboardDocument(saved, document.environment)).toThrow(reservedError)
+  expect(() => planClipboardPaste(saved, document)).toThrow(reservedError)
   expect(() => validateCanvasDocument(document)).toThrow(reservedError)
   expect(() => encodeCanvasDocument(document)).toThrow(reservedError)
 })
@@ -40,7 +40,7 @@ it.each(['recipes', 'definitions', 'machines'] as const)('rejects a reserved %s 
   // JavaScript object-literal prototype declaration lost before the parser runs.
   const raw: unknown = JSON.parse(JSON.stringify(saved))
   expect(() => readCanvasDocument(raw)).toThrow(reservedError)
-  expect(() => readClipboardDocument(raw, document.environment)).toThrow(reservedError)
+  expect(() => planClipboardPaste(raw, document)).toThrow(reservedError)
 })
 
 it('rejects a reserved recipe key in the expanded input before record parsing', () => {
