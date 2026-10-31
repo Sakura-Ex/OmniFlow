@@ -243,3 +243,28 @@ it('consumes unavailable history keys without running their actions or browser h
   expect(actions.undo).not.toHaveBeenCalled()
   expect(actions.redo).not.toHaveBeenCalled()
 })
+
+it('takes Delete keys and availability from the current bound command', () => {
+  const { actions, render } = register()
+  const deleteCommand: Params['deleteCommand'] = {
+    ...canvasShortcuts.delete,
+    id: 'edit.delete',
+    icon: 'trash',
+    keys: [{ key: 'F8' }],
+    enabled: false,
+    run: actions.onDelete,
+  }
+  render(createElement(Harness, { ...actions, isEditing: false, deleteCommand }))
+  expect(press('Delete').defaultPrevented).toBe(false)
+  expect(press('F8').defaultPrevented).toBe(true)
+  expect(actions.onDelete).not.toHaveBeenCalled()
+  render(
+    createElement(Harness, {
+      ...actions,
+      isEditing: false,
+      deleteCommand: { ...deleteCommand, enabled: true },
+    }),
+  )
+  expect(press('F8').defaultPrevented).toBe(true)
+  expect(actions.onDelete).toHaveBeenCalledOnce()
+})

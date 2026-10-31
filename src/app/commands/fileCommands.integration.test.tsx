@@ -42,6 +42,7 @@ const initialRecipes = useRecipeStore.getState()
 const initialRegistry = useGlobalResourceTable.getState()
 const initialDisplay = useNodeDisplayStore.getState()
 let guard: ReturnType<typeof useEditorGuard>, history: ReturnType<typeof useUndoRedo>
+let session: ReturnType<typeof useDocumentSession>, workspace: ReturnType<typeof useWorkspace>
 let pendingIO: void | Promise<unknown>
 let view: ReturnType<typeof mount> | undefined
 beforeEach(async () => {
@@ -85,6 +86,8 @@ function Harness() {
     activate: () => {},
   })
   useLayoutEffect(() => {
+    session = currentSession
+    workspace = currentWorkspace
     guard = currentGuard
     history = currentHistory
     nodesRef.current = canvas.nodes
@@ -538,4 +541,271 @@ it.each(['menu', 'keyboard'] as const)('guards Redo cancellation and discard via
   click(button(t('workspace.discard')))
   expect(captureDocument().environment.ticksPerSecond).toBe(37)
   expect(history.canRedo).toBe(false)
+})
+
+/** Build an ordinary connected recipe and an independently selected connection. */
+function seedMutations() {
+  const canvas = useCanvasStore.getState()
+  canvas.addRecipeNode(
+    'machine',
+    {
+      recipe_id: 'machine',
+      machine_name: 'Machine',
+      system: 'custom',
+      recipe_type_id: 'custom_generic',
+      recipe_type_parameters: {},
+      duration_seconds: 1,
+      inputs: [{ portId: 'in', category: 'item', id: 'ore', amount: 1 }],
+      outputs: [{ portId: 'out', category: 'item', id: 'plate', amount: 1 }],
+      metadata: {},
+    },
+    { id: 'machine', type: 'recipeNode', selected: true, position: { x: 100, y: 0 }, data: {} },
+  )
+  for (const [id, type, portId] of [
+    ['source', 'sourceNode', 'supply'],
+    ['target', 'targetNode', 'demand'],
+  ] as const) {
+    canvas.addNode({
+      id,
+      type,
+      position: { x: 0, y: 0 },
+      data: {
+        ports: [{ portId, category: 'item', id: 'ore', amount: 1 }],
+      },
+    })
+  }
+  canvas.setEdges([
+    {
+      id: 'attached',
+      source: 'source',
+      sourceHandle: 'supply',
+      target: 'machine',
+      targetHandle: 'in',
+    },
+    {
+      id: 'independent',
+      source: 'source',
+      sourceHandle: 'supply',
+      target: 'target',
+      targetHandle: 'demand',
+      selected: true,
+    },
+  ])
+  canvas.setGroups([{ id: 'area', name: 'Area', nodeIds: ['machine'] }])
+  canvas.setNetworkConfiguration({
+    ...useCanvasStore.getState().networkConfiguration,
+    machines: { machine: { installed: 3, operatingUpper: null } },
+  })
+}
+
+/** Invoke a mutation through its actual menu or bound Delete/Backspace key.
+ * @param label - Localized mutation action.
+ * @param key - Delete or Backspace for keyboard entry; absent for a menu click.
+ * @returns The consumed keyboard event, when applicable.
+ */
+function invokeMutation(label: Parameters<typeof t>[0], key?: string) {
+  if (!key) {
+    if (!document.querySelector('#canvas-menu-edit')) click(required('#canvas-menu-trigger-edit'))
+    click(
+      button(
+        t(label) + (label === 'action.delete' ? shortcutLabel(canvasShortcuts.delete.keys) : ''),
+      ),
+    )
+    return
+  }
+  for (const menu of ['file', 'edit']) {
+    if (document.querySelector('#canvas-menu-' + menu))
+      click(required('#canvas-menu-trigger-' + menu))
+  }
+  const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+  act(() => {
+    document.body.dispatchEvent(event)
+  })
+  return event
+}
+
+it.each([
+  ['action.delete', undefined, []],
+  ['action.deleteNodes', undefined, ['independent']],
+  ['action.deleteEdges', undefined, ['attached']],
+  ['action.delete', 'Delete', []],
+  ['action.delete', 'Backspace', []],
+] as const)(
+  'deletes the authorized scope via %s %s with one undo/redo',
+  (label, key, remainingEdges) => {
+    seedMutations()
+    view = mount(<Harness />)
+    const before = captureDocument()
+    const draft = {
+      dirty: true,
+      save: () => false,
+      discard: () => {
+        draft.dirty = false
+      },
+    }
+    act(() => guard.register(draft))
+    invokeMutation(label, key)
+    expect(guard.getSnapshot().asking).toBe(true)
+    expect(captureDocument()).toEqual(before)
+    expect(history.canUndo).toBe(false)
+    click(button(t('workspace.keepEditing')))
+    expect(captureDocument()).toEqual(before)
+    expect(invokeMutation(label, key)?.defaultPrevented).toBe(key ? true : undefined)
+    click(button(t('workspace.discard')))
+    const retainsMachine = label === 'action.deleteEdges'
+    const canvas = useCanvasStore.getState()
+    expect(canvas.nodes.map(node => node.id)).toEqual(
+      retainsMachine ? ['machine', 'source', 'target'] : ['source', 'target'],
+    )
+    expect(canvas.edges.map(edge => edge.id)).toEqual(remainingEdges)
+    expect(Boolean(useRecipeStore.getState().recipes.machine)).toBe(retainsMachine)
+    expect(canvas.groups[0]?.nodeIds).toEqual(retainsMachine ? ['machine'] : [])
+    expect(canvas.networkConfiguration.machines.machine).toEqual(
+      retainsMachine ? { installed: 3, operatingUpper: null } : undefined,
+    )
+    const after = captureDocument()
+    invokeHistory('undo', 'menu')
+    expect(captureDocument()).toEqual(before)
+    expect(history.canUndo).toBe(false)
+    invokeHistory('redo', 'keyboard')
+    expect(captureDocument()).toEqual(after)
+  },
+)
+
+it('consumes disabled Delete keys without admitting an edit and retains edge-only availability', () => {
+  view = mount(<Harness />)
+  click(required('#canvas-menu-trigger-edit'))
+  const labels = [
+    'action.delete',
+    'action.deleteNodes',
+    'action.deleteEdges',
+    'action.autofill',
+    'action.clear',
+  ] as const
+  const disabled = () =>
+    labels.map(
+      label =>
+        button(
+          t(label) + (label === 'action.delete' ? shortcutLabel(canvasShortcuts.delete.keys) : ''),
+        ).disabled,
+    )
+  expect(disabled()).toEqual([true, true, true, true, true])
+  const dangerous = Array.from(document.querySelectorAll('#canvas-menu-edit button'))
+    .filter(item => item.classList.contains(dangerClass))
+    .map(item => item.textContent)
+  expect(dangerous).toEqual([
+    t('action.delete') + shortcutLabel(canvasShortcuts.delete.keys),
+    t('action.deleteNodes'),
+    t('action.deleteEdges'),
+    t('action.clear'),
+  ])
+  const before = captureDocument()
+  for (const key of ['Delete', 'Backspace'])
+    expect(invokeMutation('action.delete', key)?.defaultPrevented).toBe(true)
+  expect(captureDocument()).toEqual(before)
+  expect(history.canUndo).toBe(false)
+  act(() => {
+    seedMutations()
+    const canvas = useCanvasStore.getState()
+    canvas.setNodes(canvas.nodes.map(node => ({ ...node, selected: false })))
+  })
+  click(required('#canvas-menu-trigger-edit'))
+  expect(disabled()).toEqual([false, true, false, true, false])
+})
+
+it('keeps Clear undoable and dirty after draft and document confirmation, resetting only on success', () => {
+  seedMutations()
+  view = mount(<Harness />)
+  const saved = captureDocument()
+  const identity = session.getDocumentIdentity(),
+    signal = guard.getSignal(),
+    generation = workspace.generation
+  act(() =>
+    history.commitEdit(() =>
+      useSettingsStore.getState().setTps(saved.environment.ticksPerSecond + 1),
+    ),
+  )
+  const before = captureDocument()
+  const draft = {
+    dirty: true,
+    save: () => false,
+    discard: () => {
+      draft.dirty = false
+    },
+  }
+  act(() => guard.register(draft))
+  invokeMutation('action.clear')
+  expect(window.confirm).not.toHaveBeenCalled()
+  click(button(t('workspace.keepEditing')))
+  expect(captureDocument()).toEqual(before)
+  vi.mocked(window.confirm).mockReturnValue(false)
+  invokeMutation('action.clear')
+  click(button(t('workspace.discard')))
+  expect(window.confirm).toHaveBeenCalledOnce()
+  expect(captureDocument()).toEqual(before)
+  expect(session.getDocumentIdentity()).toBe(identity)
+  expect(signal.aborted).toBe(false)
+  expect(workspace.generation).toBe(generation)
+  vi.mocked(window.confirm).mockReturnValue(true)
+  invokeMutation('action.clear')
+  const cleared = captureDocument()
+  expect(useCanvasStore.getState().nodes).toEqual([])
+  expect(useCanvasStore.getState().edges).toEqual([])
+  expect(useRecipeStore.getState().recipes).toEqual({})
+  expect(useCanvasStore.getState().groups).toEqual([])
+  expect(useCanvasStore.getState().networkConfiguration.machines).toEqual({})
+  expect(useCanvasStore.getState().networkConfiguration.ports).toEqual({})
+  expect(session.getDocumentIdentity()).not.toBe(identity)
+  expect(signal.aborted).toBe(true)
+  expect(workspace.generation).toBe(generation + 1)
+  expect(useCanvasStore.getState().isDirty).toBe(true)
+  invokeHistory('undo', 'menu')
+  expect(captureDocument()).toEqual(before)
+  invokeHistory('redo', 'keyboard')
+  expect(captureDocument()).toEqual(cleared)
+  invokeHistory('undo', 'menu')
+  invokeHistory('undo', 'keyboard')
+  expect(captureDocument()).toEqual(saved)
+  expect(useCanvasStore.getState().isDirty).toBe(false)
+})
+
+it('fills only selected recipes after authorization and does not add history for a complete selection', () => {
+  seedMutations()
+  const canvas = useCanvasStore.getState(),
+    recipe = useRecipeStore.getState().recipes.machine
+  if (!recipe) throw new Error('Seeded recipe missing')
+  canvas.addRecipeNode(
+    'other',
+    { ...recipe, recipe_id: 'other' },
+    {
+      id: 'other',
+      type: 'recipeNode',
+      position: { x: 200, y: 0 },
+      data: {},
+    },
+  )
+  view = mount(<Harness />)
+  const before = captureDocument()
+  act(() => guard.register({ dirty: true, save: () => false, discard: () => {} }))
+  invokeMutation('action.autofill')
+  expect(captureDocument()).toEqual(before)
+  expect(history.canUndo).toBe(false)
+  click(button(t('workspace.discard')))
+  act(() => guard.register(null))
+  expect(useCanvasStore.getState().nodes).toHaveLength(5)
+  const added = useCanvasStore
+    .getState()
+    .edges.filter(edge => !['attached', 'independent'].includes(edge.id))
+  expect(added).toHaveLength(1)
+  expect(added[0]?.source).toBe('machine')
+  expect(added[0]?.sourceHandle).toBe('out')
+  expect(Object.keys(useCanvasStore.getState().networkConfiguration.ports)).toHaveLength(3)
+  const after = captureDocument()
+  invokeMutation('action.autofill')
+  expect(captureDocument()).toEqual(after)
+  invokeHistory('undo', 'menu')
+  expect(captureDocument()).toEqual(before)
+  expect(history.canUndo).toBe(false)
+  invokeHistory('redo', 'keyboard')
+  expect(captureDocument()).toEqual(after)
 })
