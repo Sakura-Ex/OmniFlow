@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useModalDialog } from '@/common/components/useModalDialog'
 import { useTranslation } from '@/common/i18n'
 import styles from './Workspace.module.css'
 
@@ -22,23 +22,17 @@ export function DraftLeaveDialog({
   onCancel: () => void
 }) {
   const { t } = useTranslation()
-  const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    const focus = document.activeElement
-    ref.current?.showModal()
-    return () => {
-      if (focus instanceof HTMLElement && focus.isConnected) focus.focus({ preventScroll: true })
-    }
-  }, [])
+  const { ref, onCancel: cancel } = useModalDialog({
+    onRequestClose: () => {
+      if (!saving) onCancel()
+    },
+  })
   return (
     <dialog
       ref={ref}
       className={styles.leaveDialog}
       aria-labelledby="workspace-leave-title"
-      onCancel={event => {
-        event.preventDefault()
-        if (!saving) onCancel()
-      }}
+      onCancel={cancel}
     >
       <h3 id="workspace-leave-title">{t('workspace.unsavedTitle')}</h3>
       <p>{t('workspace.unsavedDescription')}</p>
