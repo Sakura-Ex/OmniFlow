@@ -1027,3 +1027,183 @@ it('fills only selected recipes after authorization and does not add history for
   invokeHistory('redo', 'keyboard')
   expect(captureDocument()).toEqual(after)
 })
+
+/** Invoke Select through the same menu bindings or existing canvas keys.
+ * @param action - Existing keyed selection command.
+ * @param entry - Real user entry point.
+ * @returns The keyboard event when invoked from the canvas.
+ */
+function invokeSelect(action: 'selectAll' | 'clearSelection', entry: 'menu' | 'keyboard') {
+  const metadata = canvasShortcuts[action]
+  if (entry === 'menu') {
+    if (!document.querySelector('#canvas-menu-select'))
+      click(required('#canvas-menu-trigger-select'))
+    click(button(t(metadata.labelKey) + shortcutLabel(metadata.keys)))
+    return
+  }
+  for (const menu of ['file', 'select']) {
+    if (document.querySelector('#canvas-menu-' + menu))
+      click(required('#canvas-menu-trigger-' + menu))
+  }
+  const event = new KeyboardEvent('keydown', {
+    key: action === 'selectAll' ? 'a' : 'Escape',
+    ctrlKey: action === 'selectAll',
+    bubbles: true,
+    cancelable: true,
+  })
+  act(() => {
+    document.body.dispatchEvent(event)
+  })
+  return event
+}
+
+it.each([
+  ['selectAll', 'menu'],
+  ['selectAll', 'keyboard'],
+  ['clearSelection', 'menu'],
+  ['clearSelection', 'keyboard'],
+] as const)('authorizes %s through %s while preserving selection on refusal', (action, entry) => {
+  seedMutations()
+  view = mount(<Harness />)
+  const before = useCanvasStore.getState()
+  act(() => guard.register({ dirty: true, save: () => false, discard: () => {} }))
+  const event = invokeSelect(action, entry)
+  expect(event?.defaultPrevented).toBe(entry === 'menu' ? undefined : action === 'selectAll')
+  expect(guard.getSnapshot().asking).toBe(true)
+  expect(useCanvasStore.getState().nodes).toBe(before.nodes)
+  expect(useCanvasStore.getState().edges).toBe(before.edges)
+  click(button(t('workspace.keepEditing')))
+  expect(useCanvasStore.getState().nodes).toBe(before.nodes)
+  invokeSelect(action, entry)
+  click(button(t('workspace.discard')))
+  const canvas = useCanvasStore.getState()
+  expect(canvas.nodes.every(node => node.selected === (action === 'selectAll'))).toBe(true)
+  expect(canvas.edges.every(edge => edge.selected === (action === 'selectAll'))).toBe(true)
+  expect(history.canUndo).toBe(false)
+  expect(canvas.isDirty).toBe(before.isDirty)
+})
+
+it('shares empty and edge-only selection availability with keyboard dispatch', () => {
+  view = mount(<Harness />)
+  act(() => guard.register({ dirty: true, save: () => false, discard: () => {} }))
+  click(required('#canvas-menu-trigger-select'))
+  const rows = () =>
+    Array.from(document.querySelectorAll<HTMLButtonElement>('#canvas-menu-select button'))
+  expect(rows()).toHaveLength(10)
+  expect(rows().map(row => row.disabled)).toEqual([
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    false,
+  ])
+  expect(rows()[9]?.getAttribute('role')).toBe('menuitemcheckbox')
+  expect(rows()[9]?.getAttribute('aria-checked')).toBe('false')
+  expect(invokeSelect('selectAll', 'keyboard')?.defaultPrevented).toBe(true)
+  expect(invokeSelect('clearSelection', 'keyboard')?.defaultPrevented).toBe(false)
+  expect(guard.getSnapshot().asking).toBe(false)
+  act(() =>
+    useCanvasStore.setState({ edges: [{ id: 'edge', source: 'a', target: 'b', selected: true }] }),
+  )
+  click(required('#canvas-menu-trigger-select'))
+  expect(rows().map(row => row.disabled)).toEqual([
+    true,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    false,
+  ])
+  invokeSelect('clearSelection', 'keyboard')
+  expect(guard.getSnapshot().asking).toBe(true)
+  click(button(t('workspace.discard')))
+  expect(useCanvasStore.getState().edges[0]?.selected).toBe(false)
+  act(() => {
+    guard.register(null)
+    seedMutations()
+    const canvas = useCanvasStore.getState()
+    canvas.setNodes(canvas.nodes.map(node => ({ ...node, selected: node.id !== 'target' })))
+  })
+  click(required('#canvas-menu-trigger-select'))
+  expect(rows().map(row => row.disabled)).toEqual(Array<boolean>(10).fill(false))
+  act(() => {
+    const canvas = useCanvasStore.getState()
+    canvas.setNodes(canvas.nodes.map(node => ({ ...node, selected: true })))
+  })
+  expect(button(t('action.selectBetweenNodes')).disabled).toBe(true)
+  expect(button(t('action.selectUpstream')).disabled).toBe(false)
+})
+
+it('inverts nodes and edges and toggles the bus without requesting draft authorization', () => {
+  seedMutations()
+  view = mount(<Harness />)
+  const before = useCanvasStore.getState()
+  act(() => guard.register({ dirty: true, save: () => false, discard: () => {} }))
+  click(required('#canvas-menu-trigger-select'))
+  click(button(t('action.invertSelection')))
+  const after = useCanvasStore.getState()
+  expect(after.nodes.map(node => node.selected)).toEqual(before.nodes.map(node => !node.selected))
+  expect(after.edges.map(edge => edge.selected)).toEqual(before.edges.map(edge => !edge.selected))
+  expect(guard.getSnapshot().asking).toBe(false)
+  for (const checked of ['true', 'false']) {
+    click(required('#canvas-menu-trigger-select'))
+    click(button(t('action.includeGlobalBus')))
+    expect(guard.getSnapshot().asking).toBe(false)
+    click(required('#canvas-menu-trigger-select'))
+    expect(button(t('action.includeGlobalBus')).getAttribute('aria-checked')).toBe(checked)
+    click(required('#canvas-menu-trigger-select'))
+  }
+  expect(history.canUndo).toBe(false)
+  expect(useCanvasStore.getState().isDirty).toBe(before.isDirty)
+})
+
+it('authorizes trace entry and final application separately, capturing the viewport only on admission', () => {
+  seedMutations()
+  view = mount(<Harness />)
+  const before = useCanvasStore.getState()
+  act(() => guard.register({ dirty: true, save: () => false, discard: () => {} }))
+  const enter = () => {
+    click(required('#canvas-menu-trigger-select'))
+    click(button(t('action.selectUpstream')))
+  }
+  enter()
+  expect(getTraceViewport).not.toHaveBeenCalled()
+  expect(document.querySelector('#trace-title')).toBeNull()
+  click(button(t('workspace.keepEditing')))
+  enter()
+  click(button(t('workspace.discard')))
+  expect(getTraceViewport).toHaveBeenCalledOnce()
+  expect(document.querySelector('#trace-title')).not.toBeNull()
+  expect(useCanvasStore.getState().nodes).toBe(before.nodes)
+  click(button(t('trace.apply')))
+  expect(guard.getSnapshot().asking).toBe(true)
+  expect(useCanvasStore.getState().nodes).toBe(before.nodes)
+  click(button(t('workspace.keepEditing')))
+  expect(document.querySelector('#trace-title')).not.toBeNull()
+  click(button(t('trace.apply')))
+  click(button(t('workspace.discard')))
+  expect(document.querySelector('#trace-title')).toBeNull()
+  expect(
+    useCanvasStore
+      .getState()
+      .nodes.filter(node => node.selected)
+      .map(node => node.id),
+  ).toEqual(['machine', 'source'])
+  expect(
+    useCanvasStore
+      .getState()
+      .edges.filter(edge => edge.selected)
+      .map(edge => edge.id),
+  ).toEqual(['attached'])
+  expect(getTraceViewport).toHaveBeenCalledOnce()
+  expect(history.canUndo).toBe(false)
+})
