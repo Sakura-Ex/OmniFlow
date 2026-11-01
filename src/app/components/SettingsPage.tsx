@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { DraftStateContext } from '@/common/components/DraftStateContext'
+import { useModalDialog } from '@/common/components/useModalDialog'
 import { Icon } from '@/common/components/Icon'
 import { useTranslation } from '@/common/i18n'
 import type { UiTranslationKey } from '@/common/i18n'
@@ -54,24 +55,16 @@ export function SettingsPage({ theme, toggleTheme, onClose }: SettingsPageProps)
     return () => window.removeEventListener('beforeunload', leave)
   }, [hasDrafts])
   const [activeSection, setActiveSection] = useState<(typeof sections)[number]['id']>('general')
-  const dialog = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    const element = dialog.current
-    element?.showModal()
-    return () => element?.close()
-  }, [])
+  const { ref, onCancel } = useModalDialog({ onRequestClose: close })
   const selected = sections.find(section => section.id === activeSection)!
   return (
     <DraftStateContext.Provider value={reportDraft}>
       <dialog
         id="application-settings"
-        ref={dialog}
+        ref={ref}
         className={styles.page}
         aria-labelledby="settings-page-title"
-        onCancel={event => {
-          event.preventDefault()
-          close()
-        }}
+        onCancel={onCancel}
       >
         <header className={styles.header}>
           <button type="button" className={styles.back} autoFocus onClick={close}>
