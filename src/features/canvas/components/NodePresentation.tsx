@@ -1,5 +1,6 @@
-import { useId, useRef, type ReactNode } from 'react'
+import { useId, useRef, useState, type ReactNode } from 'react'
 import { Icon } from '@/common/components/Icon'
+import { useModalDialog } from '@/common/components/useModalDialog'
 import { t, useTranslation } from '@/common/i18n'
 import styles from './NodePresentation.module.css'
 
@@ -26,8 +27,14 @@ export function NodeDetails({
   triggerContent?: ReactNode
 }) {
   useTranslation()
-  const dialog = useRef<HTMLDialogElement>(null)
+  const [modal, setModal] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
+  const { ref: dialog, onCancel } = useModalDialog({
+    modal,
+    onRequestClose: () => setModal(false),
+    // Native close owns trigger focus, including Inspect's close-before-navigation path.
+    restoreFocus: () => null,
+  })
   const titleId = useId()
   return (
     <>
@@ -40,7 +47,7 @@ export function NodeDetails({
         onKeyDown={event => event.stopPropagation()}
         onClick={event => {
           event.stopPropagation()
-          dialog.current?.showModal()
+          setModal(true)
         }}
       >
         {triggerContent ?? <Icon name="more" size={15} />}
@@ -51,7 +58,11 @@ export function NodeDetails({
         aria-labelledby={titleId}
         onClick={event => event.stopPropagation()}
         onKeyDown={event => event.stopPropagation()}
-        onClose={() => trigger.current?.focus({ preventScroll: true })}
+        onCancel={onCancel}
+        onClose={() => {
+          setModal(false)
+          trigger.current?.focus({ preventScroll: true })
+        }}
       >
         <header className={styles.detailsHeader}>
           <strong id={titleId}>{title}</strong>
@@ -59,7 +70,7 @@ export function NodeDetails({
             type="button"
             className={styles.detailsButton}
             aria-label={t('canvas.close')}
-            onClick={() => dialog.current?.close()}
+            onClick={() => setModal(false)}
           >
             <Icon name="close" />
           </button>

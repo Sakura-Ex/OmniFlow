@@ -1,10 +1,14 @@
 // @vitest-environment jsdom
 import { act } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { button, click, modal, mount, required } from '../../../tests/helpers/reactDom'
+import { button, click, key, modal, mount, required } from '../../../tests/helpers/reactDom'
 import { getLocale, setLocale, t, type Locale } from '@/common/i18n'
+import { portKey } from '@/common/utils/portAddress'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { GraphIssuesPanel } from '@/features/canvas/components/GraphIssuesPanel'
+import { NodeDetails } from '@/features/canvas/components/NodePresentation'
+import { InspectNetworkButton } from '@/features/calculation/components/InspectNetworkButton'
+import { NetworkInspectorProvider } from '@/features/calculation/contexts/NetworkInspectorContext'
 import { inspectNetworkTopology } from '@/features/calculation/networkTopology'
 import { NetworkOverviewPanel } from './NetworkOverviewPanel'
 import { NetworkTraceDialog } from './NetworkTraceDialog'
@@ -105,12 +109,110 @@ function Overview() {
   )
 }
 
-afterEach(() =>
+it('reopens node details after queued native close with a live inspector and after dismissal', () => {
+  useCanvasStore.setState({
+    nodes: [
+      {
+        id: 'source',
+        type: 'sourceNode',
+        selected: true,
+        position: { x: 0, y: 0 },
+        data: { ports: [{ portId: 'out', category: 'item', id: 'ore', amount: 1 }] },
+      },
+    ],
+    edges: [],
+    groups: [],
+    networkConfiguration: { version: 1, ports: {}, machines: {} },
+  })
+  const before = useCanvasStore.getState()
+  const opened: string[] = []
+  const Inspection = () => {
+    const inspection = useNetworkInspection()
+    return (
+      <>
+        <output data-inspection-address>{inspection.address}</output>
+        {inspection.address && (
+          <NetworkOverviewPanel
+            inspection={inspection}
+            onLocate={() => {}}
+            onReturn={() => {}}
+            canReturn={false}
+            onFindProducer={() => {}}
+          />
+        )}
+        <NetworkInspectorProvider
+          value={(nodeId, portId) => {
+            const dialog = required<HTMLDialogElement>('dialog')
+            expect(dialog.open).toBe(false)
+            expect(modal.close).toHaveBeenLastCalledWith(dialog)
+            opened.push(portKey(nodeId, portId))
+            inspection.open(nodeId, portId)
+          }}
+        >
+          <NodeDetails title="Source details" label="Source details">
+            <InspectNetworkButton nodeId="source" portId="out" />
+          </NodeDetails>
+        </NetworkInspectorProvider>
+      </>
+    )
+  }
+  const view = mount(<Inspection />)
+  const trigger = required<HTMLButtonElement>('button[aria-label="Source details"]')
+  const dialog = required<HTMLDialogElement>('dialog')
+  const inspect = required<HTMLButtonElement>('dialog .nodrag')
+  trigger.focus()
+  const triggerFocus = vi.spyOn(trigger, 'focus')
+  click(trigger)
+  click(inspect)
+  const panel = required('[data-network-inspector]')
+  const panelClose = required<HTMLButtonElement>('[data-network-inspector] header button')
+  expect(panel.textContent).toContain('ore')
+  expect(required('[data-inspection-address]').textContent).toBe(portKey('source', 'out'))
+  expect(document.activeElement).toBe(panelClose)
+  expect(triggerFocus).not.toHaveBeenCalled()
+  // Model the native close event as a later task, after the panel's real focus effect.
+  void act(() => dialog.dispatchEvent(new Event('close')))
+  expect(triggerFocus).toHaveBeenCalledExactlyOnceWith({ preventScroll: true })
+  expect(document.activeElement).toBe(trigger)
+
+  panelClose.focus()
+  const panelFocus = vi.spyOn(panelClose, 'focus')
+  click(trigger)
+  expect(dialog.open).toBe(true)
+  click(inspect)
+  expect(required('[data-network-inspector]')).toBe(panel)
+  void act(() => dialog.dispatchEvent(new Event('close')))
+  expect(document.activeElement).toBe(trigger)
+  expect(triggerFocus).toHaveBeenCalledTimes(2)
+  expect(panelFocus).not.toHaveBeenCalled()
+
+  click(panelClose)
+  expect(document.querySelector('[data-network-inspector]')).toBeNull()
+  expect(document.activeElement).toBe(trigger)
+  click(trigger)
+  expect(required('dialog')).toBe(dialog)
+  expect(dialog.open).toBe(true)
+  click(inspect)
+  const reopenedPanel = required('[data-network-inspector]')
+  expect(reopenedPanel).not.toBe(panel)
+  expect(document.activeElement).toBe(required('[data-network-inspector] header button'))
+  void act(() => dialog.dispatchEvent(new Event('close')))
+  key(required<HTMLButtonElement>('[data-network-inspector] header button'), 'Escape')
+  expect(document.querySelector('[data-network-inspector]')).toBeNull()
+  expect(opened).toEqual(Array<string>(3).fill(portKey('source', 'out')))
+  expect(modal.show).toHaveBeenCalledTimes(3)
+  expect(modal.close).toHaveBeenCalledTimes(3)
+  expect(useCanvasStore.getState()).toBe(before)
+  view.unmount()
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
   act(() => {
     useCanvasStore.setState(initialCanvas, true)
     setLocale(initialLocale)
-  }),
-)
+  })
+})
 
 it.each(['zh-CN', 'en'] as const)(
   'keeps missing-port diagnostics consistent through locale switches starting in %s',
