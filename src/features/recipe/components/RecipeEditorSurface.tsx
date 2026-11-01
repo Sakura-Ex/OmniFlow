@@ -1,16 +1,17 @@
-import { useEffect, useId, useRef, type ComponentProps } from 'react'
+import { useId, type ComponentProps } from 'react'
 import { Icon } from '@/common/components/Icon'
+import { useModalDialog } from '@/common/components/useModalDialog'
 import { useTranslation } from '@/common/i18n'
 import { RecipeEditor } from './RecipeEditor'
 import styles from './RecipeEditorSurface.module.css'
 
-/** Change the editor container without replacing its form or draft registration. */
+/** Change the editor container without replacing its inputs or draft registration. */
 type RecipeEditorSurfaceProps = ComponentProps<typeof RecipeEditor> & {
   floating: boolean
   onDock: () => void
 }
 
-/** Keep one recipe form mounted when moving between the sidebar and a dialog.
+/** Keep one recipe editor mounted when moving between the sidebar and a dialog.
  * @param props - Recipe editor and presentation properties.
  * @param props.floating - Whether the native dialog is in the modal top layer.
  * @param props.onDock - Return the existing editing session to the sidebar.
@@ -22,19 +23,16 @@ export function RecipeEditorSurface({
   ...editorProps
 }: RecipeEditorSurfaceProps) {
   const { t } = useTranslation()
-  const dialog = useRef<HTMLDialogElement>(null)
+  const { ref, onCancel } = useModalDialog({
+    modal: floating,
+    onRequestClose: onDock,
+    restoreFocus: () => null,
+  })
   const headingId = useId()
-
-  useEffect(() => {
-    const element = dialog.current
-    if (!element) return
-    if (floating && !element.open) element.showModal()
-    else if (!floating && element.open) element.close()
-  }, [floating])
 
   return (
     <dialog
-      ref={dialog}
+      ref={ref}
       className={`${styles.surface} ${floating ? styles.floating : styles.docked}`}
       role={floating ? 'dialog' : 'region'}
       aria-modal={floating ? true : undefined}
@@ -43,10 +41,7 @@ export function RecipeEditorSurface({
       onKeyDown={event => {
         event.stopPropagation()
       }}
-      onCancel={event => {
-        event.preventDefault()
-        onDock()
-      }}
+      onCancel={onCancel}
     >
       <header className={styles.header} hidden={!floating}>
         <h2 id={headingId} title={editorProps.node?.data.machine_name}>
