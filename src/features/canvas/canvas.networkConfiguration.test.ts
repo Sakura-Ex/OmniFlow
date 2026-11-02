@@ -1,4 +1,4 @@
-import { beforeEach, expect, it } from 'vitest'
+import { beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 import type { GraphNode } from '@/common/types/graphNode'
 import {
   emptyNetworkConfiguration,
@@ -46,12 +46,20 @@ it.each(['setNodes', 'deleteSelected'] as const)(
   action => {
     const canvas = useCanvasStore.getState()
     canvas.loadFromDB('canvas', 'project', nodes, [], { x: 0, y: 0, zoom: 1 }, {}, configuration)
+    canvas.setGroups([{ id: 'group', name: 'Group', nodeIds: [removedId, retainedId] }])
+    canvas.setNodes(nodes.map(node => ({ ...node, selected: node.id === removedId })))
+    const notify = vi.fn()
+    onTestFinished(useCanvasStore.subscribe(notify))
     if (action === 'setNodes') {
       canvas.setNodes(nodes.filter(node => node.id === retainedId))
     } else {
-      canvas.setNodes(nodes.map(node => ({ ...node, selected: node.id === removedId })))
       canvas.deleteSelected('nodes')
     }
+    expect(notify).toHaveBeenCalledTimes(1)
+    expect(notify.mock.calls[0]?.[0]).toBe(useCanvasStore.getState())
+    expect(useCanvasStore.getState().groups).toEqual([
+      { id: 'group', name: 'Group', nodeIds: [retainedId] },
+    ])
     expect(useCanvasStore.getState().nodes.map(node => node.id)).toEqual([retainedId])
     expect(useCanvasStore.getState().networkConfiguration).toEqual({
       ...configuration,
