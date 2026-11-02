@@ -49,6 +49,12 @@ export function useCanvasOperations({
   takeSnapshot,
   getViewportCenter,
 }: UseCanvasOperationsParams) {
+  const addNode = useCanvasStore(s => s.addNode)
+  const addRecipeNode = useCanvasStore(s => s.addRecipeNode)
+  const clearAll = useCanvasStore(s => s.clearAll)
+  const deleteSelected = useCanvasStore(s => s.deleteSelected)
+  const deleteSelectedEdges = useCanvasStore(s => s.deleteSelectedEdges)
+
   const isValidConnection = useCallback((connection: Connection) => {
     try {
       const state = useCanvasStore.getState()
@@ -92,13 +98,13 @@ export function useCanvasOperations({
 
   const handleAddSplitter = useCallback(() => {
     takeSnapshot()
-    useCanvasStore.getState().addNode({
+    addNode({
       id: makeId(),
       type: 'splitterNode',
       position: getViewportCenter(),
       data: createSplitterData(),
     })
-  }, [takeSnapshot, getViewportCenter])
+  }, [takeSnapshot, getViewportCenter, addNode])
 
   const handleAddSource = useCallback(() => {
     takeSnapshot()
@@ -116,8 +122,8 @@ export function useCanvasOperations({
         ports: [{ id: `item_${id.slice(-4)}`, amount: 100, category: DEFAULT_RESOURCE_CATEGORY }],
       },
     }
-    useCanvasStore.getState().addNode(newNode)
-  }, [takeSnapshot, getViewportCenter])
+    addNode(newNode)
+  }, [takeSnapshot, getViewportCenter, addNode])
 
   const handleAddFurnace = useCallback(() => {
     takeSnapshot()
@@ -144,8 +150,8 @@ export function useCanvasOperations({
       },
       data: nodeData,
     }
-    useCanvasStore.getState().addRecipeNode(id, nodeData, newNode)
-  }, [takeSnapshot, getViewportCenter])
+    addRecipeNode(id, nodeData, newNode)
+  }, [takeSnapshot, getViewportCenter, addRecipeNode])
 
   const handleAddCustomRecipe = useCallback(() => {
     takeSnapshot()
@@ -172,8 +178,8 @@ export function useCanvasOperations({
       },
       data: nodeData,
     }
-    useCanvasStore.getState().addRecipeNode(id, nodeData, newNode)
-  }, [takeSnapshot, getViewportCenter])
+    addRecipeNode(id, nodeData, newNode)
+  }, [takeSnapshot, getViewportCenter, addRecipeNode])
 
   const handleAddTarget = useCallback(() => {
     takeSnapshot()
@@ -191,28 +197,28 @@ export function useCanvasOperations({
         ports: [{ id: `demand_${id.slice(-4)}`, amount: 100, category: DEFAULT_RESOURCE_CATEGORY }],
       },
     }
-    useCanvasStore.getState().addNode(newNode)
-  }, [takeSnapshot, getViewportCenter])
+    addNode(newNode)
+  }, [takeSnapshot, getViewportCenter, addNode])
 
   const handleClear = useCallback(() => {
     takeSnapshot()
-    useCanvasStore.getState().clearAll()
-  }, [takeSnapshot])
+    clearAll()
+  }, [takeSnapshot, clearAll])
 
   const handleDeleteSelected = useCallback(() => {
     takeSnapshot()
-    useCanvasStore.getState().deleteSelected()
-  }, [takeSnapshot])
+    deleteSelected()
+  }, [takeSnapshot, deleteSelected])
 
   const handleDeleteSelectedEdges = useCallback(() => {
     takeSnapshot()
-    useCanvasStore.getState().deleteSelectedEdges()
-  }, [takeSnapshot])
+    deleteSelectedEdges()
+  }, [takeSnapshot, deleteSelectedEdges])
 
   const handleDeleteSelectedNodes = useCallback(() => {
     takeSnapshot()
-    useCanvasStore.getState().deleteSelected('nodes')
-  }, [takeSnapshot])
+    deleteSelected('nodes')
+  }, [takeSnapshot, deleteSelected])
 
   const handleSelectAll = useCallback(() => {
     const state = useCanvasStore.getState()

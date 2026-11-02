@@ -75,6 +75,8 @@ let readGraphRefs: () => { nodes: Node[]; edges: Edge[] }
 let shell: ReturnType<typeof useApplicationCommands>['shell']
 let commandRegistry: CommandRegistry
 let arrange: ReturnType<typeof useApplicationCommands>['arrange']
+let canvasOperations: ReturnType<typeof useCanvasOperations>
+const getViewportCenter = () => ({ x: 0, y: 0 })
 const getMeasuredNodes = vi.fn<() => Node[] | undefined>(() => undefined)
 const groupRejected = vi.fn()
 const closeNetworkInspection = vi.fn(),
@@ -166,7 +168,10 @@ function Harness({ calculate = async () => {} }: { calculate?: () => Promise<voi
   const operations = useCanvasOperations({
     ...canvas,
     ...currentHistory,
-    getViewportCenter: () => ({ x: 0, y: 0 }),
+    getViewportCenter,
+  })
+  useLayoutEffect(() => {
+    canvasOperations = operations
   })
   const nodeOperations = useNodeOperations({
     nodesRef,
@@ -1999,6 +2004,100 @@ it.each([
     expect(captureDocument()).toEqual(after)
   },
 )
+
+it('composes synchronous edits and selection from an earlier real operations callback', () => {
+  seedMutations()
+  view = mount(<Harness />)
+  const operations = canvasOperations
+  act(() => {
+    operations.handleAddSource()
+    operations.handleAddTarget()
+    const canvas = useCanvasStore.getState()
+    const target = fixtureValue(canvas.nodes.find(node => node.id === 'target'))
+    canvas.setNodes([...canvas.nodes, { ...target, id: 'late-target' }])
+    canvas.setEdges([])
+    operations.onConnect({
+      source: 'source',
+      sourceHandle: 'supply',
+      target: 'machine',
+      targetHandle: 'in',
+    })
+    operations.onConnect({
+      source: 'source',
+      sourceHandle: 'supply',
+      target: 'late-target',
+      targetHandle: 'demand',
+    })
+    operations.handleSelectAll()
+  })
+  const selected = useCanvasStore.getState()
+  expect(selected.nodes).toHaveLength(6)
+  expect(selected.edges.map(edge => edge.target)).toEqual(['machine', 'late-target'])
+  expect(selected.nodes.every(node => node.selected)).toBe(true)
+  expect(selected.edges.every(edge => edge.selected)).toBe(true)
+  act(() => operations.handleClearSelection())
+  expect(useCanvasStore.getState().nodes).toHaveLength(6)
+  expect(useCanvasStore.getState().edges).toHaveLength(2)
+  expect(useCanvasStore.getState().nodes.every(node => !node.selected)).toBe(true)
+  expect(useCanvasStore.getState().edges.every(edge => !edge.selected)).toBe(true)
+})
+
+it('dispatches the selected action after an action-only store update and rerender', () => {
+  view = mount(<Harness />)
+  const original = useCanvasStore.getState().addNode
+  const replacement = vi.fn(original)
+  const before = canvasOperations.handleAddSource
+  act(() => useCanvasStore.setState({ addNode: replacement }))
+  expect(canvasOperations.handleAddSource).not.toBe(before)
+  act(() => canvasOperations.handleAddSource())
+  expect(replacement).toHaveBeenCalledOnce()
+  expect(fixtureValue(replacement.mock.calls[0])[0]).toMatchObject({ type: 'sourceNode' })
+  expect(useCanvasStore.getState().nodes).toHaveLength(1)
+})
+
+it('deletes the event-time selection after deferred draft saving with one undo/redo', async () => {
+  seedMutations()
+  view = mount(<Harness />)
+  let finishSave: (saved: boolean) => void = () => {
+    throw new Error('Save not started')
+  }
+  const draft = {
+    dirty: true,
+    save: () =>
+      new Promise<boolean>(resolve => {
+        finishSave = resolve
+      }),
+    discard: vi.fn(),
+  }
+  act(() => guard.register(draft))
+  const original = captureDocument()
+  invokeMutation('action.delete')
+  click(button(t('workspace.saveContinue')))
+  expect(guard.getSnapshot().saving).toBe(true)
+  expect(captureDocument()).toEqual(original)
+  act(() => {
+    const canvas = useCanvasStore.getState()
+    canvas.setNodes(canvas.nodes.map(node => ({ ...node, selected: node.id === 'target' })))
+    canvas.setEdges(canvas.edges.map(edge => ({ ...edge, selected: false })))
+    draft.dirty = false
+  })
+  const beforeDelete = captureDocument()
+  await act(async () => {
+    finishSave(true)
+    await Promise.resolve()
+  })
+  await eventually(() =>
+    expect(useCanvasStore.getState().nodes.map(node => node.id)).toEqual(['machine', 'source']),
+  )
+  expect(useCanvasStore.getState().edges.map(edge => edge.id)).toEqual(['attached'])
+  expect(useRecipeStore.getState().recipes.machine).toBeDefined()
+  const after = captureDocument()
+  invokeHistory('undo', 'menu')
+  expect(captureDocument()).toEqual(beforeDelete)
+  expect(history.canUndo).toBe(false)
+  invokeHistory('redo', 'keyboard')
+  expect(captureDocument()).toEqual(after)
+})
 
 it('consumes disabled Delete keys without admitting an edit and retains edge-only availability', () => {
   view = mount(<Harness />)

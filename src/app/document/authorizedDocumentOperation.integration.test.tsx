@@ -471,9 +471,12 @@ it.each(['delete', 'identity', 'reset', 'unmount', 'save-failed'] as const)(
       plan = await libraryPlan(),
       before = captureDocument()
     draft()
-    const rejected = expect(
-      instantiateLibrarySelection(plan, { guard, getDocumentIdentity: () => identity, commit }),
-    ).rejects.toThrow()
+    let rejected = Promise.resolve()
+    act(() => {
+      rejected = expect(
+        instantiateLibrarySelection(plan, { guard, getDocumentIdentity: () => identity, commit }),
+      ).rejects.toThrow()
+    })
     if (mode === 'delete') await db.recipeLibraryHeads.clear()
     if (mode === 'identity') identity = {}
     await act(async () => {
@@ -663,13 +666,16 @@ it('rereads a reviewed library source after a new draft appears during the real 
   mount(<Harness />)
   const plan = await libraryPlan(),
     before = captureDocument()
-  const result = instantiateLibrarySelection(plan, {
-    guard,
-    getDocumentIdentity: () => identity,
-    commit,
+  let result: ReturnType<typeof instantiateLibrarySelection> = Promise.resolve()
+  await act(async () => {
+    result = instantiateLibrarySelection(plan, {
+      guard,
+      getDocumentIdentity: () => identity,
+      commit,
+    })
+    draft()
+    await eventually(() => expect(guard.getSnapshot().asking).toBe(true))
   })
-  draft()
-  await eventually(() => expect(guard.getSnapshot().asking).toBe(true))
   const changed = exampleJson.replace('"duration_seconds": 2', '"duration_seconds": 10')
   expect(changed).not.toBe(exampleJson)
   const imported = parseRecipePackage(changed).package

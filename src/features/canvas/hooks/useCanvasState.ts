@@ -34,6 +34,7 @@ export function useCanvasState(
   const edges = useCanvasStore(s => s.edges)
   const setNodes = useCanvasStore(s => s.setNodes)
   const setEdges = useCanvasStore(s => s.setEdges)
+  const setNetworkConfiguration = useCanvasStore(s => s.setNetworkConfiguration)
 
   const nodesRef = useRef(nodes.length > 0 ? nodes : initialNodes)
   const edgesRef = useRef(edges.length > 0 ? edges : initialEdges)
@@ -51,19 +52,25 @@ export function useCanvasState(
     useRecipeStore.getState().loadAll(graph.recipes)
     setNodes(graph.nodes)
     setEdges(graph.edges)
-    useCanvasStore
-      .getState()
-      .setNetworkConfiguration(
-        graph.nodes.reduce(
-          (configuration, node) =>
-            configureEndpointPorts(configuration, node, useSettingsStore.getState().units),
-          initialConfiguration ?? emptyNetworkConfiguration(),
-        ),
-      )
+    setNetworkConfiguration(
+      graph.nodes.reduce(
+        (configuration, node) =>
+          configureEndpointPorts(configuration, node, useSettingsStore.getState().units),
+        initialConfiguration ?? emptyNetworkConfiguration(),
+      ),
+    )
     nodesRef.current = graph.nodes
     edgesRef.current = graph.edges
     initRef.current = true
-  }, [initialNodes, initialEdges, initialConfiguration, initialEnvironment, setNodes, setEdges])
+  }, [
+    initialNodes,
+    initialEdges,
+    initialConfiguration,
+    initialEnvironment,
+    setNodes,
+    setEdges,
+    setNetworkConfiguration,
+  ])
 
   const onNodesChange = useCallback(
     (changes: NodeChange[]) => {
