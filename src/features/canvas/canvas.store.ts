@@ -1,33 +1,24 @@
 import { mapGraphNodeData } from '@/common/utils/graphNode'
 import { parsePortKey } from '@/common/utils/portAddress'
-import type { GraphNodeOf } from '@/common/types/graphNode'
-import { validateNodeGroups, type NodeGroup } from './nodeGroups'
+import { validateNodeGroups } from './nodeGroups'
 import { stripCalculationResults } from '@/common/utils/calculationState'
-import type { DiagnosticReport, ActiveLimit } from '@/features/calculation/diagnostics'
-import type { StartupChecklist } from '@/common/types/api'
 import { configureEndpointPorts } from '@/features/calculation/endpointConfiguration'
 import {
   emptyNetworkConfiguration,
   NetworkConfigurationSchema,
-  type NetworkConfiguration,
 } from '@/common/schemas/network.schema'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { normalizeGraph } from './graphDocument'
 import { normalizeCanvasNode, parseCanvasNode } from './canvas.validators'
 import { create } from 'zustand'
-import type { Edge } from 'reactflow'
 import type { GraphNode as Node } from '@/common/types/graphNode'
-import type { RecipeNodeData } from '@/common/types/recipe'
-import type { CalculateResponse, NetSummary } from '@/common/types/api'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { formatCalculationError } from '@/features/calculation/calculationClient'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
-import {
-  compiledResultEvidence,
-  documentResultEvidence,
-  type ResultEvidence,
-} from './resultEvidence'
-import type { CompiledNetwork } from '@/features/calculation/networkCompiler'
+import { compiledResultEvidence, documentResultEvidence } from './resultEvidence'
+import type { CanvasStore } from './canvas.store.types'
+
+export type { CanvasStore } from './canvas.store.types'
 
 /**
  * Remove transient calculation values while retaining editable node data.
@@ -36,112 +27,6 @@ import type { CompiledNetwork } from '@/features/calculation/networkCompiler'
  */
 function clearNodeResults(nodes: Node[]): Node[] {
   return nodes.map(node => mapGraphNodeData(node, stripCalculationResults))
-}
-
-/** Root state and actions for the canvas Zustand store. */
-export type CanvasStore = {
-  groups: NodeGroup[]
-  setGroups: (groups: NodeGroup[]) => void
-  lastCalculationResult: CalculateResponse | null
-  resultEvidence: ResultEvidence | null
-  captureResultEvidence: (model: CompiledNetwork) => ResultEvidence
-  beginCalculation: () => void
-  diagnosticReport?: DiagnosticReport
-  activeLimits: ActiveLimit[]
-  startup?: StartupChecklist
-  setDiagnosticReport: (report: DiagnosticReport | undefined) => void
-  setActiveLimits: (limits: ActiveLimit[]) => void
-  documentRevision: number
-  calculationStatus: 'idle' | 'running' | 'success' | 'feasible' | 'stale' | 'error'
-  calculationIssues: NonNullable<CalculateResponse['errors']>
-  calculationMessage: string | null
-  netSummaries: NetSummary[]
-  systemSpills: Record<string, number>
-  invalidateCalculation: () => void
-  networkConfiguration: NetworkConfiguration
-  setNetworkConfiguration: (configuration: NetworkConfiguration) => void
-  /** All React Flow nodes currently on the canvas. */
-  nodes: Node[]
-  /** All React Flow edges currently on the canvas. */
-  edges: Edge[]
-  /** Current viewport position and zoom level. */
-  viewport: { x: number; y: number; zoom: number }
-  /** Aggregated system-wide input resource amounts keyed by resource ID. */
-  systemInputs: Record<string, number>
-  /** Aggregated system-wide output resource amounts keyed by resource ID. */
-  systemOutputs: Record<string, number>
-  /** Snapshot of `systemInputs` from the most recent calculation. */
-  lastSystemInputs: Record<string, number>
-  /** Snapshot of `systemOutputs` from the most recent calculation. */
-  lastSystemOutputs: Record<string, number>
-  /** IDs of resources routed globally as inputs. */
-  globalInputIds: string[]
-  /** IDs of resources routed globally as outputs. */
-  globalOutputIds: string[]
-  /** Computed CAPEX (capital expenditure) map keyed by recipe node ID. */
-  capexList: Record<string, number>
-  /** Latest calculation error message, or `null` if none. */
-  error: string | null
-  /** Whether the canvas has unsaved changes. */
-  isDirty: boolean
-  /** The loaded canvas document ID from the database, or `null`. */
-  canvasId: string | null
-  /** The owning project ID, or `null`. */
-  projectId: string | null
-
-  /** Replace all nodes on the canvas. */
-  setNodes: (nodes: Node[]) => void
-  /** Replace all edges on the canvas. */
-  setEdges: (edges: Edge[]) => void
-  /** Set the system-wide input resource amounts. */
-  setSystemInputs: (v: Record<string, number>) => void
-  /** Set the system-wide output resource amounts. */
-  setSystemOutputs: (v: Record<string, number>) => void
-  /** Set the snapshot of system inputs from the last calculation. */
-  setLastSystemInputs: (v: Record<string, number>) => void
-  /** Set the snapshot of system outputs from the last calculation. */
-  setLastSystemOutputs: (v: Record<string, number>) => void
-  /** Set the list of globally routed input resource IDs. */
-  setGlobalInputIds: (v: string[]) => void
-  /** Set the list of globally routed output resource IDs. */
-  setGlobalOutputIds: (v: string[]) => void
-  /** Set the computed CAPEX map. */
-  setCapexList: (v: Record<string, number>) => void
-  /** Set the current calculation error (or clear it with `null`). */
-  setError: (v: string | null) => void
-  /** Mark the canvas as having unsaved changes. */
-  markDirty: () => void
-  /** Load a canvas from the database, replacing all state and clearing the dirty flag. */
-  loadFromDB: (
-    canvasId: string,
-    projectId: string,
-    nodes: Node[],
-    edges: Edge[],
-    viewport: { x: number; y: number; zoom: number },
-    recipes?: Record<string, RecipeNodeData>,
-    configuration?: NetworkConfiguration,
-  ) => void
-  /** Reset the canvas to its initial empty state (clears nodes, edges, and metadata). */
-  resetCanvas: () => void
-
-  /** Reset only the calculation-derived state (inputs, outputs, globals, capex, error). */
-  resetCalculationState: () => void
-
-  /** Append a single node to the canvas. */
-  addNode: (node: Node) => void
-  /** Add a recipe node and register its recipe data in the recipe store. */
-  addRecipeNode: (id: string, nodeData: RecipeNodeData, newNode: GraphNodeOf<'recipeNode'>) => void
-  /** Delete all currently selected nodes and their connected edges. */
-  deleteSelected: (scope?: 'all' | 'nodes') => void
-  /** Delete all currently selected edges without removing nodes. */
-  deleteSelectedEdges: () => void
-  /** Clear all nodes, edges, and calculation state from the canvas. */
-  clearAll: () => void
-
-  /** Merge partial data into a node and update its edges if a handle reconnection occurred. */
-  updateNodeData: (nodeId: string, nextData: Record<string, unknown>) => void
-  /** Apply a calculation result to the canvas, updating node data, system balances, and CAPEX. */
-  setCalculationResult: (result: CalculateResponse, evidence?: ResultEvidence) => void
 }
 
 /** Zustand store managing all canvas state, including nodes, edges, viewport, calculation results, and derived data. */
