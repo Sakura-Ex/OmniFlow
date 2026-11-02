@@ -78,6 +78,7 @@ export function NetworkConfigurationEditor({
   const liveRecipes = useRecipeStore(s => s.recipes)
   const liveEnvironment = useSettingsStore(s => s.units)
   const committed = useCanvasStore(state => state.networkConfiguration)
+  const setNetworkConfiguration = useCanvasStore(state => state.setNetworkConfiguration)
   const [baseline, setBaseline] = useState(() => capturePlanningBaseline(currentInputs(), nodeId))
   const [draft, setDraft] = useState(() => structuredClone(baseline.inputs.configuration))
   const { nodes, edges, recipes, environment } = baseline.inputs
@@ -172,8 +173,7 @@ export function NetworkConfigurationEditor({
       return false
     }
     try {
-      if (dirty)
-        commitEdit(() => useCanvasStore.getState().setNetworkConfiguration(prepared.configuration))
+      if (dirty) commitEdit(() => setNetworkConfiguration(prepared.configuration))
       const next = capturePlanningBaseline(currentInputs(), nodeId)
       setBaseline(next)
       setDraft(structuredClone(next.inputs.configuration))

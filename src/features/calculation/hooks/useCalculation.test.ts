@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { act, createElement } from 'react'
-import type { LPRequest, LPResponse } from '@/common/types/lp'
+import { LPResponseSchema, type LPRequest, type LPResponse } from '@/common/types/lp'
 import { button, click, eventually, mount } from '../../../../tests/helpers/reactDom'
 import { compilerFixture } from '../../../../fixtures/compiler/cases'
 import { recirculationFixture } from '../../../../fixtures/compiler/numericalCases'
 import { portKey } from '@/common/utils/portAddress'
 import rejectionJson from '../../../../fixtures/lp/input-rejections.json?raw'
+import diagnosticResponses from '../../../../fixtures/diagnostics/responses.json'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
@@ -61,7 +62,15 @@ function response(request: LPRequest, amount = 10): LPResponse {
         relative_tolerance: 1e-8,
         max_violation: 0,
         row_residuals: [],
-        bound_slacks: [],
+        bound_slacks: request.variables.map(variable => ({
+          variable_id: variable.id,
+          value: amount,
+          lower_slack: variable.lower === null ? null : amount - variable.lower,
+          upper_slack: variable.upper === null ? null : variable.upper - amount,
+          tolerance: 1e-8,
+          violation: 0,
+          passed: true,
+        })),
       },
     },
     objective_results: [],
@@ -80,6 +89,19 @@ function deferred() {
     resolve = done
   })
   return { promise, resolve }
+}
+/** Bind shared real solver evidence to the hook's generated request identity.
+ * @param request - Submitted operating or diagnostic request.
+ * @param stored - Shared solver response, including its verified vector.
+ * @returns A response for the same compiled model with the current envelope.
+ */
+function bindResponse(request: LPRequest, stored: unknown): LPResponse {
+  return {
+    ...LPResponseSchema.parse(stored),
+    request_id: request.request_id,
+    document_revision: request.document_revision,
+    compiler_fingerprint: request.compiler_fingerprint,
+  }
 }
 beforeEach(() => {
   const input = compilerFixture()
@@ -111,7 +133,65 @@ it('compiles real stores and publishes accepted projections through a real React
     useCanvasStore.getState().nodes.find(node => node.id === 'r')!.data.operating_equivalent,
   ).toBe(10)
   expect(useCanvasStore.getState().resultEvidence?.recipes.r?.machine_name).toBe('test')
+  expect(useCanvasStore.getState().activeLimits).toEqual([
+    expect.objectContaining({ kind: 'source', atLimit: true, benefit: 'unknown', nodeIds: ['s'] }),
+  ])
 })
+it.each(['publish', 'recipe', 'reset', 'unmount'] as const)(
+  'keeps diagnostic evidence separate from operating results on %s',
+  async reason => {
+    const configuration = structuredClone(useCanvasStore.getState().networkConfiguration)
+    configuration.ports[portKey('s', 's')]!.boundary = { kind: 'source', capacity: 5 }
+    configuration.ports[portKey('t', 't')]!.boundary = {
+      kind: 'delivery',
+      mode: 'exact',
+      amount: 10,
+      capacity: null,
+    }
+    useCanvasStore.getState().setNetworkConfiguration(configuration)
+    const fixture = diagnosticResponses[0]!
+    const pending = deferred()
+    vi.mocked(requestCalculation)
+      .mockImplementationOnce(request => Promise.resolve(bindResponse(request, fixture.original)))
+      .mockReturnValueOnce(pending.promise)
+    const root = mount(createElement(Controls))
+    click(button('Calculate'))
+    await eventually(() => expect(requestCalculation).toHaveBeenCalledTimes(2))
+    const [request, options] = vi.mocked(requestCalculation).mock.calls[1]!
+    expect(request.variables.map(variable => variable.id)).toEqual(
+      fixture.response.solution.variable_ids,
+    )
+    expect(useCanvasStore.getState().calculationStatus).toBe('error')
+    expect(options.signal.aborted).toBe(false)
+    act(() => {
+      if (reason === 'recipe') useRecipeStore.getState().updateRecipe('r', { duration_seconds: 2 })
+      if (reason === 'reset') button('Reset').click()
+      if (reason === 'unmount') root.unmount()
+    })
+    expect(options.signal.aborted).toBe(reason !== 'publish')
+    await act(async () => {
+      pending.resolve(bindResponse(request, fixture.response))
+      await pending.promise
+    })
+    const state = useCanvasStore.getState()
+    if (reason === 'publish') {
+      expect(state.diagnosticReport).toMatchObject({
+        status: 'explained',
+        issues: [
+          expect.objectContaining({
+            kind: 'missing_supply',
+            amount: 5,
+          }),
+        ],
+      })
+      expect(state.diagnosticReport?.issues[0]?.nodeIds).toEqual(expect.arrayContaining(['s', 'r']))
+      expect(state.calculationStatus).toBe('error')
+    } else expect(state.diagnosticReport).toBeUndefined()
+    expect(state.lastCalculationResult).toBeNull()
+    expect(state.resultEvidence).toBeNull()
+    expect(state.systemOutputs).toEqual({})
+  },
+)
 it.each(['recipe', 'settings', 'topology', 'unmount', 'reset'] as const)(
   'aborts pending work on %s and never accepts its late response',
   async reason => {
@@ -135,6 +215,41 @@ it.each(['recipe', 'settings', 'topology', 'unmount', 'reset'] as const)(
     })
     expect(useCanvasStore.getState().lastCalculationResult).toBeNull()
     expect(useCanvasStore.getState().systemOutputs).toEqual({})
+  },
+)
+it.each(['revision', 'drag'] as const)(
+  'rejects a stale response even before session cancellation on %s',
+  async reason => {
+    const pending = deferred()
+    vi.mocked(requestCalculation).mockReturnValueOnce(pending.promise)
+    mount(createElement(Controls))
+    click(button('Calculate'))
+    const [request, options] = vi.mocked(requestCalculation).mock.calls[0]!
+    act(() => {
+      const current = useCanvasStore.getState()
+      if (reason === 'revision') {
+        useCanvasStore.setState({ documentRevision: current.documentRevision + 1 })
+      } else {
+        useCanvasStore.setState({ nodes: current.nodes.map(node => ({ ...node, dragging: true })) })
+        useRecipeStore.getState().updateRecipe('r', { duration_seconds: 2 })
+      }
+    })
+    expect(options.signal.aborted).toBe(false)
+    await act(async () => {
+      pending.resolve(response(request))
+      await pending.promise
+    })
+    expect(useCanvasStore.getState().lastCalculationResult).toBeNull()
+    expect(useCanvasStore.getState().systemOutputs).toEqual({})
+    if (reason === 'drag') {
+      act(() =>
+        useCanvasStore.setState({
+          nodes: useCanvasStore.getState().nodes.map(node => ({ ...node, dragging: false })),
+        }),
+      )
+      expect(options.signal.aborted).toBe(true)
+      expect(useCanvasStore.getState().calculationStatus).toBe('stale')
+    }
   },
 )
 it('keeps presentation edits current and rejects an older run after a newer result is accepted', async () => {

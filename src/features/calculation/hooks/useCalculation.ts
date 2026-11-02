@@ -31,6 +31,11 @@ export function useCalculation() {
   const globalOutputIds = useCanvasStore(s => s.globalOutputIds)
   const capexList = useCanvasStore(s => s.capexList)
   const error = useCanvasStore(s => s.error)
+  const invalidateCalculation = useCanvasStore(s => s.invalidateCalculation)
+  const resetCalculationState = useCanvasStore(s => s.resetCalculationState)
+  const setCalculationResult = useCanvasStore(s => s.setCalculationResult)
+  const setActiveLimits = useCanvasStore(s => s.setActiveLimits)
+  const setDiagnosticReport = useCanvasStore(s => s.setDiagnosticReport)
   const observed = useRef<{ inputs: CalculationInputs; key: string } | null>(null)
   const capture = useCallback(() => {
     const canvas = useCanvasStore.getState()
@@ -58,7 +63,7 @@ export function useCalculation() {
       if (key === next) return
       key = next
       activeSession.invalidate()
-      useCanvasStore.getState().invalidateCalculation()
+      invalidateCalculation()
     }
     const dispose = [
       useCanvasStore.subscribe(changed),
@@ -69,11 +74,11 @@ export function useCalculation() {
       dispose.forEach(unsubscribe => unsubscribe())
       activeSession.invalidate()
     }
-  }, [capture])
+  }, [capture, invalidateCalculation])
   const resetSystemStats = useCallback(() => {
     session.current.invalidate()
-    useCanvasStore.getState().resetCalculationState()
-  }, [])
+    resetCalculationState()
+  }, [resetCalculationState])
   const handleCalculate = useCallback(async () => {
     const started = performance.now()
     const deadline = started + 10000
@@ -114,8 +119,8 @@ export function useCalculation() {
       }
       const result = await solve(model.request)
       if (!isCurrent()) return
-      useCanvasStore.getState().setCalculationResult(mapCalculationResult(model, result), evidence)
-      useCanvasStore.getState().setActiveLimits(explainActiveLimits(model, result))
+      setCalculationResult(mapCalculationResult(model, result), evidence)
+      setActiveLimits(explainActiveLimits(model, result))
       if (result.status === 'infeasible') {
         const report = await runNetworkDiagnostics(model, result, {
           deadline,
@@ -123,14 +128,13 @@ export function useCalculation() {
           solve,
           isCurrent,
         })
-        if (isCurrent() && report.status !== 'stale')
-          useCanvasStore.getState().setDiagnosticReport(report)
+        if (isCurrent() && report.status !== 'stale') setDiagnosticReport(report)
       }
     } catch (failure) {
       if (!pending.isCurrent() || capture() !== key) return
       const message = failure instanceof Error ? failure.message : String(failure)
       const addresses = message.match(/\["(?:[^"\\]|\\.)*","(?:[^"\\]|\\.)*"\]/g) ?? []
-      useCanvasStore.getState().setCalculationResult({
+      setCalculationResult({
         status: performance.now() >= deadline ? 'limit_reached' : 'solver_error',
         message: performance.now() >= deadline ? '请求总预算已用尽，尚未取得已验证方案。' : message,
         errors: addresses.map(address => ({
@@ -141,7 +145,7 @@ export function useCalculation() {
         })),
       })
     }
-  }, [capture])
+  }, [capture, setCalculationResult, setActiveLimits, setDiagnosticReport])
   return {
     systemInputs,
     systemOutputs,
