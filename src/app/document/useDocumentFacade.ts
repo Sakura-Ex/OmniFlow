@@ -1,6 +1,9 @@
 import { useCallback, type ChangeEvent } from 'react'
 import type { RequestDocumentEdit } from '@/common/types/documentOperation'
 import { useFileIO } from '@/features/file-io/hooks/useFileIO'
+import type { PersistedCanvasDocument } from '@/features/file-io/canvasDocument'
+import { applyDocumentSnapshot } from '@/features/file-io/replaceDocument'
+import { useCanvasStore } from '@/features/canvas/canvas.store'
 import type { useEditorGuard } from '../workspace/useEditorGuard'
 import { runAuthorizedDocumentOperation } from './authorizedDocumentOperation'
 import type { useDocumentSession } from './useDocumentSession'
@@ -17,7 +20,11 @@ type DocumentFacadeOptions = Omit<
 > & {
   session: Pick<
     ReturnType<typeof useDocumentSession>,
-    'confirmReplace' | 'markOpened' | 'markSaved' | 'getDocumentIdentity'
+    | 'confirmReplace'
+    | 'markOpened'
+    | 'markSaved'
+    | 'getDocumentIdentity'
+    | 'invalidateDocumentIdentity'
   >
   guard: Pick<ReturnType<typeof useEditorGuard>, 'request' | 'reset' | 'getSignal'>
   clearHistory: () => void
@@ -28,8 +35,8 @@ type DocumentFacadeOptions = Omit<
   resetViewport: () => void
 }
 
-/** Compose ordinary file operations with the existing session, draft and UI owners.
- * Snapshot edits retain their separate history and save-baseline semantics.
+/** Compose file operations and snapshot edits with existing document owners.
+ * Snapshot authorization stays with the dialogs; application retains history and save baselines.
  * @param options - Existing owner capabilities; closeLocalDocuments is resolved only at event time.
  * @param options.session - The shared saved baseline and document identity owner.
  * @param options.guard - Existing draft admission, reset and cancellation lifetime.
@@ -39,7 +46,7 @@ type DocumentFacadeOptions = Omit<
  * @param options.clearProblemLocation - Release previous document diagnostics navigation.
  * @param options.closeLocalDocuments - Resolve the current File dialog close action on cancellation.
  * @param options.resetViewport - Restore the initial view only after successful New.
- * @returns File actions and the authorized file-selection entry point.
+ * @returns File actions, authorized file selection and synchronous snapshot application.
  */
 export function useDocumentFacade({
   session,
@@ -100,6 +107,14 @@ export function useDocumentFacade({
         signal: operation.signal ? AbortSignal.any([operation.signal, getSignal()]) : getSignal(),
       }),
   })
+  const applySavedDocument = (document: PersistedCanvasDocument) => {
+    adapters.nodesRef.current = applyDocumentSnapshot(document, adapters.commitEdit, adapters)
+    session.invalidateDocumentIdentity()
+    adapters.edgesRef.current = useCanvasStore.getState().edges
+    resetWorkspace()
+    closeNetworkInspection()
+    clearProblemLocation()
+  }
   const { handleNewCanvas, handleImportJson } = io
   const handleNewDocument = useCallback(() => {
     if (handleNewCanvas()) resetViewport()
@@ -111,5 +126,5 @@ export function useDocumentFacade({
     },
     [request, handleImportJson],
   )
-  return { ...io, handleNewDocument, handleImportSelection }
+  return { ...io, handleNewDocument, handleImportSelection, applySavedDocument }
 }

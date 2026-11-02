@@ -5,6 +5,7 @@ import { ShortcutHelp } from '../components/ShortcutHelp'
 import type { CommandRegistry } from './registry'
 import { createLocalDocument } from '@/features/file-io/localDocuments'
 import { saveDocumentRecovery } from '@/features/file-io/documentRecovery'
+import { createScenarioSnapshot, saveScenarioSnapshot } from '@/features/file-io/scenarioSnapshots'
 import { useApplicationCommands } from './useApplicationCommands'
 import { useWorkspacePreferences } from '../workspace/workspacePreferences'
 import { useCalculation } from '@/features/calculation/hooks/useCalculation'
@@ -18,7 +19,7 @@ import { ParameterScanDialog } from '../workspace/ParameterScanDialog'
 // @vitest-environment jsdom
 import { fixtureValue } from '../../../fixtures/assertions'
 import { dispatchCommand } from './command'
-import type { FitViewOptions, Node, ReactFlowInstance } from 'reactflow'
+import type { Edge, FitViewOptions, Node, ReactFlowInstance } from 'reactflow'
 import { NetworkTraceDialog } from '../workspace/NetworkTraceDialog'
 import { useClipboard } from '@/features/file-io/hooks/useClipboard'
 import { readCanvasDocument } from '@/features/file-io/canvasDocument'
@@ -36,7 +37,6 @@ import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
 import { useNodeDisplayStore } from '@/features/settings/nodeDisplay.store'
 import { captureDocument } from '@/features/file-io/captureDocument'
-import { applyDocumentSnapshot } from '@/features/file-io/replaceDocument'
 import { useDocumentFacade } from '../document/useDocumentFacade'
 import { useUndoRedo } from '@/features/canvas/hooks/useUndoRedo'
 import { MenuBar } from '../components/MenuBar'
@@ -71,6 +71,7 @@ const viewFlow = {
 }
 let guard: ReturnType<typeof useEditorGuard>, history: ReturnType<typeof useUndoRedo>
 let session: ReturnType<typeof useDocumentSession>, workspace: ReturnType<typeof useWorkspace>
+let readGraphRefs: () => { nodes: Node[]; edges: Edge[] }
 let shell: ReturnType<typeof useApplicationCommands>['shell']
 let commandRegistry: CommandRegistry
 let arrange: ReturnType<typeof useApplicationCommands>['arrange']
@@ -78,6 +79,7 @@ const getMeasuredNodes = vi.fn<() => Node[] | undefined>(() => undefined)
 const groupRejected = vi.fn()
 const closeNetworkInspection = vi.fn(),
   clearProblemLocation = vi.fn()
+const snapshotApplied = vi.fn<(nodes: Node[], edges: Edge[]) => void>()
 let pendingIO: void | Promise<unknown>
 const getTraceViewport = vi.fn(() => ({ x: 10, y: 20, zoom: 1 }))
 const clipboardCompletions = vi.fn<(operation: Promise<void>) => Promise<void>>(
@@ -101,10 +103,12 @@ beforeEach(async () => {
   groupRejected.mockClear()
   closeNetworkInspection.mockClear()
   clearProblemLocation.mockClear()
+  snapshotApplied.mockClear()
   clipboardCompletions.mockClear()
   getTraceViewport.mockClear()
   await db.localDocuments.clear()
   await db.documentRecovery.clear()
+  await db.savedScenarios.clear()
   localStorage.removeItem(storageKey)
   useCanvasStore.getState().resetCanvas()
   vi.stubGlobal('alert', vi.fn())
@@ -155,6 +159,7 @@ function Harness({ calculate = async () => {} }: { calculate?: () => Promise<voi
     workspace = currentWorkspace
     guard = currentGuard
     history = currentHistory
+    readGraphRefs = () => ({ nodes: nodesRef.current, edges: edgesRef.current })
     nodesRef.current = canvas.nodes
     edgesRef.current = canvas.edges
   })
@@ -268,13 +273,9 @@ function Harness({ calculate = async () => {} }: { calculate?: () => Promise<voi
       openMenu !== null,
   })
   const apply: Parameters<typeof RecoverySnapshotsDialog>[0]['onApply'] = snapshot => {
-    applyDocumentSnapshot(snapshot, currentHistory.commitEdit, {
-      setNodes: canvas.setNodes,
-      setEdges: canvas.setEdges,
-      normalizeCanvasNode: node => node,
-      resetSystemStats: canvas.resetCalculationState,
-    })
-    currentSession.invalidateDocumentIdentity()
+    file.applySavedDocument(snapshot)
+    // Observe before a later React layout effect can repair missing synchronous refs.
+    snapshotApplied(nodesRef.current, edgesRef.current)
   }
   return (
     <>
@@ -623,6 +624,233 @@ it('rolls back a failed named open before session cleanup and resets its owners 
   expect(closeNetworkInspection).toHaveBeenCalledOnce()
   expect(clearProblemLocation).toHaveBeenCalledOnce()
   expect(viewFlow.setViewport).not.toHaveBeenCalled()
+})
+
+/** Open a persisted snapshot through its real File dialog and select its application input.
+ * @param kind - Snapshot owner whose persistence and authorization remain in use.
+ * @param snapshotDocument - Retained inputs to apply.
+ * @returns The localized apply action for the selected input.
+ */
+async function selectSnapshot(
+  kind: 'scenario' | 'recovery',
+  snapshotDocument: ReturnType<typeof captureDocument>,
+) {
+  let id: string
+  if (kind === 'scenario') {
+    const snapshot = createScenarioSnapshot('Candidate', snapshotDocument)
+    id = await saveScenarioSnapshot(snapshot)
+    choose('scenario.title')
+  } else {
+    id = 'snapshot-source'
+    const now = '2026-11-01T00:00:00.000Z'
+    await saveDocumentRecovery({
+      id,
+      createdAt: now,
+      updatedAt: now,
+      reason: 'automatic',
+      revision: 1,
+      document: snapshotDocument,
+    })
+    choose('recovery.title')
+  }
+  await eventually(() => expect(document.querySelector(`option[value="${id}"]`)).not.toBeNull())
+  const selects = document.querySelectorAll<HTMLSelectElement>('dialog select')
+  change(fixtureValue(selects[kind === 'scenario' ? 1 : 0]), id)
+  return t(kind === 'scenario' ? 'scenario.apply' : 'recovery.restore')
+}
+
+/** Establish a real named save target through the existing File menu.
+ * @returns The sole saved record used to verify that snapshot edits retain their target.
+ */
+async function saveNamedLine() {
+  choose('action.saveAs')
+  change(required('dialog input'), 'Snapshot line')
+  await act(async () => {
+    button(t('localDocument.save')).click()
+    await pendingIO
+  })
+  await eventually(() => expect(document.querySelector('dialog')).toBeNull())
+  return fixtureValue((await db.localDocuments.toArray())[0])
+}
+
+/** Seed connected, round-trippable document inputs before creating the session baseline. */
+function seedSnapshotLine() {
+  seedMutations()
+  const { document: parsed } = readCanvasDocument(captureDocument())
+  const canvas = useCanvasStore.getState()
+  canvas.setNodes(parsed.ui.nodes)
+  canvas.setEdges(parsed.ui.edges)
+  canvas.setNetworkConfiguration(parsed.networkConfiguration)
+  useRecipeStore.getState().loadAll(parsed.domain.recipes)
+}
+
+it.each(['scenario', 'recovery'] as const)(
+  'applies a %s snapshot through the facade while retaining named save and earlier history',
+  async kind => {
+    seedSnapshotLine()
+    view = mount(<Harness />)
+    const record = await saveNamedLine(),
+      baseline = captureDocument()
+    act(() => {
+      history.commitEdit(() => useSettingsStore.getState().setTps(40))
+      workspace.openProperties('machine', 'recipe')
+      workspace.locate('machine')
+    })
+    const before = captureDocument(),
+      identity = session.getDocumentIdentity(),
+      signal = guard.getSignal(),
+      generation = workspace.generation
+    const incoming = structuredClone(before)
+    incoming.environment.ticksPerSecond = 60
+    incoming.ui.nodeDisplayMode = 'detailed'
+    fixtureValue(incoming.ui.nodes[0]).position.x += 300
+    fixtureValue(incoming.ui.edges[0]).id = 'snapshot-candidate-attached'
+    incoming.ui.groups = [{ id: 'retained-group', name: 'Candidate', nodeIds: ['machine'] }]
+    const action = await selectSnapshot(kind, incoming)
+    await act(async () => {
+      button(action).click()
+      await vi.waitFor(() => expect(snapshotApplied).toHaveBeenCalledOnce())
+    })
+    expect(document.querySelector('dialog')).toBeNull()
+    expect(captureDocument()).toEqual(incoming)
+    const [nodes, edges] = fixtureValue(snapshotApplied.mock.calls[0])
+    expect(nodes.map(node => [node.id, node.position])).toEqual(
+      useCanvasStore.getState().nodes.map(node => [node.id, node.position]),
+    )
+    expect(edges).toEqual(incoming.ui.edges)
+    expect(session.getDocumentIdentity()).not.toBe(identity)
+    expect(guard.getSignal()).toBe(signal)
+    expect(signal.aborted).toBe(false)
+    expect(workspace.generation).toBe(generation + 1)
+    expect(workspace.target.id).toBeNull()
+    expect(workspace.canReturn).toBe(false)
+    expect(closeNetworkInspection).toHaveBeenCalledOnce()
+    expect(clearProblemLocation).toHaveBeenCalledOnce()
+    expect(viewFlow.setViewport).not.toHaveBeenCalled()
+    expect(document.body.textContent).toContain(record.name)
+    expect(useCanvasStore.getState().isDirty).toBe(true)
+    const backups = (await db.documentRecovery.toArray()).filter(r => r.reason === 'before_restore')
+    expect(backups).toHaveLength(kind === 'recovery' ? 1 : 0)
+    if (kind === 'recovery') expect(fixtureValue(backups[0]).document).toEqual(before)
+    act(() => history.undo())
+    expect(captureDocument()).toEqual(before)
+    expect(useCanvasStore.getState().isDirty).toBe(true)
+    act(() => history.undo())
+    expect(captureDocument()).toEqual(baseline)
+    expect(useCanvasStore.getState().isDirty).toBe(false)
+    act(() => {
+      history.redo()
+      history.redo()
+    })
+    expect(captureDocument()).toEqual(incoming)
+    choose('action.save')
+    await act(async () => {
+      await pendingIO
+    })
+    expect((await db.localDocuments.get(record.id))?.document).toEqual(incoming)
+    expect(await db.localDocuments.count()).toBe(1)
+    expect(localStorage.getItem(storageKey)).toBeNull()
+    expect(useCanvasStore.getState().isDirty).toBe(false)
+  },
+)
+
+it('rolls back a failed scenario snapshot without success cleanup and retries through the same facade', async () => {
+  seedSnapshotLine()
+  const resetStats = vi.spyOn(useCanvasStore.getState(), 'resetCalculationState')
+  view = mount(<Harness />)
+  const record = await saveNamedLine()
+  act(() => {
+    history.commitEdit(() => useSettingsStore.getState().setTps(40))
+    workspace.locate('machine')
+  })
+  const before = captureDocument(),
+    identity = session.getDocumentIdentity(),
+    signal = guard.getSignal(),
+    generation = workspace.generation
+  const incoming = structuredClone(before)
+  incoming.environment.ticksPerSecond = 60
+  const action = await selectSnapshot('scenario', incoming)
+  resetStats.mockImplementationOnce(() => {
+    throw new Error('snapshot replacement failed')
+  })
+  await act(async () => {
+    button(action).click()
+    await vi.waitFor(() =>
+      expect(required('[role=alert]').textContent).toContain('snapshot replacement failed'),
+    )
+  })
+  expect(captureDocument()).toEqual(before)
+  expect(readGraphRefs()).toEqual({
+    nodes: useCanvasStore.getState().nodes,
+    edges: useCanvasStore.getState().edges,
+  })
+  expect(session.getDocumentIdentity()).toBe(identity)
+  expect(signal.aborted).toBe(false)
+  expect(history.canUndo).toBe(true)
+  expect(useCanvasStore.getState().isDirty).toBe(true)
+  expect(workspace.canReturn).toBe(true)
+  expect(workspace.generation).toBe(generation)
+  expect(snapshotApplied).not.toHaveBeenCalled()
+  expect(closeNetworkInspection).not.toHaveBeenCalled()
+  expect(clearProblemLocation).not.toHaveBeenCalled()
+  expect((await db.localDocuments.get(record.id))?.document).toEqual(record.document)
+  await act(async () => {
+    button(action).click()
+    await vi.waitFor(() => expect(snapshotApplied).toHaveBeenCalledOnce())
+  })
+  expect(captureDocument()).toEqual(incoming)
+  act(() => history.undo())
+  expect(captureDocument()).toEqual(before)
+  act(() => history.undo())
+  expect(captureDocument()).toEqual(record.document)
+  expect(useCanvasStore.getState().isDirty).toBe(false)
+})
+
+it('rereads the real recovery source after backup and delayed draft authorization', async () => {
+  seedSnapshotLine()
+  view = mount(<Harness />)
+  const before = captureDocument(),
+    identity = session.getDocumentIdentity(),
+    signal = guard.getSignal(),
+    generation = workspace.generation
+  const incoming = structuredClone(before)
+  incoming.environment.ticksPerSecond = 60
+  const action = await selectSnapshot('recovery', incoming)
+  const draft = {
+    dirty: true,
+    save: () => false,
+    discard: () => {
+      draft.dirty = false
+    },
+  }
+  const afterBackup = (_key: unknown, record: { reason: string }) => {
+    if (record.reason === 'before_restore') act(() => guard.register(draft))
+  }
+  db.documentRecovery.hook('creating', afterBackup)
+  try {
+    await act(async () => {
+      button(action).click()
+      await vi.waitFor(() => expect(guard.getSnapshot().asking).toBe(true))
+    })
+    await db.documentRecovery.delete('snapshot-source')
+    click(button(t('workspace.discard')))
+    await eventually(() =>
+      expect(required('[role=alert]').textContent).toContain(t('recovery.sourceChanged')),
+    )
+    expect(captureDocument()).toEqual(before)
+    expect(session.getDocumentIdentity()).toBe(identity)
+    expect(signal.aborted).toBe(false)
+    expect(history.canUndo).toBe(false)
+    expect(workspace.generation).toBe(generation)
+    expect(snapshotApplied).not.toHaveBeenCalled()
+    expect(closeNetworkInspection).not.toHaveBeenCalled()
+    expect(clearProblemLocation).not.toHaveBeenCalled()
+    const backups = (await db.documentRecovery.toArray()).filter(r => r.reason === 'before_restore')
+    expect(backups).toHaveLength(1)
+    expect(fixtureValue(backups[0]).document).toEqual(before)
+  } finally {
+    db.documentRecovery.hook('creating').unsubscribe(afterBackup)
+  }
 })
 
 it.each(['discard', 'cancel'] as const)(

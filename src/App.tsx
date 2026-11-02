@@ -15,8 +15,6 @@ import {
 } from '@/features/calculation/contexts/PlanningEditorContext'
 import { replaceEndpointBoundaries } from '@/features/calculation/endpointBoundary'
 import type { Boundary } from '@/features/calculation/networkConfig'
-import { applyDocumentSnapshot } from '@/features/file-io/replaceDocument'
-import type { PersistedCanvasDocument } from '@/features/file-io/canvasDocument'
 import { ScenarioDialog } from '@/app/workspace/ScenarioDialog'
 import { RecoverySnapshotsDialog } from '@/app/workspace/RecoverySnapshotsDialog'
 import { FitLoadedGraph } from '@/features/canvas/components/FitLoadedGraph'
@@ -352,6 +350,7 @@ export default function App() {
     handleExportJson,
     handleImportClick,
     handleImportSelection,
+    applySavedDocument,
   } = useDocumentFacade({
     storageKey: STORAGE_KEY,
     fileInputRef,
@@ -385,19 +384,6 @@ export default function App() {
 
   useClickOutside(menuRef, () => setOpenMenu(null))
 
-  const applySavedDocument = (document: PersistedCanvasDocument) => {
-    nodesRef.current = applyDocumentSnapshot(document, commitEdit, {
-      setNodes,
-      setEdges,
-      normalizeCanvasNode,
-      resetSystemStats,
-    })
-    invalidateDocumentIdentity()
-    edgesRef.current = useCanvasStore.getState().edges
-    resetWorkspace()
-    closeNetworkInspection()
-    clearProblemLocation()
-  }
   const [loadedGraphToFit, setLoadedGraphToFit] = useState<RFNode[] | null>(null)
   const [trialLimit, setTrialLimit] = useState<string | null>(null)
   const [supplyTarget, setSupplyTarget] = useState<RecipeSupplyAddress | null>(null)
