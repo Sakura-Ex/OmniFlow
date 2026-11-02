@@ -52,12 +52,14 @@ export function useNodeOperations({
   lastSystemInputs,
   lastSystemOutputs,
 }: UseNodeOperationsParams) {
+  const storeUpdateNodeData = useCanvasStore(state => state.updateNodeData)
+  const setNetworkConfiguration = useCanvasStore(state => state.setNetworkConfiguration)
   const updateNodeData = useCallback(
     (nodeId: string, nextData: Record<string, unknown>) => {
       takeSnapshot()
-      useCanvasStore.getState().updateNodeData(nodeId, nextData)
+      storeUpdateNodeData(nodeId, nextData)
     },
-    [takeSnapshot],
+    [takeSnapshot, storeUpdateNodeData],
   )
 
   const fillNodes = useCallback(
@@ -93,12 +95,21 @@ export function useNodeOperations({
       if (nextNodes === nodesRef.current && nextEdges === edgesRef.current) return
       takeSnapshot()
       setNodes(nextNodes)
-      useCanvasStore.getState().setNetworkConfiguration(configuration)
+      setNetworkConfiguration(configuration)
       setEdges(nextEdges)
       nodesRef.current = nextNodes
       edgesRef.current = nextEdges
     },
-    [nodesRef, edgesRef, setNodes, setEdges, takeSnapshot, lastSystemInputs, lastSystemOutputs],
+    [
+      nodesRef,
+      edgesRef,
+      setNodes,
+      setEdges,
+      takeSnapshot,
+      lastSystemInputs,
+      lastSystemOutputs,
+      setNetworkConfiguration,
+    ],
   )
   const autoFillEndpoints = useCallback((nodeId: string) => fillNodes([nodeId]), [fillNodes])
   const handleAutoFillSelected = useCallback(() => {

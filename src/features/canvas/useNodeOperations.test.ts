@@ -1,22 +1,38 @@
+// @vitest-environment jsdom
+import { act, createElement, useLayoutEffect } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { mount } from '../../../tests/helpers/reactDom'
+import { fixtureValue } from '../../../fixtures/assertions'
+import { portKey } from '@/common/utils/portAddress'
 import type { Edge } from 'reactflow'
 import type { GraphNode as Node } from '@/common/types/graphNode'
 import type { RecipeNodeData } from '@/common/types/recipe'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
+import { useSettingsStore } from '@/features/settings/settings.store'
 import * as endpointComputation from '@/features/calculation/autoFillEndpoints'
-import { useNodeOperations as createNodeOperations } from '@/features/recipe/hooks/useNodeOperations'
+import { useNodeOperations } from '@/features/recipe/hooks/useNodeOperations'
 
-vi.mock('react', async original => ({
-  ...(await original<typeof import('react')>()),
-  useCallback: (callback: unknown) => callback,
-}))
+const original = {
+  canvas: useCanvasStore.getState(),
+  recipes: useRecipeStore.getState(),
+  settings: useSettingsStore.getState(),
+}
+let view: ReturnType<typeof mount> | undefined
 
 beforeEach(() => {
   useCanvasStore.getState().resetCanvas()
   useRecipeStore.setState({ recipes: {} })
 })
-afterEach(() => vi.restoreAllMocks())
+afterEach(() => {
+  view?.unmount()
+  act(() => {
+    useCanvasStore.setState(original.canvas, true)
+    useRecipeStore.setState(original.recipes, true)
+    useSettingsStore.setState(original.settings, true)
+  })
+  vi.restoreAllMocks()
+})
 
 const recipe = (id: string): RecipeNodeData => ({
   recipe_id: id,
@@ -45,12 +61,14 @@ const setup = () => {
   useCanvasStore.getState().setNodes(nodesRef.current)
   const setNodes = vi.fn((nodes: Node[]) => useCanvasStore.getState().setNodes(nodes))
   const setEdges = vi.fn((edges: Edge[]) => useCanvasStore.getState().setEdges(edges))
-  const takeSnapshot = vi.fn(() => {
-    expect(nodesRef.current).toHaveLength(3)
-    expect(edgesRef.current).toHaveLength(0)
-    expect(useCanvasStore.getState().networkConfiguration.ports).toEqual({})
-  })
-  const operations = createNodeOperations({
+  const takeSnapshot = vi.fn(() =>
+    structuredClone({
+      nodes: nodesRef.current,
+      edges: edgesRef.current,
+      configuration: useCanvasStore.getState().networkConfiguration,
+    }),
+  )
+  const params = {
     nodesRef,
     edgesRef,
     setNodes,
@@ -58,14 +76,38 @@ const setup = () => {
     takeSnapshot,
     lastSystemInputs: {},
     lastSystemOutputs: {},
-  })
-  return { ...operations, nodesRef, edgesRef, setNodes, setEdges, takeSnapshot }
+  }
+  let operations: ReturnType<typeof useNodeOperations> | undefined
+  const Harness = () => {
+    const current = useNodeOperations(params)
+    useLayoutEffect(() => {
+      operations = current
+    })
+    return null
+  }
+  view = mount(createElement(Harness))
+  return {
+    get operations() {
+      return fixtureValue(operations)
+    },
+    nodesRef,
+    edgesRef,
+    setNodes,
+    setEdges,
+    takeSnapshot,
+  }
 }
 
 it('fills all selected recipes with one pre-edit snapshot and one graph commit', () => {
   const action = setup()
-  action.handleAutoFillSelected()
+  const before = structuredClone({
+    nodes: action.nodesRef.current,
+    edges: action.edgesRef.current,
+    configuration: useCanvasStore.getState().networkConfiguration,
+  })
+  act(() => action.operations.handleAutoFillSelected())
   expect(action.takeSnapshot).toHaveBeenCalledOnce()
+  expect(action.takeSnapshot).toHaveReturnedWith(before)
   expect(action.setNodes).toHaveBeenCalledOnce()
   expect(action.setEdges).toHaveBeenCalledOnce()
   expect(action.nodesRef.current).toHaveLength(7)
@@ -87,7 +129,7 @@ it('fills all selected recipes with one pre-edit snapshot and one graph commit',
 
 it('does not create another transaction when selected recipes are already complete', () => {
   const action = setup()
-  action.handleAutoFillSelected()
+  act(() => action.operations.handleAutoFillSelected())
   action.takeSnapshot.mockClear()
   action.setNodes.mockClear()
   action.setEdges.mockClear()
@@ -96,7 +138,7 @@ it('does not create another transaction when selected recipes are already comple
     edges: action.edgesRef.current,
     configuration: useCanvasStore.getState().networkConfiguration,
   })
-  action.handleAutoFillSelected()
+  act(() => action.operations.handleAutoFillSelected())
   expect(action.takeSnapshot).not.toHaveBeenCalled()
   expect(action.setNodes).not.toHaveBeenCalled()
   expect(action.setEdges).not.toHaveBeenCalled()
@@ -105,6 +147,98 @@ it('does not create another transaction when selected recipes are already comple
     edges: action.edgesRef.current,
     configuration: useCanvasStore.getState().networkConfiguration,
   }).toEqual(before)
+})
+
+it('uses live policies, units, recipes and refs across consecutive fills before a render', () => {
+  const action = setup()
+  const compute = vi.spyOn(endpointComputation, 'computeAutoFillEndpoints')
+  const boundary = portKey('first', 'in')
+  act(() => {
+    useSettingsStore.getState().setTps(40)
+    useCanvasStore.getState().setNetworkConfiguration({
+      ...useCanvasStore.getState().networkConfiguration,
+      ports: {
+        [boundary]: {
+          scopeId: 'document',
+          busId: 'default',
+          semantics: { kind: 'flow' },
+          boundary: { kind: 'source', capacity: 1 },
+        },
+      },
+    })
+    useRecipeStore.getState().setRecipe('first', {
+      ...recipe('first'),
+      outputs: [{ portId: 'new-out', category: 'item', id: 'new-plate', amount: 2 }],
+    })
+    action.nodesRef.current = action.nodesRef.current.map(node => ({
+      ...node,
+      selected: node.id === 'first',
+      position: { x: 600, y: 300 },
+    }))
+    useCanvasStore.getState().setNodes(action.nodesRef.current)
+    action.operations.handleAutoFillSelected()
+    action.operations.handleAutoFillSelected()
+    action.operations.autoFillEndpoints('second')
+  })
+  expect(action.takeSnapshot).toHaveBeenCalledTimes(2)
+  expect(action.setNodes).toHaveBeenCalledTimes(2)
+  expect(action.setEdges).toHaveBeenCalledTimes(2)
+  expect(action.nodesRef.current).toHaveLength(6)
+  expect(action.edgesRef.current).toHaveLength(3)
+  expect(action.edgesRef.current.filter(edge => edge.source === 'first')).toMatchObject([
+    { sourceHandle: 'new-out' },
+  ])
+  expect(action.nodesRef.current.find(node => node.type === 'targetNode')).toMatchObject({
+    position: { x: 900, y: 300 },
+    data: { ports: [{ id: 'new-plate' }] },
+  })
+  expect(useCanvasStore.getState().networkConfiguration.ports[boundary]?.boundary).toEqual({
+    kind: 'source',
+    capacity: 1,
+  })
+  expect(Object.keys(useCanvasStore.getState().networkConfiguration.ports)).toHaveLength(4)
+  expect(action.setNodes).toHaveBeenLastCalledWith(action.nodesRef.current)
+  expect(action.setEdges).toHaveBeenLastCalledWith(action.edgesRef.current)
+  expect(action.nodesRef.current).toEqual(useCanvasStore.getState().nodes)
+  expect(action.edgesRef.current).toEqual(useCanvasStore.getState().edges)
+  expect(compute).toHaveBeenCalledWith(
+    expect.objectContaining({
+      environment: useSettingsStore.getState().units,
+      recipeNodeData: useRecipeStore.getState().recipes.first,
+    }),
+  )
+})
+
+it('refreshes callbacks when either selected action is replaced and snapshots before each mutation', () => {
+  const action = setup()
+  const previous = action.operations
+  const updateNodeData = vi.fn(original.canvas.updateNodeData)
+  const setNetworkConfiguration = vi.fn(original.canvas.setNetworkConfiguration)
+  act(() => useCanvasStore.setState({ updateNodeData, setNetworkConfiguration }))
+  expect(action.operations.updateNodeData).not.toBe(previous.updateNodeData)
+  expect(action.operations.autoFillEndpoints).not.toBe(previous.autoFillEndpoints)
+  expect(action.operations.handleAutoFillSelected).not.toBe(previous.handleAutoFillSelected)
+  act(() => {
+    action.operations.updateNodeData('first', { label: 'updated' })
+    action.operations.autoFillEndpoints('first')
+  })
+  expect(updateNodeData).toHaveBeenCalledExactlyOnceWith('first', { label: 'updated' })
+  expect(setNetworkConfiguration).toHaveBeenCalledExactlyOnceWith(
+    useCanvasStore.getState().networkConfiguration,
+  )
+  expect(action.takeSnapshot).toHaveBeenCalledTimes(2)
+  expect(fixtureValue(action.takeSnapshot.mock.invocationCallOrder[0])).toBeLessThan(
+    fixtureValue(updateNodeData.mock.invocationCallOrder[0]),
+  )
+  expect(fixtureValue(action.takeSnapshot.mock.invocationCallOrder[1])).toBeLessThan(
+    fixtureValue(action.setNodes.mock.invocationCallOrder[0]),
+  )
+  expect(fixtureValue(action.setNodes.mock.invocationCallOrder[0])).toBeLessThan(
+    fixtureValue(setNetworkConfiguration.mock.invocationCallOrder[0]),
+  )
+  expect(fixtureValue(setNetworkConfiguration.mock.invocationCallOrder[0])).toBeLessThan(
+    fixtureValue(action.setEdges.mock.invocationCallOrder[0]),
+  )
 })
 
 it('leaves the whole document and history untouched if a later recipe cannot be prepared', () => {
@@ -120,7 +254,9 @@ it('leaves the whole document and history untouched if a later recipe cannot be 
     edges: action.edgesRef.current,
     configuration: useCanvasStore.getState().networkConfiguration,
   })
-  expect(() => action.handleAutoFillSelected()).toThrow('Cannot prepare second recipe')
+  expect(() => act(() => action.operations.handleAutoFillSelected())).toThrow(
+    'Cannot prepare second recipe',
+  )
   expect(action.takeSnapshot).not.toHaveBeenCalled()
   expect(action.setNodes).not.toHaveBeenCalled()
   expect(action.setEdges).not.toHaveBeenCalled()
