@@ -1,9 +1,10 @@
 import { calculationDocumentKey } from '@/features/calculation/calculationSession'
-import { beforeEach, expect, it } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
 import { useCanvasStore } from './canvas.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
+import { fixtureValue } from '../../../fixtures/assertions'
 
 beforeEach(() => {
   useCanvasStore.getState().resetCanvas()
@@ -51,6 +52,58 @@ const success = {
   system_inputs: {},
   system_outputs: {},
 }
+
+it('publishes coherent result, failure and reset snapshots once per action', () => {
+  const store = useCanvasStore.getState()
+  const result = { ...success, system_inputs: { 'item:ore': 0.25 } }
+  const notify = vi.fn()
+  const unsubscribe = useCanvasStore.subscribe(notify)
+  try {
+    store.setCalculationResult(result)
+    expect(notify).toHaveBeenCalledTimes(1)
+    const accepted = useCanvasStore.getState()
+    expect(notify.mock.calls[0]?.[0]).toBe(accepted)
+    expect(accepted).toMatchObject({
+      lastCalculationResult: result,
+      calculationStatus: 'success',
+      systemInputs: result.system_inputs,
+      lastSystemInputs: result.system_inputs,
+      capexList: result.bom,
+    })
+    expect(fixtureValue(accepted.nodes[0]).data.operating_equivalent).toBe(1.2)
+    expect(accepted.resultEvidence).not.toBeNull()
+
+    store.setCalculationResult({ status: 'solver_error', message: 'offline' })
+    expect(notify).toHaveBeenCalledTimes(2)
+    const failed = useCanvasStore.getState()
+    expect(notify.mock.calls[1]?.[0]).toBe(failed)
+    expect(failed.calculationStatus).toBe('error')
+    expect(failed.lastCalculationResult).toBe(result)
+    expect(failed.resultEvidence).toBe(accepted.resultEvidence)
+    expect(failed.nodes).toBe(accepted.nodes)
+    expect(failed.systemInputs).toBe(accepted.systemInputs)
+
+    store.resetCalculationState()
+    expect(notify).toHaveBeenCalledTimes(3)
+    const reset = useCanvasStore.getState()
+    expect(notify.mock.calls[2]?.[0]).toBe(reset)
+    expect(reset).toMatchObject({
+      calculationStatus: 'idle',
+      lastCalculationResult: null,
+      resultEvidence: null,
+      systemInputs: {},
+      lastSystemInputs: {},
+      capexList: {},
+      error: null,
+    })
+    const resetNode = fixtureValue(reset.nodes[0])
+    expect(resetNode.id).toBe('recipe')
+    expect(resetNode.data.operating_equivalent).toBeUndefined()
+    expect(resetNode.data.label).toBe('Preserved')
+  } finally {
+    unsubscribe()
+  }
+})
 
 it('distinguishes deleting nodes from deleting selected edges', () => {
   const store = useCanvasStore.getState()
