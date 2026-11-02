@@ -37,7 +37,7 @@ import { useGlobalResourceTable } from '@/features/resource-registry/registry.st
 import { useNodeDisplayStore } from '@/features/settings/nodeDisplay.store'
 import { captureDocument } from '@/features/file-io/captureDocument'
 import { applyDocumentSnapshot } from '@/features/file-io/replaceDocument'
-import { useFileIO } from '@/features/file-io/hooks/useFileIO'
+import { useDocumentFacade } from '../document/useDocumentFacade'
 import { useUndoRedo } from '@/features/canvas/hooks/useUndoRedo'
 import { MenuBar } from '../components/MenuBar'
 import { useDocumentSession } from '../document/useDocumentSession'
@@ -76,6 +76,8 @@ let commandRegistry: CommandRegistry
 let arrange: ReturnType<typeof useApplicationCommands>['arrange']
 const getMeasuredNodes = vi.fn<() => Node[] | undefined>(() => undefined)
 const groupRejected = vi.fn()
+const closeNetworkInspection = vi.fn(),
+  clearProblemLocation = vi.fn()
 let pendingIO: void | Promise<unknown>
 const getTraceViewport = vi.fn(() => ({ x: 10, y: 20, zoom: 1 }))
 const clipboardCompletions = vi.fn<(operation: Promise<void>) => Promise<void>>(
@@ -97,6 +99,8 @@ beforeEach(async () => {
   localStorage.removeItem('omniflow.ui.edgeLabels')
   getMeasuredNodes.mockClear()
   groupRejected.mockClear()
+  closeNetworkInspection.mockClear()
+  clearProblemLocation.mockClear()
   clipboardCompletions.mockClear()
   getTraceViewport.mockClear()
   await db.localDocuments.clear()
@@ -184,7 +188,7 @@ function Harness({ calculate = async () => {} }: { calculate?: () => Promise<voi
   })
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [openMenu, setOpenMenu] = useState<string | null>('file')
-  const file = useFileIO({
+  const file = useDocumentFacade({
     storageKey,
     nodesRef,
     edgesRef,
@@ -192,42 +196,18 @@ function Harness({ calculate = async () => {} }: { calculate?: () => Promise<voi
     setNodes: canvas.setNodes,
     setEdges: canvas.setEdges,
     commitEdit: currentHistory.commitEdit,
-    confirmReplace: currentSession.confirmReplace,
-    onSaved: currentSession.markSaved,
-    onLoaded: snapshot => {
-      currentSession.markOpened()
-      currentSession.markSaved(snapshot)
-      currentHistory.clearHistory()
-      currentGuard.reset()
+    session: currentSession,
+    guard: currentGuard,
+    clearHistory: currentHistory.clearHistory,
+    resetWorkspace: currentWorkspace.reset,
+    closeNetworkInspection,
+    clearProblemLocation,
+    closeLocalDocuments: () => fileMenu.closeLocalDocuments(),
+    resetViewport: () => {
+      viewFlow.setViewport({ x: 0, y: 0, zoom: 1 })
     },
     normalizeCanvasNode: node => node,
     resetSystemStats: canvas.resetCalculationState,
-    getDocumentIdentity: currentSession.getDocumentIdentity,
-    requestDocumentEdit: (action, cancel) =>
-      currentGuard.request(action, reason => {
-        if (reason === 'cancelled' || reason === 'save-failed' || reason === 'discard-failed')
-          fileMenu.closeLocalDocuments()
-        cancel?.()
-      }),
-    runDocumentOperation: operation =>
-      runAuthorizedDocumentOperation(
-        (action, cancel, signal) =>
-          currentGuard.request(
-            action,
-            reason => {
-              if (reason === 'cancelled' || reason === 'save-failed' || reason === 'discard-failed')
-                fileMenu.closeLocalDocuments()
-              cancel?.(reason)
-            },
-            signal,
-          ),
-        {
-          ...operation,
-          signal: operation.signal
-            ? AbortSignal.any([operation.signal, currentGuard.getSignal()])
-            : currentGuard.getSignal(),
-        },
-      ),
   })
   const application = useApplicationCommands({
     ...canvas,
@@ -243,9 +223,7 @@ function Harness({ calculate = async () => {} }: { calculate?: () => Promise<voi
     },
     document: currentSession,
     file: {
-      newDocument: () => {
-        file.handleNewCanvas()
-      },
+      newDocument: file.handleNewDocument,
       save: () => (pendingIO = file.handleSaveCanvas()),
       importJson: file.handleImportClick,
       exportJson: file.handleExportJson,
@@ -300,17 +278,7 @@ function Harness({ calculate = async () => {} }: { calculate?: () => Promise<voi
   }
   return (
     <>
-      <input
-        ref={fileInputRef}
-        type="file"
-        data-import
-        onChange={event => {
-          const input = event.currentTarget
-          currentGuard.request(() => {
-            void file.handleImportJson({ target: input } as React.ChangeEvent<HTMLInputElement>)
-          })
-        }}
-      />
+      <input ref={fileInputRef} type="file" data-import onChange={file.handleImportSelection} />
       {shellMenu.showShortcuts && (
         <ShortcutHelp commands={registry.helpCommands} onClose={shellMenu.closeShortcuts} />
       )}
@@ -601,6 +569,115 @@ it('binds Save As, saves to that record and opens it through the real list', asy
   expect(useCanvasStore.getState().isDirty).toBe(false)
   expect(history.canUndo).toBe(false)
 })
+
+it('rolls back a failed named open before session cleanup and resets its owners only on retry', async () => {
+  seedArrange(0)
+  const resetStats = vi.spyOn(useCanvasStore.getState(), 'resetCalculationState')
+  view = mount(<Harness />)
+  act(() => {
+    history.commitEdit(() => useSettingsStore.getState().setTps(40))
+    workspace.openProperties('a', 'resources')
+    workspace.locate('a')
+  })
+  const before = captureDocument(),
+    identity = session.getDocumentIdentity(),
+    signal = guard.getSignal(),
+    generation = workspace.generation
+  const incoming = structuredClone(before)
+  incoming.environment.ticksPerSecond = 60
+  const record = await createLocalDocument('Retry line', incoming)
+  choose('action.open')
+  await eventually(() =>
+    expect(document.querySelector('option[value="' + record.id + '"]')).not.toBeNull(),
+  )
+  change(required('dialog select'), record.id)
+  resetStats.mockImplementationOnce(() => {
+    throw new Error('replacement failed after owner writes')
+  })
+  click(button(t('localDocument.openSelected')))
+  await eventually(() =>
+    expect(required('[role="alert"]').textContent).toContain('replacement failed'),
+  )
+  expect(captureDocument()).toEqual(before)
+  expect(session.getDocumentIdentity()).toBe(identity)
+  expect(signal.aborted).toBe(false)
+  expect(useCanvasStore.getState().isDirty).toBe(true)
+  expect(history.canUndo).toBe(true)
+  expect(workspace.canReturn).toBe(true)
+  expect(workspace.generation).toBe(generation)
+  expect(closeNetworkInspection).not.toHaveBeenCalled()
+  expect(clearProblemLocation).not.toHaveBeenCalled()
+  await act(async () => {
+    click(button(t('localDocument.openSelected')))
+    await pendingIO
+  })
+  await eventually(() => expect(document.querySelector('dialog')).toBeNull())
+  expect(captureDocument().environment.ticksPerSecond).toBe(60)
+  expect(session.getDocumentIdentity()).not.toBe(identity)
+  expect(signal.aborted).toBe(true)
+  expect(useCanvasStore.getState().isDirty).toBe(false)
+  expect(history.canUndo).toBe(false)
+  expect(workspace.target.id).toBeNull()
+  expect(workspace.canReturn).toBe(false)
+  expect(workspace.generation).toBe(generation + 1)
+  expect(closeNetworkInspection).toHaveBeenCalledOnce()
+  expect(clearProblemLocation).toHaveBeenCalledOnce()
+  expect(viewFlow.setViewport).not.toHaveBeenCalled()
+})
+
+it.each(['discard', 'cancel'] as const)(
+  'retains the file input through deferred %s authorization before starting its read',
+  decision => {
+    view = mount(<Harness />)
+    const before = captureDocument(),
+      identity = session.getDocumentIdentity(),
+      incoming = structuredClone(before)
+    incoming.environment.ticksPerSecond = 40
+    const input = required<HTMLInputElement>('input[data-import]'),
+      selected = new File(['{}'], 'deferred.json')
+    Object.defineProperty(input, 'files', { configurable: true, value: [selected] })
+    const readers: FileReader[] = []
+    const read = vi.spyOn(FileReader.prototype, 'readAsText').mockImplementation(function (
+      this: FileReader,
+    ) {
+      readers.push(this)
+    })
+    const draft = {
+      dirty: true,
+      save: () => false,
+      discard: () => {
+        draft.dirty = false
+      },
+    }
+    act(() => guard.register(draft))
+    act(() => {
+      input.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    expect(guard.getSnapshot().asking).toBe(true)
+    expect(read).not.toHaveBeenCalled()
+    expect(captureDocument()).toEqual(before)
+    click(button(t(decision === 'discard' ? 'workspace.discard' : 'workspace.keepEditing')))
+    if (decision === 'cancel') {
+      expect(read).not.toHaveBeenCalled()
+      expect(session.getDocumentIdentity()).toBe(identity)
+      expect(draft.dirty).toBe(true)
+    } else {
+      expect(read).toHaveBeenCalledExactlyOnceWith(selected)
+      const activeReader = fixtureValue(readers.at(-1))
+      Object.defineProperty(activeReader, 'result', { value: JSON.stringify(incoming) })
+      act(() => {
+        activeReader.dispatchEvent(new ProgressEvent('load'))
+      })
+      expect(captureDocument().environment.ticksPerSecond).toBe(40)
+      expect(session.getDocumentIdentity()).not.toBe(identity)
+      expect(useCanvasStore.getState().isDirty).toBe(false)
+      expect(history.canUndo).toBe(false)
+      expect(input.value).toBe('')
+      expect(closeNetworkInspection).toHaveBeenCalledOnce()
+      expect(clearProblemLocation).toHaveBeenCalledOnce()
+    }
+  },
+)
 
 it.each(['local-open', 'import'] as const)(
   'closes LocalDocuments through the event-time %s callback on every draft failure',
@@ -1187,18 +1264,40 @@ it('retains the shared sidebar group request without a menu prompt or second gua
 })
 
 it('keeps cancelled New intact and clears history only after a successful replacement', () => {
+  seedArrange(0)
   view = mount(<Harness />)
-  act(() => history.commitEdit(() => useSettingsStore.getState().setTps(40)))
-  const before = captureDocument()
+  act(() => {
+    history.commitEdit(() => useSettingsStore.getState().setTps(40))
+    workspace.openProperties('a', 'resources')
+    workspace.locate('a')
+  })
+  const before = captureDocument(),
+    identity = session.getDocumentIdentity(),
+    signal = guard.getSignal(),
+    generation = workspace.generation
   vi.mocked(window.confirm).mockReturnValue(false)
   choose('action.new')
   expect(captureDocument()).toEqual(before)
   expect(history.canUndo).toBe(true)
+  expect(session.getDocumentIdentity()).toBe(identity)
+  expect(signal.aborted).toBe(false)
+  expect(workspace.canReturn).toBe(true)
+  expect(viewFlow.setViewport).not.toHaveBeenCalled()
+  expect(closeNetworkInspection).not.toHaveBeenCalled()
+  expect(clearProblemLocation).not.toHaveBeenCalled()
   vi.mocked(window.confirm).mockReturnValue(true)
   choose('action.new')
   expect(captureDocument().environment.ticksPerSecond).toBe(20)
   expect(useCanvasStore.getState().isDirty).toBe(false)
   expect(history.canUndo).toBe(false)
+  expect(session.getDocumentIdentity()).not.toBe(identity)
+  expect(signal.aborted).toBe(true)
+  expect(workspace.target.id).toBeNull()
+  expect(workspace.canReturn).toBe(false)
+  expect(workspace.generation).toBe(generation + 1)
+  expect(viewFlow.setViewport).toHaveBeenCalledExactlyOnceWith({ x: 0, y: 0, zoom: 1 })
+  expect(closeNetworkInspection).toHaveBeenCalledOnce()
+  expect(clearProblemLocation).toHaveBeenCalledOnce()
 })
 
 it.each(['scenario.title', 'recovery.title', 'action.export'] as const)(

@@ -52,7 +52,7 @@ import { useTheme } from '@/hooks/useTheme'
 import { useClickOutside } from '@/hooks/useClickOutside'
 import { useCanvasOperations } from '@/features/canvas/hooks/useCanvasOperations'
 import { useClipboard } from '@/features/file-io/hooks/useClipboard'
-import { useFileIO } from '@/features/file-io/hooks/useFileIO'
+import { useDocumentFacade } from '@/app/document/useDocumentFacade'
 import { useKeyboardShortcuts } from '@/app/commands/useKeyboardShortcuts'
 import { useNodeEditor } from '@/app/editors/useNodeEditor'
 import type { EditorFailure } from '@/app/editors/editorCommit'
@@ -212,7 +212,7 @@ export default function App() {
     setNodes,
     setEdges,
   })
-  const { takeSnapshot, commitEdit, clearHistory } = history
+  const { takeSnapshot, commitEdit } = history
   const commitBoundaries = useCallback(
     (nodeId: string, boundaries: Record<string, Boundary>) => {
       const canvas = useCanvasStore.getState()
@@ -269,15 +269,14 @@ export default function App() {
   const backgroundDotColor = 'var(--canvas-dot)'
 
   const guard = useEditorGuard()
+  const documentSession = useDocumentSession()
   const {
-    markSaved,
     confirmReplace,
     getDocumentIdentity,
-    markOpened,
     invalidateDocumentIdentity,
     recoveryError,
     retryRecovery,
-  } = useDocumentSession()
+  } = documentSession
   const clipboard = useClipboard({
     nodesRef,
     edgesRef,
@@ -342,38 +341,18 @@ export default function App() {
   const resetGuard = guard.reset
   const closeNetworkInspection = networkInspection.close
   const clearProblemLocation = problemLocation.clear
-  const onLoaded = useCallback(
-    (snapshot: Parameters<typeof markSaved>[0]) => {
-      markOpened()
-      markSaved(snapshot)
-      clearHistory()
-      resetGuard()
-      resetWorkspace()
-      closeNetworkInspection()
-      clearProblemLocation()
-    },
-    [
-      markSaved,
-      markOpened,
-      clearHistory,
-      resetWorkspace,
-      resetGuard,
-      closeNetworkInspection,
-      clearProblemLocation,
-    ],
-  )
   const {
     handleSaveCanvas,
     handleSaveAs,
     handleOpenLocalDocument,
     activeDocumentName,
-    handleNewCanvas,
+    handleNewDocument,
     handleLoadExample,
     handleLoadCanvas,
     handleExportJson,
     handleImportClick,
-    handleImportJson,
-  } = useFileIO({
+    handleImportSelection,
+  } = useDocumentFacade({
     storageKey: STORAGE_KEY,
     fileInputRef,
     nodesRef,
@@ -381,35 +360,16 @@ export default function App() {
     setNodes,
     setEdges,
     commitEdit,
-    confirmReplace,
-    onLoaded,
-    onSaved: markSaved,
-    getDocumentIdentity,
-    requestDocumentEdit: (action, cancel) =>
-      guard.request(action, reason => {
-        if (reason === 'cancelled' || reason === 'save-failed' || reason === 'discard-failed')
-          file.closeLocalDocuments()
-        cancel?.()
-      }),
-    runDocumentOperation: operation =>
-      runAuthorizedDocumentOperation(
-        (action, cancel, signal) =>
-          guard.request(
-            action,
-            reason => {
-              if (reason === 'cancelled' || reason === 'save-failed' || reason === 'discard-failed')
-                file.closeLocalDocuments()
-              cancel?.(reason)
-            },
-            signal,
-          ),
-        {
-          ...operation,
-          signal: operation.signal
-            ? AbortSignal.any([operation.signal, guard.getSignal()])
-            : guard.getSignal(),
-        },
-      ),
+    session: documentSession,
+    guard,
+    clearHistory: history.clearHistory,
+    resetWorkspace,
+    closeNetworkInspection,
+    clearProblemLocation,
+    closeLocalDocuments: () => file.closeLocalDocuments(),
+    resetViewport: () => {
+      void reactFlowRef.current?.setViewport({ x: 0, y: 0, zoom: 1 })
+    },
     normalizeCanvasNode,
     resetSystemStats,
   })
@@ -441,9 +401,6 @@ export default function App() {
   const [loadedGraphToFit, setLoadedGraphToFit] = useState<RFNode[] | null>(null)
   const [trialLimit, setTrialLimit] = useState<string | null>(null)
   const [supplyTarget, setSupplyTarget] = useState<RecipeSupplyAddress | null>(null)
-  const handleNewDocument = useCallback(() => {
-    if (handleNewCanvas()) void reactFlowRef.current?.setViewport({ x: 0, y: 0, zoom: 1 })
-  }, [handleNewCanvas])
   const { registry, file, select, arrange, view, shell } = useApplicationCommands({
     nodes,
     edges,
@@ -639,12 +596,7 @@ export default function App() {
             ref={fileInputRef}
             type="file"
             accept="application/json"
-            onChange={event => {
-              const input = event.currentTarget
-              guard.request(() => {
-                void handleImportJson({ target: input } as React.ChangeEvent<HTMLInputElement>)
-              })
-            }}
+            onChange={handleImportSelection}
             style={{ display: 'none' }}
           />
           <div className={workspaceStyles.workspace}>
