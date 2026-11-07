@@ -11,7 +11,7 @@ import { captureNodes } from '@/features/canvas/hooks/useUndoRedo'
 import { RecipeEditorProvider } from '@/features/recipe/contexts/RecipeEditorContext'
 import { DocumentEditProvider } from '@/common/components/DocumentEditContext'
 import { PlanningEditorProvider } from '@/features/calculation/contexts/PlanningEditorContext'
-import { nodeEditorBaseline, commitRecipeEditor } from '@/app/editors/editorCommit'
+import { captureNodeEditor, commitRecipeEditor } from '@/app/editors/editorCommit'
 import { t } from '@/common/i18n'
 import { RecipeNode } from '@/features/canvas/components/RecipeNode'
 
@@ -53,7 +53,7 @@ it('shows missing authority without promoting a complete view, then recovers whe
   )
   expect(required('[role="status"]').textContent).toBe(t('canvas.missing_recipe'))
   expect(document.querySelector('button')).toBeNull()
-  expect(nodeEditorBaseline('r')).toBeNull()
+  expect(captureNodeEditor('r')?.baseline ?? null).toBeNull()
   expect(
     commitRecipeEditor(
       'r',

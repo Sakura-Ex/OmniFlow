@@ -9,11 +9,10 @@ import type {
 } from '@/common/types/recipe'
 import type { EndpointEditorTarget } from '@/features/canvas/contexts/EndpointEditorContext'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
-import { useCanvasStore } from '@/features/canvas/canvas.store'
 import {
   commitEndpointEditor,
   commitRecipeEditor,
-  nodeEditorBaseline,
+  captureNodeEditor,
   type EditorCommit,
   type EditorFailure,
 } from './editorCommit'
@@ -54,13 +53,13 @@ export function useNodeEditor({
 
   const handleEditNode = useCallback(
     (id: string) => {
-      const baseline = nodeEditorBaseline(id)
+      const current = captureNodeEditor(id)
       const recipe = useRecipeStore.getState().recipes[id]
-      if (baseline === null || !recipe) {
+      if (current === null || !recipe) {
         onError('missing')
         return
       }
-      setRecipeBaseline(baseline)
+      setRecipeBaseline(current.baseline)
       setEditingNode({ id, data: structuredClone(recipe), sessionId: ++sessionId.current })
     },
     [onError],
@@ -85,7 +84,7 @@ export function useNodeEditor({
         onError(result.reason)
         return result
       }
-      setRecipeBaseline(nodeEditorBaseline(id))
+      setRecipeBaseline(captureNodeEditor(id)?.baseline ?? null)
       setEditingNode(
         previous =>
           previous && { ...previous, data: structuredClone(useRecipeStore.getState().recipes[id]) },
@@ -98,14 +97,14 @@ export function useNodeEditor({
 
   const handleEditEndpoint = useCallback(
     (id: string, role: EndpointRole, data: SourceNodeData | TargetNodeData) => {
-      const baseline = nodeEditorBaseline(id)
-      if (baseline === null) {
+      const captured = captureNodeEditor(id)
+      if (captured === null) {
         onError('missing')
         return
       }
-      setEndpointBaseline(baseline)
-      const node = useCanvasStore.getState().nodes.find(node => node.id === id)
-      const current = node?.type === 'sourceNode' || node?.type === 'targetNode' ? node.data : data
+      setEndpointBaseline(captured.baseline)
+      const { node } = captured
+      const current = node.type === 'sourceNode' || node.type === 'targetNode' ? node.data : data
       setEditingEndpoint({
         id,
         role,
@@ -135,11 +134,12 @@ export function useNodeEditor({
         onError(result.reason)
         return result
       }
-      setEndpointBaseline(nodeEditorBaseline(id))
-      const current = useCanvasStore.getState().nodes.find(node => node.id === id)!
-      if (current.type === 'sourceNode' || current.type === 'targetNode')
+      const current = captureNodeEditor(id)
+      setEndpointBaseline(current?.baseline ?? null)
+      const node = current?.node
+      if (node?.type === 'sourceNode' || node?.type === 'targetNode')
         setEditingEndpoint(
-          previous => previous && { ...previous, data: structuredClone(current.data) },
+          previous => previous && { ...previous, data: structuredClone(node.data) },
         )
       updateNodeInternals(id)
       return result

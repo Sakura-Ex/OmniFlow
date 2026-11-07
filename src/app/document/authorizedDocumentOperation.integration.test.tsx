@@ -20,7 +20,7 @@ import { useCanvasOperations } from '@/features/canvas/hooks/useCanvasOperations
 import { compileNetwork } from '@/features/calculation/networkCompiler'
 import { readCanvasDocument } from '@/features/file-io/canvasDocument'
 import { readLocalDocument, listLocalDocuments } from '@/features/file-io/localDocuments'
-import { commitRecipeEditor, nodeEditorBaseline } from '../editors/editorCommit'
+import { commitRecipeEditor, captureNodeEditor } from '../editors/editorCommit'
 import { t } from '@/common/i18n'
 import { useEditorGuard } from '../workspace/useEditorGuard'
 import { RecoverySnapshotsDialog } from '../workspace/RecoverySnapshotsDialog'
@@ -94,7 +94,7 @@ function Harness({
     takeSnapshot: history.takeSnapshot,
     getViewportCenter: () => ({ x: 0, y: 0 }),
   })
-  const baseline = useRef(nodeEditorBaseline('r'))
+  const baseline = useRef(captureNodeEditor('r')?.baseline ?? null)
   const currentIO = useFileIO({
     storageKey: 'integration-22',
     nodesRef,

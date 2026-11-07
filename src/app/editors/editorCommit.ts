@@ -25,12 +25,14 @@ export type EditorSaveResult =
   | { ok: false; reason: 'invalid' | 'internal'; cause: unknown }
 /** Execute all document mutations as one undoable transaction. */
 export type EditorCommit = (action: () => void) => void
+/** Target and editable identity captured together for one editor operation. */
+export type NodeEditorCapture = { node: Node; baseline: string }
 
 /** Capture editable data and its unit context without transient calculation fields.
  * @param id - Existing node identity.
- * @returns Stable edit baseline, or null for a missing node.
+ * @returns Target and stable edit baseline, or null for a missing authority.
  */
-export function nodeEditorBaseline(id: string): string | null {
+export function captureNodeEditor(id: string): NodeEditorCapture | null {
   const node = useCanvasStore.getState().nodes.find(item => item.id === id)
   if (!node) return null
   const data =
@@ -38,19 +40,28 @@ export function nodeEditorBaseline(id: string): string | null {
       ? useRecipeStore.getState().dumpAll()[id]
       : stripCalculationResults(node.data)
   if (data === undefined) return null
-  return documentKey({ type: node.type, data, environment: useSettingsStore.getState().units })
+  return {
+    node,
+    baseline: documentKey({
+      type: node.type,
+      data,
+      environment: useSettingsStore.getState().units,
+    }),
+  }
 }
 
 /** Refuse stale or deleted targets before entering the document transaction.
- * @param id - Node being edited.
+ * @param current - Target captured for the current commit.
  * @param baseline - Identity captured when the draft was opened.
  * @returns Failure reason, or null for a valid draft baseline.
  */
-function conflict(id: string, baseline: string | null): 'missing' | 'conflict' | null {
-  const current = nodeEditorBaseline(id)
+function conflict(
+  current: NodeEditorCapture | null,
+  baseline: string | null,
+): 'missing' | 'conflict' | null {
   return current === null
     ? 'missing'
-    : baseline === null || current !== baseline
+    : baseline === null || current.baseline !== baseline
       ? 'conflict'
       : null
 }
@@ -71,10 +82,10 @@ export function commitRecipeEditor(
   setNodes: (nodes: Node[]) => void,
 ): EditorSaveResult {
   try {
-    const reason = conflict(id, baseline)
+    const current = captureNodeEditor(id)
+    const reason = conflict(current, baseline)
     if (reason) return { ok: false, reason }
-    if (useCanvasStore.getState().nodes.find(node => node.id === id)?.type !== 'recipeNode')
-      return { ok: false, reason: 'missing' }
+    if (current?.node.type !== 'recipeNode') return { ok: false, reason: 'missing' }
     const validation = validateRecipeDraft(data)
     if (!validation.success) return { ok: false, reason: 'invalid', cause: validation.error }
     try {
@@ -123,10 +134,11 @@ export function commitEndpointEditor(
   setNodes: (nodes: Node[]) => void,
 ): EditorSaveResult {
   try {
-    const reason = conflict(id, baseline)
+    const current = captureNodeEditor(id)
+    const reason = conflict(current, baseline)
     if (reason) return { ok: false, reason }
     const canvas = useCanvasStore.getState()
-    const previous = canvas.nodes.find(node => node.id === id)!
+    const previous = current!.node
     if (previous.type !== 'sourceNode' && previous.type !== 'targetNode')
       return { ok: false, reason: 'missing' }
     let edited: Node

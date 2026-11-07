@@ -6,7 +6,7 @@ import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { captureSnapshot, restoreSnapshot } from '@/features/canvas/hooks/useUndoRedo'
 import { createHistory } from '@/common/utils/history'
-import { commitEndpointEditor, commitRecipeEditor, nodeEditorBaseline } from './editorCommit'
+import { commitEndpointEditor, commitRecipeEditor, captureNodeEditor } from './editorCommit'
 import type { EditorSaveResult } from './editorCommit'
 import type { RecipeNodeData } from '@/common/types/recipe'
 import { useSettingsStore } from '@/features/settings/settings.store'
@@ -77,7 +77,7 @@ describe('node editor document transactions', () => {
   })
 
   it('rejects deleted nodes without recreating recipes or adding history', () => {
-    const baseline = nodeEditorBaseline('r')
+    const baseline = captureNodeEditor('r')?.baseline ?? null
     useCanvasStore.getState().setNodes([])
     useRecipeStore.getState().removeRecipe('r')
     const commit = vi.fn()
@@ -90,7 +90,7 @@ describe('node editor document transactions', () => {
   })
 
   it('rejects stale drafts after an inline edit but ignores recomputation and selection', () => {
-    const baseline = nodeEditorBaseline('r')
+    const baseline = captureNodeEditor('r')?.baseline ?? null
     useRecipeStore.getState().setRecipe('r', useRecipeStore.getState().recipes.r)
     useCanvasStore
       .getState()
@@ -99,7 +99,7 @@ describe('node editor document transactions', () => {
           .getState()
           .nodes.map(node => ({ ...node, selected: true, position: { x: 10, y: 20 } })),
       )
-    expect(nodeEditorBaseline('r')).toBe(baseline)
+    expect(captureNodeEditor('r')?.baseline ?? null).toBe(baseline)
     useRecipeStore.getState().updateRecipe('r', { machine_name: 'newer edit' })
     const commit = vi.fn()
     expect(commitRecipeEditor('r', recipe(), baseline, commit, setNodes)).toEqual({
@@ -111,7 +111,7 @@ describe('node editor document transactions', () => {
   })
 
   it('undoes recipe and disconnected wires together', () => {
-    const baseline = nodeEditorBaseline('r')
+    const baseline = captureNodeEditor('r')?.baseline ?? null
     const draft = structuredClone(fixtureValue(useRecipeStore.getState().recipes.r))
     fixtureValue(draft.base_inputs?.[0]).routing_mode = 'global'
     draft.machine_name = 'edited'
@@ -127,7 +127,7 @@ describe('node editor document transactions', () => {
   })
 
   it('rolls back recipe and routing writes if a later mutation fails', () => {
-    const baseline = nodeEditorBaseline('r')
+    const baseline = captureNodeEditor('r')?.baseline ?? null
     const draft = structuredClone(fixtureValue(useRecipeStore.getState().recipes.r))
     fixtureValue(draft.base_inputs?.[0]).routing_mode = 'global'
     draft.machine_name = 'not committed'
@@ -138,7 +138,7 @@ describe('node editor document transactions', () => {
         throw cause
       }),
     ).toEqual({ ok: false, reason: 'internal', cause })
-    expect(nodeEditorBaseline('r')).toBe(baseline)
+    expect(captureNodeEditor('r')?.baseline ?? null).toBe(baseline)
     expect(useCanvasStore.getState().edges.some(edge => edge.id === 'in')).toBe(true)
     expect(edits.canUndo()).toBe(false)
   })
@@ -146,12 +146,12 @@ describe('node editor document transactions', () => {
   it('rejects ambiguous category drafts without committing or replacing their text', () => {
     const draft = recipe()
     draft.base_inputs![0]!.category = 'item:custom'
-    const baseline = nodeEditorBaseline('r')
+    const baseline = captureNodeEditor('r')?.baseline ?? null
     const commit = vi.fn()
     const result = commitRecipeEditor('r', draft, baseline, commit, setNodes)
     expectInvalidCause(result)
     expect(draft.base_inputs![0]!.category).toBe('item:custom')
-    expect(nodeEditorBaseline('r')).toBe(baseline)
+    expect(captureNodeEditor('r')?.baseline ?? null).toBe(baseline)
     useCanvasStore.getState().setNodes([
       {
         id: 's',
@@ -164,7 +164,7 @@ describe('node editor document transactions', () => {
     const endpointResult = commitEndpointEditor(
       's',
       patch,
-      nodeEditorBaseline('s'),
+      captureNodeEditor('s')?.baseline ?? null,
       commit,
       setNodes,
     )
@@ -178,7 +178,7 @@ describe('node editor document transactions', () => {
     const result = commitRecipeEditor(
       'r',
       { ...recipe(), duration_seconds: NaN },
-      nodeEditorBaseline('r'),
+      captureNodeEditor('r')?.baseline ?? null,
       commit,
       setNodes,
     )
@@ -187,7 +187,7 @@ describe('node editor document transactions', () => {
   })
 
   it('rejects illegal modifier state before entering the transaction', () => {
-    const baseline = nodeEditorBaseline('r')
+    const baseline = captureNodeEditor('r')?.baseline ?? null
     const commit = vi.fn()
     const invalid = {
       ...recipe(),
@@ -201,7 +201,7 @@ describe('node editor document transactions', () => {
     }
     expectInvalidCause(commitRecipeEditor('r', invalid, baseline, commit, setNodes))
     expect(commit).not.toHaveBeenCalled()
-    expect(nodeEditorBaseline('r')).toBe(baseline)
+    expect(captureNodeEditor('r')?.baseline ?? null).toBe(baseline)
     const valid = {
       ...recipe(),
       active_modifiers: [
@@ -226,7 +226,7 @@ describe('node editor document transactions', () => {
         data: { ports: [{ portId: 'p', category: 'item', id: 'ore', amount: 1 }] },
       },
     ])
-    const baseline = nodeEditorBaseline('s')
+    const baseline = captureNodeEditor('s')?.baseline ?? null
     const commit = vi.fn()
     const result = commitEndpointEditor(
       's',
@@ -250,7 +250,7 @@ describe('node editor document transactions', () => {
         },
       ),
     ).toEqual({ ok: false, reason: 'internal', cause })
-    expect(nodeEditorBaseline('s')).toBe(baseline)
+    expect(captureNodeEditor('s')?.baseline ?? null).toBe(baseline)
     expect(edits.canUndo()).toBe(false)
   })
 
@@ -263,7 +263,7 @@ describe('node editor document transactions', () => {
         data: { ports: [{ portId: 'p', category: 'item', id: 'ore', amount: 1 }] },
       },
     ])
-    const baseline = nodeEditorBaseline('s')
+    const baseline = captureNodeEditor('s')?.baseline ?? null
     const configuration = structuredClone(useCanvasStore.getState().networkConfiguration)
     configuration.machines.s = { installed: 7, operatingUpper: null }
     useCanvasStore.getState().setNetworkConfiguration(configuration)
@@ -287,10 +287,10 @@ describe('node editor document transactions', () => {
 
   it('accepts consecutive saves with refreshed baselines and records each complete change', () => {
     const edits = history()
-    const firstBaseline = nodeEditorBaseline('r')
+    const firstBaseline = captureNodeEditor('r')?.baseline ?? null
     const first = { ...useRecipeStore.getState().recipes.r, machine_name: 'first' }
     expect(commitRecipeEditor('r', first, firstBaseline, edits.commit, setNodes).ok).toBe(true)
-    const nextBaseline = nodeEditorBaseline('r')
+    const nextBaseline = captureNodeEditor('r')?.baseline ?? null
     const second = { ...useRecipeStore.getState().recipes.r, machine_name: 'second' }
     expect(commitRecipeEditor('r', second, firstBaseline, edits.commit, setNodes)).toEqual({
       ok: false,
@@ -304,7 +304,7 @@ describe('node editor document transactions', () => {
   })
 
   it('requires reloading a draft after its unit environment changes', () => {
-    const baseline = nodeEditorBaseline('r')
+    const baseline = captureNodeEditor('r')?.baseline ?? null
     const environment = useSettingsStore.getState().units
     useSettingsStore
       .getState()
@@ -323,8 +323,8 @@ describe('node editor document transactions', () => {
     expect(
       commitRecipeEditor(
         'r',
-        { ...useRecipeStore.getState().recipes.r, machine_name: 'reloaded' },
-        nodeEditorBaseline('r'),
+        { ...fixtureValue(useRecipeStore.getState().recipes.r), machine_name: 'reloaded' },
+        captureNodeEditor('r')?.baseline ?? null,
         edits.commit,
         setNodes,
       ).ok,
@@ -350,7 +350,7 @@ describe('node editor document transactions', () => {
       commitEndpointEditor(
         's',
         { ports: [{ ...port, amount: 4 }] },
-        nodeEditorBaseline('s'),
+        captureNodeEditor('s')?.baseline ?? null,
         edits.commit,
         setNodes,
       ).ok,
@@ -359,7 +359,7 @@ describe('node editor document transactions', () => {
       commitEndpointEditor(
         's',
         { ports: [{ ...port, amount: 6 }] },
-        nodeEditorBaseline('s'),
+        captureNodeEditor('s')?.baseline ?? null,
         edits.commit,
         setNodes,
       ).ok,

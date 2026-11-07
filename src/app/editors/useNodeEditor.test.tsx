@@ -176,6 +176,61 @@ it('opens endpoints from the current store and keeps repeated commits and sessio
   expect(state('endpoint')).toMatchObject({ sessionId: 2, data: { ports: [{ amount: 11 }] } })
 })
 
+it('opens the endpoint payload and baseline from the same captured target', () => {
+  mount(<Harness />)
+  const canvas = useCanvasStore.getState()
+  const later = {
+    ...canvas,
+    nodes: canvas.nodes.map(node =>
+      node.type === 'sourceNode'
+        ? {
+            ...node,
+            data: { ports: [{ portId: 'later', category: 'item', id: 'other', amount: 99 }] },
+          }
+        : node,
+    ),
+  }
+  const read = vi.spyOn(useCanvasStore, 'getState').mockReturnValue(later)
+  read.mockReturnValueOnce(canvas)
+  try {
+    click(button('Open endpoint'))
+  } finally {
+    read.mockRestore()
+  }
+  expect(state('endpoint')).toMatchObject({ data: { ports: [{ id: 'ore', amount: 10 }] } })
+  click(button('Save endpoint'))
+  expect(onError).not.toHaveBeenCalled()
+  expect(state('endpoint')).toMatchObject({ data: { ports: [{ amount: 11 }] } })
+})
+
+it('preserves the endpoint draft after an external edit and refreshes both values after reopening', () => {
+  mount(<Harness />)
+  click(button('Open endpoint'))
+  const draft = state('endpoint')
+  act(() => {
+    const canvas = useCanvasStore.getState()
+    canvas.setNodes(
+      canvas.nodes.map(node =>
+        node.type === 'sourceNode'
+          ? {
+              ...node,
+              data: { ...node.data, ports: node.data.ports?.map(p => ({ ...p, amount: 20 })) },
+            }
+          : node,
+      ),
+    )
+  })
+  click(button('Save endpoint'))
+  expect(onError).toHaveBeenLastCalledWith('conflict')
+  expect(state('endpoint')).toEqual(draft)
+  expect(updateNodeInternals).not.toHaveBeenCalled()
+  click(button('Open endpoint'))
+  click(button('Save endpoint'))
+  click(button('Save endpoint'))
+  expect(state('endpoint')).toMatchObject({ data: { ports: [{ amount: 22 }] } })
+  expect(onError).toHaveBeenCalledTimes(1)
+})
+
 it.each(['recipe', 'endpoint'] as const)(
   'retains the %s draft after a failed write, reports its cause only to diagnostics, and permits retry',
   kind => {

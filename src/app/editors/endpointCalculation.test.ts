@@ -9,7 +9,7 @@ import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { requestCalculation } from '@/features/calculation/calculationTransport'
 import { useCalculation } from '@/features/calculation/hooks/useCalculation'
-import { commitEndpointEditor, nodeEditorBaseline } from './editorCommit'
+import { commitEndpointEditor, captureNodeEditor } from './editorCommit'
 import type { LPRequest, LPResponse } from '@/common/types/lp'
 vi.mock('@/features/calculation/calculationTransport', () => ({ requestCalculation: vi.fn() }))
 const canvas = useCanvasStore.getState(),
@@ -92,7 +92,7 @@ it.each(['s', 't'])(
       const result = commitEndpointEditor(
         id,
         { ports: node.data.ports!.map(port => ({ ...port, amount: 12 })) },
-        nodeEditorBaseline(id),
+        captureNodeEditor(id)?.baseline ?? null,
         action => action(),
         nodes => useCanvasStore.getState().setNodes(nodes),
       )
