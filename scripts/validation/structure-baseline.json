@@ -4,28 +4,25 @@
     "tool": "structure",
     "version": 2
   },
-  "getStateCalls": 174,
+  "getStateCalls": 172,
   "files": {
     "src/App.tsx": {
-      "lines": 1124
-    },
-    "src/app/components/MenuBar.tsx": {
-      "lines": 655
+      "lines": 831
     },
     "src/app/workspace/ClipboardPasteDialog.tsx": {
       "maxLineLength": 129,
       "longLines": 1
     },
     "src/app/workspace/ConstraintTrialDialog.tsx": {
-      "lines": 606,
+      "lines": 602,
       "maxLineLength": 290,
       "longLines": 1
     },
     "src/app/workspace/RecipeSupplyDialog.tsx": {
-      "lines": 361
+      "lines": 355
     },
     "src/app/workspace/ScenarioDialog.tsx": {
-      "lines": 339
+      "lines": 337
     },
     "src/app/workspace/WorkspaceProperties.tsx": {
       "lines": 324
@@ -68,9 +65,6 @@
     "src/features/calculation/topology.ts": {
       "maxLineLength": 154,
       "longLines": 1
-    },
-    "src/features/canvas/canvas.store.ts": {
-      "lines": 505
     },
     "src/features/canvas/components/CustomEdge.tsx": {
       "maxLineLength": 128,
@@ -126,7 +120,7 @@
       "lines": 623
     },
     "src/features/file-io/hooks/useClipboard.ts": {
-      "lines": 614
+      "lines": 579
     },
     "src/features/file-io/hooks/useFileIO.ts": {
       "lines": 349,

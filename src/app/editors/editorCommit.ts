@@ -159,8 +159,8 @@ export function commitEndpointEditor(
           registry.ensureEntry(buildResourceId(port.category ?? DEFAULT_RESOURCE_CATEGORY, port.id))
       }
       setNodes(canvas.nodes.map(node => (node.id === id ? edited : node)))
-      if (edges !== canvas.edges) useCanvasStore.getState().setEdges(edges)
-      useCanvasStore.getState().setNetworkConfiguration(configuration)
+      if (edges !== canvas.edges) canvas.setEdges(edges)
+      canvas.setNetworkConfiguration(configuration)
     })
     return { ok: true }
   } catch (cause) {
