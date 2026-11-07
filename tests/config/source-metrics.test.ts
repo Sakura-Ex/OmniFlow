@@ -19,6 +19,14 @@ it('reuses production classification/line debt and counts only real named AST ca
     files: { total: 5, over300: 1 },
     types: { getStateCalls: 5 },
   })
+  p.write(
+    'src/optional.tsx',
+    'store?.["getState"]?.(); ((getState))?.(); store[`getState`](); const read = store.getState; read(); const view = <span>getState()</span>',
+  )
+  expect(await productionMetrics(p.root)).toMatchObject({
+    files: { total: 6, over300: 1 },
+    types: { getStateCalls: 7 },
+  })
   p.write('src/empty.ts', '\n')
   expect((await productionMetrics(p.root)).source.sha256).not.toBe(initial.source.sha256)
   p.write('src/calls.ts', 'const broken = {')

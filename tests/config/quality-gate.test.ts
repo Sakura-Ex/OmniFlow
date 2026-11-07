@@ -129,6 +129,7 @@ it.each([false, true])(
         'scripts/validation/diagnostic-syntax-identity.mjs',
         'scripts/validation/structure-baseline.json',
         'scripts/validation/structure-ratchet.mjs',
+        'scripts/validation/production-source-paths.mjs',
         'scripts/quality-gate.mjs',
         'scripts/validation/changed-file-check.mjs',
         'scripts/format-source.mjs',

@@ -3,6 +3,7 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import ts from 'typescript'
 import { createHash } from 'node:crypto'
+import { countGetStateCalls } from './get-state-calls.mjs'
 
 export async function productionMetrics(root) {
   const { collectStructure, isSource } = await import(
@@ -19,24 +20,7 @@ export async function productionMetrics(root) {
   for (const file of files) {
     const bytes = fs.readFileSync(path.join(root, file))
     hashes.push([file, createHash('sha256').update(bytes).digest('hex')])
-    const source = ts.createSourceFile(file, bytes.toString('utf8'), ts.ScriptTarget.Latest, true)
-    if (source.parseDiagnostics.length) throw new Error(`Invalid TypeScript: ${file}`)
-    function visit(node) {
-      if (ts.isCallExpression(node)) {
-        let callee = node.expression
-        while (ts.isParenthesizedExpression(callee)) callee = callee.expression
-        if (
-          (ts.isPropertyAccessExpression(callee) && callee.name.text === 'getState') ||
-          (ts.isElementAccessExpression(callee) &&
-            ts.isStringLiteral(callee.argumentExpression) &&
-            callee.argumentExpression.text === 'getState') ||
-          (ts.isIdentifier(callee) && callee.text === 'getState')
-        )
-          getStateCalls++
-      }
-      ts.forEachChild(node, visit)
-    }
-    visit(source)
+    getStateCalls += countGetStateCalls(file, bytes.toString('utf8'))
   }
   const structure = collectStructure(root)
   return {

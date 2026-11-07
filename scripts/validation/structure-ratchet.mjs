@@ -3,6 +3,9 @@ import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { excludedPath, isSource } from './production-source-paths.mjs'
+
+export { isSource } from './production-source-paths.mjs'
 
 export const baselinePath = 'scripts/validation/structure-baseline.json'
 const limits = { lines: 300, maxLineLength: 120, longLines: 0 }
@@ -12,34 +15,6 @@ const fail = message => {
   throw new Error(message)
 }
 const onlyKeys = (value, keys) => Object.keys(value).every(key => keys.includes(key))
-
-const excludedPath = file =>
-  file
-    .split('/')
-    .some(part =>
-      [
-        '',
-        '.',
-        '..',
-        'tests',
-        'test',
-        'specs',
-        '__tests__',
-        'generated',
-        '__generated__',
-        'fixtures',
-      ].includes(part),
-    ) || /^src\/common\/i18n(?:\/|$)/.test(file)
-
-export function isSource(file) {
-  return (
-    file.startsWith('src/') &&
-    /\.tsx?$/.test(file) &&
-    !excludedPath(file) &&
-    !file.includes('\\') &&
-    !/\.(test|spec|generated)\.|\.d\.tsx?$/.test(file)
-  )
-}
 
 export function collectStructure(root) {
   const files = {}
