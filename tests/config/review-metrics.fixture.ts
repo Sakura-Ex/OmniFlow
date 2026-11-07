@@ -17,10 +17,20 @@ export function fixture(files: Record<string, string> = {}) {
     fs.mkdirSync(path.dirname(file), { recursive: true })
     fs.writeFileSync(file, value)
   }
-  for (const name of ['structure-ratchet.mjs', 'production-source-paths.mjs']) {
+  for (const name of [
+    'structure-ratchet.mjs',
+    'production-source-paths.mjs',
+    'get-state-calls.mjs',
+  ]) {
     const file = `scripts/validation/${name}`
     write(file, fs.readFileSync(path.join(repository, file), 'utf8'))
   }
+  fs.mkdirSync(path.join(root, 'node_modules'), { recursive: true })
+  fs.symlinkSync(
+    path.join(repository, 'node_modules/typescript'),
+    path.join(root, 'node_modules/typescript'),
+    'junction',
+  )
   write(
     'tsconfig.app.json',
     JSON.stringify({

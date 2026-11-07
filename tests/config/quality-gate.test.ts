@@ -1,6 +1,14 @@
 import { expect, it } from 'vitest'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { globSync, mkdtempSync, readFileSync, rmSync, mkdirSync, writeFileSync } from 'node:fs'
+import {
+  globSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  mkdirSync,
+  writeFileSync,
+  symlinkSync,
+} from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
 import { createHash } from 'node:crypto'
@@ -130,6 +138,7 @@ it.each([false, true])(
         'scripts/validation/structure-baseline.json',
         'scripts/validation/structure-ratchet.mjs',
         'scripts/validation/production-source-paths.mjs',
+        'scripts/validation/get-state-calls.mjs',
         'scripts/quality-gate.mjs',
         'scripts/validation/changed-file-check.mjs',
         'scripts/format-source.mjs',
@@ -152,10 +161,21 @@ it.each([false, true])(
       for (const file of protectedFiles) write(file, readFileSync(path.join(root, file), 'utf8'))
       write('.gitignore', 'node_modules/\nartifacts/\n')
       write('package.json', '{"type":"module"}\n')
+      mkdirSync(path.join(fixture, 'node_modules'), { recursive: true })
+      symlinkSync(
+        path.join(root, 'node_modules/typescript'),
+        path.join(fixture, 'node_modules/typescript'),
+        'junction',
+      )
       write('src/healthy.ts', 'export const value = 1\n')
       const baseline =
         JSON.stringify(
-          { schemaVersion: 1, metadata: { tool: 'structure', version: 1 }, files: {} },
+          {
+            schemaVersion: 2,
+            metadata: { tool: 'structure', version: 2 },
+            getStateCalls: 0,
+            files: {},
+          },
           null,
           2,
         ) + '\n'
@@ -252,6 +272,14 @@ it.each([false, true])(
         tamper ? ['.gitattributes', '.gitignore', '.prettierignore'] : [],
       )
       if (tamper) expect(infrastructure.status).toBe('fail')
+      else {
+        write('src/healthy.ts', 'store.getState()\n')
+        const growth = run(hash)
+        expect(growth.code).toBe(1)
+        expect(growth.report.steps.find(step => step.id === 'structure-ratchet').status).toBe(
+          'fail',
+        )
+      }
     } finally {
       rmSync(fixture, { recursive: true, force: true })
     }

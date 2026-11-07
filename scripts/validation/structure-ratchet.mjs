@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { countGetStateCalls } from './get-state-calls.mjs'
 import { excludedPath, isSource } from './production-source-paths.mjs'
 
 export { isSource } from './production-source-paths.mjs'
@@ -18,6 +19,7 @@ const onlyKeys = (value, keys) => Object.keys(value).every(key => keys.includes(
 
 export function collectStructure(root) {
   const files = {}
+  let getStateCalls = 0
   function visit(directory) {
     for (const entry of fs.readdirSync(path.join(root, directory), { withFileTypes: true })) {
       const file = directory + '/' + entry.name
@@ -25,6 +27,7 @@ export function collectStructure(root) {
         if (!excludedPath(file)) visit(file)
       } else if (entry.isFile() && isSource(file)) {
         const text = fs.readFileSync(path.join(root, file), 'utf8').replace(/\r\n?/g, '\n')
+        getStateCalls += countGetStateCalls(file, text)
         // A terminal newline ends the last physical line; it does not add one.
         const lines = text ? text.split('\n') : []
         if (lines.at(-1) === '') lines.pop()
@@ -41,10 +44,11 @@ export function collectStructure(root) {
       }
     }
   }
-  if (fs.existsSync(path.join(root, 'src'))) visit('src')
+  visit('src')
   return {
-    schemaVersion: 1,
-    metadata: { tool: 'structure', version: 1 },
+    schemaVersion: 2,
+    metadata: { tool: 'structure', version: 2 },
+    getStateCalls,
     files: Object.fromEntries(
       Object.keys(files)
         .sort()
@@ -53,17 +57,24 @@ export function collectStructure(root) {
   }
 }
 
-export function validateBaseline(value) {
+export function validateBaseline(value, legacy = false) {
   const object = item => item !== null && typeof item === 'object' && !Array.isArray(item)
   if (
     !object(value) ||
-    value.schemaVersion !== 1 ||
-    !onlyKeys(value, ['schemaVersion', 'metadata', 'files']) ||
+    !(value.schemaVersion === 2 || (legacy && value.schemaVersion === 1)) ||
+    !onlyKeys(value, [
+      'schemaVersion',
+      'metadata',
+      'files',
+      ...(value.schemaVersion === 2 ? ['getStateCalls'] : []),
+    ]) ||
     !object(value.metadata) ||
     value.metadata.tool !== 'structure' ||
-    value.metadata.version !== 1 ||
+    value.metadata.version !== value.schemaVersion ||
     !onlyKeys(value.metadata, ['tool', 'version']) ||
-    !object(value.files)
+    !object(value.files) ||
+    (value.schemaVersion === 2 &&
+      (!Number.isSafeInteger(value.getStateCalls) || value.getStateCalls < 0))
   )
     fail('Malformed structure baseline')
   for (const [file, debt] of Object.entries(value.files)) {
@@ -86,16 +97,25 @@ export function validateBaseline(value) {
 export function compareStructure(baseline, current) {
   validateBaseline(baseline)
   validateBaseline(current)
-  return Object.entries(current.files).flatMap(([file, debt]) =>
+  const regressions = Object.entries(current.files).flatMap(([file, debt]) =>
     Object.entries(debt).flatMap(([metric, actual]) => {
       const allowed = baseline.files[file]?.[metric] ?? limits[metric]
       return actual > allowed ? [{ file, metric, actual, allowed }] : []
     }),
   )
+  if (current.getStateCalls > baseline.getStateCalls)
+    regressions.push({
+      file: 'src',
+      metric: 'getStateCalls',
+      actual: current.getStateCalls,
+      allowed: baseline.getStateCalls,
+    })
+  return regressions
 }
 
 // Compare every metric first; this sum only proves that a prune is strict.
 const debtSize = value =>
+  value.getStateCalls +
   Object.values(value.files).reduce(
     (total, debt) =>
       total + Object.entries(debt).reduce((sum, [key, count]) => sum + count - limits[key], 0),
@@ -115,25 +135,62 @@ function trustedBaseline(root, base) {
   return { commit, bytes: present ? git(['show', commit + ':' + baselinePath]) : null }
 }
 
+// One reviewed schema transition; remove when supported trusted refs all contain schema 2.
+const migrationOldSha256 = '6d2abbf191d596bd72520e6a2ef49c6342eb86d13bcd7a640b729a3aab2b7857'
+const migrationNewSha256 = 'cbe787731866494f435147aab11b97b11fec7fd7c7af23a1dfff5c804079169a'
+const migrationCap = 174
+const upgrade = (previous, getStateCalls) => ({
+  schemaVersion: 2,
+  metadata: { tool: 'structure', version: 2 },
+  getStateCalls,
+  files: previous.files,
+})
+const monotonic = (previous, submitted) => {
+  if (compareStructure(previous, submitted).length || debtSize(submitted) >= debtSize(previous))
+    fail('Baseline changed: only strict monotonic pruning is allowed')
+}
+
 export function verifyTrust(root, base, bytes, expectedHash) {
   const submitted = validateBaseline(JSON.parse(bytes))
   const trusted = trustedBaseline(root, base)
+  const head = base === 'HEAD' ? trusted : trustedBaseline(root, 'HEAD')
   const baselineSha256 = sha256(bytes)
   let change = 'unchanged'
-  if (trusted.bytes !== null) {
-    const previous = validateBaseline(JSON.parse(trusted.bytes))
-    if (bytes.replaceAll('\r\n', '\n') !== trusted.bytes.replaceAll('\r\n', '\n')) {
-      if (compareStructure(previous, submitted).length || debtSize(submitted) >= debtSize(previous))
-        fail('Baseline changed: only strict monotonic pruning is allowed')
-      change = 'monotonic-prune'
+  for (const anchor of [trusted, head]) {
+    if (anchor.bytes === null) continue
+    let previous = validateBaseline(JSON.parse(anchor.bytes), true)
+    if (previous.schemaVersion === 1) {
+      const migrated = upgrade(previous, migrationCap)
+      if (
+        sha256(json(previous)) !== migrationOldSha256 ||
+        sha256(json(migrated)) !== migrationNewSha256
+      )
+        fail('Unapproved structure schema migration')
+      previous = migrated
+      change = 'schema-migration'
     }
-  } else if (!expectedHash || expectedHash !== baselineSha256) {
-    fail('Baseline absent at trusted commit; explicit bootstrap hash required')
+    if (json(submitted) !== json(previous)) {
+      monotonic(previous, submitted)
+      if (change === 'unchanged') change = 'monotonic-prune'
+    } else if (
+      anchor.bytes.replaceAll('\r\n', '\n') !== bytes.replaceAll('\r\n', '\n') &&
+      change !== 'schema-migration'
+    )
+      fail('Baseline changed: only strict monotonic pruning is allowed')
+  }
+  if (trusted.bytes === null) {
+    if (!expectedHash || expectedHash !== baselineSha256)
+      fail('Baseline requires explicit bootstrap or migration hash')
   }
   return {
     commit: trusted.commit,
     baselineSha256,
-    trust: trusted.bytes === null ? 'explicit-bootstrap-hash' : 'git',
+    trust:
+      trusted.bytes === null
+        ? 'explicit-bootstrap-hash'
+        : change === 'schema-migration'
+          ? 'schema-migration'
+          : 'git',
     baselineChange: change,
   }
 }
@@ -149,6 +206,23 @@ export function runRatchet({
   if (command === 'candidate') {
     const candidate = collectStructure(root)
     return { status: 'candidate', baselineSha256: sha256(json(candidate)), candidate }
+  }
+  if (['migration-candidate', 'migrate'].includes(command)) {
+    const previous = validateBaseline(JSON.parse(fs.readFileSync(filename, 'utf8')), true)
+    if (previous.schemaVersion !== 1) fail('Migration requires a schema 1 baseline')
+    const candidate = upgrade(previous, collectStructure(root).getStateCalls)
+    const bytes = json(candidate)
+    const hash = sha256(bytes)
+    if (command === 'migration-candidate')
+      return { status: 'candidate', baselineSha256: hash, candidate }
+    if (!expectedHash || expectedHash !== hash)
+      fail('Migration requires the reviewed candidate hash')
+    const trust = verifyTrust(root, base, bytes, expectedHash)
+    if (trust.trust !== 'schema-migration') fail('Migration requires a Git-trusted legacy baseline')
+    if (json(candidate.files) !== json(JSON.parse(trustedBaseline(root, base).bytes).files))
+      fail('Migration must preserve every structure allowance')
+    fs.writeFileSync(filename, bytes)
+    return { ...trust, status: 'migrated' }
   }
   if (command === 'bootstrap') {
     if (fs.existsSync(filename)) fail('Bootstrap refuses to overwrite an existing baseline')
@@ -222,5 +296,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     }
   }
   process.stdout.write(json(result))
-  process.exitCode = ['candidate', 'bootstrapped', 'pruned', 'pass'].includes(result.status) ? 0 : 1
+  process.exitCode = ['candidate', 'bootstrapped', 'migrated', 'pruned', 'pass'].includes(
+    result.status,
+  )
+    ? 0
+    : 1
 }

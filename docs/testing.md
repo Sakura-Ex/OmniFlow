@@ -61,7 +61,7 @@ Non-format-clean current files, Prettier-ignored files and config-less isolated 
 
 Reports retain stage, HEAD, source-byte digest, input paths/hashes/times and caller-declared test origin. For a historical frozen report use `--test-origin historical-frozen`; its results do not establish a fresh full-suite pass. Missing or invalid measurements are null with reasons. Production TS/TSX classification and over-300 debt come from the structure tool; getState counts named AST calls (including optional/literal access), without alias/dataflow inference. MenuBar props use the TypeScript checker, including inherited and aliased properties.
 
-Bundle measurement reads the current single Vite module entry and direct stylesheet links from built HTML, excluding lazy chunks. Unsupported static chunk shapes are reported as unavailable. Gzip options and Node/zlib versions are recorded; level-6 historical measurements are not comparable as size reductions. The initial budget records measured bytes, asset hashes and runtime; updates require a deliberately measured/reviewed baseline, never an automatic reset on a warning. Metrics add no structure/type gate or limits to healthy files.
+Bundle measurement reads the current single Vite module entry and direct stylesheet links from built HTML, excluding lazy chunks. Unsupported static chunk shapes are reported as unavailable. Gzip options and Node/zlib versions are recorded; level-6 historical measurements are not comparable as size reductions. The initial budget records measured bytes, asset hashes and runtime; updates require a deliberately measured/reviewed baseline, never an automatic reset on a warning. The report reuses the structure ratchet classification and shared named-call scanner; the structure step enforces its persisted total allowance.
 
 Targeted contracts: `node node_modules/vitest/vitest.mjs run tests/config/source-metrics.test.ts tests/config/review-metrics.test.ts tests/config/review-metrics-wiring.test.ts tests/config/bundle-size.test.ts --project infrastructure`. Fixtures use OS temp, independently of ignored historical evidence.
 
@@ -79,9 +79,11 @@ The mechanical source baseline is applied. Formatting checks now block through `
 
 `scripts/validation/structure-ratchet.mjs` measures physical lines, maximum line length and the count of lines over 120 characters in production `src/**/*.{ts,tsx}`. Tests/specs, declarations, generated paths, fixtures and the entire `src/common/i18n/` directory are excluded. CRLF/LF and the presence of a terminal newline do not inflate the measurements.
 
-Normal limits are 300 lines, 120 characters and zero long lines. `structure-baseline.json` stores only above-limit metrics. Each allowance is the greater of its normal limit and approved debt: healthy files and healthy metrics on indebted files can grow within the normal limits. “No new/increased debt” therefore does not freeze healthy file sizes. New above-limit metrics fail, including untracked production additions.
+Normal limits are 300 lines, 120 characters and zero long lines. `structure-baseline.json` schema 2 stores above-limit file metrics and a separate total `getStateCalls` allowance. Each allowance is the greater of its normal limit and approved debt: healthy files and healthy metrics on indebted files can grow within the normal limits. “No new/increased debt” therefore does not freeze healthy file sizes. New above-limit metrics fail, including untracked production additions.
 
-Checks never rewrite the baseline. Explicit `prune` records improvements or removes deleted/fixed debt only when no metric increases and at least one allowance strictly decreases. Once pruned, recurrence beyond the reduced allowance fails. P3 reductions use this same workflow.
+The total counts named AST calls through the shared scanner, including optional and literal access, across the same production files. Comments and strings contribute zero; aliases and dynamic keys retain the report scanner semantics. Missing source or invalid TypeScript fails the check. The initial total allowance is 174; the direct Canvas target below 40 remains a separate acceptance measurement.
+
+Checks never rewrite the baseline. Explicit `prune` records improvements or removes deleted/fixed debt only when no file metric or total increases and at least one allowance strictly decreases. Zero is a valid total allowance. Once pruned, recurrence beyond the reduced allowance fails. P3 reductions use this same workflow.
 
 Initial adoption uses an ignored candidate and human review of its canonical `baselineSha256`, followed by explicit bootstrap to an absent target:
 
@@ -94,7 +96,9 @@ node scripts/quality-gate.mjs --expected-structure-baseline-sha256 <reviewed-has
 node scripts/validation/structure-ratchet.mjs prune
 ```
 
-The quality option forwards only to the structure tool. Its hash authorizes first introduction only when the selected trusted commit has no structure baseline; it cannot replace existing Git-trusted allowances. Bootstrap refuses an existing target or a baseline already trusted by Git. Subsequent changes require strict monotonic pruning. No bootstrap hash is pinned in package scripts.
+The one-time schema 1 → 2 migration preserves every existing file allowance and measures the total with `migration-candidate`, then writes with `migrate --expected-baseline-sha256 <reviewed-hash>`. The reviewed canonical identity pair is fixed in the tool; arbitrary hashes, schema rollback and repeated migration fail. For a selected schema 1 base, checks validate that pair and compare against its approved total; HEAD can only tighten those allowances. Retain this migration until all supported trusted bases contain schema 2. Checks recognize the fixed approved pair before adoption is committed; the migration write requires its reviewed candidate hash.
+
+The quality option forwards only to the structure tool. Its hash authorizes first introduction or the fixed reviewed schema migration; Git-trusted allowances continue to constrain every check. Bootstrap refuses an existing target or a baseline already trusted by Git. Subsequent changes require strict monotonic pruning. No bootstrap hash is pinned in package scripts.
 
 Both ratchets receive the unchanged `QUALITY_BASE_REF` (local default `HEAD`). CI whose real selected base predates the structure baseline fails without explicit bootstrap trust; report that adoption failure and retain the selected base. Local hash-verified checks do not establish a hosted CI pass.
 

@@ -1,9 +1,10 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "metadata": {
     "tool": "structure",
-    "version": 1
+    "version": 2
   },
+  "getStateCalls": 174,
   "files": {
     "src/App.tsx": {
       "lines": 1124

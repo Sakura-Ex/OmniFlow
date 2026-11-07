@@ -218,3 +218,84 @@ it('uses the CLI fixture root, reviewed candidate hash and Git trust without EOL
   expect(invoke('check', '--report', baselinePath).code).toBe(1)
   expect(p.read()).toBe(bytes)
 })
+
+it('ratchets the full production named-call total including zero without offsetting file debt', () => {
+  const p = project({ 'src/a.ts': 'store.getState()\n', 'src/large.ts': source(302) })
+  p.bootstrap()
+  const original = p.read()
+  p.write('src/new.ts', '(store?.["getState"])?.()\n')
+  expect(p.run().regressions).toContainEqual({
+    file: 'src',
+    metric: 'getStateCalls',
+    actual: 2,
+    allowed: 1,
+  })
+  p.write('src/large.ts', source(301))
+  expect(() => p.run({ command: 'prune' })).toThrow('new or increased')
+  p.write('src/new.ts', '')
+  p.write('src/a.ts', '// store.getState()\n')
+  p.write('src/large.ts', source(303))
+  expect(() => p.run({ command: 'prune' })).toThrow('new or increased')
+  p.write('src/large.ts', source(302))
+  expect(p.run().status).toBe('pass')
+  expect(p.read()).toBe(original)
+  expect(p.run({ command: 'prune' }).status).toBe('pruned')
+  expect(JSON.parse(p.read()).getStateCalls).toBe(0)
+  const pruned = p.read()
+  const old = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: p.root, encoding: 'utf8' }).trim()
+  p.commit()
+  p.write('src/a.ts', 'store.getState()\n')
+  expect(p.run({ base: old }).status).toBe('regression')
+  const increased = JSON.stringify({ ...JSON.parse(p.read()), getStateCalls: 1 })
+  p.write(baselinePath, increased)
+  expect(() => p.run({ base: old, expectedHash: sha256(increased) })).toThrow('Baseline changed')
+  for (const count of [undefined, null, -1, 0.5, Number.MAX_SAFE_INTEGER + 1])
+    expect(() => validateBaseline({ ...JSON.parse(original), getStateCalls: count })).toThrow(
+      'Malformed',
+    )
+  p.write(baselinePath, pruned)
+  p.write('src/a.ts', 'const =')
+  expect(() => p.run()).toThrow('Invalid TypeScript')
+  fs.rmSync(path.join(p.root, 'src'), { recursive: true })
+  expect(() => p.run()).toThrow()
+})
+
+it('migrates only the reviewed legacy identity and preserves its file allowances across old bases', () => {
+  const legacy = fs.readFileSync(
+    new URL('../../fixtures/validation/structure-baseline-v1.json', import.meta.url),
+    'utf8',
+  )
+  const p = project({ [baselinePath]: legacy, 'src/a.ts': 'store.getState()\n'.repeat(174) })
+  const old = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: p.root, encoding: 'utf8' }).trim()
+  const candidate = p.run({ command: 'migration-candidate' })
+  expect(candidate.candidate.files).toEqual(JSON.parse(legacy).files)
+  expect(() => p.run({ command: 'migrate' })).toThrow('reviewed candidate hash')
+  expect(() => p.run({ command: 'migrate', expectedHash: 'fake' })).toThrow(
+    'reviewed candidate hash',
+  )
+  expect(p.read()).toBe(legacy)
+  const hash = candidate.baselineSha256
+  expect(p.run({ command: 'migrate', expectedHash: hash }).status).toBe('migrated')
+  expect(p.run().status).toBe('pass')
+  expect(p.run({ expectedHash: hash }).status).toBe('pass')
+  expect(() => p.run({ command: 'migrate', expectedHash: hash })).toThrow('schema 1')
+  expect(() => p.run({ command: 'prune', expectedHash: hash })).toThrow('trusted by Git')
+  p.commit()
+  expect(p.run({ base: old }).status).toBe('pass')
+  const migrated = p.read()
+  p.write(baselinePath, JSON.stringify({ ...JSON.parse(migrated), getStateCalls: 175 }))
+  const raised = p.read()
+  expect(() => p.run({ base: old, expectedHash: sha256(raised) })).toThrow('Baseline changed')
+  p.commit()
+  expect(() => p.run({ base: old, expectedHash: sha256(raised) })).toThrow('Baseline changed')
+  p.write(baselinePath, legacy)
+  expect(() => p.run({ base: old, expectedHash: sha256(legacy) })).toThrow('Malformed')
+  const altered = JSON.parse(legacy)
+  altered.files['src/App.tsx'].lines++
+  p.write(baselinePath, JSON.stringify(altered))
+  p.commit()
+  const unapproved = p.run({ command: 'migration-candidate' })
+  expect(() => p.run({ command: 'migrate', expectedHash: unapproved.baselineSha256 })).toThrow(
+    'Unapproved',
+  )
+})
