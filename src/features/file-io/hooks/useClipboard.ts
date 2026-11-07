@@ -31,6 +31,11 @@ import type { GraphNode as Node } from '@/common/types/graphNode'
 import { deepClone, stripState } from '@/features/canvas/canvas.utils'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { ClipboardSession, clipboardWriter, type ClipboardWriteTicket } from '../clipboardSession'
+import {
+  captureCutSnapshot,
+  sameCutSnapshot,
+  type ClipboardCutSnapshot,
+} from '../clipboardCutSnapshot'
 
 /** Shape of the clipboard serialisation payload. */
 type ClipboardPayload = PersistedCanvasDocument
@@ -89,61 +94,6 @@ function reviewKey(plan: ClipboardPastePlan, resolved: ResolvedClipboardPaste): 
   })
 }
 
-/** Authoritative state captured by one cut operation. */
-type ClipboardCutSnapshot = {
-  nodes: Node[]
-  edges: Edge[]
-  recipes: ReturnType<typeof useRecipeStore.getState>['recipes']
-  canvasNodes: ReturnType<typeof useCanvasStore.getState>['nodes']
-  canvasEdges: ReturnType<typeof useCanvasStore.getState>['edges']
-  canvasGroups: ReturnType<typeof useCanvasStore.getState>['groups']
-  networkConfiguration: ReturnType<typeof useCanvasStore.getState>['networkConfiguration']
-  registry: ReturnType<typeof useGlobalResourceTable.getState>
-  environment: ReturnType<typeof useSettingsStore.getState>['units']
-}
-
-/** Capture every authoritative object a cut is allowed to delete.
- * @param nodesRef - Current command-surface node array.
- * @param edgesRef - Current command-surface edge array.
- * @returns A snapshot of all state owned by the cut.
- */
-function captureCutSnapshot(
-  nodesRef: MutableRefObject<Node[]>,
-  edgesRef: MutableRefObject<Edge[]>,
-): ClipboardCutSnapshot {
-  const canvas = useCanvasStore.getState()
-  return {
-    nodes: nodesRef.current,
-    edges: edgesRef.current,
-    recipes: useRecipeStore.getState().recipes,
-    canvasNodes: canvas.nodes,
-    canvasEdges: canvas.edges,
-    canvasGroups: canvas.groups,
-    networkConfiguration: canvas.networkConfiguration,
-    registry: useGlobalResourceTable.getState(),
-    environment: useSettingsStore.getState().units,
-  }
-}
-
-/** Compare a delayed cut with the current document without mutating either.
- * @param left - State captured when the cut started.
- * @param right - State presented when the cut resumes.
- * @returns Whether every authoritative object still matches.
- */
-function sameCutSnapshot(left: ClipboardCutSnapshot, right: ClipboardCutSnapshot): boolean {
-  return (
-    left.nodes === right.nodes &&
-    left.edges === right.edges &&
-    left.recipes === right.recipes &&
-    left.canvasNodes === right.canvasNodes &&
-    left.canvasEdges === right.canvasEdges &&
-    left.canvasGroups === right.canvasGroups &&
-    left.networkConfiguration === right.networkConfiguration &&
-    left.registry === right.registry &&
-    left.environment === right.environment
-  )
-}
-
 /**
  * Provides clipboard operations — copy, cut, paste, and duplicate — for
  * selected nodes and edges.
@@ -172,6 +122,12 @@ export function useClipboard({
   requestDocumentEdit,
   runDocumentOperation,
 }: UseClipboardParams) {
+  const dumpAll = useRecipeStore(state => state.dumpAll)
+  const setEnvironment = useSettingsStore(state => state.setEnvironment)
+  const restoreRegistry = useGlobalResourceTable(state => state.restore)
+  const setNetworkConfiguration = useCanvasStore(state => state.setNetworkConfiguration)
+  const setRecipe = useRecipeStore(state => state.setRecipe)
+  const setGroups = useCanvasStore(state => state.setGroups)
   const [session] = useState(
     () => new ClipboardSession<unknown, ClipboardCutSnapshot>(sameCutSnapshot),
   )
@@ -218,7 +174,7 @@ export function useClipboard({
       const { selectedNodes, selectedEdges } = collectSelection()
       if (selectedNodes.length === 0) return null
 
-      const recipes = useRecipeStore.getState().dumpAll()
+      const recipes = dumpAll()
       const copiedRecipes: Record<string, RecipeNodeData> = {}
       const enrichedNodes = selectedNodes.map(node => {
         if (node.type === 'recipeNode') {
@@ -267,7 +223,7 @@ export function useClipboard({
       alert(error instanceof Error ? error.message : String(error))
       return null
     }
-  }, [collectSelection])
+  }, [collectSelection, dumpAll])
 
   const writePayload = useCallback(
     async (ticket: ClipboardWriteTicket, payload: ClipboardPayload): Promise<boolean> => {
@@ -314,9 +270,9 @@ export function useClipboard({
       const mergedEdges = [...clearedEdges, ...nextEdges]
 
       commitEdit(() => {
-        useSettingsStore.getState().setEnvironment(payload.environment)
-        useGlobalResourceTable.getState().restore(payload.registry)
-        useCanvasStore.getState().setNetworkConfiguration({
+        setEnvironment(payload.environment)
+        restoreRegistry(payload.registry)
+        setNetworkConfiguration({
           ...current,
           ports: { ...current.ports, ...copied.ports },
           machines: { ...current.machines, ...copied.machines },
@@ -325,22 +281,31 @@ export function useClipboard({
           if (node.type === 'recipeNode' && node.data) {
             const recipe = cloned.recipes[node.id]
             if (!recipe) throw new Error(`Missing cloned recipe: ${node.id}`)
-            useRecipeStore.getState().setRecipe(node.id, recipe)
+            setRecipe(node.id, recipe)
           }
         })
         setNodes(mergedNodes)
         setEdges(mergedEdges)
-        useCanvasStore
-          .getState()
-          .setGroups([
-            ...useCanvasStore.getState().groups,
-            ...cloneNodeGroups(payload.ui.groups ?? [], cloned.nodeIds),
-          ])
+        setGroups([
+          ...useCanvasStore.getState().groups,
+          ...cloneNodeGroups(payload.ui.groups ?? [], cloned.nodeIds),
+        ])
       })
       nodesRef.current = mergedNodes
       edgesRef.current = mergedEdges
     },
-    [edgesRef, nodesRef, setEdges, setNodes, commitEdit],
+    [
+      edgesRef,
+      nodesRef,
+      setEdges,
+      setNodes,
+      commitEdit,
+      setEnvironment,
+      restoreRegistry,
+      setNetworkConfiguration,
+      setRecipe,
+      setGroups,
+    ],
   )
 
   const handlePaste = useCallback(async () => {
