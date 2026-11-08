@@ -7,14 +7,9 @@ import { CanvasScene } from '@/app/workspace/CanvasScene'
 import { useTranslation } from '@/common/i18n'
 import { DocumentEditProvider } from '@/common/components/DocumentEditContext'
 import { useDocumentSession } from '@/app/document/useDocumentSession'
-import { DocumentDialogs } from '@/app/document/DocumentDialogs'
+import { WorkspaceDialogs } from '@/app/workspace/WorkspaceDialogs'
 import { replaceEndpointBoundaries } from '@/features/calculation/endpointBoundary'
 import type { Boundary } from '@/features/calculation/networkConfig'
-import { ProductHelpDialog } from '@/app/components/ProductHelpDialog'
-import { ConstructionReportDialog } from '@/app/workspace/ConstructionReportDialog'
-import { ExampleDialog } from '@/app/workspace/ExampleDialog'
-import { ParameterScanDialog } from '@/app/workspace/ParameterScanDialog'
-import { ConstraintTrialDialog } from '@/app/workspace/ConstraintTrialDialog'
 import { WorkspaceNotices } from '@/app/workspace/WorkspaceNotices'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactFlowInstance, Edge as RFEdge } from 'reactflow'
@@ -34,8 +29,6 @@ import { useCalculation } from '@/features/calculation/hooks/useCalculation'
 import { useNodeOperations } from '@/features/recipe/hooks/useNodeOperations'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { MenuBar } from '@/app/components/MenuBar'
-import { SettingsPage } from '@/app/components/SettingsPage'
-import { ShortcutHelp } from '@/app/components/ShortcutHelp'
 import {
   initialNodes,
   initialEdges,
@@ -46,9 +39,7 @@ import { normalizeCanvasNode } from '@/features/canvas/canvas.validators'
 import type { RecipeInstantiationPlan } from '@/features/recipe-library/instantiation'
 import { instantiateLibrarySelection as applyLibrarySelection } from '@/app/document/instantiateLibrarySelection'
 import { useEditorGuard } from '@/app/workspace/useEditorGuard'
-import { NetworkTraceDialog } from '@/app/workspace/NetworkTraceDialog'
 import { NetworkOverviewPanel } from '@/app/workspace/NetworkOverviewPanel'
-import { RecipeSupplyDialog } from '@/app/workspace/RecipeSupplyDialog'
 import type { RecipeSupplyAddress } from '@/features/recipe-library/recipeSupply'
 import { useNetworkInspection } from '@/app/workspace/useNetworkInspection'
 import { useProblemLocation } from '@/app/workspace/useProblemLocation'
@@ -334,64 +325,44 @@ export default function App() {
     <DocumentEditProvider value={commitEdit}>
       <main className="app-shell" data-theme={theme}>
         <section className="canvas-shell">
-          {shell.showSettings && (
-            <SettingsPage theme={theme} toggleTheme={toggleTheme} onClose={shell.closeSettings} />
-          )}
-          <DocumentDialogs
+          <WorkspaceDialogs
             pasteReview={clipboard.pasteReview}
             file={file}
             document={documentFacade}
             guard={guard}
             session={documentSession}
-          />
-          {shell.helpPage && <ProductHelpDialog page={shell.helpPage} onClose={shell.closeHelp} />}
-          {view.showConstructionReport && (
-            <ConstructionReportDialog onClose={view.closeConstructionReport} />
-          )}
-          {supplyTarget && (
-            <RecipeSupplyDialog
-              address={supplyTarget}
-              getPosition={getViewportCenter}
-              onInstantiate={instantiateLibrarySelection}
-              onClose={() => setSupplyTarget(null)}
-            />
-          )}
-          {file.showExamples && (
-            <ExampleDialog
-              onClose={file.closeExamples}
-              onLoad={id => {
-                const loaded = handleLoadExample(id)
-                if (loaded) setLoadedGraphToFit(useCanvasStore.getState().nodes)
-                return loaded
-              }}
-            />
-          )}
-          {view.showParameterScan && <ParameterScanDialog onClose={view.closeParameterScan} />}
-          {trialLimit !== null && (
-            <ConstraintTrialDialog
-              limitId={trialLimit || undefined}
-              request={guard.request}
-              onClose={() => setTrialLimit(null)}
-            />
-          )}
-          {select.traceMode && (
-            <NetworkTraceDialog
-              mode={select.traceMode}
-              includeGlobalBus={select.includeGlobalBus}
-              viewport={select.traceViewport}
-              request={guard.request}
-              onClose={select.closeTrace}
-            />
-          )}
-          {shell.showShortcuts && (
-            <ShortcutHelp commands={registry.helpCommands} onClose={shell.closeShortcuts} />
-          )}
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="application/json"
-            onChange={handleImportSelection}
-            style={{ display: 'none' }}
+            shell={shell}
+            view={view}
+            select={select}
+            theme={theme}
+            toggleTheme={toggleTheme}
+            helpCommands={registry.helpCommands}
+            onLoadExample={id => {
+              const loaded = handleLoadExample(id)
+              if (loaded) setLoadedGraphToFit(useCanvasStore.getState().nodes)
+              return loaded
+            }}
+            supply={
+              supplyTarget
+                ? {
+                    address: supplyTarget,
+                    getPosition: getViewportCenter,
+                    onInstantiate: instantiateLibrarySelection,
+                    onClose: () => setSupplyTarget(null),
+                  }
+                : null
+            }
+            trial={
+              trialLimit !== null
+                ? {
+                    limitId: trialLimit || undefined,
+                    request: guard.request,
+                    onClose: () => setTrialLimit(null),
+                  }
+                : null
+            }
+            fileInputRef={fileInputRef}
+            onImportSelection={handleImportSelection}
           />
           <div className={workspaceStyles.workspace}>
             <WorkspaceBrowser

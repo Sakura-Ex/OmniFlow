@@ -252,7 +252,9 @@ Named-document tests cover independent same-name copies, current-format validati
 
 Named-save baseline regression starts from saved A, delays saving edited B, applies A within the same named target, then completes the B write. It uses the real save-baseline comparison to verify A now requires leave confirmation; switching to an independent document still isolates the late write. Browser validation added one node to the blank named copy, used ordinary Save, acknowledged its success message and confirmed the same document's stored preview showed one node without creating another copy.
 
-`fileCommands.integration.test.tsx` 与 App 共用真实 DocumentDialogs 的粘贴审查、草稿确认和 File 窗口组合。菜单／键盘跨 TPS 粘贴回归覆盖同一审查 DOM、选择与焦点保留、footer／native cancel 的完成与重试、审查后新草稿的取消／保存失败，以及保存改变环境后的重新审查；粘贴提交保留目标 TPS，并可一次撤销／重做。原恢复、情景、本地文档及底层剪贴板合同继续保留。jsdom 的 native dialog shim 只验证可观察的生命周期调用，浏览器 top layer、焦点和布局仍需实际验收。
+`fileCommands.integration.test.tsx` 与 App 共用真实 WorkspaceDialogs，包含 DocumentDialogs 的粘贴审查、草稿确认和 File 窗口。菜单／键盘跨 TPS 粘贴回归覆盖同一审查 DOM、选择与焦点保留、footer／native cancel 的完成与重试、审查后新草稿的取消／保存失败，以及保存改变环境后的重新审查；粘贴提交保留目标 TPS，并可一次撤销／重做。原恢复、情景、本地文档及底层剪贴板合同继续保留。
+
+该真实命令夹具还覆盖 Settings 授权后的实际挂载、同一 history transaction 的 TPS 提交与完整撤销／重做、主题更新时保留 modal 和 input、脏草稿拒绝关闭、Help／Shortcuts 的关闭重开与 native cancel，以及 Examples 拒绝替换后保留选择、成功替换与历史清理。延迟导入继续检查同一常驻 input 和原授权／读取合同。独立窗口套件保留其异步、过期和回滚覆盖；jsdom shim 验证可观察的 modal 调用与 DOM，浏览器 top layer、原生文件选择、最终焦点和布局仍需实际验收。
 
 The production build retains its main-bundle warning. SciPy warns that the server-owned `threads` option is forwarded to HiGHS; runtime tests verify that forwarding. Neither warning is suppressed. Historical test totals, screenshots and per-step reports live in Git, not in this guide.
 

@@ -64,7 +64,9 @@ Add 的节点／配方创建与快照历史继续由 `useCanvasOperations` 管�
 
 `src/common/components/useModalDialog.ts` 同步受控的原生 modal 生命周期，帮助、草稿离开确认、示例、建设清单、参数扫描、情景、恢复、本地文档、约束试算、网络追踪、配方补齐和粘贴审查窗口已复用。`modal` 只决定原生打开／释放，不决定内容挂载或表单状态；cancel 阻止默认关闭后调用当前 owner 请求，是否允许离开及异步操作仍由 owner 决定。hook 不设置 busy、关闭锁、遮罩关闭或原生 close 业务回调。初始焦点可指定，清理时默认同步恢复仍连接的原焦点，也可由当前恢复策略选择目标或返回 null；回调变化不重开窗口。草稿确认清理显式释放 modal 后保持同步焦点恢复，`useEditorGuard` 原有后续 RAF 再决定字段焦点。粘贴审查打开后将焦点放在首个 footer 按钮；选择和回调更新不重新打开或抢回焦点，规划、确认时重读及异步授权仍由 `useClipboard` 负责。
 
-`src/app/document/DocumentDialogs.tsx` 为 App 与真实命令集成夹具按粘贴审查、草稿离开确认、情景、恢复、本地文档的顺序组合相邻窗口。fragment 直接使用已有剪贴板审查 props、guard 的窄 UI 状态与动作，以及原 File 状态、facade 动作和 session 身份读取；各 owner 继续管理决策、异步生命周期与提交。Recovery 信号仅在窗口条件成立的渲染阶段读取，情景快照解包后调用同一同步应用入口；本地文档按任务 mode 使用 key 重挂载并中止旧任务。App 继续创建唯一文档 owner，示例与文件 input 保留在原组合位置。
+`src/app/workspace/WorkspaceDialogs.tsx` 为 App 与真实命令集成夹具组合顶层窗口与常驻文件 input，依次呈现设置、DocumentDialogs、帮助、建设清单、配方补齐、示例、参数扫描、约束试算、网络追踪和快捷键帮助。fragment 保留原 DOM 层级和分支顺序，通过窄 UI 状态及实际 child props 连接既有 owner；App 保留全部状态、refs、领域动作，以及示例成功后读取当前图并请求适应视野的事件。夹具使用自己的同一 history transaction 提供 DocumentEditProvider，并接入真实主题 owner。
+
+`src/app/document/DocumentDialogs.tsx` 在该组合内按粘贴审查、草稿离开确认、情景、恢复、本地文档的顺序连接相邻窗口。fragment 直接使用已有剪贴板审查 props、guard 的窄 UI 状态与动作，以及原 File 状态、facade 动作和 session 身份读取；各 owner 继续管理决策、异步生命周期与提交。Recovery 信号仅在窗口条件成立的渲染阶段读取，情景快照解包后调用同一同步应用入口；本地文档按任务 mode 使用 key 重挂载并中止旧任务。
 
 参数扫描、情景、恢复、本地文档、约束试算和配方补齐的异步状态与取消仍归组件 owner，其 effect 在 modal hook 前建立，清理先使请求失效并中止／取消订阅，再释放 modal 和恢复焦点。扫描、情景比较和约束试算保留运行中直接关闭；情景仅持久写入 busy 拒绝关闭，本地文档、恢复与配方补齐保留同步 busy 检查，补齐的初始加载仍允许关闭。约束试算保留运行与应用的独立信号；它与恢复在草稿取消、保存失败或放弃失败时立即原生关闭，并通过事件时读取的恢复策略让清理不抢回入口焦点。此释放与后续 guard 焦点处理属于不同阶段。
 

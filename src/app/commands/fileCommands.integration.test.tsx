@@ -1,7 +1,9 @@
 import 'fake-indexeddb/auto'
 import * as shortcutHelp from '../components/ShortcutHelp'
 import * as commandDispatch from './command'
-import { ShortcutHelp } from '../components/ShortcutHelp'
+import { WorkspaceDialogs } from '../workspace/WorkspaceDialogs'
+import { DocumentEditProvider } from '@/common/components/DocumentEditContext'
+import { useTheme } from '@/hooks/useTheme'
 import type { CommandRegistry } from './registry'
 import { createLocalDocument } from '@/features/file-io/localDocuments'
 import { saveDocumentRecovery } from '@/features/file-io/documentRecovery'
@@ -14,13 +16,10 @@ import { compilerFixture } from '../../../fixtures/compiler/cases'
 import { CoreResultSummary } from '@/features/canvas/components/CoreResultSummary'
 import { useEdgeDisplayStore } from '@/features/settings/edgeDisplay.store'
 import { calculationDocumentKey } from '@/features/calculation/calculationSession'
-import { ConstructionReportDialog } from '../workspace/ConstructionReportDialog'
-import { ParameterScanDialog } from '../workspace/ParameterScanDialog'
 // @vitest-environment jsdom
 import { fixtureValue } from '../../../fixtures/assertions'
 import { dispatchCommand } from './command'
 import type { Edge, FitViewOptions, Node, ReactFlowInstance } from 'reactflow'
-import { NetworkTraceDialog } from '../workspace/NetworkTraceDialog'
 import { useClipboard } from '@/features/file-io/hooks/useClipboard'
 import { readCanvasDocument } from '@/features/file-io/canvasDocument'
 import { useCanvasOperations } from '@/features/canvas/hooks/useCanvasOperations'
@@ -51,7 +50,6 @@ import { MenuBar } from '../components/MenuBar'
 import { useDocumentSession } from '../document/useDocumentSession'
 import { runAuthorizedDocumentOperation } from '../document/authorizedDocumentOperation'
 import { useEditorGuard } from '../workspace/useEditorGuard'
-import { DocumentDialogs } from '../document/DocumentDialogs'
 import { useKeyboardShortcuts } from './useKeyboardShortcuts'
 import { canvasShortcuts } from './shortcutMetadata'
 import { shortcutLabel } from '../components/shortcutLabel'
@@ -95,7 +93,13 @@ const clipboardCompletions = vi.fn<(operation: Promise<void>) => Promise<void>>(
 let view: ReturnType<typeof mount> | undefined
 const readText = vi.fn<() => Promise<string>>()
 const writeText = vi.fn<(text: string) => Promise<void>>()
+const themeKey = 'omniflow.theme.v1'
+let previousTheme: { attribute: string | null; stored: string | null }
 beforeEach(async () => {
+  previousTheme = {
+    attribute: document.documentElement.getAttribute('data-theme'),
+    stored: localStorage.getItem(themeKey),
+  }
   useWorkspacePreferences.setState({ objects: true, properties: false })
   vi.mocked(requestCalculation).mockReset()
   viewFlow.fitView.mockClear()
@@ -131,6 +135,10 @@ beforeEach(async () => {
 })
 afterEach(() => {
   view?.unmount()
+  if (previousTheme.attribute === null) document.documentElement.removeAttribute('data-theme')
+  else document.documentElement.setAttribute('data-theme', previousTheme.attribute)
+  if (previousTheme.stored === null) localStorage.removeItem(themeKey)
+  else localStorage.setItem(themeKey, previousTheme.stored)
   useWorkspacePreferences.setState(initialPanels, true)
   useCanvasStore.setState(initialCanvas, true)
   useSettingsStore.setState(initialSettings, true)
@@ -148,6 +156,7 @@ afterEach(() => {
  */
 function Harness({ calculate = async () => {} }: { calculate?: () => Promise<void> }) {
   const canvas = useCanvasStore()
+  const { theme, toggleTheme } = useTheme()
   const currentGuard = useEditorGuard()
   const currentHistory = useUndoRedo({ setNodes: canvas.setNodes, setEdges: canvas.setEdges })
   const currentSession = useDocumentSession()
@@ -287,11 +296,7 @@ function Harness({ calculate = async () => {} }: { calculate?: () => Promise<voi
     snapshotApplied(nodesRef.current, edgesRef.current)
   }
   return (
-    <>
-      <input ref={fileInputRef} type="file" data-import onChange={file.handleImportSelection} />
-      {shellMenu.showShortcuts && (
-        <ShortcutHelp commands={registry.helpCommands} onClose={shellMenu.closeShortcuts} />
-      )}
+    <DocumentEditProvider value={currentHistory.commitEdit}>
       <MenuBar
         registry={registry}
         status={{ kind: canvas.calculationStatus }}
@@ -318,25 +323,21 @@ function Harness({ calculate = async () => {} }: { calculate?: () => Promise<voi
       <CoreResultSummary showDetails={viewMenu.showResults} onShowDetails={viewMenu.openResults} />
       <output data-view-results>{String(viewMenu.showResults)}</output>
       <output data-problem-request>{viewMenu.problemBrowserRequest}</output>
-      {viewMenu.showConstructionReport && (
-        <ConstructionReportDialog onClose={viewMenu.closeConstructionReport} />
-      )}
-      {viewMenu.showParameterScan && <ParameterScanDialog onClose={viewMenu.closeParameterScan} />}
       {arrangeMenu.layoutFailure && (
         <output data-layout-failure>{arrangeMenu.layoutFailure}</output>
       )}
-      {select.traceMode && (
-        <NetworkTraceDialog
-          mode={select.traceMode}
-          includeGlobalBus={select.includeGlobalBus}
-          viewport={select.traceViewport}
-          request={currentGuard.request}
-          onClose={select.closeTrace}
-        />
-      )}
-      <DocumentDialogs
+      <WorkspaceDialogs
         pasteReview={clipboard.pasteReview}
         file={fileMenu}
+        shell={shellMenu}
+        view={viewMenu}
+        select={select}
+        theme={theme}
+        toggleTheme={toggleTheme}
+        helpCommands={registry.helpCommands}
+        onLoadExample={file.handleLoadExample}
+        fileInputRef={fileInputRef}
+        onImportSelection={file.handleImportSelection}
         document={{
           handleSaveAs: name => (pendingIO = file.handleSaveAs(name)),
           handleOpenLocalDocument: (id, signal) =>
@@ -347,7 +348,7 @@ function Harness({ calculate = async () => {} }: { calculate?: () => Promise<voi
         guard={currentGuard}
         session={currentSession}
       />
-    </>
+    </DocumentEditProvider>
   )
 }
 
@@ -849,7 +850,7 @@ it.each(['discard', 'cancel'] as const)(
       identity = session.getDocumentIdentity(),
       incoming = structuredClone(before)
     incoming.environment.ticksPerSecond = 40
-    const input = required<HTMLInputElement>('input[data-import]'),
+    const input = required<HTMLInputElement>('input[type="file"]'),
       selected = new File(['{}'], 'deferred.json')
     Object.defineProperty(input, 'files', { configurable: true, value: [selected] })
     const readers: FileReader[] = []
@@ -871,6 +872,7 @@ it.each(['discard', 'cancel'] as const)(
     })
     expect(guard.getSnapshot().asking).toBe(true)
     expect(read).not.toHaveBeenCalled()
+    expect(required('input[type="file"]')).toBe(input)
     expect(captureDocument()).toEqual(before)
     click(button(t(decision === 'discard' ? 'workspace.discard' : 'workspace.keepEditing')))
     if (decision === 'cancel') {
@@ -892,6 +894,7 @@ it.each(['discard', 'cancel'] as const)(
       expect(closeNetworkInspection).toHaveBeenCalledOnce()
       expect(clearProblemLocation).toHaveBeenCalledOnce()
     }
+    expect(required('input[type="file"]')).toBe(input)
   },
 )
 
@@ -913,7 +916,7 @@ it.each(['local-open', 'import'] as const)(
     for (const reason of ['cancelled', 'save-failed', 'discard-failed'] as const) {
       act(() => guard.register(null))
       if (entry === 'import') {
-        const input = required<HTMLInputElement>('input[data-import]')
+        const input = required<HTMLInputElement>('input[type="file"]')
         Object.defineProperty(input, 'files', {
           configurable: true,
           value: [new File(['{}'], 'line.json')],
@@ -2909,17 +2912,21 @@ it.each(['menu', 'planning'] as const)(
     expect(dispatch.mock.calls.at(-1)?.[0]).toBe(settings)
     expect(guard.getSnapshot().asking).toBe(true)
     expect(shell.showSettings).toBe(false)
+    expect(document.querySelector('#application-settings')).toBeNull()
     click(button(t('workspace.keepEditing')))
     expect(shell.showSettings).toBe(false)
     open()
     click(button(t('workspace.saveContinue')))
     await eventually(() => expect(guard.getSnapshot().failed).toBe(true))
     expect(shell.showSettings).toBe(false)
+    expect(document.querySelector('#application-settings')).toBeNull()
     open()
     click(button(t('workspace.discard')))
     expect(shell.showSettings).toBe(true)
+    expect(required<HTMLDialogElement>('#application-settings').open).toBe(true)
     act(() => shell.closeSettings())
     expect(shell.showSettings).toBe(false)
+    expect(document.querySelector('#application-settings')).toBeNull()
     expect(captureDocument()).toEqual(before)
     expect(history.canUndo).toBe(false)
     expect(draft.save).toHaveBeenCalledOnce()
@@ -2948,6 +2955,7 @@ it('opens Settings after a real draft save and keeps that edit as exactly one un
   expect(shell.showSettings).toBe(false)
   click(button(t('workspace.saveContinue')))
   await eventually(() => expect(shell.showSettings).toBe(true))
+  expect(required<HTMLDialogElement>('#application-settings').open).toBe(true)
   expect(save).toHaveBeenCalledOnce()
   const after = captureDocument()
   expect(after).not.toEqual(before)
@@ -2960,6 +2968,83 @@ it('opens Settings after a real draft save and keeps that edit as exactly one un
   expect(history.canUndo).toBe(false)
   invokeHistory('redo', 'menu')
   expect(captureDocument()).toEqual(after)
+})
+
+it('shares real Settings transactions and preserves the modal and import input across owner updates', () => {
+  seedArrange(1)
+  view = mount(<Harness />)
+  const before = captureDocument()
+  const input = required('input[type="file"]')
+  click(required('#canvas-menu-trigger-settings'))
+  const dialog = required<HTMLDialogElement>('#application-settings')
+  expect(dialog.parentElement).toBe(view.host)
+  expect(dialog.nextElementSibling).toBe(input)
+  const nextTheme = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'
+  click(button(t(`action.${nextTheme}`)))
+  expect(document.documentElement.dataset.theme).toBe(nextTheme)
+  expect(localStorage.getItem(themeKey)).toBe(nextTheme)
+  expect(required('#application-settings')).toBe(dialog)
+  expect(modal.show).toHaveBeenCalledExactlyOnceWith(dialog)
+  expect(required('input[type="file"]')).toBe(input)
+  click(button(t('settings.units')))
+  const tps = required<HTMLInputElement>(`input[aria-label="${t('canvas.ticksPerSecond')}"]`)
+  act(() => tps.focus())
+  change(tps, '0')
+  vi.mocked(window.confirm).mockReturnValue(false)
+  const cancel = new Event('cancel', { cancelable: true })
+  void act(() => dialog.dispatchEvent(cancel))
+  expect(cancel.defaultPrevented).toBe(true)
+  expect(dialog.open).toBe(true)
+  expect(tps.value).toBe('0')
+  expect(captureDocument()).toEqual(before)
+  change(tps, String(before.environment.ticksPerSecond + 1))
+  act(() => tps.blur())
+  const after = captureDocument()
+  expect(after.environment.ticksPerSecond).toBe(before.environment.ticksPerSecond + 1)
+  expect(history.canUndo).toBe(true)
+  click(button(t('settings.back')))
+  expect(document.querySelector('#application-settings')).toBeNull()
+  expect(modal.close).toHaveBeenCalledExactlyOnceWith(dialog)
+  invokeHistory('undo', 'menu')
+  expect(captureDocument()).toEqual(before)
+  expect(history.canUndo).toBe(false)
+  invokeHistory('redo', 'menu')
+  expect(captureDocument()).toEqual(after)
+  click(required('#canvas-menu-trigger-settings'))
+  const reopened = required<HTMLDialogElement>('#application-settings')
+  expect(reopened).not.toBe(dialog)
+  void act(() => reopened.dispatchEvent(new Event('cancel', { cancelable: true })))
+  expect(document.querySelector('#application-settings')).toBeNull()
+  expect(required('input[type="file"]')).toBe(input)
+})
+
+it('loads Examples through the real File chooser after declining replacement and retaining its selection', () => {
+  seedArrange(1)
+  view = mount(<Harness />)
+  act(() => history.commitEdit(() => useSettingsStore.getState().setTps(40)))
+  const before = captureDocument(),
+    identity = session.getDocumentIdentity()
+  const input = required('input[type="file"]')
+  choose('action.example')
+  const dialog = required<HTMLDialogElement>('dialog[aria-labelledby="example-title"]')
+  const selection = required<HTMLSelectElement>('dialog[aria-labelledby="example-title"] select')
+  change(selection, 'simple')
+  vi.mocked(window.confirm).mockReturnValueOnce(false)
+  click(button(t('example.open')))
+  expect(captureDocument()).toEqual(before)
+  expect(session.getDocumentIdentity()).toBe(identity)
+  expect(dialog.open).toBe(true)
+  expect(selection.value).toBe('simple')
+  expect(required('dialog[aria-labelledby="example-title"]')).toBe(dialog)
+  expect(modal.show).toHaveBeenCalledExactlyOnceWith(dialog)
+  click(button(t('example.open')))
+  expect(document.querySelector('dialog[aria-labelledby="example-title"]')).toBeNull()
+  expect(session.getDocumentIdentity()).not.toBe(identity)
+  expect(useCanvasStore.getState().nodes).toHaveLength(3)
+  expect(captureDocument()).not.toEqual(before)
+  expect(history.canUndo).toBe(false)
+  expect(modal.close).toHaveBeenCalledExactlyOnceWith(dialog)
+  expect(required('input[type="file"]')).toBe(input)
 })
 
 it.each([
@@ -2977,12 +3062,23 @@ it.each([
   expect(shell.helpPage).toBe(page === 'shortcuts' ? null : page)
   expect(document.querySelector('#canvas-menu-help')).toBeNull()
   expect(guard.getSnapshot().asking).toBe(false)
+  const selector = `dialog[aria-labelledby="${page === 'shortcuts' ? 'shortcut-help-title' : 'product-help-title'}"]`
+  const dialog = required<HTMLDialogElement>(selector)
+  expect(dialog.open).toBe(true)
   act(() => {
     shell.closeShortcuts()
     shell.closeHelp()
   })
   expect(shell.showShortcuts).toBe(false)
   expect(shell.helpPage).toBeNull()
+  expect(document.querySelector(selector)).toBeNull()
+  chooseShell('help', label)
+  const reopened = required<HTMLDialogElement>(selector)
+  expect(reopened).not.toBe(dialog)
+  const cancel = new Event('cancel', { cancelable: true })
+  void act(() => reopened.dispatchEvent(cancel))
+  expect(cancel.defaultPrevented).toBe(true)
+  expect(document.querySelector(selector)).toBeNull()
   expect(guard.hasDraft()).toBe(true)
   expect(draft.save).not.toHaveBeenCalled()
   expect(draft.discard).not.toHaveBeenCalled()
