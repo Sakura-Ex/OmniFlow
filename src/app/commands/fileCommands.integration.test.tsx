@@ -166,8 +166,7 @@ function Harness({ calculate = async () => {} }: { calculate?: () => Promise<voi
     edgesRef.current = canvas.edges
   })
   const operations = useCanvasOperations({
-    ...canvas,
-    ...currentHistory,
+    takeSnapshot: currentHistory.takeSnapshot,
     getViewportCenter,
   })
   useLayoutEffect(() => {

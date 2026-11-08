@@ -138,7 +138,6 @@ it('retains command authorization, synchronizes graph refs and leaves real histo
     const graph = useCanvasState(nodes, edges)
     const history = useUndoRedo({ setNodes: graph.setNodes, setEdges: graph.setEdges })
     const operations = useCanvasOperations({
-      setEdges: graph.setEdges,
       takeSnapshot: history.takeSnapshot,
       getViewportCenter: () => ({ x: 0, y: 0 }),
     })

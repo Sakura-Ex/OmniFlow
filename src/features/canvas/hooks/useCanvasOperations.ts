@@ -4,7 +4,7 @@ import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { useCallback } from 'react'
 import type { MouseEvent } from 'react'
-import { addEdge, type Connection, type Edge } from 'reactflow'
+import type { Connection, Edge } from 'reactflow'
 import type { GraphNode as Node, GraphNodeOf } from '@/common/types/graphNode'
 import type { RecipeNodeData } from '@/common/types/recipe'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
@@ -12,7 +12,6 @@ import { DEFAULT_RESOURCE_CATEGORY } from '@/common/utils/resourceId'
 
 /** Parameters for the `useCanvasOperations` hook. */
 type UseCanvasOperationsParams = {
-  setEdges: (edges: Edge[]) => void
   takeSnapshot: () => void
   getViewportCenter: () => { x: number; y: number }
 }
@@ -30,7 +29,6 @@ function makeId() {
  * selection management and clearing the canvas.
  *
  * @param root0 - Hook parameters.
- * @param root0.setEdges - State setter for edges.
  * @param root0.takeSnapshot - Pushes the current state onto the undo stack.
  * @param root0.getViewportCenter - Returns the current viewport centre coordinates.
  * @returns An object with connection validation (`isValidConnection`),
@@ -42,11 +40,12 @@ function makeId() {
  *          (`handleSelectAll`, `handleClearSelection`, `handleInvertSelection`).
  */
 export function useCanvasOperations({
-  setEdges,
   takeSnapshot,
   getViewportCenter,
 }: UseCanvasOperationsParams) {
   const addNode = useCanvasStore(s => s.addNode)
+  const addEdge = useCanvasStore(s => s.addEdge)
+  const removeEdge = useCanvasStore(s => s.removeEdge)
   const addRecipeNode = useCanvasStore(s => s.addRecipeNode)
   const clearAll = useCanvasStore(s => s.clearAll)
   const deleteSelected = useCanvasStore(s => s.deleteSelected)
@@ -81,17 +80,17 @@ export function useCanvasOperations({
         targetHandle: params.targetHandle,
         type: 'default',
       }
-      setEdges(addEdge(edge, useCanvasStore.getState().edges))
+      addEdge(edge)
     },
-    [isValidConnection, setEdges, takeSnapshot],
+    [isValidConnection, addEdge, takeSnapshot],
   )
 
   const onEdgeDoubleClick = useCallback(
     (_: MouseEvent, edge: Edge) => {
       takeSnapshot()
-      setEdges(useCanvasStore.getState().edges.filter(e => e.id !== edge.id))
+      removeEdge(edge.id)
     },
-    [setEdges, takeSnapshot],
+    [removeEdge, takeSnapshot],
   )
 
   const handleAddSplitter = useCallback(() => {

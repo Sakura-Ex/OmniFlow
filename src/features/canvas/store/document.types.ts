@@ -18,6 +18,10 @@ export type DocumentSlice = {
   setNodes: (nodes: Node[]) => void
   /** Replace all edges on the canvas. */
   setEdges: (edges: Edge[]) => void
+  /** Append an edge using React Flow's connection deduplication rules. */
+  addEdge: (edge: Edge) => void
+  /** Remove every edge with the given persistent ID. */
+  removeEdge: (id: string) => void
   /** Load a canvas from the database, replacing all state and clearing the dirty flag. */
   loadFromDB: (
     canvasId: string,

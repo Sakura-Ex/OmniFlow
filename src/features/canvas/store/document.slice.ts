@@ -1,4 +1,5 @@
 import type { StateCreator } from 'zustand'
+import { addEdge } from 'reactflow'
 import { mapGraphNodeData } from '@/common/utils/graphNode'
 import { parsePortKey } from '@/common/utils/portAddress'
 import { validateNodeGroups } from '../nodeGroups'
@@ -75,6 +76,8 @@ export const createDocumentSlice: StateCreator<CanvasStore, [], [], DocumentSlic
       }
     }),
   setEdges: edges => set({ edges }),
+  addEdge: edge => set(state => ({ edges: addEdge(edge, state.edges) })),
+  removeEdge: id => set(state => ({ edges: state.edges.filter(edge => edge.id !== id) })),
   loadFromDB: (
     canvasId,
     projectId,

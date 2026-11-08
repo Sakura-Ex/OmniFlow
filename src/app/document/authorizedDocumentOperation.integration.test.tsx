@@ -89,7 +89,6 @@ function Harness({
       if (failCommit) throw new Error('write failed after mutation')
     })
   const operations = useCanvasOperations({
-    setEdges: canvas.setEdges,
     takeSnapshot: history.takeSnapshot,
     getViewportCenter: () => ({ x: 0, y: 0 }),
   })

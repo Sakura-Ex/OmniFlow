@@ -257,7 +257,6 @@ export default function App() {
   }, [])
 
   const canvasOperations = useCanvasOperations({
-    setEdges,
     takeSnapshot,
     getViewportCenter,
   })

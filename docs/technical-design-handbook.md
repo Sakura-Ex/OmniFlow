@@ -48,6 +48,7 @@ OmniFlow 进行固定工况下的稳态产线规划。用户指定配方、机�
 `useFileCommands.ts` 拥有 File 窗口状态，`useSelectCommands.ts` 拥有追踪预览模式、入口视口与总线选项；视口仅在入口授权通过后的事件中读取。全选／取消选择保留草稿授权，反选和总线开关直接执行；追踪预览入口与确认应用是独立授权阶段，最终应用及过期预览检查仍由 `NetworkTraceDialog`／`traceSelection.ts` 管理。
 `useArrangeCommands.ts` 拥有布局反馈和执行编排，在原有授权通过后重读画布及测量信息，成功只提交一次可撤销编辑。菜单和侧栏共用同一个 `createGroupActions` 请求入口，保留目标捕获、文档身份复验及授权后命名的时序；完整选组规则同时用于菜单可用性和点击目标解析。
 Add 的节点／配方创建与快照历史继续由 `useCanvasOperations` 管理，入口保留直接调用政策。
+单条边的追加与按 ID 删除由 Canvas document slice 的 `addEdge`／`removeEdge` 在 mutation 时读取当前 edges；整图替换继续使用 `setEdges`。`useCanvasOperations` 每次连边先读取当前节点、配方和单位校验端口，有效时按快照、构造边与 ID、领域动作的顺序执行；双击按快照、按 ID 删除的顺序执行。动作仅更新 edges，沿用 React Flow 去重及通知规则；快照中的同步写入会保留到本次 mutation，历史和 refs 仍由原 hook 管理。
 `useViewCommands.ts` 拥有结果可见性、视图窗口和问题浏览请求，导航通过事件能力调用 flow，返回视野继续由 workspace 管理。建设清单／参数扫描保留入口授权和直接关闭；显示偏好调用原 store action，结果摘要的显示详情入口复用同一可见性 owner。菜单仅呈现绑定的 checkbox／radio 状态与翻译后的分组标题。
 `useShellCommands.ts` 拥有帮助／设置窗口状态，菜单与规划链接共用设置授权入口。侧栏命令保留 workspace 的条件授权和属性目标解析；计算直接调用原 owner，仅运行中禁用，保持先请求关闭菜单再执行及原状态展示。
 `src/app/document/useDocumentFacade.ts` 组合普通文件生命周期：借用 App 唯一的 session、guard 和 history，普通加载成功才建立打开身份／保存基准、清空历史并重置工作区与定位；New 成功才通知视口复位。文件选择事件同步保留 input，草稿授权后开始读取，读取完成后的再次授权与身份复核仍由 `useFileIO` 执行。File 的同步请求与异步操作共用取消适配，继续调用 `runAuthorizedDocumentOperation` 并组合当前 guard 信号；仅取消、草稿保存失败或放弃失败时经注入的事件时回调关闭本地文档窗口，原因原样传递。facade 不创建 session、窗口状态或命令；App 与真实集成夹具仍把文件动作交给唯一 `useApplicationCommands` 组装，关闭回调延迟读取其 File owner，不引入模块循环或关闭锁。
