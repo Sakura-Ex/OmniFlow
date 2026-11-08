@@ -21,6 +21,8 @@ On macOS/Linux use `python3` to create the environment and `.venv/bin/python` th
 
 History captures use `captureDocumentSnapshot` with the complete Canvas input (`nodes`, `edges`, `groups`, `networkConfiguration`) from one state read. Use `captureDocumentSnapshot(useCanvasStore.getState())` for the current document. Candidate-graph tests pass an explicit object containing all four fields at the intended capture point; recipes, units, registry and display mode retain their own authoritative stores.
 
+`inlineBoundaryEditing.test.tsx` 挂载真实 EndpointNode、两个边界 context、useNodeEditor、Canvas、计算订阅与 history，覆盖单资源数量、整节点模式、连续调用、当前配置、无变化、缺失目标、redo、同步历史通知和失败重试。边界提交复用同一文档事务；失败恢复文档输入与历史，部分写入后的计算失效代次继续推进，以拒绝迟到结果。
+
 `npm test` and `npm run test:coverage` discover all maintained tests under `src/`, `tests/config/` and `tests/coverage-contracts/` through the same Vitest 5 projects. The source project runs first; infrastructure runs after it. Per-file isolation remains enabled. To diagnose one group, use `npm run test:source` or `npm run test:infra`; `test:watch` uses both projects too.
 
 | Project | Test / hook timeout | Maximum workers |

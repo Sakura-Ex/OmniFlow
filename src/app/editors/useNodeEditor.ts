@@ -9,6 +9,9 @@ import type {
 } from '@/common/types/recipe'
 import type { EndpointEditorTarget } from '@/features/canvas/contexts/EndpointEditorContext'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
+import { useCanvasStore } from '@/features/canvas/canvas.store'
+import { replaceEndpointBoundaries } from '@/features/calculation/endpointBoundary'
+import type { Boundary } from '@/features/calculation/networkConfig'
 import {
   commitEndpointEditor,
   commitRecipeEditor,
@@ -25,13 +28,13 @@ type UseNodeEditorParams = {
   onError: (reason: EditorFailure) => void
 }
 
-/** Coordinate node editing with baseline checks and atomic document commits.
+/** Coordinate node drafts and immediate boundary edits through the document transaction.
  * @param params - Canvas mutations, history transaction and failure reporting.
  * @param params.setNodes - Apply authoritative canvas node changes.
  * @param params.commitEdit - Commit one atomic history entry.
  * @param params.updateNodeInternals - Refresh ReactFlow handles after a successful edit.
  * @param params.onError - Present a localized failure while preserving the draft.
- * @returns Editor targets and consistent open, close and save actions.
+ * @returns Editor targets, draft actions and history-aware single/batch boundary commits.
  */
 export function useNodeEditor({
   setNodes,
@@ -50,6 +53,23 @@ export function useNodeEditor({
   >(null)
   const [recipeBaseline, setRecipeBaseline] = useState<string | null>(null)
   const [endpointBaseline, setEndpointBaseline] = useState<string | null>(null)
+
+  const commitBoundaries = useCallback(
+    (nodeId: string, boundaries: Record<string, Boundary>) => {
+      const canvas = useCanvasStore.getState()
+      if (!canvas.nodes.some(node => node.id === nodeId)) return
+      const next = replaceEndpointBoundaries(canvas.networkConfiguration, nodeId, boundaries)
+      if (JSON.stringify(next) === JSON.stringify(canvas.networkConfiguration)) return
+      commitEdit(() => canvas.setNetworkConfiguration(next))
+    },
+    [commitEdit],
+  )
+  const commitBoundary = useCallback(
+    (nodeId: string, portId: string, boundary: Boundary) => {
+      commitBoundaries(nodeId, { [portId]: boundary })
+    },
+    [commitBoundaries],
+  )
 
   const handleEditNode = useCallback(
     (id: string) => {
@@ -156,5 +176,7 @@ export function useNodeEditor({
     handleEditEndpoint,
     handleCloseEndpointEditor,
     handleSaveEndpoint,
+    commitBoundary,
+    commitBoundaries,
   }
 }

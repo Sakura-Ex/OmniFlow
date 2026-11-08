@@ -8,8 +8,6 @@ import { useTranslation } from '@/common/i18n'
 import { DocumentEditProvider } from '@/common/components/DocumentEditContext'
 import { useDocumentSession } from '@/app/document/useDocumentSession'
 import { WorkspaceDialogs } from '@/app/workspace/WorkspaceDialogs'
-import { replaceEndpointBoundaries } from '@/features/calculation/endpointBoundary'
-import type { Boundary } from '@/features/calculation/networkConfig'
 import { WorkspaceNotices } from '@/app/workspace/WorkspaceNotices'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactFlowInstance, Edge as RFEdge } from 'reactflow'
@@ -103,25 +101,6 @@ export default function App() {
     setEdges,
   })
   const { takeSnapshot, commitEdit } = history
-  const commitBoundaries = useCallback(
-    (nodeId: string, boundaries: Record<string, Boundary>) => {
-      const canvas = useCanvasStore.getState()
-      if (!canvas.nodes.some(node => node.id === nodeId)) return
-      const next = replaceEndpointBoundaries(canvas.networkConfiguration, nodeId, boundaries)
-      if (JSON.stringify(next) === JSON.stringify(canvas.networkConfiguration)) return
-      takeSnapshot()
-      canvas.setNetworkConfiguration(next)
-    },
-    [takeSnapshot],
-  )
-
-  const commitBoundary = useCallback(
-    (nodeId: string, portId: string, boundary: Boundary) => {
-      commitBoundaries(nodeId, { [portId]: boundary })
-    },
-    [commitBoundaries],
-  )
-
   const { lastSystemInputs, lastSystemOutputs, resetSystemStats, handleCalculate } =
     useCalculation()
 
@@ -180,6 +159,8 @@ export default function App() {
     handleEditEndpoint,
     handleCloseEndpointEditor,
     handleSaveEndpoint,
+    commitBoundary,
+    commitBoundaries,
   } = useNodeEditor({ setNodes, commitEdit, updateNodeInternals, onError: setEditorError })
   const instantiateLibrarySelection = async (plan: RecipeInstantiationPlan): Promise<void> => {
     await applyLibrarySelection(plan, { guard, getDocumentIdentity, commit: commitEdit })

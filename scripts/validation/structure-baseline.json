@@ -7,7 +7,7 @@
   "getStateCalls": 123,
   "files": {
     "src/App.tsx": {
-      "lines": 465
+      "lines": 446
     },
     "src/app/workspace/ClipboardPasteDialog.tsx": {
       "maxLineLength": 129,

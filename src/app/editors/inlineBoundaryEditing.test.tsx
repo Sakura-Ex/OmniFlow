@@ -1,0 +1,319 @@
+// @vitest-environment jsdom
+import { act, useLayoutEffect } from 'react'
+import { ReactFlowProvider } from 'reactflow'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { change, click, key, mount, required } from '../../../tests/helpers/reactDom'
+import { portKey } from '@/common/utils/portAddress'
+import * as historyModule from '@/common/utils/history'
+import { t } from '@/common/i18n'
+import { useCanvasStore } from '@/features/canvas/canvas.store'
+import { useRecipeStore } from '@/features/recipe/recipe.store'
+import { EndpointNode } from '@/features/canvas/components/EndpointNode'
+import { EndpointEditorProvider } from '@/features/canvas/contexts/EndpointEditorContext'
+import { captureDocumentSnapshot, useUndoRedo } from '@/features/canvas/hooks/useUndoRedo'
+import { useCalculation } from '@/features/calculation/hooks/useCalculation'
+import {
+  BoundaryCommitProvider,
+  BoundaryBatchCommitProvider,
+} from '@/features/calculation/contexts/PlanningEditorContext'
+import { emptyNetworkConfiguration } from '@/features/calculation/networkConfig'
+import { useNodeEditor } from './useNodeEditor'
+
+const original = { canvas: useCanvasStore.getState(), recipes: useRecipeStore.getState() }
+const onError = vi.fn(),
+  updateNodeInternals = vi.fn()
+let current: { editor: ReturnType<typeof useNodeEditor>; history: ReturnType<typeof useUndoRedo> }
+beforeEach(() => {
+  useRecipeStore.setState({ recipes: {} })
+  useCanvasStore.setState({
+    nodes: [
+      {
+        id: 's',
+        type: 'sourceNode',
+        selected: true,
+        position: { x: 12, y: 34 },
+        data: {
+          ports: ['ore', 'dust'].map((id, index) => ({
+            portId: id,
+            category: 'item',
+            id,
+            amount: index ? 70 : 20,
+          })),
+          actual_amounts: { ore: 1, dust: 3 },
+        },
+      },
+    ],
+    edges: [],
+    groups: [{ id: 'g', name: 'Materials', nodeIds: ['s'] }],
+    viewport: { x: 10, y: 20, zoom: 0.8 },
+    networkConfiguration: {
+      ...emptyNetworkConfiguration(),
+      ports: Object.fromEntries(
+        ['ore', 'dust'].map((id, index) => [
+          portKey('s', id),
+          {
+            scopeId: 'scope',
+            busId: 'bus',
+            semantics: { kind: 'flow' },
+            boundary: {
+              kind: 'source',
+              capacity: index ? 7 : 2,
+              cost: { priority: 1, weight: 2, scale: 3 },
+            },
+          },
+        ]),
+      ),
+    },
+    isDirty: false,
+    calculationStatus: 'success',
+    documentRevision: 10,
+  })
+  onError.mockReset()
+  updateNodeInternals.mockReset()
+})
+afterEach(() => {
+  vi.restoreAllMocks()
+  act(() => {
+    useCanvasStore.setState(original.canvas, true)
+    useRecipeStore.setState(original.recipes, true)
+  })
+})
+
+/** Mount the production node, contexts, editor and calculation observer on real history.
+ * @returns The actual endpoint card with application-owned editing capabilities.
+ */
+function Harness() {
+  const canvas = useCanvasStore()
+  const history = useUndoRedo({ setNodes: canvas.setNodes, setEdges: canvas.setEdges })
+  const editor = useNodeEditor({
+    setNodes: canvas.setNodes,
+    commitEdit: history.commitEdit,
+    updateNodeInternals,
+    onError,
+  })
+  useCalculation()
+  useLayoutEffect(() => {
+    current = { editor, history }
+  })
+  const node = canvas.nodes.find(node => node.id === 's')
+  return (
+    <ReactFlowProvider>
+      <BoundaryCommitProvider value={editor.commitBoundary}>
+        <BoundaryBatchCommitProvider value={editor.commitBoundaries}>
+          <EndpointEditorProvider value={{ onEdit: editor.handleEditEndpoint }}>
+            {node?.type === 'sourceNode' && <EndpointNode id="s" data={node.data} role="source" />}
+          </EndpointEditorProvider>
+        </BoundaryBatchCommitProvider>
+      </BoundaryCommitProvider>
+    </ReactFlowProvider>
+  )
+}
+const configuration = () => useCanvasStore.getState().networkConfiguration
+const boundary = (id = 'ore') => configuration().ports[portKey('s', id)]?.boundary
+const quantity = () => required<HTMLInputElement>('input[inputmode="decimal"]')
+const commitQuantity = (value: string) => {
+  const input = quantity()
+  act(() => input.focus())
+  change(input, value)
+  key(input, 'Enter')
+}
+const choose = (label: string) => {
+  click(required<HTMLButtonElement>('[role="combobox"]'))
+  const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
+    option => option.textContent === label,
+  )
+  if (!option) throw new Error(`Missing mode: ${label}`)
+  click(option)
+}
+
+it('commits real numeric fields independently, retaining policy, graph, selection, viewport and result data', () => {
+  mount(<Harness />)
+  const before = useCanvasStore.getState()
+  commitQuantity('3')
+  commitQuantity('4')
+  expect(boundary()).toMatchObject({ kind: 'source', capacity: 4, cost: { weight: 2 } })
+  expect(useCanvasStore.getState()).toMatchObject({ isDirty: true, calculationStatus: 'stale' })
+  expect(useCanvasStore.getState().documentRevision).toBeGreaterThan(before.documentRevision)
+  for (const field of ['nodes', 'edges', 'groups', 'viewport', 'lastCalculationResult'] as const)
+    expect(useCanvasStore.getState()[field]).toBe(before[field])
+  expect(configuration().ports[portKey('s', 'ore')]).toMatchObject({
+    scopeId: 'scope',
+    busId: 'bus',
+  })
+  expect(boundary('dust')).toMatchObject({ capacity: 7 })
+  act(() => current.history.undo())
+  expect(boundary()).toMatchObject({ capacity: 3 })
+  act(() => current.history.undo())
+  expect(boundary()).toMatchObject({ capacity: 2 })
+  expect(current.history.canUndo).toBe(false)
+  act(() => current.history.redo())
+  expect(boundary()).toMatchObject({ capacity: 3 })
+  expect(onError).not.toHaveBeenCalled()
+  expect(updateNodeInternals).not.toHaveBeenCalled()
+})
+
+it('changes all real card resources in one transaction and retains the open editor session and DOM', () => {
+  mount(<Harness />)
+  act(() => current.editor.handleEditEndpoint('s', 'source', { ports: [] }))
+  const draft = current.editor.editingEndpoint
+  const card = required('[role="combobox"]')
+  choose(t('canvas.unlimited_supply'))
+  expect(boundary()).toMatchObject({ capacity: null })
+  expect(boundary('dust')).toMatchObject({ capacity: null })
+  expect(required('[role="combobox"]')).toBe(card)
+  expect(current.editor.editingEndpoint).toBe(draft)
+  act(() => current.history.undo())
+  expect(boundary()).toMatchObject({ capacity: 2 })
+  expect(boundary('dust')).toMatchObject({ capacity: 7 })
+  expect(current.history.canUndo).toBe(false)
+  act(() => current.history.redo())
+  choose(t('canvas.supplyCap'))
+  expect(boundary()).toMatchObject({ capacity: 20 })
+  expect(boundary('dust')).toMatchObject({ capacity: 70 })
+})
+
+it('keeps callbacks stable and reads current configuration for sequential calls and deleted targets', () => {
+  const view = mount(<Harness />)
+  const { commitBoundary, commitBoundaries } = current.editor
+  view.render(<Harness />)
+  expect(current.editor.commitBoundary).toBe(commitBoundary)
+  expect(current.editor.commitBoundaries).toBe(commitBoundaries)
+  act(() => {
+    useCanvasStore.getState().setNetworkConfiguration({
+      ...configuration(),
+      machines: {
+        other: { installed: 9, operatingUpper: 8 },
+      },
+    })
+    commitBoundary('s', 'ore', { kind: 'source', capacity: 4 })
+    commitBoundaries('s', { dust: { kind: 'source', capacity: 11 } })
+  })
+  expect(boundary()).toMatchObject({ capacity: 4 })
+  expect(boundary('dust')).toMatchObject({ capacity: 11 })
+  expect(configuration().machines.other).toEqual({ installed: 9, operatingUpper: 8 })
+  act(() => current.history.undo())
+  expect(boundary()).toMatchObject({ capacity: 4 })
+  expect(boundary('dust')).toMatchObject({ capacity: 7 })
+  act(() => current.history.undo())
+  expect(current.history.canUndo).toBe(false)
+  act(() => useCanvasStore.getState().setNodes([]))
+  const before = useCanvasStore.getState()
+  act(() => {
+    commitBoundary('s', 'ore', { kind: 'source', capacity: 99 })
+    commitBoundaries('missing', { dust: { kind: 'source', capacity: 99 } })
+  })
+  expect(useCanvasStore.getState()).toBe(before)
+  expect(current.history.canUndo).toBe(false)
+  expect(current.history.canRedo).toBe(true)
+})
+
+it('leaves history, redo, dirty and calculation revision unchanged for semantic no-ops', () => {
+  mount(<Harness />)
+  commitQuantity('3')
+  act(() => current.history.undo())
+  act(() => useCanvasStore.setState({ isDirty: false, calculationStatus: 'success' }))
+  const before = useCanvasStore.getState()
+  commitQuantity('2')
+  choose(t('canvas.supplyCap'))
+  expect(useCanvasStore.getState()).toBe(before)
+  expect(current.history.canUndo).toBe(false)
+  expect(current.history.canRedo).toBe(true)
+  act(() => current.history.redo())
+  expect(boundary()).toMatchObject({ capacity: 3 })
+})
+
+it('retains invalid and failed numeric drafts, preserves redo after failed writes, and retries one real edit', () => {
+  mount(<Harness />)
+  commitQuantity('3')
+  act(() => current.history.undo())
+  commitQuantity('-1')
+  expect(quantity().value).toBe('-1')
+  expect(quantity().getAttribute('aria-invalid')).toBe('true')
+  const write = useCanvasStore.getState().setNetworkConfiguration
+  act(() =>
+    useCanvasStore.setState({
+      setNetworkConfiguration: () => {
+        throw new Error('write failed')
+      },
+    }),
+  )
+  const before = captureDocumentSnapshot(useCanvasStore.getState())
+  commitQuantity('4')
+  expect(quantity().value).toBe('4')
+  expect(quantity().getAttribute('aria-invalid')).toBe('true')
+  expect(captureDocumentSnapshot(useCanvasStore.getState())).toEqual(before)
+  expect(current.history.canUndo).toBe(false)
+  expect(current.history.canRedo).toBe(true)
+  act(() => useCanvasStore.setState({ setNetworkConfiguration: write }))
+  commitQuantity('4')
+  expect(boundary()).toMatchObject({ capacity: 4 })
+  expect(current.history.canRedo).toBe(false)
+  act(() => current.history.undo())
+  expect(boundary()).toMatchObject({ capacity: 2 })
+  expect(current.history.canUndo).toBe(false)
+})
+
+it('rejects an invalid batch before writing and rolls back partial writer failure without recording it', () => {
+  mount(<Harness />)
+  const before = captureDocumentSnapshot(useCanvasStore.getState())
+  expect(() =>
+    current.editor.commitBoundaries('s', {
+      ore: { kind: 'source', capacity: 4 },
+      dust: { kind: 'source', capacity: -1 },
+    }),
+  ).toThrow()
+  expect(captureDocumentSnapshot(useCanvasStore.getState())).toEqual(before)
+  const write = useCanvasStore.getState().setNetworkConfiguration
+  let fail = true
+  act(() =>
+    useCanvasStore.setState({
+      setNetworkConfiguration: next => {
+        write(next)
+        if (fail) {
+          fail = false
+          throw new Error('after write')
+        }
+      },
+    }),
+  )
+  const revision = useCanvasStore.getState().documentRevision
+  expect(() =>
+    act(() =>
+      current.editor.commitBoundaries('s', {
+        ore: { kind: 'source', capacity: 4 },
+        dust: { kind: 'source', capacity: 11 },
+      }),
+    ),
+  ).toThrow('after write')
+  expect(captureDocumentSnapshot(useCanvasStore.getState())).toEqual(before)
+  expect(current.history.canUndo).toBe(false)
+  expect(useCanvasStore.getState().calculationStatus).toBe('stale')
+  expect(useCanvasStore.getState().documentRevision).toBeGreaterThan(revision)
+})
+
+it('records after the boundary write so synchronous history observers retain their unrelated configuration', () => {
+  const factory = vi.spyOn(historyModule, 'createHistory')
+  mount(<Harness />)
+  const created = factory.mock.results[0]
+  if (created?.type !== 'return') throw new Error('Real history did not mount')
+  let notified = false
+  const stop = created.value.subscribe(() => {
+    if (notified) return
+    notified = true
+    useCanvasStore.getState().setNetworkConfiguration({
+      ...configuration(),
+      machines: {
+        observed: { installed: 6, operatingUpper: 5 },
+      },
+    })
+  })
+  try {
+    commitQuantity('4')
+    expect(notified).toBe(true)
+    expect(boundary()).toMatchObject({ capacity: 4 })
+    expect(configuration().machines.observed).toEqual({ installed: 6, operatingUpper: 5 })
+  } finally {
+    stop()
+    factory.mockRestore()
+  }
+})
