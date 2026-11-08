@@ -71,6 +71,46 @@ it('rejects edits and revision changes before any candidate write', () => {
   expect(commit).not.toHaveBeenCalled()
 })
 
+it('rejects a revision change inside the transaction before writing the candidate', () => {
+  const input = captureTrialInput(),
+    before = structuredClone(useCanvasStore.getState().networkConfiguration),
+    transaction = history()
+  expect(() =>
+    applyConstraintTrial(input, [change], action =>
+      transaction.commit(() => {
+        useCanvasStore.setState({ documentRevision: input.documentRevision + 1 })
+        action()
+      }),
+    ),
+  ).toThrow('Trial baseline changed before commit')
+  expect(useCanvasStore.getState().networkConfiguration).toEqual(before)
+  expect(transaction.canUndo()).toBe(false)
+})
+
+it('applies splitter bounds to presentation updated inside the transaction', () => {
+  const fixture = splitterFixture()
+  splitterNode(fixture.nodes[0]).data.capacity = 5
+  useCanvasStore.setState({
+    nodes: fixture.nodes,
+    edges: fixture.edges,
+    networkConfiguration: fixture.configuration!,
+  })
+  useRecipeStore.setState({ recipes: fixture.recipes })
+  const input = captureTrialInput()
+  expect(
+    applyConstraintTrial(input, [{ kind: 'splitter', nodeId: 'f', upper: 15 }], action => {
+      useCanvasStore.setState(state => ({
+        nodes: state.nodes.map(node => ({ ...node, selected: true, position: { x: 30, y: 40 } })),
+      }))
+      action()
+    }),
+  ).toBe('applied')
+  const node = splitterNode(useCanvasStore.getState().nodes[0])
+  expect(node.data.capacity).toBe(15)
+  expect(node.selected).toBe(true)
+  expect(node.position).toEqual({ x: 30, y: 40 })
+})
+
 it('commits all joint bounds in one notification and restores them with one undo', () => {
   useCanvasStore.setState(state => ({
     networkConfiguration: {

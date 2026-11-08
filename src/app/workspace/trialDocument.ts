@@ -1,4 +1,4 @@
-import { readTraceInput } from './traceSelection'
+import { captureNetworkInput } from './networkInput'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { calculationDocumentKey } from '@/features/calculation/calculationSession'
 import {
@@ -11,10 +11,11 @@ import type { NetworkCompileInput } from '@/features/calculation/networkCompiler
  * @returns Independent domain inputs tied to the current document revision.
  */
 export function captureTrialInput(): NetworkCompileInput {
+  const { input, documentRevision } = captureNetworkInput()
   return structuredClone({
-    ...readTraceInput(),
+    ...input,
     requestId: 'trial-preview',
-    documentRevision: useCanvasStore.getState().documentRevision,
+    documentRevision,
   })
 }
 
@@ -23,9 +24,21 @@ export function captureTrialInput(): NetworkCompileInput {
  * @returns Whether the current document still matches the baseline.
  */
 export function isTrialInputCurrent(input: NetworkCompileInput): boolean {
-  const current = readTraceInput()
+  return matchesTrialInput(input, captureNetworkInput())
+}
+
+/** Match one fresh stage capture against the retained trial baseline.
+ * @param input - Detached trial baseline.
+ * @param capture - Complete input and revision captured together for the current stage.
+ * @returns Whether both calculation content and revision still match.
+ */
+function matchesTrialInput(
+  input: NetworkCompileInput,
+  capture: ReturnType<typeof captureNetworkInput>,
+): boolean {
+  const { input: current, documentRevision } = capture
   return (
-    input.documentRevision === useCanvasStore.getState().documentRevision &&
+    input.documentRevision === documentRevision &&
     calculationDocumentKey(
       input.nodes,
       input.edges,
@@ -57,19 +70,19 @@ export function applyConstraintTrial(
   if (!isTrialInputCurrent(input)) return 'stale'
   const candidate = prepareConstraintTrialGroup(input, changes, 'trial-apply')
   commit(() => {
-    if (!isTrialInputCurrent(input)) throw new Error('Trial baseline changed before commit')
-    const canvas = useCanvasStore.getState()
+    const current = captureNetworkInput()
+    if (!matchesTrialInput(input, current)) throw new Error('Trial baseline changed before commit')
     // Only one authoritative store write; keep current geometry, selection and unrelated presentation.
     useCanvasStore.setState({
       networkConfiguration: candidate.input.configuration!,
       nodes: changes.some(change => change.kind === 'splitter')
-        ? canvas.nodes.map(node => {
+        ? current.input.nodes.map(node => {
             const change = changes.find(item => item.kind === 'splitter' && item.nodeId === node.id)
             return change && node.type === 'splitterNode'
               ? { ...node, data: { ...node.data, capacity: change.upper } }
               : node
           })
-        : canvas.nodes,
+        : current.input.nodes,
       isDirty: true,
     })
   })

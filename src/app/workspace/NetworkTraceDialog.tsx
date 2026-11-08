@@ -1,3 +1,4 @@
+import { captureNetworkInput } from './networkInput'
 import { useMemo, useState } from 'react'
 import { useModalDialog } from '@/common/components/useModalDialog'
 import type { Viewport } from 'reactflow'
@@ -5,12 +6,7 @@ import { useTranslation, type UiTranslationKey } from '@/common/i18n'
 import { translateDiagnostic } from '@/common/i18n/translateDiagnostic'
 import { inspectNetworkTopology } from '@/features/calculation/networkTopology'
 import { traceNetwork, type NetworkTraceMode } from '@/features/calculation/networkTrace'
-import {
-  applyTraceSelection,
-  readTraceInput,
-  traceInputKey,
-  traceSelectionScope,
-} from './traceSelection'
+import { applyTraceSelection, traceInputKey, traceSelectionScope } from './traceSelection'
 import styles from './NetworkTraceDialog.module.css'
 
 const modeLabels: Record<NetworkTraceMode, UiTranslationKey> = {
@@ -43,7 +39,7 @@ interface Props {
 export function NetworkTraceDialog({ mode, includeGlobalBus, viewport, request, onClose }: Props) {
   const { t } = useTranslation()
   const { ref: dialog, onCancel } = useModalDialog({ onRequestClose: onClose })
-  const [input, setInput] = useState(readTraceInput)
+  const [input, setInput] = useState(() => captureNetworkInput().input)
   const [seeds] = useState(() => input.nodes.filter(node => node.selected).map(node => node.id))
   const [start, setStart] = useState(''),
     [end, setEnd] = useState('')
@@ -74,7 +70,7 @@ export function NetworkTraceDialog({ mode, includeGlobalBus, viewport, request, 
       if (!result) return
       const outcome = applyTraceSelection(traceInputKey(input), result)
       if (outcome === 'stale') {
-        setInput(readTraceInput())
+        setInput(captureNetworkInput().input)
         setChanged(true)
         return
       }

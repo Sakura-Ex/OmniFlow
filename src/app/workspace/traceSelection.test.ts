@@ -1,12 +1,8 @@
+import { captureNetworkInput } from './networkInput'
 import { afterEach, describe, expect, it } from 'vitest'
 import { compilerFixture } from '../../../fixtures/compiler/cases'
 import { useSettingsStore } from '@/features/settings/settings.store'
-import {
-  applyTraceSelection,
-  readTraceInput,
-  traceInputKey,
-  traceSelectionScope,
-} from './traceSelection'
+import { applyTraceSelection, traceInputKey, traceSelectionScope } from './traceSelection'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { createEditorGuard } from './editorGuard'
@@ -26,7 +22,7 @@ describe('trace preview boundaries', () => {
       networkConfiguration: input.configuration!,
     })
     useRecipeStore.setState({ recipes: input.recipes })
-    const baseline = traceInputKey(readTraceInput()),
+    const baseline = traceInputKey(captureNetworkInput().input),
       guard = createEditorGuard()
     let outcome: string | undefined
     guard.register({
@@ -62,7 +58,7 @@ describe('trace preview boundaries', () => {
       calculationStatus: 'success',
     })
     useRecipeStore.setState({ recipes: input.recipes })
-    const baseline = traceInputKey(readTraceInput())
+    const baseline = traceInputKey(captureNetworkInput().input)
     expect(applyTraceSelection(baseline, { nodeIds: [], edgeIds: [], hasPath: false })).toBe(
       'empty',
     )
@@ -73,7 +69,7 @@ describe('trace preview boundaries', () => {
     const canvas = useCanvasStore.getState()
     expect(canvas.nodes.filter(node => node.selected).map(node => node.id)).toEqual(['r', 't'])
     expect(canvas.edges.filter(edge => edge.selected).map(edge => edge.id)).toEqual(['b'])
-    expect(traceInputKey(readTraceInput())).toBe(baseline)
+    expect(traceInputKey(captureNetworkInput().input)).toBe(baseline)
     expect(canvas.isDirty).toBe(false)
     expect(canvas.calculationStatus).toBe('success')
   })
@@ -93,6 +89,37 @@ describe('trace preview boundaries', () => {
     input.recipes.r.duration_seconds = 1
     input.edges[0].targetHandle = 'missing'
     expect(traceInputKey(input)).not.toBe(before)
+  })
+  it('keeps a trace applicable after revision and solver projection changes', () => {
+    const input = compilerFixture()
+    useCanvasStore.setState({
+      nodes: input.nodes,
+      edges: input.edges,
+      networkConfiguration: input.configuration!,
+    })
+    useRecipeStore.setState({ recipes: input.recipes })
+    const baseline = traceInputKey(captureNetworkInput().input)
+    useCanvasStore.setState(state => ({
+      documentRevision: state.documentRevision + 1,
+      nodes: state.nodes.map(node =>
+        node.type === 'recipeNode'
+          ? { ...node, selected: true, data: { ...node.data, operating_equivalent: 2 } }
+          : { ...node, selected: true },
+      ),
+    }))
+    expect(traceInputKey(captureNetworkInput().input)).toBe(baseline)
+    expect(applyTraceSelection(baseline, { nodeIds: ['r'], edgeIds: [], hasPath: true })).toBe(
+      'applied',
+    )
+    expect(
+      useCanvasStore
+        .getState()
+        .nodes.filter(node => node.selected)
+        .map(node => node.id),
+    ).toEqual(['r'])
+    expect(useCanvasStore.getState().nodes.find(node => node.id === 'r')?.data).toMatchObject({
+      operating_equivalent: 2,
+    })
   })
   it('separates hidden, partially visible and unmeasured objects at the current zoom', () => {
     const base = { data: {}, position: { x: 10, y: 10 }, width: 20, height: 20 }

@@ -2,24 +2,9 @@ import type { Viewport } from 'reactflow'
 import type { Node } from 'reactflow'
 import { stripCalculationResults } from '@/common/utils/calculationState'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
-import { useRecipeStore } from '@/features/recipe/recipe.store'
-import { useSettingsStore } from '@/features/settings/settings.store'
 import type { TopologyInspectionInput } from '@/features/calculation/networkTopology'
 import type { NetworkTraceResult } from '@/features/calculation/networkTrace'
-
-/** Read current graph inputs without requiring valid persistence or a calculation.
- * @returns Current authoritative input references.
- */
-export function readTraceInput(): TopologyInspectionInput {
-  const canvas = useCanvasStore.getState()
-  return {
-    nodes: canvas.nodes,
-    edges: canvas.edges,
-    recipes: useRecipeStore.getState().recipes,
-    configuration: canvas.networkConfiguration,
-    environment: useSettingsStore.getState().units,
-  }
-}
+import { captureNetworkInput } from './networkInput'
 
 /** Keep previews tied to document content while ignoring selection and solver output.
  * @param input - Current structural inputs.
@@ -55,14 +40,14 @@ export function applyTraceSelection(
   baseline: string,
   result: NetworkTraceResult,
 ): 'applied' | 'stale' | 'empty' {
-  if (traceInputKey(readTraceInput()) !== baseline) return 'stale'
-  const canvas = useCanvasStore.getState(),
-    nodes = new Set(result.nodeIds),
+  const { input } = captureNetworkInput()
+  if (traceInputKey(input) !== baseline) return 'stale'
+  const nodes = new Set(result.nodeIds),
     edges = new Set(result.edgeIds)
-  if (!result.hasPath || !canvas.nodes.some(node => nodes.has(node.id))) return 'empty'
+  if (!result.hasPath || !input.nodes.some(node => nodes.has(node.id))) return 'empty'
   useCanvasStore.setState({
-    nodes: canvas.nodes.map(node => ({ ...node, selected: nodes.has(node.id) })),
-    edges: canvas.edges.map(edge => ({ ...edge, selected: edges.has(edge.id) })),
+    nodes: input.nodes.map(node => ({ ...node, selected: nodes.has(node.id) })),
+    edges: input.edges.map(edge => ({ ...edge, selected: edges.has(edge.id) })),
   })
   return 'applied'
 }

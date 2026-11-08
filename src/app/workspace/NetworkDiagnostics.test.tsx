@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { captureNetworkInput } from './networkInput'
 import { act } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { button, click, key, modal, mount, required } from '../../../tests/helpers/reactDom'
@@ -13,7 +14,6 @@ import { inspectNetworkTopology } from '@/features/calculation/networkTopology'
 import { NetworkOverviewPanel } from './NetworkOverviewPanel'
 import { NetworkTraceDialog } from './NetworkTraceDialog'
 import { useNetworkInspection } from './useNetworkInspection'
-import { readTraceInput } from './traceSelection'
 
 const initialCanvas = useCanvasStore.getState()
 const initialLocale = getLocale()
@@ -235,7 +235,7 @@ it.each(['zh-CN', 'en'] as const)(
       networkConfiguration: { version: 1, ports: {}, machines: {} },
     })
     setLocale(initialLanguage)
-    const input = readTraceInput()
+    const input = captureNetworkInput().input
     const topology = inspectNetworkTopology(input)
     const originalIssues = structuredClone(topology.issues)
     expect(originalIssues).toEqual([{ kind: 'edge', edgeId, message: canonical }])
