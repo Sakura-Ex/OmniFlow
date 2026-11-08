@@ -7,25 +7,32 @@ import {
   type MachineLimitBatchPreview,
 } from '@/features/calculation/batchMachineLimits'
 
+/** Capture the policy inputs and writer used by one synchronous preparation stage.
+ * @returns Authoritative domain inputs and the Canvas policy writer.
+ */
+function captureMachineLimitBatchContext() {
+  const canvas = useCanvasStore.getState()
+  const input: MachineLimitBatchInput = {
+    nodes: canvas.nodes,
+    edges: canvas.edges,
+    recipes: useRecipeStore.getState().recipes,
+    configuration: canvas.networkConfiguration,
+  }
+  return { input, setNetworkConfiguration: canvas.setNetworkConfiguration }
+}
+
 /** Read current authoritative inputs, optionally projecting the workspace's accepted selection for initial display.
  * @param selection - Accepted workspace selection; omitted when checking an actual commit.
  * @returns Independent selection flags with authoritative recipes and policy references.
  */
 export function readMachineLimitBatchInput(selection?: string): MachineLimitBatchInput {
-  const canvas = useCanvasStore.getState()
-  if (!selection)
-    return {
-      nodes: canvas.nodes,
-      edges: canvas.edges,
-      recipes: useRecipeStore.getState().recipes,
-      configuration: canvas.networkConfiguration,
-    }
+  const { input } = captureMachineLimitBatchContext()
+  if (!selection) return input
   const [nodes, edges] = JSON.parse(selection) as [string[], string[]]
   return {
-    nodes: canvas.nodes.map(node => ({ ...node, selected: nodes.includes(node.id) })),
-    edges: canvas.edges.map(edge => ({ ...edge, selected: edges.includes(edge.id) })),
-    recipes: useRecipeStore.getState().recipes,
-    configuration: canvas.networkConfiguration,
+    ...input,
+    nodes: input.nodes.map(node => ({ ...node, selected: nodes.includes(node.id) })),
+    edges: input.edges.map(edge => ({ ...edge, selected: edges.includes(edge.id) })),
   }
 }
 
@@ -36,7 +43,7 @@ export function readMachineLimitBatchInput(selection?: string): MachineLimitBatc
  * @param context.identity - Session identity captured with the editor draft.
  * @param context.getDocumentIdentity - Current document-session identity.
  * @param context.commit - Existing rollback-capable document history transaction.
- * @returns Fresh preview after success, or a refusal that retains the editor draft.
+ * @returns Preview and configuration from one fresh post-commit capture, or a refusal retaining the draft.
  */
 export function commitMachineLimitBatch(
   preview: MachineLimitBatchPreview,
@@ -51,15 +58,24 @@ export function commitMachineLimitBatch(
     commit: (action: () => void) => void
   },
 ):
-  | { ok: true; preview: MachineLimitBatchPreview }
+  | {
+      ok: true
+      preview: MachineLimitBatchPreview
+      configuration: MachineLimitBatchInput['configuration']
+    }
   | { ok: false; reason: 'stale' | 'invalid'; message?: string } {
   if (identity !== getDocumentIdentity()) return { ok: false, reason: 'stale' }
-  const prepared = prepareMachineLimitBatch(preview, value, readMachineLimitBatchInput())
+  const current = captureMachineLimitBatchContext()
+  const prepared = prepareMachineLimitBatch(preview, value, current.input)
   if (!prepared.ok) return prepared
   try {
-    if (prepared.changed)
-      commit(() => useCanvasStore.getState().setNetworkConfiguration(prepared.configuration))
-    return { ok: true, preview: captureMachineLimitBatch(readMachineLimitBatchInput()) }
+    if (prepared.changed) commit(() => current.setNetworkConfiguration(prepared.configuration))
+    const { input } = captureMachineLimitBatchContext()
+    return {
+      ok: true,
+      preview: captureMachineLimitBatch(input),
+      configuration: input.configuration,
+    }
   } catch (failure) {
     return {
       ok: false,

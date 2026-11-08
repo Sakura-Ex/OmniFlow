@@ -127,7 +127,10 @@ it('does not add history for unchanged fields and rejects invalid numbers before
   const first = commitMachineLimitBatch(state.preview, null, state.context)
   if (!first.ok) throw new Error('Initial apply failed')
   state.commit.mockClear()
-  expect(commitMachineLimitBatch(first.preview, null, state.context).ok).toBe(true)
+  const unchanged = commitMachineLimitBatch(first.preview, null, state.context)
+  expect(unchanged).toMatchObject({ ok: true, preview: first.preview })
+  if (!unchanged.ok) throw new Error('Unchanged apply failed')
+  expect(unchanged.configuration).toBe(first.configuration)
   expect(state.commit).not.toHaveBeenCalled()
   for (const value of [-1, Infinity, NaN])
     expect(commitMachineLimitBatch(first.preview, value, state.context)).toMatchObject({
@@ -135,6 +138,62 @@ it('does not add history for unchanged fields and rejects invalid numbers before
       reason: 'invalid',
     })
   expect(state.commit).not.toHaveBeenCalled()
+})
+
+it('returns one fresh preview/configuration after synchronous history notifications', () => {
+  const state = setup()
+  const unsubscribe = state.history.subscribe(() => {
+    const canvas = useCanvasStore.getState()
+    canvas.setNetworkConfiguration({
+      ...canvas.networkConfiguration,
+      machines: {
+        ...canvas.networkConfiguration.machines,
+        a: { installed: 4, existing: 0, operatingUpper: 6 },
+      },
+    })
+    const recipe = useRecipeStore.getState().recipes.a
+    if (!recipe) throw new Error('Missing fixture recipe')
+    useRecipeStore.getState().setRecipe('a', { ...recipe, machine_name: 'Updated machine' })
+  })
+  try {
+    const result = commitMachineLimitBatch(state.preview, 3, state.context)
+    if (!result.ok) throw new Error('Apply failed')
+    expect(result.configuration).toBe(useCanvasStore.getState().networkConfiguration)
+    expect(result.preview).toEqual(captureMachineLimitBatch(readMachineLimitBatchInput()))
+    expect(result.preview.targets[0]).toMatchObject({
+      name: 'Updated machine',
+      limits: { operatingUpper: 6 },
+    })
+    expect(result.configuration.machines.b?.operatingUpper).toBe(3)
+  } finally {
+    unsubscribe()
+  }
+})
+
+it('preserves unrelated changes and refreshes the public input while projecting accepted selection', () => {
+  const state = setup(),
+    before = readMachineLimitBatchInput(),
+    canvas = useCanvasStore.getState()
+  canvas.setNodes(canvas.nodes.map(node => ({ ...node, selected: node.id === 'a' })))
+  const projected = readMachineLimitBatchInput(JSON.stringify([['a', 'b'], []]))
+  expect(projected.nodes.filter(node => node.selected).map(node => node.id)).toEqual(['a', 'b'])
+  expect(readMachineLimitBatchInput().nodes).not.toBe(before.nodes)
+  expect(
+    readMachineLimitBatchInput()
+      .nodes.filter(node => node.selected)
+      .map(node => node.id),
+  ).toEqual(['a'])
+  canvas.setNodes([...before.nodes])
+  canvas.setNetworkConfiguration({
+    ...canvas.networkConfiguration,
+    machines: {
+      ...canvas.networkConfiguration.machines,
+      other: { installed: 9, operatingUpper: 8 },
+    },
+  })
+  const result = commitMachineLimitBatch(state.preview, 3, state.context)
+  if (!result.ok) throw new Error('Apply failed')
+  expect(result.configuration.machines.other).toEqual({ installed: 9, operatingUpper: 8 })
 })
 
 it('rolls back a failed write and retains the reviewed targets for retry', () => {

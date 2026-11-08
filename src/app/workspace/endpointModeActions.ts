@@ -7,21 +7,15 @@ import {
   type EndpointModeBatchPreview,
 } from '@/features/calculation/batchEndpointModes'
 
-/** Read authoritative inputs, optionally projecting the accepted workspace selection.
- * @param selection - Accepted selection identity; omitted for actual commit checks.
- * @returns Explicit domain inputs without changing stores.
+/** Capture the endpoint inputs and writer used by one synchronous preparation stage.
+ * @returns Authoritative domain inputs and the Canvas policy writer.
  */
-function readEndpointModeBatchInput(selection?: string): EndpointModeBatchInput {
+function captureEndpointModeBatchContext() {
   const canvas = useCanvasStore.getState(),
     registry = useGlobalResourceTable.getState()
-  const selected = selection ? (JSON.parse(selection) as [string[], string[]]) : null
-  return {
-    nodes: selected
-      ? canvas.nodes.map(node => ({ ...node, selected: selected[0].includes(node.id) }))
-      : canvas.nodes,
-    edges: selected
-      ? canvas.edges.map(edge => ({ ...edge, selected: selected[1].includes(edge.id) }))
-      : canvas.edges,
+  const input: EndpointModeBatchInput = {
+    nodes: canvas.nodes,
+    edges: canvas.edges,
     configuration: canvas.networkConfiguration,
     environment: useSettingsStore.getState().units,
     registry: {
@@ -30,6 +24,7 @@ function readEndpointModeBatchInput(selection?: string): EndpointModeBatchInput 
       entries: registry.entries,
     },
   }
+  return { input, setNetworkConfiguration: canvas.setNetworkConfiguration }
 }
 
 /** Commit the entire reviewed endpoint change through existing document history.
@@ -38,7 +33,7 @@ function readEndpointModeBatchInput(selection?: string): EndpointModeBatchInput 
  * @param context.identity - Document identity captured with the draft.
  * @param context.getDocumentIdentity - Current document identity.
  * @param context.commit - Existing document transaction.
- * @returns Success, or refusal retaining the original draft and graph.
+ * @returns Fresh post-commit configuration, or refusal retaining the original draft and graph.
  */
 export function commitEndpointModeBatch(
   preview: EndpointModeBatchPreview,
@@ -51,14 +46,16 @@ export function commitEndpointModeBatch(
     getDocumentIdentity: () => unknown
     commit: (action: () => void) => void
   },
-): { ok: true } | { ok: false; reason: 'stale' | 'invalid'; message?: string } {
+):
+  | { ok: true; configuration: EndpointModeBatchInput['configuration'] }
+  | { ok: false; reason: 'stale' | 'invalid'; message?: string } {
   if (identity !== getDocumentIdentity()) return { ok: false, reason: 'stale' }
-  const result = prepareEndpointModeBatch(preview, preview.mode, readEndpointModeBatchInput())
+  const current = captureEndpointModeBatchContext()
+  const result = prepareEndpointModeBatch(preview, preview.mode, current.input)
   if (!result.ok) return result
   try {
-    if (result.changed)
-      commit(() => useCanvasStore.getState().setNetworkConfiguration(result.configuration))
-    return { ok: true }
+    if (result.changed) commit(() => current.setNetworkConfiguration(result.configuration))
+    return { ok: true, configuration: useCanvasStore.getState().networkConfiguration }
   } catch (failure) {
     return { ok: false, reason: 'invalid', message: String(failure) }
   }

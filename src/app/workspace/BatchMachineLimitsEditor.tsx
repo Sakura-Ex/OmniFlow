@@ -121,7 +121,7 @@ export function BatchMachineLimitsEditor({
     setError(null)
     setApplied({
       identity: session.identity,
-      configuration: useCanvasStore.getState().networkConfiguration,
+      configuration: result.configuration,
     })
     return true
   }

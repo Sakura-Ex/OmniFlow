@@ -268,3 +268,25 @@ it('requires an explicit choice for mixed values and supports zero, unlimited an
   apply()
   expect(useCanvasStore.getState().networkConfiguration.machines.a.operatingUpper).toBeNull()
 })
+
+it('retains the edited amount and clears success after a failed transaction', () => {
+  const before = useCanvasStore.getState().networkConfiguration
+  hooks.commit = vi.fn((action: () => void) =>
+    history.commit(() => {
+      action()
+      throw new Error('transaction failed')
+    }),
+  )
+  amount('3')
+  render()
+  expect(hooks.draft!.save()).toBe(false)
+  const controls = render()
+  expect(useCanvasStore.getState().networkConfiguration).toEqual(before)
+  expect(
+    controls.find(control => control.props['aria-label'] === 'batchMachine.amount')!.props.value,
+  ).toBe('3')
+  expect(hooks.draft?.dirty).toBe(true)
+  expect(controls.some(control => control.props.role === 'alert')).toBe(true)
+  expect(controls.some(control => control.props.role === 'status')).toBe(false)
+  expect(history.canUndo()).toBe(false)
+})

@@ -8,6 +8,8 @@ import type { EditorDraft } from '@/common/components/EditorDraftContext'
 import { captureDocumentSnapshot, restoreSnapshot } from '@/features/canvas/hooks/useUndoRedo'
 import { createHistory } from '@/common/utils/history'
 import { portKey } from '@/common/utils/portAddress'
+import { captureEndpointModeBatch } from '@/features/calculation/batchEndpointModes'
+import { commitEndpointModeBatch } from './endpointModeActions'
 import { BatchEndpointModesEditor } from './BatchEndpointModesEditor'
 
 const hooks = vi.hoisted(() => ({
@@ -302,6 +304,72 @@ it('does not add history when every eligible boundary already has the selected m
   expect(hooks.commit).not.toHaveBeenCalled()
   render()
   expect(hooks.draft?.dirty).toBe(false)
+})
+
+it('returns the actual configuration after history and registry notifications and preserves unrelated changes', () => {
+  const canvas = useCanvasStore.getState(),
+    preview = captureEndpointModeBatch(
+      {
+        nodes: canvas.nodes,
+        edges: canvas.edges,
+        configuration: canvas.networkConfiguration,
+        environment: useSettingsStore.getState().units,
+        registry: useGlobalResourceTable.getState(),
+      },
+      'exact',
+    )
+  canvas.setNetworkConfiguration({
+    ...canvas.networkConfiguration,
+    machines: { other: { installed: 9, operatingUpper: 8 } },
+  })
+  const unsubscribeRegistry = useGlobalResourceTable.subscribe(() => {
+    const current = useCanvasStore.getState()
+    current.setNetworkConfiguration({
+      ...current.networkConfiguration,
+      machines: {
+        ...current.networkConfiguration.machines,
+        notified: { installed: 7, operatingUpper: 6 },
+      },
+    })
+  })
+  const unsubscribeHistory = history.subscribe(() => {
+    useGlobalResourceTable.setState({ entries: { ...useGlobalResourceTable.getState().entries } })
+  })
+  try {
+    const result = commitEndpointModeBatch(preview, {
+      identity,
+      getDocumentIdentity,
+      commit: history.commit,
+    })
+    if (!result.ok) throw new Error('Apply failed')
+    expect(result.configuration).toBe(useCanvasStore.getState().networkConfiguration)
+    expect(result.configuration.machines).toEqual({
+      other: { installed: 9, operatingUpper: 8 },
+      notified: { installed: 7, operatingUpper: 6 },
+    })
+    expect(boundary('a')).toMatchObject({ mode: 'exact', amount: 2 })
+    const commit = vi.fn()
+    const noOp = commitEndpointModeBatch(
+      captureEndpointModeBatch(
+        {
+          nodes: canvas.nodes,
+          edges: canvas.edges,
+          configuration: result.configuration,
+          environment: useSettingsStore.getState().units,
+          registry: useGlobalResourceTable.getState(),
+        },
+        'exact',
+      ),
+      { identity, getDocumentIdentity, commit },
+    )
+    expect(noOp).toMatchObject({ ok: true })
+    if (!noOp.ok) throw new Error('No-op failed')
+    expect(noOp.configuration).toBe(result.configuration)
+    expect(commit).not.toHaveBeenCalled()
+  } finally {
+    unsubscribeHistory()
+    unsubscribeRegistry()
+  }
 })
 
 it('follows authoritative changes after a no-op choice before capturing the next real edit', () => {

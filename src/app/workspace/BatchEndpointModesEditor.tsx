@@ -172,7 +172,7 @@ export function BatchEndpointModesEditor({
     }
     setEdit(null)
     setError(null)
-    setApplied({ identity, configuration: useCanvasStore.getState().networkConfiguration })
+    setApplied({ identity, configuration: result.configuration })
     return true
   }
   useEditorDraft({ dirty, save, discard: reload })
