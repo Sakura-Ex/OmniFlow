@@ -12,7 +12,7 @@ import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
-import { captureSnapshot, restoreSnapshot } from '@/features/canvas/hooks/useUndoRedo'
+import { captureDocumentSnapshot, restoreSnapshot } from '@/features/canvas/hooks/useUndoRedo'
 import { createHistory } from '@/common/utils/history'
 import { captureDocument } from '../captureDocument'
 import { createBlankDocument } from '../createBlankDocument'
@@ -543,8 +543,7 @@ function createTransfer(source: ParsedCanvasDocument) {
   const nodesRef = { current: [] as Node[] },
     edgesRef = { current: [] as import('reactflow').Edge[] }
   const history = createHistory({
-    capture: () =>
-      captureSnapshot(useCanvasStore.getState().nodes, useCanvasStore.getState().edges),
+    capture: () => captureDocumentSnapshot(useCanvasStore.getState()),
     restore: snapshot => {
       restoreSnapshot(snapshot)
       useCanvasStore.getState().setNodes(snapshot.nodes)

@@ -5,7 +5,7 @@ import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
-import { captureSnapshot, restoreSnapshot } from '@/features/canvas/hooks/useUndoRedo'
+import { captureDocumentSnapshot, restoreSnapshot } from '@/features/canvas/hooks/useUndoRedo'
 import * as batch from '@/features/modifier/batchModifierAddition'
 import { commitModifierAddition, readModifierAdditionInput } from './modifierActions'
 
@@ -15,8 +15,7 @@ const initial = {
   settings: useSettingsStore.getState(),
   registry: useGlobalResourceTable.getState(),
 }
-const capture = () =>
-  captureSnapshot(useCanvasStore.getState().nodes, useCanvasStore.getState().edges)
+const capture = () => captureDocumentSnapshot(useCanvasStore.getState())
 const restore = (snapshot: ReturnType<typeof capture>) => {
   restoreSnapshot(snapshot)
   useCanvasStore.getState().setNodes(snapshot.nodes)

@@ -12,7 +12,7 @@ import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
 import { captureDocument } from '@/features/file-io/captureDocument'
-import { captureSnapshot, restoreSnapshot } from '@/features/canvas/hooks/useUndoRedo'
+import { captureDocumentSnapshot, restoreSnapshot } from '@/features/canvas/hooks/useUndoRedo'
 import { createHistory } from '@/common/utils/history'
 import { portKey } from '@/common/utils/portAddress'
 import { db } from '@/common/db/omniflowDb'
@@ -312,8 +312,7 @@ it('commits one node and one wire atomically, clears old selection, and supports
     },
   ])
   const history = createHistory({
-    capture: () =>
-      captureSnapshot(useCanvasStore.getState().nodes, useCanvasStore.getState().edges),
+    capture: () => captureDocumentSnapshot(useCanvasStore.getState()),
     restore: snapshot => {
       restoreSnapshot(snapshot)
       useCanvasStore.getState().setNodes(snapshot.nodes)

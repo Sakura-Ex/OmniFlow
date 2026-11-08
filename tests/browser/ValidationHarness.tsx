@@ -7,7 +7,10 @@ import { useRecipeStore } from '../../src/features/recipe/recipe.store'
 import { useNodeDisplayStore } from '../../src/features/settings/nodeDisplay.store'
 import { replaceDocument } from '../../src/features/file-io/replaceDocument'
 import { createHistory } from '../../src/common/utils/history'
-import { captureSnapshot, restoreSnapshot } from '../../src/features/canvas/hooks/useUndoRedo'
+import {
+  captureDocumentSnapshot,
+  restoreSnapshot,
+} from '../../src/features/canvas/hooks/useUndoRedo'
 import 'reactflow/dist/style.css'
 import '../../src/index.css'
 
@@ -51,8 +54,7 @@ export default function ValidationHarness() {
       const { document } = readCanvasDocument(await response.json())
       const store = useCanvasStore.getState()
       const transaction = createHistory({
-        capture: () =>
-          captureSnapshot(useCanvasStore.getState().nodes, useCanvasStore.getState().edges),
+        capture: () => captureDocumentSnapshot(useCanvasStore.getState()),
         restore: snapshot => {
           restoreSnapshot(snapshot)
           store.setNodes(snapshot.nodes)

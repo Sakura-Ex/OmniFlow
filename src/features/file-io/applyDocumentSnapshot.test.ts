@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { createHistory } from '@/common/utils/history'
 import { createSaveBaseline } from '@/common/utils/saveBaseline'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
-import { captureSnapshot, restoreSnapshot } from '@/features/canvas/hooks/useUndoRedo'
+import { captureDocumentSnapshot, restoreSnapshot } from '@/features/canvas/hooks/useUndoRedo'
 import { normalizeCanvasNode } from '@/features/canvas/canvas.validators'
 import { useNodeDisplayStore } from '@/features/settings/nodeDisplay.store'
 import { captureDocument } from './captureDocument'
@@ -11,8 +11,7 @@ import { readCanvasDocument } from './canvasDocument'
 import { applyDocumentSnapshot } from './replaceDocument'
 import fixture from '../../../fixtures/canvas/cost-alternatives.json'
 
-const capture = () =>
-  captureSnapshot(useCanvasStore.getState().nodes, useCanvasStore.getState().edges)
+const capture = () => captureDocumentSnapshot(useCanvasStore.getState())
 const initial = capture()
 const restore = (snapshot: ReturnType<typeof capture>) => {
   restoreSnapshot(snapshot)

@@ -9,7 +9,7 @@ import { useSettingsStore } from '@/features/settings/settings.store'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
 import { captureDocument } from '@/features/file-io/captureDocument'
 import { readCanvasDocument } from '@/features/file-io/canvasDocument'
-import { captureSnapshot, restoreSnapshot } from '@/features/canvas/hooks/useUndoRedo'
+import { captureDocumentSnapshot, restoreSnapshot } from '@/features/canvas/hooks/useUndoRedo'
 import { createHistory } from '@/common/utils/history'
 import { parseRecipePackage } from './recipePackage'
 import {
@@ -188,8 +188,7 @@ it('requires explicit adoption of a different tick rate and merges the target ti
 
 it('restores the whole insertion with one undo and rolls back a failed transaction', () => {
   const history = createHistory({
-    capture: () =>
-      captureSnapshot(useCanvasStore.getState().nodes, useCanvasStore.getState().edges),
+    capture: () => captureDocumentSnapshot(useCanvasStore.getState()),
     restore: snapshot => {
       restoreSnapshot(snapshot)
       useCanvasStore.getState().setNodes(snapshot.nodes)

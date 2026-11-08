@@ -12,7 +12,7 @@ import { assignGroupMembers, cloneNodeGroups, validateNodeGroups } from './nodeG
 import { cloneSubgraph } from './cloneSubgraph'
 import { useCanvasStore } from './canvas.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
-import { captureSnapshot, restoreSnapshot } from './hooks/useUndoRedo'
+import { captureDocumentSnapshot, restoreSnapshot } from './hooks/useUndoRedo'
 import { createHistory } from '@/common/utils/history'
 import { captureDocument } from '@/features/file-io/captureDocument'
 import { calculationDocumentKey } from '@/features/calculation/calculationSession'
@@ -124,8 +124,7 @@ it('undoes organization and layout without invalidating accepted or in-flight ca
     { id: 'recipe', type: 'recipeNode' as const, position: { x: 0, y: 0 }, data: {} },
   )
   const canvas = useCanvasStore.getState()
-  const capture = () =>
-    captureSnapshot(useCanvasStore.getState().nodes, useCanvasStore.getState().edges)
+  const capture = () => captureDocumentSnapshot(useCanvasStore.getState())
   const restore = (snapshot: ReturnType<typeof capture>) => {
     restoreSnapshot(snapshot)
     canvas.setNodes(snapshot.nodes)
@@ -175,7 +174,7 @@ it('preserves the complete starter recipe model through a layout undo', () => {
   canvas.setNodes(graph.nodes)
   canvas.setEdges(graph.edges)
   canvas.setNetworkConfiguration(initialConfiguration)
-  const snapshot = captureSnapshot(useCanvasStore.getState().nodes, useCanvasStore.getState().edges)
+  const snapshot = captureDocumentSnapshot(useCanvasStore.getState())
   const key = () => {
     const state = useCanvasStore.getState()
     return calculationDocumentKey(
@@ -245,7 +244,7 @@ it.each(['horizontal', 'vertical'] as const)(
       { id: 'bc', source: 'b', target: 'c' },
     ])
     const original = useCanvasStore.getState(),
-      before = captureSnapshot(original.nodes, original.edges)
+      before = captureDocumentSnapshot(original)
     const groups = structuredClone(original.groups),
       outside = original.nodes.find(node => node.id === 'd')!
     const key = () => {
@@ -263,8 +262,7 @@ it.each(['horizontal', 'vertical'] as const)(
     useCanvasStore.setState({ calculationStatus: 'success' })
     const revision = useCanvasStore.getState().documentRevision
     const history = createHistory({
-      capture: () =>
-        captureSnapshot(useCanvasStore.getState().nodes, useCanvasStore.getState().edges),
+      capture: () => captureDocumentSnapshot(useCanvasStore.getState()),
       restore: snapshot => {
         const selected = new Set(
           useCanvasStore
@@ -295,9 +293,7 @@ it.each(['horizontal', 'vertical'] as const)(
       ).toEqual(['a', 'b', 'c'])
       expect(history.canUndo()).toBe(true)
       history.undo()
-      expect(
-        captureSnapshot(useCanvasStore.getState().nodes, useCanvasStore.getState().edges),
-      ).toEqual(before)
+      expect(captureDocumentSnapshot(useCanvasStore.getState())).toEqual(before)
       expect(history.canUndo()).toBe(false)
       history.redo()
       expect(useCanvasStore.getState().nodes.map(node => node.position)).toEqual(

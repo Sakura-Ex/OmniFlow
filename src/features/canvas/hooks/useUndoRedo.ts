@@ -129,16 +129,6 @@ export function captureDocumentSnapshot(input: HistoryDocumentInput): Snapshot {
   }
 }
 
-/** Temporary adapter for history tests awaiting complete-input migration.
- * @deprecated Migrate remaining tests within this remediation goal, then remove this adapter.
- * @param nodes - Candidate graph nodes.
- * @param edges - Candidate graph edges.
- * @returns Independent document snapshot.
- */
-export function captureSnapshot(nodes: Node[], edges: Edge[]): Snapshot {
-  return captureDocumentSnapshot({ ...useCanvasStore.getState(), nodes, edges })
-}
-
 /** Restore the environment before compiling the restored recipes.
  * @param snapshot - Complete historical document.
  */
