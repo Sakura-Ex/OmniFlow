@@ -12,7 +12,6 @@ import { DEFAULT_RESOURCE_CATEGORY } from '@/common/utils/resourceId'
 
 /** Parameters for the `useCanvasOperations` hook. */
 type UseCanvasOperationsParams = {
-  setNodes: (nodes: Node[]) => void
   setEdges: (edges: Edge[]) => void
   takeSnapshot: () => void
   getViewportCenter: () => { x: number; y: number }
@@ -31,7 +30,6 @@ function makeId() {
  * selection management and clearing the canvas.
  *
  * @param root0 - Hook parameters.
- * @param root0.setNodes - State setter for nodes.
  * @param root0.setEdges - State setter for edges.
  * @param root0.takeSnapshot - Pushes the current state onto the undo stack.
  * @param root0.getViewportCenter - Returns the current viewport centre coordinates.
@@ -41,10 +39,9 @@ function makeId() {
  *          `handleAddTarget`), deletion handlers (`handleClear`,
  *          `handleDeleteSelected`, `handleDeleteSelectedEdges`,
  *          `handleDeleteSelectedNodes`), and selection handlers
- *          (`handleSelectAll`, `handleClearSelection`).
+ *          (`handleSelectAll`, `handleClearSelection`, `handleInvertSelection`).
  */
 export function useCanvasOperations({
-  setNodes,
   setEdges,
   takeSnapshot,
   getViewportCenter,
@@ -54,6 +51,7 @@ export function useCanvasOperations({
   const clearAll = useCanvasStore(s => s.clearAll)
   const deleteSelected = useCanvasStore(s => s.deleteSelected)
   const deleteSelectedEdges = useCanvasStore(s => s.deleteSelectedEdges)
+  const setSelection = useCanvasStore(s => s.setSelection)
 
   const isValidConnection = useCallback((connection: Connection) => {
     try {
@@ -221,16 +219,16 @@ export function useCanvasOperations({
   }, [takeSnapshot, deleteSelected])
 
   const handleSelectAll = useCallback(() => {
-    const state = useCanvasStore.getState()
-    setNodes(state.nodes.map(node => ({ ...node, selected: true })))
-    setEdges(state.edges.map(edge => ({ ...edge, selected: true })))
-  }, [setEdges, setNodes])
+    setSelection({ type: 'all' })
+  }, [setSelection])
 
   const handleClearSelection = useCallback(() => {
-    const state = useCanvasStore.getState()
-    setNodes(state.nodes.map(node => ({ ...node, selected: false })))
-    setEdges(state.edges.map(edge => ({ ...edge, selected: false })))
-  }, [setEdges, setNodes])
+    setSelection({ type: 'none' })
+  }, [setSelection])
+
+  const handleInvertSelection = useCallback(() => {
+    setSelection({ type: 'invert' })
+  }, [setSelection])
 
   return {
     isValidConnection,
@@ -247,5 +245,6 @@ export function useCanvasOperations({
     handleDeleteSelectedNodes,
     handleSelectAll,
     handleClearSelection,
+    handleInvertSelection,
   }
 }

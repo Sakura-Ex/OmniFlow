@@ -64,6 +64,17 @@ vi.mock('./workspacePreferences', async original => {
     ),
   }
 })
+vi.mock('@/features/canvas/canvas.store', async original => {
+  const module = await original<typeof import('@/features/canvas/canvas.store')>()
+  return {
+    ...module,
+    useCanvasStore: Object.assign(
+      (selector: (state: ReturnType<typeof module.useCanvasStore.getState>) => unknown) =>
+        selector(module.useCanvasStore.getState()),
+      module.useCanvasStore,
+    ),
+  }
+})
 
 const initial = {
   canvas: useCanvasStore.getState(),
@@ -215,3 +226,32 @@ it('does not navigate to an empty selection when saving the old batch fails', as
   expect(workspaceSelection(useCanvasStore.getState().nodes, [])).toBe(accepted)
   expect(guard.getSnapshot().failed).toBe(true)
 })
+
+it.each(['save', 'discard', 'cancel', 'failed-save'] as const)(
+  'restores and accepts complete node/edge selection snapshots: %s',
+  async decision => {
+    useCanvasStore.getState().setEdges([{ id: 'ab', source: 'a', target: 'b', selected: true }])
+    const accepted = render().target.selection
+    guard.register({ dirty: true, save: () => decision !== 'failed-save', discard: vi.fn() })
+    useCanvasStore.getState().setSelection({ type: 'explicit', nodeIds: ['c'], edgeIds: [] })
+    const requested = workspaceSelection(useCanvasStore.getState().nodes, [])
+    const snapshots: string[] = []
+    const unsubscribe = useCanvasStore.subscribe(state => {
+      snapshots.push(workspaceSelection(state.nodes, state.edges))
+    })
+    try {
+      expect(render().target.selection).toBe(accepted)
+      expect(snapshots).toEqual([accepted])
+      if (decision === 'save' || decision === 'failed-save') await guard.save()
+      else guard[decision]()
+      const proceeds = decision === 'save' || decision === 'discard'
+      expect(render().target.selection).toBe(proceeds ? requested : accepted)
+      expect(snapshots).toEqual(proceeds ? [accepted, requested] : [accepted])
+      expect(
+        workspaceSelection(useCanvasStore.getState().nodes, useCanvasStore.getState().edges),
+      ).toBe(proceeds ? requested : accepted)
+    } finally {
+      unsubscribe()
+    }
+  },
+)

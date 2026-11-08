@@ -42,12 +42,12 @@ export function applyTraceSelection(
 ): 'applied' | 'stale' | 'empty' {
   const { input } = captureNetworkInput()
   if (traceInputKey(input) !== baseline) return 'stale'
-  const nodes = new Set(result.nodeIds),
-    edges = new Set(result.edgeIds)
+  const nodes = new Set(result.nodeIds)
   if (!result.hasPath || !input.nodes.some(node => nodes.has(node.id))) return 'empty'
-  useCanvasStore.setState({
-    nodes: input.nodes.map(node => ({ ...node, selected: nodes.has(node.id) })),
-    edges: input.edges.map(edge => ({ ...edge, selected: edges.has(edge.id) })),
+  useCanvasStore.getState().setSelection({
+    type: 'explicit',
+    nodeIds: result.nodeIds,
+    edgeIds: result.edgeIds,
   })
   return 'applied'
 }

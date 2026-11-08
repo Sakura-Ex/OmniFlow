@@ -44,6 +44,17 @@ vi.mock('./workspacePreferences', async original => {
     ),
   }
 })
+vi.mock('@/features/canvas/canvas.store', async original => {
+  const module = await original<typeof import('@/features/canvas/canvas.store')>()
+  return {
+    ...module,
+    useCanvasStore: Object.assign(
+      (selector: (state: ReturnType<typeof module.useCanvasStore.getState>) => unknown) =>
+        selector(module.useCanvasStore.getState()),
+      module.useCanvasStore,
+    ),
+  }
+})
 
 const initial = useCanvasStore.getState()
 let narrow = false

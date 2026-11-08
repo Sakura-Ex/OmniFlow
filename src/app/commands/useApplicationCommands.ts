@@ -19,8 +19,6 @@ export interface ApplicationCommandCapabilities {
   nodes: GraphNode[]
   edges: Edge[]
   groups: NodeGroup[]
-  setNodes: (nodes: GraphNode[]) => void
-  setEdges: (edges: Edge[]) => void
   request: RequestDocumentEdit
   resetGuard: () => void
   operations: Parameters<typeof createAddCommands>[0] &
@@ -31,7 +29,10 @@ export interface ApplicationCommandCapabilities {
       | 'handleDeleteSelectedEdges'
       | 'handleClear'
     > &
-    Pick<Parameters<typeof useSelectCommands>[0], 'handleSelectAll' | 'handleClearSelection'>
+    Pick<
+      Parameters<typeof useSelectCommands>[0],
+      'handleSelectAll' | 'handleClearSelection' | 'handleInvertSelection'
+    >
   autoFillSelected: () => void
   history: Omit<Parameters<typeof createHistoryCommands>[0], 'request'> & {
     commitEdit: (action: () => void) => void
@@ -79,10 +80,7 @@ export function useApplicationCommands(capabilities: ApplicationCommandCapabilit
     request,
     handleSelectAll: operations.handleSelectAll,
     handleClearSelection: operations.handleClearSelection,
-    handleInvertSelection: () => {
-      capabilities.setNodes(nodes.map(node => ({ ...node, selected: !node.selected })))
-      capabilities.setEdges(edges.map(edge => ({ ...edge, selected: !edge.selected })))
-    },
+    handleInvertSelection: operations.handleInvertSelection,
     getViewport: flow.getViewport,
   })
   const { commands: arrangeCommands, ...arrange } = useArrangeCommands({

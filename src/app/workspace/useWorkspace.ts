@@ -64,6 +64,7 @@ export function useWorkspace({
   request: (action: () => void, cancel?: () => void) => void
   activate: (id: string | null, section: PropertySection) => void
 }) {
+  const setSelection = useCanvasStore(state => state.setSelection)
   const panels = useWorkspacePreferences()
   const [target, setTarget] = useState<PropertyTarget>({
     id: null,
@@ -111,16 +112,15 @@ export function useWorkspace({
   const selection = workspaceSelection(nodes, edges)
   const narrow = () => window.matchMedia('(max-width: 1100px)').matches
   const select = (id: string) => {
-    const canvas = useCanvasStore.getState()
-    canvas.setNodes(canvas.nodes.map(node => ({ ...node, selected: node.id === id })))
-    canvas.setEdges(canvas.edges.map(edge => ({ ...edge, selected: false })))
+    setSelection({ type: 'explicit', nodeIds: [id], edgeIds: [] })
   }
-  const restoreSelection = (encoded: string) => {
-    const [nodeIds, edgeIds] = JSON.parse(encoded || '[[],[]]') as [string[], string[]]
-    const canvas = useCanvasStore.getState()
-    canvas.setNodes(canvas.nodes.map(node => ({ ...node, selected: nodeIds.includes(node.id) })))
-    canvas.setEdges(canvas.edges.map(edge => ({ ...edge, selected: edgeIds.includes(edge.id) })))
-  }
+  const restoreSelection = useCallback(
+    (encoded: string) => {
+      const [nodeIds, edgeIds] = JSON.parse(encoded || '[[],[]]') as [string[], string[]]
+      setSelection({ type: 'explicit', nodeIds, edgeIds })
+    },
+    [setSelection],
+  )
   useEffect(() => {
     if (!panels.properties || selection === target.selection) return
     const [ids, edgeIds] = JSON.parse(selection) as [string[], string[]]
@@ -142,7 +142,7 @@ export function useWorkspace({
       },
       () => restoreSelection(target.selection),
     )
-  }, [selection, panels.properties, target.selection, request])
+  }, [selection, panels.properties, target.selection, request, restoreSelection])
 
   useEffect(() => {
     const media = window.matchMedia('(max-width: 1100px)')
@@ -213,10 +213,7 @@ export function useWorkspace({
   }
   const selectMany = (ids: string[]) =>
     request(() => {
-      const canvas = useCanvasStore.getState()
-      const selected = new Set(ids)
-      canvas.setNodes(canvas.nodes.map(node => ({ ...node, selected: selected.has(node.id) })))
-      canvas.setEdges(canvas.edges.map(edge => ({ ...edge, selected: false })))
+      setSelection({ type: 'explicit', nodeIds: ids, edgeIds: [] })
     })
   const locateMany = (ids: string[], viewport?: Viewport) => {
     const instance = flow.current
@@ -244,7 +241,7 @@ export function useWorkspace({
     restoreSelection('[[],[]]')
     setTarget({ id: null, section: 'boundaries', selection: '[[],[]]' })
     activateRef.current(null, 'boundaries')
-  }, [])
+  }, [restoreSelection])
   return {
     ...panels,
     target,

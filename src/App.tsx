@@ -257,7 +257,6 @@ export default function App() {
   }, [])
 
   const canvasOperations = useCanvasOperations({
-    setNodes,
     setEdges,
     takeSnapshot,
     getViewportCenter,
@@ -391,8 +390,6 @@ export default function App() {
     nodes,
     edges,
     groups,
-    setNodes,
-    setEdges,
     request: guard.request,
     resetGuard,
     operations: canvasOperations,
