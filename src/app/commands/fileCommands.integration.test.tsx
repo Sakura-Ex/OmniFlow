@@ -1,11 +1,13 @@
 import 'fake-indexeddb/auto'
+import Dexie from 'dexie'
 import * as shortcutHelp from '../components/ShortcutHelp'
 import * as commandDispatch from './command'
 import { WorkspaceDialogs } from '../workspace/WorkspaceDialogs'
 import { DocumentEditProvider } from '@/common/components/DocumentEditContext'
 import { useTheme } from '@/hooks/useTheme'
 import type { CommandRegistry } from './registry'
-import { createLocalDocument } from '@/features/file-io/localDocuments'
+import { createLocalDocument, updateLocalDocument } from '@/features/file-io/localDocuments'
+import { documentKey } from '@/common/utils/saveBaseline'
 import { saveDocumentRecovery } from '@/features/file-io/documentRecovery'
 import { createScenarioSnapshot, saveScenarioSnapshot } from '@/features/file-io/scenarioSnapshots'
 import { useApplicationCommands } from './useApplicationCommands'
@@ -75,6 +77,7 @@ const viewFlow = {
 }
 let guard: ReturnType<typeof useEditorGuard>, history: ReturnType<typeof useUndoRedo>
 let session: ReturnType<typeof useDocumentSession>, workspace: ReturnType<typeof useWorkspace>
+let openLocalDocument: ReturnType<typeof useDocumentFacade>['handleOpenLocalDocument']
 let readGraphRefs: () => { nodes: Node[]; edges: Edge[] }
 let shell: ReturnType<typeof useApplicationCommands>['shell']
 let commandRegistry: CommandRegistry
@@ -232,6 +235,9 @@ function Harness({ calculate = async () => {} }: { calculate?: () => Promise<voi
     },
     normalizeCanvasNode: node => node,
     resetSystemStats: canvas.resetCalculationState,
+  })
+  useLayoutEffect(() => {
+    openLocalDocument = file.handleOpenLocalDocument
   })
   const application = useApplicationCommands({
     ...canvas,
@@ -696,6 +702,199 @@ async function saveNamedLine() {
   await eventually(() => expect(document.querySelector('dialog')).toBeNull())
   return fixtureValue((await db.localDocuments.toArray())[0])
 }
+
+it('retains its baseline and history after a real named-save conflict, then reopens and saves', async () => {
+  seedSnapshotLine()
+  view = mount(<Harness />)
+  const record = await saveNamedLine(),
+    baseline = captureDocument()
+  act(() => {
+    history.commitEdit(() =>
+      useSettingsStore.getState().setTps(baseline.environment.ticksPerSecond + 1),
+    )
+    workspace.locate('machine')
+  })
+  const before = captureDocument(),
+    identity = session.getDocumentIdentity(),
+    signal = guard.getSignal(),
+    generation = workspace.generation
+  const external = structuredClone(baseline)
+  external.environment.ticksPerSecond += 2
+  external.ui.nodeDisplayMode = 'detailed'
+  const updated = await updateLocalDocument(record.id, documentKey(record.document), external)
+  const conflict = 'Local document changed since it was opened'
+  for (let attempt = 0; attempt < 2; attempt++) {
+    vi.mocked(alert).mockClear()
+    choose('action.save')
+    await act(async () => {
+      await pendingIO
+    })
+    expect(alert).toHaveBeenCalledWith(expect.stringContaining(conflict))
+    expect(await db.localDocuments.get(record.id)).toEqual(updated)
+    expect(await db.localDocuments.count()).toBe(1)
+    expect(captureDocument()).toEqual(before)
+    expect(session.getDocumentIdentity()).toBe(identity)
+    expect(guard.getSignal()).toBe(signal)
+    expect(signal.aborted).toBe(false)
+    expect(workspace.generation).toBe(generation)
+    expect(workspace.canReturn).toBe(true)
+    expect(document.body.textContent).toContain(record.name)
+    expect(localStorage.getItem(storageKey)).toBeNull()
+    expect(closeNetworkInspection).not.toHaveBeenCalled()
+    expect(clearProblemLocation).not.toHaveBeenCalled()
+    expect(useCanvasStore.getState().isDirty).toBe(true)
+    act(() => history.undo())
+    expect(captureDocument()).toEqual(baseline)
+    expect(useCanvasStore.getState().isDirty).toBe(false)
+    expect(history.canUndo).toBe(false)
+    expect(history.canRedo).toBe(true)
+    act(() => history.redo())
+    expect(captureDocument()).toEqual(before)
+    expect(useCanvasStore.getState().isDirty).toBe(true)
+    expect(history.canUndo).toBe(true)
+    expect(history.canRedo).toBe(false)
+  }
+  choose('action.open')
+  await eventually(() =>
+    expect(document.querySelector(`option[value="${record.id}"]`)).not.toBeNull(),
+  )
+  change(required('dialog select'), record.id)
+  await act(async () => {
+    click(button(t('localDocument.openSelected')))
+    await pendingIO
+  })
+  await eventually(() => expect(document.querySelector('dialog')).toBeNull())
+  expect(captureDocument()).toEqual(updated.document)
+  expect(session.getDocumentIdentity()).not.toBe(identity)
+  expect(useCanvasStore.getState().isDirty).toBe(false)
+  expect(history.canUndo).toBe(false)
+  expect(history.canRedo).toBe(false)
+  act(() =>
+    history.commitEdit(() =>
+      useSettingsStore.getState().setTps(external.environment.ticksPerSecond + 1),
+    ),
+  )
+  const recovered = captureDocument()
+  choose('action.save')
+  await act(async () => {
+    await pendingIO
+  })
+  expect((await db.localDocuments.get(record.id))?.document).toEqual(recovered)
+  expect(await db.localDocuments.count()).toBe(1)
+  expect(document.body.textContent).toContain(record.name)
+  expect(localStorage.getItem(storageKey)).toBeNull()
+  expect(useCanvasStore.getState().isDirty).toBe(false)
+})
+
+it('commits one concurrent local open through the same facade and cleans up only that replacement', async () => {
+  seedSnapshotLine()
+  view = mount(<Harness />)
+  act(() => {
+    history.commitEdit(() => useSettingsStore.getState().setTps(30))
+    workspace.locate('machine')
+  })
+  const before = captureDocument(),
+    identity = session.getDocumentIdentity(),
+    signal = guard.getSignal(),
+    generation = workspace.generation,
+    open = openLocalDocument
+  const candidates = [structuredClone(before), structuredClone(before)]
+  fixtureValue(candidates[0]).environment.ticksPerSecond = 37
+  fixtureValue(candidates[1]).environment.ticksPerSecond = 41
+  fixtureValue(candidates[1]).ui.nodeDisplayMode = 'detailed'
+  const records = await Promise.all(
+    candidates.map((candidate, i) => createLocalDocument(`Concurrent ${i}`, candidate)),
+  )
+  let release!: () => void, entered!: () => void
+  const gate = new Promise<void>(resolve => {
+      release = resolve
+    }),
+    started = new Promise<void>(resolve => {
+      entered = resolve
+    })
+  const lock = db.transaction('rw', db.localDocuments, async () => {
+    entered()
+    await Dexie.waitFor(gate)
+  })
+  await started
+  const read = vi.fn((record: unknown) => record)
+  db.localDocuments.hook('reading', read)
+  await Dexie.ignoreTransaction(async () => {
+    const requests: Promise<boolean>[] = [],
+      settled: boolean[] = []
+    try {
+      for (const [i, record] of records.entries()) {
+        settled[i] = false
+        requests.push(
+          open(record.id).finally(() => {
+            settled[i] = true
+          }),
+        )
+      }
+      await Promise.resolve()
+      expect(settled).toEqual([false, false])
+      expect(read).not.toHaveBeenCalled()
+      expect(captureDocument()).toEqual(before)
+      expect(session.getDocumentIdentity()).toBe(identity)
+      expect(signal.aborted).toBe(false)
+      expect(history.canUndo).toBe(true)
+      expect(history.canRedo).toBe(false)
+      expect(useCanvasStore.getState().isDirty).toBe(true)
+      expect(workspace.generation).toBe(generation)
+      expect(closeNetworkInspection).not.toHaveBeenCalled()
+      expect(clearProblemLocation).not.toHaveBeenCalled()
+      await act(async () => {
+        release()
+        await lock
+        const outcomes = await Promise.all(requests)
+        expect(outcomes.filter(outcome => outcome === true)).toHaveLength(1)
+        expect(outcomes.filter(outcome => outcome === false)).toHaveLength(1)
+        const winner = fixtureValue(records[outcomes.findIndex(Boolean)])
+        const openedIdentity = session.getDocumentIdentity()
+        const checkReplacement = () => {
+          expect(captureDocument()).toEqual(winner.document)
+          expect(session.getDocumentIdentity()).toBe(openedIdentity)
+          expect(openedIdentity).not.toBe(identity)
+          expect(signal.aborted).toBe(true)
+          expect(guard.getSignal()).not.toBe(signal)
+          expect(guard.getSignal().aborted).toBe(false)
+          expect(useCanvasStore.getState().isDirty).toBe(false)
+          expect(history.canUndo).toBe(false)
+          expect(history.canRedo).toBe(false)
+          expect(workspace.generation).toBe(generation + 1)
+          expect(workspace.target.id).toBeNull()
+          expect(workspace.canReturn).toBe(false)
+          expect(closeNetworkInspection).toHaveBeenCalledOnce()
+          expect(clearProblemLocation).toHaveBeenCalledOnce()
+          expect(viewFlow.setViewport).not.toHaveBeenCalled()
+          expect(readGraphRefs()).toEqual({
+            nodes: useCanvasStore.getState().nodes,
+            edges: useCanvasStore.getState().edges,
+          })
+          expect(document.body.textContent).toContain(winner.name)
+        }
+        await eventually(() => {
+          for (const record of records)
+            expect(read).toHaveBeenCalledWith(expect.objectContaining({ id: record.id }))
+        })
+        checkReplacement()
+        await db.localDocuments.count()
+        checkReplacement()
+        for (const record of records)
+          expect((await db.localDocuments.get(record.id))?.document).toEqual(record.document)
+      })
+    } finally {
+      release()
+      try {
+        await lock
+      } finally {
+        await Promise.allSettled(requests)
+        await db.localDocuments.count()
+        db.localDocuments.hook('reading').unsubscribe(read)
+      }
+    }
+  })
+})
 
 /** Seed connected, round-trippable document inputs before creating the session baseline. */
 function seedSnapshotLine() {
