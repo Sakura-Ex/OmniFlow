@@ -210,7 +210,7 @@ function AvailableRecipeNode({
               }
               port={
                 port.routing_mode === 'global' ? (
-                  <GlobalPortIcon side={input ? 'left' : 'right'} />
+                  <GlobalPortIcon portId={portId} direction={input ? 'input' : 'output'} />
                 ) : (
                   <Handle
                     id={portId}

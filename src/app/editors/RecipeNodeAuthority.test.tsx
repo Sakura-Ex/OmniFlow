@@ -132,3 +132,57 @@ it('routes card actions through their owners and toggles construction without ch
   }
   expect(commit).toHaveBeenCalledTimes(2)
 })
+
+it('keeps distinct persistent identities for same-resource global ports in both recipe directions', () => {
+  const ports = (prefix: string) =>
+    ['a', 'b', 'wired'].map(suffix => ({
+      portId: `${prefix}-${suffix}`,
+      category: 'item',
+      id: 'ore',
+      amount: 1,
+      routing_mode: suffix === 'wired' ? ('wired' as const) : ('global' as const),
+    }))
+  const recipe = {
+    ...fixtureValue(compilerFixture().recipes.r),
+    inputs: ports('in'),
+    outputs: ports('out'),
+  }
+  useRecipeStore.setState({ recipes: { r: recipe } })
+  mount(
+    <ReactFlowProvider>
+      <DocumentEditProvider value={action => action()}>
+        <RecipeEditorProvider value={{ onEdit: vi.fn(), onAutoFill: vi.fn() }}>
+          <RecipeNode
+            id="r"
+            data={{}}
+            selected={false}
+            isConnectable={true}
+            xPos={0}
+            yPos={0}
+            zIndex={0}
+            dragging={false}
+            type="recipeNode"
+          />
+        </RecipeEditorProvider>
+      </DocumentEditProvider>
+    </ReactFlowProvider>,
+  )
+  expect(document.querySelectorAll('svg[data-port-id]')).toHaveLength(4)
+  for (const [prefix, direction, path, handleType] of [
+    ['in', 'input', 'M-1 8 A 13 13 0 0 1 12 -5', 'target'],
+    ['out', 'output', 'M25 8 A 13 13 0 0 0 12 -5', 'source'],
+  ] as const) {
+    for (const suffix of ['a', 'b']) {
+      const id = `${prefix}-${suffix}`
+      const icon = required<SVGSVGElement>(`svg[data-port-id="${id}"]`)
+      expect(icon.getAttribute('data-port-direction')).toBe(direction)
+      expect(icon.querySelector('path')?.getAttribute('d')).toBe(path)
+      expect(icon.parentElement?.hasAttribute('data-mode')).toBe(true)
+      expect(document.querySelector(`[data-handleid="${id}"]`)).toBeNull()
+    }
+    const handle = required(`[data-handleid="${prefix}-wired"]`)
+    expect(handle.classList.contains(handleType)).toBe(true)
+    expect(document.querySelector(`svg[data-port-id="${prefix}-wired"]`)).toBeNull()
+  }
+  expect(document.querySelectorAll('.react-flow__handle')).toHaveLength(2)
+})

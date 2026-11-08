@@ -514,7 +514,7 @@ export function EndpointNode({
                   }
                   port={
                     port.routing_mode === 'global' ? (
-                      <GlobalPortIcon side={supply ? 'right' : 'left'} />
+                      <GlobalPortIcon portId={portId} direction={supply ? 'output' : 'input'} />
                     ) : (
                       <Handle
                         id={portId}

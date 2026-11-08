@@ -126,6 +126,41 @@ const choose = (label: string) => {
   click(option)
 }
 
+it.each([
+  ['source', 'output', 'source', 'M25 8 A 13 13 0 0 0 12 -5'],
+  ['target', 'input', 'target', 'M-1 8 A 13 13 0 0 1 12 -5'],
+] as const)(
+  'exposes persistent global identities on the real %s endpoint',
+  (role, direction, type, path) => {
+    const ports = ['a', 'b', 'wired'].map(suffix => ({
+      portId: `port-${suffix}`,
+      category: 'item',
+      id: 'ore',
+      amount: 1,
+      routing_mode: suffix === 'wired' ? ('wired' as const) : ('global' as const),
+    }))
+    mount(
+      <ReactFlowProvider>
+        <EndpointEditorProvider value={{ onEdit: vi.fn() }}>
+          <EndpointNode id="endpoint" data={{ ports }} role={role} />
+        </EndpointEditorProvider>
+      </ReactFlowProvider>,
+    )
+    expect(document.querySelectorAll('svg[data-port-id]')).toHaveLength(2)
+    for (const id of ['port-a', 'port-b']) {
+      const icon = required<SVGSVGElement>(`svg[data-port-id="${id}"]`)
+      expect(icon.getAttribute('data-port-direction')).toBe(direction)
+      expect(icon.querySelector('path')?.getAttribute('d')).toBe(path)
+      expect(icon.parentElement?.hasAttribute('data-mode')).toBe(true)
+      expect(document.querySelector(`[data-handleid="${id}"]`)).toBeNull()
+    }
+    const handle = required('[data-handleid="port-wired"]')
+    expect(handle.classList.contains(type)).toBe(true)
+    expect(document.querySelectorAll('.react-flow__handle')).toHaveLength(1)
+    expect(document.querySelector('svg[data-port-id="port-wired"]')).toBeNull()
+  },
+)
+
 it('commits real numeric fields independently, retaining policy, graph, selection, viewport and result data', () => {
   mount(<Harness />)
   const before = useCanvasStore.getState()

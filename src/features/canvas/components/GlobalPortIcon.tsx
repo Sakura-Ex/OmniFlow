@@ -2,15 +2,25 @@ import { t, useTranslation } from '@/common/i18n'
 import styles from './shared-port.module.css'
 
 /** Render the original wireless port symbol on the corresponding node edge.
- * @param props - Port side; colour is inherited from the resource row.
- * @param props.side - Edge on which the port is displayed.
+ * @param props - Persistent identity and direction; colour is inherited from the resource row.
+ * @param props.portId - Persistent node-local port identity.
+ * @param props.direction - Input renders left; output renders right.
  * @returns The v1 circular port and two directional signal arcs.
  */
-export function GlobalPortIcon({ side }: { side: 'left' | 'right' }) {
+export function GlobalPortIcon({
+  portId,
+  direction,
+}: {
+  portId: string
+  direction: 'input' | 'output'
+}) {
+  const side = direction === 'input' ? 'left' : 'right'
   useTranslation()
   return (
     <svg
       className={`${styles['recipe-node__global-icon']} ${styles[`recipe-node__global-icon--${side}`]}`}
+      data-port-id={portId}
+      data-port-direction={direction}
       viewBox="0 0 16 16"
       fill="none"
       stroke="var(--port-color)"
