@@ -25,7 +25,7 @@ import { readCanvasDocument } from '@/features/file-io/canvasDocument'
 import { useCanvasOperations } from '@/features/canvas/hooks/useCanvasOperations'
 import { useNodeOperations } from '@/features/recipe/hooks/useNodeOperations'
 import { useWorkspace } from '../workspace/useWorkspace'
-import { act, useLayoutEffect, useRef, useState } from 'react'
+import { act, useLayoutEffect, useRef } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import {
   mount,
@@ -47,6 +47,7 @@ import { captureDocument } from '@/features/file-io/captureDocument'
 import { useDocumentFacade } from '../document/useDocumentFacade'
 import { useUndoRedo } from '@/features/canvas/hooks/useUndoRedo'
 import { MenuBar } from '../components/MenuBar'
+import { useMenuController } from '../components/useMenuController'
 import { useDocumentSession } from '../document/useDocumentSession'
 import { runAuthorizedDocumentOperation } from '../document/authorizedDocumentOperation'
 import { useEditorGuard } from '../workspace/useEditorGuard'
@@ -210,7 +211,7 @@ function Harness({ calculate = async () => {} }: { calculate?: () => Promise<voi
       }),
   })
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const [openMenu, setOpenMenu] = useState<string | null>('file')
+  const menus = useMenuController('file')
   const file = useDocumentFacade({
     storageKey,
     nodesRef,
@@ -288,7 +289,7 @@ function Harness({ calculate = async () => {} }: { calculate?: () => Promise<voi
       shellMenu.showSettings ||
       shellMenu.showShortcuts ||
       select.traceMode !== null ||
-      openMenu !== null,
+      menus.openMenu !== null,
   })
   const apply: typeof file.applySavedDocument = snapshot => {
     file.applySavedDocument(snapshot)
@@ -300,13 +301,10 @@ function Harness({ calculate = async () => {} }: { calculate?: () => Promise<voi
       <MenuBar
         registry={registry}
         status={{ kind: canvas.calculationStatus }}
-        handleMenuAction={action => {
-          action()
-          setOpenMenu(null)
-        }}
-        menuRef={useRef<HTMLDivElement>(null)}
-        openMenu={openMenu}
-        setOpenMenu={setOpenMenu}
+        handleMenuAction={menus.handleMenuAction}
+        menuRef={menus.menuRef}
+        openMenu={menus.openMenu}
+        setOpenMenu={menus.setOpenMenu}
         isDirty={canvas.isDirty}
         documentName={file.activeDocumentName}
       />
@@ -359,6 +357,43 @@ function choose(label: Parameters<typeof t>[0]) {
   if (!document.querySelector('#canvas-menu-file')) click(required('#canvas-menu-trigger-file'))
   click(button(t(label)))
 }
+
+it('dismisses only outside the menu and resumes real canvas keyboard commands after dismissal', () => {
+  useCanvasStore.getState().setNodes([
+    {
+      id: 'menu-source',
+      type: 'sourceNode',
+      position: { x: 0, y: 0 },
+      data: { ports: [] },
+      selected: true,
+    },
+  ])
+  view = mount(<Harness />)
+  const before = captureDocument()
+  const pressDelete = () => {
+    const event = new KeyboardEvent('keydown', { key: 'Delete', bubbles: true, cancelable: true })
+    void act(() => document.body.dispatchEvent(event))
+    return event
+  }
+  void act(() =>
+    required('#canvas-menu-trigger-file').dispatchEvent(
+      new MouseEvent('mousedown', { bubbles: true }),
+    ),
+  )
+  expect(required('#canvas-menu-file')).toBeTruthy()
+  expect(pressDelete().defaultPrevented).toBe(false)
+  expect(captureDocument()).toEqual(before)
+  void act(() => document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })))
+  expect(document.querySelector('[role="menu"]')).toBeNull()
+  expect(captureDocument()).toEqual(before)
+  expect(history.canUndo).toBe(false)
+  expect(guard.getSnapshot().asking).toBe(false)
+  expect(pressDelete().defaultPrevented).toBe(true)
+  expect(useCanvasStore.getState().nodes).toEqual([])
+  expect(history.canUndo).toBe(true)
+  invokeHistory('undo', 'keyboard')
+  expect(captureDocument()).toEqual(before)
+})
 
 const addCases = [
   ['action.recipe', 'recipeNode', 'gt_electric'],

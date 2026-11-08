@@ -10,10 +10,11 @@ import { createClipboardCommands } from '../commands/clipboardCommands'
 import { createHistoryCommands } from '../commands/historyCommands'
 import { createFileCommands } from '../commands/fileCommands'
 import { createEditorGuard } from '../workspace/editorGuard'
-import { act, useRef, useState } from 'react'
-import { beforeEach, expect, it, vi } from 'vitest'
-import { key, mount, required } from '../../../tests/helpers/reactDom'
+import { act, useLayoutEffect, StrictMode } from 'react'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { click, key, mount, required } from '../../../tests/helpers/reactDom'
 import { MenuBar, type MenuBarProps } from './MenuBar'
+import { useMenuController } from './useMenuController'
 
 vi.mock('@/common/i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 
@@ -22,6 +23,7 @@ beforeEach(() => {
   frames = []
   vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => frames.push(callback))
 })
+afterEach(() => vi.restoreAllMocks())
 
 /** Commit controlled menu state before delivering the scheduled item focus. */
 function flushFrames() {
@@ -34,15 +36,17 @@ function flushFrames() {
  * @param props - Initial open menu and optional command capabilities.
  * @param props.initial - Menu open on the first render.
  * @param props.overrides - Command availability and selection context.
+ * @param props.observe - Observe committed bindings for lifecycle assertions.
  * @returns The controlled menu under test.
  */
 function MenuHarness(props: {
   initial?: string | null
   overrides?: Partial<MenuBarProps> & Partial<Parameters<typeof createCommandRegistry>[0]>
+  observe?: (menus: ReturnType<typeof useMenuController>) => void
 }) {
   const { initial = null, overrides = {} } = props
-  const [openMenu, setOpenMenu] = useState(initial)
-  const menuRef = useRef<HTMLDivElement>(null)
+  const menus = useMenuController(initial)
+  useLayoutEffect(() => props.observe?.(menus))
   const noop = vi.fn(),
     asyncNoop = async () => {}
   const bindings = {
@@ -121,14 +125,11 @@ function MenuHarness(props: {
   return (
     <MenuBar
       registry={createCommandRegistry(bindings)}
-      handleMenuAction={action => {
-        action()
-        setOpenMenu(null)
-      }}
+      handleMenuAction={menus.handleMenuAction}
       {...overrides}
-      menuRef={menuRef}
-      openMenu={openMenu}
-      setOpenMenu={setOpenMenu}
+      menuRef={menus.menuRef}
+      openMenu={menus.openMenu}
+      setOpenMenu={menus.setOpenMenu}
     />
   )
 }
@@ -241,4 +242,105 @@ it('leaves focus on the trigger with no enabled items and still allows horizonta
   flushFrames()
   expect(document.activeElement?.textContent).toContain('action.open')
   expect(trigger('file').getAttribute('aria-expanded')).toBe('true')
+})
+
+it('runs the current command while its menu and trigger focus remain available, then closes', () => {
+  const first = vi.fn(),
+    next = vi.fn()
+  const render = (run: () => void) => (
+    <MenuHarness
+      initial="file"
+      overrides={{ file: createFileCommands({ request: createEditorGuard().request, save: run }) }}
+    />
+  )
+  const root = mount(render(first))
+  root.render(
+    render(() => {
+      expect(menu('file')).toBeTruthy()
+      expect(document.activeElement).toBe(trigger('file'))
+      next()
+    }),
+  )
+  click(required<HTMLButtonElement>('#canvas-menu-file button[role="menuitem"]:not(:disabled)'))
+  expect(first).not.toHaveBeenCalled()
+  expect(next).toHaveBeenCalledOnce()
+  expect(document.querySelector('[role="menu"]')).toBeNull()
+})
+
+it('retains stable bindings and leaves a synchronously failed action open for retry', () => {
+  let menus!: ReturnType<typeof useMenuController>
+  const root = mount(
+    <MenuHarness
+      initial="file"
+      observe={value => {
+        menus = value
+      }}
+    />,
+  )
+  const original = menus
+  root.render(
+    <MenuHarness
+      initial="help"
+      observe={value => {
+        menus = value
+      }}
+    />,
+  )
+  expect(menus.menuRef).toBe(original.menuRef)
+  expect(menus.setOpenMenu).toBe(original.setOpenMenu)
+  expect(menus.closeMenus).toBe(original.closeMenus)
+  expect(menus.handleMenuAction).toBe(original.handleMenuAction)
+  expect(menus.menuRef.current?.contains(menu('file'))).toBe(true)
+  act(() => {
+    expect(() =>
+      original.handleMenuAction(() => {
+        throw new Error('sync failure')
+      }),
+    ).toThrow('sync failure')
+  })
+  expect(menu('file')).toBeTruthy()
+  click(trigger('help'))
+  act(() => original.closeMenus())
+  expect(document.querySelector('[role="menu"]')).toBeNull()
+  click(trigger('file'))
+  act(() => original.handleMenuAction(() => {}))
+  expect(document.querySelector('[role="menu"]')).toBeNull()
+})
+
+it('returns Escape focus to the current trigger and allows Tab to close before reopening', () => {
+  mount(<MenuHarness initial="file" />)
+  const item = required<HTMLButtonElement>('#canvas-menu-file button:not(:disabled)')
+  act(() => item.focus())
+  key(item, 'Escape')
+  expect(document.activeElement).toBe(trigger('file'))
+  expect(document.querySelector('[role="menu"]')).toBeNull()
+  click(trigger('file'))
+  key(menu('file'), 'Tab')
+  expect(document.querySelector('[role="menu"]')).toBeNull()
+  click(trigger('help'))
+  expect(menu('help')).toBeTruthy()
+})
+
+it('preserves owned portal containment and releases every capture listener on StrictMode cleanup', () => {
+  const add = vi.spyOn(document, 'addEventListener')
+  const remove = vi.spyOn(document, 'removeEventListener')
+  const root = mount(
+    <StrictMode>
+      <MenuHarness initial="file" />
+    </StrictMode>,
+  )
+  const owner = document.createElement('div')
+  owner.id = 'menu-owned-combobox'
+  menu('file').append(owner)
+  const portal = document.body.appendChild(document.createElement('div'))
+  portal.dataset.comboboxOwner = owner.id
+  void act(() => portal.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })))
+  expect(menu('file')).toBeTruthy()
+  void act(() => document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })))
+  expect(document.querySelector('[role="menu"]')).toBeNull()
+  click(trigger('help'))
+  root.unmount()
+  const captures = add.mock.calls.filter(call => call[0] === 'mousedown' && call[2] === true)
+  expect(captures.length).toBeGreaterThan(0)
+  for (const call of captures) expect(remove).toHaveBeenCalledWith('mousedown', call[1], true)
 })

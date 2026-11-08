@@ -2,7 +2,7 @@
 import { act, useLayoutEffect, type ComponentProps } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { Handle, Position, useStoreApi } from 'reactflow'
-import { click, eventually, key, mount, required } from '../../../tests/helpers/reactDom'
+import { button, click, eventually, key, mount, required } from '../../../tests/helpers/reactDom'
 import {
   useBoundaryBatchCommit,
   useBoundaryCommit,
@@ -13,6 +13,7 @@ import { useRecipeEditor } from '@/features/recipe/contexts/RecipeEditorContext'
 import { useEndpointEditor } from '@/features/canvas/contexts/EndpointEditorContext'
 import { useNodeData } from '@/features/canvas/contexts/NodeDataContext'
 import { CanvasScene } from './CanvasScene'
+import { useMenuController } from '../components/useMenuController'
 
 /** Keep fixture callbacks aligned with the actual scene contract. */
 type SceneProps = ComponentProps<typeof CanvasScene>
@@ -121,6 +122,37 @@ function props() {
     nodeData: { updateNodeData: vi.fn() },
   } satisfies SceneProps
 }
+
+it.each(['.react-flow__pane', '[data-id="a"]'])(
+  'closes the shared menu controller through a real canvas click on %s without mousedown',
+  selector => {
+    const scene = props()
+    /** Keep the same menu owner mounted beside the renderer across dismissals.
+     * @returns Menu state and the real scene sharing one dismissal callback.
+     */
+    function MenuScene() {
+      const { menuRef, openMenu, setOpenMenu, closeMenus } = useMenuController('file')
+      return (
+        <>
+          <div ref={menuRef}>
+            <button onClick={() => setOpenMenu('file')}>Open menu</button>
+            <output data-menu-state>{openMenu}</output>
+          </div>
+          <CanvasScene {...scene} onCanvasClick={closeMenus} />
+        </>
+      )
+    }
+    mount(<MenuScene />)
+    const renderer = required('.react-flow')
+    for (let attempt = 0; attempt < 2; attempt++) {
+      expect(required('[data-menu-state]').textContent).toBe('file')
+      click(required<HTMLElement>(selector))
+      expect(required('[data-menu-state]').textContent).toBe('')
+      click(button('Open menu'))
+      expect(required('.react-flow')).toBe(renderer)
+    }
+  },
+)
 
 it('keeps the real renderer and consumers mounted while updating every application capability', async () => {
   const first = props()

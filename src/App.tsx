@@ -18,7 +18,7 @@ import { presentFlowEdges, presentFlowNodes } from '@/features/canvas/flowPresen
 import { useCanvasState } from '@/features/canvas/hooks/useCanvasState'
 import { useUndoRedo } from '@/features/canvas/hooks/useUndoRedo'
 import { useTheme } from '@/hooks/useTheme'
-import { useClickOutside } from '@/hooks/useClickOutside'
+import { useMenuController } from '@/app/components/useMenuController'
 import { useCanvasOperations } from '@/features/canvas/hooks/useCanvasOperations'
 import { useClipboard } from '@/features/file-io/hooks/useClipboard'
 import { useDocumentFacade } from '@/app/document/useDocumentFacade'
@@ -79,7 +79,6 @@ export default function App() {
   } = useCanvasState(initialNodes, initialEdges, initialConfiguration, initialEnvironment)
   const setNodes = useCallback((value: RFNode[]) => _setNodes(value), [_setNodes])
   const setEdges = useCallback((value: RFEdge[]) => _setEdges(value), [_setEdges])
-  const [openMenu, setOpenMenu] = useState<string | null>(null)
   const calculationStatus = useCanvasStore(state => state.calculationStatus)
   const isDirty = useCanvasStore(state => state.isDirty)
   const groups = useCanvasStore(state => state.groups)
@@ -94,7 +93,6 @@ export default function App() {
   const { theme, toggleTheme } = useTheme()
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const reactFlowRef = useRef<ReactFlowInstance | null>(null)
-  const menuRef = useRef<HTMLDivElement | null>(null)
   const updateNodeInternalsRef = useRef<((nodeId: string) => void) | null>(null)
   const updateNodeInternals = useCallback((nodeId: string) => {
     updateNodeInternalsRef.current?.(nodeId)
@@ -250,16 +248,7 @@ export default function App() {
     handleImportSelection,
   } = documentFacade
 
-  const handleMenuAction = useCallback((action: () => void) => {
-    action()
-    setOpenMenu(null)
-  }, [])
-
-  const handleCloseMenus = useCallback(() => {
-    setOpenMenu(null)
-  }, [])
-
-  useClickOutside(menuRef, () => setOpenMenu(null))
+  const menus = useMenuController()
 
   const [loadedGraphToFit, setLoadedGraphToFit] = useState<RFNode[] | null>(null)
   const [trialLimit, setTrialLimit] = useState<string | null>(null)
@@ -311,7 +300,7 @@ export default function App() {
       shell.showSettings ||
       shell.showShortcuts ||
       select.traceMode !== null ||
-      openMenu !== null,
+      menus.openMenu !== null,
   })
   const { locateBrowserMembers, locateProblem, locateNetworkMembers } =
     useWorkspaceViewportBindings({
@@ -386,10 +375,10 @@ export default function App() {
                   isDirty={isDirty}
                   documentName={activeDocumentName}
                   status={{ kind: calculationStatus }}
-                  menuRef={menuRef}
-                  openMenu={openMenu}
-                  setOpenMenu={setOpenMenu}
-                  handleMenuAction={handleMenuAction}
+                  menuRef={menus.menuRef}
+                  openMenu={menus.openMenu}
+                  setOpenMenu={menus.setOpenMenu}
+                  handleMenuAction={menus.handleMenuAction}
                 />
 
                 <WorkspaceNotices
@@ -430,7 +419,7 @@ export default function App() {
                 onConnect={onConnect}
                 isValidConnection={isValidConnection}
                 onEdgeDoubleClick={onEdgeDoubleClick}
-                onCanvasClick={handleCloseMenus}
+                onCanvasClick={menus.closeMenus}
                 onInit={instance => {
                   reactFlowRef.current = instance
                 }}
