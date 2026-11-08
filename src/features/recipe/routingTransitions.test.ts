@@ -4,7 +4,7 @@ import type { RecipeNodeData } from '@/common/types/recipe'
 import { disconnectNewGlobalPorts, editableRoutingPorts } from './routingTransitions'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
-import { captureSnapshot, restoreSnapshot } from '@/features/canvas/hooks/useUndoRedo'
+import { captureDocumentSnapshot, restoreSnapshot } from '@/features/canvas/hooks/useUndoRedo'
 
 /**
  * Create all four editable recipe port groups with independent routing identities.
@@ -125,7 +125,7 @@ describe('explicit Wired to Global save transitions', () => {
   })
   it('restores disconnected wires and routing intent together on undo and redo', () => {
     const canvas = useCanvasStore.getState()
-    const original = captureSnapshot(canvas.nodes, canvas.edges)
+    const original = captureDocumentSnapshot(canvas)
     try {
       const before = recipe(),
         after = structuredClone(before)
@@ -133,7 +133,7 @@ describe('explicit Wired to Global save transitions', () => {
       useRecipeStore.getState().setRecipe('r', before)
       canvas.setNodes([{ id: 'r', type: 'recipeNode', position: { x: 0, y: 0 }, data: {} }])
       canvas.setEdges(edges)
-      const snapshot = captureSnapshot(useCanvasStore.getState().nodes, edges)
+      const snapshot = captureDocumentSnapshot({ ...useCanvasStore.getState(), edges })
       useRecipeStore.getState().setRecipe('r', after)
       canvas.setEdges(
         disconnectNewGlobalPorts(
@@ -143,10 +143,7 @@ describe('explicit Wired to Global save transitions', () => {
           edges,
         ),
       )
-      const saved = captureSnapshot(
-        useCanvasStore.getState().nodes,
-        useCanvasStore.getState().edges,
-      )
+      const saved = captureDocumentSnapshot(useCanvasStore.getState())
       restoreSnapshot(snapshot)
       canvas.setNodes(snapshot.nodes)
       canvas.setEdges(snapshot.edges)

@@ -17,7 +17,13 @@ import { useState, useSyncExternalStore } from 'react'
 import { createHistory } from '@/common/utils/history'
 import type { Edge } from 'reactflow'
 import type { GraphNode as Node } from '@/common/types/graphNode'
+import type { DocumentSlice } from '../store/document.types'
 import { deepClone, stripState } from '@/features/canvas/canvas.utils'
+
+/** Canvas-owned inputs captured together before reading the other document owners. */
+export type HistoryDocumentInput = Readonly<
+  Pick<DocumentSlice, 'nodes' | 'edges' | 'groups' | 'networkConfiguration'>
+>
 
 /** A snapshot of node/edge state for undo/redo history. */
 type Snapshot = {
@@ -49,8 +55,7 @@ type UseUndoRedoParams = {
 export function useUndoRedo({ setNodes, setEdges, historyLimit = 20 }: UseUndoRedoParams) {
   const [history] = useState(() =>
     createHistory({
-      capture: () =>
-        captureSnapshot(useCanvasStore.getState().nodes, useCanvasStore.getState().edges),
+      capture: () => captureDocumentSnapshot(useCanvasStore.getState()),
       restore: (snapshot: Snapshot) => {
         const canvas = useCanvasStore.getState()
         const selectedNodes = new Set(
@@ -107,22 +112,31 @@ export function restoreRecipes(nodes: Node[]): void {
   useRecipeStore.getState().loadAll(graph.recipes)
 }
 
-/** Capture graph data and the environment that gives quantities their meaning.
- * @param nodes - Current graph nodes.
- * @param edges - Current graph edges.
+/** Capture complete Canvas input and the environment that gives quantities their meaning.
+ * @param input - Canvas fields from one state read, or an explicit candidate graph.
  * @returns Independent document snapshot.
  */
-export function captureSnapshot(nodes: Node[], edges: Edge[]): Snapshot {
+export function captureDocumentSnapshot(input: HistoryDocumentInput): Snapshot {
   const { categories, overrides, entries } = useGlobalResourceTable.getState()
   return {
     nodeDisplayMode: useNodeDisplayStore.getState().mode,
-    groups: structuredClone(useCanvasStore.getState().groups),
-    nodes: captureNodes(nodes),
-    edges: stripState(deepClone(edges)),
-    networkConfiguration: structuredClone(useCanvasStore.getState().networkConfiguration),
+    groups: structuredClone(input.groups),
+    nodes: captureNodes(input.nodes),
+    edges: stripState(deepClone(input.edges)),
+    networkConfiguration: structuredClone(input.networkConfiguration),
     environment: structuredClone(useSettingsStore.getState().units),
     registry: structuredClone({ categories, overrides, entries }),
   }
+}
+
+/** Temporary adapter for history tests awaiting complete-input migration.
+ * @deprecated Migrate remaining tests within this remediation goal, then remove this adapter.
+ * @param nodes - Candidate graph nodes.
+ * @param edges - Candidate graph edges.
+ * @returns Independent document snapshot.
+ */
+export function captureSnapshot(nodes: Node[], edges: Edge[]): Snapshot {
+  return captureDocumentSnapshot({ ...useCanvasStore.getState(), nodes, edges })
 }
 
 /** Restore the environment before compiling the restored recipes.

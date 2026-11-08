@@ -7,7 +7,13 @@ import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useNodeDisplayStore } from '@/features/settings/nodeDisplay.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
-import { captureSnapshot, restoreSnapshot, captureNodes, restoreRecipes } from './hooks/useUndoRedo'
+import { emptyNetworkConfiguration } from '@/common/schemas/network.schema'
+import {
+  captureDocumentSnapshot,
+  restoreSnapshot,
+  captureNodes,
+  restoreRecipes,
+} from './hooks/useUndoRedo'
 import { useCanvasStore } from './canvas.store'
 
 beforeEach(() => {
@@ -38,19 +44,40 @@ it('captures pre-edit authoritative ports and restores their identities for undo
       data: { label: 'Display only' },
     },
   ]
-  const before = captureNodes(nodes)
+  const input = {
+    nodes,
+    edges: [{ id: 'e', source: 'r', target: 'r', data: { label: 'Candidate' }, selected: true }],
+    groups: [{ id: 'g', name: 'Candidate group', nodeIds: ['r'] }],
+    networkConfiguration: {
+      ...emptyNetworkConfiguration(),
+      machines: { r: { installed: 3, operatingUpper: null } },
+    },
+  }
+  const before = captureDocumentSnapshot(input)
+  // The candidate's organization and limits differ from the empty live Canvas.
+  expect(before.groups).toEqual(input.groups)
+  expect(before.networkConfiguration).toEqual(input.networkConfiguration)
+  fixtureValue(input.groups[0]).nodeIds.push('later')
+  input.networkConfiguration.machines.r.installed = 8
+  fixtureValue(input.edges[0]).data.label = 'Changed'
+  fixtureValue(nodes[0]).position.x = 99
+  expect(before.groups[0]?.nodeIds).toEqual(['r'])
+  expect(before.networkConfiguration.machines.r?.installed).toBe(3)
+  expect(before.edges[0]?.data).toEqual({ label: 'Candidate' })
+  expect(before.edges[0]).not.toHaveProperty('selected')
+  expect(before.nodes[0]?.position.x).toBe(0)
   useRecipeStore
     .getState()
     .updateRecipe('r', { base_inputs: [useRecipeStore.getState().recipes.r.base_inputs![1]] })
   const after = captureNodes(nodes)
-  restoreRecipes(before)
+  restoreRecipes(before.nodes)
   expect(useRecipeStore.getState().recipes.r.base_inputs!.map(p => p.portId)).toEqual([
     'process',
     'cooling',
   ])
   restoreRecipes(after)
   expect(useRecipeStore.getState().recipes.r.base_inputs!.map(p => p.portId)).toEqual(['cooling'])
-  expect(fixtureValue(before[0]).data).not.toHaveProperty('_computed')
+  expect(fixtureValue(before.nodes[0]).data).not.toHaveProperty('_computed')
 })
 
 it('loads database graph identities using authoritative recipes and replaces the previous document', () => {
@@ -100,8 +127,8 @@ it('loads database graph identities using authoritative recipes and replaces the
 
 it('undoes and redoes TPS, registry units and installed quantities through the real document history', () => {
   const canvas = useCanvasStore.getState()
-  const original = captureSnapshot(canvas.nodes, canvas.edges)
-  const restore = (snapshot: ReturnType<typeof captureSnapshot>) => {
+  const original = captureDocumentSnapshot(canvas)
+  const restore = (snapshot: ReturnType<typeof captureDocumentSnapshot>) => {
     restoreSnapshot(snapshot)
     useCanvasStore.getState().setNodes(snapshot.nodes)
     useCanvasStore.getState().setEdges(snapshot.edges)
@@ -124,10 +151,9 @@ it('undoes and redoes TPS, registry units and installed quantities through the r
       },
       { id: 'machine', type: 'recipeNode' as const, position: { x: 0, y: 0 }, data: {} },
     )
-    const initial = captureSnapshot(useCanvasStore.getState().nodes, [])
+    const initial = captureDocumentSnapshot(useCanvasStore.getState())
     const history = createHistory({
-      capture: () =>
-        captureSnapshot(useCanvasStore.getState().nodes, useCanvasStore.getState().edges),
+      capture: () => captureDocumentSnapshot(useCanvasStore.getState()),
       restore,
     })
     const newTps = initial.environment.ticksPerSecond === 40 ? 60 : 40
@@ -196,8 +222,7 @@ it('restores display mode through presentation-only undo, redo and rollback with
   try {
     useCanvasStore.setState({ nodes: [], edges: [], calculationStatus: 'success' })
     useNodeDisplayStore.getState().restoreMode('compact')
-    const capture = () =>
-      captureSnapshot(useCanvasStore.getState().nodes, useCanvasStore.getState().edges)
+    const capture = () => captureDocumentSnapshot(useCanvasStore.getState())
     const history = createHistory({ capture, restore: restoreSnapshot })
     const initial = capture()
     history.commit(() => useNodeDisplayStore.getState().restoreMode('detailed'))
@@ -229,15 +254,14 @@ it('restores display mode through presentation-only undo, redo and rollback with
 
 it('restores display mode with changed calculation inputs on undo, redo and failed document application', () => {
   const canvas = useCanvasStore.getState(),
-    original = captureSnapshot(canvas.nodes, canvas.edges)
-  const restore = (snapshot: ReturnType<typeof captureSnapshot>) => {
+    original = captureDocumentSnapshot(canvas)
+  const restore = (snapshot: ReturnType<typeof captureDocumentSnapshot>) => {
     restoreSnapshot(snapshot)
     useCanvasStore.getState().setNodes(snapshot.nodes)
     useCanvasStore.getState().setEdges(snapshot.edges)
   }
   try {
-    const capture = () =>
-      captureSnapshot(useCanvasStore.getState().nodes, useCanvasStore.getState().edges)
+    const capture = () => captureDocumentSnapshot(useCanvasStore.getState())
     const history = createHistory({ capture, restore })
     const initial = capture(),
       nextMode = initial.nodeDisplayMode === 'detailed' ? 'standard' : 'detailed'

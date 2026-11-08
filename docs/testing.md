@@ -19,6 +19,8 @@ On macOS/Linux use `python3` to create the environment and `.venv/bin/python` th
 
 ## Test runner and local gates
 
+History captures use `captureDocumentSnapshot` with the complete Canvas input (`nodes`, `edges`, `groups`, `networkConfiguration`) from one state read. Candidate-graph tests supply these fields explicitly; recipes, units, registry and display mode retain their own authoritative stores. The deprecated two-argument `captureSnapshot` adapter temporarily supports remaining tests during the current remediation goal. Migrate those callers in consecutive packages of at most ten test files, then remove the adapter within this goal; the complete-input API is the retained contract.
+
 `npm test` and `npm run test:coverage` discover all maintained tests under `src/`, `tests/config/` and `tests/coverage-contracts/` through the same Vitest 5 projects. The source project runs first; infrastructure runs after it. Per-file isolation remains enabled. To diagnose one group, use `npm run test:source` or `npm run test:infra`; `test:watch` uses both projects too.
 
 | Project | Test / hook timeout | Maximum workers |

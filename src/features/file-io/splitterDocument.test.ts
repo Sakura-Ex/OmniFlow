@@ -6,7 +6,7 @@ import { SplitterNodeDataSchema } from '@/common/schemas/splitter.schema'
 import { DEFAULT_UNIT_SNAPSHOT } from '@/common/units/defaults'
 import { compileNetwork } from '@/features/calculation/networkCompiler'
 import { cloneSubgraph } from '@/features/canvas/cloneSubgraph'
-import { captureSnapshot, restoreSnapshot } from '@/features/canvas/hooks/useUndoRedo'
+import { captureDocumentSnapshot, restoreSnapshot } from '@/features/canvas/hooks/useUndoRedo'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { encodeCanvasDocument, readCanvasDocument, validateCanvasDocument } from './canvasDocument'
 import { createBlankDocument } from './createBlankDocument'
@@ -33,7 +33,7 @@ describe('fixed allocation splitter document semantics', () => {
       solverResponses.find(item => item.id === 'T13-explicit-spill-enables-branch')!.response,
     )
     expect(response.compiler_fingerprint).toBe(model.fingerprint)
-    const before = captureSnapshot(useCanvasStore.getState().nodes, useCanvasStore.getState().edges)
+    const before = captureDocumentSnapshot(useCanvasStore.getState())
     try {
       useCanvasStore.getState().setNodes(input.nodes)
       useCanvasStore.getState().setEdges(input.edges)
@@ -64,8 +64,11 @@ describe('fixed allocation splitter document semantics', () => {
       const restored = readCanvasDocument(JSON.parse(JSON.stringify(saved))).document
       expect(restored.ui.nodes.find(node => node.id === 'f')!.data.port_throughputs).toBeUndefined()
       expect(
-        captureSnapshot(solved, input.edges).nodes.find(node => node.id === 'f')!.data
-          .port_throughputs,
+        captureDocumentSnapshot({
+          ...useCanvasStore.getState(),
+          nodes: solved,
+          edges: input.edges,
+        }).nodes.find(node => node.id === 'f')!.data.port_throughputs,
       ).toBeUndefined()
     } finally {
       restoreSnapshot(before)
@@ -157,13 +160,23 @@ describe('fixed allocation splitter document semantics', () => {
   })
   it('restores splitter data and connections through undo and redo snapshots', () => {
     const input = splitterFixture()
-    const original = captureSnapshot([], [])
+    const original = captureDocumentSnapshot({ ...useCanvasStore.getState(), nodes: [], edges: [] })
     try {
       useCanvasStore.getState().setNetworkConfiguration(input.configuration!)
-      const before = captureSnapshot(input.nodes, input.edges)
+      const before = captureDocumentSnapshot({
+        nodes: input.nodes,
+        edges: input.edges,
+        groups: [],
+        networkConfiguration: input.configuration!,
+      })
       fixtureValue(splitterNode(input.nodes[0]).data.outputs[0]).ratio = 0.25
       fixtureValue(splitterNode(input.nodes[0]).data.outputs[1]).ratio = 0.75
-      const after = captureSnapshot(input.nodes, input.edges)
+      const after = captureDocumentSnapshot({
+        nodes: input.nodes,
+        edges: input.edges,
+        groups: [],
+        networkConfiguration: input.configuration!,
+      })
       restoreSnapshot(before)
       useCanvasStore.getState().setNodes(before.nodes)
       useCanvasStore.getState().setEdges(before.edges)
