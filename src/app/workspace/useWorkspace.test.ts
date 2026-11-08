@@ -149,6 +149,110 @@ it('selects independently of navigation and does not count selection order as a 
   expect(workspaceSelection(selected, [])).toBe(workspaceSelection([...selected].reverse(), []))
 })
 
+it('locates fresh nodes with the current flow, preserving single and multi-node matching and padding', () => {
+  const canvas = useCanvasStore.getState()
+  const oldFit = vi.fn()
+  const oldViewport = vi.fn()
+  const flow = {
+    current: { fitView: oldFit, getViewport: oldViewport } as unknown as ReactFlowInstance,
+  }
+  const workspace = useWorkspace({
+    nodes: canvas.nodes,
+    edges: canvas.edges,
+    flow,
+    request: action => action(),
+    activate: vi.fn(),
+  })
+  const freshNodes = canvas.nodes
+    .map(node => ({ ...node, position: { x: node.position.x + 120, y: node.position.y } }))
+    .reverse()
+  const firstA = freshNodes.find(node => node.id === 'a')!
+  const repeatedA = { ...firstA, position: { x: 999, y: 999 } }
+  useCanvasStore.setState({ nodes: [...freshNodes, repeatedA] })
+  const fitView = vi.fn()
+  const getViewport = vi.fn(() => ({ x: 5, y: 6, zoom: 0.5 }))
+  flow.current = { fitView, getViewport } as unknown as ReactFlowInstance
+
+  workspace.locate('a')
+  expect(fitView).toHaveBeenLastCalledWith({ nodes: [firstA], padding: 0.6, maxZoom: 1 })
+  workspace.locateMany(['a', 'missing', 'b', 'a'])
+  expect(fitView).toHaveBeenLastCalledWith({
+    nodes: [...freshNodes, repeatedA],
+    padding: 0.3,
+    maxZoom: 1,
+  })
+  expect(oldFit).not.toHaveBeenCalled()
+  expect(oldViewport).not.toHaveBeenCalled()
+  expect(getViewport).toHaveBeenCalledOnce()
+})
+
+it('retains the first view across single, explicit and fitted navigation, then captures a new return view', () => {
+  const canvas = useCanvasStore.getState()
+  const original = { x: 30, y: -20, zoom: 0.6 }
+  const later = { x: 200, y: 80, zoom: 0.9 }
+  const override = { x: 70, y: 40, zoom: 0.8 }
+  const getViewport = vi.fn(() => original)
+  const fitView = vi.fn()
+  const setViewport = vi.fn()
+  const flow = { current: { getViewport, fitView, setViewport } as unknown as ReactFlowInstance }
+  const workspace = useWorkspace({
+    nodes: canvas.nodes,
+    edges: canvas.edges,
+    flow,
+    request: action => action(),
+    activate: vi.fn(),
+  })
+  workspace.locate('a')
+  fitView.mockClear()
+  getViewport.mockReturnValue(later)
+  workspace.locateMany(['b'], override)
+  expect(setViewport).toHaveBeenCalledExactlyOnceWith(override)
+  expect(fitView).not.toHaveBeenCalled()
+  workspace.locateMany(['a', 'b'])
+  expect(getViewport).toHaveBeenCalledOnce()
+  workspace.returnView()
+  expect(setViewport).toHaveBeenLastCalledWith(original)
+  workspace.returnView()
+  expect(setViewport).toHaveBeenCalledTimes(2)
+  workspace.locateMany(['a'], override)
+  expect(getViewport).toHaveBeenCalledTimes(2)
+  workspace.returnView()
+  expect(setViewport).toHaveBeenLastCalledWith(later)
+})
+
+it('skips navigation without a flow or matching nodes and clears a return record even when flow disappears', () => {
+  const canvas = useCanvasStore.getState()
+  const getViewport = vi.fn(() => ({ x: 10, y: 15, zoom: 0.7 }))
+  const fitView = vi.fn()
+  const setViewport = vi.fn()
+  const instance = { getViewport, fitView, setViewport } as unknown as ReactFlowInstance
+  const flow: { current: ReactFlowInstance | null } = { current: null }
+  const workspace = useWorkspace({
+    nodes: canvas.nodes,
+    edges: canvas.edges,
+    flow,
+    request: action => action(),
+    activate: vi.fn(),
+  })
+  workspace.locate('a')
+  workspace.locateMany(['a'], { x: 0, y: 0, zoom: 1 })
+  flow.current = instance
+  workspace.returnView()
+  workspace.locate('missing')
+  workspace.locateMany(['missing'], { x: 0, y: 0, zoom: 1 })
+  workspace.locateMany([])
+  workspace.returnView()
+  expect(getViewport).not.toHaveBeenCalled()
+  expect(fitView).not.toHaveBeenCalled()
+  expect(setViewport).not.toHaveBeenCalled()
+  workspace.locate('a')
+  flow.current = null
+  workspace.returnView()
+  flow.current = instance
+  workspace.returnView()
+  expect(setViewport).not.toHaveBeenCalled()
+})
+
 it('shows one narrow-screen panel without dropping the property editor and guards switching to objects', () => {
   narrow = true
   useWorkspacePreferences.setState({ objects: true, properties: true })

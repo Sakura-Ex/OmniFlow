@@ -203,27 +203,26 @@ export function useWorkspace({
     if (opening && narrow() && panels.properties) request(apply)
     else apply()
   }
-  const locate = (id: string) => {
+  const locateNodes = (target: string | string[], padding: number, viewport?: Viewport) => {
     const instance = flow.current
-    const node = useCanvasStore.getState().nodes.find(item => item.id === id)
-    if (!instance || !node) return
-    previousView.current ??= instance.getViewport()
-    setCanReturn(true)
-    void instance.fitView({ nodes: [node], padding: 0.6, maxZoom: 1 })
-  }
-  const selectMany = (ids: string[]) =>
-    request(() => {
-      setSelection({ type: 'explicit', nodeIds: ids, edgeIds: [] })
-    })
-  const locateMany = (ids: string[], viewport?: Viewport) => {
-    const instance = flow.current
-    const members = useCanvasStore.getState().nodes.filter(node => ids.includes(node.id))
+    const currentNodes = useCanvasStore.getState().nodes
+    const matches =
+      typeof target === 'string'
+        ? currentNodes.find(node => node.id === target)
+        : currentNodes.filter(node => target.includes(node.id))
+    const members = Array.isArray(matches) ? matches : matches ? [matches] : []
     if (!instance || !members.length) return
     previousView.current ??= instance.getViewport()
     setCanReturn(true)
     if (viewport) void instance.setViewport(viewport)
-    else void instance.fitView({ nodes: members, padding: 0.3, maxZoom: 1 })
+    else void instance.fitView({ nodes: members, padding, maxZoom: 1 })
   }
+  const locate = (id: string) => locateNodes(id, 0.6)
+  const selectMany = (ids: string[]) =>
+    request(() => {
+      setSelection({ type: 'explicit', nodeIds: ids, edgeIds: [] })
+    })
+  const locateMany = (ids: string[], viewport?: Viewport) => locateNodes(ids, 0.3, viewport)
   const returnView = () => {
     if (previousView.current) void flow.current?.setViewport(previousView.current)
     previousView.current = null
