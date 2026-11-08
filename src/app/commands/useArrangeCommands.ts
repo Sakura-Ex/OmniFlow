@@ -28,6 +28,7 @@ type ArrangeActions = Pick<Parameters<typeof createArrangeCommands>[0], 'nodes' 
  */
 export function useArrangeCommands(actions: ArrangeActions) {
   const [layoutFailure, setLayoutFailure] = useState<LayoutFailure | null>(null)
+  const setNodes = useCanvasStore(state => state.setNodes)
   const requestGroup = createGroupActions({
     request: actions.request,
     getDocumentIdentity: actions.getDocumentIdentity,
@@ -40,7 +41,7 @@ export function useArrangeCommands(actions: ArrangeActions) {
       return
     }
     setLayoutFailure(null)
-    actions.commitEdit(() => useCanvasStore.getState().setNodes(result.nodes))
+    actions.commitEdit(() => setNodes(result.nodes))
   }
   const onGroup = (action: MenuGroupAction) => {
     const canvas = useCanvasStore.getState()

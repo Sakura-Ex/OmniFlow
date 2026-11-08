@@ -61,10 +61,11 @@ export function replaceDocument(
   useRecipeStore.getState().loadAll(document.domain.recipes)
   const nodes = document.ui.nodes.map(adapters.normalizeCanvasNode)
   adapters.resetSystemStats()
-  useCanvasStore.getState().setNetworkConfiguration(document.networkConfiguration)
+  const { setNetworkConfiguration, setGroups } = useCanvasStore.getState()
+  setNetworkConfiguration(document.networkConfiguration)
   adapters.setNodes(nodes)
   adapters.setEdges(document.ui.edges)
-  useCanvasStore.getState().setGroups(document.ui.groups ?? [])
+  setGroups(document.ui.groups ?? [])
   useNodeDisplayStore.getState().restoreMode(document.ui.nodeDisplayMode)
   return nodes
 }
