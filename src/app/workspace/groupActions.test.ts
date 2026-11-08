@@ -5,7 +5,11 @@ import { useSettingsStore } from '@/features/settings/settings.store'
 import { captureSnapshot, restoreSnapshot } from '@/features/canvas/hooks/useUndoRedo'
 import { calculationDocumentKey } from '@/features/calculation/calculationSession'
 import { createHistory } from '@/common/utils/history'
-import type { GroupAction } from '@/features/canvas/groupCommands'
+import {
+  captureGroupCommand,
+  commitGroupCommand,
+  type GroupAction,
+} from '@/features/canvas/groupCommands'
 import { createEditorGuard } from './editorGuard'
 import { createGroupActions } from './groupActions'
 
@@ -164,6 +168,91 @@ it('rejects a changed selected group before opening its delayed menu prompt', ()
   state.guard.discard()
   expect(resolveName).not.toHaveBeenCalled()
   expect(state.commit).not.toHaveBeenCalled()
+})
+
+it.each(['selection', 'membership', 'target', 'document'] as const)(
+  'rechecks the latest %s after the name prompt returns',
+  change => {
+    const state = setup(),
+      onApplied = vi.fn()
+    let promptedGroups = useCanvasStore.getState().groups
+    const resolveName = vi.fn(() => {
+      const canvas = useCanvasStore.getState()
+      if (change === 'selection')
+        canvas.setNodes(canvas.nodes.map(node => ({ ...node, selected: node.id === 'c' })))
+      if (change === 'membership')
+        canvas.setGroups(
+          canvas.groups.map(group => ({
+            ...group,
+            nodeIds: group.nodeIds.filter(id => id !== 'a'),
+          })),
+        )
+      if (change === 'target') canvas.setGroups([])
+      if (change === 'document') state.switchDocument()
+      promptedGroups = useCanvasStore.getState().groups
+      return 'Prompted name'
+    })
+    state.request(
+      { kind: 'rename', groupId: 'first', name: '' },
+      { selectionSensitive: true, resolveName, onApplied },
+    )
+    expect(resolveName).toHaveBeenCalledOnce()
+    expect(state.onRejected).toHaveBeenCalledWith(change === 'target' ? 'missing' : 'conflict')
+    expect(state.commit).not.toHaveBeenCalled()
+    expect(onApplied).not.toHaveBeenCalled()
+    expect(useCanvasStore.getState().groups).toEqual(promptedGroups)
+    expect(state.history.canUndo()).toBe(false)
+  },
+)
+
+it('applies a prompted name to the latest groups and preserves unrelated graph edits through undo', () => {
+  const state = setup()
+  state.request(
+    { kind: 'rename', groupId: 'first', name: '' },
+    {
+      resolveName: () => {
+        const canvas = useCanvasStore.getState()
+        canvas.updateNodeData('c', { label: 'Prompt-time endpoint edit' })
+        canvas.setGroups([...canvas.groups, { id: 'unrelated', name: 'Added', nodeIds: [] }])
+        return 'Prompted name'
+      },
+    },
+  )
+  expect(state.onRejected).not.toHaveBeenCalled()
+  expect(state.commit).toHaveBeenCalledOnce()
+  expect(useCanvasStore.getState().groups).toEqual([
+    { id: 'first', name: 'Prompted name', nodeIds: ['a', 'b'] },
+    { id: 'second', name: 'Second', nodeIds: ['c'] },
+    { id: 'unrelated', name: 'Added', nodeIds: [] },
+  ])
+  state.history.undo()
+  const canvas = useCanvasStore.getState()
+  expect(canvas.groups.find(group => group.id === 'first')?.name).toBe('First')
+  expect(canvas.groups.some(group => group.id === 'unrelated')).toBe(true)
+  expect(canvas.nodes.find(node => node.id === 'c')?.data.label).toBe('Prompt-time endpoint edit')
+  expect(state.history.canUndo()).toBe(false)
+})
+
+it.each([null, '   '])('leaves document and history intact for prompt value %s', name => {
+  const state = setup(),
+    before = structuredClone(useCanvasStore.getState().groups),
+    onApplied = vi.fn()
+  state.request({ kind: 'create', name: '' }, { resolveName: () => name, onApplied })
+  expect(state.commit).not.toHaveBeenCalled()
+  expect(onApplied).not.toHaveBeenCalled()
+  expect(useCanvasStore.getState().groups).toEqual(before)
+  expect(state.history.canUndo()).toBe(false)
+})
+
+it('validates an independently committed command against its latest target', () => {
+  const command = captureGroupCommand({ kind: 'rename', groupId: 'first', name: 'Reviewed' })
+  const canvas = useCanvasStore.getState()
+  canvas.setGroups(canvas.groups.map(group => ({ ...group, name: 'Changed after capture' })))
+  const current = useCanvasStore.getState().groups,
+    commit = vi.fn()
+  expect(commitGroupCommand(command, commit)).toEqual({ ok: false, reason: 'conflict' })
+  expect(commit).not.toHaveBeenCalled()
+  expect(useCanvasStore.getState().groups).toEqual(current)
 })
 
 it('permits draft saves and unrelated group changes while preserving the reviewed selected targets', async () => {

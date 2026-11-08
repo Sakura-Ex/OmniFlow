@@ -21,10 +21,10 @@ export interface GroupCommand {
 export type GroupCommandResult =
   { ok: true } | { ok: false; reason: 'missing' | 'conflict' | 'empty' | 'invalid' }
 
-/** Compare just the selected membership and target group that this command will affect.
+/** Capture the inputs for validating and applying one synchronous group operation.
  * @param action - Requested organization operation.
  * @param selectionSensitive - Whether a later selection invalidates the reviewed target.
- * @returns Current selected identities and a semantic target baseline.
+ * @returns Current nodes, groups, stable write action and semantic target baseline.
  */
 function context(action: GroupAction, selectionSensitive: boolean) {
   const canvas = useCanvasStore.getState()
@@ -35,6 +35,7 @@ function context(action: GroupAction, selectionSensitive: boolean) {
       : action.kind === 'move'
         ? action.target
         : null
+  const targetGroup = target === null ? undefined : canvas.groups.find(group => group.id === target)
   const membership =
     action.kind === 'create' || action.kind === 'move'
       ? Object.fromEntries(
@@ -45,12 +46,15 @@ function context(action: GroupAction, selectionSensitive: boolean) {
         )
       : undefined
   return {
+    nodes: canvas.nodes,
+    groups: canvas.groups,
+    setGroups: canvas.setGroups,
     nodeIds,
+    targetGroup,
     baseline: documentKey({
       selected: selectionSensitive ? [...nodeIds].sort() : undefined,
       membership,
-      target:
-        target === null ? undefined : (canvas.groups.find(group => group.id === target) ?? null),
+      target: target === null ? undefined : (targetGroup ?? null),
     }),
   }
 }
@@ -76,23 +80,31 @@ export function captureGroupCommand(action: GroupAction, selectionSensitive = fa
  * @returns Acceptance or a reason the UI should retain its inputs.
  */
 export function validateGroupCommand(command: GroupCommand): GroupCommandResult {
-  const canvas = useCanvasStore.getState(),
-    action = command.action
+  return validateContext(command, context(command.action, command.selectionSensitive))
+}
+
+/** Validate the captured targets without reading another store revision.
+ * @param command - Reviewed organization target.
+ * @param current - Inputs captured for this validation or commit stage.
+ * @returns Acceptance or a reason the UI should retain its inputs.
+ */
+function validateContext(
+  command: GroupCommand,
+  current: ReturnType<typeof context>,
+): GroupCommandResult {
+  const action = command.action
   const target =
     action.kind === 'rename' || action.kind === 'ungroup'
       ? action.groupId
       : action.kind === 'move'
         ? action.target
         : null
-  if (target !== null && !canvas.groups.some(group => group.id === target))
-    return { ok: false, reason: 'missing' }
+  if (target !== null && !current.targetGroup) return { ok: false, reason: 'missing' }
   if ((action.kind === 'create' || action.kind === 'move') && !command.nodeIds.length)
     return { ok: false, reason: 'empty' }
-  if (command.nodeIds.some(id => !canvas.nodes.some(node => node.id === id)))
+  if (command.nodeIds.some(id => !current.nodes.some(node => node.id === id)))
     return { ok: false, reason: 'missing' }
-  return context(action, command.selectionSensitive).baseline === command.baseline
-    ? { ok: true }
-    : { ok: false, reason: 'conflict' }
+  return current.baseline === command.baseline ? { ok: true } : { ok: false, reason: 'conflict' }
 }
 
 /** Apply the command against fresh authoritative state as one rollback-capable edit.
@@ -106,15 +118,15 @@ export function commitGroupCommand(
   commit: (action: () => void) => void,
   name?: string,
 ): GroupCommandResult {
-  const valid = validateGroupCommand(command)
+  const current = context(command.action, command.selectionSensitive)
+  const valid = validateContext(command, current)
   if (!valid.ok) return valid
   const action = command.action
   const groupName =
     action.kind === 'create' || action.kind === 'rename' ? (name ?? action.name).trim() : ''
   if ((action.kind === 'create' || action.kind === 'rename') && !groupName)
     return { ok: false, reason: 'invalid' }
-  const canvas = useCanvasStore.getState()
-  let groups = canvas.groups
+  let groups = current.groups
   if (action.kind === 'create') {
     const id = generateId()
     groups = assignGroupMembers(
@@ -128,6 +140,6 @@ export function commitGroupCommand(
     )
   else if (action.kind === 'ungroup') groups = groups.filter(group => group.id !== action.groupId)
   else groups = assignGroupMembers(groups, command.nodeIds, action.target)
-  commit(() => useCanvasStore.getState().setGroups(groups))
+  commit(() => current.setGroups(groups))
   return { ok: true }
 }
