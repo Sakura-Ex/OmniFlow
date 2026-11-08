@@ -8,7 +8,6 @@ import { useTranslation } from '@/common/i18n'
 import { DocumentEditProvider } from '@/common/components/DocumentEditContext'
 import { useDocumentSession } from '@/app/document/useDocumentSession'
 import { DocumentDialogs } from '@/app/document/DocumentDialogs'
-import { Icon } from '@/common/components/Icon'
 import { replaceEndpointBoundaries } from '@/features/calculation/endpointBoundary'
 import type { Boundary } from '@/features/calculation/networkConfig'
 import { ProductHelpDialog } from '@/app/components/ProductHelpDialog'
@@ -16,7 +15,7 @@ import { ConstructionReportDialog } from '@/app/workspace/ConstructionReportDial
 import { ExampleDialog } from '@/app/workspace/ExampleDialog'
 import { ParameterScanDialog } from '@/app/workspace/ParameterScanDialog'
 import { ConstraintTrialDialog } from '@/app/workspace/ConstraintTrialDialog'
-import { ProblemBrowser } from '@/app/workspace/ProblemBrowser'
+import { WorkspaceNotices } from '@/app/workspace/WorkspaceNotices'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactFlowInstance, Edge as RFEdge } from 'reactflow'
 import { CoreResultSummary } from '@/features/canvas/components/CoreResultSummary'
@@ -432,61 +431,23 @@ export default function App() {
                   handleMenuAction={handleMenuAction}
                 />
 
-                <div className="canvas-notices">
-                  {clipboard.pasteNotice && (
-                    <div className={workspaceStyles.clipboardNotice} role="status">
-                      <span>
-                        {t('clipboard.added', {
-                          units: clipboard.pasteNotice.addedUnits.join(', ') || '—',
-                          prefixes: clipboard.pasteNotice.addedPrefixes.join(', ') || '—',
-                        })}
-                      </span>
-                      <button
-                        aria-label={t('clipboard.dismiss')}
-                        onClick={clipboard.dismissPasteNotice}
-                      >
-                        <Icon name="close" />
-                      </button>
-                    </div>
-                  )}
-                  {recoveryError && (
-                    <div className="toast-error" role="alert">
-                      <span>
-                        {t('recovery.autoFailed')} {recoveryError}
-                      </span>
-                      <button onClick={retryRecovery}>{t('recovery.retry')}</button>
-                    </div>
-                  )}
-                  {arrange.layoutFailure && (
-                    <div className="toast-error" role="status">
-                      {t(`layout.failure.${arrange.layoutFailure}`)}
-                      <button aria-label={t('canvas.close')} onClick={arrange.clearLayoutFailure}>
-                        <Icon name="close" />
-                      </button>
-                    </div>
-                  )}
-
-                  {problemLocation.location && (
-                    <div className="problem-location" role="status">
-                      <span>
-                        {t('problem.highlightCount', {
-                          nodes: problemLocation.nodeIds.size,
-                          edges: problemLocation.edgeIds.size,
-                        })}
-                      </span>
-                      <button onClick={problemLocation.clear}>{t('problem.clearHighlight')}</button>
-                      <button disabled={!workspace.canReturn} onClick={workspace.returnView}>
-                        {t('action.returnView')}
-                      </button>
-                    </div>
-                  )}
-                  <ProblemBrowser
-                    key={view.problemBrowserRequest}
-                    openRequest={view.problemBrowserRequest}
-                    onLocate={locateProblem}
-                    onTrial={id => setTrialLimit(id ?? '')}
-                  />
-                </div>
+                <WorkspaceNotices
+                  pasteNotice={clipboard.pasteNotice}
+                  onDismissPasteNotice={clipboard.dismissPasteNotice}
+                  recoveryError={recoveryError}
+                  onRetryRecovery={retryRecovery}
+                  layoutFailure={arrange.layoutFailure}
+                  onClearLayoutFailure={arrange.clearLayoutFailure}
+                  hasProblemLocation={Boolean(problemLocation.location)}
+                  locatedNodeCount={problemLocation.nodeIds.size}
+                  locatedEdgeCount={problemLocation.edgeIds.size}
+                  onClearProblemLocation={problemLocation.clear}
+                  canReturn={workspace.canReturn}
+                  onReturnView={workspace.returnView}
+                  problemBrowserRequest={view.problemBrowserRequest}
+                  onLocate={locateProblem}
+                  onTrial={id => setTrialLimit(id ?? '')}
+                />
               </div>
               <CoreResultSummary showDetails={view.showResults} onShowDetails={view.openResults} />
               {networkInspection.address && (

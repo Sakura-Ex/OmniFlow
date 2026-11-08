@@ -45,6 +45,8 @@ OmniFlow 进行固定工况下的稳态产线规划。用户指定配方、机�
 
 `src/app/workspace/CanvasScene.tsx` 组合七个画布 feature provider、ReactFlow 固定配置及其加载适应视野、测量更新、背景、组框和本地化控件。App 保留图呈现派生、全部领域 owner、renderer／测量更新 refs 与待适应图状态，通过明确的图数据、事件和 provider value 接入场景；场景沿用同一 ReactFlow 子树和原回调生命周期。`LocalizedFlowControls` 与 `UpdateInternalsBridge` 继续位于 `src/features/canvas/components/`，分别提供本地化缩放控件及当前 renderer 的节点测量更新能力。
 
+`src/app/workspace/WorkspaceNotices.tsx` 组合画布通知与真实问题浏览器，保留通知区 DOM、顺序、可访问性及事件时几何测量。App 提供反馈数据与显式能力，各原 owner 继续管理状态；同一问题浏览请求保留筛选与折叠，递增请求通过原 key 重新展开并聚焦。
+
 `src/app/commands/useApplicationCommands.ts` 是应用命令的唯一组装入口，App 与真实集成夹具调用同一组合。各组绑定元数据、可用性和原有入口授权；`registry.ts` 按既有顺序为菜单、帮助和键盘投影同一批命令对象，并提供直接设置／计算命令。组合结果只额外暴露窗口状态、关闭操作与确有独立语义的 owner 操作，不另暴露组级命令表。`command.ts` 只判断可用性并调用，不重复授权。
 快捷键文字与按键规则共用 `shortcutMetadata.ts`，`useKeyboardShortcuts.ts` 通用匹配注册表投影，保留输入控件、原生对话框和编辑中抑制、既有匹配优先级及禁用命令的按键消费；仅取消选择保留不阻止 Escape 默认行为。帮助显示当前绑定的文字、键位和可用性，不再单独组装静态命令。所有既有键位不变。
 `useFileCommands.ts` 拥有 File 窗口状态，`useSelectCommands.ts` 拥有追踪预览模式、入口视口与总线选项；视口仅在入口授权通过后的事件中读取。全选／取消选择保留草稿授权，反选和总线开关直接执行；追踪预览入口与确认应用是独立授权阶段，最终应用及过期预览检查仍由 `NetworkTraceDialog`／`traceSelection.ts` 管理。

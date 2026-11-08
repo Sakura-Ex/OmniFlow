@@ -1,0 +1,312 @@
+// @vitest-environment jsdom
+import { act, useLayoutEffect, useRef, useState, type ComponentProps } from 'react'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import type { ReactFlowInstance } from 'reactflow'
+import {
+  button,
+  change,
+  click,
+  eventually,
+  key,
+  mount,
+  required,
+} from '../../../tests/helpers/reactDom'
+import { fixtureValue } from '../../../fixtures/assertions'
+import { getLocale, setLocale, t } from '@/common/i18n'
+import { useCanvasStore } from '@/features/canvas/canvas.store'
+import { useProblemLocation } from './useProblemLocation'
+import { useWorkspace } from './useWorkspace'
+import { useWorkspaceViewportBindings } from './workspaceViewportBindings'
+import { useWorkspacePreferences } from './workspacePreferences'
+import { WorkspaceNotices } from './WorkspaceNotices'
+import styles from './Workspace.module.css'
+
+/** Keep feedback fixture state aligned with the production presentation contract. */
+type Props = ComponentProps<typeof WorkspaceNotices>
+const initial = useCanvasStore.getState(),
+  panels = useWorkspacePreferences.getState()
+const locale = getLocale(),
+  prior = { x: 37, y: -12, zoom: 0.65 }
+const setViewport = vi.fn(),
+  closeNetwork = vi.fn()
+const actions = () => ({
+  locate: vi.fn<Props['onLocate']>(),
+  trial: vi.fn<NonNullable<Props['onTrial']>>(),
+})
+let current: {
+  problem: ReturnType<typeof useProblemLocation>
+  workspace: ReturnType<typeof useWorkspace>
+}
+/** Use real problem/navigation owners and complete local feedback lifecycles.
+ * @param props - Menu request and current parent callbacks.
+ * @param props.request - Explicit menu-open generation.
+ * @param props.callbacks - Independently observable capabilities for this render.
+ * @returns Feedback at its existing overlay depth, beside the menu and canvas.
+ */
+function Harness({
+  request = 0,
+  callbacks = actions(),
+}: {
+  request?: number
+  callbacks?: ReturnType<typeof actions>
+}) {
+  const [pasteNotice, dismiss] = useState<Props['pasteNotice']>({
+    addedUnits: ['unit-a', 'unit-b'],
+    addedPrefixes: [],
+  })
+  const [recoveryError, retry] = useState<Props['recoveryError']>('disk full')
+  const [layoutFailure, clearLayout] = useState<Props['layoutFailure']>('dimensions')
+  const nodes = useCanvasStore(s => s.nodes),
+    edges = useCanvasStore(s => s.edges)
+  const flow = useRef({
+    getViewport: () => prior,
+    setViewport,
+    fitView: vi.fn(),
+  } as unknown as ReactFlowInstance)
+  const problem = useProblemLocation()
+  const workspace = useWorkspace({
+    nodes,
+    edges,
+    flow,
+    request: action => action(),
+    activate: () => {},
+  })
+  const bindings = useWorkspaceViewportBindings({
+    flowRef: flow,
+    nodes,
+    locateMany: workspace.locateMany,
+    closeNetworkInspection: closeNetwork,
+    locateProblemEvidence: problem.locate,
+  })
+  useLayoutEffect(() => {
+    current = { problem, workspace }
+  })
+  return (
+    <div className={styles.canvas}>
+      <div className={styles.canvasOverlay}>
+        <nav data-menu />
+        <WorkspaceNotices
+          pasteNotice={pasteNotice}
+          onDismissPasteNotice={() => dismiss(null)}
+          recoveryError={recoveryError}
+          onRetryRecovery={() => retry(null)}
+          layoutFailure={layoutFailure}
+          onClearLayoutFailure={() => clearLayout(null)}
+          hasProblemLocation={Boolean(problem.location)}
+          locatedNodeCount={problem.nodeIds.size}
+          locatedEdgeCount={problem.edgeIds.size}
+          onClearProblemLocation={problem.clear}
+          canReturn={workspace.canReturn}
+          onReturnView={workspace.returnView}
+          problemBrowserRequest={request}
+          onLocate={evidence => {
+            callbacks.locate(evidence)
+            bindings.locateProblem(evidence)
+          }}
+          onTrial={callbacks.trial}
+        />
+      </div>
+      <div className="react-flow" />
+    </div>
+  )
+}
+const notices = () => required<HTMLDivElement>('.canvas-notices')
+const browser = () => required<HTMLDetailsElement>('.canvas-notices > details')
+const filter = () => required<HTMLSelectElement>('.canvas-notices > details > label > select')
+const locate = () =>
+  fixtureValue(
+    Array.from(document.querySelectorAll('button')).find(b =>
+      b.textContent?.includes('invalid boundary'),
+    ),
+  )
+const trials = () =>
+  Array.from(document.querySelectorAll('button')).filter(b => b.textContent === t('trial.open'))
+
+beforeEach(() => {
+  setLocale('en')
+  useCanvasStore.setState(
+    {
+      ...initial,
+      nodes: ['a', 'b'].map((id, index) => ({
+        id,
+        type: 'sourceNode',
+        position: { x: index * 200, y: 0 },
+        width: 100,
+        height: 80,
+        selected: true,
+        data: { ports: [] },
+      })),
+      edges: [{ id: 'ab', source: 'a', target: 'b', selected: true }],
+      groups: [],
+      error: 'server unavailable',
+      calculationStatus: 'success',
+      calculationIssues: [{ node_id: 'a', code: 'invalid', message: 'invalid boundary', path: [] }],
+      activeLimits: [
+        {
+          id: 'limit-a',
+          slack: 0,
+          atLimit: true,
+          nodeIds: ['a'],
+          portKeys: [],
+          benefit: 'unknown',
+        },
+      ],
+    },
+    true,
+  )
+  vi.stubGlobal('matchMedia', () => ({
+    matches: false,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }))
+})
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.clearAllMocks()
+  act(() => {
+    useCanvasStore.setState(initial, true)
+    useWorkspacePreferences.setState(panels, true)
+    setLocale(locale)
+  })
+})
+
+it('retains the measured DOM and independent feedback lifecycles through real problem navigation', () => {
+  mount(<Harness />)
+  const canvas = useCanvasStore.getState()
+  act(() => {
+    current.problem.locate({ nodeIds: ['a', 'b'], edgeIds: ['ab'] })
+  })
+  const region = notices(),
+    children = Array.from(region.children)
+  expect(document.querySelectorAll('.canvas-notices')).toHaveLength(1)
+  expect(region.parentElement?.className).toBe(styles.canvasOverlay)
+  expect(region.previousElementSibling?.hasAttribute('data-menu')).toBe(true)
+  expect(region.parentElement?.nextElementSibling?.className).toBe('react-flow')
+  expect(children.map(child => child.tagName)).toEqual(['DIV', 'DIV', 'DIV', 'DIV', 'DETAILS'])
+  expect(children.map(child => child.getAttribute('role'))).toEqual([
+    'status',
+    'alert',
+    'status',
+    'status',
+    null,
+  ])
+  expect(children.slice(0, 4).map(child => child.className)).toEqual([
+    styles.clipboardNotice,
+    'toast-error',
+    'toast-error',
+    'problem-location',
+  ])
+  expect(
+    children.slice(0, 4).map(child => Array.from(child.children).map(el => el.tagName)),
+  ).toEqual([['SPAN', 'BUTTON'], ['SPAN', 'BUTTON'], ['BUTTON'], ['SPAN', 'BUTTON', 'BUTTON']])
+  expect(required('[aria-label="' + t('clipboard.dismiss') + '"] > svg')).toBeTruthy()
+  expect(required('[aria-label="' + t('canvas.close') + '"] > svg')).toBeTruthy()
+  expect(children[0]?.textContent).toBe(
+    t('clipboard.added', { units: 'unit-a, unit-b', prefixes: '—' }),
+  )
+  expect(children[1]?.textContent).toContain(t('recovery.autoFailed') + ' disk full')
+  expect(children[2]?.textContent).toContain(t('layout.failure.dimensions'))
+  expect(children[3]?.textContent).toContain(t('problem.highlightCount', { nodes: 2, edges: 1 }))
+  expect(button(t('action.returnView')).disabled).toBe(true)
+  click(button(t('action.returnView')))
+  expect(setViewport).not.toHaveBeenCalled()
+  const measure = vi
+    .spyOn(region, 'getBoundingClientRect')
+    .mockReturnValue(new DOMRect(20, 16, 380, 200))
+  vi.spyOn(required('.react-flow'), 'getBoundingClientRect').mockReturnValue(
+    new DOMRect(0, 0, 1200, 900),
+  )
+  expect(measure).not.toHaveBeenCalled()
+  click(locate())
+  expect(measure).toHaveBeenCalledOnce()
+  expect(closeNetwork).toHaveBeenCalledOnce()
+  expect(current.problem.nodeIds.size).toBe(1)
+  expect(button(t('action.returnView')).disabled).toBe(false)
+  click(button(t('action.returnView')))
+  expect(setViewport).toHaveBeenLastCalledWith(prior)
+  expect(current.problem.location).not.toBeNull()
+  expect(button(t('action.returnView')).disabled).toBe(true)
+  click(locate())
+  click(button(t('problem.clearHighlight')))
+  expect(document.querySelector('.problem-location')).toBeNull()
+  expect(current.workspace.canReturn).toBe(true)
+  click(required('[aria-label="' + t('clipboard.dismiss') + '"]'))
+  expect(region.querySelector('.' + styles.clipboardNotice)).toBeNull()
+  expect(region.querySelectorAll('.toast-error')).toHaveLength(2)
+  click(button(t('recovery.retry')))
+  expect(region.querySelector(':scope > [role="alert"]')).toBeNull()
+  expect(region.querySelectorAll('.toast-error')).toHaveLength(1)
+  click(required('[aria-label="' + t('canvas.close') + '"]'))
+  expect(Array.from(region.children)).toEqual([browser()])
+  expect(useCanvasStore.getState()).toBe(canvas)
+})
+
+it('keeps same-request browser state and uses current capabilities, then resets on explicit reopen', async () => {
+  const first = actions(),
+    second = actions()
+  const view = mount(<Harness request={1} callbacks={first} />)
+  const details = browser(),
+    select = filter(),
+    summary = required<HTMLElement>('.canvas-notices > details > summary')
+  change(select, 'calculation')
+  key(select, 'Escape')
+  expect(details.open).toBe(false)
+  expect(document.activeElement).toBe(summary)
+  const outside = document.body.appendChild(document.createElement('button'))
+  outside.focus()
+  act(() => useCanvasStore.setState({ error: 'updated error' }))
+  view.render(<Harness request={1} callbacks={second} />)
+  expect(browser()).toBe(details)
+  expect(filter()).toBe(select)
+  expect(select.value).toBe('calculation')
+  expect(details.open).toBe(false)
+  expect(document.activeElement).toBe(outside)
+  expect(details.textContent).toContain('updated error')
+  act(() => setLocale('zh-CN'))
+  expect(browser()).toBe(details)
+  expect(select.value).toBe('calculation')
+  expect(document.activeElement).toBe(outside)
+  expect(notices().textContent).toContain(t('recovery.autoFailed'))
+  expect(required('[aria-label="' + t('clipboard.dismiss') + '"]')).toBeTruthy()
+  click(summary)
+  await eventually(() => expect(details.open).toBe(true))
+  change(select, 'all')
+  click(locate())
+  click(fixtureValue(trials()[0]))
+  click(fixtureValue(trials()[1]))
+  expect(first.locate).not.toHaveBeenCalled()
+  expect(first.trial).not.toHaveBeenCalled()
+  expect(second.locate).toHaveBeenCalledWith(expect.objectContaining({ nodeIds: ['a'] }))
+  expect(second.trial.mock.calls).toEqual([[], ['limit-a']])
+  change(select, 'structure')
+  key(select, 'Escape')
+  outside.focus()
+  view.render(<Harness request={2} callbacks={second} />)
+  expect(details.isConnected).toBe(false)
+  expect(browser().open).toBe(true)
+  expect(filter().value).toBe('all')
+  expect(document.activeElement).toBe(required('.canvas-notices > details > summary'))
+  expect(notices().textContent).toContain('updated error')
+  // Other feedback belongs to its existing owner, outside the keyed evidence browser.
+  expect(notices().querySelectorAll(':scope > div')).toHaveLength(4)
+})
+
+it('keeps the empty measured region mounted and opens an empty browser on request', () => {
+  useCanvasStore.setState({
+    nodes: [],
+    edges: [],
+    error: null,
+    calculationIssues: [],
+    activeLimits: [],
+  })
+  const view = mount(<Harness />),
+    region = notices()
+  click(required('[aria-label="' + t('clipboard.dismiss') + '"]'))
+  click(button(t('recovery.retry')))
+  click(required('[aria-label="' + t('canvas.close') + '"]'))
+  expect(region.childElementCount).toBe(0)
+  view.render(<Harness request={1} />)
+  expect(notices()).toBe(region)
+  expect(Array.from(region.children)).toEqual([browser()])
+  expect(browser().textContent).toContain(t('problem.noEvidence'))
+})
