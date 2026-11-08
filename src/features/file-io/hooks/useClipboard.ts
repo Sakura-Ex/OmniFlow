@@ -188,28 +188,28 @@ export function useClipboard({
       })
 
       const { categories, overrides, entries } = useGlobalResourceTable.getState()
+      const canvas = useCanvasStore.getState()
+      const configuration = canvas.networkConfiguration
+      const ids = new Set(selectedNodes.map(node => node.id))
+      const nodeIds = Object.fromEntries(selectedNodes.map(node => [node.id, node.id]))
+      const addresses = Object.fromEntries(
+        Object.keys(configuration.ports)
+          .filter(key => ids.has(parsePortKey(key)[0]))
+          .map(key => [key, key]),
+      )
+      const networkConfiguration = remapNetworkConfiguration(configuration, nodeIds, addresses)
+      const environment = useSettingsStore.getState().units
       return encodeCanvasDocument({
-        networkConfiguration: (() => {
-          const configuration = useCanvasStore.getState().networkConfiguration
-          const ids = new Set(selectedNodes.map(node => node.id))
-          const nodeIds = Object.fromEntries(selectedNodes.map(node => [node.id, node.id]))
-          const addresses = Object.fromEntries(
-            Object.keys(configuration.ports)
-              .filter(key => ids.has(parsePortKey(key)[0]))
-              .map(key => [key, key]),
-          )
-          return remapNetworkConfiguration(configuration, nodeIds, addresses)
-        })(),
-        environment: useSettingsStore.getState().units,
-        registry: clipboardResourceDependencies(enrichedNodes, useSettingsStore.getState().units, {
+        networkConfiguration,
+        environment,
+        registry: clipboardResourceDependencies(enrichedNodes, environment, {
           categories,
           overrides,
           entries,
         }),
         ui: {
-          groups: useCanvasStore
-            .getState()
-            .groups.map(group => ({
+          groups: canvas.groups
+            .map(group => ({
               ...group,
               nodeIds: group.nodeIds.filter(id => selectedNodes.some(node => node.id === id)),
             }))
