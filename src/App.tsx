@@ -3,21 +3,14 @@ import { useApplicationCommands } from '@/app/commands/useApplicationCommands'
 import { runAuthorizedDocumentOperation } from '@/app/document/authorizedDocumentOperation'
 import type { GraphNode as RFNode } from '@/common/types/graphNode'
 import { PanelTabs } from '@/app/workspace/PanelTabs'
+import { CanvasScene } from '@/app/workspace/CanvasScene'
 import { useTranslation } from '@/common/i18n'
 import { DocumentEditProvider } from '@/common/components/DocumentEditContext'
 import { useDocumentSession } from '@/app/document/useDocumentSession'
 import { DocumentDialogs } from '@/app/document/DocumentDialogs'
 import { Icon } from '@/common/components/Icon'
-import {
-  PlanningEditorProvider,
-  BoundaryCommitProvider,
-  BoundaryBatchCommitProvider,
-} from '@/features/calculation/contexts/PlanningEditorContext'
 import { replaceEndpointBoundaries } from '@/features/calculation/endpointBoundary'
 import type { Boundary } from '@/features/calculation/networkConfig'
-import { FitLoadedGraph } from '@/features/canvas/components/FitLoadedGraph'
-import { LocalizedFlowControls } from '@/features/canvas/components/LocalizedFlowControls'
-import { UpdateInternalsBridge } from '@/features/canvas/components/UpdateInternalsBridge'
 import { ProductHelpDialog } from '@/app/components/ProductHelpDialog'
 import { ConstructionReportDialog } from '@/app/workspace/ConstructionReportDialog'
 import { ExampleDialog } from '@/app/workspace/ExampleDialog'
@@ -25,19 +18,9 @@ import { ParameterScanDialog } from '@/app/workspace/ParameterScanDialog'
 import { ConstraintTrialDialog } from '@/app/workspace/ConstraintTrialDialog'
 import { ProblemBrowser } from '@/app/workspace/ProblemBrowser'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import ReactFlow, {
-  Background,
-  BackgroundVariant,
-  type ReactFlowInstance,
-  type Edge as RFEdge,
-} from 'reactflow'
-import { nodeTypes, edgeTypes } from '@/features/canvas/canvas.flowConfig'
+import type { ReactFlowInstance, Edge as RFEdge } from 'reactflow'
 import { CoreResultSummary } from '@/features/canvas/components/CoreResultSummary'
-import { GroupFrames } from '@/features/canvas/components/GroupFrames'
 import { presentFlowEdges, presentFlowNodes } from '@/features/canvas/flowPresentation'
-import { RecipeEditorProvider } from '@/features/recipe/contexts/RecipeEditorContext'
-import { EndpointEditorProvider } from '@/features/canvas/contexts/EndpointEditorContext'
-import { NodeDataProvider } from '@/features/canvas/contexts/NodeDataContext'
 import { useCanvasState } from '@/features/canvas/hooks/useCanvasState'
 import { useUndoRedo } from '@/features/canvas/hooks/useUndoRedo'
 import { useTheme } from '@/hooks/useTheme'
@@ -78,19 +61,11 @@ import {
   useWorkspaceViewportBindings,
   useViewportCenter,
 } from '@/app/workspace/workspaceViewportBindings'
-import { NetworkInspectorProvider } from '@/features/calculation/contexts/NetworkInspectorContext'
 import { useWorkspace } from '@/app/workspace/useWorkspace'
 import { WorkspaceProperties } from '@/app/workspace/WorkspaceProperties'
 import workspaceStyles from '@/app/workspace/Workspace.module.css'
 import './App.css'
 
-const defaultEdgeOptions = {
-  type: 'default',
-  style: { stroke: 'var(--edge-default)', strokeWidth: 2 },
-  interactionWidth: 20,
-}
-const fitViewOptions = { padding: 0.2 }
-const proOptions = { hideAttribution: true }
 const STORAGE_KEY = 'omniflow.canvas.v1'
 
 /**
@@ -185,8 +160,6 @@ export default function App() {
     getViewportCenter,
   })
   const { isValidConnection, onConnect, onEdgeDoubleClick, handleDeleteSelected } = canvasOperations
-
-  const backgroundDotColor = 'var(--canvas-dot)'
 
   const guard = useEditorGuard()
   const documentSession = useDocumentSession()
@@ -565,80 +538,39 @@ export default function App() {
                   onFindProducer={address => guard.request(() => setSupplyTarget(address))}
                 />
               )}
-              <NetworkInspectorProvider
-                value={(nodeId, portId) => {
+              <CanvasScene
+                nodes={displayedNodes}
+                edges={displayedEdges}
+                groups={groups}
+                onNodesChange={onNodesChange}
+                onEdgesChange={onEdgesChange}
+                onNodeDragStart={takeSnapshot}
+                onConnect={onConnect}
+                isValidConnection={isValidConnection}
+                onEdgeDoubleClick={onEdgeDoubleClick}
+                onCanvasClick={handleCloseMenus}
+                onInit={instance => {
+                  reactFlowRef.current = instance
+                }}
+                onUpdateNodeInternalsReady={fn => {
+                  updateNodeInternalsRef.current = fn
+                }}
+                loadedGraphToFit={loadedGraphToFit}
+                onLoadedGraphFitted={() => setLoadedGraphToFit(null)}
+                networkInspector={(nodeId, portId) => {
                   problemLocation.clear()
                   networkInspection.open(nodeId, portId)
                 }}
-              >
-                <PlanningEditorProvider value={openPlanning}>
-                  <BoundaryCommitProvider value={commitBoundary}>
-                    <BoundaryBatchCommitProvider value={commitBoundaries}>
-                      <RecipeEditorProvider
-                        value={{
-                          onEdit: id => workspace.openProperties(id, 'recipe', 'window'),
-                          onAutoFill: autoFillEndpoints,
-                        }}
-                      >
-                        <EndpointEditorProvider
-                          value={{ onEdit: id => workspace.openProperties(id, 'resources') }}
-                        >
-                          <NodeDataProvider value={{ updateNodeData }}>
-                            <ReactFlow
-                              deleteKeyCode={null}
-                              nodes={displayedNodes}
-                              edges={displayedEdges}
-                              onNodesChange={onNodesChange}
-                              onEdgesChange={onEdgesChange}
-                              minZoom={0.08}
-                              maxZoom={1.35}
-                              onNodeDragStart={takeSnapshot}
-                              onConnect={onConnect}
-                              isValidConnection={isValidConnection}
-                              onEdgeDoubleClick={onEdgeDoubleClick}
-                              onPaneClick={handleCloseMenus}
-                              onNodeClick={handleCloseMenus}
-                              defaultEdgeOptions={defaultEdgeOptions}
-                              connectionLineStyle={{
-                                stroke: 'var(--edge-default)',
-                                strokeWidth: 2,
-                              }}
-                              nodeTypes={nodeTypes}
-                              edgeTypes={edgeTypes}
-                              onInit={instance => {
-                                reactFlowRef.current = instance
-                              }}
-                              fitView
-                              fitViewOptions={fitViewOptions}
-                              proOptions={proOptions}
-                            >
-                              {loadedGraphToFit && (
-                                <FitLoadedGraph
-                                  nodes={loadedGraphToFit}
-                                  onDone={() => setLoadedGraphToFit(null)}
-                                />
-                              )}
-                              <UpdateInternalsBridge
-                                onReady={fn => {
-                                  updateNodeInternalsRef.current = fn
-                                }}
-                              />
-                              <Background
-                                variant={BackgroundVariant.Dots}
-                                gap={24}
-                                size={1}
-                                color={backgroundDotColor}
-                              />
-                              <GroupFrames groups={groups} />
-                              <LocalizedFlowControls />
-                            </ReactFlow>
-                          </NodeDataProvider>
-                        </EndpointEditorProvider>
-                      </RecipeEditorProvider>
-                    </BoundaryBatchCommitProvider>
-                  </BoundaryCommitProvider>
-                </PlanningEditorProvider>
-              </NetworkInspectorProvider>
+                planning={openPlanning}
+                boundaryCommit={commitBoundary}
+                boundaryBatchCommit={commitBoundaries}
+                recipeEditor={{
+                  onEdit: id => workspace.openProperties(id, 'recipe', 'window'),
+                  onAutoFill: autoFillEndpoints,
+                }}
+                endpointEditor={{ onEdit: id => workspace.openProperties(id, 'resources') }}
+                nodeData={{ updateNodeData }}
+              />
             </div>
             <WorkspaceProperties
               workspace={workspace}
