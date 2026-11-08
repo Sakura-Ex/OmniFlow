@@ -10,6 +10,8 @@ export type DocumentSlice = {
   setGroups: (groups: NodeGroup[]) => void
   networkConfiguration: NetworkConfiguration
   setNetworkConfiguration: (configuration: NetworkConfiguration) => void
+  /** Update one existing recipe machine's operation bound using current document inputs. */
+  setMachineOperatingUpper: (id: string, value: number | null) => void
   /** All React Flow nodes currently on the canvas. */
   nodes: Node[]
   /** All React Flow edges currently on the canvas. */

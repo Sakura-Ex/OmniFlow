@@ -2,8 +2,6 @@ import { useRef, useState } from 'react'
 import { useDocumentEdit } from '@/common/components/DocumentEditContext'
 import { useTranslation } from '@/common/i18n'
 import { useCanvasStore } from '../canvas.store'
-import { useRecipeStore } from '@/features/recipe/recipe.store'
-import { updateMachineOperatingUpper } from '@/features/calculation/machineLimits'
 import styles from './RecipeNode.module.css'
 
 /** Edit the operating bound independently of installation results, through the document transaction.
@@ -14,6 +12,7 @@ import styles from './RecipeNode.module.css'
 export function MachineLimit({ id }: { id: string }) {
   const { t } = useTranslation()
   const commit = useDocumentEdit()
+  const setMachineOperatingUpper = useCanvasStore(state => state.setMachineOperatingUpper)
   const value = useCanvasStore(
     state => state.networkConfiguration.machines[id]?.operatingUpper ?? null,
   )
@@ -28,21 +27,7 @@ export function MachineLimit({ id }: { id: string }) {
     }
     if (draft === null || invalid) return
     const next = draft.trim() === '' ? null : Number(draft)
-    if (next !== value)
-      commit(() => {
-        const canvas = useCanvasStore.getState()
-        const recipe = useRecipeStore.getState().recipes[id]
-        if (!recipe || !canvas.nodes.some(node => node.id === id && node.type === 'recipeNode'))
-          return
-        const configuration = updateMachineOperatingUpper(
-          canvas.networkConfiguration,
-          id,
-          recipe,
-          next,
-        )
-        if (configuration !== canvas.networkConfiguration)
-          canvas.setNetworkConfiguration(configuration)
-      })
+    if (next !== value) commit(() => setMachineOperatingUpper(id, next))
     setDraft(null)
   }
   return (

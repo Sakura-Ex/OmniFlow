@@ -5,6 +5,7 @@ import { parsePortKey } from '@/common/utils/portAddress'
 import { validateNodeGroups } from '../nodeGroups'
 import { stripCalculationResults } from '@/common/utils/calculationState'
 import { configureEndpointPorts } from '@/features/calculation/endpointConfiguration'
+import { updateMachineOperatingUpper } from '@/features/calculation/machineLimits'
 import {
   emptyNetworkConfiguration,
   NetworkConfigurationSchema,
@@ -38,6 +39,18 @@ export const createDocumentSlice: StateCreator<CanvasStore, [], [], DocumentSlic
   networkConfiguration: emptyNetworkConfiguration(),
   setNetworkConfiguration: configuration =>
     set({ networkConfiguration: NetworkConfigurationSchema.parse(configuration), isDirty: true }),
+  setMachineOperatingUpper: (id, value) => {
+    const canvas = get()
+    const recipe = useRecipeStore.getState().recipes[id]
+    if (!recipe || !canvas.nodes.some(node => node.id === id && node.type === 'recipeNode')) return
+    const configuration = updateMachineOperatingUpper(
+      canvas.networkConfiguration,
+      id,
+      recipe,
+      value,
+    )
+    if (configuration !== canvas.networkConfiguration) get().setNetworkConfiguration(configuration)
+  },
   nodes: [],
   edges: [],
   setNodes: nodes =>
