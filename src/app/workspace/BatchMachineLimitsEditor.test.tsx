@@ -3,7 +3,7 @@ import { isValidElement, type ReactElement, type ReactNode } from 'react'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import type { EditorDraft } from '@/common/components/EditorDraftContext'
-import { captureSnapshot, restoreSnapshot } from '@/features/canvas/hooks/useUndoRedo'
+import { captureDocumentSnapshot, restoreSnapshot } from '@/features/canvas/hooks/useUndoRedo'
 import { createHistory } from '@/common/utils/history'
 import { BatchMachineLimitsEditor } from './BatchMachineLimitsEditor'
 
@@ -85,7 +85,8 @@ function elements(node: ReactNode): ReactElement<ControlProps>[] {
   return [node, ...elements(node.props.children)]
 }
 const initial = { canvas: useCanvasStore.getState(), recipes: useRecipeStore.getState() }
-let identity: unknown, history: ReturnType<typeof createHistory<ReturnType<typeof captureSnapshot>>>
+let identity: unknown,
+  history: ReturnType<typeof createHistory<ReturnType<typeof captureDocumentSnapshot>>>
 const selection = JSON.stringify([['a', 'b', 's'], ['edge']])
 const getDocumentIdentity = () => identity
 const render = () => {
@@ -152,8 +153,7 @@ beforeEach(() => {
     machines: { a: { installed: 4, operatingUpper: 2 }, b: { installed: null, operatingUpper: 2 } },
   })
   history = createHistory({
-    capture: () =>
-      captureSnapshot(useCanvasStore.getState().nodes, useCanvasStore.getState().edges),
+    capture: () => captureDocumentSnapshot(useCanvasStore.getState()),
     restore: snapshot => {
       const selectedNodes = new Set(
           useCanvasStore

@@ -7,7 +7,7 @@ import { fixtureValue } from '../../../fixtures/assertions'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
-import { captureSnapshot, useUndoRedo } from '@/features/canvas/hooks/useUndoRedo'
+import { captureDocumentSnapshot, useUndoRedo } from '@/features/canvas/hooks/useUndoRedo'
 import { useNodeEditor } from './useNodeEditor'
 import { WorkspaceProperties } from '@/app/workspace/WorkspaceProperties'
 import { getLocale, setLocale } from '@/common/i18n'
@@ -248,16 +248,11 @@ it.each(['recipe', 'endpoint'] as const)(
       )
       click(button(`Open ${kind}`))
       const draft = state(kind)
-      const snapshot = captureSnapshot(
-        useCanvasStore.getState().nodes,
-        useCanvasStore.getState().edges,
-      )
+      const snapshot = captureDocumentSnapshot(useCanvasStore.getState())
       const recipes = structuredClone(useRecipeStore.getState().dumpAll())
       click(button(`Save ${kind}`))
       expect(state(kind)).toEqual(draft)
-      expect(
-        captureSnapshot(useCanvasStore.getState().nodes, useCanvasStore.getState().edges),
-      ).toEqual(snapshot)
+      expect(captureDocumentSnapshot(useCanvasStore.getState())).toEqual(snapshot)
       expect(useRecipeStore.getState().dumpAll()).toEqual(recipes)
       expect(button('Undo').disabled).toBe(true)
       expect(updateNodeInternals).not.toHaveBeenCalled()

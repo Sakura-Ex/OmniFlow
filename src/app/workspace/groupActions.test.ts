@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
-import { captureSnapshot, restoreSnapshot } from '@/features/canvas/hooks/useUndoRedo'
+import { captureDocumentSnapshot, restoreSnapshot } from '@/features/canvas/hooks/useUndoRedo'
 import { calculationDocumentKey } from '@/features/calculation/calculationSession'
 import { createHistory } from '@/common/utils/history'
 import {
@@ -44,8 +44,7 @@ function setup() {
   let identity = {}
   const guard = createEditorGuard()
   const history = createHistory({
-    capture: () =>
-      captureSnapshot(useCanvasStore.getState().nodes, useCanvasStore.getState().edges),
+    capture: () => captureDocumentSnapshot(useCanvasStore.getState()),
     restore: snapshot => {
       restoreSnapshot(snapshot)
       useCanvasStore.getState().setNodes(snapshot.nodes)

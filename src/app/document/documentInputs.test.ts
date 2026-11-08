@@ -16,7 +16,7 @@ import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useNodeDisplayStore } from '@/features/settings/nodeDisplay.store'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
 import { captureDocument } from '@/features/file-io/captureDocument'
-import { captureSnapshot, restoreSnapshot } from '@/features/canvas/hooks/useUndoRedo'
+import { captureDocumentSnapshot, restoreSnapshot } from '@/features/canvas/hooks/useUndoRedo'
 import { createHistory } from '@/common/utils/history'
 import { applyDocumentSnapshot } from '@/features/file-io/replaceDocument'
 import { useSettingsStore } from '@/features/settings/settings.store'
@@ -171,8 +171,7 @@ it('cancels recovery after a real cross-owner transaction fails and rolls back',
     candidate = structuredClone(before)
   candidate.environment.ticksPerSecond += 1
   const history = createHistory({
-    capture: () =>
-      captureSnapshot(useCanvasStore.getState().nodes, useCanvasStore.getState().edges),
+    capture: () => captureDocumentSnapshot(useCanvasStore.getState()),
     restore: snapshot => {
       restoreSnapshot(snapshot)
       useCanvasStore.getState().setNodes(snapshot.nodes)

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { GraphNode as Node } from '@/common/types/graphNode'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
-import { captureSnapshot, restoreSnapshot } from '@/features/canvas/hooks/useUndoRedo'
+import { captureDocumentSnapshot, restoreSnapshot } from '@/features/canvas/hooks/useUndoRedo'
 import { createHistory } from '@/common/utils/history'
 import { commitEndpointEditor, commitRecipeEditor, captureNodeEditor } from './editorCommit'
 import type { EditorSaveResult } from './editorCommit'
@@ -48,20 +48,19 @@ function recipe(): RecipeNodeData {
 }
 const edges = [{ id: 'in', source: 'source', sourceHandle: 's', target: 'r', targetHandle: 'in' }]
 describe('node editor document transactions', () => {
-  let original: ReturnType<typeof captureSnapshot>
+  let original: ReturnType<typeof captureDocumentSnapshot>
   const setNodes = (nodes: Node[]) => useCanvasStore.getState().setNodes(nodes)
   const history = () =>
     createHistory({
-      capture: () =>
-        captureSnapshot(useCanvasStore.getState().nodes, useCanvasStore.getState().edges),
-      restore: (snapshot: ReturnType<typeof captureSnapshot>) => {
+      capture: () => captureDocumentSnapshot(useCanvasStore.getState()),
+      restore: (snapshot: ReturnType<typeof captureDocumentSnapshot>) => {
         restoreSnapshot(snapshot)
         useCanvasStore.getState().setNodes(snapshot.nodes)
         useCanvasStore.getState().setEdges(snapshot.edges)
       },
     })
   beforeEach(() => {
-    original = captureSnapshot(useCanvasStore.getState().nodes, useCanvasStore.getState().edges)
+    original = captureDocumentSnapshot(useCanvasStore.getState())
     useCanvasStore
       .getState()
       .setNodes([

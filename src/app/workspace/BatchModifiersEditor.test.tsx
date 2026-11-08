@@ -6,7 +6,7 @@ import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
 import { createHistory } from '@/common/utils/history'
-import { captureSnapshot, restoreSnapshot } from '@/features/canvas/hooks/useUndoRedo'
+import { captureDocumentSnapshot, restoreSnapshot } from '@/features/canvas/hooks/useUndoRedo'
 import { ModifierCardShell } from '@/features/recipe/components/ModifierCardShell'
 import { BatchModifiersEditor } from './BatchModifiersEditor'
 
@@ -104,7 +104,8 @@ const initial = {
   settings: useSettingsStore.getState(),
   registry: useGlobalResourceTable.getState(),
 }
-let identity: unknown, history: ReturnType<typeof createHistory<ReturnType<typeof captureSnapshot>>>
+let identity: unknown,
+  history: ReturnType<typeof createHistory<ReturnType<typeof captureDocumentSnapshot>>>
 const selection = JSON.stringify([['a', 'b', 'generic', 'source'], []])
 const render = () => {
   hooks.cursor = 0
@@ -167,8 +168,7 @@ beforeEach(() => {
       metadata: {},
     })
   history = createHistory({
-    capture: () =>
-      captureSnapshot(useCanvasStore.getState().nodes, useCanvasStore.getState().edges),
+    capture: () => captureDocumentSnapshot(useCanvasStore.getState()),
     restore: snapshot => {
       restoreSnapshot(snapshot)
       useCanvasStore.getState().setNodes(snapshot.nodes)

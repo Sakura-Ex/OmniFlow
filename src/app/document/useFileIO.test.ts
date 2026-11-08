@@ -8,7 +8,7 @@ import type { Edge } from 'reactflow'
 import type { GraphNode as Node } from '@/common/types/graphNode'
 import { createHistory } from '@/common/utils/history'
 import { createSaveBaseline, documentKey } from '@/common/utils/saveBaseline'
-import { captureSnapshot, restoreSnapshot } from '@/features/canvas/hooks/useUndoRedo'
+import { captureDocumentSnapshot, restoreSnapshot } from '@/features/canvas/hooks/useUndoRedo'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { readCanvasDocument } from '@/features/file-io/canvasDocument'
@@ -113,8 +113,7 @@ const setup = (
     edgesRef = { current: [] as Edge[] }
   const baseline = createSaveBaseline(captureDocument())
   const history = createHistory({
-    capture: () =>
-      captureSnapshot(useCanvasStore.getState().nodes, useCanvasStore.getState().edges),
+    capture: () => captureDocumentSnapshot(useCanvasStore.getState()),
     restore: snapshot => {
       restoreSnapshot(snapshot)
       nodesRef.current = snapshot.nodes

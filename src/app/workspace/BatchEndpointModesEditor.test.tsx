@@ -5,7 +5,7 @@ import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
 import type { EditorDraft } from '@/common/components/EditorDraftContext'
-import { captureSnapshot, restoreSnapshot } from '@/features/canvas/hooks/useUndoRedo'
+import { captureDocumentSnapshot, restoreSnapshot } from '@/features/canvas/hooks/useUndoRedo'
 import { createHistory } from '@/common/utils/history'
 import { portKey } from '@/common/utils/portAddress'
 import { BatchEndpointModesEditor } from './BatchEndpointModesEditor'
@@ -104,7 +104,8 @@ const initial = {
   settings: useSettingsStore.getState(),
   registry: useGlobalResourceTable.getState(),
 }
-let identity: unknown, history: ReturnType<typeof createHistory<ReturnType<typeof captureSnapshot>>>
+let identity: unknown,
+  history: ReturnType<typeof createHistory<ReturnType<typeof captureDocumentSnapshot>>>
 const selection = JSON.stringify([['a', 'b', 's', 'r'], ['edge']])
 const getDocumentIdentity = () => identity
 const render = () => {
@@ -178,8 +179,7 @@ beforeEach(() => {
     ),
   })
   history = createHistory({
-    capture: () =>
-      captureSnapshot(useCanvasStore.getState().nodes, useCanvasStore.getState().edges),
+    capture: () => captureDocumentSnapshot(useCanvasStore.getState()),
     restore: snapshot => {
       const selectedNodes = new Set(
           useCanvasStore

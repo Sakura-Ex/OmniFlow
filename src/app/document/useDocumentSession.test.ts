@@ -11,7 +11,7 @@ import { useGlobalResourceTable } from '@/features/resource-registry/registry.st
 import { captureDocument } from '@/features/file-io/captureDocument'
 import { useDocumentSession } from './useDocumentSession'
 import { useNodeDisplayStore } from '@/features/settings/nodeDisplay.store'
-import { captureSnapshot, restoreSnapshot } from '@/features/canvas/hooks/useUndoRedo'
+import { captureDocumentSnapshot, restoreSnapshot } from '@/features/canvas/hooks/useUndoRedo'
 import { saveDocumentRecovery } from '@/features/file-io/documentRecovery'
 import { applyDocumentSnapshot } from '@/features/file-io/replaceDocument'
 import { createHistory } from '@/common/utils/history'
@@ -226,11 +226,18 @@ it('does not clear newer edits when an earlier captured save finishes', () => {
 it('tracks display preferences in saved identity and document history without invalidating retained results', () => {
   const { session } = mountSession()
   useCanvasStore.setState({ calculationStatus: 'success', systemInputs: { ore: 10 } })
-  const modelBefore = captureSnapshot([], [])
+  const modelBefore = captureDocumentSnapshot({
+    ...useCanvasStore.getState(),
+    nodes: [],
+    edges: [],
+  })
   const canvasBefore = useCanvasStore.getState()
   useNodeDisplayStore.getState().selectMode('detailed')
   expect(useCanvasStore.getState()).toEqual({ ...canvasBefore, isDirty: true })
-  expect(captureSnapshot([], [])).toEqual({ ...modelBefore, nodeDisplayMode: 'detailed' })
+  expect(captureDocumentSnapshot({ ...useCanvasStore.getState(), nodes: [], edges: [] })).toEqual({
+    ...modelBefore,
+    nodeDisplayMode: 'detailed',
+  })
   session.markSaved(captureDocument())
   expect(useCanvasStore.getState().isDirty).toBe(false)
   useNodeDisplayStore.getState().selectMode('standard')
@@ -346,8 +353,7 @@ it('writes only the stable graph after owner notifications and cancels writes on
 it('recovers a whole-document edit and its undo in the same session without acknowledging a save', async () => {
   const { session } = mountSession()
   const identity = session.getDocumentIdentity()
-  const capture = () =>
-    captureSnapshot(useCanvasStore.getState().nodes, useCanvasStore.getState().edges)
+  const capture = () => captureDocumentSnapshot(useCanvasStore.getState())
   const history = createHistory({
     capture,
     restore: snapshot => {
