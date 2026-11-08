@@ -36,16 +36,20 @@ export function useCalculation() {
   const setCalculationResult = useCanvasStore(s => s.setCalculationResult)
   const setActiveLimits = useCanvasStore(s => s.setActiveLimits)
   const setDiagnosticReport = useCanvasStore(s => s.setDiagnosticReport)
+  const beginCalculation = useCanvasStore(s => s.beginCalculation)
+  const captureResultEvidence = useCanvasStore(s => s.captureResultEvidence)
   const observed = useRef<{ inputs: CalculationInputs; key: string } | null>(null)
-  const capture = useCallback(() => {
-    const canvas = useCanvasStore.getState()
-    const inputs: CalculationInputs = [
+  const capture = useCallback((canvas = useCanvasStore.getState()) => {
+    const inputs = [
       canvas.nodes,
       canvas.edges,
       useRecipeStore.getState().recipes,
       canvas.networkConfiguration,
       useSettingsStore.getState().units,
-    ]
+    ] satisfies CalculationInputs
+    return { inputs, revision: canvas.documentRevision }
+  }, [])
+  const memoKey = useCallback((inputs: CalculationInputs) => {
     const previous = observed.current
     const key =
       previous && sameCalculationInputs(previous.inputs, inputs)
@@ -56,10 +60,10 @@ export function useCalculation() {
   }, [])
   useEffect(() => {
     const activeSession = session.current
-    let key = capture()
-    const changed = () => {
-      if (hasDraggingNode(useCanvasStore.getState().nodes)) return
-      const next = capture()
+    let key = memoKey(capture().inputs)
+    const changed = (canvas = useCanvasStore.getState()) => {
+      if (hasDraggingNode(canvas.nodes)) return
+      const next = memoKey(capture(canvas).inputs)
       if (key === next) return
       key = next
       activeSession.invalidate()
@@ -67,14 +71,14 @@ export function useCalculation() {
     }
     const dispose = [
       useCanvasStore.subscribe(changed),
-      useRecipeStore.subscribe(changed),
-      useSettingsStore.subscribe(changed),
+      useRecipeStore.subscribe(() => changed()),
+      useSettingsStore.subscribe(() => changed()),
     ]
     return () => {
       dispose.forEach(unsubscribe => unsubscribe())
       activeSession.invalidate()
     }
-  }, [capture, invalidateCalculation])
+  }, [capture, memoKey, invalidateCalculation])
   const resetSystemStats = useCallback(() => {
     session.current.invalidate()
     resetCalculationState()
@@ -84,28 +88,27 @@ export function useCalculation() {
     const deadline = started + 10000
     const requestId = generateId()
     const pending = session.current.begin()
-    const canvas = useCanvasStore.getState()
-    canvas.beginCalculation()
-    const revision = useCanvasStore.getState().documentRevision
-    const key = capture()
+    beginCalculation()
+    // Running-state subscribers may synchronously update the owners before compilation.
+    const { inputs, revision } = capture()
+    const key = memoKey(inputs)
+    const isCurrent = () => {
+      if (!pending.isCurrent()) return false
+      const current = capture()
+      return memoKey(current.inputs) === key && current.revision === revision
+    }
     try {
-      const snapshot = {
-        recipes: useRecipeStore.getState().recipes,
-        configuration: canvas.networkConfiguration,
-        environment: useSettingsStore.getState().units,
-      }
+      const [nodes, edges, recipes, configuration, environment] = inputs
       const model = compileNetwork({
-        nodes: canvas.nodes,
-        edges: canvas.edges,
-        ...snapshot,
+        nodes,
+        edges,
+        recipes,
+        configuration,
+        environment,
         requestId,
         documentRevision: revision,
       })
-      const evidence = canvas.captureResultEvidence(model)
-      const isCurrent = () =>
-        pending.isCurrent() &&
-        capture() === key &&
-        useCanvasStore.getState().documentRevision === revision
+      const evidence = captureResultEvidence(model)
       const solve = async (request: LPRequest) => {
         const remaining = deadline - performance.now()
         if (remaining <= 0) throw new Error('请求总预算已用尽，尚未取得已验证方案。')
@@ -120,6 +123,7 @@ export function useCalculation() {
       const result = await solve(model.request)
       if (!isCurrent()) return
       setCalculationResult(mapCalculationResult(model, result), evidence)
+      if (!isCurrent()) return
       setActiveLimits(explainActiveLimits(model, result))
       if (result.status === 'infeasible') {
         const report = await runNetworkDiagnostics(model, result, {
@@ -131,7 +135,7 @@ export function useCalculation() {
         if (isCurrent() && report.status !== 'stale') setDiagnosticReport(report)
       }
     } catch (failure) {
-      if (!pending.isCurrent() || capture() !== key) return
+      if (!isCurrent()) return
       const message = failure instanceof Error ? failure.message : String(failure)
       const addresses = message.match(/\["(?:[^"\\]|\\.)*","(?:[^"\\]|\\.)*"\]/g) ?? []
       setCalculationResult({
@@ -145,7 +149,15 @@ export function useCalculation() {
         })),
       })
     }
-  }, [capture, setCalculationResult, setActiveLimits, setDiagnosticReport])
+  }, [
+    beginCalculation,
+    capture,
+    captureResultEvidence,
+    memoKey,
+    setCalculationResult,
+    setActiveLimits,
+    setDiagnosticReport,
+  ])
   return {
     systemInputs,
     systemOutputs,

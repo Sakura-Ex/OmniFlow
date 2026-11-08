@@ -13,6 +13,8 @@ import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { requestCalculation } from '../calculationTransport'
 import { useCalculation } from './useCalculation'
+import * as calculationSession from '../calculationSession'
+import * as compiler from '../networkCompiler'
 vi.mock('../calculationTransport', () => ({ requestCalculation: vi.fn() }))
 const canvas = useCanvasStore.getState(),
   recipes = useRecipeStore.getState(),
@@ -85,10 +87,12 @@ function response(request: LPRequest, amount = 10): LPResponse {
  */
 function deferred() {
   let resolve!: (value: LPResponse) => void
-  const promise = new Promise<LPResponse>(done => {
+  let reject!: (reason: Error) => void
+  const promise = new Promise<LPResponse>((done, fail) => {
     resolve = done
+    reject = fail
   })
-  return { promise, resolve }
+  return { promise, resolve, reject }
 }
 /** Bind shared real solver evidence to the hook's generated request identity.
  * @param request - Submitted operating or diagnostic request.
@@ -136,6 +140,116 @@ it('compiles real stores and publishes accepted projections through a real React
   expect(useCanvasStore.getState().activeLimits).toEqual([
     expect.objectContaining({ kind: 'source', atLimit: true, benefit: 'unknown', nodeIds: ['s'] }),
   ])
+})
+it.each([false, true])(
+  'compiles one post-notification owner snapshot when running subscribers edit inputs, dragging=%s',
+  async dragging => {
+    const compile = vi.spyOn(compiler, 'compileNetwork')
+    const pending = deferred()
+    vi.mocked(requestCalculation).mockReturnValueOnce(pending.promise)
+    mount(createElement(Controls))
+    let edited = false
+    const dispose = useCanvasStore.subscribe(state => {
+      if (edited || state.calculationStatus !== 'running') return
+      edited = true
+      const configuration = structuredClone(state.networkConfiguration)
+      configuration.ports[portKey('s', 's')]!.boundary = { kind: 'source', capacity: 8 }
+      useCanvasStore.setState({
+        nodes: state.nodes.toReversed().map(node => ({ ...node, dragging })),
+        edges: state.edges.toReversed(),
+        networkConfiguration: configuration,
+      })
+      useRecipeStore.getState().updateRecipe('r', { duration_seconds: 2 })
+      useSettingsStore.getState().setTps(40)
+    })
+    try {
+      click(button('Calculate'))
+      const state = useCanvasStore.getState()
+      expect(compile.mock.calls[0]?.[0]).toMatchObject({
+        nodes: state.nodes,
+        edges: state.edges,
+        recipes: useRecipeStore.getState().recipes,
+        configuration: state.networkConfiguration,
+        environment: useSettingsStore.getState().units,
+        documentRevision: state.documentRevision,
+      })
+      const [request, options] = vi.mocked(requestCalculation).mock.calls[0]!
+      expect(request.document_revision).toBe(state.documentRevision)
+      expect(options.signal.aborted).toBe(!dragging)
+      await act(async () => {
+        pending.resolve(response(request, 0))
+        await pending.promise
+      })
+      expect(useCanvasStore.getState().lastCalculationResult !== null).toBe(dragging)
+    } finally {
+      dispose()
+      compile.mockRestore()
+    }
+  },
+)
+it('defers input comparison and key serialization until dragging ends', () => {
+  mount(createElement(Controls))
+  const compare = vi.spyOn(calculationSession, 'sameCalculationInputs')
+  const serialize = vi.spyOn(calculationSession, 'calculationDocumentKey')
+  try {
+    act(() => {
+      useCanvasStore.setState({
+        nodes: useCanvasStore.getState().nodes.map(node => ({ ...node, dragging: true })),
+      })
+      useRecipeStore.getState().updateRecipe('r', { duration_seconds: 2 })
+      useSettingsStore.getState().setTps(40)
+    })
+    expect(compare).not.toHaveBeenCalled()
+    expect(serialize).not.toHaveBeenCalled()
+    act(() =>
+      useCanvasStore.setState({
+        nodes: useCanvasStore.getState().nodes.map(node => ({ ...node, dragging: false })),
+      }),
+    )
+    expect(compare).toHaveBeenCalled()
+    expect(serialize).toHaveBeenCalledTimes(1)
+    expect(useCanvasStore.getState().calculationStatus).toBe('stale')
+  } finally {
+    compare.mockRestore()
+    serialize.mockRestore()
+  }
+})
+it('rejects a late failure after a revision-only change', async () => {
+  const pending = deferred()
+  vi.mocked(requestCalculation).mockReturnValueOnce(pending.promise)
+  mount(createElement(Controls))
+  click(button('Calculate'))
+  act(() =>
+    useCanvasStore.setState({
+      documentRevision: useCanvasStore.getState().documentRevision + 1,
+    }),
+  )
+  expect(vi.mocked(requestCalculation).mock.calls[0]![1].signal.aborted).toBe(false)
+  await act(async () => {
+    pending.reject(new Error('obsolete failure'))
+    await pending.promise.catch(() => {})
+  })
+  expect(useCanvasStore.getState().error).toBeNull()
+  expect(useCanvasStore.getState().calculationStatus).toBe('running')
+})
+it('rejects old limits after a result subscriber synchronously edits inputs', async () => {
+  vi.mocked(requestCalculation).mockImplementation(request => Promise.resolve(response(request)))
+  mount(createElement(Controls))
+  let edited = false
+  const dispose = useCanvasStore.subscribe(state => {
+    if (edited || state.lastCalculationResult === null) return
+    edited = true
+    useRecipeStore.getState().updateRecipe('r', { duration_seconds: 2 })
+  })
+  try {
+    click(button('Calculate'))
+    await eventually(() => expect(useCanvasStore.getState().calculationStatus).toBe('stale'))
+    expect(useCanvasStore.getState().activeLimits).toEqual([])
+    expect(useCanvasStore.getState().diagnosticReport).toBeUndefined()
+    expect(vi.mocked(requestCalculation).mock.calls[0]![1].signal.aborted).toBe(true)
+  } finally {
+    dispose()
+  }
 })
 it.each(['publish', 'recipe', 'reset', 'unmount'] as const)(
   'keeps diagnostic evidence separate from operating results on %s',
