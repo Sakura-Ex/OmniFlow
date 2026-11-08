@@ -34,7 +34,6 @@ import ReactFlow, {
 import { nodeTypes, edgeTypes } from '@/features/canvas/canvas.flowConfig'
 import { CoreResultSummary } from '@/features/canvas/components/CoreResultSummary'
 import { GroupFrames } from '@/features/canvas/components/GroupFrames'
-import { groupFrames } from '@/features/canvas/groupFrames'
 import { presentFlowEdges, presentFlowNodes } from '@/features/canvas/flowPresentation'
 import { RecipeEditorProvider } from '@/features/recipe/contexts/RecipeEditorContext'
 import { EndpointEditorProvider } from '@/features/canvas/contexts/EndpointEditorContext'
@@ -75,8 +74,10 @@ import { RecipeSupplyDialog } from '@/app/workspace/RecipeSupplyDialog'
 import type { RecipeSupplyAddress } from '@/features/recipe-library/recipeSupply'
 import { useNetworkInspection } from '@/app/workspace/useNetworkInspection'
 import { useProblemLocation } from '@/app/workspace/useProblemLocation'
-import type { ProblemLocation } from '@/features/calculation/problemLocation'
-import { inspectionViewport } from '@/app/workspace/inspectionViewport'
+import {
+  useWorkspaceViewportBindings,
+  useViewportCenter,
+} from '@/app/workspace/workspaceViewportBindings'
 import { NetworkInspectorProvider } from '@/features/calculation/contexts/NetworkInspectorContext'
 import { useWorkspace } from '@/app/workspace/useWorkspace'
 import { WorkspaceProperties } from '@/app/workspace/WorkspaceProperties'
@@ -177,17 +178,7 @@ export default function App() {
     return () => window.clearTimeout(timer)
   }, [handleCalculate])
 
-  const getViewportCenter = useCallback((): { x: number; y: number } => {
-    const instance = reactFlowRef.current
-    if (!instance) return { x: 300, y: 200 }
-    const container = document.querySelector<HTMLElement>('.react-flow')
-    if (!container) return { x: 300, y: 200 }
-    const rect = container.getBoundingClientRect()
-    return instance.screenToFlowPosition({
-      x: rect.left + rect.width / 2,
-      y: rect.top + rect.height / 2,
-    })
-  }, [])
+  const getViewportCenter = useViewportCenter(reactFlowRef)
 
   const canvasOperations = useCanvasOperations({
     takeSnapshot,
@@ -364,62 +355,14 @@ export default function App() {
       select.traceMode !== null ||
       openMenu !== null,
   })
-  const locateBrowserMembers = (ids: string[]) => {
-    const measured = reactFlowRef.current?.getNodes() ?? []
-    const selectedIds = new Set(ids)
-    const members = measured.filter(node => selectedIds.has(node.id))
-    const canvas = document.querySelector('.react-flow')?.getBoundingClientRect()
-    const complete =
-      members.length === selectedIds.size &&
-      members.every(
-        node =>
-          !node.hidden &&
-          Number.isFinite(node.width) &&
-          node.width! > 0 &&
-          Number.isFinite(node.height) &&
-          node.height! > 0,
-      )
-    const groups = useCanvasStore
-      .getState()
-      .groups.filter(
-        group => group.nodeIds.length > 0 && group.nodeIds.every(id => selectedIds.has(id)),
-      )
-    const outlines = groupFrames(groups, measured)
-    const viewport =
-      canvas && complete && outlines.length === groups.length
-        ? inspectionViewport(
-            members,
-            {
-              x: 16,
-              y: 100,
-              width: canvas.width - 32,
-              height: canvas.height - 240,
-            },
-            outlines,
-          )
-        : undefined
-    workspace.locateMany(ids, viewport)
-  }
-
-  const locateProblem = (evidence: Partial<ProblemLocation>) => {
-    networkInspection.close()
-    const location = problemLocation.locate(evidence)
-    const canvas = document.querySelector('.react-flow')?.getBoundingClientRect()
-    const notices = document.querySelector('.canvas-notices')?.getBoundingClientRect()
-    const viewport =
-      canvas && notices
-        ? inspectionViewport(
-            nodes.filter(node => location.nodeIds.includes(node.id)),
-            {
-              x: notices.right - canvas.left + 16,
-              y: 84,
-              width: canvas.right - notices.right - 32,
-              height: canvas.height - 220,
-            },
-          )
-        : undefined
-    workspace.locateMany(location.nodeIds, viewport)
-  }
+  const { locateBrowserMembers, locateProblem, locateNetworkMembers } =
+    useWorkspaceViewportBindings({
+      flowRef: reactFlowRef,
+      nodes,
+      locateMany: workspace.locateMany,
+      closeNetworkInspection: networkInspection.close,
+      locateProblemEvidence: problemLocation.locate,
+    })
   return (
     <DocumentEditProvider value={commitEdit}>
       <main className="app-shell" data-theme={theme}>
@@ -616,25 +559,7 @@ export default function App() {
               {networkInspection.address && (
                 <NetworkOverviewPanel
                   inspection={networkInspection}
-                  onLocate={ids => {
-                    const canvas = document.querySelector('.react-flow')?.getBoundingClientRect()
-                    const panel = document
-                      .querySelector('[data-network-inspector]')
-                      ?.getBoundingClientRect()
-                    const viewport =
-                      canvas && panel
-                        ? inspectionViewport(
-                            nodes.filter(node => ids.includes(node.id)),
-                            {
-                              x: 16,
-                              y: 84,
-                              width: panel.left - canvas.left - 32,
-                              height: canvas.height - 220,
-                            },
-                          )
-                        : undefined
-                    workspace.locateMany(ids, viewport)
-                  }}
+                  onLocate={locateNetworkMembers}
                   onReturn={workspace.returnView}
                   canReturn={workspace.canReturn}
                   onFindProducer={address => guard.request(() => setSupplyTarget(address))}
