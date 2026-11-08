@@ -6,7 +6,8 @@ import type { SourceNodeData } from '@/common/types/recipe'
 import { normalizeEndpointData, normalizeEndpointPorts } from './recipe.endpointNorm'
 import { graphPorts } from '@/features/calculation/graphPorts'
 import { beforeEach, expect, it } from 'vitest'
-import { useRecipeStore } from './recipe.store'
+import { serializeRecipes, useRecipeStore } from './recipe.store'
+import { fixtureValue } from '../../../fixtures/assertions'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
 import { DEFAULT_UNIT_SNAPSHOT } from '@/common/units/defaults'
@@ -40,6 +41,39 @@ it('returns the stored normalized recipe without mutating the submitted draft', 
   expect(saved.base_inputs?.[0]?.portId).toBeTypeOf('string')
   expect(saved._computed?.recipe_inputs).toEqual([expect.objectContaining({ amount: 2 })])
   expect(draft).toEqual(before)
+})
+
+it('serializes captured recipes with public dump rules while preserving the captured owner', () => {
+  const stored = useRecipeStore.getState().setRecipe('r', {
+    recipe_id: 'r',
+    machine_name: 'Machine',
+    system: 'custom',
+    recipe_type_id: 'custom_generic',
+    duration_seconds: 2,
+    inputs: [{ category: 'item', id: 'ore', amount: 4 }],
+    outputs: [{ category: 'item', id: 'plate', amount: 2 }],
+    metadata: { note: 'Keep', _calculated_preview: { temporary: true } },
+  })
+  const fallback = { ...stored, base_inputs: undefined, base_outputs: undefined }
+  const recipes = {
+    r: { ...stored, inputs: [{ category: 'item', id: 'derived', amount: 99 }], outputs: [] },
+    fallback,
+  }
+  const before = structuredClone(recipes)
+  useRecipeStore.setState({ recipes })
+  const serialized = serializeRecipes(recipes)
+  const serializedRecipe = fixtureValue(serialized.r)
+  const serializedFallback = fixtureValue(serialized.fallback)
+  expect(serialized).toEqual(useRecipeStore.getState().dumpAll())
+  expect(serializedRecipe.inputs).toEqual(stored.base_inputs)
+  expect(serializedRecipe.outputs).toEqual(stored.base_outputs)
+  expect(serializedFallback.inputs).toEqual(fallback.inputs)
+  expect(serializedFallback.outputs).toEqual(fallback.outputs)
+  expect(serializedRecipe).not.toHaveProperty('_computed')
+  expect(serializedRecipe.metadata).toEqual({ note: 'Keep' })
+  expect(serializedRecipe).not.toBe(recipes.r)
+  expect(serializedRecipe.metadata).not.toBe(recipes.r.metadata)
+  expect(recipes).toEqual(before)
 })
 
 it('adds a modifier to a real GT store snapshot without changing its authoritative ports', () => {

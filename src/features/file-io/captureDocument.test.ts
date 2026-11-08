@@ -1,26 +1,186 @@
 import { fixtureValue } from '../../../fixtures/assertions'
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createSaveBaseline } from '@/common/utils/saveBaseline'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
 import { captureDocument, createDocumentCapture } from './captureDocument'
+import { useNodeDisplayStore } from '@/features/settings/nodeDisplay.store'
 
 const canvasInitial = useCanvasStore.getState()
 const recipeInitial = useRecipeStore.getState()
 const settingsInitial = useSettingsStore.getState()
 const registryInitial = useGlobalResourceTable.getState()
+const displayInitial = useNodeDisplayStore.getState()
 
 beforeEach(() => {
   useCanvasStore.getState().resetCanvas()
   useRecipeStore.setState({ recipes: {} })
 })
 afterEach(() => {
+  vi.restoreAllMocks()
   useCanvasStore.setState(canvasInitial, true)
   useRecipeStore.setState(recipeInitial, true)
   useSettingsStore.setState(settingsInitial, true)
   useGlobalResourceTable.setState(registryInitial, true)
+  useNodeDisplayStore.setState(displayInitial, true)
+})
+
+it.each(['public', 'memoized'] as const)(
+  'encodes the captured recipe owner in a %s snapshot',
+  kind => {
+    useCanvasStore.getState().addRecipeNode(
+      'r',
+      {
+        recipe_id: 'r',
+        machine_name: 'Captured owner',
+        system: 'custom',
+        recipe_type_id: 'custom_generic',
+        duration_seconds: 1,
+        inputs: [],
+        outputs: [],
+        metadata: {},
+      },
+      { id: 'r', type: 'recipeNode', position: { x: 0, y: 0 }, data: {} },
+    )
+    const owner = useRecipeStore.getState()
+    useRecipeStore.getState().updateRecipe('r', { machine_name: 'Later owner' })
+    // A capture owns the references it read; neither the encoder nor dumpAll may reread them.
+    vi.spyOn(useRecipeStore, 'getState').mockReturnValueOnce(owner)
+    const snapshot = kind === 'public' ? captureDocument() : createDocumentCapture()().document
+    expect(fixtureValue(snapshot.domain.recipes.r).machine_name).toBe('Captured owner')
+  },
+)
+
+it('forces independent snapshots of current inputs even when the cache identity is unchanged', () => {
+  useCanvasStore
+    .getState()
+    .setNodes([{ id: 's', type: 'sourceNode', position: { x: 1, y: 2 }, data: { ports: [] } }])
+  const capture = createDocumentCapture()
+  const first = capture()
+  expect(capture()).toBe(first)
+  const forced = capture(true)
+  const forcedNode = fixtureValue(forced.document.ui.nodes[0])
+  expect(forced).not.toBe(first)
+  expect(forced.document).toEqual(first.document)
+  expect(forcedNode.position).not.toBe(fixtureValue(first.document.ui.nodes[0]).position)
+  expect(forced.key).toBe(first.key)
+  forcedNode.position.x = 99
+  const publicSnapshot = captureDocument()
+  const publicNode = fixtureValue(publicSnapshot.ui.nodes[0])
+  expect(publicNode.position.x).toBe(1)
+  publicNode.position.x = 88
+  const next = capture(true)
+  expect(fixtureValue(next.document.ui.nodes[0]).position.x).toBe(1)
+  expect(next.key).toBe(first.key)
+})
+
+it.each([
+  'groups',
+  'configuration',
+  'recipes',
+  'units',
+  'categories',
+  'overrides',
+  'entries',
+  'display',
+] as const)('refreshes cached captures after a persisted %s owner change', owner => {
+  if (owner === 'recipes')
+    useCanvasStore.getState().addRecipeNode(
+      'r',
+      {
+        recipe_id: 'r',
+        machine_name: 'Recipe',
+        system: 'custom',
+        recipe_type_id: 'custom_generic',
+        duration_seconds: 1,
+        inputs: [],
+        outputs: [],
+        metadata: {},
+      },
+      { id: 'r', type: 'recipeNode', position: { x: 0, y: 0 }, data: {} },
+    )
+  const capture = createDocumentCapture()
+  const before = capture()
+  if (owner === 'groups')
+    useCanvasStore.setState({ groups: [{ id: 'g', name: 'Group', nodeIds: [] }] })
+  if (owner === 'configuration')
+    useCanvasStore.setState({
+      networkConfiguration: {
+        ...useCanvasStore.getState().networkConfiguration,
+        machines: { r: { installed: 2, operatingUpper: null } },
+      },
+    })
+  if (owner === 'recipes')
+    useRecipeStore.getState().updateRecipe('r', { machine_name: 'Edited recipe' })
+  if (owner === 'units') useSettingsStore.getState().setTps(settingsInitial.tps + 1)
+  if (owner === 'categories')
+    useGlobalResourceTable.getState().addCategory({
+      id: 'capture',
+      displayName: 'Capture',
+      base_unit: 'capture',
+      themeColor: 'blue',
+      preferred_time_base: 'rate_per_sec',
+    })
+  if (owner === 'overrides')
+    useGlobalResourceTable.getState().setOverride('item:ore', { unit_override: 'items' })
+  if (owner === 'entries')
+    useGlobalResourceTable.getState().setEntry('item:ore', { displayName: 'Ore' })
+  if (owner === 'display')
+    useNodeDisplayStore.setState({
+      mode: displayInitial.mode === 'detailed' ? 'compact' : 'detailed',
+    })
+  const after = capture()
+  expect(after).not.toBe(before)
+  expect(after.key).not.toBe(before.key)
+  expect(after.document).toEqual(captureDocument())
+  expect(capture()).toBe(after)
+})
+
+it('preserves persisted node and edge options with nested snapshot isolation', () => {
+  useCanvasStore.setState({
+    nodes: [
+      {
+        id: 's',
+        type: 'sourceNode',
+        position: { x: 0, y: 0 },
+        data: { ports: [] },
+        hidden: true,
+        draggable: false,
+        style: { opacity: 0.5 },
+      },
+    ],
+    edges: [
+      {
+        id: 'e',
+        source: 's',
+        target: 's',
+        type: 'default',
+        animated: true,
+        label: 'Keep',
+        style: { opacity: 0.8 },
+        data: { portIssue: 'Missing port' },
+      },
+    ],
+  })
+  const snapshot = captureDocument()
+  expect(snapshot.ui.nodes[0]).toMatchObject({
+    hidden: true,
+    draggable: false,
+    style: { opacity: 0.5 },
+  })
+  expect(snapshot.ui.edges[0]).toMatchObject({
+    type: 'default',
+    animated: true,
+    label: 'Keep',
+    style: { opacity: 0.8 },
+    data: { portIssue: 'Missing port' },
+  })
+  fixtureValue(fixtureValue(snapshot.ui.nodes[0]).style).opacity = 0.1
+  fixtureValue(fixtureValue(snapshot.ui.edges[0]).style).opacity = 0.2
+  expect(fixtureValue(useCanvasStore.getState().nodes[0]).style?.opacity).toBe(0.5)
+  expect(fixtureValue(useCanvasStore.getState().edges[0]).style?.opacity).toBe(0.8)
 })
 
 it('saves authoritative recipe data and isolates the snapshot from subsequent store edits', () => {

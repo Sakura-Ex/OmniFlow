@@ -1,5 +1,5 @@
 import { useCanvasStore } from '@/features/canvas/canvas.store'
-import { useRecipeStore } from '@/features/recipe/recipe.store'
+import { serializeRecipes, useRecipeStore } from '@/features/recipe/recipe.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
 import { mapGraphNodeData } from '@/common/utils/graphNode'
@@ -42,33 +42,34 @@ export interface DocumentCapture {
   key: string
 }
 
+/** Capture the complete document's owner references before comparison or encoding.
+ * @returns Authoritative inputs shared by cache identity and snapshot construction.
+ */
+function readDocumentInputs() {
+  const canvas = useCanvasStore.getState(),
+    registry = useGlobalResourceTable.getState()
+  return {
+    nodes: canvas.nodes,
+    edges: canvas.edges,
+    groups: canvas.groups,
+    configuration: canvas.networkConfiguration,
+    recipes: useRecipeStore.getState().recipes,
+    units: useSettingsStore.getState().units,
+    categories: registry.categories,
+    overrides: registry.overrides,
+    entries: registry.entries,
+    mode: useNodeDisplayStore.getState().mode,
+  }
+}
+
 /** Memoize captures by persisted owner inputs, without encoding runtime notifications.
  * @returns Synchronous reader, including a forced final snapshot for external effects.
  */
 export function createDocumentCapture() {
-  let previous: ReturnType<typeof inputs> | undefined
+  let previous: ReturnType<typeof readDocumentInputs> | undefined
   let captured: DocumentCapture
-  /** Read references only; runtime owners do not participate in identity.
-   * @returns Authoritative input references.
-   */
-  function inputs() {
-    const canvas = useCanvasStore.getState(),
-      registry = useGlobalResourceTable.getState()
-    return {
-      nodes: canvas.nodes,
-      edges: canvas.edges,
-      groups: canvas.groups,
-      configuration: canvas.networkConfiguration,
-      recipes: useRecipeStore.getState().recipes,
-      units: useSettingsStore.getState().units,
-      categories: registry.categories,
-      overrides: registry.overrides,
-      entries: registry.entries,
-      mode: useNodeDisplayStore.getState().mode,
-    }
-  }
   return (force = false): DocumentCapture => {
-    const next = inputs()
+    const next = readDocumentInputs()
     const prior = previous
     const same =
       prior &&
@@ -102,7 +103,7 @@ export function createDocumentCapture() {
         return value === prior[key as keyof typeof prior]
       })
     if (force || !same) {
-      const document = captureDocument()
+      const document = encodeDocumentInputs(next)
       captured = { document, key: documentKey(document) }
     }
     // Publish before callers update dirty state and synchronously notify again.
@@ -115,23 +116,31 @@ export function createDocumentCapture() {
  * @returns An independent save/export snapshot from authoritative stores.
  */
 export function captureDocument(): PersistedCanvasDocument {
-  const canvas = useCanvasStore.getState()
-  const recipes = useRecipeStore.getState().dumpAll()
-  const { categories, overrides, entries } = useGlobalResourceTable.getState()
+  return encodeDocumentInputs(readDocumentInputs())
+}
+
+/** Encode only the captured owner inputs, preserving the shared persistence rules.
+ * @param input - Complete owner references from one capture.
+ * @returns Independent compact snapshot.
+ */
+function encodeDocumentInputs(
+  input: ReturnType<typeof readDocumentInputs>,
+): PersistedCanvasDocument {
+  const recipes = serializeRecipes(input.recipes)
   return encodeCanvasDocument({
-    networkConfiguration: canvas.networkConfiguration,
-    environment: useSettingsStore.getState().units,
-    registry: { categories, overrides, entries },
+    networkConfiguration: input.configuration,
+    environment: input.units,
+    registry: { categories: input.categories, overrides: input.overrides, entries: input.entries },
     ui: {
-      groups: canvas.groups,
-      nodeDisplayMode: useNodeDisplayStore.getState().mode,
-      nodes: canvas.nodes.map(node => {
+      groups: input.groups,
+      nodeDisplayMode: input.mode,
+      nodes: input.nodes.map(node => {
         const editable = editableNode(node)
         if (editable.type === 'recipeNode')
           return { ...editable, data: { label: recipes[node.id]?.machine_name } }
         return editable
       }),
-      edges: canvas.edges.map(editableEdge),
+      edges: input.edges.map(editableEdge),
     },
     domain: { recipes },
   })

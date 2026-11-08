@@ -109,6 +109,18 @@ function stripComputed(recipe: RecipeNodeData): RecipeNodeData {
   }
 }
 
+/** Serialize captured recipes using the same rules as the store's public dump.
+ * @param recipes - Authoritative recipe references from one owner snapshot.
+ * @returns Shallow recipe copies with base ports and without computed fields.
+ */
+export function serializeRecipes(
+  recipes: Record<string, RecipeNodeData>,
+): Record<string, RecipeNodeData> {
+  return Object.fromEntries(
+    Object.entries(recipes).map(([id, recipe]) => [id, stripComputed(recipe)]),
+  )
+}
+
 /**
  * Zustand store that manages all recipe node data within the editor.
  * Each recipe is keyed by its React Flow node ID.
@@ -177,13 +189,7 @@ export const useRecipeStore = create<RecipeStore>((set, get) => ({
     })
   },
 
-  dumpAll: () => {
-    const all: Record<string, RecipeNodeData> = {}
-    for (const [id, recipe] of Object.entries(get().recipes)) {
-      all[id] = stripComputed(recipe)
-    }
-    return all
-  },
+  dumpAll: () => serializeRecipes(get().recipes),
 }))
 
 // Environment changes invalidate all computed rates and update subscribed previews.
