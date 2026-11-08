@@ -6,7 +6,7 @@ import { PanelTabs } from '@/app/workspace/PanelTabs'
 import { useTranslation } from '@/common/i18n'
 import { DocumentEditProvider } from '@/common/components/DocumentEditContext'
 import { useDocumentSession } from '@/app/document/useDocumentSession'
-import { LocalDocumentsDialog } from '@/app/workspace/LocalDocumentsDialog'
+import { DocumentDialogs } from '@/app/document/DocumentDialogs'
 import { Icon } from '@/common/components/Icon'
 import {
   PlanningEditorProvider,
@@ -15,8 +15,6 @@ import {
 } from '@/features/calculation/contexts/PlanningEditorContext'
 import { replaceEndpointBoundaries } from '@/features/calculation/endpointBoundary'
 import type { Boundary } from '@/features/calculation/networkConfig'
-import { ScenarioDialog } from '@/app/workspace/ScenarioDialog'
-import { RecoverySnapshotsDialog } from '@/app/workspace/RecoverySnapshotsDialog'
 import { FitLoadedGraph } from '@/features/canvas/components/FitLoadedGraph'
 import { LocalizedFlowControls } from '@/features/canvas/components/LocalizedFlowControls'
 import { UpdateInternalsBridge } from '@/features/canvas/components/UpdateInternalsBridge'
@@ -272,19 +270,7 @@ export default function App() {
   const resetGuard = guard.reset
   const closeNetworkInspection = networkInspection.close
   const clearProblemLocation = problemLocation.clear
-  const {
-    handleSaveCanvas,
-    handleSaveAs,
-    handleOpenLocalDocument,
-    activeDocumentName,
-    handleNewDocument,
-    handleLoadExample,
-    handleLoadCanvas,
-    handleExportJson,
-    handleImportClick,
-    handleImportSelection,
-    applySavedDocument,
-  } = useDocumentFacade({
+  const documentFacade = useDocumentFacade({
     storageKey: STORAGE_KEY,
     fileInputRef,
     nodesRef,
@@ -305,6 +291,15 @@ export default function App() {
     normalizeCanvasNode,
     resetSystemStats,
   })
+  const {
+    handleSaveCanvas,
+    activeDocumentName,
+    handleNewDocument,
+    handleLoadExample,
+    handleExportJson,
+    handleImportClick,
+    handleImportSelection,
+  } = documentFacade
 
   const handleMenuAction = useCallback((action: () => void) => {
     action()
@@ -441,32 +436,12 @@ export default function App() {
               onCancel={guard.cancel}
             />
           )}
-          {file.showScenarios && (
-            <ScenarioDialog
-              request={guard.request}
-              onClose={file.closeScenarios}
-              onApply={snapshot => applySavedDocument(snapshot.document)}
-            />
-          )}
-          {file.showRecovery && (
-            <RecoverySnapshotsDialog
-              operationSignal={guard.getSignal()}
-              request={guard.request}
-              getDocumentIdentity={getDocumentIdentity}
-              onApply={applySavedDocument}
-              onClose={file.closeRecovery}
-            />
-          )}
-          {file.localDocumentMode && (
-            <LocalDocumentsDialog
-              key={file.localDocumentMode}
-              mode={file.localDocumentMode}
-              onSaveAs={handleSaveAs}
-              onOpen={handleOpenLocalDocument}
-              onOpenSavedSlot={handleLoadCanvas}
-              onClose={file.closeLocalDocuments}
-            />
-          )}
+          <DocumentDialogs
+            file={file}
+            document={documentFacade}
+            guard={guard}
+            session={documentSession}
+          />
           {shell.helpPage && <ProductHelpDialog page={shell.helpPage} onClose={shell.closeHelp} />}
           {view.showConstructionReport && (
             <ConstructionReportDialog onClose={view.closeConstructionReport} />

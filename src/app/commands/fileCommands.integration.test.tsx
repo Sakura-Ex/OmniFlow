@@ -44,9 +44,7 @@ import { useDocumentSession } from '../document/useDocumentSession'
 import { runAuthorizedDocumentOperation } from '../document/authorizedDocumentOperation'
 import { useEditorGuard } from '../workspace/useEditorGuard'
 import { DraftLeaveDialog } from '../workspace/DraftLeaveDialog'
-import { LocalDocumentsDialog } from '../workspace/LocalDocumentsDialog'
-import { ScenarioDialog } from '../workspace/ScenarioDialog'
-import { RecoverySnapshotsDialog } from '../workspace/RecoverySnapshotsDialog'
+import { DocumentDialogs } from '../document/DocumentDialogs'
 import { useKeyboardShortcuts } from './useKeyboardShortcuts'
 import { canvasShortcuts } from './shortcutMetadata'
 import { shortcutLabel } from '../components/shortcutLabel'
@@ -276,7 +274,7 @@ function Harness({ calculate = async () => {} }: { calculate?: () => Promise<voi
       select.traceMode !== null ||
       openMenu !== null,
   })
-  const apply: Parameters<typeof RecoverySnapshotsDialog>[0]['onApply'] = snapshot => {
+  const apply: typeof file.applySavedDocument = snapshot => {
     file.applySavedDocument(snapshot)
     // Observe before a later React layout effect can repair missing synchronous refs.
     snapshotApplied(nodesRef.current, edgesRef.current)
@@ -337,32 +335,18 @@ function Harness({ calculate = async () => {} }: { calculate?: () => Promise<voi
           onCancel={currentGuard.cancel}
         />
       )}
-      {fileMenu.localDocumentMode && (
-        <LocalDocumentsDialog
-          key={fileMenu.localDocumentMode}
-          mode={fileMenu.localDocumentMode}
-          onSaveAs={name => (pendingIO = file.handleSaveAs(name))}
-          onOpen={(id, signal) => (pendingIO = file.handleOpenLocalDocument(id, signal))}
-          onOpenSavedSlot={file.handleLoadCanvas}
-          onClose={fileMenu.closeLocalDocuments}
-        />
-      )}
-      {fileMenu.showScenarios && (
-        <ScenarioDialog
-          request={currentGuard.request}
-          onApply={snapshot => apply(snapshot.document)}
-          onClose={fileMenu.closeScenarios}
-        />
-      )}
-      {fileMenu.showRecovery && (
-        <RecoverySnapshotsDialog
-          request={currentGuard.request}
-          operationSignal={currentGuard.getSignal()}
-          getDocumentIdentity={currentSession.getDocumentIdentity}
-          onApply={apply}
-          onClose={fileMenu.closeRecovery}
-        />
-      )}
+      <DocumentDialogs
+        file={fileMenu}
+        document={{
+          handleSaveAs: name => (pendingIO = file.handleSaveAs(name)),
+          handleOpenLocalDocument: (id, signal) =>
+            (pendingIO = file.handleOpenLocalDocument(id, signal)),
+          handleLoadCanvas: file.handleLoadCanvas,
+          applySavedDocument: apply,
+        }}
+        guard={currentGuard}
+        session={currentSession}
+      />
     </>
   )
 }
