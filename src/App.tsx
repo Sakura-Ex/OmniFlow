@@ -2,7 +2,7 @@ import { dispatchCommand } from '@/app/commands/command'
 import { useApplicationCommands } from '@/app/commands/useApplicationCommands'
 import { runAuthorizedDocumentOperation } from '@/app/document/authorizedDocumentOperation'
 import type { GraphNode as RFNode } from '@/common/types/graphNode'
-import { PanelTabs } from '@/app/workspace/PanelTabs'
+import { WorkspaceBrowser } from '@/app/workspace/WorkspaceBrowser'
 import { CanvasScene } from '@/app/workspace/CanvasScene'
 import { useTranslation } from '@/common/i18n'
 import { DocumentEditProvider } from '@/common/components/DocumentEditContext'
@@ -44,8 +44,6 @@ import {
   initialEnvironment,
 } from '@/features/canvas/canvas.initialState'
 import { normalizeCanvasNode } from '@/features/canvas/canvas.validators'
-import { ObjectBrowser } from '@/features/canvas/components/ObjectBrowser'
-import { RecipeLibraryPanel } from '@/features/recipe-library/RecipeLibraryPanel'
 import type { RecipeInstantiationPlan } from '@/features/recipe-library/instantiation'
 import { instantiateLibrarySelection as applyLibrarySelection } from '@/app/document/instantiateLibrarySelection'
 import { useEditorGuard } from '@/app/workspace/useEditorGuard'
@@ -106,7 +104,6 @@ export default function App() {
     [edges, networkInspection.edgeIds, problemLocation.edgeIds, locale],
   )
   const { theme, toggleTheme } = useTheme()
-  const [browserTab, setBrowserTab] = useState<'production' | 'recipes'>('production')
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const reactFlowRef = useRef<ReactFlowInstance | null>(null)
   const menuRef = useRef<HTMLDivElement | null>(null)
@@ -408,57 +405,20 @@ export default function App() {
             style={{ display: 'none' }}
           />
           <div className={workspaceStyles.workspace}>
-            <aside
-              className={workspaceStyles.sidebar}
-              hidden={!workspace.objects}
-              aria-label={t('workspace.objects')}
-            >
-              <PanelTabs
-                id="workspace-browser"
-                label={t('workspace.objects')}
-                items={[
-                  { value: 'production', label: t('workspace.production') },
-                  { value: 'recipes', label: t('workspace.recipes') },
-                ]}
-                value={browserTab}
-                onChange={setBrowserTab}
-                trailing={
-                  <button aria-label={t('canvas.close')} onClick={workspace.toggleObjects}>
-                    <Icon name="close" />
-                  </button>
-                }
-              />
-              <div
-                className={workspaceStyles.browserBody}
-                hidden={browserTab !== 'production'}
-                role="tabpanel"
-                id="workspace-browser-panel-production"
-                aria-labelledby="workspace-browser-tab-production"
-              >
-                <ObjectBrowser
-                  key={workspace.generation}
-                  onSelect={workspace.select}
-                  onLocate={workspace.locate}
-                  onReturn={workspace.returnView}
-                  canReturn={workspace.canReturn}
-                  onGroup={(action, onApplied) => arrange.requestGroup(action, { onApplied })}
-                  onSelectMany={workspace.selectMany}
-                  onLocateMany={locateBrowserMembers}
-                />
-              </div>
-              <div
-                className={workspaceStyles.browserBody}
-                hidden={browserTab !== 'recipes'}
-                role="tabpanel"
-                id="workspace-browser-panel-recipes"
-                aria-labelledby="workspace-browser-tab-recipes"
-              >
-                <RecipeLibraryPanel
-                  onInstantiate={instantiateLibrarySelection}
-                  getPosition={getViewportCenter}
-                />
-              </div>
-            </aside>
+            <WorkspaceBrowser
+              open={workspace.objects}
+              generation={workspace.generation}
+              onClose={workspace.toggleObjects}
+              onSelect={workspace.select}
+              onLocate={workspace.locate}
+              onReturn={workspace.returnView}
+              canReturn={workspace.canReturn}
+              onGroup={(action, onApplied) => arrange.requestGroup(action, { onApplied })}
+              onSelectMany={workspace.selectMany}
+              onLocateMany={locateBrowserMembers}
+              onInstantiate={instantiateLibrarySelection}
+              getPosition={getViewportCenter}
+            />
             <div className={workspaceStyles.canvas}>
               <div className={workspaceStyles.canvasOverlay}>
                 <MenuBar
