@@ -46,8 +46,6 @@ import { normalizeCanvasNode } from '@/features/canvas/canvas.validators'
 import type { RecipeInstantiationPlan } from '@/features/recipe-library/instantiation'
 import { instantiateLibrarySelection as applyLibrarySelection } from '@/app/document/instantiateLibrarySelection'
 import { useEditorGuard } from '@/app/workspace/useEditorGuard'
-import { DraftLeaveDialog } from '@/app/workspace/DraftLeaveDialog'
-import { ClipboardPasteDialog } from '@/app/workspace/ClipboardPasteDialog'
 import { NetworkTraceDialog } from '@/app/workspace/NetworkTraceDialog'
 import { NetworkOverviewPanel } from '@/app/workspace/NetworkOverviewPanel'
 import { RecipeSupplyDialog } from '@/app/workspace/RecipeSupplyDialog'
@@ -339,16 +337,8 @@ export default function App() {
           {shell.showSettings && (
             <SettingsPage theme={theme} toggleTheme={toggleTheme} onClose={shell.closeSettings} />
           )}
-          {clipboard.pasteReview && <ClipboardPasteDialog {...clipboard.pasteReview} />}
-          {guard.asking && (
-            <DraftLeaveDialog
-              saving={guard.saving}
-              onSave={guard.save}
-              onDiscard={guard.discard}
-              onCancel={guard.cancel}
-            />
-          )}
           <DocumentDialogs
+            pasteReview={clipboard.pasteReview}
             file={file}
             document={documentFacade}
             guard={guard}

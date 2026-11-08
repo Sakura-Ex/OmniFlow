@@ -252,6 +252,8 @@ Named-document tests cover independent same-name copies, current-format validati
 
 Named-save baseline regression starts from saved A, delays saving edited B, applies A within the same named target, then completes the B write. It uses the real save-baseline comparison to verify A now requires leave confirmation; switching to an independent document still isolates the late write. Browser validation added one node to the blank named copy, used ordinary Save, acknowledged its success message and confirmed the same document's stored preview showed one node without creating another copy.
 
+`fileCommands.integration.test.tsx` 与 App 共用真实 DocumentDialogs 的粘贴审查、草稿确认和 File 窗口组合。菜单／键盘跨 TPS 粘贴回归覆盖同一审查 DOM、选择与焦点保留、footer／native cancel 的完成与重试、审查后新草稿的取消／保存失败，以及保存改变环境后的重新审查；粘贴提交保留目标 TPS，并可一次撤销／重做。原恢复、情景、本地文档及底层剪贴板合同继续保留。jsdom 的 native dialog shim 只验证可观察的生命周期调用，浏览器 top layer、焦点和布局仍需实际验收。
+
 The production build retains its main-bundle warning. SciPy warns that the server-owned `threads` option is forwarded to HiGHS; runtime tests verify that forwarding. Neither warning is suppressed. Historical test totals, screenshots and per-step reports live in Git, not in this guide.
 
 Modifier title placement was browser-checked in compact, standard and detailed modes using the long-name display-stress fixture with five modifier instances. Icons follow the machine name; the name truncates while the right-side actions remain visible. The overflow control displayed all five ordered configurations, including repeated modifiers.

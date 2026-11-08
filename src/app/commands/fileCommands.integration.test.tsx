@@ -28,7 +28,15 @@ import { useNodeOperations } from '@/features/recipe/hooks/useNodeOperations'
 import { useWorkspace } from '../workspace/useWorkspace'
 import { act, useLayoutEffect, useRef, useState } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { mount, click, change, button, required, eventually } from '../../../tests/helpers/reactDom'
+import {
+  mount,
+  click,
+  change,
+  button,
+  required,
+  eventually,
+  modal,
+} from '../../../tests/helpers/reactDom'
 import { db } from '../../../tests/helpers/documentDatabase'
 import { t } from '@/common/i18n'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
@@ -43,7 +51,6 @@ import { MenuBar } from '../components/MenuBar'
 import { useDocumentSession } from '../document/useDocumentSession'
 import { runAuthorizedDocumentOperation } from '../document/authorizedDocumentOperation'
 import { useEditorGuard } from '../workspace/useEditorGuard'
-import { DraftLeaveDialog } from '../workspace/DraftLeaveDialog'
 import { DocumentDialogs } from '../document/DocumentDialogs'
 import { useKeyboardShortcuts } from './useKeyboardShortcuts'
 import { canvasShortcuts } from './shortcutMetadata'
@@ -327,15 +334,8 @@ function Harness({ calculate = async () => {} }: { calculate?: () => Promise<voi
           onClose={select.closeTrace}
         />
       )}
-      {currentGuard.asking && (
-        <DraftLeaveDialog
-          saving={currentGuard.saving}
-          onSave={currentGuard.save}
-          onDiscard={currentGuard.discard}
-          onCancel={currentGuard.cancel}
-        />
-      )}
       <DocumentDialogs
+        pasteReview={clipboard.pasteReview}
         file={fileMenu}
         document={{
           handleSaveAs: name => (pendingIO = file.handleSaveAs(name)),
@@ -1856,6 +1856,171 @@ it.each(['cut', 'paste'] as const)(
     })
     expect(captureDocument()).toEqual(before)
     expect(history.canUndo).toBe(false)
+  },
+)
+
+/** Open a real cross-TPS paste through the production command and dialog composition.
+ * @param entry - Existing menu or keyboard entry point.
+ * @returns Unchanged document evidence and the pending review's actual lifetime.
+ */
+async function openCommandPasteReview(entry: 'menu' | 'keyboard') {
+  seedMutations()
+  const before = captureDocument()
+  readText.mockResolvedValue(
+    JSON.stringify({
+      ...before,
+      environment: { ...before.environment, ticksPerSecond: before.environment.ticksPerSecond + 1 },
+    }),
+  )
+  view = mount(<Harness />)
+  const identity = session.getDocumentIdentity(),
+    dirty = useCanvasStore.getState().isDirty
+  invokeClipboard('paste', entry)
+  await eventually(() => expect(document.querySelector('#clipboard-paste-title')).not.toBeNull())
+  const review = required<HTMLDialogElement>('dialog[aria-labelledby="clipboard-paste-title"]')
+  expect(captureDocument()).toEqual(before)
+  expect(history.canUndo).toBe(false)
+  expect(button(t('clipboard.paste')).disabled).toBe(true)
+  return {
+    before,
+    identity,
+    dirty,
+    review,
+    completion: fixtureValue(clipboardCompletions.mock.lastCall)[0],
+  }
+}
+
+it.each([
+  ['menu', 'button'],
+  ['keyboard', 'escape'],
+] as const)(
+  'settles the real %s paste review through %s and permits retry',
+  async (entry, close) => {
+    const { before, identity, dirty, review, completion } = await openCommandPasteReview(entry)
+    expect(document.activeElement).toBe(button(t('clipboard.cancel')))
+    const acceptance = required<HTMLInputElement>('dialog input[type="checkbox"]')
+    act(() => acceptance.focus())
+    click(acceptance)
+    act(() => useCanvasStore.getState().setSelection({ type: 'none' }))
+    expect(required('dialog')).toBe(review)
+    expect(acceptance.checked).toBe(true)
+    expect(document.activeElement).toBe(acceptance)
+    expect(modal.show).toHaveBeenCalledExactlyOnceWith(review)
+    if (close === 'button') click(button(t('clipboard.cancel')))
+    else
+      act(() => {
+        const event = new Event('cancel', { cancelable: true })
+        review.dispatchEvent(event)
+        expect(event.defaultPrevented).toBe(true)
+      })
+    await act(async () => {
+      await completion
+    })
+    expect(review.open).toBe(false)
+    expect(document.querySelector('dialog')).toBeNull()
+    expect(captureDocument()).toEqual(before)
+    expect(useCanvasStore.getState().isDirty).toBe(dirty)
+    expect(session.getDocumentIdentity()).toBe(identity)
+    expect(history.canUndo).toBe(false)
+    invokeClipboard('paste', entry)
+    await eventually(() => expect(document.querySelector('#clipboard-paste-title')).not.toBeNull())
+    click(button(t('clipboard.cancel')))
+    await act(async () => {
+      await fixtureValue(clipboardCompletions.mock.lastCall)[0]
+    })
+    expect(alert).not.toHaveBeenCalled()
+  },
+)
+
+it.each([
+  ['menu', 'cancel'],
+  ['keyboard', 'invalid'],
+  ['menu', 'throw'],
+] as const)('retains a new draft after %s paste review then %s', async (entry, decision) => {
+  const { before, identity, dirty, review, completion } = await openCommandPasteReview(entry)
+  act(() =>
+    guard.register({
+      dirty: true,
+      discard: vi.fn(),
+      save: () => {
+        if (decision === 'throw') throw new Error('Invalid draft')
+        return false
+      },
+    }),
+  )
+  click(required<HTMLInputElement>('dialog input[type="checkbox"]'))
+  click(button(t('clipboard.paste')))
+  await eventually(() => expect(guard.getSnapshot().asking).toBe(true))
+  expect(review.open).toBe(false)
+  expect(required('dialog').getAttribute('aria-labelledby')).toBe('workspace-leave-title')
+  click(button(t(decision === 'cancel' ? 'workspace.keepEditing' : 'workspace.saveContinue')))
+  await act(async () => {
+    await completion
+  })
+  expect(document.querySelector('dialog')).toBeNull()
+  expect(guard.hasDraft()).toBe(true)
+  expect(guard.getSnapshot().failed).toBe(decision !== 'cancel')
+  expect(captureDocument()).toEqual(before)
+  expect(useCanvasStore.getState().isDirty).toBe(dirty)
+  expect(session.getDocumentIdentity()).toBe(identity)
+  expect(history.canUndo).toBe(false)
+  expect(alert).not.toHaveBeenCalled()
+})
+
+it.each([
+  ['menu', 'discard'],
+  ['keyboard', 'save'],
+] as const)(
+  'commits reviewed %s paste after draft %s as one reversible edit',
+  async (entry, decision) => {
+    const { before, identity, completion } = await openCommandPasteReview(entry)
+    const draft = {
+      dirty: true,
+      discard: () => {
+        draft.dirty = false
+      },
+      save: () => {
+        history.commitEdit(() =>
+          useSettingsStore.getState().setTps(before.environment.ticksPerSecond + 3),
+        )
+        draft.dirty = false
+        return true
+      },
+    }
+    act(() => guard.register(draft))
+    click(required<HTMLInputElement>('dialog input[type="checkbox"]'))
+    click(button(t('clipboard.paste')))
+    await eventually(() => expect(guard.getSnapshot().asking).toBe(true))
+    click(button(t(decision === 'save' ? 'workspace.saveContinue' : 'workspace.discard')))
+    let saved = before
+    if (decision === 'save') {
+      await eventually(() =>
+        expect(document.querySelector('#clipboard-paste-title')).not.toBeNull(),
+      )
+      saved = captureDocument()
+      expect(saved.ui.nodes).toHaveLength(before.ui.nodes.length)
+      const acceptance = required<HTMLInputElement>('dialog input[type="checkbox"]')
+      expect(acceptance.checked).toBe(false)
+      expect(button(t('clipboard.paste')).disabled).toBe(true)
+      click(acceptance)
+      click(button(t('clipboard.paste')))
+    }
+    await act(async () => {
+      await completion
+    })
+    const after = captureDocument()
+    expect(after.ui.nodes).toHaveLength(before.ui.nodes.length * 2)
+    expect(after.environment.ticksPerSecond).toBe(saved.environment.ticksPerSecond)
+    expect(session.getDocumentIdentity()).toBe(identity)
+    expect(document.querySelector('dialog')).toBeNull()
+    expect(guard.hasDraft()).toBe(false)
+    invokeHistory('undo', 'menu')
+    expect(captureDocument()).toEqual(saved)
+    expect(history.canUndo).toBe(decision === 'save')
+    invokeHistory('redo', 'keyboard')
+    expect(captureDocument()).toEqual(after)
+    expect(history.canRedo).toBe(false)
+    expect(alert).not.toHaveBeenCalled()
   },
 )
 

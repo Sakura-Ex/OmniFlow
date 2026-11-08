@@ -1,4 +1,7 @@
+import type { ComponentProps } from 'react'
 import type { useFileCommands } from '../commands/useFileCommands'
+import { ClipboardPasteDialog } from '../workspace/ClipboardPasteDialog'
+import { DraftLeaveDialog } from '../workspace/DraftLeaveDialog'
 import { LocalDocumentsDialog } from '../workspace/LocalDocumentsDialog'
 import { RecoverySnapshotsDialog } from '../workspace/RecoverySnapshotsDialog'
 import { ScenarioDialog } from '../workspace/ScenarioDialog'
@@ -6,7 +9,9 @@ import type { useEditorGuard } from '../workspace/useEditorGuard'
 import type { useDocumentFacade } from './useDocumentFacade'
 import type { useDocumentSession } from './useDocumentSession'
 
+/** Existing document owners and the pending clipboard review needed by this UI composition. */
 type DocumentDialogsProps = {
+  pasteReview: ComponentProps<typeof ClipboardPasteDialog> | null
   file: Pick<
     ReturnType<typeof useFileCommands>,
     | 'showScenarios'
@@ -20,21 +25,40 @@ type DocumentDialogsProps = {
     ReturnType<typeof useDocumentFacade>,
     'applySavedDocument' | 'handleSaveAs' | 'handleOpenLocalDocument' | 'handleLoadCanvas'
   >
-  guard: Pick<ReturnType<typeof useEditorGuard>, 'request' | 'getSignal'>
+  guard: Pick<
+    ReturnType<typeof useEditorGuard>,
+    'request' | 'getSignal' | 'asking' | 'saving' | 'save' | 'discard' | 'cancel'
+  >
   session: Pick<ReturnType<typeof useDocumentSession>, 'getDocumentIdentity'>
 }
 
-/** Connect File workflow dialogs to the application's existing document owners.
+/** Connect document edit review and File dialogs to the application's existing owners.
  * @param props - Current File destinations and document capabilities.
+ * @param props.pasteReview - Pending review owned by the existing clipboard hook.
  * @param props.file - Dialog visibility and close actions from the command owner.
  * @param props.document - Existing save, open and synchronous snapshot application actions.
- * @param props.guard - Shared draft admission and current cancellation lifetime.
+ * @param props.guard - Shared draft review, admission and current cancellation lifetime.
  * @param props.session - Shared document identity reader.
  * @returns Adjacent document dialogs in their application presentation order.
  */
-export function DocumentDialogs({ file, document, guard, session }: DocumentDialogsProps) {
+export function DocumentDialogs({
+  pasteReview,
+  file,
+  document,
+  guard,
+  session,
+}: DocumentDialogsProps) {
   return (
     <>
+      {pasteReview && <ClipboardPasteDialog {...pasteReview} />}
+      {guard.asking && (
+        <DraftLeaveDialog
+          saving={guard.saving}
+          onSave={guard.save}
+          onDiscard={guard.discard}
+          onCancel={guard.cancel}
+        />
+      )}
       {file.showScenarios && (
         <ScenarioDialog
           request={guard.request}
