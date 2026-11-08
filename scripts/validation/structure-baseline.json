@@ -4,7 +4,7 @@
     "tool": "structure",
     "version": 2
   },
-  "getStateCalls": 134,
+  "getStateCalls": 131,
   "files": {
     "src/App.tsx": {
       "lines": 828

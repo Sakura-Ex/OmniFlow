@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef } from 'react'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
+import { captureNetworkInput, type NetworkInputCapture } from '@/features/canvas/networkInput'
 import { generateId } from '@/common/utils/id'
 import { requestCalculation } from '../calculationTransport'
 import { compileNetwork } from '../networkCompiler'
@@ -39,17 +40,14 @@ export function useCalculation() {
   const beginCalculation = useCanvasStore(s => s.beginCalculation)
   const captureResultEvidence = useCanvasStore(s => s.captureResultEvidence)
   const observed = useRef<{ inputs: CalculationInputs; key: string } | null>(null)
-  const capture = useCallback((canvas = useCanvasStore.getState()) => {
+  const memoKey = useCallback((input: NetworkInputCapture['input']) => {
     const inputs = [
-      canvas.nodes,
-      canvas.edges,
-      useRecipeStore.getState().recipes,
-      canvas.networkConfiguration,
-      useSettingsStore.getState().units,
+      input.nodes,
+      input.edges,
+      input.recipes,
+      input.configuration,
+      input.environment,
     ] satisfies CalculationInputs
-    return { inputs, revision: canvas.documentRevision }
-  }, [])
-  const memoKey = useCallback((inputs: CalculationInputs) => {
     const previous = observed.current
     const key =
       previous && sameCalculationInputs(previous.inputs, inputs)
@@ -60,10 +58,10 @@ export function useCalculation() {
   }, [])
   useEffect(() => {
     const activeSession = session.current
-    let key = memoKey(capture().inputs)
+    let key = memoKey(captureNetworkInput().input)
     const changed = (canvas = useCanvasStore.getState()) => {
       if (hasDraggingNode(canvas.nodes)) return
-      const next = memoKey(capture(canvas).inputs)
+      const next = memoKey(captureNetworkInput(canvas).input)
       if (key === next) return
       key = next
       activeSession.invalidate()
@@ -78,7 +76,7 @@ export function useCalculation() {
       dispose.forEach(unsubscribe => unsubscribe())
       activeSession.invalidate()
     }
-  }, [capture, memoKey, invalidateCalculation])
+  }, [memoKey, invalidateCalculation])
   const resetSystemStats = useCallback(() => {
     session.current.invalidate()
     resetCalculationState()
@@ -90,23 +88,18 @@ export function useCalculation() {
     const pending = session.current.begin()
     beginCalculation()
     // Running-state subscribers may synchronously update the owners before compilation.
-    const { inputs, revision } = capture()
-    const key = memoKey(inputs)
+    const { input, documentRevision } = captureNetworkInput()
+    const key = memoKey(input)
     const isCurrent = () => {
       if (!pending.isCurrent()) return false
-      const current = capture()
-      return memoKey(current.inputs) === key && current.revision === revision
+      const current = captureNetworkInput()
+      return memoKey(current.input) === key && current.documentRevision === documentRevision
     }
     try {
-      const [nodes, edges, recipes, configuration, environment] = inputs
       const model = compileNetwork({
-        nodes,
-        edges,
-        recipes,
-        configuration,
-        environment,
+        ...input,
         requestId,
-        documentRevision: revision,
+        documentRevision,
       })
       const evidence = captureResultEvidence(model)
       const solve = async (request: LPRequest) => {
@@ -151,7 +144,6 @@ export function useCalculation() {
     }
   }, [
     beginCalculation,
-    capture,
     captureResultEvidence,
     memoKey,
     setCalculationResult,

@@ -189,27 +189,64 @@ it.each([false, true])(
 )
 it('defers input comparison and key serialization until dragging ends', () => {
   mount(createElement(Controls))
+  const nodes = useCanvasStore.getState().nodes
   const compare = vi.spyOn(calculationSession, 'sameCalculationInputs')
   const serialize = vi.spyOn(calculationSession, 'calculationDocumentKey')
+  const canvasRead = vi.spyOn(useCanvasStore, 'getState')
   try {
     act(() => {
       useCanvasStore.setState({
-        nodes: useCanvasStore.getState().nodes.map(node => ({ ...node, dragging: true })),
+        nodes: nodes.map(node => ({ ...node, dragging: true })),
       })
       useRecipeStore.getState().updateRecipe('r', { duration_seconds: 2 })
       useSettingsStore.getState().setTps(40)
     })
     expect(compare).not.toHaveBeenCalled()
     expect(serialize).not.toHaveBeenCalled()
+    // Recipe edit, environment-driven recipe rebuild and settings each notify the hook once.
+    expect(canvasRead).toHaveBeenCalledTimes(3)
     act(() =>
       useCanvasStore.setState({
-        nodes: useCanvasStore.getState().nodes.map(node => ({ ...node, dragging: false })),
+        nodes: nodes.map(node => ({ ...node, dragging: false })),
       }),
     )
     expect(compare).toHaveBeenCalled()
     expect(serialize).toHaveBeenCalledTimes(1)
     expect(useCanvasStore.getState().calculationStatus).toBe('stale')
   } finally {
+    compare.mockRestore()
+    serialize.mockRestore()
+    canvasRead.mockRestore()
+  }
+})
+it.each([false, true])('reads owners once per notification, dragging=%s', dragging => {
+  const nodes = useCanvasStore.getState().nodes.map(node => ({ ...node, dragging }))
+  useCanvasStore.setState({ nodes })
+  mount(createElement(Controls))
+  const canvasRead = vi.spyOn(useCanvasStore, 'getState')
+  const recipeRead = vi.spyOn(useRecipeStore, 'getState')
+  const settingsRead = vi.spyOn(useSettingsStore, 'getState')
+  const compare = vi.spyOn(calculationSession, 'sameCalculationInputs')
+  const serialize = vi.spyOn(calculationSession, 'calculationDocumentKey')
+  try {
+    // Direct writes perform no getState. Stable units avoid recipe-store environment recomputation.
+    for (const [notify, canvasReads] of [
+      [() => useCanvasStore.setState({ nodes }), 0],
+      [() => useRecipeStore.setState({}), 1],
+      [() => useSettingsStore.setState({ tps: 40 }), 1],
+    ] as const) {
+      vi.clearAllMocks()
+      act(notify)
+      expect(canvasRead).toHaveBeenCalledTimes(canvasReads)
+      expect(recipeRead).toHaveBeenCalledTimes(dragging ? 0 : 1)
+      expect(settingsRead).toHaveBeenCalledTimes(dragging ? 0 : 1)
+      expect(compare).toHaveBeenCalledTimes(dragging ? 0 : 1)
+      expect(serialize).not.toHaveBeenCalled()
+    }
+  } finally {
+    canvasRead.mockRestore()
+    recipeRead.mockRestore()
+    settingsRead.mockRestore()
     compare.mockRestore()
     serialize.mockRestore()
   }
@@ -323,10 +360,20 @@ it.each(['recipe', 'settings', 'topology', 'unmount', 'reset'] as const)(
     })
     if (reason === 'reset') click(button('Reset'))
     expect(options.signal.aborted).toBe(true)
-    await act(async () => {
-      pending.resolve(response(submitted))
-      await pending.promise
-    })
+    const reads = [
+      vi.spyOn(useCanvasStore, 'getState'),
+      vi.spyOn(useRecipeStore, 'getState'),
+      vi.spyOn(useSettingsStore, 'getState'),
+    ]
+    try {
+      await act(async () => {
+        pending.resolve(response(submitted))
+        await pending.promise
+      })
+      for (const read of reads) expect(read).not.toHaveBeenCalled()
+    } finally {
+      for (const read of reads) read.mockRestore()
+    }
     expect(useCanvasStore.getState().lastCalculationResult).toBeNull()
     expect(useCanvasStore.getState().systemOutputs).toEqual({})
   },
