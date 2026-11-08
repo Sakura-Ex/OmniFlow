@@ -1,4 +1,4 @@
-import { captureNetworkInput } from './networkInput'
+import { captureNetworkInput } from '@/features/canvas/networkInput'
 import { afterEach, describe, expect, it } from 'vitest'
 import { compilerFixture } from '../../../fixtures/compiler/cases'
 import { useSettingsStore } from '@/features/settings/settings.store'

@@ -1,4 +1,4 @@
-import { captureNetworkInput } from './networkInput'
+import { captureNetworkInput } from '@/features/canvas/networkInput'
 import { useMemo, useState } from 'react'
 import { useModalDialog } from '@/common/components/useModalDialog'
 import type { Viewport } from 'reactflow'

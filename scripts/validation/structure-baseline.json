@@ -4,7 +4,7 @@
     "tool": "structure",
     "version": 2
   },
-  "getStateCalls": 137,
+  "getStateCalls": 134,
   "files": {
     "src/App.tsx": {
       "lines": 828
@@ -54,7 +54,7 @@
       "longLines": 1
     },
     "src/features/calculation/components/NetworkConfigurationEditor.tsx": {
-      "lines": 691
+      "lines": 679
     },
     "src/features/calculation/constraintTrial.ts": {
       "lines": 364

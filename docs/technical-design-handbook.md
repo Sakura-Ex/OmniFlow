@@ -535,6 +535,8 @@ Source 只有在定义了吞吐到设备数量的换算时才可推导设备造�
 
 机器配方以配方 store 中的数据为准。图节点只保存其图身份和适用的呈现数据；不能另存可独立修改的配方副本。完整文档快照通过既有文件与会话模块捕获。
 
+`features/canvas/networkInput.ts` 的 `captureNetworkInput` 为网络追踪、约束试算和规划编辑器集中捕获完整网络输入。每个同步阶段重新取得 nodes、edges、recipes、configuration、environment 五项权威引用，以及与 Canvas 输入同次取得的 documentRevision；保留基准的调用方自行复制。无参调用读取一次 Canvas、配方和设置；显式传入 Canvas 快照时复用其图、网络配置和修订，随后重新读取配方和单位环境。捕获函数保持各 store 原有同步读取顺序。
+
 | 数据 | 生命周期 |
 |---|---|
 | 图、配方、网络策略、资源注册表、单位环境 | 文档内容，保存与恢复时保持一致 |

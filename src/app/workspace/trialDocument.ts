@@ -1,4 +1,4 @@
-import { captureNetworkInput } from './networkInput'
+import { captureNetworkInput } from '@/features/canvas/networkInput'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { calculationDocumentKey } from '@/features/calculation/calculationSession'
 import {

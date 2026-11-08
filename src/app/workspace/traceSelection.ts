@@ -4,7 +4,7 @@ import { stripCalculationResults } from '@/common/utils/calculationState'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import type { TopologyInspectionInput } from '@/features/calculation/networkTopology'
 import type { NetworkTraceResult } from '@/features/calculation/networkTrace'
-import { captureNetworkInput } from './networkInput'
+import { captureNetworkInput } from '@/features/canvas/networkInput'
 
 /** Keep previews tied to document content while ignoring selection and solver output.
  * @param input - Current structural inputs.

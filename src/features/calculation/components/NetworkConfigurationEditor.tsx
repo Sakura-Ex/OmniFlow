@@ -10,6 +10,7 @@ import { Icon } from '@/common/components/Icon'
 import { useState } from 'react'
 import { Combobox } from '@/common/components/Combobox'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
+import { captureNetworkInput } from '@/features/canvas/networkInput'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { UnitSystem } from '@/common/units/UnitSystem'
@@ -23,7 +24,6 @@ import {
   planningConflict,
   planningScope,
   preparePlanningCommit,
-  type PlanningInputs,
 } from '../planningDraft'
 import { BoundaryEditor } from './BoundaryEditor'
 import { supplyUnconnectedInputs } from '../inputSupply'
@@ -36,20 +36,6 @@ const sectionLabels = {
   network: 'settings.network',
   optimization: 'settings.optimization',
 } as const
-
-/** Read one synchronous authoritative snapshot immediately before committing.
- * @returns Current inputs for planning conflict detection.
- */
-function currentInputs(): PlanningInputs {
-  const canvas = useCanvasStore.getState()
-  return {
-    nodes: canvas.nodes,
-    edges: canvas.edges,
-    configuration: canvas.networkConfiguration,
-    recipes: useRecipeStore.getState().recipes,
-    environment: useSettingsStore.getState().units,
-  }
-}
 
 /**
  * Edit a supply, demand or machine locally, retaining advanced network settings.
@@ -79,7 +65,9 @@ export function NetworkConfigurationEditor({
   const liveEnvironment = useSettingsStore(s => s.units)
   const committed = useCanvasStore(state => state.networkConfiguration)
   const setNetworkConfiguration = useCanvasStore(state => state.setNetworkConfiguration)
-  const [baseline, setBaseline] = useState(() => capturePlanningBaseline(currentInputs(), nodeId))
+  const [baseline, setBaseline] = useState(() =>
+    capturePlanningBaseline(captureNetworkInput().input, nodeId),
+  )
   const [draft, setDraft] = useState(() => structuredClone(baseline.inputs.configuration))
   const { nodes, edges, recipes, environment } = baseline.inputs
   const conflict = planningConflict(baseline, {
@@ -156,14 +144,14 @@ export function NetworkConfigurationEditor({
   const patch = (key: string, value: NetworkPortConfiguration) =>
     setDraft(previous => ({ ...previous, ports: { ...previous.ports, [key]: value } }))
   const reload = () => {
-    const next = capturePlanningBaseline(currentInputs(), nodeId)
+    const next = capturePlanningBaseline(captureNetworkInput().input, nodeId)
     setBaseline(next)
     setDraft(structuredClone(next.inputs.configuration))
     setError(null)
     setApplied(false)
   }
   const save = (): boolean => {
-    const prepared = preparePlanningCommit(baseline, draft, currentInputs())
+    const prepared = preparePlanningCommit(baseline, draft, captureNetworkInput().input)
     if (!prepared.ok) {
       setError(
         prepared.reason === 'invalid'
@@ -174,7 +162,7 @@ export function NetworkConfigurationEditor({
     }
     try {
       if (dirty) commitEdit(() => setNetworkConfiguration(prepared.configuration))
-      const next = capturePlanningBaseline(currentInputs(), nodeId)
+      const next = capturePlanningBaseline(captureNetworkInput().input, nodeId)
       setBaseline(next)
       setDraft(structuredClone(next.inputs.configuration))
       setError(null)

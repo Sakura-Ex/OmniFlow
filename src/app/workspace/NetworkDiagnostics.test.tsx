@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { captureNetworkInput } from './networkInput'
+import { captureNetworkInput } from '@/features/canvas/networkInput'
 import { act } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { button, click, key, modal, mount, required } from '../../../tests/helpers/reactDom'
