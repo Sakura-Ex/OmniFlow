@@ -1,10 +1,12 @@
 import { benchmarkBrowser, benchmarkDisplayModes, recordDisplayCommit } from './browser-benchmark'
-import { Profiler, useState } from 'react'
+import { Profiler, useRef, useState } from 'react'
 import App from '../../src/App'
 import { readCanvasDocument } from '../../src/features/file-io/canvasDocument'
 import { useCanvasStore } from '../../src/features/canvas/canvas.store'
 import { useRecipeStore } from '../../src/features/recipe/recipe.store'
-import { useNodeDisplayStore } from '../../src/features/settings/nodeDisplay.store'
+import { captureDocument } from '../../src/features/file-io/captureDocument'
+import GeometryObservationPanel from './GeometryObservationPanel'
+import { geometrySource, geometryBaseline, type GeometryBaseline } from './geometry-input'
 import { replaceDocument } from '../../src/features/file-io/replaceDocument'
 import { createHistory } from '../../src/common/utils/history'
 import {
@@ -22,36 +24,54 @@ export default function ValidationHarness() {
   )
   const [benchmark, setBenchmark] = useState('')
   const [displayBenchmark, setDisplayBenchmark] = useState('')
-  const [displayBenchmarkRunning, setDisplayBenchmarkRunning] = useState(false)
-  const runDisplayBenchmark = async () => {
-    setDisplayBenchmarkRunning(true)
-    setStatus('Display benchmark running')
+  const [busy, setBusy] = useState(false)
+  const locked = useRef(false)
+  const [baseline, setBaseline] = useState<GeometryBaseline | null>(null)
+  const run = async (action: () => void | Promise<void>) => {
+    if (locked.current) return
+    locked.current = true
+    setBusy(true)
     try {
-      setDisplayBenchmark(JSON.stringify(await benchmarkDisplayModes()))
-      setStatus('Display benchmark complete')
+      await action()
     } catch (error) {
       setStatus(String(error))
     } finally {
-      setDisplayBenchmarkRunning(false)
+      locked.current = false
+      setBusy(false)
     }
   }
-  const runBenchmark = async () => {
-    setStatus('Benchmark running')
-    const result = await benchmarkBrowser(input => {
-      useRecipeStore.getState().loadAll(input.recipes)
-      const store = useCanvasStore.getState()
-      store.setNetworkConfiguration(input.configuration!)
-      store.setNodes(input.nodes)
-      store.setEdges(input.edges)
+  const runDisplayBenchmark = () =>
+    run(async () => {
+      setStatus('Display benchmark running')
+      setDisplayBenchmark(JSON.stringify(await benchmarkDisplayModes()))
+      setStatus('Display benchmark complete')
     })
-    setBenchmark(JSON.stringify(result))
-    setStatus('Benchmark complete')
-  }
-  const load = async () => {
-    try {
+  const runBenchmark = () =>
+    run(async () => {
+      setStatus('Benchmark running')
+      const result = await benchmarkBrowser(input => {
+        useRecipeStore.getState().loadAll(input.recipes)
+        const store = useCanvasStore.getState()
+        store.setNetworkConfiguration(input.configuration!)
+        store.setNodes(input.nodes)
+        store.setEdges(input.edges)
+      })
+      setBenchmark(JSON.stringify(result))
+      setStatus('Benchmark complete')
+    })
+  const load = () =>
+    run(async () => {
+      setBaseline(null)
+      setStatus('Loading ' + name)
       const response = await fetch(new URL(`../../fixtures/canvas/${name}.json`, import.meta.url))
       if (!response.ok) throw new Error(`Fixture load failed: ${response.status}`)
-      const { document } = readCanvasDocument(await response.json())
+      const bytes = await response.arrayBuffer()
+      const digest = await crypto.subtle.digest('SHA-256', bytes)
+      const sha256 = Array.from(new Uint8Array(digest), byte =>
+        byte.toString(16).padStart(2, '0'),
+      ).join('')
+      const { document } = readCanvasDocument(JSON.parse(new TextDecoder().decode(bytes)))
+      const source = geometrySource(name, sha256, document)
       const store = useCanvasStore.getState()
       const transaction = createHistory({
         capture: () => captureDocumentSnapshot(useCanvasStore.getState()),
@@ -69,12 +89,16 @@ export default function ValidationHarness() {
           resetSystemStats: store.resetCalculationState,
         }),
       )
-      useNodeDisplayStore.getState().restoreMode(document.ui.nodeDisplayMode)
+      let phase = '捕获'
+      try {
+        const applied = captureDocument()
+        phase = '校验'
+        setBaseline(geometryBaseline(source, applied))
+      } catch (error) {
+        throw new Error(`文档已应用，但观测基准${phase}失败：${String(error)}`, { cause: error })
+      }
       setStatus('Loaded ' + name + ' through document validation')
-    } catch (error) {
-      setStatus(String(error))
-    }
-  }
+    })
   return (
     <>
       <Profiler id="app" onRender={recordDisplayCommit}>
@@ -117,13 +141,13 @@ export default function ValidationHarness() {
               ))}
             </select>
           </label>
-          <button disabled={displayBenchmarkRunning} onClick={load}>
+          <button disabled={busy} onClick={load}>
             Load validation fixture
           </button>
-          <button disabled={displayBenchmarkRunning} onClick={runBenchmark}>
+          <button disabled={busy} onClick={runBenchmark}>
             Run browser benchmark
           </button>
-          <button disabled={displayBenchmarkRunning} onClick={runDisplayBenchmark}>
+          <button disabled={busy} onClick={runDisplayBenchmark}>
             Benchmark display modes
           </button>
           <details>
@@ -141,6 +165,7 @@ export default function ValidationHarness() {
               {displayBenchmark}
             </pre>
           </details>
+          <GeometryObservationPanel baseline={baseline} />
           <p role="status">{status}</p>
         </details>
       </aside>
