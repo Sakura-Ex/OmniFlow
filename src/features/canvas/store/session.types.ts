@@ -6,6 +6,6 @@ export type SessionSlice = {
   canvasId: string | null
   /** The owning project ID, or `null`. */
   projectId: string | null
-  /** Mark the canvas as having unsaved changes. */
-  markDirty: () => void
+  /** Publish the session's dirty status, preserving state for an unchanged value. */
+  setDirty: (dirty: boolean) => void
 }

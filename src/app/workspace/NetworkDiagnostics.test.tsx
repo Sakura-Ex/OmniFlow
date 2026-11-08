@@ -14,6 +14,7 @@ import { inspectNetworkTopology } from '@/features/calculation/networkTopology'
 import { NetworkOverviewPanel } from './NetworkOverviewPanel'
 import { NetworkTraceDialog } from './NetworkTraceDialog'
 import { useNetworkInspection } from './useNetworkInspection'
+import { createEditorGuard } from './editorGuard'
 
 const initialCanvas = useCanvasStore.getState()
 const initialLocale = getLocale()
@@ -22,6 +23,90 @@ const nodeId = '用户-target'
 const portId = '端口-success'
 const canonical = `Edge ${edgeId}: Missing input port: ${nodeId}/${portId}`
 const chinese = `连线 ${edgeId}：缺少输入端口：${nodeId}/${portId}`
+
+it('waits for draft authorization, refreshes a stale trace and closes only after a live selection commit', async () => {
+  useCanvasStore.setState({
+    nodes: [
+      {
+        id: 'seed',
+        type: 'sourceNode',
+        selected: true,
+        position: { x: 0, y: 0 },
+        data: { ports: [] },
+      },
+    ],
+    edges: [],
+  })
+  const setSelection = vi.fn(useCanvasStore.getState().setSelection)
+  useCanvasStore.setState({ setSelection })
+  const guard = createEditorGuard()
+  let finishSave!: () => void
+  const pendingSave = new Promise<void>(resolve => {
+    finishSave = resolve
+  })
+  guard.register({
+    dirty: true,
+    discard: () => {},
+    save: async () => {
+      await pendingSave
+      return true
+    },
+  })
+  const onClose = vi.fn(() => {
+    expect(useCanvasStore.getState().nodes[0]?.selected).toBe(true)
+  })
+  mount(
+    <NetworkTraceDialog
+      mode="downstream"
+      includeGlobalBus={false}
+      viewport={{ x: 0, y: 0, zoom: 1 }}
+      request={guard.request}
+      onClose={onClose}
+    />,
+  )
+  click(button(t('trace.apply')))
+  expect(guard.getSnapshot().asking).toBe(true)
+  act(() => guard.cancel())
+  expect(setSelection).not.toHaveBeenCalled()
+  expect(onClose).not.toHaveBeenCalled()
+
+  click(button(t('trace.apply')))
+  const saving = guard.save()
+  act(() =>
+    useCanvasStore.setState(state => ({
+      nodes: state.nodes.map(node =>
+        node.type === 'sourceNode'
+          ? { ...node, selected: false, data: { ...node.data, label: 'changed while saving' } }
+          : node,
+      ),
+    })),
+  )
+  expect(setSelection).not.toHaveBeenCalled()
+  expect(onClose).not.toHaveBeenCalled()
+  await act(async () => {
+    finishSave()
+    await saving
+  })
+  expect(required('[role=status]').textContent).toBe(t('trace.changed'))
+  expect(required('dialog').textContent).toContain('changed while saving')
+  expect(useCanvasStore.getState().nodes[0]?.selected).toBe(false)
+  expect(setSelection).not.toHaveBeenCalled()
+  expect(onClose).not.toHaveBeenCalled()
+
+  // The selector supplies a replacement action after React observes the store change.
+  const nextSelection = vi.fn(initialCanvas.setSelection)
+  act(() => useCanvasStore.setState({ setSelection: nextSelection }))
+  click(button(t('trace.apply')))
+  act(() => guard.discard())
+  expect(setSelection).not.toHaveBeenCalled()
+  expect(nextSelection).toHaveBeenCalledExactlyOnceWith({
+    type: 'explicit',
+    nodeIds: ['seed'],
+    edgeIds: [],
+  })
+  expect(onClose).toHaveBeenCalledOnce()
+  expect(modal.show).toHaveBeenCalledOnce()
+})
 
 it('retains a stale preview for review, keeps its seed and uses the latest close callback', () => {
   useCanvasStore.setState({

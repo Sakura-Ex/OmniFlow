@@ -1,7 +1,7 @@
 import type { Viewport } from 'reactflow'
 import type { Node } from 'reactflow'
 import { stripCalculationResults } from '@/common/utils/calculationState'
-import { useCanvasStore } from '@/features/canvas/canvas.store'
+import type { CanvasStore } from '@/features/canvas/canvas.store'
 import type { TopologyInspectionInput } from '@/features/calculation/networkTopology'
 import type { NetworkTraceResult } from '@/features/calculation/networkTrace'
 import { captureNetworkInput } from '@/features/canvas/networkInput'
@@ -34,17 +34,19 @@ export function traceInputKey(input: TopologyInspectionInput): string {
 /** Commit a reviewed selection after the caller has resolved editor drafts.
  * @param baseline - Document key captured for the displayed preview.
  * @param result - Confirmed query members and physical edges.
+ * @param setSelection - Stable action that commits selection against the current graph.
  * @returns Whether selection changed, or why it was left untouched.
  */
 export function applyTraceSelection(
   baseline: string,
   result: NetworkTraceResult,
+  setSelection: CanvasStore['setSelection'],
 ): 'applied' | 'stale' | 'empty' {
   const { input } = captureNetworkInput()
   if (traceInputKey(input) !== baseline) return 'stale'
   const nodes = new Set(result.nodeIds)
   if (!result.hasPath || !input.nodes.some(node => nodes.has(node.id))) return 'empty'
-  useCanvasStore.getState().setSelection({
+  setSelection({
     type: 'explicit',
     nodeIds: result.nodeIds,
     edgeIds: result.edgeIds,

@@ -18,6 +18,8 @@ import { createHistory } from '@/common/utils/history'
 import { normalizeCanvasNode } from '@/features/canvas/canvas.validators'
 import { useFileIO } from '@/features/file-io/hooks/useFileIO'
 import { createEditorGuard } from '@/app/workspace/editorGuard'
+import * as recoveryModule from './recoveryWriter'
+import * as codec from '@/features/file-io/compactDocument'
 
 vi.mock('@/features/file-io/documentRecovery', () => ({ saveDocumentRecovery: vi.fn() }))
 
@@ -69,6 +71,106 @@ afterEach(() => {
   useGlobalResourceTable.setState(initialRegistry, true)
   useNodeDisplayStore.setState(initialDisplay, true)
 })
+
+it('keeps a captured dirty action across reset and notifies only when its current value changes', () => {
+  const { setDirty, resetCanvas } = useCanvasStore.getState()
+  const notified = vi.fn()
+  const stop = useCanvasStore.subscribe(notified)
+  try {
+    const before = useCanvasStore.getState()
+    setDirty(false)
+    expect(useCanvasStore.getState()).toBe(before)
+    expect(notified).not.toHaveBeenCalled()
+    setDirty(true)
+    const dirty = useCanvasStore.getState()
+    expect(dirty).toEqual({ ...before, isDirty: true })
+    setDirty(true)
+    expect(useCanvasStore.getState()).toBe(dirty)
+    expect(notified).toHaveBeenCalledOnce()
+    resetCanvas()
+    const reset = useCanvasStore.getState()
+    expect(reset.setDirty).toBe(setDirty)
+    notified.mockClear()
+    setDirty(false)
+    expect(useCanvasStore.getState()).toBe(reset)
+    expect(notified).not.toHaveBeenCalled()
+    setDirty(true)
+    setDirty(false)
+    const clean = useCanvasStore.getState()
+    expect(clean).toEqual(reset)
+    expect(clean.nodes).toBe(reset.nodes)
+    expect(clean.networkConfiguration).toBe(reset.networkConfiguration)
+    setDirty(false)
+    expect(useCanvasStore.getState()).toBe(clean)
+    expect(notified).toHaveBeenCalledTimes(2)
+  } finally {
+    stop()
+  }
+})
+
+it('settles synchronous dirty notifications that edit the graph and mark the final document saved', async () => {
+  const { session } = mountSession()
+  const notifications: [string, boolean][] = []
+  let edited = false
+  const stop = useCanvasStore.subscribe(state => {
+    notifications.push([state.nodes[0]?.id ?? 'empty', state.isDirty])
+    if (edited || !state.isDirty) return
+    edited = true
+    useCanvasStore
+      .getState()
+      .setNodes([
+        { id: 'nested', type: 'sourceNode', position: { x: 1, y: 2 }, data: { ports: [] } },
+      ])
+    session.markSaved(captureDocument())
+  })
+  try {
+    act(() => useSettingsStore.getState().setTps(initialSettings.tps + 1))
+    expect(notifications).toEqual([
+      ['empty', true],
+      ['nested', true],
+      ['nested', false],
+    ])
+    expect(useCanvasStore.getState().isDirty).toBe(false)
+    const saved = captureDocument()
+    expect(saved.ui.nodes.map(node => node.id)).toEqual(['nested'])
+    expect(session.confirmReplace()).toBe(true)
+    await act(() => vi.advanceTimersByTimeAsync(1000))
+    expect(saveDocumentRecovery).toHaveBeenCalledOnce()
+    expect(fixtureValue(vi.mocked(saveDocumentRecovery).mock.calls[0])[0].document).toEqual(saved)
+    expect(notifications).toHaveLength(3)
+  } finally {
+    stop()
+  }
+})
+
+it.each([false, true])(
+  'compares dirty after real recovery observation from an initial %s value',
+  initialDirty => {
+    useCanvasStore.getState().setDirty(initialDirty)
+    const createWriter = recoveryModule.createRecoveryWriter
+    vi.spyOn(recoveryModule, 'createRecoveryWriter').mockImplementation((...args) => {
+      const writer = createWriter(...args)
+      const observe = writer.observe.bind(writer)
+      vi.spyOn(writer, 'observe').mockImplementation(captured => {
+        expect(captured.document).toEqual(captureDocument())
+        observe(captured)
+        // Initial observation precedes subscription installation, so the outer update must reconcile this write.
+        useCanvasStore.getState().setDirty(!initialDirty)
+      })
+      return writer
+    })
+    const notifications: boolean[] = []
+    const stop = useCanvasStore.subscribe(state => notifications.push(state.isDirty))
+    try {
+      const { session } = mountSession()
+      expect(useCanvasStore.getState().isDirty).toBe(false)
+      expect(notifications).toEqual(initialDirty ? [false] : [true, false])
+      expect(session.confirmReplace()).toBe(true)
+    } finally {
+      stop()
+    }
+  },
+)
 
 it('protects departure only while persisted document content differs from the saved baseline', () => {
   const { session } = mountSession()
@@ -174,7 +276,16 @@ it('tracks and recovers recipe-owner edits to an attached recipe node', async ()
 })
 
 it('defers full document capture and recovery until node dragging ends', async () => {
+  const encode = vi.spyOn(codec, 'encodeCanvasDocument')
+  const createWriter = recoveryModule.createRecoveryWriter
+  let writer!: ReturnType<typeof createWriter>
+  vi.spyOn(recoveryModule, 'createRecoveryWriter').mockImplementation((...args) => {
+    writer = createWriter(...args)
+    return writer
+  })
   const { session } = mountSession()
+  const observe = vi.spyOn(writer, 'observe')
+  encode.mockClear()
   const createdAt = new Date().toISOString()
   const node = (x: number, dragging: boolean) => ({
     id: 'drag-target',
@@ -187,6 +298,8 @@ it('defers full document capture and recovery until node dragging ends', async (
   expect(useCanvasStore.getState().isDirty).toBe(true)
   await act(() => vi.advanceTimersByTimeAsync(1000))
   expect(saveDocumentRecovery).not.toHaveBeenCalled()
+  expect(encode).not.toHaveBeenCalled()
+  expect(observe).not.toHaveBeenCalled()
   useCanvasStore.getState().setNodes([node(60, false)])
   const settled = captureDocument()
   await act(() => vi.advanceTimersByTimeAsync(1000))

@@ -1,5 +1,5 @@
 import { captureNetworkInput } from '@/features/canvas/networkInput'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { compilerFixture } from '../../../fixtures/compiler/cases'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { applyTraceSelection, traceInputKey, traceSelectionScope } from './traceSelection'
@@ -24,6 +24,7 @@ describe('trace preview boundaries', () => {
     useRecipeStore.setState({ recipes: input.recipes })
     const baseline = traceInputKey(captureNetworkInput().input),
       guard = createEditorGuard()
+    const setSelection = vi.fn(useCanvasStore.getState().setSelection)
     let outcome: string | undefined
     guard.register({
       dirty: true,
@@ -36,16 +37,22 @@ describe('trace preview boundaries', () => {
       },
     })
     const apply = () => {
-      outcome = applyTraceSelection(baseline, { nodeIds: ['r'], edgeIds: [], hasPath: true })
+      outcome = applyTraceSelection(
+        baseline,
+        { nodeIds: ['r'], edgeIds: [], hasPath: true },
+        setSelection,
+      )
     }
     guard.request(apply)
     expect(guard.getSnapshot().asking).toBe(true)
     expect(outcome).toBeUndefined()
     guard.cancel()
+    expect(setSelection).not.toHaveBeenCalled()
     expect(useCanvasStore.getState().nodes).toBe(input.nodes)
     guard.request(apply)
     await guard.save()
     expect(outcome).toBe('stale')
+    expect(setSelection).not.toHaveBeenCalled()
     expect(useCanvasStore.getState().nodes).toBe(input.nodes)
   })
   it('replaces nodes and edges atomically without changing persisted fields or calculation status', () => {
@@ -59,12 +66,18 @@ describe('trace preview boundaries', () => {
     })
     useRecipeStore.setState({ recipes: input.recipes })
     const baseline = traceInputKey(captureNetworkInput().input)
-    expect(applyTraceSelection(baseline, { nodeIds: [], edgeIds: [], hasPath: false })).toBe(
-      'empty',
-    )
-    expect(useCanvasStore.getState().nodes).toBe(input.nodes)
+    const setSelection = vi.fn(useCanvasStore.getState().setSelection)
     expect(
-      applyTraceSelection(baseline, { nodeIds: ['r', 't'], edgeIds: ['b'], hasPath: true }),
+      applyTraceSelection(baseline, { nodeIds: [], edgeIds: [], hasPath: false }, setSelection),
+    ).toBe('empty')
+    expect(useCanvasStore.getState().nodes).toBe(input.nodes)
+    expect(setSelection).not.toHaveBeenCalled()
+    expect(
+      applyTraceSelection(
+        baseline,
+        { nodeIds: ['r', 't'], edgeIds: ['b'], hasPath: true },
+        setSelection,
+      ),
     ).toBe('applied')
     const canvas = useCanvasStore.getState()
     expect(canvas.nodes.filter(node => node.selected).map(node => node.id)).toEqual(['r', 't'])
@@ -108,9 +121,13 @@ describe('trace preview boundaries', () => {
       ),
     }))
     expect(traceInputKey(captureNetworkInput().input)).toBe(baseline)
-    expect(applyTraceSelection(baseline, { nodeIds: ['r'], edgeIds: [], hasPath: true })).toBe(
-      'applied',
-    )
+    expect(
+      applyTraceSelection(
+        baseline,
+        { nodeIds: ['r'], edgeIds: [], hasPath: true },
+        useCanvasStore.getState().setSelection,
+      ),
+    ).toBe('applied')
     expect(
       useCanvasStore
         .getState()

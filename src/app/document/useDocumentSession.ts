@@ -15,6 +15,7 @@ import { hasDraggingNode } from '@/features/canvas/canvas.utils'
  * @returns Save acknowledgement and explicit document-replacement guard.
  */
 export function useDocumentSession() {
+  const setDirty = useCanvasStore(state => state.setDirty)
   const identity = useRef(Symbol('document'))
   const [recoveryError, setRecoveryError] = useState<string | null>(null)
   const recovery = useRef<ReturnType<typeof createRecoveryWriter> | null>(null)
@@ -34,14 +35,14 @@ export function useDocumentSession() {
     // wait for drag completion before encoding the complete graph and scheduling recovery.
     const canvas = useCanvasStore.getState()
     if (hasDraggingNode(canvas.nodes)) {
-      if (!canvas.isDirty) useCanvasStore.setState({ isDirty: true })
+      setDirty(true)
       return
     }
     const captured = capture()
     const dirty = baseline.current !== captured.key
     recovery.current?.observe(captured)
-    if (useCanvasStore.getState().isDirty !== dirty) useCanvasStore.setState({ isDirty: dirty })
-  }, [capture])
+    setDirty(dirty)
+  }, [capture, setDirty])
   useEffect(() => {
     // Initial graph seeding precedes this effect; it is not a user's unsaved edit.
     baseline.current = capture(true).key

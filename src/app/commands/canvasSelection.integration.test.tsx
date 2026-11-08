@@ -47,8 +47,10 @@ function selected(state = useCanvasStore.getState()) {
 }
 
 it('applies live selection atomically and preserves every other authority and object field', () => {
+  const { setSelection, setCalculationResult, resetCanvas } = useCanvasStore.getState()
+  resetCanvas()
   useCanvasStore.setState({ nodes, edges, isDirty: false })
-  const { setSelection, setCalculationResult } = useCanvasStore.getState()
+  expect(useCanvasStore.getState().setSelection).toBe(setSelection)
   setSelection({ type: 'none' })
   expect(useCanvasStore.getState().nodes.every(node => node.selected === false)).toBe(true)
   expect(useCanvasStore.getState().edges.every(edge => edge.selected === false)).toBe(true)
@@ -111,9 +113,13 @@ it('applies live selection atomically and preserves every other authority and ob
     setSelection({ type: 'explicit', nodeIds: [], edgeIds: [] })
     expect(useCanvasStore.getState()).toBe(after)
     const baseline = traceInputKey(captureNetworkInput().input)
-    expect(applyTraceSelection(baseline, { nodeIds: ['a'], edgeIds: ['ab'], hasPath: true })).toBe(
-      'applied',
-    )
+    expect(
+      applyTraceSelection(
+        baseline,
+        { nodeIds: ['a'], edgeIds: ['ab'], hasPath: true },
+        setSelection,
+      ),
+    ).toBe('applied')
     expect(snapshots).toHaveLength(5)
     expect(snapshots.at(-1)).toEqual([['a'], ['ab']])
     expect(useCanvasStore.getState().nodes[0]?.data).toBe(before.nodes[0]?.data)

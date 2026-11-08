@@ -46,6 +46,7 @@ OmniFlow 进行固定工况下的稳态产线规划。用户指定配方、机�
 `src/app/commands/useApplicationCommands.ts` 是应用命令的唯一组装入口，App 与真实集成夹具调用同一组合。各组绑定元数据、可用性和原有入口授权；`registry.ts` 按既有顺序为菜单、帮助和键盘投影同一批命令对象，并提供直接设置／计算命令。组合结果只额外暴露窗口状态、关闭操作与确有独立语义的 owner 操作，不另暴露组级命令表。`command.ts` 只判断可用性并调用，不重复授权。
 快捷键文字与按键规则共用 `shortcutMetadata.ts`，`useKeyboardShortcuts.ts` 通用匹配注册表投影，保留输入控件、原生对话框和编辑中抑制、既有匹配优先级及禁用命令的按键消费；仅取消选择保留不阻止 Escape 默认行为。帮助显示当前绑定的文字、键位和可用性，不再单独组装静态命令。所有既有键位不变。
 `useFileCommands.ts` 拥有 File 窗口状态，`useSelectCommands.ts` 拥有追踪预览模式、入口视口与总线选项；视口仅在入口授权通过后的事件中读取。全选／取消选择保留草稿授权，反选和总线开关直接执行；追踪预览入口与确认应用是独立授权阶段，最终应用及过期预览检查仍由 `NetworkTraceDialog`／`traceSelection.ts` 管理。
+`NetworkTraceDialog` 通过 selector 捕获 view slice 的稳定 `setSelection`，显式传给 `applyTraceSelection`；授权通过后重新捕获输入、检查预览身份和有效成员，成功提交才关闭窗口。动作在执行时读取当前图并原子更新节点与边的选择。
 `useArrangeCommands.ts` 拥有布局反馈和执行编排，在原有授权通过后重读画布及测量信息，成功只提交一次可撤销编辑。菜单和侧栏共用同一个 `createGroupActions` 请求入口，保留目标捕获、文档身份复验及授权后命名的时序；完整选组规则同时用于菜单可用性和点击目标解析。
 Add 的节点／配方创建与快照历史继续由 `useCanvasOperations` 管理，入口保留直接调用政策。
 单条边的追加与按 ID 删除由 Canvas document slice 的 `addEdge`／`removeEdge` 在 mutation 时读取当前 edges；整图替换继续使用 `setEdges`。`useCanvasOperations` 每次连边先读取当前节点、配方和单位校验端口，有效时按快照、构造边与 ID、领域动作的顺序执行；双击按快照、按 ID 删除的顺序执行。动作仅更新 edges，沿用 React Flow 去重及通知规则；快照中的同步写入会保留到本次 mutation，历史和 refs 仍由原 hook 管理。
@@ -581,6 +582,7 @@ Source 只有在定义了吞吐到设备数量的换算时才可推导设备造�
 新建由 `createBlankDocument` 构造并校验独立默认环境、注册表和空图，经 `useFileIO` 的替换事务提交。成功才更新保存基准并清除旧历史，不写入本地保存槽；取消或失败保持当前状态。示例工厂复用初始化数据并显式补齐环境和端口单位，通过普通文档读取校验；构造不读取当前文档 stores，不保存计算结果。示例加载复用完整替换事务、确认保护及成功基线。连线标签开关使用独立本机偏好 store，不进入文档捕获或计算身份。
 
 自动恢复复用 `useDocumentSession` 的文档订阅与规范化捕获。`recoveryWriter` 对已应用内容去抖 1 秒，写入时重新捕获事务完成后的内容；初始化、纯选择变化和回到初始内容不产生首份快照。打开文档通过 `markOpened` 建立新的恢复会话身份并取消待写任务；旧异步写入只能更新原会话记录。应用方案、恢复快照与清空是当前文档的整体编辑，通过 `invalidateDocumentIdentity` 令旧异步操作失效，保留本次修改的恢复写入。捕获或写入失败保留正常保存基准，并提供重试。
+`useDocumentSession` 根据保存基准与当前捕获判断 dirty，通过 selector 取得 session slice 的 `setDirty(boolean)` 写回；该内部动作替代原 `markDirty()`，在 updater 中比较执行时的值，同值返回原 state、保持零通知。拖动分支先读取当前节点并立即标记；普通分支按捕获、恢复观察、dirty 写回的顺序执行。离开保护仍比较完整捕获与保存基准；图事务中的 `isDirty` 字段随原子 patch 提交。
 
 IndexedDB 第 4 版增加独立 `documentRecovery` 表，保留已有表。快照内容只接受画布格式 1.0.0；元数据记录时间、用途和同一会话内的写入次序，用于事务中拒绝倒序写入。恢复前备份不可覆盖，当前无自动删除策略。读取逐条校验并分别报告损坏记录，不修改损坏内容。恢复提交前复核来源内容、当前文档身份和草稿；先成功保存当前原稿，再复用 `applyDocumentSnapshot` 与方案应用的单次历史事务，失败回滚，不清空历史或更新手动保存基准。
 

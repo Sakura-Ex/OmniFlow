@@ -1,4 +1,5 @@
 import { captureNetworkInput } from '@/features/canvas/networkInput'
+import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useMemo, useState } from 'react'
 import { useModalDialog } from '@/common/components/useModalDialog'
 import type { Viewport } from 'reactflow'
@@ -38,6 +39,7 @@ interface Props {
  */
 export function NetworkTraceDialog({ mode, includeGlobalBus, viewport, request, onClose }: Props) {
   const { t } = useTranslation()
+  const setSelection = useCanvasStore(state => state.setSelection)
   const { ref: dialog, onCancel } = useModalDialog({ onRequestClose: onClose })
   const [input, setInput] = useState(() => captureNetworkInput().input)
   const [seeds] = useState(() => input.nodes.filter(node => node.selected).map(node => node.id))
@@ -68,7 +70,7 @@ export function NetworkTraceDialog({ mode, includeGlobalBus, viewport, request, 
   const apply = () =>
     request(() => {
       if (!result) return
-      const outcome = applyTraceSelection(traceInputKey(input), result)
+      const outcome = applyTraceSelection(traceInputKey(input), result, setSelection)
       if (outcome === 'stale') {
         setInput(captureNetworkInput().input)
         setChanged(true)
