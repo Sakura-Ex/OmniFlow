@@ -43,6 +43,8 @@ OmniFlow 进行固定工况下的稳态产线规划。用户指定配方、机�
 
 应用层可以组合多个领域；领域计算不得依赖页面或 React 编辑控件。共用目录只接收跨领域基础设施，不承载某个功能的编排。依赖方向由 `eslint.config.js` 检查。
 
+画布的 `LocalizedFlowControls` 与 `UpdateInternalsBridge` 位于 `src/features/canvas/components/`，分别负责本地化缩放控件及暴露当前 ReactFlow 的节点测量更新能力；App 在同一 ReactFlow 子树中组装它们，并保留编辑回调与视口参数。
+
 `src/app/commands/useApplicationCommands.ts` 是应用命令的唯一组装入口，App 与真实集成夹具调用同一组合。各组绑定元数据、可用性和原有入口授权；`registry.ts` 按既有顺序为菜单、帮助和键盘投影同一批命令对象，并提供直接设置／计算命令。组合结果只额外暴露窗口状态、关闭操作与确有独立语义的 owner 操作，不另暴露组级命令表。`command.ts` 只判断可用性并调用，不重复授权。
 快捷键文字与按键规则共用 `shortcutMetadata.ts`，`useKeyboardShortcuts.ts` 通用匹配注册表投影，保留输入控件、原生对话框和编辑中抑制、既有匹配优先级及禁用命令的按键消费；仅取消选择保留不阻止 Escape 默认行为。帮助显示当前绑定的文字、键位和可用性，不再单独组装静态命令。所有既有键位不变。
 `useFileCommands.ts` 拥有 File 窗口状态，`useSelectCommands.ts` 拥有追踪预览模式、入口视口与总线选项；视口仅在入口授权通过后的事件中读取。全选／取消选择保留草稿授权，反选和总线开关直接执行；追踪预览入口与确认应用是独立授权阶段，最终应用及过期预览检查仍由 `NetworkTraceDialog`／`traceSelection.ts` 管理。

@@ -18,6 +18,8 @@ import type { Boundary } from '@/features/calculation/networkConfig'
 import { ScenarioDialog } from '@/app/workspace/ScenarioDialog'
 import { RecoverySnapshotsDialog } from '@/app/workspace/RecoverySnapshotsDialog'
 import { FitLoadedGraph } from '@/features/canvas/components/FitLoadedGraph'
+import { LocalizedFlowControls } from '@/features/canvas/components/LocalizedFlowControls'
+import { UpdateInternalsBridge } from '@/features/canvas/components/UpdateInternalsBridge'
 import { ProductHelpDialog } from '@/app/components/ProductHelpDialog'
 import { ConstructionReportDialog } from '@/app/workspace/ConstructionReportDialog'
 import { ExampleDialog } from '@/app/workspace/ExampleDialog'
@@ -28,11 +30,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import ReactFlow, {
   Background,
   BackgroundVariant,
-  Controls,
-  ControlButton,
-  useReactFlow,
-  useStore,
-  useUpdateNodeInternals,
   type ReactFlowInstance,
   type Edge as RFEdge,
 } from 'reactflow'
@@ -96,68 +93,6 @@ const defaultEdgeOptions = {
 const fitViewOptions = { padding: 0.2 }
 const proOptions = { hideAttribution: true }
 const STORAGE_KEY = 'omniflow.canvas.v1'
-
-/** Localize v11 controls while preserving ReactFlow zoom-limit behavior.
- * @returns Canvas controls subscribed to the current viewport and UI language.
- */
-function LocalizedFlowControls() {
-  const { t } = useTranslation()
-  const { zoomIn, zoomOut, fitView } = useReactFlow()
-  const minZoomReached = useStore(state => state.transform[2] <= state.minZoom)
-  const maxZoomReached = useStore(state => state.transform[2] >= state.maxZoom)
-  return (
-    <Controls position="bottom-right" showZoom={false} showFitView={false} showInteractive={false}>
-      <ControlButton
-        className="react-flow__controls-zoomin"
-        title={t('shell.zoomIn')}
-        aria-label={t('shell.zoomIn')}
-        disabled={maxZoomReached}
-        onClick={() => {
-          void zoomIn()
-        }}
-      >
-        <Icon name="plus" />
-      </ControlButton>
-      <ControlButton
-        className="react-flow__controls-zoomout"
-        title={t('shell.zoomOut')}
-        aria-label={t('shell.zoomOut')}
-        disabled={minZoomReached}
-        onClick={() => {
-          void zoomOut()
-        }}
-      >
-        <Icon name="minus" />
-      </ControlButton>
-      <ControlButton
-        className="react-flow__controls-fitview"
-        title={t('action.fitView')}
-        aria-label={t('action.fitView')}
-        onClick={() => {
-          void fitView()
-        }}
-      >
-        <Icon name="fitView" />
-      </ControlButton>
-    </Controls>
-  )
-}
-
-/**
- * Bridge component that exposes the ReactFlow `updateNodeInternals` function
- * via a callback so parent components can invoke it imperatively.
- *
- * @param _ - Component props.
- * @param _.onReady - Callback receiving the `updateNodeInternals` function.
- * @returns A null render.
- */
-function UpdateInternalsBridge({ onReady }: { onReady: (fn: (nodeId: string) => void) => void }) {
-  const updateNodeInternals = useUpdateNodeInternals()
-  useEffect(() => {
-    onReady(updateNodeInternals)
-  }, [updateNodeInternals, onReady])
-  return null
-}
 
 /**
  * Root application component.
