@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import type { PersistedCanvasDocument } from '../../src/features/file-io/canvasDocument'
 import {
   checkGeometryInput,
@@ -30,11 +30,23 @@ export default function GeometryObservationPanel({
   const [checked, setChecked] = useState<{
     baseline: GeometryBaseline
     result: InputObservation
+    json: string
+    reportError?: string
   } | null>(null)
-  const result = checked?.baseline === baseline ? checked.result : null
-  const inspect = () => {
+  const current = checked?.baseline === baseline ? checked : null
+  const downloadUrl = useRef<string | null>(null)
+  const clearDownload = useCallback(() => {
+    if (downloadUrl.current !== null) {
+      URL.revokeObjectURL(downloadUrl.current)
+      downloadUrl.current = null
+    }
+  }, [])
+  useLayoutEffect(() => clearDownload, [baseline, clearDownload])
+
+  const inspect = (download: boolean) => {
     if (!baseline) return
     void run(() => {
+      clearDownload()
       const capturedAt = new Date().toISOString()
       const issues: string[] = []
       const sample = (name: 'start' | 'end') => {
@@ -56,7 +68,32 @@ export default function GeometryObservationPanel({
               inputStable: false,
               issues,
             }
-      setChecked({ baseline, result: { capturedAt, start, end, ...comparison } })
+      const result = { capturedAt, start, end, ...comparison }
+      let json = ''
+      let phase = '序列化'
+      let reportError: string | undefined
+      try {
+        json = JSON.stringify({ ...baseline, ...result })
+        if (download) {
+          phase = '创建下载地址'
+          downloadUrl.current = URL.createObjectURL(new Blob([json], { type: 'application/json' }))
+          phase = '触发下载'
+          const link = document.createElement('a')
+          link.href = downloadUrl.current
+          link.download = 'geometry-input.json'
+          link.hidden = true
+          document.body.append(link)
+          try {
+            link.click()
+          } finally {
+            link.remove()
+          }
+        }
+      } catch (error) {
+        clearDownload()
+        reportError = `输入报告${phase}失败：${String(error)}`
+      }
+      setChecked({ baseline, result, json, reportError })
     })
   }
   return (
@@ -69,16 +106,22 @@ export default function GeometryObservationPanel({
         </p>
       )}
       {!baseline && <p>请先成功加载验证样例。</p>}
-      <button disabled={busy || !baseline} onClick={inspect}>
+      <button disabled={busy || !baseline} onClick={() => inspect(false)}>
         校验当前已应用输入
       </button>
-      {result && (
+      <button disabled={busy || !baseline} onClick={() => inspect(true)}>
+        校验并下载当前输入
+      </button>
+      {current && (
         <p role="status">
-          {result.inputStable ? '当前输入与已应用基准一致' : result.issues.join('；')}
+          {current.result.inputStable
+            ? '当前输入与已应用基准一致'
+            : current.result.issues.join('；')}
         </p>
       )}
+      {current?.reportError && <p role="alert">{current.reportError}</p>}
       <pre data-testid="geometry-input-results" style={{ maxHeight: 150, overflow: 'auto' }}>
-        {baseline ? JSON.stringify({ ...baseline, ...result }) : ''}
+        {current?.json ?? (baseline ? JSON.stringify(baseline) : '')}
       </pre>
     </details>
   )

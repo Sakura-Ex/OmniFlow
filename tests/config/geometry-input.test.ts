@@ -38,10 +38,11 @@ const restore = stores.map(store => {
   const state = store.getState()
   return () => store.setState(state as never, true)
 })
-const raw = () =>
-  JSON.parse(required('[data-testid=geometry-input-results]').textContent!) as GeometryBaseline
+const visibleJson = () => required('[data-testid=geometry-input-results]').textContent!
+const raw = () => JSON.parse(visibleJson()) as GeometryBaseline
 const originalCapture = captureDocument
 const checkButton = () => button('校验当前已应用输入')
+const downloadButton = () => button('校验并下载当前输入')
 const observation = () =>
   raw() as GeometryBaseline & {
     capturedAt?: string
@@ -72,7 +73,7 @@ async function load(payload: unknown = baseline) {
     'fetch',
     vi.fn(async () => ({ ok: true, arrayBuffer: async () => bytes.buffer })),
   )
-  click(button('Load validation fixture'))
+  await act(async () => button('Load validation fixture').click())
   await eventually(() => expect(button('Load validation fixture').disabled).toBe(false))
   return bytes
 }
@@ -523,3 +524,167 @@ it('shares the harness lock and clears observations when another load starts', a
   await load()
   expect(observation()).toEqual(fixed)
 })
+
+function watchReportDownloads() {
+  let next = 0
+  const create = vi.fn<(blob: Blob) => string>(() => `blob:geometry-${++next}`)
+  const revoke = vi.fn<(url: string) => void>()
+  vi.stubGlobal(
+    'URL',
+    class extends URL {
+      static createObjectURL = create
+      static revokeObjectURL = revoke
+    },
+  )
+  const launch = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    expect(this.isConnected).toBe(true)
+    expect(this.download).toBe('geometry-input.json')
+    expect(this.href).toBe(`blob:geometry-${next}`)
+  })
+  return { create, revoke, launch }
+}
+
+async function expectDownloaded(blob: Blob) {
+  expect(blob.type).toBe('application/json')
+  const text = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result))
+    reader.onerror = () => reject(reader.error)
+    reader.readAsText(blob)
+  })
+  expect(text).toBe(visibleJson())
+}
+
+async function downloadReport() {
+  await act(async () => downloadButton().click())
+  expect(downloadButton().disabled).toBe(false)
+  return observation()
+}
+
+it('downloads the exact fresh report, including changed inputs and capture failures', async () => {
+  const capture = vi.spyOn(captureOwner, 'captureDocument')
+  const { create, launch, revoke } = watchReportDownloads()
+  mount(createElement(Harness))
+  expect(downloadButton().disabled).toBe(true)
+  click(downloadButton())
+  expect(create).not.toHaveBeenCalled()
+  const bytes = await load()
+  const fixed = raw()
+  capture.mockClear().mockImplementationOnce(() => {
+    downloadButton().click()
+    checkButton().click()
+    button('Load validation fixture').click()
+    return originalCapture()
+  })
+  const snapshot = { normalizedDocumentKey: fixed.appliedKey, inputManifest: fixed.appliedManifest }
+  expect(await downloadReport()).toMatchObject({
+    ...fixed,
+    sha256: createHash('sha256').update(bytes).digest('hex'),
+    inputStable: true,
+    issues: [],
+    start: snapshot,
+    end: snapshot,
+  })
+  expect(capture).toHaveBeenCalledTimes(2)
+  expect(fetch).toHaveBeenCalledTimes(1)
+  expect(launch).toHaveBeenCalledOnce()
+  expect(document.querySelector('a[download]')).toBeNull()
+  await expectDownloaded(create.mock.calls[0]![0])
+
+  useGlobalResourceTable.getState().setEntry('item:ore', { displayName: 'Changed before download' })
+  expect(observation().inputStable).toBe(true)
+  const currentKey = geometryInputKey(originalCapture())
+  expect(currentKey).not.toBe(fixed.appliedKey)
+  expect(await downloadReport()).toMatchObject({
+    ...fixed,
+    inputStable: false,
+    issues: [expect.stringContaining('start:'), expect.stringContaining('end:')],
+    start: { ...snapshot, normalizedDocumentKey: currentKey },
+    end: { ...snapshot, normalizedDocumentKey: currentKey },
+  })
+  await expectDownloaded(create.mock.calls[1]![0])
+  expect(revoke.mock.calls).toEqual([['blob:geometry-1']])
+
+  capture.mockImplementationOnce(() => {
+    throw new Error('capture unavailable')
+  })
+  const failed = await downloadReport()
+  expect(failed).toMatchObject({
+    ...fixed,
+    inputStable: false,
+    issues: ['start capture: Error: capture unavailable'],
+    end: { ...snapshot, normalizedDocumentKey: currentKey },
+  })
+  expect(failed).not.toHaveProperty('start')
+  await expectDownloaded(create.mock.calls[2]![0])
+  expect(await inspect()).toMatchObject({ inputStable: false })
+  expect(create).toHaveBeenCalledTimes(3)
+  expect(launch).toHaveBeenCalledTimes(3)
+  expect(revoke.mock.calls).toEqual([['blob:geometry-1'], ['blob:geometry-2'], ['blob:geometry-3']])
+})
+
+it('revokes the current download when a load starts and when the harness unmounts', async () => {
+  const { create, revoke } = watchReportDownloads()
+  const view = mount(createElement(Harness))
+  await load()
+  await downloadReport()
+  let reject!: (error: Error) => void
+  vi.stubGlobal('fetch', () => new Promise((_resolve, fail) => (reject = fail)))
+  click(button('Load validation fixture'))
+  expect(revoke).toHaveBeenCalledExactlyOnceWith('blob:geometry-1')
+  expect(downloadButton().disabled).toBe(true)
+  expect(visibleJson()).toBe('')
+  click(downloadButton())
+  await act(async () => reject(new Error('reload failed')))
+  expect(create).toHaveBeenCalledOnce()
+  expect(downloadButton().disabled).toBe(true)
+
+  await load()
+  await downloadReport()
+  view.unmount()
+  expect(revoke.mock.calls).toEqual([['blob:geometry-1'], ['blob:geometry-2']])
+})
+
+it.each(['序列化', '创建下载地址', '触发下载'] as const)(
+  'shows an independent report error on %s, releases the lock and retries with new captures',
+  async phase => {
+    const capture = vi.spyOn(captureOwner, 'captureDocument')
+    const { create, launch, revoke } = watchReportDownloads()
+    mount(createElement(Harness))
+    await load()
+    const fixed = raw()
+    const error = new Error('injected download failure')
+    const fail = () => {
+      throw error
+    }
+    if (phase === '创建下载地址') create.mockImplementationOnce(fail)
+    if (phase === '触发下载') launch.mockImplementationOnce(fail)
+    const stringify = JSON.stringify
+    const serialize = vi.spyOn(JSON, 'stringify').mockImplementation((value, ...args) => {
+      if (phase === '序列化' && value && Object.hasOwn(value, 'capturedAt')) fail()
+      return Reflect.apply(stringify, JSON, [value, ...args]) as string
+    })
+    capture.mockClear()
+    await act(async () => downloadButton().click())
+    serialize.mockRestore()
+    expect(required('[role=alert]').textContent).toContain(`输入报告${phase}失败：${error}`)
+    expect(document.body.textContent).toContain('当前输入与已应用基准一致')
+    expect(document.querySelector('a[download]')).toBeNull()
+    expect(capture).toHaveBeenCalledTimes(2)
+    expect(checkButton().disabled).toBe(false)
+    expect(downloadButton().disabled).toBe(false)
+    if (phase === '序列化') expect(visibleJson()).toBe('')
+    else expect(observation()).toMatchObject({ ...fixed, inputStable: true, issues: [] })
+    expect(create).toHaveBeenCalledTimes(phase === '序列化' ? 0 : 1)
+    expect(launch).toHaveBeenCalledTimes(phase === '触发下载' ? 1 : 0)
+    expect(revoke.mock.calls).toEqual(phase === '触发下载' ? [['blob:geometry-1']] : [])
+
+    useGlobalResourceTable.getState().setEntry('item:ore', { displayName: 'Changed before retry' })
+    expect(await downloadReport()).toMatchObject({ ...fixed, inputStable: false })
+    expect(capture).toHaveBeenCalledTimes(4)
+    expect(document.querySelector('[role=alert]')).toBeNull()
+    await expectDownloaded(create.mock.calls.at(-1)![0])
+  },
+)

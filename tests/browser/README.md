@@ -6,7 +6,7 @@ Global-port SVGs expose their persistent node-local `data-port-id` and domain `d
 
 The applied-input panel retains the actual fixture response SHA-256, validated source, and one complete post-load baseline. Recipe loading may register resource entries; source/applied differences remain visible in full JSON. Its topology check compares independently derived source/applied nodes, positions, ports and edges.
 
-After loading, use **校验当前已应用输入** to compare two current document captures with the fixed applied baseline. Both captures must match every persisted input except display mode, and their actual display modes must match each other. The JSON includes both validated samples and any issues. Starting a new load clears the displayed check. Report downloads and browser geometry measurements remain planned.
+After loading, use **校验当前已应用输入** to compare two current document captures with the fixed applied baseline. Both captures must match every persisted input except display mode, and their actual display modes must match each other. The JSON includes the source, applied baseline, validated samples and any issues. **校验并下载当前输入** repeats the check and requests a download of the displayed JSON as `geometry-input.json`, including reports with input failures. Download errors appear separately from the input status. Starting a new load clears the displayed check. Native save remains unverified, and browser geometry measurements remain planned.
 
 1. Start the backend following the [README](../../README.md), with `VITE_BACKEND_URL` set to its address.
 2. Run `npm run dev` from the repository root.
