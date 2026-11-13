@@ -125,6 +125,7 @@ export default function ValidationHarness() {
               {[
                 'baseline',
                 'display-stress',
+                'display-global-ports',
                 'display-endpoint-capacity',
                 'fractional',
                 'unconnected-input',

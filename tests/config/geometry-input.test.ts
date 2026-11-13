@@ -2,6 +2,8 @@
 import { act, createElement } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createHash, webcrypto } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { URL as FileURL } from 'node:url'
 import { TextDecoder, TextEncoder } from 'node:util'
 import { mount, button, click, change, eventually, required } from '../helpers/reactDom'
 import Harness from '../browser/ValidationHarness'
@@ -15,7 +17,13 @@ import { useRecipeStore } from '../../src/features/recipe/recipe.store'
 import { useSettingsStore } from '../../src/features/settings/settings.store'
 import { useGlobalResourceTable } from '../../src/features/resource-registry/registry.store'
 import { useNodeDisplayStore } from '../../src/features/settings/nodeDisplay.store'
-import type { PersistedCanvasDocument } from '../../src/features/file-io/canvasDocument'
+import { connectionIssue, graphPorts } from '../../src/features/calculation/graphPorts'
+import { documentKey } from '../../src/common/utils/saveBaseline'
+import {
+  encodeCanvasDocument,
+  readCanvasDocument,
+  type PersistedCanvasDocument,
+} from '../../src/features/file-io/canvasDocument'
 import {
   checkGeometryInput,
   geometryInputKey,
@@ -69,13 +77,21 @@ afterEach(() => {
 })
 async function load(payload: unknown = baseline) {
   const bytes = new TextEncoder().encode(JSON.stringify(payload))
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () => ({ ok: true, arrayBuffer: async () => bytes.buffer })),
+  await loadBytes(bytes)
+  return bytes
+}
+
+async function loadBytes(bytes: Uint8Array<ArrayBuffer>) {
+  const fetchFixture = vi.fn<(url: URL) => Promise<Pick<Response, 'ok' | 'arrayBuffer'>>>(
+    async () => ({
+      ok: true,
+      arrayBuffer: async () => bytes.buffer,
+    }),
   )
+  vi.stubGlobal('fetch', fetchFixture)
   await act(async () => button('Load validation fixture').click())
   await eventually(() => expect(button('Load validation fixture').disabled).toBe(false))
-  return bytes
+  return fetchFixture
 }
 
 it('retains source bytes and fixed applied inputs independently of subsequent edits', async () => {
@@ -101,6 +117,109 @@ it('retains source bytes and fixed applied inputs independently of subsequent ed
   expect(raw()).not.toHaveProperty('inputStable')
   await load()
   expect(raw().appliedManifest).toEqual(fixed.appliedManifest)
+})
+
+it('loads the maintained global-port fixture with every persistent anchor and both wired edges', async () => {
+  const name = 'display-global-ports'
+  const path = 'fixtures/canvas/display-global-ports.json'
+  const bytes = Uint8Array.from(readFileSync(new FileURL(`../../${path}`, import.meta.url)))
+  const fixture: unknown = JSON.parse(new TextDecoder().decode(bytes))
+  const { document: source, warnings } = readCanvasDocument(fixture)
+  expect(warnings).toEqual([])
+  expect(encodeCanvasDocument(source)).toEqual(fixture)
+
+  mount(createElement(Harness))
+  change(required('select'), name)
+  const fetchFixture = await loadBytes(bytes)
+  expect(fetchFixture).toHaveBeenCalledTimes(1)
+  expect(fetchFixture.mock.calls[0]![0].pathname.endsWith(`/${path}`)).toBe(true)
+  expect(required('[role=status]').textContent).toBe(`Loaded ${name} through document validation`)
+
+  const recipe = 'geometry-recipe',
+    supplier = 'geometry-source',
+    delivery = 'geometry-target'
+  const displayName = '同名资源 / Shared resource'
+  const entries = { 'item:ore': { displayName } }
+  const nodes = [
+    { id: recipe, type: 'recipeNode', position: { x: 560, y: 80 } },
+    { id: supplier, type: 'sourceNode', position: { x: 0, y: 80 } },
+    { id: delivery, type: 'targetNode', position: { x: 1160, y: 80 } },
+  ]
+  const ports = [
+    [recipe, 'recipe-in-global-a', 'input', 'global'],
+    [recipe, 'recipe-in-wired', 'input', 'wired'],
+    [recipe, 'recipe-in-global-b', 'input', 'global'],
+    [recipe, 'recipe-out-global-a', 'output', 'global'],
+    [recipe, 'recipe-out-wired', 'output', 'wired'],
+    [recipe, 'recipe-out-global-b', 'output', 'global'],
+    [supplier, 'source-out-global-a', 'output', 'global'],
+    [supplier, 'source-out-wired', 'output', 'wired'],
+    [supplier, 'source-out-global-b', 'output', 'global'],
+    [delivery, 'target-in-global-a', 'input', 'global'],
+    [delivery, 'target-in-wired', 'input', 'wired'],
+    [delivery, 'target-in-global-b', 'input', 'global'],
+  ].map(([nodeId, portId, direction, routing]) => ({
+    nodeId,
+    portId,
+    direction,
+    routing,
+    resourceId: 'item:ore',
+  }))
+  const edges = [
+    {
+      id: 'geometry-source-to-recipe',
+      source: supplier,
+      sourceHandle: 'source-out-wired',
+      target: recipe,
+      targetHandle: 'recipe-in-wired',
+    },
+    {
+      id: 'geometry-recipe-to-target',
+      source: recipe,
+      sourceHandle: 'recipe-out-wired',
+      target: delivery,
+      targetHandle: 'target-in-wired',
+    },
+  ]
+  const manifest = { nodes, ports, edges }
+  const fixed = raw()
+  expect(fixed).toEqual({
+    name,
+    sha256: createHash('sha256').update(bytes).digest('hex'),
+    sourceDocument: JSON.parse(JSON.stringify(source)),
+    sourceSnapshot: fixture,
+    sourceKey: documentKey(fixture),
+    sourceManifest: manifest,
+    appliedDocument: fixture,
+    appliedKey: documentKey(fixture),
+    appliedManifest: manifest,
+    appliedMode: 'compact',
+    sourceAppliedSame: true,
+    sourceAppliedTopologySame: true,
+    applicationChanges: [],
+  })
+  expect(fixed.sourceDocument.registry.entries).toEqual({
+    'item:ore': { fullId: 'item:ore', displayName },
+  })
+  expect(fixed.appliedDocument.registry.entries).toEqual(entries)
+  expect(useGlobalResourceTable.getState().resolve('item:ore').displayName).toBe(displayName)
+  expect(captureDocument()).toEqual(fixture)
+
+  const canvas = useCanvasStore.getState()
+  const appliedPorts = graphPorts(
+    canvas.nodes,
+    useRecipeStore.getState().recipes,
+    useSettingsStore.getState().units,
+    canvas.networkConfiguration,
+  )
+  expect(
+    appliedPorts.map(({ port, ...identity }) => ({ ...identity, routing: port.routing_mode })),
+  ).toEqual(ports)
+  expect(canvas.edges).toEqual(edges)
+  for (const edge of canvas.edges) expect(connectionIssue(edge, appliedPorts)).toBeNull()
+  expect(
+    connectionIssue({ ...canvas.edges[0]!, sourceHandle: 'source-out-global-a' }, appliedPorts),
+  ).toBe('Global ports cannot have physical edges')
 })
 
 it('keeps actual policy loss visible and rejects wrong topology and incomplete inputs', async () => {
