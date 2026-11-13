@@ -245,11 +245,16 @@ Use the [browser harness](../tests/browser/README.md) for repeatable UI scenario
 Keep transient measurements under ignored `artifacts/`:
 
 ```powershell
-.venv/Scripts/python.exe -m backend.benchmarks.run --repeats 20 --output artifacts/benchmarks/in-process.json
-.venv/Scripts/python.exe -m backend.benchmarks.http_run --repeats 20 --concurrency 4 --output artifacts/benchmarks/http.json
+$datasets = @('chain:100', 'chain:1000', 'fan:100', 'fan:1000', 'ratio:100', 'ratio:1000')
+.venv/Scripts/python.exe -m backend.benchmarks.run --repeats 20 --datasets @datasets --output artifacts/benchmarks/current/in-process.json
+.venv/Scripts/python.exe -m backend.benchmarks.http_run --repeats 20 --concurrency 4 --datasets @datasets --output artifacts/benchmarks/current/http.json
+node scripts/validation/benchmark-compare.mjs artifacts/benchmarks/baseline/in-process.json artifacts/benchmarks/current/in-process.json
+node scripts/validation/benchmark-compare.mjs artifacts/benchmarks/baseline/http.json artifacts/benchmarks/current/http.json
 ```
 
-The HTTP runner owns a temporary-port backend. Compare identical datasets, versions and hardware; retain sample count and stage boundaries. Browser compilation/render timing and backend solving measure different work. There is no current universal latency or frame-rate guarantee.
+Place the previous reports under `artifacts/benchmarks/baseline/`. The comparator reads both files and prints each dataset's `milliseconds.solve_ms.p50` before and after the change. A median increase greater than 30% prints a warning to stderr. The comparison exits 0 for valid reports, including regressions. Unreadable, malformed or incompatible reports exit 2 before printing any comparisons. Each baseline median must be positive.
+
+Reports must match in mode, hardware, Python and dependency versions, native thread count, dataset IDs, and sample count and concurrency per dataset. The HTTP runner owns a temporary-port backend and records server ownership, workers, queue capacity and native threads per solve. These settings must match when present, and both reports must carry the server metadata or both omit it. Browser compilation/render timing is measured separately in the browser harness.
 
 ## Verification boundary
 
