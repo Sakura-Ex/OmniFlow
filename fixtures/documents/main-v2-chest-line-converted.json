@@ -1,0 +1,228 @@
+{
+  "version": "1.0.0",
+  "environment": {
+    "ticksPerSecond": 20,
+    "definitions": [
+      "s",
+      "g",
+      "m",
+      "L",
+      "J",
+      "EU",
+      "RF",
+      "HU",
+      "su",
+      "RPM",
+      "mB",
+      "item",
+      "tick",
+      "W"
+    ],
+    "prefixes": [
+      "k",
+      "milli",
+      "micro",
+      "mega"
+    ]
+  },
+  "registry": {
+    "categories": [
+      "item",
+      "fluid",
+      "energy",
+      "stress",
+      "heat"
+    ],
+    "overrides": {
+      "stress:create_su": {
+        "unit_override": "RPM"
+      },
+      "energy:thermal_rf": {
+        "unit_override": "RF"
+      }
+    },
+    "entries": {}
+  },
+  "networkConfiguration": {
+    "version": 1,
+    "ports": {
+      "[\"source\",\"endpoint:0\"]": {
+        "scopeId": "document",
+        "busId": "default",
+        "semantics": {
+          "kind": "flow"
+        },
+        "boundary": {
+          "kind": "source",
+          "capacity": 24
+        }
+      },
+      "[\"target\",\"endpoint:0\"]": {
+        "scopeId": "document",
+        "busId": "default",
+        "semantics": {
+          "kind": "flow"
+        },
+        "boundary": {
+          "kind": "delivery",
+          "mode": "maximize",
+          "amount": 0,
+          "capacity": null,
+          "objective": {
+            "priority": 0,
+            "weight": 1,
+            "scale": 2
+          }
+        }
+      }
+    },
+    "machines": {}
+  },
+  "ui": {
+    "nodes": [
+      {
+        "id": "source",
+        "type": "sourceNode",
+        "position": {
+          "x": 0,
+          "y": 100
+        },
+        "data": {
+          "mode": "limit",
+          "ports": [
+            {
+              "category": "item",
+              "id": "oak_planks",
+              "amount": 24,
+              "unit": [
+                {
+                  "baseUnitId": "item",
+                  "exponent": 1
+                }
+              ],
+              "routing_mode": "wired",
+              "portId": "endpoint:0"
+            }
+          ]
+        }
+      },
+      {
+        "id": "craft",
+        "type": "recipeNode",
+        "position": {
+          "x": 280,
+          "y": 100
+        },
+        "data": {}
+      },
+      {
+        "id": "target",
+        "type": "targetNode",
+        "position": {
+          "x": 560,
+          "y": 100
+        },
+        "data": {
+          "mode": "maximize",
+          "ports": [
+            {
+              "category": "item",
+              "id": "chest",
+              "amount": 2,
+              "unit": [
+                {
+                  "baseUnitId": "item",
+                  "exponent": 1
+                }
+              ],
+              "routing_mode": "wired",
+              "portId": "endpoint:0"
+            }
+          ]
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "planks",
+        "source": "source",
+        "target": "craft",
+        "sourceHandle": "endpoint:0",
+        "targetHandle": "input:0"
+      },
+      {
+        "id": "chests",
+        "source": "craft",
+        "target": "target",
+        "sourceHandle": "output:0",
+        "targetHandle": "endpoint:0"
+      }
+    ],
+    "groups": []
+  },
+  "domain": {
+    "definitions": {
+      "d0": {
+        "recipe_type_id": "custom_generic",
+        "recipe_type_parameters": {},
+        "duration_seconds": 2,
+        "inputs": [
+          {
+            "category": "item",
+            "id": "oak_planks",
+            "amount": 8,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "outputs": [
+          {
+            "category": "item",
+            "id": "chest",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "utility_inputs": [],
+        "utility_outputs": []
+      }
+    },
+    "recipes": {
+      "craft": {
+        "definition": "d0",
+        "recipe_id": "vanilla_chest",
+        "machine_name": "Crafting Table",
+        "system": "vanilla",
+        "metadata": {},
+        "portIds": {
+          "inputs": [
+            "input:0"
+          ],
+          "outputs": [
+            "output:0"
+          ],
+          "utility_inputs": [],
+          "utility_outputs": [],
+          "fixed": {}
+        },
+        "recipe_type_configuration": {},
+        "recipe_type_utility_overrides": {},
+        "active_modifiers": [],
+        "mode": "auto"
+      }
+    }
+  }
+}

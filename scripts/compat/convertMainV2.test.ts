@@ -3,14 +3,32 @@ import { readFile, writeFile, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { execFile } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { promisify } from 'node:util'
 import fixture from '../../fixtures/compat/main-v2-starter.json'
+import chestLine from '../../fixtures/compat/main-v2-chest-line.json'
+import convertedChestLine from '../../fixtures/documents/main-v2-chest-line-converted.json?raw'
 import { convertMainV2, type MainV2Document } from './convertMainV2'
-import { readCanvasDocument } from '@/features/file-io/canvasDocument'
+import { compileNetwork } from '@/features/calculation/networkCompiler'
+import {
+  encodeCanvasDocument,
+  readCanvasDocument,
+  type ParsedCanvasDocument,
+} from '@/features/file-io/canvasDocument'
 
 const execute = promisify(execFile)
 const directories: string[] = []
 const main = () => structuredClone(fixture) as MainV2Document
+const compile = ({ ui, domain, environment, networkConfiguration }: ParsedCanvasDocument) =>
+  compileNetwork({
+    nodes: ui.nodes,
+    edges: ui.edges,
+    recipes: domain.recipes,
+    environment,
+    configuration: networkConfiguration,
+    requestId: 'main-v2-compatibility',
+    documentRevision: 0,
+  })
 
 it.each(['node', 'orphan-recipe'] as const)(
   'rejects reserved %s identities before legacy conversion can discard them',
@@ -51,7 +69,18 @@ it('converts the real main starter export into a file accepted by the current-on
   const { document, warnings } = convertMainV2(original)
   expect(document.version).toBe('1.0.0')
   expect(original).toEqual(before)
-  const parsed = readCanvasDocument(JSON.parse(JSON.stringify(document))).document
+  const saved = JSON.stringify(document, null, 2) + '\n'
+  expect(createHash('sha256').update(saved).digest('hex')).toBe(
+    'd29c8214640ebc90ae428ac99a06f6ce9e3a56abe50b0f7b57ba6a18e840a29b',
+  )
+  const { document: parsed, warnings: readWarnings } = readCanvasDocument(JSON.parse(saved))
+  expect(readWarnings).toEqual([])
+  const resaved = JSON.stringify(encodeCanvasDocument(parsed), null, 2) + '\n'
+  expect(resaved).toBe(saved)
+  expect(readCanvasDocument(JSON.parse(resaved))).toStrictEqual({
+    document: parsed,
+    warnings: readWarnings,
+  })
   expect(parsed.ui.nodes.map(node => node.id)).toEqual(original.ui.nodes.map(node => node.id))
   expect(parsed.ui.edges).toHaveLength(original.ui.edges.length)
   expect(parsed.domain.recipes['node-1'].recipe_type_id).toBe('gt_electric')
@@ -65,6 +94,18 @@ it('converts the real main starter export into a file accepted by the current-on
   expect(warnings.join('\n')).toContain('20 TPS')
   expect(warnings.join('\n')).toContain('implicit Global/Void')
   expect(warnings.join('\n')).toContain('minimum delivery')
+  expect(() => compile(parsed)).toThrow(new Error('node-3: 供电不足，请提高能源仓电压或数量。'))
+})
+
+it('regenerates the chest-line document and compiles the same LP after saving and reopening', () => {
+  const { document } = convertMainV2(chestLine)
+  const saved = JSON.stringify(document, null, 2) + '\n'
+  expect(convertedChestLine.replaceAll('\r\n', '\n')).toBe(saved)
+  const converted = readCanvasDocument(document)
+  const reopened = readCanvasDocument(JSON.parse(convertedChestLine))
+  expect(reopened).toStrictEqual(converted)
+  expect(JSON.stringify(encodeCanvasDocument(reopened.document), null, 2) + '\n').toBe(saved)
+  expect(compile(reopened.document).request).toStrictEqual(compile(converted.document).request)
 })
 
 it('converts actual main archetype/hardware fields and old string modifier states before current normalization', () => {
@@ -146,6 +187,7 @@ it('runs the standalone CLI on real main data and never overwrites its input or 
   const result = await execute(process.execPath, ['scripts/compat/main-v2.mjs', input, output])
   expect(result.stderr).toContain('WARNING:')
   const saved = await readFile(output, 'utf8')
+  expect(saved).toBe(JSON.stringify(convertMainV2(fixture).document, null, 2) + '\n')
   expect(readCanvasDocument(JSON.parse(saved)).document.ui.nodes).toHaveLength(
     fixture.ui.nodes.length,
   )

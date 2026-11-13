@@ -16,6 +16,7 @@ import {
 
 const groupedFixture = 'documents/grouped-long-names.json'
 const libraryFixture = 'documents/library-recipe-modifier.json'
+const convertedFixture = 'documents/main-v2-chest-line-converted.json'
 const scenarioFixture = 'documents/scenario-applied.json'
 
 // Fixed expectations for the maintained documents. Keep the corpus and this table in sync.
@@ -145,6 +146,15 @@ const compilerExpectations = {
     inequalityRows: 0,
     matrixNonzeros: 6,
     objectiveNonzeros: 3,
+    objectiveLayers: 2,
+  },
+  [convertedFixture]: {
+    fingerprint: 'network-v1:db7e392e',
+    variables: 3,
+    equalityRows: 2,
+    inequalityRows: 0,
+    matrixNonzeros: 4,
+    objectiveNonzeros: 2,
     objectiveLayers: 2,
   },
   [scenarioFixture]: {
