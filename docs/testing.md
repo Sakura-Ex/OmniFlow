@@ -223,6 +223,8 @@ Compiler/diagnostic request generators use Vite to load TypeScript (`node fixtur
 
 Use the [browser harness](../tests/browser/README.md) for repeatable UI scenarios. Verify input editing, settings drafts, undo/redo, local save/import, clipboard, stale results, keyboard focus, language/theme changes and viewport sizes relevant to the change. Native file choosers and confirmation dialogs require actual browser checks, not only mocked hooks.
 
+`node-geometry-observation.test.ts` mounts React Flow with the real shared node frame, a wired handle and the global port glyph. With controlled browser rectangles it checks flow coordinates across pan and zoom, the actual circle center and exact node and port inventory. This contract covers one DOM measurement; browser pixels and stable report collection require separate checks.
+
 Keep transient measurements under ignored `artifacts/`:
 
 ```powershell
