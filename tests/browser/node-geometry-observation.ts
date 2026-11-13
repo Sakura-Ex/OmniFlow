@@ -1,5 +1,6 @@
 import { portKey } from '../../src/common/utils/portAddress'
 import type { GeometryInputSnapshot } from './geometry-input'
+import { checkGeometryPosition } from './geometry-position'
 
 const nodeSelector = '.react-flow__node'
 const anchorSelector = '.react-flow__handle, svg[data-port-id], svg[data-port-direction]'
@@ -159,7 +160,8 @@ export function readNodeGeometry(document: Document, input: GeometryInputSnapsho
   }
   if (ports.size) throw new Error(`Unexpected canvas ports: ${Array.from(ports.keys()).join(', ')}`)
 
-  const nodes = inputManifest.nodes.map(({ id, type, position: declaredPosition, parentNode }) => {
+  const nodes = inputManifest.nodes.map(inputNode => {
+    const { id, type, position: declaredPosition } = inputNode
     const node = domNodes.get(id)!
     const label = `Node ${id}`
     const types = Array.from(node.classList).filter(value => value.startsWith('react-flow__node-'))
@@ -170,17 +172,10 @@ export function readNodeGeometry(document: Document, input: GeometryInputSnapsho
       x: (rect.x - canvasRect.x - x) / zoom,
       y: (rect.y - canvasRect.y - y) / zoom,
     }
-    let expectedX = declaredPosition.x,
-      expectedY = declaredPosition.y
-    for (let parent = parentNode; parent;) {
-      const ancestor = expectedNodes.get(parent)!
-      expectedX += ancestor.position.x
-      expectedY += ancestor.position.y
-      parent = ancestor.parentNode
-    }
-    if (Math.abs(position.x - expectedX) > 0.5 || Math.abs(position.y - expectedY) > 0.5)
+    const { expected, axis } = checkGeometryPosition(inputNode, expectedNodes, position)
+    if (axis)
       throw new Error(
-        `${label}: flow position ${position.x},${position.y}; expected ${expectedX},${expectedY}`,
+        `${label}: flow position ${position.x},${position.y}; expected ${expected.x},${expected.y}`,
       )
     const article = only(node, 'article[data-display-mode]', `${label} frame`)
     if (article.getAttribute('data-display-mode') !== mode)

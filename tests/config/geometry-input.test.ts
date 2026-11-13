@@ -33,6 +33,7 @@ import {
   type GeometryBaseline,
   type GeometryInputSnapshot,
 } from '../browser/geometry-input'
+import { parseGeometryReport } from '../browser/geometry-report'
 
 // Only the unrelated App view is isolated; loader, history, stores and domain owners are real.
 vi.mock('../../src/App', () => ({ default: () => null }))
@@ -841,8 +842,9 @@ function animationFrames() {
 }
 
 function frameSampler() {
+  const { appliedMode, appliedManifest } = raw()
   const frame: ReturnType<typeof sampler.readNodeGeometry> = {
-    mode: raw().appliedMode,
+    mode: appliedMode,
     viewport: { x: 4, y: -3, zoom: 0.5 },
     canvasRect: { x: 0, y: 0, width: 900, height: 600 },
     environment: {
@@ -855,17 +857,23 @@ function frameSampler() {
       innerHeight: 800,
       visualScale: 1,
     },
-    nodes: [
-      {
-        id: 'test-node',
-        type: 'recipeNode',
-        declaredPosition: { x: 0, y: 0 },
-        position: { x: 0, y: 0 },
-        outer: { width: 440, height: 100 },
-        frame: { x: 0, y: 0, width: 440, height: 100 },
-        anchors: [],
-      },
-    ],
+    nodes: appliedManifest.nodes.map(({ id, type, position }) => ({
+      id,
+      type,
+      declaredPosition: position,
+      position,
+      outer: { width: 440, height: 100 },
+      frame: { x: 0, y: 0, width: 440, height: 100 },
+      anchors: appliedManifest.ports
+        .filter(port => port.nodeId === id)
+        .map(({ portId, direction, routing }) => ({
+          portId,
+          direction,
+          routing,
+          side: direction === 'input' ? 'left' : 'right',
+          center: { x: 5, y: 18 },
+        })),
+    })),
   }
   const read = vi.spyOn(sampler, 'readNodeGeometry').mockReturnValue(frame)
   return { frame, read }
@@ -925,6 +933,10 @@ it('waits for fonts and three consecutive complete stable samples, then download
       end: input,
     })
     expect(document.body.textContent).toContain('几何采集通过')
+    expect(parseGeometryReport(geometryReport())).toMatchObject({
+      issues: [],
+      observation: { frame, documentKey: input.normalizedDocumentKey },
+    })
     expect(create).not.toHaveBeenCalled()
     click(downloadGeometry())
     expect(launch).toHaveBeenCalledOnce()
