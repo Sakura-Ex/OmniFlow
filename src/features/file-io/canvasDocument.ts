@@ -49,6 +49,16 @@ export interface ParsedCanvasDocument {
   domain: { recipes: Record<string, RecipeNodeData> }
 }
 
+/** Collect retained repair details in file order, including warnings for unresolved edges.
+ * @param edges - Validated file edges.
+ * @returns Validated edges with their original repair details.
+ */
+export function edgeRepairWarnings(edges: ParsedCanvasDocument['ui']['edges']) {
+  return edges.flatMap(edge =>
+    edge.data?.portIssue ? [{ edge, detail: edge.data.portIssue }] : [],
+  )
+}
+
 const IdentitySchema = z.string().refine(id => id.trim().length > 0, 'Identity must not be blank')
 const NodeSchema = z
   .object({
@@ -122,7 +132,6 @@ export function validateCanvasDocument(input: unknown): {
     parsed.ui.groups,
     parsed.ui.nodes.map(node => node.id),
   )
-  const warnings: string[] = []
   const registry = parsed.registry
   validateResourceRegistryIdentity(registry)
   const environment = structuredClone(parsed.environment) as UnitSnapshot
@@ -215,9 +224,6 @@ export function validateCanvasDocument(input: unknown): {
     else if (node.type !== 'recipeNode') for (const port of node.data.ports!) validateUnits(port)
   }
   const graph = normalizeGraph(nodes, parsed.ui.edges, recipes)
-  for (const edge of parsed.ui.edges) {
-    if (edge.data?.portIssue) warnings.push(`连线 ${edge.id} 待修复：${edge.data.portIssue}`)
-  }
   return {
     document: {
       networkConfiguration: parsed.networkConfiguration,
@@ -231,6 +237,8 @@ export function validateCanvasDocument(input: unknown): {
       },
       domain: { recipes: graph.recipes },
     },
-    warnings,
+    warnings: edgeRepairWarnings(graph.edges).map(
+      ({ edge, detail }) => `连线 ${edge.id} 待修复：${detail}`,
+    ),
   }
 }

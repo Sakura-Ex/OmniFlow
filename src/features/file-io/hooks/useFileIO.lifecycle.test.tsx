@@ -6,6 +6,7 @@ import { fixtureValue } from '../../../../fixtures/assertions'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useUndoRedo } from '@/features/canvas/hooks/useUndoRedo'
 import { setLocale } from '@/common/i18n'
+import { readCanvasDocument } from '../canvasDocument'
 import { captureDocument } from '../captureDocument'
 import { useFileIO } from './useFileIO'
 
@@ -151,6 +152,52 @@ it('keeps read errors distinct from invalid JSON feedback', () => {
   expect(alert).toHaveBeenNthCalledWith(1, '文件读取失败，请重新选择文件后重试')
   expect(alert).toHaveBeenNthCalledWith(2, '导入失败，请检查 JSON 文件格式')
   expect(onLoaded).not.toHaveBeenCalled()
+})
+
+it.each([
+  ['en', '/iron: ambiguous port; target/water: missing port'],
+  ['zh-CN', '/iron：端口身份不明确; target/water：端口不存在'],
+] as const)(
+  'localizes converter repair details without changing address text in %s',
+  (locale, expected) => {
+    mount(<Harness identity={{}} />)
+    setLocale(locale)
+    const payload = captureDocument()
+    const source = 'node; Infeasible; tail\nrow'
+    const detail = `${source}/iron: ambiguous port; target/water: missing port`
+    payload.ui.edges.push({
+      id: 'edge-水:7',
+      source,
+      sourceHandle: 'iron',
+      target: 'target',
+      targetHandle: 'water',
+      data: { portIssue: detail },
+    })
+    expect(readCanvasDocument(payload).warnings).toEqual([`连线 edge-水:7 待修复：${detail}`])
+    selectFile().finish(JSON.stringify(payload))
+    expect(onLoaded).toHaveBeenCalledOnce()
+    const prefix = locale === 'en' ? 'Edge edge-水:7 needs repair: ' : '连线 edge-水:7 待修复：'
+    expect(alert).toHaveBeenCalledExactlyOnceWith(prefix + source + expected)
+    expect(captureDocument().ui.edges).toEqual(payload.ui.edges)
+  },
+)
+
+it.each([
+  ['node; Infeasible; tail/iron: missing port', 'node; Infeasible; tail/iron：端口不存在'],
+  ['custom; Infeasible; detail', 'custom; Infeasible; detail'],
+] as const)('handles a single saved repair detail on import: %s', (detail, expected) => {
+  mount(<Harness identity={{}} />)
+  const payload = captureDocument()
+  payload.ui.edges.push({
+    id: 'edge-水:7',
+    source: 'node; Infeasible; tail',
+    sourceHandle: 'iron',
+    target: 'target',
+    targetHandle: 'water',
+    data: { portIssue: detail },
+  })
+  selectFile().finish(JSON.stringify(payload))
+  expect(alert).toHaveBeenCalledExactlyOnceWith(`连线 edge-水:7 待修复：${expected}`)
 })
 
 it('ignores a superseded read error across rerenders while reporting the current failure', () => {

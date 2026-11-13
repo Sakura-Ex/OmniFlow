@@ -4,8 +4,13 @@ import { describe, expect, it } from 'vitest'
 import { compilerFixture } from '../../../fixtures/compiler/cases'
 import { DEFAULT_UNIT_SNAPSHOT } from '@/common/units/defaults'
 import { compileNetwork } from './networkCompiler'
-import { inspectNetworkTopology, type TopologyInspectionInput } from './networkTopology'
+import {
+  inspectNetworkTopology,
+  resolvePortNetworks,
+  type TopologyInspectionInput,
+} from './networkTopology'
 import { portKey } from '@/common/utils/portAddress'
+import { translateDiagnostic } from '@/common/i18n/translateDiagnostic'
 
 /** Build independent document inputs without any solver result.
  * @returns Editable inspection inputs.
@@ -20,6 +25,20 @@ function fixture(): TopologyInspectionInput {
 }
 
 describe('current-document network inspection', () => {
+  it('retains an edge ID ending in a repair marker when localizing a compiler diagnostic', () => {
+    const id = 'edge needs repair'
+    const { issues } = resolvePortNetworks(
+      [],
+      [{ id, source: 'target', sourceHandle: '0', target: 'next' }],
+      fixture().configuration,
+    )
+    const message = fixtureValue(issues[0]).message
+    expect(message).toBe('Edge edge needs repair: Missing output port: target/0')
+    expect(translateDiagnostic(message, 'zh-CN')).toBe(
+      '连线 edge needs repair：缺少输出端口：target/0',
+    )
+  })
+
   it('shares exact network identities with compilation, independent of edge ordering', () => {
     const input = fixture()
     const compiled = compileNetwork({ ...input, requestId: 'inspect', documentRevision: 0 })

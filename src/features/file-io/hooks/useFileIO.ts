@@ -6,6 +6,7 @@ import {
   readCanvasDocument,
   type PersistedCanvasDocument,
 } from '../canvasDocument'
+import { formatFileRepairWarnings } from '../fileRepairWarnings'
 import { replaceDocument } from '../replaceDocument'
 import { createBlankDocument } from '../createBlankDocument'
 import { createExampleDocument } from '../exampleDocuments'
@@ -60,9 +61,7 @@ type UseFileIOParams = {
  * @param root0.getDocumentIdentity - Read the stable identity of the current document session.
  * @param root0.requestDocumentEdit - Resolve current editor drafts before accepting an asynchronous edit.
  * @param root0.runDocumentOperation - Coordinate asynchronous local opening with application authorization.
- * @returns An object with {@link handleNewCanvas}, {@link handleLoadExample}, {@link handleSaveCanvas}, {@link handleLoadCanvas},
- *          {@link handleExportJson}, {@link handleImportClick} and
- *          {@link handleImportJson}.
+ * @returns Canvas replacement, persistence and JSON file commands.
  */
 export function useFileIO({
   storageKey,
@@ -102,7 +101,7 @@ export function useFileIO({
 
   const loadGraph = useCallback(
     (payload: unknown) => {
-      const { document, warnings } = readCanvasDocument(payload)
+      const { document } = readCanvasDocument(payload)
       if (!confirmReplace()) return false
       commitEdit(() => {
         const normalizedNodes = replaceDocument(document, {
@@ -118,7 +117,8 @@ export function useFileIO({
       savedDocument.current = null
       setActiveDocumentName(null)
       ++saveGeneration.current
-      if (warnings.length) alert(warnings.join('\n'))
+      const warnings = formatFileRepairWarnings(document)
+      if (warnings) alert(warnings)
       return true
     },
     [

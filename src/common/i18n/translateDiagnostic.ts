@@ -3,6 +3,8 @@ import { domainEn, domainZhCN, type DomainMessageKey } from './domainMessages'
 
 /** One bidirectional diagnostic template matcher. */
 type MessagePattern = { key: DomainMessageKey; pattern: RegExp; names: string[] }
+/** A file warning retains the edge identity independently of any display delimiters it contains. */
+type EdgeRepairWarning = { key: 'domain.migrationEdge'; value: string; detail: string }
 
 const escapePattern = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const keys = Object.keys(domainZhCN) as DomainMessageKey[]
@@ -41,12 +43,20 @@ for (const key of keys)
   }
 
 /** Translate recognized domain text without changing quantities or identities.
- * @param message - Canonical or previously localized diagnostic text.
+ * @param message - Diagnostic text, or a file warning with its original edge identity and display detail.
  * @param language - Selected presentation language.
  * @returns Localized known diagnostics; unknown backend details remain unchanged.
  */
-export function translateDiagnostic(message: string, language: Locale = getLocale()): string {
-  return translate(message, language, 0)
+export function translateDiagnostic(
+  message: string | EdgeRepairWarning,
+  language: Locale = getLocale(),
+): string {
+  if (typeof message === 'string') return translate(message, language, 0)
+
+  const catalog = language === 'en' ? domainEn : domainZhCN
+  return catalog[message.key].replace(/\{(value|detail)\}/g, (_, name) =>
+    name === 'value' ? message.value : message.detail,
+  )
 }
 
 /** Match only known complete messages, then preserve their surrounding diagnostic context.
