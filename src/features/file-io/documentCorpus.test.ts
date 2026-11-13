@@ -1,5 +1,6 @@
 import { assert, expect, it } from 'vitest'
 import type { LPRequest } from '@/common/types/lp'
+import { NODE_DISPLAY_MODES } from '@/common/types/nodeDisplay'
 import { compileNetwork } from '@/features/calculation/networkCompiler'
 import {
   encodeCanvasDocument,
@@ -7,9 +8,11 @@ import {
   type ParsedCanvasDocument,
 } from './canvasDocument'
 
-// Fixed expectations for the maintained canvas documents. Keep the corpus and this table in sync.
+const groupedFixture = 'documents/grouped-long-names.json'
+
+// Fixed expectations for the maintained documents. Keep the corpus and this table in sync.
 const compilerExpectations = {
-  'baseline.json': {
+  'canvas/baseline.json': {
     fingerprint: 'network-v1:ba3966b2',
     variables: 3,
     equalityRows: 2,
@@ -18,7 +21,7 @@ const compilerExpectations = {
     objectiveNonzeros: 2,
     objectiveLayers: 2,
   },
-  'cost-alternatives.json': {
+  'canvas/cost-alternatives.json': {
     fingerprint: 'network-v1:d1f9d1ff',
     variables: 4,
     equalityRows: 2,
@@ -27,14 +30,14 @@ const compilerExpectations = {
     objectiveNonzeros: 3,
     objectiveLayers: 2,
   },
-  'display-endpoint-capacity.json': {
+  'canvas/display-endpoint-capacity.json': {
     diagnostic: 'Endpoint requires explicit source/delivery/spill: ["dense-source","capacity"]',
   },
-  'display-global-ports.json': {
+  'canvas/display-global-ports.json': {
     diagnostic:
       'Endpoint requires explicit source/delivery/spill: ["geometry-source","source-out-global-a"]',
   },
-  'display-stress.json': {
+  'canvas/display-stress.json': {
     fingerprint: 'network-v1:b9960df5',
     variables: 69,
     equalityRows: 66,
@@ -43,7 +46,7 @@ const compilerExpectations = {
     objectiveNonzeros: 36,
     objectiveLayers: 2,
   },
-  'fractional.json': {
+  'canvas/fractional.json': {
     fingerprint: 'network-v1:1bdb68a3',
     variables: 3,
     equalityRows: 3,
@@ -52,7 +55,7 @@ const compilerExpectations = {
     objectiveNonzeros: 1,
     objectiveLayers: 1,
   },
-  'shortage.json': {
+  'canvas/shortage.json': {
     fingerprint: 'network-v1:5da3331c',
     variables: 3,
     equalityRows: 2,
@@ -61,7 +64,7 @@ const compilerExpectations = {
     objectiveNonzeros: 1,
     objectiveLayers: 1,
   },
-  'splitter-blocked.json': {
+  'canvas/splitter-blocked.json': {
     fingerprint: 'network-v1:57a7452d',
     variables: 3,
     equalityRows: 3,
@@ -70,7 +73,7 @@ const compilerExpectations = {
     objectiveNonzeros: 1,
     objectiveLayers: 1,
   },
-  'splitter-capacity.json': {
+  'canvas/splitter-capacity.json': {
     fingerprint: 'network-v1:29f65b6c',
     variables: 4,
     equalityRows: 3,
@@ -79,7 +82,7 @@ const compilerExpectations = {
     objectiveNonzeros: 2,
     objectiveLayers: 1,
   },
-  'splitter-spill.json': {
+  'canvas/splitter-spill.json': {
     fingerprint: 'network-v1:d4967a1c',
     variables: 4,
     equalityRows: 3,
@@ -88,7 +91,7 @@ const compilerExpectations = {
     objectiveNonzeros: 1,
     objectiveLayers: 1,
   },
-  'splitter-zero.json': {
+  'canvas/splitter-zero.json': {
     fingerprint: 'network-v1:c7c733d',
     variables: 3,
     equalityRows: 3,
@@ -97,7 +100,7 @@ const compilerExpectations = {
     objectiveNonzeros: 1,
     objectiveLayers: 1,
   },
-  'splitter.json': {
+  'canvas/splitter.json': {
     fingerprint: 'network-v1:da9b3bee',
     variables: 4,
     equalityRows: 3,
@@ -106,10 +109,10 @@ const compilerExpectations = {
     objectiveNonzeros: 2,
     objectiveLayers: 1,
   },
-  'unconnected-input.json': {
+  'canvas/unconnected-input.json': {
     diagnostic: 'Missing positive flow source: ["r","in"]',
   },
-  'waste.json': {
+  'canvas/waste.json': {
     fingerprint: 'network-v1:4c000d2f',
     variables: 3,
     equalityRows: 3,
@@ -118,14 +121,42 @@ const compilerExpectations = {
     objectiveNonzeros: 1,
     objectiveLayers: 1,
   },
+  [groupedFixture]: {
+    fingerprint: 'network-v1:68ab710d',
+    variables: 4,
+    equalityRows: 3,
+    inequalityRows: 0,
+    matrixNonzeros: 6,
+    objectiveNonzeros: 3,
+    objectiveLayers: 2,
+  },
 }
 
-const canvasDirectory = '../../../fixtures/canvas/'
-const sources = import.meta.glob<string>('../../../fixtures/canvas/*.json', {
-  eager: true,
-  import: 'default',
-  query: '?raw',
-})
+const fixtureDirectory = '../../../fixtures/'
+const sources = import.meta.glob<string>(
+  ['../../../fixtures/canvas/*.json', '../../../fixtures/documents/*.json'],
+  { eager: true, import: 'default', query: '?raw' },
+)
+
+const readFixture = (filename: string): unknown => {
+  const source = sources[`${fixtureDirectory}${filename}`]
+  assert.isDefined(source)
+  const input: unknown = JSON.parse(source)
+  return input
+}
+
+const roundTrip = (input: unknown) => {
+  const original = readCanvasDocument(input)
+  expect(original.warnings).toEqual([])
+
+  const saved = JSON.stringify(encodeCanvasDocument(original.document), null, 2)
+  const exported: unknown = JSON.parse(saved)
+  expect(exported).toStrictEqual(input)
+  const reopened = readCanvasDocument(exported)
+  expect(reopened).toStrictEqual(original)
+  expect(JSON.stringify(encodeCanvasDocument(reopened.document), null, 2)).toBe(saved)
+  return { original: original.document, reopened: reopened.document }
+}
 
 const compile = (document: ParsedCanvasDocument) =>
   compileNetwork({
@@ -147,35 +178,66 @@ const modelStatistics = ({ variables, equalities, inequalities, objectives }: LP
   objectiveLayers: objectives.length,
 })
 
-it('covers every maintained canvas fixture', () => {
-  const filenames = Object.keys(sources).map(path => path.slice(canvasDirectory.length))
+it('covers every maintained document fixture', () => {
+  const filenames = Object.keys(sources).map(path => path.slice(fixtureDirectory.length))
   expect(filenames.sort()).toEqual(Object.keys(compilerExpectations).sort())
 })
 
 it.each(Object.entries(compilerExpectations))(
   '%s preserves saved inputs and compiler evidence',
   (filename, expected) => {
-    const source = sources[`${canvasDirectory}${filename}`]
-    assert.isDefined(source)
-    const input: unknown = JSON.parse(source)
-    const original = readCanvasDocument(input)
-    expect(original.warnings).toEqual([])
-
-    const saved = JSON.stringify(encodeCanvasDocument(original.document), null, 2)
-    const exported: unknown = JSON.parse(saved)
-    expect(exported).toStrictEqual(input)
-    const reopened = readCanvasDocument(exported)
-    expect(reopened).toStrictEqual(original)
-    expect(JSON.stringify(encodeCanvasDocument(reopened.document), null, 2)).toBe(saved)
+    const { original, reopened } = roundTrip(readFixture(filename))
 
     if ('diagnostic' in expected) {
-      expect(() => compile(original.document)).toThrow(new Error(expected.diagnostic))
-      expect(() => compile(reopened.document)).toThrow(new Error(expected.diagnostic))
+      expect(() => compile(original)).toThrow(new Error(expected.diagnostic))
+      expect(() => compile(reopened)).toThrow(new Error(expected.diagnostic))
       return
     }
-    const { request, fingerprint } = compile(original.document)
+    const { request, fingerprint } = compile(original)
     expect({ fingerprint, ...modelStatistics(request) }).toStrictEqual(expected)
     expect(request.compiler_fingerprint).toBe(fingerprint)
-    expect(compile(reopened.document).request).toStrictEqual(request)
+    expect(compile(reopened).request).toStrictEqual(request)
   },
 )
+
+it.each(NODE_DISPLAY_MODES)('preserves the grouped long-name document in %s mode', mode => {
+  const { document } = readCanvasDocument(readFixture(groupedFixture))
+  expect(document.ui.nodeDisplayMode).toBe('standard')
+  const saved = encodeCanvasDocument(document)
+  const { reopened } = roundTrip({ ...saved, ui: { ...saved.ui, nodeDisplayMode: mode } })
+
+  expect(reopened).toStrictEqual({ ...document, ui: { ...document.ui, nodeDisplayMode: mode } })
+  expect(reopened.ui.groups).toStrictEqual([
+    {
+      id: 'pretreatment',
+      name: '原矿连续进料与多级精密分选联合预处理生产区域',
+      nodeIds: ['r', 's'],
+    },
+    {
+      id: 'finishing',
+      name: '分阶段热处理与耐腐蚀合金成品板材表面精整工段',
+      nodeIds: ['finishing'],
+    },
+    { id: 'reserve', name: '预留检修区域', nodeIds: [] },
+  ])
+  expect(
+    Object.fromEntries(
+      reopened.ui.nodes
+        .filter(node => node.type === 'recipeNode')
+        .map(node => [node.id, node.data.machine_name]),
+    ),
+  ).toStrictEqual({
+    r: '多金属硫化物原矿连续进料与多级精密分选一体化设备',
+    finishing: '高耐蚀合金板材分阶段热处理与表面精整联合生产设备',
+  })
+  expect(
+    Object.fromEntries(
+      Object.entries(reopened.registry.entries).map(([id, entry]) => [id, entry.displayName]),
+    ),
+  ).toStrictEqual({
+    'item:ore': '高杂质多金属硫化物原矿及伴生微量矿物混合进料',
+    'item:concentrate': '精密分选及连续除杂后的多金属硫化物细粒精矿',
+    'item:plate': '分阶段热处理并经表面精整的耐腐蚀合金成品板材',
+  })
+  expect(compile(reopened).request).toStrictEqual(compile(document).request)
+})
