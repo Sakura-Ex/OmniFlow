@@ -8,6 +8,7 @@ import { TextDecoder, TextEncoder } from 'node:util'
 import { mount, button, click, change, eventually, required } from '../helpers/reactDom'
 import Harness from '../browser/ValidationHarness'
 import * as benchmarks from '../browser/browser-benchmark'
+import * as sampler from '../browser/node-geometry-observation'
 import baseline from '../../fixtures/canvas/baseline.json'
 import stress from '../../fixtures/canvas/display-stress.json'
 import { captureDocument } from '../../src/features/file-io/captureDocument'
@@ -644,7 +645,7 @@ it('shares the harness lock and clears observations when another load starts', a
   expect(observation()).toEqual(fixed)
 })
 
-function watchReportDownloads() {
+function watchReportDownloads(filename = 'geometry-input.json') {
   let next = 0
   const create = vi.fn<(blob: Blob) => string>(() => `blob:geometry-${++next}`)
   const revoke = vi.fn<(url: string) => void>()
@@ -659,13 +660,13 @@ function watchReportDownloads() {
     this: HTMLAnchorElement,
   ) {
     expect(this.isConnected).toBe(true)
-    expect(this.download).toBe('geometry-input.json')
+    expect(this.download).toBe(filename)
     expect(this.href).toBe(`blob:geometry-${next}`)
   })
   return { create, revoke, launch }
 }
 
-async function expectDownloaded(blob: Blob) {
+async function expectDownloaded(blob: Blob, json = visibleJson()) {
   expect(blob.type).toBe('application/json')
   const text = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader()
@@ -673,7 +674,7 @@ async function expectDownloaded(blob: Blob) {
     reader.onerror = () => reject(reader.error)
     reader.readAsText(blob)
   })
-  expect(text).toBe(visibleJson())
+  expect(text).toBe(json)
 }
 
 async function downloadReport() {
@@ -807,3 +808,227 @@ it.each(['序列化', '创建下载地址', '触发下载'] as const)(
     await expectDownloaded(create.mock.calls.at(-1)![0])
   },
 )
+
+const collectGeometry = () => button('采集当前模式几何')
+const downloadGeometry = () => button('下载几何报告')
+const geometryJson = () => required('[data-testid=node-geometry-results]').textContent!
+const geometryReport = () => JSON.parse(geometryJson())
+
+function animationFrames() {
+  let pending: FrameRequestCallback | undefined
+  const request = vi.fn((callback: FrameRequestCallback) => {
+    expect(pending).toBeUndefined()
+    pending = callback
+    return request.mock.calls.length
+  })
+  const cancel = vi.fn(() => (pending = undefined))
+  vi.stubGlobal('requestAnimationFrame', request)
+  vi.stubGlobal('cancelAnimationFrame', cancel)
+  return {
+    request,
+    cancel,
+    async tick(count = 1) {
+      await act(async () => {
+        for (let i = 0; i < count; i++) {
+          const callback = pending
+          expect(callback).toBeDefined()
+          pending = undefined
+          callback!(i * 16)
+        }
+      })
+    },
+  }
+}
+
+function frameSampler() {
+  const frame: ReturnType<typeof sampler.readNodeGeometry> = {
+    mode: raw().appliedMode,
+    viewport: { x: 4, y: -3, zoom: 0.5 },
+    canvasRect: { x: 0, y: 0, width: 900, height: 600 },
+    environment: {
+      userAgent: 'test-browser',
+      language: 'en',
+      locale: 'en',
+      theme: 'light',
+      devicePixelRatio: 2,
+      innerWidth: 1000,
+      innerHeight: 800,
+      visualScale: 1,
+    },
+    nodes: [
+      {
+        id: 'test-node',
+        type: 'recipeNode',
+        declaredPosition: { x: 0, y: 0 },
+        position: { x: 0, y: 0 },
+        outer: { width: 440, height: 100 },
+        frame: { x: 0, y: 0, width: 440, height: 100 },
+        anchors: [],
+      },
+    ],
+  }
+  const read = vi.spyOn(sampler, 'readNodeGeometry').mockReturnValue(frame)
+  return { frame, read }
+}
+
+it('waits for fonts and three consecutive complete stable samples, then downloads the displayed report', async () => {
+  const { create, launch, revoke } = watchReportDownloads('node-geometry.json')
+  const capture = vi.spyOn(captureOwner, 'captureDocument')
+  const view = mount(createElement(Harness))
+  expect(downloadGeometry().disabled).toBe(true)
+  const bytes = await load()
+  const { request, tick } = animationFrames()
+  const { frame, read } = frameSampler()
+  capture.mockClear()
+  const fonts = Promise.withResolvers<void>()
+  const fontState = { ready: fonts.promise, status: 'loading' }
+  Object.defineProperty(document, 'fonts', { configurable: true, value: fontState })
+  try {
+    capture.mockImplementationOnce(() => {
+      collectGeometry().click()
+      button('Load validation fixture').click()
+      button('校验当前已应用输入').click()
+      return originalCapture()
+    })
+    await act(async () => collectGeometry().click())
+    expect(capture).toHaveBeenCalledOnce()
+    expect(fetch).toHaveBeenCalledOnce()
+    expect(button('Run browser benchmark').disabled).toBe(true)
+    expect(request).not.toHaveBeenCalled()
+    await act(async () => fonts.resolve())
+    await tick()
+    expect(read).not.toHaveBeenCalled()
+    fontState.status = 'loaded'
+    read.mockImplementationOnce(() => {
+      throw new Error('unmeasured')
+    })
+    await tick()
+    for (const height of [100, 100.04, 99.96, 100.04, 100]) {
+      frame.nodes[0]!.outer.height = height
+      await tick()
+      expect(geometryJson()).toBe('')
+    }
+    await tick()
+    expect(capture).toHaveBeenCalledTimes(2)
+    const input = JSON.parse(JSON.stringify(geometryInputSnapshot(originalCapture())))
+    expect(geometryReport()).toMatchObject({
+      schemaVersion: 1,
+      measurementVersion: 1,
+      name: 'baseline',
+      sha256: createHash('sha256').update(bytes).digest('hex'),
+      status: 'pass',
+      issues: [],
+      framesObserved: 8,
+      firstValidFrame: 3,
+      frame,
+      start: input,
+      end: input,
+    })
+    expect(document.body.textContent).toContain('几何采集通过')
+    expect(create).not.toHaveBeenCalled()
+    click(downloadGeometry())
+    expect(launch).toHaveBeenCalledOnce()
+    await expectDownloaded(create.mock.calls[0]![0], geometryJson())
+    expect(capture).toHaveBeenCalledTimes(2)
+    expect(document.querySelector('a[download]')).toBeNull()
+    await load()
+    expect(revoke).toHaveBeenCalledExactlyOnceWith('blob:geometry-1')
+    expect(geometryJson()).toBe('')
+    await act(async () => collectGeometry().click())
+    await tick(3)
+    click(downloadGeometry())
+    view.unmount()
+    expect(revoke.mock.calls).toEqual([['blob:geometry-1'], ['blob:geometry-2']])
+  } finally {
+    Reflect.deleteProperty(document, 'fonts')
+  }
+})
+
+it('preserves measured diagnostics for input or viewport changes and bounds retries', async () => {
+  const { create } = watchReportDownloads('node-geometry.json')
+  mount(createElement(Harness))
+  await load()
+  const { tick, cancel, request } = animationFrames()
+  const { frame, read } = frameSampler()
+  await act(async () => collectGeometry().click())
+  await tick(2)
+  useNodeDisplayStore.getState().selectMode(frame.mode === 'compact' ? 'detailed' : 'compact')
+  useGlobalResourceTable.getState().setEntry('item:ore', { displayName: 'Changed while sampling' })
+  await tick()
+  expect(geometryReport()).toMatchObject({
+    status: 'fail',
+    frame,
+    framesObserved: 3,
+    issues: [
+      'Display mode changed during capture',
+      'end: Current input differs from the applied baseline',
+    ],
+  })
+  expect(document.body.textContent).toContain('几何采集失败')
+  click(downloadGeometry())
+  await expectDownloaded(create.mock.calls[0]![0], geometryJson())
+  await act(async () => collectGeometry().click())
+  expect(geometryReport()).toMatchObject({ status: 'fail', framesObserved: 0 })
+  expect(request).toHaveBeenCalledTimes(3)
+
+  await load()
+  await act(async () => collectGeometry().click())
+  await tick()
+  read.mockReturnValueOnce({ ...frame, viewport: { ...frame.viewport, x: 5 } })
+  await tick()
+  expect(geometryReport()).toMatchObject({
+    status: 'fail',
+    frame,
+    framesObserved: 2,
+    firstValidFrame: 1,
+    issues: [expect.stringContaining('Viewport')],
+  })
+  await act(async () => collectGeometry().click())
+  await tick()
+  read.mockImplementationOnce(() => {
+    throw new sampler.GeometryModeMismatch('wrong sampled mode')
+  })
+  await tick()
+  expect(geometryReport()).toMatchObject({ status: 'fail', issues: ['Error: wrong sampled mode'] })
+  await act(async () => collectGeometry().click())
+  read.mockImplementation(() => {
+    throw new Error('Node r: unmeasured')
+  })
+  await tick(120)
+  expect(geometryReport()).toMatchObject({
+    status: 'fail',
+    framesObserved: 120,
+    issues: ['No stable geometry: Error: Node r: unmeasured'],
+  })
+  expect(geometryReport()).not.toHaveProperty('frame')
+
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  try {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(0)
+    read.mockReturnValue(frame)
+    await act(async () => collectGeometry().click())
+    await tick(2)
+    read.mockImplementationOnce(() => {
+      now.mockReturnValue(5001)
+      return frame
+    })
+    await tick()
+    expect(geometryReport().issues).toEqual(['Geometry measurement exceeded five seconds'])
+    now.mockRestore()
+    await act(async () => collectGeometry().click())
+    await act(async () => vi.advanceTimersByTime(5000))
+    expect(cancel).toHaveBeenCalledOnce()
+    expect(geometryReport()).toMatchObject({ status: 'fail', framesObserved: 0 })
+    await act(async () => collectGeometry().click())
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+    await act(async () => document.dispatchEvent(new Event('visibilitychange')))
+    expect(cancel).toHaveBeenCalledTimes(2)
+    expect(geometryReport()).toMatchObject({
+      status: 'fail',
+      framesObserved: 0,
+      issues: ['Keep the browser tab visible'],
+    })
+  } finally {
+    vi.useRealTimers()
+  }
+})

@@ -115,6 +115,8 @@ function readAnchor(element: Element, nodeId: string) {
   return { portId, routing, direction, side, marker }
 }
 
+export class GeometryModeMismatch extends Error {}
+
 /** Read one mounted React Flow frame against a validated current document inventory. */
 export function readNodeGeometry(document: Document, input: GeometryInputSnapshot) {
   const canvas = only<HTMLElement>(document, '.react-flow', 'React Flow canvas')
@@ -182,7 +184,7 @@ export function readNodeGeometry(document: Document, input: GeometryInputSnapsho
       )
     const article = only(node, 'article[data-display-mode]', `${label} frame`)
     if (article.getAttribute('data-display-mode') !== mode)
-      throw new Error(
+      throw new GeometryModeMismatch(
         `${label}: DOM mode ${article.getAttribute('data-display-mode')}; expected ${mode}`,
       )
     const frame = box(article, `${label} frame`)
