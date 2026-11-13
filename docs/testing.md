@@ -11,11 +11,14 @@ npm run lint
 $env:COVERAGE_TEST_PYTHON = (Resolve-Path .venv/Scripts/python.exe).Path
 npm test
 npm run build
+.venv/Scripts/python.exe -m mypy backend/solver
 .venv/Scripts/python.exe -m pytest backend/tests -q
 git diff --check
 ```
 
 On macOS/Linux use `python3` to create the environment and `.venv/bin/python` thereafter. Runtime-only setup and the first calculation are in the [README](../README.md). [CI](ci.md) runs blocking quality, type, build and coverage gates; full strict TypeScript and Python mypy audits remain advisory. L1 type-aware ESLint blocks by default. Browser checks remain manual.
+
+CI always checks the solver package with `python -m mypy backend/solver`. The separate blocking `node scripts/validation/changed-file-check.mjs --scope backend` checks changed Python files and selects all of `backend/` when `pyproject.toml` or a backend requirements file changes. For a local incremental check, run the same command with `--base <ref>` to select a comparison commit (default `HEAD`) and `--python <path>` to select the installed Python environment. Run `python -m mypy` for the advisory audit of the runtime files configured in `pyproject.toml`.
 
 ## Test runner and local gates
 

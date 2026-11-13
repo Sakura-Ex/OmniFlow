@@ -476,10 +476,7 @@ def _solve_validated(request: LPRequest, *, limits: SolverLimits | None = None,
                 else:
                     optimizer_started = perf_counter()
                     try:
-                        # scipy-stubs 1.17.1.4 omits supported CSR inputs and
-                        # forwarded HiGHS options (including threads). Remove
-                        # this call-only bridge when its overloads cover both.
-                        result = linprog(  # type: ignore[call-overload]
+                        result = linprog(
                             c, A_eq=eq if eq.shape[0] else None,
                             b_eq=eq_rhs if eq.shape[0] else None,
                             A_ub=ub if ub.shape[0] else None,
