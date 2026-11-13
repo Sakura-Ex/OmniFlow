@@ -5,6 +5,7 @@ import { createHash, webcrypto } from 'node:crypto'
 import { TextDecoder, TextEncoder } from 'node:util'
 import { mount, button, click, change, eventually, required } from '../helpers/reactDom'
 import Harness from '../browser/ValidationHarness'
+import * as benchmarks from '../browser/browser-benchmark'
 import baseline from '../../fixtures/canvas/baseline.json'
 import stress from '../../fixtures/canvas/display-stress.json'
 import { captureDocument } from '../../src/features/file-io/captureDocument'
@@ -16,9 +17,12 @@ import { useGlobalResourceTable } from '../../src/features/resource-registry/reg
 import { useNodeDisplayStore } from '../../src/features/settings/nodeDisplay.store'
 import type { PersistedCanvasDocument } from '../../src/features/file-io/canvasDocument'
 import {
+  checkGeometryInput,
   geometryInputKey,
   geometryBaseline,
+  geometryInputSnapshot,
   type GeometryBaseline,
+  type GeometryInputSnapshot,
 } from '../browser/geometry-input'
 
 // Only the unrelated App view is isolated; loader, history, stores and domain owners are real.
@@ -37,6 +41,22 @@ const restore = stores.map(store => {
 const raw = () =>
   JSON.parse(required('[data-testid=geometry-input-results]').textContent!) as GeometryBaseline
 const originalCapture = captureDocument
+const checkButton = () => button('校验当前已应用输入')
+const observation = () =>
+  raw() as GeometryBaseline & {
+    capturedAt?: string
+    inputStable?: boolean
+    issues?: string[]
+    start?: GeometryInputSnapshot
+    end?: GeometryInputSnapshot
+  }
+
+async function inspect() {
+  await act(async () => checkButton().click())
+  expect(checkButton().disabled).toBe(false)
+  return observation()
+}
+
 beforeEach(() => {
   vi.stubGlobal('crypto', webcrypto)
   vi.stubGlobal('TextDecoder', TextDecoder)
@@ -199,4 +219,307 @@ it('reports load stages, prevents reentry and distinguishes postcommit capture f
   expect(document.body.textContent).toContain('尚未成功加载')
   await load()
   expect(raw().sourceAppliedTopologySame).toBe(true)
+})
+
+it('compares two actual captures in every mode and excludes real transient result projection', async () => {
+  const capture = vi.spyOn(captureOwner, 'captureDocument')
+  mount(createElement(Harness))
+  await load()
+  const fixed = raw()
+  for (const mode of ['compact', 'standard', 'detailed'] as const) {
+    useNodeDisplayStore.getState().selectMode(mode)
+    capture.mockClear()
+    const sample = {
+      mode,
+      normalizedDocumentKey: fixed.appliedKey,
+      inputManifest: fixed.appliedManifest,
+    }
+    expect(await inspect()).toMatchObject({
+      ...fixed,
+      capturedAt: expect.any(String),
+      inputStable: true,
+      issues: [],
+      start: sample,
+      end: sample,
+    })
+    expect(capture).toHaveBeenCalledTimes(2)
+  }
+  expect(document.body.textContent).toContain('当前输入与已应用基准一致')
+
+  const canvas = useCanvasStore.getState()
+  canvas.setNodes(
+    canvas.nodes.map(node => ({
+      ...node,
+      selected: true,
+      dragging: true,
+      width: 700,
+      height: 800,
+      positionAbsolute: { x: 4, y: 5 },
+    })),
+  )
+  canvas.setEdges(canvas.edges.map(edge => ({ ...edge, selected: true })))
+  canvas.setCalculationResult({
+    status: 'success',
+    node_results: { s: { actual_amounts: { s: 5 } }, r: { operating_equivalent: 2 } },
+    system_inputs: { 'item:ore': 5 },
+  })
+  expect(
+    useCanvasStore.getState().nodes.find(node => node.id === 's')?.data.actual_amounts,
+  ).toEqual({ s: 5 })
+  expect(useCanvasStore.getState().systemInputs).toEqual({ 'item:ore': 5 })
+  expect(await inspect()).toMatchObject({ ...fixed, inputStable: true })
+})
+
+it('rejects every persisted owner and ordered array change at either sample', async () => {
+  mount(createElement(Harness))
+  await load()
+  const fixed = raw()
+  const current = originalCapture()
+  const initial = geometryInputSnapshot(current)
+  const mutations: Record<string, (document: PersistedCanvasDocument) => unknown> = {
+    'node position': d => d.ui.nodes[0]!.position.x++,
+    'node parent': d => (d.ui.nodes[1]!.parentNode = 'r'),
+    'node options': d =>
+      Object.assign(d.ui.nodes[0]!, { draggable: false, style: { opacity: 0.9 } }),
+    'node order': d => d.ui.nodes.reverse(),
+    'edge options': d =>
+      Object.assign(d.ui.edges[0]!, { label: 'changed', style: { stroke: 'red' } }),
+    'edge order': d => d.ui.edges.reverse(),
+    groups: d => d.ui.groups.push({ id: 'g', name: 'Group', nodeIds: ['s'] }),
+    'recipe quantity': d =>
+      d.domain.definitions[d.domain.recipes.r!.definition]!.inputs[0]!.amount++,
+    'recipe modifier': d =>
+      d.domain.recipes.r!.active_modifiers.push({
+        instance_id: 'fast',
+        definition_id: 'time_multiplier',
+        uiState: { multiplier: 0.8 },
+      }),
+    'machine policy': d =>
+      (d.networkConfiguration.machines.r = { installed: 2, operatingUpper: null }),
+    'port policy': d => (d.networkConfiguration.ports['["s","s"]']!.busId = 'changed'),
+    'environment TPS': d => d.environment.ticksPerSecond++,
+    'unit definitions': d => d.environment.definitions.push({ id: 'check-unit', symbol: 'cu' }),
+    'unit prefixes': d =>
+      d.environment.prefixes.push({ id: 'check-prefix', symbol: 'cp', scale: 2 }),
+    'registry categories': d =>
+      d.registry.categories.push({
+        id: 'check',
+        displayName: 'Check',
+        base_unit: 'item',
+        themeColor: 'blue',
+        preferred_time_base: 'rate_per_sec',
+      }),
+    'registry overrides': d => (d.registry.overrides['item:ore'] = { unit_override: 'item' }),
+    'registry entries': d => (d.registry.entries['item:ore'] = { displayName: 'Changed' }),
+  }
+  for (const [owner, mutate] of Object.entries(mutations)) {
+    const edited = structuredClone(current)
+    mutate(edited)
+    const changed = geometryInputSnapshot(edited)
+    expect(checkGeometryInput(fixed, changed, initial), owner).toEqual({
+      inputStable: false,
+      issues: ['start: Current input differs from the applied baseline'],
+    })
+    expect(checkGeometryInput(fixed, initial, changed), owner).toEqual({
+      inputStable: false,
+      issues: ['end: Current input differs from the applied baseline'],
+    })
+  }
+  const { categories, overrides, entries } = current.registry
+  const reordered = geometryInputSnapshot({
+    ...current,
+    registry: { entries, overrides, categories },
+  })
+  expect(checkGeometryInput(fixed, initial, reordered)).toEqual({ inputStable: true, issues: [] })
+  expect(raw()).toEqual(fixed)
+})
+
+it('detects live edits from each persisted store and accepts exact restoration', async () => {
+  mount(createElement(Harness))
+  await load()
+  const fixed = raw()
+  const canvas = useCanvasStore.getState()
+  const recipes = useRecipeStore.getState()
+  const settings = useSettingsStore.getState()
+  const registry = useGlobalResourceTable.getState()
+  const edits = {
+    nodes: () => canvas.setNodes(canvas.nodes.map(node => ({ ...node, className: 'edited' }))),
+    edges: () => canvas.setEdges(canvas.edges.map(edge => ({ ...edge, label: 'edited' }))),
+    groups: () => canvas.setGroups([{ id: 'g', name: 'Group', nodeIds: ['s'] }]),
+    policies: () => canvas.setMachineOperatingUpper('r', 2),
+    recipes: () =>
+      recipes.updateRecipe('r', {
+        base_inputs: recipes.recipes.r!.base_inputs!.map(port => ({ ...port, amount: 2 })),
+      }),
+    units: () =>
+      settings.setEnvironment({
+        ...settings.units,
+        ticksPerSecond: 30,
+        definitions: [...settings.units.definitions, { id: 'check-unit', symbol: 'cu' }],
+        prefixes: [...settings.units.prefixes, { id: 'check-prefix', symbol: 'cp', scale: 2 }],
+      }),
+    categories: () => registry.updateCategory('item', { displayName: 'Changed' }),
+    overrides: () => registry.setOverride('item:ore', { unit_override: 'item' }),
+    entries: () => registry.setEntry('item:ore', { displayName: 'Changed' }),
+  }
+  for (const [owner, edit] of Object.entries(edits)) {
+    edit()
+    expect(await inspect(), owner).toMatchObject({
+      ...fixed,
+      inputStable: false,
+      issues: [
+        'start: Current input differs from the applied baseline',
+        'end: Current input differs from the applied baseline',
+      ],
+    })
+    canvas.setNodes(canvas.nodes)
+    canvas.setEdges(canvas.edges)
+    canvas.setGroups(canvas.groups)
+    canvas.setNetworkConfiguration(canvas.networkConfiguration)
+    settings.setEnvironment(settings.units)
+    recipes.loadAll(recipes.recipes)
+    registry.restore({
+      categories: registry.categories,
+      overrides: registry.overrides,
+      entries: registry.entries,
+    })
+    expect(await inspect()).toMatchObject({ ...fixed, inputStable: true })
+  }
+})
+
+it('shows staged failures with evidence from this attempt and releases the lock for retry', async () => {
+  const capture = vi.spyOn(captureOwner, 'captureDocument')
+  mount(createElement(Harness))
+  await load()
+  const fixed = raw()
+  const failures: [string, () => PersistedCanvasDocument][] = [
+    [
+      'capture: Error: injected failure',
+      () => {
+        throw new Error('injected failure')
+      },
+    ],
+    [
+      'snapshot: Error: read:',
+      () => {
+        const input = originalCapture()
+        input.ui.nodes[0]!.position.x = NaN
+        return input
+      },
+    ],
+    [
+      'snapshot: Error: manifest:',
+      () => {
+        const input = originalCapture()
+        input.ui.edges[0]!.sourceHandle = 'missing'
+        return input
+      },
+    ],
+    [
+      'snapshot: Error: Current display mode is missing/invalid',
+      () => {
+        const input = originalCapture()
+        delete input.ui.nodeDisplayMode
+        return input
+      },
+    ],
+    [
+      'snapshot: Error: Current display mode is missing/invalid',
+      () => {
+        const input = originalCapture()
+        Object.assign(input.ui, { nodeDisplayMode: 'unknown' })
+        return input
+      },
+    ],
+  ]
+  for (const [issue, fail] of failures) {
+    for (const phase of ['start', 'end'] as const) {
+      expect(await inspect()).toMatchObject({ inputStable: true })
+      capture.mockClear()
+      if (phase === 'end') capture.mockImplementationOnce(originalCapture)
+      capture.mockImplementationOnce(fail)
+      const report = await inspect()
+      const valid = phase === 'start' ? 'end' : 'start'
+      expect(capture).toHaveBeenCalledTimes(2)
+      expect(report).toMatchObject({
+        ...fixed,
+        inputStable: false,
+        issues: [expect.stringContaining(`${phase} ${issue}`)],
+        [valid]: { normalizedDocumentKey: fixed.appliedKey, inputManifest: fixed.appliedManifest },
+      })
+      expect(report).not.toHaveProperty(phase)
+      expect(document.body.textContent).toContain(`${phase} ${issue}`)
+    }
+  }
+  const differentMode = useNodeDisplayStore.getState().mode === 'compact' ? 'detailed' : 'compact'
+  capture.mockImplementationOnce(originalCapture).mockImplementationOnce(() => {
+    useNodeDisplayStore.getState().selectMode(differentMode)
+    return originalCapture()
+  })
+  expect(await inspect()).toMatchObject({
+    ...fixed,
+    inputStable: false,
+    issues: ['Display mode changed during capture'],
+    start: { normalizedDocumentKey: fixed.appliedKey },
+    end: { mode: differentMode, normalizedDocumentKey: fixed.appliedKey },
+  })
+  expect(await inspect()).toMatchObject({ ...fixed, inputStable: true })
+})
+
+it('shares the harness lock and clears observations when another load starts', async () => {
+  const capture = vi.spyOn(captureOwner, 'captureDocument')
+  mount(createElement(Harness))
+  const empty = () => required('[data-testid=geometry-input-results]').textContent
+  expect(checkButton().disabled).toBe(true)
+  expect(document.body.textContent).toContain('请先成功加载验证样例')
+  click(checkButton())
+  expect(empty()).toBe('')
+  await load({ invalid: true })
+  expect(checkButton().disabled).toBe(true)
+  expect(empty()).toBe('')
+  await load()
+  const fixed = raw()
+  capture.mockClear()
+  const displayBenchmark = vi.spyOn(benchmarks, 'benchmarkDisplayModes')
+  const browserBenchmark = vi.spyOn(benchmarks, 'benchmarkBrowser')
+  const loadButton = button('Load validation fixture')
+  capture.mockImplementationOnce(() => {
+    checkButton().click()
+    loadButton.click()
+    button('Run browser benchmark').click()
+    button('Benchmark display modes').click()
+    return originalCapture()
+  })
+  expect(await inspect()).toMatchObject({ ...fixed, inputStable: true })
+  expect(capture).toHaveBeenCalledTimes(2)
+  expect(fetch).toHaveBeenCalledTimes(1)
+  expect(browserBenchmark).not.toHaveBeenCalled()
+  expect(displayBenchmark).not.toHaveBeenCalled()
+
+  change(required('select'), 'display-stress')
+  expect(observation()).toMatchObject({ ...fixed, inputStable: true })
+  change(required('select'), 'baseline')
+  await load()
+  expect(observation()).toEqual(fixed)
+  expect(await inspect()).toMatchObject({ ...fixed, inputStable: true })
+
+  let reject!: (reason: Error) => void
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      () =>
+        new Promise((_resolve, fail) => {
+          reject = fail
+        }),
+    ),
+  )
+  click(loadButton)
+  expect(checkButton().disabled).toBe(true)
+  expect(empty()).toBe('')
+  await act(async () => reject(new Error('reload failed')))
+  expect(document.body.textContent).toContain('reload failed')
+  expect(checkButton().disabled).toBe(true)
+  expect(empty()).toBe('')
+  await load()
+  expect(observation()).toEqual(fixed)
 })

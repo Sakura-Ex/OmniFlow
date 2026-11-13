@@ -4,7 +4,9 @@ This manual harness mounts the real application with a fixture picker and option
 
 Global-port SVGs expose their persistent node-local `data-port-id` and domain `data-port-direction` (`input` or `output`). The direction selects the existing left or right glyph. Wired handles retain ReactFlow's `data-handleid` and target/source direction. These identities distinguish ports that share the same resource and display name. Global anchors use the actual circle center; the SVG box has a different center. Exact geometry collection and comparison remain planned; the current benchmark reports performance and node-array writes.
 
-The applied-input panel retains the actual fixture response SHA-256, validated source, and one complete post-load baseline. Recipe loading may register resource entries; source/applied differences remain visible in full JSON. Its topology check compares independently derived source/applied nodes, positions, ports and edges. This panel describes inputs captured during loading; it does not certify faithful file loading or browser geometry. Load diagnostics and visible JSON are implemented. Current-input checks, followed by downloads and Blob URL lifecycle, belong to the next two packages.
+The applied-input panel retains the actual fixture response SHA-256, validated source, and one complete post-load baseline. Recipe loading may register resource entries; source/applied differences remain visible in full JSON. Its topology check compares independently derived source/applied nodes, positions, ports and edges.
+
+After loading, use **校验当前已应用输入** to compare two current document captures with the fixed applied baseline. Both captures must match every persisted input except display mode, and their actual display modes must match each other. The JSON includes both validated samples and any issues. Starting a new load clears the displayed check. Report downloads and browser geometry measurements remain planned.
 
 1. Start the backend following the [README](../../README.md), with `VITE_BACKEND_URL` set to its address.
 2. Run `npm run dev` from the repository root.

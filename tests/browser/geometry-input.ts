@@ -104,3 +104,38 @@ export function geometryBaseline(
 }
 
 export type GeometryBaseline = ReturnType<typeof geometryBaseline>
+
+/** Validate one current capture and preserve its complete input identity and topology. */
+export function geometryInputSnapshot(document: PersistedCanvasDocument) {
+  const mode = actualMode(document)
+  let phase = 'read'
+  try {
+    const parsed = readCanvasDocument(document).document
+    phase = 'manifest'
+    const inputManifest = geometryManifest(parsed)
+    phase = 'key'
+    return { mode, normalizedDocumentKey: geometryInputKey(document), inputManifest }
+  } catch (error) {
+    throw new Error(`${phase}: ${String(error)}`, { cause: error })
+  }
+}
+
+export type GeometryInputSnapshot = ReturnType<typeof geometryInputSnapshot>
+
+/** Compare both validated samples with the same applied baseline. */
+export function checkGeometryInput(
+  baseline: GeometryBaseline,
+  start: GeometryInputSnapshot,
+  end: GeometryInputSnapshot,
+) {
+  const issues: string[] = []
+  if (start.mode !== end.mode) issues.push('Display mode changed during capture')
+  for (const [sample, snapshot] of [
+    ['start', start],
+    ['end', end],
+  ] as const) {
+    if (snapshot.normalizedDocumentKey !== baseline.appliedKey)
+      issues.push(`${sample}: Current input differs from the applied baseline`)
+  }
+  return { inputStable: issues.length === 0, issues }
+}

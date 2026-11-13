@@ -165,7 +165,12 @@ export default function ValidationHarness() {
               {displayBenchmark}
             </pre>
           </details>
-          <GeometryObservationPanel baseline={baseline} />
+          <GeometryObservationPanel
+            baseline={baseline}
+            capture={captureDocument}
+            busy={busy}
+            run={run}
+          />
           <p role="status">{status}</p>
         </details>
       </aside>
