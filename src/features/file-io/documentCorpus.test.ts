@@ -3,12 +3,18 @@ import type { LPRequest } from '@/common/types/lp'
 import { NODE_DISPLAY_MODES } from '@/common/types/nodeDisplay'
 import { compileNetwork } from '@/features/calculation/networkCompiler'
 import {
+  instantiateLibraryRecipe,
+  parseRecipePackage,
+} from '@/features/recipe-library/recipePackage'
+import basicLibrary from '../../../fixtures/recipes/basic-library.json?raw'
+import {
   encodeCanvasDocument,
   readCanvasDocument,
   type ParsedCanvasDocument,
 } from './canvasDocument'
 
 const groupedFixture = 'documents/grouped-long-names.json'
+const libraryFixture = 'documents/library-recipe-modifier.json'
 
 // Fixed expectations for the maintained documents. Keep the corpus and this table in sync.
 const compilerExpectations = {
@@ -130,6 +136,15 @@ const compilerExpectations = {
     objectiveNonzeros: 3,
     objectiveLayers: 2,
   },
+  [libraryFixture]: {
+    fingerprint: 'network-v1:68ca877b',
+    variables: 4,
+    equalityRows: 2,
+    inequalityRows: 0,
+    matrixNonzeros: 6,
+    objectiveNonzeros: 3,
+    objectiveLayers: 2,
+  },
 }
 
 const fixtureDirectory = '../../../fixtures/'
@@ -240,4 +255,48 @@ it.each(NODE_DISPLAY_MODES)('preserves the grouped long-name document in %s mode
     'item:plate': '分阶段热处理并经表面精整的耐腐蚀合金成品板材',
   })
   expect(compile(reopened).request).toStrictEqual(compile(document).request)
+})
+
+it('reopens library recipe instances with a shared definition and a local modifier', () => {
+  const { reopened } = roundTrip(readFixture(libraryFixture))
+  const { definitions, recipes } = encodeCanvasDocument(reopened).domain
+  expect(Object.keys(definitions)).toEqual(['d0'])
+  expect(
+    Object.fromEntries(Object.entries(recipes).map(([id, recipe]) => [id, recipe.definition])),
+  ).toEqual({
+    'crusher-standard': 'd0',
+    'crusher-slow': 'd0',
+  })
+
+  const template = parseRecipePackage(basicLibrary).package?.recipes.find(
+    recipe => recipe.id === 'crush-ore',
+  )
+  assert.isDefined(template)
+  for (const id of ['crusher-standard', 'crusher-slow']) {
+    const source = instantiateLibraryRecipe(template, id)
+    expect(reopened.domain.recipes[id]).toMatchObject({
+      recipe_id: source.recipe_id,
+      machine_name: source.machine_name,
+      system: source.system,
+      base_duration_seconds: 2,
+      base_inputs: source.base_inputs?.map(({ portId }) => ({ portId })),
+      base_outputs: source.base_outputs?.map(({ portId }) => ({ portId })),
+    })
+  }
+  expect(reopened.domain.recipes['crusher-standard']?.active_modifiers).toEqual([])
+  expect(reopened.domain.recipes['crusher-slow']?.active_modifiers).toEqual([
+    { instance_id: 'slow-cycle', definition_id: 'time_multiplier', uiState: { multiplier: 2 } },
+  ])
+
+  const model = compile(reopened)
+  expect(model.recipes['crusher-standard']?.duration_seconds).toBe(2)
+  expect(model.recipes['crusher-slow']?.duration_seconds).toBe(4)
+  const rates = (nodeId: string) =>
+    Object.fromEntries(
+      model.ports
+        .filter(port => port.nodeId === nodeId)
+        .map(port => [port.direction, port.coefficient]),
+    )
+  expect(rates('crusher-standard')).toEqual({ input: 0.5, output: 1 })
+  expect(rates('crusher-slow')).toEqual({ input: 0.25, output: 0.5 })
 })
