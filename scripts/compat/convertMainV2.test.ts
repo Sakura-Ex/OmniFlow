@@ -1,10 +1,11 @@
 import { afterEach, assert, expect, it } from 'vitest'
-import { readFile, writeFile, mkdtemp, rm } from 'node:fs/promises'
+import { copyFile, mkdir, readFile, realpath, writeFile, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { promisify } from 'node:util'
+import { fileURLToPath } from 'node:url'
 import fixture from '../../fixtures/compat/main-v2-starter.json'
 import chestLine from '../../fixtures/compat/main-v2-chest-line.json'
 import convertedChestLine from '../../fixtures/documents/main-v2-chest-line-converted.json?raw'
@@ -207,3 +208,49 @@ it('runs the standalone CLI on real main data and never overwrites its input or 
   ).rejects.toThrow('Only main version 2')
   await expect(readFile(rejected)).rejects.toThrow()
 }, 60000)
+
+it('runs the standalone SSR conversion without scanning unrelated browser entries', async () => {
+  const root = await realpath(fileURLToPath(new URL('../../', import.meta.url)))
+  const artifacts = path.join(root, 'artifacts')
+  await mkdir(artifacts, { recursive: true })
+  if ((await realpath(artifacts)) !== artifacts) throw new Error('Unexpected artifacts path')
+  const project = await mkdtemp(path.join(artifacts, 'compat-cli-'))
+  if (path.dirname(await realpath(project)) !== artifacts)
+    throw new Error('Unexpected CLI fixture path')
+  try {
+    const scripts = path.join(project, 'scripts', 'compat')
+    const src = path.join(project, 'src')
+    await mkdir(scripts, { recursive: true })
+    await mkdir(src)
+    await copyFile(
+      path.join(root, 'scripts', 'compat', 'main-v2.mjs'),
+      path.join(scripts, 'main-v2.mjs'),
+    )
+    await copyFile(path.join(root, 'vite.config.ts'), path.join(project, 'vite.config.ts'))
+    await writeFile(path.join(project, 'package.json'), '{"type":"module"}')
+    await writeFile(path.join(project, 'input.json'), '{"version":2}')
+    await writeFile(
+      path.join(project, 'unrelated.html'),
+      '<script type="module">import "unresolved-compat-browser-only"</script>',
+    )
+    await writeFile(path.join(src, 'document.ts'), 'export const document = { version: "1.0.0" }')
+    await writeFile(
+      path.join(scripts, 'convertMainV2.ts'),
+      `import { document } from '@/document'
+export const convertMainV2 = () => ({ document, warnings: [] })`,
+    )
+
+    const result = await execute(
+      process.execPath,
+      ['scripts/compat/main-v2.mjs', 'input.json', 'output.json'],
+      { cwd: project, env: { ...process.env, DEBUG: 'vite:deps' }, timeout: 10000 },
+    )
+    expect(result.stderr).not.toContain('scanning for dependencies')
+    expect(result.stderr).not.toContain('unresolved-compat-browser-only')
+    expect(JSON.parse(await readFile(path.join(project, 'output.json'), 'utf8'))).toEqual({
+      version: '1.0.0',
+    })
+  } finally {
+    await rm(project, { recursive: true, force: true })
+  }
+}, 15000)

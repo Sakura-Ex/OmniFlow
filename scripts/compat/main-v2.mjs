@@ -1,9 +1,8 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { createServer } from 'vite'
+import { loadConfigFromFile, runnerImport } from 'vite'
 
-let server
 try {
   const [input, output, ...extra] = process.argv.slice(2)
   if (!input || !output || extra.length)
@@ -21,13 +20,16 @@ try {
   const payload = JSON.parse(await fs.readFile(input, 'utf8'))
   if (payload?.version !== 2) throw new Error('Only main version 2 is supported by this converter.')
   const root = fileURLToPath(new URL('../../', import.meta.url))
-  server = await createServer({
+  const config = await loadConfigFromFile(
+    { command: 'serve', mode: 'development' },
+    path.join(root, 'vite.config.ts'),
+  )
+  const {
+    module: { convertMainV2 },
+  } = await runnerImport(path.join(root, 'scripts/compat/convertMainV2.ts'), {
     root,
-    configFile: path.join(root, 'vite.config.ts'),
-    server: { middlewareMode: true, hmr: false, watch: null },
-    appType: 'custom',
+    resolve: config?.config.resolve,
   })
-  const { convertMainV2 } = await server.ssrLoadModule('/scripts/compat/convertMainV2.ts')
   const result = convertMainV2(payload)
   // Exclusive creation also rejects aliases/symlinks to existing input files.
   await fs.writeFile(output, JSON.stringify(result.document, null, 2) + '\n', { flag: 'wx' })
@@ -36,6 +38,4 @@ try {
 } catch (error) {
   process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`)
   process.exitCode = 1
-} finally {
-  await server?.close()
 }
