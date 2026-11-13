@@ -34,6 +34,7 @@ import {
   type GeometryInputSnapshot,
 } from '../browser/geometry-input'
 import { parseGeometryReport } from '../browser/geometry-report'
+import { NODE_DISPLAY_MODES } from '../../src/common/types/nodeDisplay'
 
 // Only the unrelated App view is isolated; loader, history, stores and domain owners are real.
 vi.mock('../../src/App', () => ({ default: () => null }))
@@ -878,6 +879,164 @@ function frameSampler() {
   const read = vi.spyOn(sampler, 'readNodeGeometry').mockReturnValue(frame)
   return { frame, read }
 }
+
+function selectReports(role: string, files: File[]) {
+  const input = required<HTMLInputElement>(`input[name="${role}-files"]`)
+  expect(input.type).toBe('file')
+  expect(input.multiple).toBe(true)
+  act(() => {
+    // jsdom exposes File but cannot open the operating-system picker.
+    Object.defineProperty(input, 'files', { configurable: true, value: files })
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+}
+
+function declareConditions(role: string, ref: string) {
+  for (const [field, value] of Object.entries({
+    ref,
+    sourceSha256: ref[0]!.repeat(64),
+    osScalePercent: '125',
+    browserZoomPercent: '100',
+  })) {
+    change(required(`input[name="${role}-${field}"]`), value)
+  }
+}
+
+const compareButton = () => button('比较几何')
+const compareDownload = () => button('下载比较报告')
+const compareJson = () => required('[data-testid=geometry-comparison-results]').textContent!
+
+it('compares real selected bytes in both modes and downloads the exact evidence', async () => {
+  const { create, revoke, launch } = watchReportDownloads('node-geometry-comparison.json')
+  mount(createElement(Harness))
+  await load()
+  const { tick } = animationFrames()
+  frameSampler()
+  await act(async () => collectGeometry().click())
+  await tick(3)
+  const captured = geometryReport()
+  const makeFiles = (after: boolean, mixed: boolean) =>
+    [...NODE_DISPLAY_MODES].reverse().map(mode => {
+      const report = structuredClone(captured)
+      report.start.mode = report.end.mode = report.frame.mode = mode
+      if (after) report.completedAt = '2031-01-01T00:00:00.000Z'
+      if (mixed && mode === 'detailed') report.frame.viewport.x++
+      // The byte digest covers the original whitespace and BOM as well as the JSON.
+      const text = `\uFEFF ${JSON.stringify(report)}\r\n`
+      return {
+        file: new File([text], 'node-geometry.json'),
+        sha: createHash('sha256').update(text).digest('hex'),
+      }
+    })
+  const choose = (role: string, ref: string, after: boolean, mixed: boolean) => {
+    declareConditions(role, ref.repeat(40))
+    const entries = makeFiles(after, mixed)
+    selectReports(
+      role,
+      entries.map(({ file }) => file),
+    )
+    return entries.map(({ file, sha }, index) => ({
+      index,
+      name: file.name,
+      reportFileSha256: sha,
+    }))
+  }
+  const group = choose('same-version', 'a', false, false)
+  await act(async () => compareButton().click())
+  await eventually(() => expect(document.body.textContent).toContain('几何比较 · PASS'))
+  expect(JSON.parse(compareJson())).toMatchObject({
+    kind: 'same-version',
+    status: 'pass',
+    groups: [{ files: group }],
+    pairs: [{ expected: { fileIndices: [2] }, actual: { fileIndices: [1] } }, {}, {}],
+  })
+  launch.mockImplementationOnce(() => {
+    throw new Error('download unavailable')
+  })
+  await act(async () => compareDownload().click())
+  expect(required('[role=alert]').textContent).toContain('download unavailable')
+  await act(async () => compareDownload().click())
+  expect(document.querySelector('[role=alert]')).toBeNull()
+  await expectDownloaded(create.mock.calls.at(-1)![0], compareJson())
+
+  change(required('form select'), 'before-after')
+  expect(compareDownload().disabled).toBe(true)
+  expect(revoke.mock.calls).toEqual([['blob:geometry-1'], ['blob:geometry-2']])
+  const before = choose('before', 'a', false, true)
+  const after = choose('after', 'b', true, true)
+  await act(async () => compareButton().click())
+  await eventually(() => expect(document.body.textContent).toContain('几何比较 · INCOMPARABLE'))
+  expect(document.body.textContent).toContain('compact/detailed: viewport differs')
+  expect(document.body.textContent).toContain('抽取前 compact (#3) → 抽取后 compact (#3) · PASS')
+  expect(JSON.parse(compareJson())).toMatchObject({
+    kind: 'before-after',
+    status: 'incomparable',
+    groups: [{ files: before }, { files: after }],
+    pairs: [{ status: 'pass' }, { status: 'pass' }, { status: 'pass' }],
+  })
+  await act(async () => compareDownload().click())
+  await expectDownloaded(create.mock.calls.at(-1)![0], compareJson())
+  change(required('input[name="after-browserZoomPercent"]'), '90')
+  expect(compareDownload().disabled).toBe(true)
+  expect(document.querySelector('[data-testid=geometry-comparison-results]')).toBeNull()
+})
+
+it('reports read, digest, decoding and capture diagnostics, then retries selected files', async () => {
+  mount(createElement(Harness))
+  declareConditions('same-version', 'a'.repeat(40))
+  const broken = new File(['{'], 'invalid.json')
+  const utf8 = new File([new Uint8Array([0xff])], 'encoding.json')
+  const failed = new File(
+    [JSON.stringify({ status: 'fail', issues: ['Capture unavailable'] })],
+    'capture.json',
+  )
+  const pending = Promise.withResolvers<ArrayBuffer>()
+  const read = vi.spyOn(broken, 'arrayBuffer').mockReturnValueOnce(pending.promise)
+  const digest = vi
+    .spyOn(crypto.subtle, 'digest')
+    .mockRejectedValueOnce(new Error('digest unavailable'))
+  selectReports('same-version', [broken, utf8, failed])
+  await act(async () => compareButton().click())
+  expect(document.body.textContent).toContain('正在读取并比较几何报告')
+  expect(required<HTMLFieldSetElement>('form > fieldset').disabled).toBe(true)
+  for (const label of [
+    '比较几何',
+    '下载比较报告',
+    'Load validation fixture',
+    'Run browser benchmark',
+  ]) {
+    expect(button(label).matches(':disabled')).toBe(true)
+  }
+  await act(async () => pending.reject(new Error('read unavailable')))
+  await eventually(() => expect(document.body.textContent).toContain('几何比较 · INCOMPARABLE'))
+  expect(document.body.textContent).toContain('读取文件失败：read unavailable')
+  expect(document.body.textContent).toContain('计算文件 SHA-256失败：digest unavailable')
+  expect(document.body.textContent).toContain('采集报告：Capture unavailable')
+  expect(JSON.parse(compareJson()).groups[0].files).toMatchObject([
+    { name: 'invalid.json', reportFileSha256: null },
+    { name: 'encoding.json', reportFileSha256: null },
+    { name: 'capture.json', diagnostic: { issues: ['Capture unavailable'] } },
+  ])
+  expect(compareDownload().disabled).toBe(false)
+
+  await act(async () => compareButton().click())
+  await eventually(() => expect(document.body.textContent).toContain('解码 UTF-8失败'))
+  expect(read).toHaveBeenCalledTimes(2)
+  expect(digest).toHaveBeenCalledTimes(5)
+  const { files } = JSON.parse(compareJson()).groups[0]
+  expect(files.map((file: { reportFileSha256: string }) => file.reportFileSha256)).toEqual([
+    createHash('sha256').update('{').digest('hex'),
+    createHash('sha256')
+      .update(Buffer.from([0xff]))
+      .digest('hex'),
+    createHash('sha256')
+      .update(await failed.text())
+      .digest('hex'),
+  ])
+  selectReports('same-version', [])
+  expect(compareDownload().disabled).toBe(true)
+  expect(document.body.textContent).not.toContain('Capture unavailable')
+})
 
 it('waits for fonts and three consecutive complete stable samples, then downloads the displayed report', async () => {
   const { create, launch, revoke } = watchReportDownloads('node-geometry.json')

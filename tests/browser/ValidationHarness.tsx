@@ -6,7 +6,9 @@ import { useCanvasStore } from '../../src/features/canvas/canvas.store'
 import { useRecipeStore } from '../../src/features/recipe/recipe.store'
 import { captureDocument } from '../../src/features/file-io/captureDocument'
 import GeometryObservationPanel from './GeometryObservationPanel'
+import GeometryComparisonPanel from './GeometryComparisonPanel'
 import { geometrySource, geometryBaseline, type GeometryBaseline } from './geometry-input'
+import { reportSha256 } from './report-sha256'
 import { replaceDocument } from '../../src/features/file-io/replaceDocument'
 import { createHistory } from '../../src/common/utils/history'
 import {
@@ -66,10 +68,7 @@ export default function ValidationHarness() {
       const response = await fetch(new URL(`../../fixtures/canvas/${name}.json`, import.meta.url))
       if (!response.ok) throw new Error(`Fixture load failed: ${response.status}`)
       const bytes = await response.arrayBuffer()
-      const digest = await crypto.subtle.digest('SHA-256', bytes)
-      const sha256 = Array.from(new Uint8Array(digest), byte =>
-        byte.toString(16).padStart(2, '0'),
-      ).join('')
+      const sha256 = await reportSha256(bytes)
       const { document } = readCanvasDocument(JSON.parse(new TextDecoder().decode(bytes)))
       const source = geometrySource(name, sha256, document)
       const store = useCanvasStore.getState()
@@ -110,7 +109,9 @@ export default function ValidationHarness() {
           bottom: 12,
           left: 12,
           zIndex: 50,
-          maxWidth: 500,
+          maxWidth: 'min(500px, calc(100vw - 24px))',
+          maxHeight: 'calc(100vh - 24px)',
+          overflow: 'auto',
           background: '#fff',
           color: '#111',
           border: '2px solid #334155',
@@ -172,6 +173,7 @@ export default function ValidationHarness() {
             busy={busy}
             run={run}
           />
+          <GeometryComparisonPanel busy={busy} run={run} />
           <p role="status">{status}</p>
         </details>
       </aside>

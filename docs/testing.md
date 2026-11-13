@@ -225,6 +225,8 @@ Use the [browser harness](../tests/browser/README.md) for repeatable UI scenario
 
 `geometry-report.test.ts` validates v1 geometry observations against a reconstructed saved document and its complete node, port and edge inventory. The applied-input suite passes the harness's exported geometry JSON through the same parser. These checks cover the report contract and diagnostic retention. Browser layout and native file selection and downloads require manual checks.
 
+`geometry-input.test.ts` also exercises both comparison modes through the harness file input and shared comparator. It verifies raw-file hashes, visible diagnostics, stale result removal, failure recovery and the exact JSON passed to the download. The [browser harness guide](../tests/browser/README.md) covers native selection and saving.
+
 `node-geometry-observation.test.ts` mounts React Flow with the real shared node frame, a wired handle and the global port glyph. With controlled browser rectangles it checks flow coordinates across pan and zoom, the actual circle center and exact node and port inventory. This contract covers one DOM measurement; browser pixels and stable report collection require separate checks.
 
 Keep transient measurements under ignored `artifacts/`:

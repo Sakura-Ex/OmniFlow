@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import type { PersistedCanvasDocument } from '../../src/features/file-io/canvasDocument'
 import {
   checkGeometryInput,
@@ -7,6 +7,7 @@ import {
   type GeometryInputSnapshot,
 } from './geometry-input'
 import { stableNodeGeometry } from './geometry-frames'
+import { useReportDownload } from './report-download'
 
 interface InputObservation {
   capturedAt: string
@@ -57,35 +58,7 @@ export default function GeometryObservationPanel({
     reportError?: string
   } | null>(null)
   const measured = measurement?.baseline === baseline ? measurement : null
-  const downloadUrl = useRef<string | null>(null)
-  const clearDownload = useCallback(() => {
-    if (downloadUrl.current !== null) {
-      URL.revokeObjectURL(downloadUrl.current)
-      downloadUrl.current = null
-    }
-  }, [])
-  useLayoutEffect(() => clearDownload, [baseline, clearDownload])
-
-  const downloadReport = (json: string, filename: string) => {
-    let phase = '创建下载地址'
-    try {
-      downloadUrl.current = URL.createObjectURL(new Blob([json], { type: 'application/json' }))
-      phase = '触发下载'
-      const link = document.createElement('a')
-      link.href = downloadUrl.current
-      link.download = filename
-      link.hidden = true
-      document.body.append(link)
-      try {
-        link.click()
-      } finally {
-        link.remove()
-      }
-    } catch (error) {
-      clearDownload()
-      return `${phase}失败：${String(error)}`
-    }
-  }
+  const { clearDownload, downloadReport } = useReportDownload(baseline)
 
   const inspect = (download: boolean) => {
     if (!baseline) return
