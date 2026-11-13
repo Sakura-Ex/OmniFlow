@@ -10,6 +10,7 @@ import { createScenarioSnapshot } from './scenarioSnapshots'
 import { readCanvasDocument } from './canvasDocument'
 import { applyDocumentSnapshot } from './replaceDocument'
 import fixture from '../../../fixtures/canvas/cost-alternatives.json'
+import scenarioFixture from '../../../fixtures/documents/scenario-applied.json'
 
 const capture = () => captureDocumentSnapshot(useCanvasStore.getState())
 const initial = capture()
@@ -69,6 +70,23 @@ it('rolls back nodes, recipes, units and display when application fails midway',
   ).toThrow('normalization failed')
   expect(captureDocument()).toEqual(before)
   expect(history.canUndo()).toBe(false)
+})
+
+it('captures the maintained scenario document after applying it to a different canvas', () => {
+  const baseline = createScenarioSnapshot('Baseline', readCanvasDocument(fixture).document)
+  const scenario = createScenarioSnapshot(
+    'Fixed cooling installation',
+    readCanvasDocument(scenarioFixture).document,
+  )
+  const history = createHistory({ capture, restore })
+  applyDocumentSnapshot(baseline.document, history.commit, adapters())
+  const before = captureDocument()
+  applyDocumentSnapshot(scenario.document, history.commit, adapters())
+  expect(captureDocument()).toEqual(scenarioFixture)
+  history.undo()
+  expect(captureDocument()).toEqual(before)
+  history.redo()
+  expect(captureDocument()).toEqual(scenarioFixture)
 })
 
 it('validates saved content before entering the document transaction', () => {

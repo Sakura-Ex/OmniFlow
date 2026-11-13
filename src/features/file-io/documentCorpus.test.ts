@@ -1,6 +1,7 @@
 import { assert, expect, it } from 'vitest'
 import type { LPRequest } from '@/common/types/lp'
 import { NODE_DISPLAY_MODES } from '@/common/types/nodeDisplay'
+import { portKey } from '@/common/utils/portAddress'
 import { compileNetwork } from '@/features/calculation/networkCompiler'
 import {
   instantiateLibraryRecipe,
@@ -15,6 +16,7 @@ import {
 
 const groupedFixture = 'documents/grouped-long-names.json'
 const libraryFixture = 'documents/library-recipe-modifier.json'
+const scenarioFixture = 'documents/scenario-applied.json'
 
 // Fixed expectations for the maintained documents. Keep the corpus and this table in sync.
 const compilerExpectations = {
@@ -143,6 +145,15 @@ const compilerExpectations = {
     inequalityRows: 0,
     matrixNonzeros: 6,
     objectiveNonzeros: 3,
+    objectiveLayers: 2,
+  },
+  [scenarioFixture]: {
+    fingerprint: 'network-v1:7da909ba',
+    variables: 3,
+    equalityRows: 2,
+    inequalityRows: 1,
+    matrixNonzeros: 5,
+    objectiveNonzeros: 2,
     objectiveLayers: 2,
   },
 }
@@ -299,4 +310,57 @@ it('reopens library recipe instances with a shared definition and a local modifi
     )
   expect(rates('crusher-standard')).toEqual({ input: 0.5, output: 1 })
   expect(rates('crusher-slow')).toEqual({ input: 0.25, output: 0.5 })
+})
+
+it('reopens a scenario with fixed cooling loads and a qualified state endpoint', () => {
+  const { reopened } = roundTrip(readFixture(scenarioFixture))
+  const { machines, ports } = reopened.networkConfiguration
+  const installed = portKey('r', 'installed-cooling')
+  const running = portKey('r', 'running-cooling')
+  const state = portKey('reservoir', 'level')
+  const stateInput = portKey('r', 'level')
+  expect(machines).toEqual({ r: { installed: 3, existing: 1, operatingUpper: 2 } })
+  for (const key of [installed, running]) {
+    expect(ports[key]).toStrictEqual({
+      scopeId: 'document',
+      busId: 'cooling-pool',
+      semantics: { kind: 'capacity', available: 7 },
+    })
+  }
+  for (const key of [state, stateInput]) {
+    expect(ports[key]).toStrictEqual({
+      scopeId: 'document',
+      busId: 'default',
+      semantics: { kind: 'state', actual: 2, minimum: 1, maximum: 3 },
+    })
+  }
+
+  const model = compile(reopened)
+  const operation = model.request.variables.findIndex(variable => variable.id === 'operation:r')
+  expect(model.request.variables[operation]).toEqual({ id: 'operation:r', lower: 0, upper: 2 })
+  expect(model.request.inequalities).toEqual({
+    row_ids: ['capacity:0'],
+    rhs: [1],
+    entries: [{ row: 0, col: operation, value: 1 }],
+  })
+  expect(model.provenance.rows['capacity:0']).toMatchObject({
+    kind: 'capacity',
+    portKeys: [installed, running],
+  })
+  expect(model.ports.find(port => port.key === installed)).toMatchObject({
+    coefficient: 2,
+    constant: 6,
+    variable: null,
+    unit: [{ baseUnitId: 'L', exponent: 1 }],
+  })
+  expect(model.nets.find(net => net.semantics === 'state')?.ports).toEqual([stateInput, state])
+  expect(model.ports.find(port => port.key === state)).toMatchObject({
+    coefficient: 2,
+    variable: null,
+    unit: [{ baseUnitId: 'L', exponent: 1 }],
+  })
+  expect(Object.values(model.provenance.rows).flatMap(row => row.portKeys)).not.toContain(state)
+
+  ports[state]!.semantics = { kind: 'state', actual: 4, minimum: 1, maximum: 3 }
+  expect(() => compile(reopened)).toThrow(new Error(`Fixed state requirement failed: ${state}`))
 })
