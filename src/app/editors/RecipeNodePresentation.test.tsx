@@ -1,0 +1,204 @@
+// @vitest-environment jsdom
+import { act } from 'react'
+import { ReactFlowProvider } from 'reactflow'
+import { afterEach, expect, it, vi } from 'vitest'
+import { fixtureValue } from '../../../fixtures/assertions'
+import { compilerFixture } from '../../../fixtures/compiler/cases'
+import { click, mount, required } from '../../../tests/helpers/reactDom'
+import { DocumentEditProvider } from '@/common/components/DocumentEditContext'
+import { t } from '@/common/i18n'
+import type { GraphNodeOf } from '@/common/types/graphNode'
+import type { NodeDisplayMode } from '@/common/types/nodeDisplay'
+import type { ActiveModifier } from '@/common/types/recipe'
+import { PlanningEditorProvider } from '@/features/calculation/contexts/PlanningEditorContext'
+import { RecipeNode } from '@/features/canvas/components/RecipeNode'
+import { RecipeEditorProvider } from '@/features/recipe/contexts/RecipeEditorContext'
+import { useRecipeStore } from '@/features/recipe/recipe.store'
+import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
+import { useNodeDisplayStore } from '@/features/settings/nodeDisplay.store'
+import { useSettingsStore } from '@/features/settings/settings.store'
+
+const initial = {
+  recipes: useRecipeStore.getState(),
+  registry: useGlobalResourceTable.getState(),
+  mode: useNodeDisplayStore.getState().mode,
+}
+
+afterEach(() =>
+  act(() => {
+    useRecipeStore.setState(initial.recipes, true)
+    useGlobalResourceTable.getState().restore(initial.registry)
+    useNodeDisplayStore.getState().restoreMode(initial.mode)
+  }),
+)
+
+/** Mount the card with distinct installation, operation and throughput results.
+ * @param mode - Document display mode before mounting.
+ * @param modifiers - Configured modifier instances in pipeline order.
+ * @returns The authoritative recipe installed by the store.
+ */
+function mountRecipe(mode: NodeDisplayMode, modifiers: ActiveModifier[] = []) {
+  const recipe = fixtureValue(compilerFixture().recipes.r)
+  const saved = useRecipeStore.getState().setRecipe('r', {
+    ...recipe,
+    duration_seconds: 2,
+    inputs: [
+      ...recipe.inputs,
+      { portId: 'bus', category: 'item', id: 'catalyst', amount: 1, routing_mode: 'global' },
+    ],
+    outputs: [{ ...fixtureValue(recipe.outputs[0]), amount: 8, probability: 0.375 }],
+    active_modifiers: modifiers,
+  })
+  useNodeDisplayStore.getState().restoreMode(mode)
+  const data: GraphNodeOf<'recipeNode'>['data'] = {
+    planned_installed: 4,
+    operating_equivalent: 2.5,
+    utilization: 0.625,
+    port_throughputs: { in: 6 },
+  }
+  mount(
+    <ReactFlowProvider>
+      <DocumentEditProvider value={action => action()}>
+        <PlanningEditorProvider value={vi.fn()}>
+          <RecipeEditorProvider value={{ onEdit: vi.fn(), onAutoFill: vi.fn() }}>
+            <RecipeNode
+              id="r"
+              data={data}
+              selected={false}
+              isConnectable={true}
+              xPos={0}
+              yPos={0}
+              zIndex={0}
+              dragging={false}
+              type="recipeNode"
+            />
+          </RecipeEditorProvider>
+        </PlanningEditorProvider>
+      </DocumentEditProvider>
+    </ReactFlowProvider>,
+  )
+  return saved
+}
+
+const buttonLabel = (label: string) => `button[aria-label="${label}"]`
+const portDetails = () => buttonLabel(`plate · ${t('canvas.nodeDetails')}`)
+const inputRate = () => `[aria-label^="${t('canvas.actualPrefix')} 6 "]`
+
+const portRow = (id: string) => required(`li:has(> [data-handleid="${id}"])`)
+
+it('shows installation and resource identities in compact mode', () => {
+  mountRecipe('compact')
+  const overview = required('article[data-display-mode="compact"] section[data-density]')
+  expect(overview.textContent).toContain(t('recipeDisplay.installed'))
+  expect(overview.querySelector('strong')?.textContent).toBe('4')
+  expect(overview.textContent).not.toContain(`${t('canvas.running')} 2.5`)
+  expect(portRow('in').textContent).toContain('ore')
+  expect(portRow('out').textContent).toContain('plate')
+  expect(portRow('in').hasAttribute('data-actual')).toBe(false)
+  expect(portRow('in').querySelector(inputRate())).toBeNull()
+  expect(document.querySelector(portDetails())).toBeNull()
+  expect(required<HTMLInputElement>(`input[aria-label="${t('recipeDisplay.upper')}"]`).value).toBe(
+    '',
+  )
+})
+
+it('adds operating count and verified throughput in standard mode', () => {
+  mountRecipe('standard')
+  const overview = required('article[data-display-mode="standard"] section[data-density]')
+  expect(overview.textContent).toContain(`${t('canvas.running')} 2.5`)
+  expect(overview.textContent).not.toContain(t('canvas.utilization'))
+  expect(portRow('in').querySelector(inputRate())?.textContent).toContain('6')
+  expect(portRow('out').querySelector(`[aria-label="${t('shell.idle')}"]`)?.textContent).toContain(
+    '—',
+  )
+  expect(document.querySelector(portDetails())).toBeNull()
+})
+
+it('adds utilization and opens the resource coefficient and chance details in detailed mode', () => {
+  mountRecipe('detailed')
+  const overview = required('article[data-display-mode="detailed"] section[data-density]')
+  expect(overview.textContent).toContain(`${t('canvas.utilization')} 62.5 %`)
+  const item = fixtureValue(
+    useSettingsStore.getState().units.definitions.find(unit => unit.id === 'item'),
+  )
+  const chance = t('recipeDisplay.probability', { value: '37.5 %' })
+  const details = `${t('canvas.perMachine')} x3 ${item.symbol} · ${chance}`
+  expect(portRow('out').querySelector(`[title="${details}"]`)?.textContent).toBe(details)
+  click(required<HTMLButtonElement>(portDetails()))
+  const dialog = required<HTMLDialogElement>('dialog[open]')
+  expect(dialog.querySelector('header strong')?.textContent).toBe('plate')
+  expect(Array.from(dialog.querySelectorAll('p'), paragraph => paragraph.textContent)).toEqual([
+    details,
+    t('shell.idle'),
+  ])
+})
+
+it('keeps wired handles, the global port and recipe authority across mode switches', () => {
+  const saved = mountRecipe('compact')
+  const input = required('[data-handleid="in"].target')
+  const output = required('[data-handleid="out"].source')
+  const global = required('svg[data-port-id="bus"][data-port-direction="input"]')
+  for (const mode of ['standard', 'detailed', 'compact'] as const) {
+    act(() => useNodeDisplayStore.getState().restoreMode(mode))
+    expect(required('article').getAttribute('data-display-mode')).toBe(mode)
+    expect(required('[data-handleid="in"].target')).toBe(input)
+    expect(required('[data-handleid="out"].source')).toBe(output)
+    expect(required('svg[data-port-id="bus"][data-port-direction="input"]')).toBe(global)
+    expect(document.querySelector('[data-handleid="bus"]')).toBeNull()
+    expect(useRecipeStore.getState().recipes.r).toBe(saved)
+  }
+})
+
+const timeModifiers = (count: number): ActiveModifier[] =>
+  Array.from({ length: count }, (_, index) => ({
+    instance_id: `time-${index + 1}`,
+    definition_id: 'time_multiplier',
+    uiState: { multiplier: index + 1 },
+  }))
+
+const titleBadges = (count: number) =>
+  Array.from(
+    required(
+      `h2 + ol[aria-label="${t('recipeDisplay.modifiers', { count })}"]`,
+    ).querySelectorAll<HTMLButtonElement>(':scope > li > button'),
+  )
+
+const badgeLabel = (position: number) =>
+  t('canvas.modifierPosition', { position, name: t('editor.timeMultiplier') })
+
+it('shows four ordered modifier badges directly beside the recipe title', () => {
+  mountRecipe('compact', timeModifiers(4))
+  expect(titleBadges(4).map(button => button.getAttribute('aria-label'))).toEqual(
+    [1, 2, 3, 4].map(badgeLabel),
+  )
+  click(required<HTMLButtonElement>(buttonLabel(badgeLabel(4))))
+  expect(required('[role="tooltip"]:not([hidden])').textContent).toContain(
+    `${t('editor.timeMultiplier')}: 4`,
+  )
+})
+
+it('opens and closes the +2 overflow dialog with all five ordered configurations', () => {
+  mountRecipe('compact', timeModifiers(5))
+  const overflowLabel = t('canvas.moreModifiers', { count: 5 })
+  expect(titleBadges(5).map(button => button.getAttribute('aria-label'))).toEqual([
+    ...[1, 2, 3].map(badgeLabel),
+    overflowLabel,
+  ])
+  const overflow = required<HTMLButtonElement>(buttonLabel(overflowLabel))
+  expect(overflow.textContent).toBe('+2')
+  expect(document.querySelector('dialog[open]')).toBeNull()
+  click(overflow)
+  const dialog = required<HTMLDialogElement>('dialog[open]')
+  expect(dialog.querySelector('header strong')?.textContent).toBe(
+    t('recipeDisplay.modifiers', { count: 5 }),
+  )
+  expect(Array.from(dialog.querySelectorAll('ol > li dd'), value => value.textContent)).toEqual([
+    '1',
+    '2',
+    '3',
+    '4',
+    '5',
+  ])
+  click(required<HTMLButtonElement>(`dialog[open] ${buttonLabel(t('canvas.close'))}`))
+  expect(dialog.open).toBe(false)
+})
