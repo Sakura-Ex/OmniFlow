@@ -221,7 +221,7 @@ export function RecoverySnapshotsDialog({
       <button
         disabled={busy || loading}
         onClick={() => {
-          void refresh()
+          refresh()
         }}
       >
         {t('recovery.refresh')}

@@ -360,7 +360,7 @@ describe('Default L1 type-aware lint', () => {
     expect(auditConfig).toBe(config)
   })
 
-  it('checks unsafe and safe TS/TSX files together through the default CLI', async () => {
+  it('checks blocking rules and the strict advisory through the real CLI', async () => {
     const artifacts = join(root, 'artifacts')
     await mkdir(artifacts, { recursive: true })
     const fixture = await mkdtemp(join(artifacts, 'eslint-l1-contract-'))
@@ -370,6 +370,7 @@ describe('Default L1 type-aware lint', () => {
       for (const file of [
         'eslint.config.js',
         'eslint.audit.config.js',
+        'eslint.strict.config.js',
         'tsconfig.app.json',
         'tsconfig.audit.json',
         'package.json',
@@ -379,13 +380,15 @@ describe('Default L1 type-aware lint', () => {
       const scripts = JSON.parse(await readFile(join(fixture, 'package.json'), 'utf8')).scripts
       expect(scripts.lint).toBe('eslint .')
       expect(scripts['audit:lint']).toBe('eslint src --config eslint.audit.config.js')
+      expect(scripts['lint:strict']).toBe('eslint src --config eslint.strict.config.js')
       const cases = [
         { file: 'src/common/utils/unsafe.ts', unsafe: true },
         { file: 'src/common/components/Unsafe.tsx', unsafe: true },
         { file: 'src/common/utils/safe.ts', unsafe: false },
         { file: 'src/common/components/Safe.tsx', unsafe: false },
       ]
-      const unsafeSource = 'export const parsed: { name: string } = JSON.parse("{}")\n'
+      const unsafeSource =
+        'export const parsed: { name: string } = JSON.parse("{}")\nvoid console.log(parsed)\n'
       const safeSource =
         [
           'export const parsed: unknown = JSON.parse("{}")',
@@ -398,13 +401,18 @@ describe('Default L1 type-aware lint', () => {
         await writeFile(target, item.unsafe ? unsafeSource : safeSource)
       }
       // Real disk files are required: the CLI's single-run typed program can ignore stdin edits.
-      const lint = () =>
+      const lint = (script: string) =>
         spawnSync(
           process.execPath,
-          [join(root, 'node_modules/eslint/bin/eslint.js'), '.', '--format', 'json'],
+          [
+            join(root, 'node_modules/eslint/bin/eslint.js'),
+            ...script.split(' ').slice(1),
+            '--format',
+            'json',
+          ],
           { cwd: fixture, encoding: 'utf8' },
         )
-      const mixed = lint()
+      const mixed = lint(scripts.lint)
       expect(mixed.error).toBeUndefined()
       expect(mixed.status, mixed.stderr || mixed.stdout).toBe(1)
       const results = JSON.parse(mixed.stdout)
@@ -422,6 +430,10 @@ describe('Default L1 type-aware lint', () => {
                 ruleId: '@typescript-eslint/no-unsafe-assignment',
                 severity: 2,
               }),
+              expect.objectContaining({
+                ruleId: '@typescript-eslint/no-meaningless-void-operator',
+                severity: 2,
+              }),
             ]),
           )
         } else {
@@ -430,7 +442,7 @@ describe('Default L1 type-aware lint', () => {
       }
       for (const item of cases.filter(item => item.unsafe))
         await writeFile(join(fixture, item.file), safeSource)
-      const safe = lint()
+      const safe = lint(scripts.lint)
       expect(safe.error).toBeUndefined()
       expect(safe.status, safe.stderr || safe.stdout).toBe(0)
       const safeResults = JSON.parse(safe.stdout)
@@ -442,6 +454,50 @@ describe('Default L1 type-aware lint', () => {
           expect.objectContaining({ errorCount: 0, warningCount: 0, fatalErrorCount: 0 }),
         ])
       }
+
+      const strictProbe = 'src/common/utils/strict.ts'
+      const strictSource = [
+        'export const allowed = (count: number, ready: boolean) => `${count}:${ready}`',
+        'export const shorthand = () => console.log("allowed")',
+        'export const ignored = void console.log("redundant")',
+        'export const nullish = (value: string | undefined) => `${value}`',
+        'export const regex = (value: RegExp) => `${value}`',
+        'export const untyped = () => `${JSON.parse("{}")}`',
+      ].join('\n')
+      await writeFile(join(fixture, strictProbe), strictSource + '\n')
+      await writeFile(join(fixture, 'outside.ts'), strictSource + '\n')
+      const strict = lint(scripts['lint:strict'])
+      expect(strict.error).toBeUndefined()
+      expect(strict.status, strict.stderr || strict.stdout).toBe(1)
+      const strictResults = JSON.parse(strict.stdout)
+      expect(strictResults.map((result: { filePath: string }) => result.filePath).sort()).toEqual(
+        [...cases.map(item => item.file), strictProbe].map(file => join(fixture, file)).sort(),
+      )
+      expect(
+        strictResults.every((result: { fatalErrorCount: number }) => result.fatalErrorCount === 0),
+      ).toBe(true)
+      for (const item of cases) {
+        const result = strictResults.find(
+          (result: { filePath: string }) => result.filePath === join(fixture, item.file),
+        )
+        expect(result.messages, item.file).toContainEqual(
+          expect.objectContaining({
+            ruleId: '@typescript-eslint/no-non-null-assertion',
+            severity: 2,
+          }),
+        )
+      }
+      const strictMessages = strictResults.find(
+        (result: { filePath: string }) => result.filePath === join(fixture, strictProbe),
+      ).messages
+      expect(
+        strictMessages.map(({ line, ruleId }: { line: number; ruleId: string }) => [line, ruleId]),
+      ).toEqual([
+        [3, '@typescript-eslint/no-meaningless-void-operator'],
+        [4, '@typescript-eslint/restrict-template-expressions'],
+        [5, '@typescript-eslint/restrict-template-expressions'],
+        [6, '@typescript-eslint/restrict-template-expressions'],
+      ])
     } finally {
       await rm(fixture, { recursive: true, force: true })
     }

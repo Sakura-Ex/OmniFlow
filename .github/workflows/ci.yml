@@ -71,7 +71,9 @@ jobs:
           name: playwright-traces
           path: artifacts/playwright/test-results/**/trace.zip
           if-no-files-found: ignore
-      # Strict TypeScript debt remains advisory; L1 ESLint blocks in quality:check.
+      - name: Strict ESLint audit
+        continue-on-error: true
+        run: npm run lint:strict
       - name: Strict type audit
         continue-on-error: true
         run: npm run audit:types

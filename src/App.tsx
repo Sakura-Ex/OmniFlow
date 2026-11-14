@@ -214,7 +214,7 @@ export default function App() {
     clearProblemLocation,
     closeLocalDocuments: () => file.closeLocalDocuments(),
     resetViewport: () => {
-      void reactFlowRef.current?.setViewport({ x: 0, y: 0, zoom: 1 })
+      reactFlowRef.current?.setViewport({ x: 0, y: 0, zoom: 1 })
     },
     normalizeCanvasNode,
     resetSystemStats,
@@ -259,7 +259,7 @@ export default function App() {
         void reactFlowRef.current?.fitView(options)
       },
       zoomTo: zoom => {
-        void reactFlowRef.current?.zoomTo(zoom)
+        reactFlowRef.current?.zoomTo(zoom)
       },
     },
     promptGroupName: initialName => window.prompt(t('workspace.groupName'), initialName),

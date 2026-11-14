@@ -18,7 +18,7 @@ export function LocalizedFlowControls() {
         aria-label={t('shell.zoomIn')}
         disabled={maxZoomReached}
         onClick={() => {
-          void zoomIn()
+          zoomIn()
         }}
       >
         <Icon name="plus" />
@@ -29,7 +29,7 @@ export function LocalizedFlowControls() {
         aria-label={t('shell.zoomOut')}
         disabled={minZoomReached}
         onClick={() => {
-          void zoomOut()
+          zoomOut()
         }}
       >
         <Icon name="minus" />

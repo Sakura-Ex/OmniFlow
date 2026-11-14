@@ -266,7 +266,7 @@ function Harness({ calculate = async () => {} }: { calculate?: () => Promise<voi
         void flow.current.fitView(options)
       },
       zoomTo: zoom => {
-        void flow.current.zoomTo(zoom)
+        flow.current.zoomTo(zoom)
       },
     },
     promptGroupName: initialName => window.prompt(t('workspace.groupName'), initialName),

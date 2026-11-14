@@ -214,7 +214,7 @@ export function useWorkspace({
     if (!instance || !members.length) return
     previousView.current ??= instance.getViewport()
     setCanReturn(true)
-    if (viewport) void instance.setViewport(viewport)
+    if (viewport) instance.setViewport(viewport)
     else void instance.fitView({ nodes: members, padding, maxZoom: 1 })
   }
   const locate = (id: string) => locateNodes(id, 0.6)
@@ -224,7 +224,7 @@ export function useWorkspace({
     })
   const locateMany = (ids: string[], viewport?: Viewport) => locateNodes(ids, 0.3, viewport)
   const returnView = () => {
-    if (previousView.current) void flow.current?.setViewport(previousView.current)
+    if (previousView.current) flow.current?.setViewport(previousView.current)
     previousView.current = null
     setCanReturn(false)
   }

@@ -102,6 +102,7 @@ export default defineConfig([
       },
     },
     rules: {
+      '@typescript-eslint/no-meaningless-void-operator': 'error',
       'boundaries/no-unknown': 'error',
       'boundaries/no-unknown-files': 'error',
       // The boundary resolver requires literal specifiers, including for lazy dependencies.
