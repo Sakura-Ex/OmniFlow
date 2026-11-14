@@ -97,7 +97,10 @@ it.each([
 
 it('waits for missing or unmeasured members rather than drawing a partial group', () => {
   const groups = [{ id: 'g', name: 'Group', nodeIds: ['a', 'b'] }]
+  const unpositioned = node('b')
+  Reflect.deleteProperty(unpositioned, 'position')
   expect(groupFrames(groups, [node('a')])).toEqual([])
+  expect(groupFrames(groups, [node('a'), unpositioned])).toEqual([])
   expect(groupFrames(groups, [node('a'), { ...node('b'), width: undefined }])).toEqual([])
   expect(groupFrames(groups, [node('a'), node('b')])).toHaveLength(1)
   expect(groupFrames([], [node('a')])).toEqual([])
@@ -106,6 +109,7 @@ it('waits for missing or unmeasured members rather than drawing a partial group'
 it('rejects overflowing member bounds or complete envelopes before producing CSS coordinates', () => {
   const groups = [{ id: 'g', name: 'Extreme', nodeIds: ['a', 'b'] }]
   expect(groupFrames(groups, [node('a', 1e308, 0, 1e308), node('b')])).toEqual([])
+  expect(groupFrames(groups, [node('a', 0, 1e308, 100, 1e308), node('b')])).toEqual([])
   expect(groupFrames(groups, [node('a', -1e308), node('b', 1e308)])).toEqual([])
   expect(groupFrames(groups, [node('a', 0, -1e308), node('b', 0, 1e308)])).toEqual([])
 })

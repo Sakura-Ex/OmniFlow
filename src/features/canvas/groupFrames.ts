@@ -1,4 +1,5 @@
 import type { Node } from 'reactflow'
+import { hasMeasuredOutline } from './measuredGeometry'
 import type { NodeGroup } from './nodeGroups'
 
 /** Measured node outlines keep this gap from the frame sides and bottom. */
@@ -40,27 +41,14 @@ export function groupFrames(groups: readonly NodeGroup[], nodes: readonly Node[]
       complete = true
     for (const id of group.nodeIds) {
       const node = byId.get(id)
-      if (
-        !node ||
-        node.hidden ||
-        node.parentNode ||
-        node.parentId ||
-        !Number.isFinite(node.width) ||
-        !Number.isFinite(node.height) ||
-        node.width! <= 0 ||
-        node.height! <= 0 ||
-        !Number.isFinite(node.position?.x) ||
-        !Number.isFinite(node.position?.y) ||
-        !Number.isFinite(node.position.x + node.width!) ||
-        !Number.isFinite(node.position.y + node.height!)
-      ) {
+      if (!node || node.hidden || node.parentNode || node.parentId || !hasMeasuredOutline(node)) {
         complete = false
         break
       }
       left = Math.min(left, node.position.x)
       top = Math.min(top, node.position.y)
-      right = Math.max(right, node.position.x + node.width!)
-      bottom = Math.max(bottom, node.position.y + node.height!)
+      right = Math.max(right, node.position.x + node.width)
+      bottom = Math.max(bottom, node.position.y + node.height)
       if (node.selected) selectedCount++
     }
     if (!complete) continue

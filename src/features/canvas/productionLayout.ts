@@ -1,6 +1,7 @@
 import { stronglyConnectedComponents } from '@/common/utils/stronglyConnectedComponents'
 import { internalsSymbol, Position, type Edge, type Node } from 'reactflow'
 import { arrangeNodes, type LayoutResult } from './manualLayout'
+import { hasMeasuredOutline } from './measuredGeometry'
 import type { NodeGroup } from './nodeGroups'
 
 /** Production axis; existing callers retain left-to-right placement by default. */
@@ -64,20 +65,13 @@ export function arrangeProduction<T extends Node>(
         ? (renderer?.positionAbsolute ?? node.positionAbsolute)
         : node.position
     if (!position) return { ok: false, reason: 'locked' }
-    const width = renderer?.width ?? node.width,
-      height = renderer?.height ?? node.height
-    if (
-      !Number.isFinite(width) ||
-      !Number.isFinite(height) ||
-      width! <= 0 ||
-      height! <= 0 ||
-      !Number.isFinite(position.x) ||
-      !Number.isFinite(position.y) ||
-      !Number.isFinite(position.x + width!) ||
-      !Number.isFinite(position.y + height!)
-    )
-      return { ok: false, reason: 'dimensions' }
-    obstacles.push({ position, width: width!, height: height! })
+    const obstacle = {
+      position,
+      width: renderer?.width ?? node.width,
+      height: renderer?.height ?? node.height,
+    }
+    if (!hasMeasuredOutline(obstacle)) return { ok: false, reason: 'dimensions' }
+    obstacles.push(obstacle)
   }
   const wires = edges.filter(edge => byId.has(edge.source) && byId.has(edge.target))
   const outgoing = new Map(selected.map(node => [node.id, new Set<string>()]))

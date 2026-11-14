@@ -68,6 +68,14 @@ describe('manual layout', () => {
     })
   })
 
+  it.each([
+    { x: NaN, y: 0 },
+    { x: 0, y: Infinity },
+  ])('rejects a nonfinite selection position %j', ({ x, y }) => {
+    const nodes = [node('a', x, y, 100, 80), node('b', 0, 0, 100, 80)]
+    expect(arrangeNodes(nodes, 'left')).toEqual({ ok: false, reason: 'dimensions' })
+  })
+
   it.each<ManualLayoutAction>([
     'left',
     'center',
@@ -87,6 +95,26 @@ describe('manual layout', () => {
     expect(arrangeNodes(nodes, action)).toEqual({ ok: false, reason: 'dimensions' })
     expect(nodes).toEqual(before)
   })
+
+  it.each(['left', 'top'] as const)(
+    'allows an overflowing outline on the other axis for %s',
+    action => {
+      const extreme =
+        action === 'left'
+          ? node('extreme', 20, 1e308, 100, 1e308)
+          : node('extreme', 1e308, 20, 1e308, 100)
+      const anchor = node('anchor', 0, 0, 100, 100)
+      const nodes = [extreme, anchor]
+      const before = structuredClone(nodes)
+      const position = action === 'left' ? { x: 0, y: 1e308 } : { x: 1e308, y: 0 }
+
+      expect(arrangeNodes(nodes, action)).toEqual({
+        ok: true,
+        nodes: [{ ...extreme, position }, anchor],
+      })
+      expect(nodes).toEqual(before)
+    },
+  )
 
   it.each<ManualLayoutAction>(['center', 'middle', 'horizontal', 'vertical'])(
     'rejects intermediate arithmetic overflow for %s even with finite outlines',

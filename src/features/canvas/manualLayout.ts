@@ -1,4 +1,5 @@
 import type { Node } from 'reactflow'
+import { hasMeasuredDimensions, type MeasuredDimensions } from './measuredGeometry'
 
 /** Supported outline alignments and equal-gap distributions. */
 export type ManualLayoutAction =
@@ -24,14 +25,11 @@ export function arrangeNodes<T extends Node>(
   if (selected.some(node => node.draggable === false || node.parentNode || node.parentId))
     return { ok: false, reason: 'locked' }
   if (
-    selected.some(
-      node =>
-        !Number.isFinite(node.width) ||
-        !Number.isFinite(node.height) ||
-        node.width! <= 0 ||
-        node.height! <= 0 ||
-        !Number.isFinite(node.position.x) ||
-        !Number.isFinite(node.position.y),
+    !selected.every(
+      (node): node is T & MeasuredDimensions =>
+        hasMeasuredDimensions(node) &&
+        Number.isFinite(node.position.x) &&
+        Number.isFinite(node.position.y),
     )
   ) {
     return { ok: false, reason: 'dimensions' }
@@ -39,19 +37,19 @@ export function arrangeNodes<T extends Node>(
   const axis = ['left', 'center', 'right', 'horizontal'].includes(action) ? 'x' : 'y'
   const size = axis === 'x' ? 'width' : 'height'
   const start = Math.min(...selected.map(node => node.position[axis]))
-  const end = Math.max(...selected.map(node => node.position[axis] + node[size]!))
+  const end = Math.max(...selected.map(node => node.position[axis] + node[size]))
   if (!Number.isFinite(end)) return { ok: false, reason: 'dimensions' }
   const positions = new Map<string, number>()
   if (distribute) {
     // Stable sorting preserves document order when two nodes start at the same coordinate.
     const ordered = [...selected].sort((a, b) => a.position[axis] - b.position[axis])
     const gap =
-      (end - start - ordered.reduce((total, node) => total + node[size]!, 0)) / (ordered.length - 1)
+      (end - start - ordered.reduce((total, node) => total + node[size], 0)) / (ordered.length - 1)
     if (!Number.isFinite(gap) || gap < 0) return { ok: false, reason: 'space' }
     let cursor = start
     for (const node of ordered) {
       positions.set(node.id, cursor)
-      cursor += node[size]! + gap
+      cursor += node[size] + gap
     }
   } else {
     for (const node of selected) {
@@ -59,8 +57,8 @@ export function arrangeNodes<T extends Node>(
         action === 'left' || action === 'top'
           ? start
           : action === 'right' || action === 'bottom'
-            ? end - node[size]!
-            : (start + end - node[size]!) / 2
+            ? end - node[size]
+            : (start + end - node[size]) / 2
       positions.set(node.id, value)
     }
   }

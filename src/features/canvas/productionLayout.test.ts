@@ -179,18 +179,45 @@ it.each(['horizontal', 'vertical'] as ProductionLayoutDirection[])(
   },
 )
 
-it('refuses visible unmeasured obstacles, uses available renderer sizes, and ignores hidden obstacles', () => {
+it('combines renderer and document sizes for visible obstacles and ignores hidden obstacles', () => {
   const obstacle = { ...node('other'), selected: false, width: undefined }
   const nodes = [node('a'), node('b'), obstacle],
     wires = [edge('a', 'b')]
   expect(arrangeProduction(nodes, wires)).toEqual({ ok: false, reason: 'dimensions' })
-  expect(
-    arrangeProduction(nodes, wires, [...nodes.slice(0, 2), { ...obstacle, width: 100 }]).ok,
-  ).toBe(true)
+  const result = arrangeProduction(nodes, wires, [
+    ...nodes.slice(0, 2),
+    { ...obstacle, width: 100, height: null },
+  ])
+  if (!result.ok) throw new Error(result.reason)
+  expect(result.nodes.map(current => current.position.y)).toEqual([144, 144, 0])
+  expect(result.nodes[2]).toBe(obstacle)
   expect(arrangeProduction([...nodes.slice(0, 2), { ...obstacle, hidden: true }], wires).ok).toBe(
     true,
   )
 })
+
+it.each(['horizontal', 'vertical'] as const)(
+  'refuses overflowing visible obstacle outlines on either axis in %s mode',
+  direction => {
+    const wires = [edge('a', 'b')]
+    const wiresBefore = structuredClone(wires)
+    for (const overflow of [
+      { position: { x: 1e308, y: 0 }, width: 1e308 },
+      { position: { x: 0, y: 1e308 }, height: 1e308 },
+    ]) {
+      const obstacle = { ...node('obstacle'), ...overflow, selected: false }
+      const nodes = [node('a'), node('b'), obstacle]
+      const nodesBefore = structuredClone(nodes)
+
+      expect(arrangeProduction(nodes, wires, nodes, { direction })).toEqual({
+        ok: false,
+        reason: 'dimensions',
+      })
+      expect(nodes).toEqual(nodesBefore)
+      expect(wires).toEqual(wiresBefore)
+    }
+  },
+)
 
 it('uses actual absolute coordinates for parent obstacles or refuses unsupported local coordinates', () => {
   const obstacle = { ...node('child'), selected: false, parentNode: 'parent' }
