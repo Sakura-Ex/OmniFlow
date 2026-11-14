@@ -13,7 +13,7 @@ import { generateId } from '@/common/utils/id'
 import { useNodeData } from '@/features/canvas/contexts/NodeDataContext'
 import styles from './SplitterNode.module.css'
 import { useNodeDisplayStore } from '@/features/settings/nodeDisplay.store'
-import { NodeDetails } from './NodePresentation'
+import { NodeDetails } from './nodes/NodePresentation'
 import { splitterGeometrySignature } from '../nodeGeometry'
 import {
   normalizeSplitterWeights,

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, StrictMode } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { click, key, modal, mount, required } from '../../../../tests/helpers/reactDom'
+import { click, key, modal, mount, required } from '../../../../../tests/helpers/reactDom'
 import { t } from '@/common/i18n'
 import { InspectNetworkButton } from '@/features/calculation/components/InspectNetworkButton'
 import { NetworkInspectorProvider } from '@/features/calculation/contexts/NetworkInspectorContext'

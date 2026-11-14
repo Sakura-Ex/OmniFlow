@@ -4,7 +4,7 @@ import { t, useTranslation } from '@/common/i18n'
 import type { ActiveModifier } from '@/common/types/recipe'
 import { modifierPresentation } from '@/features/modifier/modifierPresentation'
 import { modifierUIRegistry } from '@/features/modifier/modifier.ui.registry'
-import { NodeDetails } from './NodePresentation'
+import { NodeDetails } from './nodes/NodePresentation'
 import styles from './ModifierBadges.module.css'
 
 /** Full ordered configuration shared by overflow and the node detail dialog.
