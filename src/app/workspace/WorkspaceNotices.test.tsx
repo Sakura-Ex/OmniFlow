@@ -13,6 +13,7 @@ import {
 } from '../../../tests/helpers/reactDom'
 import { fixtureValue } from '../../../fixtures/assertions'
 import { getLocale, setLocale, t } from '@/common/i18n'
+import { portKey } from '@/common/utils/portAddress'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useProblemLocation } from './useProblemLocation'
 import { useWorkspace } from './useWorkspace'
@@ -289,6 +290,73 @@ it('keeps same-request browser state and uses current capabilities, then resets 
   expect(notices().textContent).toContain('updated error')
   // Other feedback belongs to its existing owner, outside the keyed evidence browser.
   expect(notices().querySelectorAll(':scope > div')).toHaveLength(4)
+})
+
+it('locates broken edges, missing recipes and removed ports without changing selection', () => {
+  const removedPort = portKey('b', 'removed-port')
+  useCanvasStore.setState({
+    nodes: [
+      {
+        id: 'a',
+        type: 'sourceNode',
+        position: { x: 0, y: 0 },
+        selected: true,
+        data: { ports: [{ portId: 'out', category: 'item', id: 'ore', amount: 1 }] },
+      },
+      { id: 'b', type: 'targetNode', position: { x: 200, y: 0 }, data: { ports: [] } },
+      { id: 'missing-recipe-node', type: 'recipeNode', position: { x: 400, y: 0 }, data: {} },
+    ],
+    edges: [
+      {
+        id: 'broken',
+        source: 'a',
+        sourceHandle: 'out',
+        target: 'b',
+        targetHandle: 'missing-input',
+      },
+    ],
+    networkConfiguration: {
+      version: 1,
+      ports: {
+        [removedPort]: { scopeId: 'document', busId: 'default', semantics: { kind: 'flow' } },
+      },
+      machines: {},
+    },
+  })
+  const callbacks = actions()
+  const canvas = useCanvasStore.getState()
+  mount(<Harness request={1} callbacks={callbacks} />)
+  change(filter(), 'structure')
+  const cases = [
+    {
+      label: 'broken Edge broken: Missing input port: b/missing-input',
+      evidence: { nodeIds: [], edgeIds: ['broken'], portKeys: [] },
+      location: { nodeIds: ['a', 'b'], edgeIds: ['broken'], portKeys: [] },
+    },
+    {
+      label: 'missing-recipe-node Missing recipe: missing-recipe-node',
+      evidence: { nodeIds: ['missing-recipe-node'], edgeIds: [], portKeys: [] },
+      location: { nodeIds: ['missing-recipe-node'], edgeIds: [], portKeys: [] },
+    },
+    {
+      label: `${removedPort} Configuration references missing port`,
+      evidence: { nodeIds: [], edgeIds: [], portKeys: [removedPort] },
+      location: { nodeIds: ['b'], edgeIds: [], portKeys: [removedPort] },
+    },
+  ]
+  for (const [index, { label, evidence, location }] of cases.entries()) {
+    click(button(label))
+    expect(callbacks.locate).toHaveBeenNthCalledWith(index + 1, evidence)
+    expect(current.problem.location).toEqual(location)
+    expect(required('.problem-location').textContent).toContain(
+      t('problem.highlightCount', {
+        nodes: location.nodeIds.length,
+        edges: location.edgeIds.length,
+      }),
+    )
+    expect(useCanvasStore.getState()).toBe(canvas)
+  }
+  expect(button(t('action.returnView')).disabled).toBe(false)
 })
 
 it('keeps the empty measured region mounted and opens an empty browser on request', () => {
