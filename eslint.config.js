@@ -105,6 +105,13 @@ export default defineConfig([
       '@typescript-eslint/no-meaningless-void-operator': 'error',
       '@typescript-eslint/no-unnecessary-type-arguments': 'error',
       '@typescript-eslint/no-unnecessary-type-conversion': 'error',
+      '@typescript-eslint/restrict-plus-operands': ['error', {
+        allowAny: false,
+        allowBoolean: false,
+        allowNullish: false,
+        allowNumberAndString: false,
+        allowRegExp: false,
+      }],
       '@typescript-eslint/use-unknown-in-catch-callback-variable': 'error',
       'boundaries/no-unknown': 'error',
       'boundaries/no-unknown-files': 'error',

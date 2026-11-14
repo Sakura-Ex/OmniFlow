@@ -7,6 +7,7 @@ import { categoryDisplayName } from '@/common/i18n/resourceLabels'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
 import { t, useTranslation } from '@/common/i18n'
 import { Icon } from '@/common/components/Icon'
+import { classNames } from '@/common/components/classNames'
 import { useState } from 'react'
 import { Combobox } from '@/common/components/Combobox'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
@@ -475,12 +476,11 @@ export function NetworkConfigurationEditor({
         role={contained ? undefined : 'dialog'}
         aria-modal={contained ? undefined : true}
         aria-labelledby={contained ? undefined : 'planning-title'}
-        className={
-          (contained ? styles.embedded : modal.panel) +
-          ' ' +
-          styles.dialog +
-          (sidebar ? ' ' + styles.sidebar : '')
-        }
+        className={classNames(
+          contained ? styles.embedded : modal.panel,
+          styles.dialog,
+          sidebar && styles.sidebar,
+        )}
         onKeyDown={event => {
           if (event.key === 'Escape' && !contained) onClose()
         }}

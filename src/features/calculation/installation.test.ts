@@ -453,7 +453,7 @@ describe('installation, operation and startup', () => {
       ['Z', 'Z'],
     ]
     input.edges = links.map(([source, target], index) => ({
-      id: 'cycle-' + index,
+      id: `cycle-${index}`,
       source,
       target,
       sourceHandle: 'out',

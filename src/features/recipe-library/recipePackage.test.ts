@@ -73,7 +73,7 @@ describe('recipe packages', () => {
       ...[0, 1, 2, 3, 4].map(index => ({
         code: 'INVALID_RECIPE',
         severity: 'error',
-        path: '/recipes/' + index,
+        path: `/recipes/${index}`,
         recipeKey: JSON.stringify(['example:recipes', String(index)]),
       })),
       {

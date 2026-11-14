@@ -396,12 +396,21 @@ describe('Default type-aware lint', () => {
         { file: 'src/common/utils/safe.ts', unsafe: false },
         { file: 'src/common/components/Safe.tsx', unsafe: false },
       ]
+      const unsafeAdditions = [
+        'export const mixedAdd = (value: number) => "count-" + value',
+        'export const missingAdd = (values: string[]) => "value-" + values[0]',
+        'export const booleanAdd = (value: boolean) => "ready-" + value',
+        'export const regexAdd = (value: RegExp) => "pattern-" + value',
+        'export const untypedAdd = () => "value-" + JSON.parse("{}")',
+        'export const appendMissing = (text: string, values: string[]) => { text += values[0]; return text }',
+      ]
       const unsafeSource =
         [
           'export const parsed: { name: string } = JSON.parse("{}")',
           'void console.log(parsed)',
           ...typingProbe("Field<number, 'id'>", 'reason'),
           'export const knownName = String(parsed.name)',
+          ...unsafeAdditions,
         ].join('\n') + '\n'
       const safeSource =
         [
@@ -410,12 +419,18 @@ describe('Default type-aware lint', () => {
           'export const read = (value: string | null, items: string[]) => [value!, items[0]!]',
           ...typingProbe('Field<number>', '(reason: unknown)'),
           "export const formatCount = (value: unknown) => typeof value === 'number' ? String(value) : ''",
+          'export const numberAdd = (left: number, right: number) => left + right',
+          'export const textAdd = (left: string, right: string) => left + right',
+          'export const appendText = (left: string, right: string) => { left += right; return left }',
+          'export const countLabel = (value: number) => `count-${value}`',
         ].join('\n') + '\n'
       for (const item of cases) {
         const target = join(fixture, item.file)
         await mkdir(dirname(target), { recursive: true })
         await writeFile(target, item.unsafe ? unsafeSource : safeSource)
       }
+      const outside = join(fixture, 'outside.ts')
+      await writeFile(outside, unsafeAdditions.join('\n') + '\n')
       // Real disk files are required: the CLI's single-run typed program can ignore stdin edits.
       const lint = (script: string) =>
         spawnSync(
@@ -432,6 +447,9 @@ describe('Default type-aware lint', () => {
       expect(mixed.error).toBeUndefined()
       expect(mixed.status, mixed.stderr || mixed.stdout).toBe(1)
       const results = JSON.parse(mixed.stdout)
+      expect(results.filter((result: { filePath: string }) => result.filePath === outside)).toEqual(
+        [expect.objectContaining({ messages: [] })],
+      )
       for (const item of cases) {
         const matches = results.filter(
           (result: { filePath: string }) => result.filePath === join(fixture, item.file),
@@ -465,6 +483,18 @@ describe('Default type-aware lint', () => {
             )
             .map((message: { ruleId: string }) => message.ruleId)
           expect(reportedTypingRules, item.file).toEqual(typingRules)
+          const additionRule = '@typescript-eslint/restrict-plus-operands'
+          const firstAdditionLine = unsafeSource.split('\n').length - unsafeAdditions.length
+          expect(
+            result.messages.filter(
+              (message: { ruleId: string }) => message.ruleId === additionRule,
+            ),
+            item.file,
+          ).toEqual(
+            unsafeAdditions.map((_, index) =>
+              expect.objectContaining({ line: firstAdditionLine + index, severity: 2 }),
+            ),
+          )
         } else {
           expect(result.messages, item.file).toEqual([])
         }
@@ -494,7 +524,7 @@ describe('Default type-aware lint', () => {
         'export const untyped = () => `${JSON.parse("{}")}`',
       ].join('\n')
       await writeFile(join(fixture, strictProbe), strictSource + '\n')
-      await writeFile(join(fixture, 'outside.ts'), strictSource + '\n')
+      await writeFile(outside, strictSource + '\n')
       const strict = lint(scripts['lint:strict'])
       expect(strict.error).toBeUndefined()
       expect(strict.status, strict.stderr || strict.stdout).toBe(1)

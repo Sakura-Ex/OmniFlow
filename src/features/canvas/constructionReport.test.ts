@@ -38,7 +38,7 @@ function csvRows(csv: string): string[][] {
   let cell = '',
     quoted = false
   for (let index = 0; index < csv.length; index++) {
-    const character = csv[index]
+    const character = csv.charAt(index)
     if (character === '"') {
       if (quoted && csv[index + 1] === '"') {
         cell += '"'

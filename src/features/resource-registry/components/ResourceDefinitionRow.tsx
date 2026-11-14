@@ -1,7 +1,8 @@
-import { buildResourceId, isResourceCategory } from '@/common/utils/resourceId'
+import { buildResourceId, isResourceCategory, parseResourceId } from '@/common/utils/resourceId'
 import { useTranslation } from '@/common/i18n'
 import { categoryDisplayName } from '@/common/i18n/resourceLabels'
 import { Icon } from '@/common/components/Icon'
+import { classNames } from '@/common/components/classNames'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
 import { legacyUnit } from '@/common/units/defaults'
 import type { UnitExpression } from '@/common/types/units'
@@ -11,7 +12,6 @@ import { Combobox } from '@/common/components/Combobox'
 import type { TimeBase } from '@/common/types/resource'
 import type { ColumnDef } from './ResourceDefinitionRow.config'
 import { TIME_BASE_OPTIONS } from './ResourceDefinitionRow.config'
-import { parseResourceId } from '@/common/utils/resourceId'
 import styles from './ResourceDefinitionRow.module.css'
 import { useState, type CSSProperties } from 'react'
 import { useSettingsStore } from '@/features/settings/settings.store'
@@ -308,7 +308,7 @@ export function ResourceDefinitionRow({
         return (
           <button
             key={col.id}
-            className={`${styles['io-btn']}${item.is_utility_output ? ' ' + styles['is-output'] : ''}`}
+            className={classNames(styles['io-btn'], item.is_utility_output && styles['is-output'])}
             onClick={() => onIoTToggle?.(index)}
             title={
               item.is_utility_output ? t('editor.utilityOutputHint') : t('editor.utilityInputHint')

@@ -244,7 +244,7 @@ export function RecipeCoreSettings(props: RecipeCoreSettingsProps) {
         </summary>
         {scalingPorts.flatMap(({ group, ports }) =>
           ports.map((port, index) => (
-            <label className={layoutStyles.scalingField} key={port.portId ?? group + index}>
+            <label className={layoutStyles.scalingField} key={port.portId ?? `${group}${index}`}>
               <span>
                 {scalingGroupLabel(group)} · {port.id || t('canvas.unnamed_resource')}
               </span>
