@@ -96,22 +96,29 @@ export function buildStartupChecklist(
     ),
   )
   const adjacency = new Map([...active].map(id => [id, new Set<string>()]))
+  const flowNetIds = new Set(model.nets.filter(net => net.semantics === 'flow').map(net => net.id))
   const portsByNet = new Map<string, CompiledNetwork['ports']>()
   for (const port of model.ports) {
-    const members = portsByNet.get(port.netId) ?? []
-    members.push(port)
-    portsByNet.set(port.netId, members)
+    if (flowNetIds.has(port.netId) && port.coefficient > 0) {
+      const members = portsByNet.get(port.netId) ?? []
+      members.push(port)
+      portsByNet.set(port.netId, members)
+    }
   }
-  for (const net of model.nets.filter(net => net.semantics === 'flow')) {
-    const ports = portsByNet
-      .get(net.id)!
-      .filter(port => active.has(port.nodeId) && port.coefficient > 0)
-    for (const producer of ports.filter(port => port.direction === 'output'))
-      for (const consumer of ports.filter(port => port.direction === 'input'))
-        adjacency.get(producer.nodeId)!.add(consumer.nodeId)
+  for (const ports of portsByNet.values()) {
+    const consumers = ports.filter(port => port.direction === 'input' && active.has(port.nodeId))
+    for (const producer of ports.filter(port => port.direction === 'output')) {
+      const targets = adjacency.get(producer.nodeId)
+      if (targets === undefined) continue
+      for (const consumer of consumers) targets.add(consumer.nodeId)
+    }
+  }
+  const selfLoops = new Set<string>()
+  for (const [nodeId, targets] of adjacency) {
+    if (targets.has(nodeId)) selfLoops.add(nodeId)
   }
   const cycles = stronglyConnectedComponents(adjacency)
-    .filter(members => members.length > 1 || adjacency.get(members[0])!.has(members[0]))
+    .filter(members => members.length > 1 || selfLoops.has(members[0]))
     .map(members => members.sort(compareCodeUnits))
     .sort((a, b) => compareCodeUnits(a[0], b[0]))
   const units = new UnitSystem(model.environment)
