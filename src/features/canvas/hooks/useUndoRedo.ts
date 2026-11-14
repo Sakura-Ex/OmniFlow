@@ -15,10 +15,12 @@ import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { normalizeGraph } from '@/features/canvas/graphDocument'
 import { useState, useSyncExternalStore } from 'react'
 import { createHistory } from '@/common/utils/history'
+import { documentKey } from '@/common/utils/saveBaseline'
 import type { Edge } from 'reactflow'
 import type { GraphNode as Node } from '@/common/types/graphNode'
 import type { DocumentSlice } from '../store/document.types'
 import { deepClone, stripState } from '@/features/canvas/canvas.utils'
+import { detachRenderedGraph } from '../detachRenderedGraph'
 
 /** Canvas-owned inputs captured together before reading the other document owners. */
 export type HistoryDocumentInput = Readonly<
@@ -36,10 +38,11 @@ type Snapshot = {
   registry: Pick<GlobalResourceTableState, 'categories' | 'overrides' | 'entries'>
 }
 
+/** Controlled graph setters for a mounted canvas. */
+type GraphSetters = Pick<DocumentSlice, 'setNodes' | 'setEdges'>
+
 /** Parameters for the `useUndoRedo` hook. */
-type UseUndoRedoParams = {
-  setNodes: (nodes: Node[]) => void
-  setEdges: (edges: Edge[]) => void
+type UseUndoRedoParams = GraphSetters & {
   historyLimit?: number
 }
 
@@ -64,7 +67,7 @@ export function useUndoRedo({ setNodes, setEdges, historyLimit = 20 }: UseUndoRe
         const selectedEdges = new Set(
           canvas.edges.filter(edge => edge.selected).map(edge => edge.id),
         )
-        restoreSnapshot(snapshot)
+        restoreSnapshot(snapshot, { setNodes, setEdges })
         setNodes(snapshot.nodes.map(node => ({ ...node, selected: selectedNodes.has(node.id) })))
         setEdges(snapshot.edges.map(edge => ({ ...edge, selected: selectedEdges.has(edge.id) })))
       },
@@ -129,11 +132,13 @@ export function captureDocumentSnapshot(input: HistoryDocumentInput): Snapshot {
   }
 }
 
-/** Restore the environment before compiling the restored recipes.
+/** Restore document owners before the caller publishes the restored graph.
  * @param snapshot - Complete historical document.
+ * @param graph - Controlled graph setters when the renderer is mounted.
  */
-export function restoreSnapshot(snapshot: Snapshot): void {
+export function restoreSnapshot(snapshot: Snapshot, graph?: GraphSetters): void {
   const canvas = useCanvasStore.getState()
+  const settings = useSettingsStore.getState()
   const recipes = Object.fromEntries(
     snapshot.nodes
       .filter(node => node.type === 'recipeNode')
@@ -148,7 +153,7 @@ export function restoreSnapshot(snapshot: Snapshot): void {
       canvas.edges,
       useRecipeStore.getState().recipes,
       canvas.networkConfiguration,
-      useSettingsStore.getState().units,
+      settings.units,
     ) ===
     calculationDocumentKey(
       snapshot.nodes,
@@ -157,6 +162,9 @@ export function restoreSnapshot(snapshot: Snapshot): void {
       snapshot.networkConfiguration,
       snapshot.environment,
     )
+  if (graph && documentKey(settings.units) !== documentKey(snapshot.environment)) {
+    detachRenderedGraph(graph)
+  }
   useNodeDisplayStore.getState().restoreMode(snapshot.nodeDisplayMode)
   useCanvasStore.setState({ groups: structuredClone(snapshot.groups) })
   if (sameCalculation) {
@@ -179,6 +187,6 @@ export function restoreSnapshot(snapshot: Snapshot): void {
   canvas.invalidateCalculation()
   useRecipeStore.setState({ recipes: {} })
   useGlobalResourceTable.getState().restore(structuredClone(snapshot.registry))
-  useSettingsStore.getState().setEnvironment(snapshot.environment)
+  settings.setEnvironment(snapshot.environment)
   restoreRecipes(snapshot.nodes)
 }

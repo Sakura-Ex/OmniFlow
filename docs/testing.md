@@ -29,7 +29,7 @@ npm run test:e2e
 
 On Linux, use `npx playwright install --with-deps chromium` if system browser dependencies are missing. Set `PLAYWRIGHT_PYTHON` when using an interpreter outside the repository's `.venv`. The suite builds the application with Vite into `artifacts/playwright/app` and owns its preview and FastAPI servers on `127.0.0.1:4183` and `127.0.0.1:7999`. Run one invocation at a time with both ports free.
 
-Playwright creates a fresh headless Chromium context for each journey. The five tests cover starter auto-calculation, retained results and demand recalculation, named local save/new/reopen, native modal Escape and focus restoration, and JSON import followed by scenario undo/redo. Ordinary import replaces the graph and clears history. Applying a saved scenario creates the undoable edit.
+Playwright creates a fresh headless Chromium context for each journey. The five tests cover starter auto-calculation, retained results and demand recalculation, named local save/new/reopen, native modal Escape and focus restoration, and JSON import followed by scenario undo/redo. Ordinary import replaces the graph and clears history. The scenario journey checks undo and redo with both a shared unit environment and a transition between a starter that defines `min` and an imported document that omits it.
 
 The suite type-checks with `tsconfig.e2e.json` independently of the application build. Use `npx playwright show-trace <trace.zip>` to inspect failures under `artifacts/playwright/test-results/`. The native OS file picker and save dialogs, detailed geometry, accessibility and additional viewport/browser combinations still require manual verification.
 

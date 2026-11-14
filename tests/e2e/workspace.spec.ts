@@ -41,6 +41,28 @@ async function changeDemand(page: Page, value: string) {
   await expect(field).toHaveValue(value)
 }
 
+const scenarioDialog = (page: Page) => page.getByRole('dialog', { name: 'Scenarios' })
+
+async function saveScenario(page: Page, name: string) {
+  await selectCommand(page, 'File', 'Scenarios')
+  const dialog = scenarioDialog(page)
+  await dialog.getByRole('textbox', { name: 'Scenario name' }).fill(name)
+  await dialog.getByRole('button', { name: 'Save current scenario' }).click()
+  await expect(dialog.getByRole('status')).toHaveText(`Saved scenario: ${name}`)
+  await dialog.getByRole('button', { name: 'Close' }).click()
+}
+
+async function applyScenario(page: Page, name: RegExp) {
+  await selectCommand(page, 'File', 'Scenarios')
+  const dialog = scenarioDialog(page)
+  const candidate = dialog.getByRole('combobox', { name: 'Candidate' })
+  const option = candidate.getByRole('option', { name })
+  await expect(option).toBeAttached()
+  await candidate.selectOption({ label: await option.innerText() })
+  await dialog.getByRole('button', { name: 'Apply candidate to canvas' }).click()
+  await expect(dialog).toBeHidden()
+}
+
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('omniflow.ui.locale', 'en'))
   await page.goto('/')
@@ -98,10 +120,13 @@ test('closes a native modal with Escape and restores focus to its trigger', asyn
   await expect(menuTrigger(page, 'Help')).toBeFocused()
 })
 
-test('imports a fixture, resets history and undoes and redoes a scenario application', async ({
+test('imports a fixture, resets history and undoes and redoes scenario applications', async ({
   page,
 }) => {
+  const pageErrors: string[] = []
+  page.on('pageerror', error => pageErrors.push(error.message))
   await expectGraph(page, 8, 7)
+  await saveScenario(page, 'Starter production line')
   await changeDemand(page, '5')
   await menuTrigger(page, 'Edit').click()
   await expect(menuAction(page, /^Undo\b/)).toBeEnabled()
@@ -127,23 +152,10 @@ test('imports a fixture, resets history and undoes and redoes a scenario applica
   await expect(menuAction(page, /^Redo\b/)).toBeDisabled()
   await page.keyboard.press('Escape')
 
-  await selectCommand(page, 'File', 'Scenarios')
-  const scenarios = page.getByRole('dialog', { name: 'Scenarios' })
-  const name = 'Imported production line'
-  await scenarios.getByRole('textbox', { name: 'Scenario name' }).fill(name)
-  await scenarios.getByRole('button', { name: 'Save current scenario' }).click()
-  await expect(scenarios.getByRole('status')).toHaveText(`Saved scenario: ${name}`)
-  await scenarios.getByRole('button', { name: 'Close' }).click()
-
+  await saveScenario(page, 'Imported production line')
   await selectCommand(page, 'Add', 'Source node')
   await expectGraph(page, 5, 3)
-  await selectCommand(page, 'File', 'Scenarios')
-  const candidate = scenarios.getByRole('combobox', { name: 'Candidate' })
-  const option = candidate.getByRole('option', { name: /^Imported production line · / })
-  await expect(option).toBeAttached()
-  await candidate.selectOption({ label: await option.innerText() })
-  await scenarios.getByRole('button', { name: 'Apply candidate to canvas' }).click()
-  await expect(scenarios).toBeHidden()
+  await applyScenario(page, /^Imported production line · /)
   await expectGraph(page, 4, 3)
 
   await selectCommand(page, 'Edit', /^Undo\b/)
@@ -151,4 +163,16 @@ test('imports a fixture, resets history and undoes and redoes a scenario applica
   await selectCommand(page, 'Edit', /^Redo\b/)
   await expectGraph(page, 4, 3)
   await expect(page.getByTestId('rf__node-reservoir')).toBeVisible()
+
+  // The starter has minute-based display units that the imported document omits.
+  await applyScenario(page, /^Starter production line · /)
+  await expectGraph(page, 8, 7)
+  await expect(demand(page)).toHaveValue('10')
+  await selectCommand(page, 'Edit', /^Undo\b/)
+  await expectGraph(page, 4, 3)
+  await expect(page.getByTestId('rf__node-reservoir')).toBeVisible()
+  await selectCommand(page, 'Edit', /^Redo\b/)
+  await expectGraph(page, 8, 7)
+  await expect(demand(page)).toHaveValue('10')
+  expect(pageErrors).toEqual([])
 })

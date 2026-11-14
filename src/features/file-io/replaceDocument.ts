@@ -1,4 +1,3 @@
-import { flushSync } from 'react-dom'
 import type { Edge } from 'reactflow'
 import type { GraphNode as Node } from '@/common/types/graphNode'
 import {
@@ -7,6 +6,7 @@ import {
   type PersistedCanvasDocument,
 } from './canvasDocument'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
+import { detachRenderedGraph } from '@/features/canvas/detachRenderedGraph'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
@@ -40,9 +40,6 @@ export function applyDocumentSnapshot(
 }
 
 /** Replace a validated document inside the caller's rollback-capable transaction.
- * React Flow retains rendered node data independently of our stores. Unmount old
- * nodes before replacing unit definitions so no old display unit is interpreted
- * against the new document's environment during its internal synchronization.
  * @param document - Validated incoming document.
  * @param adapters - Existing graph setters and normalization callbacks.
  * @returns Normalized nodes for the caller's synchronous refs.
@@ -51,10 +48,7 @@ export function replaceDocument(
   document: ParsedCanvasDocument,
   adapters: ReplacementAdapters,
 ): Node[] {
-  flushSync(() => {
-    adapters.setNodes([])
-    adapters.setEdges([])
-  })
+  detachRenderedGraph(adapters)
   useRecipeStore.setState({ recipes: {} })
   useSettingsStore.getState().setEnvironment(document.environment)
   useGlobalResourceTable.getState().restore(document.registry)

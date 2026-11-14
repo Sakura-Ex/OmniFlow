@@ -75,7 +75,7 @@ export default function ValidationHarness() {
       const transaction = createHistory({
         capture: () => captureDocumentSnapshot(useCanvasStore.getState()),
         restore: snapshot => {
-          restoreSnapshot(snapshot)
+          restoreSnapshot(snapshot, store)
           store.setNodes(snapshot.nodes)
           store.setEdges(snapshot.edges)
         },
