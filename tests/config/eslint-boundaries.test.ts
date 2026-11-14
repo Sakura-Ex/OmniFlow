@@ -1,6 +1,6 @@
 import { ESLint } from 'eslint'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, join, relative, sep } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
@@ -8,9 +8,49 @@ import config from '../../eslint.config.js'
 import auditConfig from '../../eslint.audit.config.js'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
+const strictBaseline = 'eslint.strict-suppressions.json'
+const nonNullRule = '@typescript-eslint/no-non-null-assertion'
+const strictCommand = `eslint src --config eslint.strict.config.js --suppressions-location ${strictBaseline}`
 // Load the real configuration once through the test module graph rather than
 // starting a second, dynamic config-loader graph inside the first sentinel.
 const eslint = new ESLint({ cwd: root, overrideConfigFile: true, overrideConfig: config })
+
+async function withLintProject(check: (fixture: string) => Promise<void>) {
+  const artifacts = join(root, 'artifacts')
+  await mkdir(artifacts, { recursive: true })
+  const fixture = await mkdtemp(join(artifacts, 'eslint-cli-contract-'))
+  if (!fixture.startsWith(artifacts + sep)) throw new Error('Unexpected lint fixture path')
+  try {
+    // Relative project/resolver paths bind to the isolated project.
+    for (const file of [
+      'eslint.config.js',
+      'eslint.audit.config.js',
+      'eslint.strict.config.js',
+      'tsconfig.app.json',
+      'tsconfig.audit.json',
+      'package.json',
+    ]) {
+      await copyFile(join(root, file), join(fixture, file))
+    }
+    await check(fixture)
+  } finally {
+    await rm(fixture, { recursive: true, force: true })
+  }
+}
+
+function runLintScript(fixture: string, script: string) {
+  // Real disk files are required: the CLI's single-run typed program can ignore stdin edits.
+  return spawnSync(
+    process.execPath,
+    [
+      join(root, 'node_modules/eslint/bin/eslint.js'),
+      ...script.split(' ').slice(1),
+      '--format',
+      'json',
+    ],
+    { cwd: fixture, encoding: 'utf8' },
+  )
+}
 
 describe('ESLint architecture boundaries', () => {
   it.each([
@@ -370,26 +410,13 @@ describe('Default type-aware lint', () => {
   })
 
   it('checks blocking rules and the strict advisory through the real CLI', async () => {
-    const artifacts = join(root, 'artifacts')
-    await mkdir(artifacts, { recursive: true })
-    const fixture = await mkdtemp(join(artifacts, 'eslint-l1-contract-'))
-    if (!fixture.startsWith(artifacts + sep)) throw new Error('Unexpected L1 fixture path')
-    try {
-      // Copy the owners unchanged. Relative project/resolver paths bind to this isolated project.
-      for (const file of [
-        'eslint.config.js',
-        'eslint.audit.config.js',
-        'eslint.strict.config.js',
-        'tsconfig.app.json',
-        'tsconfig.audit.json',
-        'package.json',
-      ]) {
-        await copyFile(join(root, file), join(fixture, file))
-      }
+    await withLintProject(async fixture => {
       const scripts = JSON.parse(await readFile(join(fixture, 'package.json'), 'utf8')).scripts
       expect(scripts.lint).toBe('eslint .')
       expect(scripts['audit:lint']).toBe('eslint src --config eslint.audit.config.js')
-      expect(scripts['lint:strict']).toBe('eslint src --config eslint.strict.config.js')
+      expect(scripts['lint:strict']).toBe(strictCommand)
+      expect(scripts['lint:prune']).toBe(`${strictCommand} --prune-suppressions`)
+      await writeFile(join(fixture, strictBaseline), '{}')
       const cases = [
         { file: 'src/common/utils/unsafe.ts', unsafe: true },
         { file: 'src/common/components/Unsafe.tsx', unsafe: true },
@@ -462,18 +489,7 @@ describe('Default type-aware lint', () => {
         outside,
         [...unsafeAdditions, unsafeDelete, ...unsafeExpressionSource].join('\n') + '\n',
       )
-      // Real disk files are required: the CLI's single-run typed program can ignore stdin edits.
-      const lint = (script: string) =>
-        spawnSync(
-          process.execPath,
-          [
-            join(root, 'node_modules/eslint/bin/eslint.js'),
-            ...script.split(' ').slice(1),
-            '--format',
-            'json',
-          ],
-          { cwd: fixture, encoding: 'utf8' },
-        )
+      const lint = (script: string) => runLintScript(fixture, script)
       const mixed = lint(scripts.lint)
       expect(mixed.error).toBeUndefined()
       expect(mixed.status, mixed.stderr || mixed.stdout).toBe(1)
@@ -597,7 +613,7 @@ describe('Default type-aware lint', () => {
         )
         expect(result.messages, item.file).toContainEqual(
           expect.objectContaining({
-            ruleId: '@typescript-eslint/no-non-null-assertion',
+            ruleId: nonNullRule,
             severity: 2,
           }),
         )
@@ -613,9 +629,93 @@ describe('Default type-aware lint', () => {
         [5, '@typescript-eslint/restrict-template-expressions'],
         [6, '@typescript-eslint/restrict-template-expressions'],
       ])
-    } finally {
-      await rm(fixture, { recursive: true, force: true })
+    })
+  })
+
+  it('stores strict suppressions only for the non-null assertion rule in source tests', async () => {
+    await expect(stat(join(root, 'eslint-suppressions.json'))).rejects.toMatchObject({
+      code: 'ENOENT',
+    })
+    const baseline = JSON.parse(await readFile(join(root, strictBaseline), 'utf8')) as Record<
+      string,
+      Record<string, { count: number }>
+    >
+    for (const [file, rules] of Object.entries(baseline)) {
+      expect(file).toMatch(/^src\/(?:[^/\\]+\/)*[^/\\]+\.test\.tsx?$/)
+      expect(file.split('/')).not.toContain('.')
+      expect(file.split('/')).not.toContain('..')
+      expect((await stat(join(root, file))).isFile(), file).toBe(true)
+      expect(Object.keys(rules), file).toEqual([nonNullRule])
+      expect(Object.keys(rules[nonNullRule]), file).toEqual(['count'])
+      const { count } = rules[nonNullRule]
+      expect(Number.isSafeInteger(count), file).toBe(true)
+      expect(count, file).toBeGreaterThan(0)
     }
+  })
+
+  it('reports an exceeded count and prunes a stale count through the real strict CLI', async () => {
+    await withLintProject(async fixture => {
+      const scripts = JSON.parse(await readFile(join(fixture, 'package.json'), 'utf8')).scripts
+      const file = 'src/common/utils/strict.test.ts'
+      const target = join(fixture, file)
+      const baselineFile = join(fixture, strictBaseline)
+      const baseline = { [file]: { [nonNullRule]: { count: 2 } } }
+      const first = 'export const read = (value: string | null): string => value!\n'
+      const second = 'export const readOther = (value: string | null): string => value!\n'
+      const third = 'export const readThird = (value: string | null): string => value!\n'
+      const suppressedError = expect.objectContaining({
+        ruleId: nonNullRule,
+        severity: 2,
+        suppressions: [expect.objectContaining({ kind: 'file' })],
+      })
+      await mkdir(dirname(target), { recursive: true })
+      await writeFile(baselineFile, JSON.stringify(baseline))
+      await writeFile(target, first + second)
+
+      const matched = runLintScript(fixture, scripts['lint:strict'])
+      expect(matched.status, matched.stderr || matched.stdout).toBe(0)
+      expect(JSON.parse(matched.stdout)).toEqual([
+        expect.objectContaining({
+          filePath: target,
+          messages: [],
+          fatalErrorCount: 0,
+          suppressedMessages: [suppressedError, suppressedError],
+        }),
+      ])
+
+      await writeFile(target, first + second + third)
+      const exceeded = runLintScript(fixture, scripts['lint:strict'])
+      expect(exceeded.status, exceeded.stderr || exceeded.stdout).toBe(1)
+      expect(JSON.parse(exceeded.stdout)).toEqual([
+        expect.objectContaining({
+          filePath: target,
+          fatalErrorCount: 0,
+          messages: [1, 2, 3].map(line =>
+            expect.objectContaining({ line, severity: 2, ruleId: nonNullRule }),
+          ),
+          suppressedMessages: [],
+        }),
+      ])
+
+      await writeFile(target, first)
+      const stale = runLintScript(fixture, scripts['lint:strict'])
+      expect(stale.status, stale.stderr || stale.stdout).toBe(2)
+      expect(stale.stderr).toContain('suppressions left that do not occur anymore')
+      expect(JSON.parse(await readFile(baselineFile, 'utf8'))).toEqual(baseline)
+
+      const pruned = runLintScript(fixture, scripts['lint:prune'])
+      expect(pruned.status, pruned.stderr || pruned.stdout).toBe(0)
+      expect(JSON.parse(pruned.stdout)).toEqual([
+        expect.objectContaining({
+          filePath: target,
+          messages: [],
+          suppressedMessages: [suppressedError],
+        }),
+      ])
+      expect(JSON.parse(await readFile(baselineFile, 'utf8'))).toEqual({
+        [file]: { [nonNullRule]: { count: 1 } },
+      })
+    })
   })
 
   it.each([
