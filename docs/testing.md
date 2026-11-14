@@ -35,6 +35,22 @@ The suite type-checks with `tsconfig.e2e.json` independently of the application 
 
 CI always checks the solver package with `python -m mypy backend/solver`. The separate blocking `node scripts/validation/changed-file-check.mjs --scope backend` checks changed Python files and selects all of `backend/` when `pyproject.toml` or a backend requirements file changes. For a local incremental check, run the same command with `--base <ref>` to select a comparison commit (default `HEAD`) and `--python <path>` to select the installed Python environment. Run `python -m mypy` for the advisory audit of the runtime files configured in `pyproject.toml`.
 
+## Frontend mutation testing
+
+Run the focused mutation check from the repository root with Node.js 24 after `npm ci`:
+
+```powershell
+npm install --prefix scripts/validation/mutation
+npm run test:mutation -- --dryRunOnly
+npm run test:mutation
+```
+
+The independent tool manifest pins the four direct dependencies. npm generates an ignored lockfile at `scripts/validation/mutation/package-lock.json`. When recording a baseline, retain that lockfile and its SHA-256 along with the Node/npm versions, source revision and JSON report. Use the retained lockfile with `npm ci --prefix scripts/validation/mutation` to repeat the same tool resolution.
+
+Stryker uses the existing Vitest configuration and nine selected compiler, diagnostics, installation, unit conversion and modifier pipeline suites, including their property cases. The mutation targets are the five files listed in `scripts/validation/mutation/stryker.config.mjs`. It uses per-test coverage, two concurrent workers and a 60-second base mutation timeout. The reporting thresholds are 70 and 50. A score below 40 makes the standalone command fail.
+
+The dry run checks suite selection and setup. A full invocation writes `artifacts/mutation/frontend/report.json`; archive the report before another full run. Run this check independently of the blocking CI and local quality checks.
+
 ## i18n inventory
 
 Run `node scripts/validation/i18n-scan.mjs` to print a count and the unverified findings. Add `--json` for the complete inventory with classifications, one-based source locations, the scan root, the catalog path and the TypeScript version. `--root <directory>` selects another checkout or a disposable fixture while retaining the invoking tool's allowlist and diagnostic catalog. Findings are advisory and exit zero. Invalid arguments, unreadable inputs and TypeScript parse errors exit nonzero.

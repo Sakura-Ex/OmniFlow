@@ -2,6 +2,8 @@
 
 `.github/workflows/ci.yml` runs on pushes and pull requests with read-only repository permissions and full Git history for trusted-base checks.
 
+Run [frontend mutation testing](testing.md#frontend-mutation-testing) independently when recording or comparing mutation scores.
+
 - The frontend job uses Node.js 24 and Python 3.13, installs the committed dependency lockfile with `npm ci` and pinned `backend/requirements-dev.txt` dependencies, and runs `diff:budget`, `quality:check`, `typecheck`, `typecheck:compat`, `build`, `coverage:gate` and `test:compat` as blocking checks. Real Python instrumentation is required by the Node coverage contracts.
 - The backend job uses Python 3.13 and Node.js 24. Ruff, `python -m mypy backend/solver`, changed-file mypy and `coverage:gate:backend` are blocking. The solver type check runs on every push and pull request regardless of which files changed. The coverage gate runs the full pytest suite.
 - Default L1 type-aware ESLint is blocking through `quality:check` for all `src/**/*.{ts,tsx}`, using `recommendedTypeChecked` and `tsconfig.audit.json`; scripts/tests outside `src/` retain non-type-aware lint. This does not enable L2 `strictTypeChecked` or change the strict diagnostic baseline. The full strict TypeScript audit and the separate `python -m mypy` audit remain advisory through `continue-on-error`. The Python audit uses the runtime files configured in `pyproject.toml`.

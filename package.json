@@ -22,6 +22,7 @@
     "test:coverage": "vitest run --coverage",
     "typecheck:compat": "tsc -p scripts/compat/tsconfig.json --noEmit",
     "test:compat": "vitest run --config scripts/compat/vitest.config.mjs",
+    "test:mutation": "node scripts/validation/mutation/node_modules/@stryker-mutator/core/bin/stryker.js run scripts/validation/mutation/stryker.config.mjs",
     "diff:budget": "node scripts/validation/diff-budget.mjs",
     "hooks:install": "node scripts/validation/install-hooks.mjs",
     "quality:check": "node scripts/quality-gate.mjs",

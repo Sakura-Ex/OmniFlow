@@ -21,6 +21,7 @@ Desktop.ini
 # 2. 前端 (React / Vite / Node)
 # ==============================
 node_modules/
+/scripts/validation/mutation/package-lock.json
 dist/
 dist-ssr/
 *.local
