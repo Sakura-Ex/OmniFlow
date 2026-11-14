@@ -51,6 +51,82 @@ Stryker uses the existing Vitest configuration and nine selected compiler, diagn
 
 The dry run checks suite selection and setup. A full invocation writes `artifacts/mutation/frontend/report.json`; archive the report before another full run. Run this check independently of the blocking CI and local quality checks.
 
+## Backend mutation testing
+
+Use this manual checklist to verify the numerical solver regressions against eight single changes to `backend/solver/numerics.py`. Run it independently of CI and the quality gate. Use a disposable copy under ignored `artifacts/mutation/backend/` and retain the logs and receipt in its parent run directory.
+
+From the repository root, resolve the interpreter with the locked backend development dependencies before entering the copy. The command below uses `.venv`; substitute your installed interpreter path if needed.
+
+```powershell
+$solver = $null
+$python = (Resolve-Path -LiteralPath .venv/Scripts/python.exe -ErrorAction Stop).Path
+$repo = (Get-Location).Path
+$revision = git rev-parse HEAD
+$solverPath = 'backend/solver/numerics.py'
+$maintainedSolver = (Resolve-Path -LiteralPath (Join-Path $repo $solverPath) -ErrorAction Stop).Path
+$maintainedHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $maintainedSolver -ErrorAction Stop).Hash
+$run = 'artifacts/mutation/backend/' + [guid]::NewGuid().ToString('N')
+if (-not (git check-ignore -- $run)) { throw 'Mutation run must be ignored' }
+$snapshot = Join-Path $repo "$run/snapshot"
+$inputs = git ls-files -- backend pyproject.toml fixtures/lp/models.json
+foreach ($inputPath in $inputs) {
+    $target = Join-Path $snapshot $inputPath
+    [void][IO.Directory]::CreateDirectory((Split-Path $target -Parent))
+    [IO.File]::Copy((Join-Path $repo $inputPath), $target)
+}
+$copiedSolver = (Resolve-Path -LiteralPath (Join-Path $snapshot $solverPath) -ErrorAction Stop).Path
+if ($copiedSolver -eq $maintainedSolver) { throw 'Expected a separate solver copy' }
+Set-Location -LiteralPath $snapshot -ErrorAction Stop
+$imported = & $python -E -B -c 'from pathlib import Path; from backend.solver import numerics; print(Path(numerics.__file__).resolve())'
+if ($LASTEXITCODE -ne 0 -or $imported -ne $copiedSolver) { throw 'Expected the copied solver' }
+$original = [IO.File]::ReadAllBytes($copiedSolver)
+$originalHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $copiedSolver -ErrorAction Stop).Hash
+if ($originalHash -ne $maintainedHash) { throw 'The copy differs from the maintained solver' }
+$testFile = 'backend/tests/test_solver_numerics.py'
+& $python -E -B -m pytest -p no:cacheprovider -q $testFile
+if ($LASTEXITCODE -ne 0) { throw 'Full-module control failed' }
+$solver = $copiedSolver
+```
+
+For each row, set `$oldText`, `$newText` and `$case` from the table. The command checks for a single match, records the changed source hash and runs the selected pytest node.
+
+```powershell
+if (-not $solver -or $solver -ne $copiedSolver -or $solver -eq $maintainedSolver -or (Get-Location).Path -ne $snapshot) {
+    throw 'Complete setup in the solver copy before applying a mutation'
+}
+$sourceText = [Text.Encoding]::UTF8.GetString($original)
+if ([regex]::Matches($sourceText, [regex]::Escape($oldText)).Count -ne 1) {
+    throw "Expected one literal match for $case"
+}
+try {
+    $changed = [Text.Encoding]::UTF8.GetBytes($sourceText.Replace($oldText, $newText))
+    [IO.File]::WriteAllBytes($solver, $changed)
+    Get-FileHash -Algorithm SHA256 -LiteralPath $solver -ErrorAction Stop
+    & $python -E -B -m pytest -p no:cacheprovider -q --tb=short "${testFile}::${case}"
+    "pytest exit $LASTEXITCODE"
+} finally {
+    [IO.File]::WriteAllBytes($solver, $original)
+    if ((Get-FileHash -Algorithm SHA256 -LiteralPath $solver -ErrorAction Stop).Hash -ne $originalHash) { throw 'Restore failed' }
+}
+```
+
+Record the pytest exit and failed assertions. Count a mutation as killed when pytest exits 1 with the intended assertion failure in the selected test and zero collection, import or runtime errors. A green test means the mutation survived. Record tool errors and timeouts separately. To save the output while displaying it, append `2>&1 | Tee-Object -FilePath (Join-Path (Split-Path $snapshot -Parent) 'unique-row-name.log')` to the pytest command and use a distinct log name for each row.
+
+| Mutation | Original text | Substitute | Test name | Expected assertion failure |
+| --- | --- | --- | --- | --- |
+| Native matrix cutoff | `np.abs(values) <= SMALL_MATRIX` | `np.abs(values) < 0` | `test_matrix_native_drop_threshold_is_screened` | A dropped coefficient yields success instead of a solver error. |
+| Conditioned RHS guard | `abs(bounds[row]) >= INFINITE_BOUND` | `False` | `test_conditioned_rhs_overflow_or_native_infinity_is_unsupported` | An RHS at the native infinity limit yields `unbounded` instead of a solver error. |
+| Objective underflow | `or np.any(values == 0)` | `or False` | `test_objective_conditioning_underflow_is_unsupported` | Conditioning loses an objective coefficient and yields success. |
+| Explicit native bound | `abs(value) >= INFINITE_BOUND` | `False` | `test_native_infinite_bound_threshold` | A bound at or above the native infinity limit yields success. |
+| Primal inequality | `and np.all(inequality <= PRIMAL_PRECISION)` | `and True` | `test_conditioned_primal_rejects_tiny_lock_violation` | A violated priority lock reports `unverified_optimality` instead of `invalid_solution`. |
+| Queue requires other minima | `if len(missing) > 1:` | `if len(missing) > 2:` | `test_implied_endpoints_require_all_other_term_minima` | A free variable receives a finite upper endpoint. |
+| Marginal shape and finiteness | `values.shape != (length,) or not np.all(np.isfinite(values))` | `False` | `test_malformed_marginals_cannot_claim_optimality` | A malformed lower vector or NaN upper marginal yields success for a positive objective at zero. |
+| Exact zero candidate | `np.all(x == 0)` | `np.all(np.abs(x) <= PRIMAL_PRECISION)` | `test_zero_candidate_must_satisfy_constraints_exactly_to_prove_optimality[nonzero_candidate]` | A small nonzero candidate is accepted by the zero proof. |
+
+After restoring the last mutation, rerun the full-module command while still in the copy and require the original pass count. Compare the copied and maintained solver hashes against `$originalHash` and `$maintainedHash`, respectively. Record the revision, any input changes relative to it, interpreter and dependency versions, imported path, hashes, both control counts and each result. Return to the repository root with `Set-Location -LiteralPath $repo` when finished.
+
+The preflight at `ecc3dde` killed six of the seven historical mutations. The marginal check survived. The replay at `4e57716` killed all seven historical mutations and the exact-zero mutation, with 70 tests passing in both controls. The current marginal regression catches malformed shape and NaN at the positive-cost origin, where the exact-zero proof could otherwise accept the solver response.
+
 ## i18n inventory
 
 Run `node scripts/validation/i18n-scan.mjs` to print a count and the unverified findings. Add `--json` for the complete inventory with classifications, one-based source locations, the scan root, the catalog path and the TypeScript version. `--root <directory>` selects another checkout or a disposable fixture while retaining the invoking tool's allowlist and diagnostic catalog. Findings are advisory and exit zero. Invalid arguments, unreadable inputs and TypeScript parse errors exit nonzero.
