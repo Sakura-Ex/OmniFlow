@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { identityRecord, NodeIdentitySchema } from './nodeIdentity.schema'
 
-const nonnegative = z.number().finite().nonnegative()
+const nonnegative = z.number().nonnegative()
 const identifier = z.string().trim().min(1)
 const portAddress = z.string().refine(value => {
   try {
@@ -20,10 +20,10 @@ const portAddress = z.string().refine(value => {
 const objective = z
   .object({
     priority: nonnegative.refine(Number.isInteger, 'Expected an integer'),
-    weight: z.number().finite().positive(),
-    scale: z.number().finite().positive(),
+    weight: z.number().positive(),
+    scale: z.number().positive(),
     ratioGroup: identifier.optional(),
-    ratio: z.number().finite().positive().optional(),
+    ratio: z.number().positive().optional(),
   })
   .strict()
   .refine(
@@ -76,9 +76,9 @@ export const NetworkConfigurationSchema = z
               z
                 .object({
                   kind: z.literal('state'),
-                  actual: z.number().finite(),
-                  minimum: z.number().finite().optional(),
-                  maximum: z.number().finite().optional(),
+                  actual: z.number(),
+                  minimum: z.number().optional(),
+                  maximum: z.number().optional(),
                 })
                 .strict(),
             ])
@@ -100,8 +100,8 @@ export const NetworkConfigurationSchema = z
     minimizeMachines: z
       .object({
         priority: nonnegative.refine(Number.isInteger, 'Expected an integer'),
-        weight: z.number().finite().positive(),
-        scale: z.number().finite().positive(),
+        weight: z.number().positive(),
+        scale: z.number().positive(),
       })
       .strict()
       .optional(),

@@ -20,7 +20,7 @@ export const ResourceSchema = z
       .optional(),
     category: ResourceCategorySchema,
     id: z.string(),
-    amount: z.number().finite().nonnegative(),
+    amount: z.number().nonnegative(),
     time_base: z.enum(['per_cycle', 'rate_per_tick', 'rate_per_sec']).optional(),
     consumable: z.boolean().optional(),
     probability: z.number().min(0).max(1).optional(),

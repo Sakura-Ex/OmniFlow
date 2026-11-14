@@ -64,7 +64,7 @@ const NodeSchema = z
   .object({
     id: NodeIdentitySchema,
     type: z.enum(['recipeNode', 'sourceNode', 'targetNode', 'splitterNode']),
-    position: z.object({ x: z.number().finite(), y: z.number().finite() }),
+    position: z.object({ x: z.number(), y: z.number() }),
     data: z.record(z.string(), z.unknown()),
     parentNode: NodeIdentitySchema.optional(),
   })

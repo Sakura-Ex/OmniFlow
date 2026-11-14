@@ -65,7 +65,7 @@ const recipeDefinition = z
   .object({
     recipe_type_id: identity,
     recipe_type_parameters: z.record(z.string(), z.unknown()),
-    duration_seconds: z.number().finite(),
+    duration_seconds: z.number(),
     inputs: z.array(definitionPort),
     outputs: z.array(definitionPort),
     utility_inputs: z.array(definitionPort),
@@ -100,27 +100,24 @@ const recipeInstance = z
         .strict(),
     ),
     mode: z.enum(['auto', 'limit']),
-    manual_machines: z.number().finite().optional(),
+    manual_machines: z.number().optional(),
     is_implemented: z.boolean().optional(),
   })
   .strict()
 const nodeBase = {
   id: NodeIdentitySchema,
-  position: z.object({ x: z.number().finite(), y: z.number().finite() }).strict(),
+  position: z.object({ x: z.number(), y: z.number() }).strict(),
   draggable: z.boolean().optional(),
   hidden: z.boolean().optional(),
   parentNode: NodeIdentitySchema.optional(),
   extent: z
     .union([
       z.literal('parent'),
-      z.tuple([
-        z.tuple([z.number().finite(), z.number().finite()]),
-        z.tuple([z.number().finite(), z.number().finite()]),
-      ]),
+      z.tuple([z.tuple([z.number(), z.number()]), z.tuple([z.number(), z.number()])]),
     ])
     .optional(),
   expandParent: z.boolean().optional(),
-  zIndex: z.number().finite().optional(),
+  zIndex: z.number().optional(),
   selectable: z.boolean().optional(),
   connectable: z.boolean().optional(),
   deletable: z.boolean().optional(),
@@ -159,8 +156,8 @@ const node = z.discriminatedUnion('type', [
       data: z
         .object({
           input: persistedPort,
-          outputs: z.array(persistedPort.extend({ ratio: z.number().finite().nonnegative() })),
-          capacity: z.number().finite().nonnegative().nullable(),
+          outputs: z.array(persistedPort.extend({ ratio: z.number().nonnegative() })),
+          capacity: z.number().nonnegative().nullable(),
         })
         .strict(),
     })
@@ -194,7 +191,7 @@ export const PersistedDocumentSchema = z
     version: z.literal(CANVAS_DOCUMENT_VERSION),
     environment: z
       .object({
-        ticksPerSecond: z.number().finite().positive(),
+        ticksPerSecond: z.number().positive(),
         definitions: z.array(
           z.union([identity, UnitSnapshotSchema.shape.definitions.element.strict()]),
         ),

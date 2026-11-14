@@ -14,7 +14,7 @@ const LP_LIMITS = {
   timeLimitMs: 60_000,
 } as const
 
-const finite = z.number().finite()
+const finite = z.number()
 const nonnegative = finite.nonnegative()
 const index = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
 const identifier = z.string().min(1).max(200)

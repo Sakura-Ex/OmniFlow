@@ -19,7 +19,7 @@ export const TargetNodeDataSchema = endpoint
 const graphNodeBase = z
   .object({
     id: z.string().refine(id => id.trim().length > 0),
-    position: z.object({ x: z.number().finite(), y: z.number().finite() }),
+    position: z.object({ x: z.number(), y: z.number() }),
   })
   .passthrough()
 

@@ -38,14 +38,14 @@ const unitDefinition = z
   .object({
     id: identity,
     symbol: z.string(),
-    scale: z.number().finite().positive().optional(),
-    offset: z.number().finite().optional(),
+    scale: z.number().positive().optional(),
+    offset: z.number().optional(),
     nativeRate: z.boolean().optional(),
     derived: unitExpression.optional(),
   })
   .strict()
 const prefixDefinition = z
-  .object({ id: identity, symbol: z.string(), scale: z.number().finite().positive() })
+  .object({ id: identity, symbol: z.string(), scale: z.number().positive() })
   .strict()
 const categoryDefinition = z
   .object({
@@ -68,7 +68,7 @@ const definitionsSchema = z
           .strict(),
       )
       .default([]),
-    ticksPerSecond: z.number().finite().positive().optional(),
+    ticksPerSecond: z.number().positive().optional(),
     recipeTypes: z.array(z.unknown()).default([]),
   })
   .strict()
@@ -87,7 +87,7 @@ const packageSchema = z
 const portSchema = z
   .object({
     resource: fullResource,
-    amount: z.number().finite().positive(),
+    amount: z.number().positive(),
     key: identity.optional(),
     unit: unitExpression.optional(),
     time_base: timeBase.optional(),
@@ -101,7 +101,7 @@ export const recipeSchema = z
     recipeType: z
       .object({ id: identity, parameters: z.record(z.string(), z.unknown()).default({}) })
       .strict(),
-    duration_seconds: z.number().finite().positive(),
+    duration_seconds: z.number().positive(),
     inputs: z.array(portSchema),
     outputs: z.array(portSchema).min(1),
   })

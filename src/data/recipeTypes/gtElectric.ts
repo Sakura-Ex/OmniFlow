@@ -6,7 +6,7 @@ import { z } from 'zod'
 
 const parameters = z
   .object({
-    eu_per_tick: z.number().finite().nonnegative().optional(),
+    eu_per_tick: z.number().nonnegative().optional(),
   })
   .strict()
 
@@ -55,11 +55,7 @@ export const gtElectricRecipeType: RecipeTypeDefinition = {
                     id => GT_VOLTAGE_TIERS.some(tier => tier.id === id),
                     'Unknown voltage tier',
                   ),
-                amps: z
-                  .number()
-                  .finite()
-                  .positive()
-                  .refine(Number.isInteger, 'Expected an integer'),
+                amps: z.number().positive().refine(Number.isInteger, 'Expected an integer'),
               })
               .strict(),
           )

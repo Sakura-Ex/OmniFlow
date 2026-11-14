@@ -11,18 +11,18 @@ export const UnitExpressionSchema = z.array(
 
 /** Structural validation is followed by registry validation for cycles and unknown references. */
 export const UnitSnapshotSchema = z.object({
-  ticksPerSecond: z.number().finite().positive(),
+  ticksPerSecond: z.number().positive(),
   definitions: z.array(
     z.object({
       id: z.string().min(1),
       symbol: z.string(),
-      scale: z.number().finite().positive().optional(),
-      offset: z.number().finite().optional(),
+      scale: z.number().positive().optional(),
+      offset: z.number().optional(),
       nativeRate: z.boolean().optional(),
       derived: UnitExpressionSchema.optional(),
     }),
   ),
   prefixes: z.array(
-    z.object({ id: z.string().min(1), symbol: z.string(), scale: z.number().finite().positive() }),
+    z.object({ id: z.string().min(1), symbol: z.string(), scale: z.number().positive() }),
   ),
 })

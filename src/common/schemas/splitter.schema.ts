@@ -18,10 +18,10 @@ export const SplitterNodeDataSchema = z
   .object({
     input: port,
     outputs: z
-      .array(port.extend({ ratio: z.number().finite().nonnegative() }))
+      .array(port.extend({ ratio: z.number().nonnegative() }))
       .min(1)
       .max(100),
-    capacity: z.number().finite().nonnegative().nullable(),
+    capacity: z.number().nonnegative().nullable(),
   })
   .strict()
   .superRefine((data, context) => {
