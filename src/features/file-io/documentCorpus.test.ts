@@ -1,3 +1,4 @@
+import fc from 'fast-check'
 import { assert, expect, it } from 'vitest'
 import type { LPRequest } from '@/common/types/lp'
 import { NODE_DISPLAY_MODES } from '@/common/types/nodeDisplay'
@@ -276,6 +277,60 @@ it.each(NODE_DISPLAY_MODES)('preserves the grouped long-name document in %s mode
     'item:plate': '分阶段热处理并经表面精整的耐腐蚀合金成品板材',
   })
   expect(compile(reopened).request).toStrictEqual(compile(document).request)
+})
+
+it('round-trips generated edits to the grouped document without losing persisted fields', () => {
+  const coordinate = fc.integer({ min: -4_000, max: 4_000 }).map(value => value / 4)
+  const name = fc.string({ minLength: 1, maxLength: 28, unit: 'grapheme' })
+
+  fc.assert(
+    fc.property(
+      fc.record({
+        mode: fc.constantFrom(...NODE_DISPLAY_MODES),
+        x: coordinate,
+        y: coordinate,
+        groupName: name.map(value => `Group-${value}-end`),
+        resourceName: name.map(value => `Ore-${value}-end`),
+        capacity: fc.integer({ min: 0, max: 4_000 }).map(value => value / 4),
+      }),
+      ({ mode, x, y, groupName, resourceName, capacity }) => {
+        const { document, warnings } = readCanvasDocument(readFixture(groupedFixture))
+        expect(warnings).toEqual([])
+        const node = document.ui.nodes.find(node => node.id === 's')
+        const group = document.ui.groups.find(group => group.id === 'pretreatment')
+        const ore = document.registry.entries['item:ore']
+        const source = portKey('s', 's')
+        const boundary = document.networkConfiguration.ports[source]?.boundary
+        assert.isDefined(node)
+        assert.isDefined(group)
+        assert.isDefined(ore)
+        assert(boundary?.kind === 'source')
+        const position = { x, y }
+        document.ui.nodeDisplayMode = mode
+        node.position = position
+        group.name = groupName
+        ore.displayName = resourceName
+        boundary.capacity = capacity
+
+        const expected = structuredClone(document)
+        const persisted = encodeCanvasDocument(document)
+        expect(persisted.ui.nodeDisplayMode).toBe(mode)
+        expect(persisted.ui.nodes.find(node => node.id === 's')?.position).toStrictEqual(position)
+        expect(persisted.ui.groups.find(group => group.id === 'pretreatment')?.name).toBe(groupName)
+        expect(persisted.registry.entries['item:ore']?.displayName).toBe(resourceName)
+        expect(persisted.networkConfiguration.ports[source]?.boundary).toStrictEqual({
+          kind: 'source',
+          capacity,
+        })
+        const saved = JSON.stringify(persisted, null, 2)
+        const exported: unknown = JSON.parse(saved)
+        const reopened = readCanvasDocument(exported)
+        expect(reopened).toStrictEqual({ document: expected, warnings: [] })
+        expect(JSON.stringify(encodeCanvasDocument(reopened.document), null, 2)).toBe(saved)
+      },
+    ),
+    { seed: 19_408, numRuns: 120 },
+  )
 })
 
 it('reopens library recipe instances with a shared definition and a local modifier', () => {
