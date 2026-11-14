@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { fixtureValue } from '../../../fixtures/assertions'
 import { createExampleDocument } from './exampleDocuments'
 import { readCanvasDocument, validateCanvasDocument } from './canvasDocument'
 import {
@@ -256,7 +257,8 @@ describe('minimal document reconstruction', () => {
     const malformed = structuredClone(saved)
     malformed.domain.recipes.a.portIds.inputs = []
     expect(() => readCanvasDocument(malformed)).toThrow('Port identity count mismatch')
-    delete malformed.domain.definitions[malformed.domain.recipes.b.definition]
+    const definitionId = fixtureValue(malformed.domain.recipes.b).definition
+    Reflect.deleteProperty(malformed.domain.definitions, definitionId)
     expect(() => readCanvasDocument(malformed)).toThrow('Missing recipe definition')
   })
 

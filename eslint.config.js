@@ -102,6 +102,7 @@ export default defineConfig([
       },
     },
     rules: {
+      '@typescript-eslint/no-dynamic-delete': 'error',
       '@typescript-eslint/no-meaningless-void-operator': 'error',
       '@typescript-eslint/no-unnecessary-type-arguments': 'error',
       '@typescript-eslint/no-unnecessary-type-conversion': 'error',

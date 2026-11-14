@@ -49,7 +49,7 @@ describe('current document validation', () => {
       'base_utility_inputs',
       'base_utility_outputs',
     ] as const)
-      delete recipe[field]
+      Reflect.deleteProperty(recipe, field)
     const before = structuredClone(expanded)
     const result = validateCanvasDocument(expanded).document
     const normalized = fixtureValue(result.domain.recipes['node-2'])
@@ -62,7 +62,7 @@ describe('current document validation', () => {
     const expanded = document()
     const view = expanded.ui.nodes.find(node => node.type === 'recipeNode')!
     expect(view.data).toEqual(expanded.domain.recipes[view.id])
-    delete expanded.domain.recipes[view.id]
+    Reflect.deleteProperty(expanded.domain.recipes, view.id)
     const before = structuredClone(expanded)
     expect(() => validateCanvasDocument(expanded)).toThrow(`Missing recipe: ${view.id}`)
     expect(expanded).toEqual(before)

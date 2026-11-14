@@ -36,7 +36,7 @@ describe('bounded structured infeasibility diagnostics', () => {
     const input = splitterFixture()
     input.nodes = input.nodes.filter(node => node.id !== 'u')
     input.edges = input.edges.filter(edge => edge.target !== 'u')
-    delete input.configuration!.ports[portKey('u', 'u')]
+    Reflect.deleteProperty(input.configuration!.ports, portKey('u', 'u'))
     input.configuration!.ports[portKey('t', 't')].boundary = {
       kind: 'delivery',
       mode: 'exact',

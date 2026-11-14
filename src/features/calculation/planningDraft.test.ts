@@ -64,7 +64,7 @@ it('merges only focused machine and port edits while preserving concurrent chang
   const baseline = capturePlanningBaseline(current, 'machine')
   const draft = structuredClone(current.configuration)
   draft.machines.machine.operatingUpper = 7
-  delete draft.ports[machinePort]
+  Reflect.deleteProperty(draft.ports, machinePort)
   current.configuration.ports[sourcePort].boundary = { kind: 'source', capacity: 9 }
   current.configuration.minimizeMachines = { priority: 3, scale: 1, weight: 2 }
   current.configuration.machines.another = { installed: 5, operatingUpper: null }

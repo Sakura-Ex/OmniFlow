@@ -404,12 +404,15 @@ describe('Default type-aware lint', () => {
         'export const untypedAdd = () => "value-" + JSON.parse("{}")',
         'export const appendMissing = (text: string, values: string[]) => { text += values[0]; return text }',
       ]
+      const unsafeDelete =
+        'export const removeDynamic = (value: Record<string, string>, key: string) => delete value[key]'
       const unsafeSource =
         [
           'export const parsed: { name: string } = JSON.parse("{}")',
           'void console.log(parsed)',
           ...typingProbe("Field<number, 'id'>", 'reason'),
           'export const knownName = String(parsed.name)',
+          unsafeDelete,
           ...unsafeAdditions,
         ].join('\n') + '\n'
       const safeSource =
@@ -423,6 +426,8 @@ describe('Default type-aware lint', () => {
           'export const textAdd = (left: string, right: string) => left + right',
           'export const appendText = (left: string, right: string) => { left += right; return left }',
           'export const countLabel = (value: number) => `count-${value}`',
+          'export const removeDynamic = (value: Record<string, string>, key: string) => Reflect.deleteProperty(value, key)',
+          'export const removeFixed = (value: { fixed?: string }) => delete value["fixed"]',
         ].join('\n') + '\n'
       for (const item of cases) {
         const target = join(fixture, item.file)
@@ -430,7 +435,7 @@ describe('Default type-aware lint', () => {
         await writeFile(target, item.unsafe ? unsafeSource : safeSource)
       }
       const outside = join(fixture, 'outside.ts')
-      await writeFile(outside, unsafeAdditions.join('\n') + '\n')
+      await writeFile(outside, [...unsafeAdditions, unsafeDelete].join('\n') + '\n')
       // Real disk files are required: the CLI's single-run typed program can ignore stdin edits.
       const lint = (script: string) =>
         spawnSync(
@@ -495,6 +500,18 @@ describe('Default type-aware lint', () => {
               expect.objectContaining({ line: firstAdditionLine + index, severity: 2 }),
             ),
           )
+          expect(
+            result.messages.filter(
+              (message: { ruleId: string }) =>
+                message.ruleId === '@typescript-eslint/no-dynamic-delete',
+            ),
+            item.file,
+          ).toEqual([
+            expect.objectContaining({
+              line: unsafeSource.split('\n').indexOf(unsafeDelete) + 1,
+              severity: 2,
+            }),
+          ])
         } else {
           expect(result.messages, item.file).toEqual([])
         }

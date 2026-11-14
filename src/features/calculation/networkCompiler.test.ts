@@ -162,7 +162,7 @@ describe('strict final-port network compiler', () => {
       { row, col: 0, value: -1 },
       { row, col: source, value: 1 },
     ])
-    delete input.configuration!.ports[portKey('r', 'in')]
+    Reflect.deleteProperty(input.configuration!.ports, portKey('r', 'in'))
     expect(() => compileNetwork(input)).toThrow('Missing positive flow source')
   })
   it('does not extend input supply assumptions to other same-resource ports or illegal node roles', () => {
@@ -250,7 +250,7 @@ describe('strict final-port network compiler', () => {
     const input = compilerFixture()
     input.nodes = input.nodes.filter(node => node.id !== 's')
     input.edges = input.edges.filter(edge => edge.source !== 's')
-    delete input.configuration!.ports[portKey('s', 's')]
+    Reflect.deleteProperty(input.configuration!.ports, portKey('s', 's'))
     expect(() => compileNetwork(input)).toThrow('Missing positive flow source')
     const closed = compilerFixture()
     closed.recipes.r.outputs.push({ portId: 'waste', category: 'item', id: 'waste', amount: 2 })
@@ -266,7 +266,7 @@ describe('strict final-port network compiler', () => {
   })
   it('requires explicit endpoint assumptions and rejects stale configuration', () => {
     const input = compilerFixture()
-    delete input.configuration!.ports[portKey('s', 's')]
+    Reflect.deleteProperty(input.configuration!.ports, portKey('s', 's'))
     expect(() => compileNetwork(input)).toThrow('Endpoint requires explicit')
     input.configuration!.ports[portKey('missing', 'stale')] = {
       scopeId: 'a',
@@ -405,7 +405,7 @@ it('aggregates capacity availability with every installed-load contribution befo
   const input = recirculationFixture([1e16, 1])
   input.edges = input.edges.filter(edge => edge.id === 'delivery')
   input.nodes = input.nodes.filter(node => node.id !== 's')
-  delete input.configuration!.ports[portKey('s', 's')]
+  Reflect.deleteProperty(input.configuration!.ports, portKey('s', 's'))
   input.configuration!.machines.r = { installed: 1, operatingUpper: null }
   for (const port of [
     ...input.recipes.r!.inputs,

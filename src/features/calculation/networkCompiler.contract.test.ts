@@ -236,7 +236,7 @@ describe('compileNetwork frozen contracts from 4b15231', () => {
     {
       id: 'missing boundary',
       mutate: (input: NetworkCompileInput) => {
-        delete input.configuration!.ports[portKey('s', 's')]
+        Reflect.deleteProperty(input.configuration!.ports, portKey('s', 's'))
       },
       message: 'Endpoint requires explicit source/delivery/spill: ["s","s"]',
     },
@@ -357,7 +357,7 @@ describe('compileNetwork frozen contracts from 4b15231', () => {
     const input = ratioDeliveries()
     input.nodes = input.nodes.filter(node => node.id !== 'u')
     input.edges = input.edges.filter(edge => edge.target !== 'u')
-    delete input.configuration!.ports[portKey('u', 'u')]
+    Reflect.deleteProperty(input.configuration!.ports, portKey('u', 'u'))
     expect(() => compileNetwork(input)).toThrow(
       new Error('Fixed-ratio group requires at least two members: products'),
     )
@@ -402,7 +402,7 @@ describe('compileNetwork frozen contracts from 4b15231', () => {
     expect(() => compileNetwork(input)).toThrow(
       new Error('Configuration references missing port: ["r","deleted"]'),
     )
-    delete input.configuration!.ports[portKey('r', 'deleted')]
+    Reflect.deleteProperty(input.configuration!.ports, portKey('r', 'deleted'))
     expect(() => compileNetwork(input)).toThrow(new Error('Edge a: Missing input port: r/deleted'))
   })
 
@@ -412,7 +412,7 @@ describe('compileNetwork frozen contracts from 4b15231', () => {
     input.configuration!.machines.r = { installed: 3, operatingUpper: null }
     input.nodes = input.nodes.filter(node => node.id !== 's')
     input.edges = input.edges.filter(edge => edge.source !== 's')
-    delete input.configuration!.ports[portKey('s', 's')]
+    Reflect.deleteProperty(input.configuration!.ports, portKey('s', 's'))
     expect(() => compileNetwork(input)).toThrow(
       new Error('Missing positive flow source: ["r","in"]'),
     )

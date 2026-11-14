@@ -294,7 +294,7 @@ it('ignores definition alias changes and retains arbitrary extension input paths
   alias.document.domain.definitions['renamed-definition'] = fixtureValue(
     alias.document.domain.definitions[previous],
   )
-  delete alias.document.domain.definitions[previous]
+  Reflect.deleteProperty(alias.document.domain.definitions, previous)
   instance.definition = 'renamed-definition'
   expect(compareScenarioConditionDetails(baseline, alias)).toEqual([])
   instance.metadata.extension = { nested: { enabled: false, label: '' } }
