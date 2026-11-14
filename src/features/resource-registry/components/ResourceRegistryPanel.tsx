@@ -115,7 +115,7 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
   const removeCatDraft = (id: string) => {
     setDraft(prev => {
       const next = { ...prev.categories }
-      delete next[id]
+      Reflect.deleteProperty(next, id)
       return { ...prev, categories: next }
     })
   }
@@ -158,7 +158,7 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
     addCatDraft({ ...def, id: newId })
     setNewCatIds(prev => {
       const next = { ...prev }
-      delete next[tempKey]
+      Reflect.deleteProperty(next, tempKey)
       return next
     })
   }
@@ -173,7 +173,7 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
   const removeOvDraft = (key: string) => {
     setDraft(prev => {
       const next = { ...prev.overrides }
-      delete next[key]
+      Reflect.deleteProperty(next, key)
       return { ...prev, overrides: next }
     })
   }
@@ -212,7 +212,7 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
     addOvDraft(newKey, { ...def })
     setOvEdits(prev => {
       const next = { ...prev }
-      delete next[tempKey]
+      Reflect.deleteProperty(next, tempKey)
       return next
     })
   }
@@ -227,7 +227,7 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
   const removeEntryDraft = (fullId: string) => {
     setDraft(prev => {
       const next = { ...prev.entries }
-      delete next[fullId]
+      Reflect.deleteProperty(next, fullId)
       return { ...prev, entries: next }
     })
   }

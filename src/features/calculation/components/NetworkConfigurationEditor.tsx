@@ -299,7 +299,7 @@ export function NetworkConfigurationEditor({
           onClick={() =>
             setDraft(previous => {
               const next = { ...previous.ports }
-              delete next[key]
+              Reflect.deleteProperty(next, key)
               return { ...previous, ports: next }
             })
           }
@@ -408,7 +408,7 @@ export function NetworkConfigurationEditor({
                 onClick={() =>
                   setDraft(previous => {
                     const next = { ...previous.ports }
-                    delete next[key]
+                    Reflect.deleteProperty(next, key)
                     return { ...previous, ports: next }
                   })
                 }

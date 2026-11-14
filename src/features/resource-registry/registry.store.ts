@@ -113,7 +113,7 @@ export const useGlobalResourceTable = create<GlobalResourceTableState>((set, get
   removeCategory: id =>
     set(state => {
       const next = { ...state.categories }
-      delete next[id]
+      Reflect.deleteProperty(next, id)
       cache.clear()
       return { categories: next }
     }),
@@ -142,7 +142,7 @@ export const useGlobalResourceTable = create<GlobalResourceTableState>((set, get
   removeOverride: fullId =>
     set(state => {
       const next = { ...state.overrides }
-      delete next[fullId]
+      Reflect.deleteProperty(next, fullId)
       cache.clear()
       return { overrides: next }
     }),
@@ -185,7 +185,7 @@ export const useGlobalResourceTable = create<GlobalResourceTableState>((set, get
   removeEntry: fullId =>
     set(state => {
       const next = { ...state.entries }
-      delete next[fullId]
+      Reflect.deleteProperty(next, fullId)
       cache.clear()
       return { entries: next }
     }),

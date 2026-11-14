@@ -156,7 +156,7 @@ export const useRecipeStore = create<RecipeStore>((set, get) => ({
   removeRecipe: nodeId => {
     set(state => {
       const next = { ...state.recipes }
-      delete next[nodeId]
+      Reflect.deleteProperty(next, nodeId)
       return { recipes: next }
     })
   },
