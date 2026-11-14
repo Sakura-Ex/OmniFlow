@@ -50,7 +50,7 @@ export function compiledResultEvidence(
       ...current,
       name: entries[port.resourceId]?.displayName,
       unit: current?.unit ?? unit,
-      global: Boolean(current?.global || port.port.routing_mode === 'global'),
+      global: current?.global || port.port.routing_mode === 'global',
     }
     if (targetKeys.has(port.key) && !targets.has(port.resourceId)) {
       targets.set(port.resourceId, { resourceId: port.resourceId, unit })

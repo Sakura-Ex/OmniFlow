@@ -401,6 +401,7 @@ describe('Default type-aware lint', () => {
           'export const parsed: { name: string } = JSON.parse("{}")',
           'void console.log(parsed)',
           ...typingProbe("Field<number, 'id'>", 'reason'),
+          'export const knownName = String(parsed.name)',
         ].join('\n') + '\n'
       const safeSource =
         [
@@ -408,6 +409,7 @@ describe('Default type-aware lint', () => {
           // Both assertions are necessary under the audit assumptions; L2 would reject them.
           'export const read = (value: string | null, items: string[]) => [value!, items[0]!]',
           ...typingProbe('Field<number>', '(reason: unknown)'),
+          "export const formatCount = (value: unknown) => typeof value === 'number' ? String(value) : ''",
         ].join('\n') + '\n'
       for (const item of cases) {
         const target = join(fixture, item.file)
@@ -454,6 +456,7 @@ describe('Default type-aware lint', () => {
             '@typescript-eslint/no-unnecessary-type-arguments',
             '@typescript-eslint/use-unknown-in-catch-callback-variable',
             '@typescript-eslint/use-unknown-in-catch-callback-variable',
+            '@typescript-eslint/no-unnecessary-type-conversion',
           ]
           const reportedTypingRules = result.messages
             .filter(
@@ -463,7 +466,7 @@ describe('Default type-aware lint', () => {
             .map((message: { ruleId: string }) => message.ruleId)
           expect(reportedTypingRules, item.file).toEqual(typingRules)
         } else {
-          expect(result, item.file).toMatchObject({ errorCount: 0, warningCount: 0 })
+          expect(result.messages, item.file).toEqual([])
         }
       }
       for (const item of cases.filter(item => item.unsafe))
@@ -538,6 +541,7 @@ describe('Default type-aware lint', () => {
       [
         'export const parsed: { name: string } = JSON.parse("{}")',
         ...typingProbe("Field<number, 'id'>", 'reason'),
+        'export const knownName = String(parsed.name)',
       ].join('\n'),
       { filePath },
     )

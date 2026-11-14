@@ -171,8 +171,8 @@ export function RecipeEditor({
       base_outputs: watchedBaseOutputs,
       base_utility_inputs: watchedBaseUtilityInputs,
       base_utility_outputs: watchedBaseUtilityOutputs,
-      base_duration_seconds: Number(watchedBaseDuration) || 0,
-      duration_seconds: Number(watchedBaseDuration) || 0,
+      base_duration_seconds: watchedBaseDuration || 0,
+      duration_seconds: watchedBaseDuration || 0,
       active_modifiers: watchedActiveModifiers,
       recipe_type_configuration: watchedTypeConfiguration,
     })
@@ -225,8 +225,8 @@ export function RecipeEditor({
       base_outputs: formData.base_outputs,
       base_utility_inputs: formData.base_utility_inputs,
       base_utility_outputs: formData.base_utility_outputs,
-      base_duration_seconds: Number(formData.base_duration_seconds) || 0,
-      duration_seconds: Number(formData.base_duration_seconds) || 0,
+      base_duration_seconds: formData.base_duration_seconds || 0,
+      duration_seconds: formData.base_duration_seconds || 0,
       active_modifiers: formData.active_modifiers,
       recipe_type_configuration: formData.recipe_type_configuration,
     })

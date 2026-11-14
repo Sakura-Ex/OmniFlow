@@ -58,7 +58,7 @@ export function toResource(port: Partial<Resource>): Resource {
       port.scaling ??
       (port.occupancy_basis === 'per_parallel_slot' ? 'per_parallel_slot' : undefined),
     category: normalizeCategory(port.category),
-    id: String(port.id ?? ''),
+    id: port.id ?? '',
     amount: normalizeAmount(port.amount),
     time_base: port.time_base,
     consumable: typeof port.consumable === 'boolean' ? port.consumable : undefined,

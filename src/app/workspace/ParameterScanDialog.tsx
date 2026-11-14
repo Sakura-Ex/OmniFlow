@@ -101,8 +101,7 @@ export function ParameterScanDialog({ onClose }: { onClose: () => void }) {
     }
   }
   const name = (id: string) =>
-    input.recipes[id]?.machine_name ||
-    String(input.nodes.find(node => node.id === id)?.data.label || id)
+    input.recipes[id]?.machine_name || input.nodes.find(node => node.id === id)?.data.label || id
   const run = async () => {
     if (!valid || !choice || !current || !isTrialInputCurrent(input) || running) return
     const token = ++lifecycle.current.generation

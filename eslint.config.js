@@ -104,6 +104,7 @@ export default defineConfig([
     rules: {
       '@typescript-eslint/no-meaningless-void-operator': 'error',
       '@typescript-eslint/no-unnecessary-type-arguments': 'error',
+      '@typescript-eslint/no-unnecessary-type-conversion': 'error',
       '@typescript-eslint/use-unknown-in-catch-callback-variable': 'error',
       'boundaries/no-unknown': 'error',
       'boundaries/no-unknown-files': 'error',
