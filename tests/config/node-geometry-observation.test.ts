@@ -2,7 +2,7 @@
 import { createElement } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import ReactFlow, { Handle, Position, type Node } from 'reactflow'
-import { GlobalPortIcon } from '../../src/features/canvas/components/GlobalPortIcon'
+import { GlobalPortIcon } from '../../src/features/canvas/components/nodes/GlobalPortIcon'
 import { NodeFrame } from '../../src/features/canvas/components/nodes/NodeFrame'
 import { readNodeGeometry } from '../browser/node-geometry-observation'
 import type { GeometryInputSnapshot } from '../browser/geometry-input'

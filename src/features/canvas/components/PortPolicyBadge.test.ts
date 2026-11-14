@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { PortPolicyBadge } from './PortPolicyBadge'
-import { PortSupplyStatus } from './PortSupplyStatus'
+import { PortSupplyStatus } from './nodes/PortSupplyStatus'
 import type { NetworkPortConfiguration } from '@/common/schemas/network.schema'
 
 it('uses quantity formatting for capacity and state, and rate formatting for flow caps', () => {

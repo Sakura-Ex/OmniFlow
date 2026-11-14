@@ -26,7 +26,7 @@ import type { ResourceIo, NormalizedResource } from '@/common/types/resource'
 import styles from './RecipeNode.module.css'
 import { groupPortsByCategory } from '../groupPortsByCategory'
 import { resourceGeometrySignature } from '../nodeGeometry'
-import { GlobalPortIcon } from './GlobalPortIcon'
+import { GlobalPortIcon } from './nodes/GlobalPortIcon'
 import { useNodeDisplayStore } from '@/features/settings/nodeDisplay.store'
 import { NodeDetails } from './nodes/NodePresentation'
 import { NodeFrame, NodeHeader, NodeResourceLayout } from './nodes/NodeFrame'
@@ -37,7 +37,7 @@ import {
   NodeResourceRow,
 } from './NodeResource'
 import { PortPolicyBadge } from './PortPolicyBadge'
-import { PortSupplyStatus } from './PortSupplyStatus'
+import { PortSupplyStatus } from './nodes/PortSupplyStatus'
 import { MachineLimit } from './MachineLimit'
 import { ModifierBadges, ModifierDetails } from './ModifierBadges'
 
