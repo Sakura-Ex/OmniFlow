@@ -253,7 +253,10 @@ it('keeps the real renderer and consumers mounted while updating every applicati
   expect(next.onNodeDragStart.mock.calls[0]?.[1]).toMatchObject({ id: 'a' })
   expect(instance.getNode('a')?.selected).toBe(true)
   const changes = next.onNodesChange.mock.calls.length
-  await act(() => Promise.resolve(key(renderer as HTMLElement, 'Backspace')))
+  await act(() => {
+    key(renderer as HTMLElement, 'Backspace')
+    return Promise.resolve()
+  })
   expect(next.onNodesChange).toHaveBeenCalledTimes(changes)
   act(() => bridge('a'))
   expect(instance.getNodes()).toHaveLength(2)

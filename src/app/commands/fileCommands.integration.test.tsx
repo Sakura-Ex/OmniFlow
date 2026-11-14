@@ -847,8 +847,9 @@ it('commits one concurrent local open through the same facade and cleans up only
         release()
         await lock
         const outcomes = await Promise.all(requests)
-        expect(outcomes.filter(outcome => outcome === true)).toHaveLength(1)
-        expect(outcomes.filter(outcome => outcome === false)).toHaveLength(1)
+        expect(outcomes).toHaveLength(2)
+        expect(outcomes).toContain(true)
+        expect(outcomes).toContain(false)
         const winner = fixtureValue(records[outcomes.findIndex(Boolean)])
         const openedIdentity = session.getDocumentIdentity()
         const checkReplacement = () => {

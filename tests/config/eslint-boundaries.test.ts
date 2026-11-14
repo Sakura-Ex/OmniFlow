@@ -406,6 +406,22 @@ describe('Default type-aware lint', () => {
       ]
       const unsafeDelete =
         'export const removeDynamic = (value: Record<string, string>, key: string) => delete value[key]'
+      const unsafeExpressions = [
+        [
+          'no-confusing-void-expression',
+          'export const nested = () => Promise.resolve(console.log("nested"))',
+        ],
+        [
+          'no-unnecessary-boolean-literal-compare',
+          'export const testTrue = (ready: boolean) => ready === true',
+        ],
+        [
+          'no-unnecessary-boolean-literal-compare',
+          'export const testFalse = (ready: boolean) => ready === false',
+        ],
+        ['no-extraneous-class', 'export class Empty {}'],
+      ] as const
+      const unsafeExpressionSource = unsafeExpressions.map(([, source]) => source)
       const unsafeSource =
         [
           'export const parsed: { name: string } = JSON.parse("{}")',
@@ -414,6 +430,7 @@ describe('Default type-aware lint', () => {
           'export const knownName = String(parsed.name)',
           unsafeDelete,
           ...unsafeAdditions,
+          ...unsafeExpressionSource,
         ].join('\n') + '\n'
       const safeSource =
         [
@@ -428,6 +445,12 @@ describe('Default type-aware lint', () => {
           'export const countLabel = (value: number) => `count-${value}`',
           'export const removeDynamic = (value: Record<string, string>, key: string) => Reflect.deleteProperty(value, key)',
           'export const removeFixed = (value: { fixed?: string }) => delete value["fixed"]',
+          'export const print = () => console.log("shorthand")',
+          'export const testTrue = (ready: boolean | undefined) => ready === true',
+          'export const testFalse = (ready: boolean | undefined) => ready === false',
+          'export const negate = (ready: boolean) => !ready',
+          '/** Stores a readiness value. */',
+          'export class Status { readonly ready = true }',
         ].join('\n') + '\n'
       for (const item of cases) {
         const target = join(fixture, item.file)
@@ -435,7 +458,10 @@ describe('Default type-aware lint', () => {
         await writeFile(target, item.unsafe ? unsafeSource : safeSource)
       }
       const outside = join(fixture, 'outside.ts')
-      await writeFile(outside, [...unsafeAdditions, unsafeDelete].join('\n') + '\n')
+      await writeFile(
+        outside,
+        [...unsafeAdditions, unsafeDelete, ...unsafeExpressionSource].join('\n') + '\n',
+      )
       // Real disk files are required: the CLI's single-run typed program can ignore stdin edits.
       const lint = (script: string) =>
         spawnSync(
@@ -489,15 +515,15 @@ describe('Default type-aware lint', () => {
             .map((message: { ruleId: string }) => message.ruleId)
           expect(reportedTypingRules, item.file).toEqual(typingRules)
           const additionRule = '@typescript-eslint/restrict-plus-operands'
-          const firstAdditionLine = unsafeSource.split('\n').length - unsafeAdditions.length
+          const lines = unsafeSource.split('\n')
           expect(
             result.messages.filter(
               (message: { ruleId: string }) => message.ruleId === additionRule,
             ),
             item.file,
           ).toEqual(
-            unsafeAdditions.map((_, index) =>
-              expect.objectContaining({ line: firstAdditionLine + index, severity: 2 }),
+            unsafeAdditions.map(source =>
+              expect.objectContaining({ line: lines.indexOf(source) + 1, severity: 2 }),
             ),
           )
           expect(
@@ -508,10 +534,23 @@ describe('Default type-aware lint', () => {
             item.file,
           ).toEqual([
             expect.objectContaining({
-              line: unsafeSource.split('\n').indexOf(unsafeDelete) + 1,
+              line: lines.indexOf(unsafeDelete) + 1,
               severity: 2,
             }),
           ])
+          const expressionRules = unsafeExpressions.map(([rule]) => `@typescript-eslint/${rule}`)
+          const expressionMessages = result.messages.filter((message: { ruleId: string }) =>
+            expressionRules.some(ruleId => ruleId === message.ruleId),
+          )
+          expect(expressionMessages, item.file).toEqual(
+            unsafeExpressions.map(([rule, source]) =>
+              expect.objectContaining({
+                ruleId: `@typescript-eslint/${rule}`,
+                line: lines.indexOf(source) + 1,
+                severity: 2,
+              }),
+            ),
+          )
         } else {
           expect(result.messages, item.file).toEqual([])
         }

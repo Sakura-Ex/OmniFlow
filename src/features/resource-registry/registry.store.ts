@@ -75,12 +75,11 @@ export const useGlobalResourceTable = create<GlobalResourceTableState>((set, get
   /**
    * Add a new resource category definition.
    * @param def - The category definition to add.
-   * @returns The updated state.
    */
   addCategory: def => {
     validateResourceRegistryIdentity({ categories: { [def.id]: def }, overrides: {}, entries: {} })
     registerLabel(def.base_unit)
-    return set(state => {
+    set(state => {
       const next = { ...state.categories, [def.id]: def }
       cache.clear()
       return { categories: next }
@@ -91,7 +90,6 @@ export const useGlobalResourceTable = create<GlobalResourceTableState>((set, get
    * Partially update an existing resource category.
    * @param id - The category ID.
    * @param patch - The partial category definition to merge.
-   * @returns The updated state.
    */
   updateCategory: (id, patch) => {
     const existing = get().categories[id]
@@ -99,7 +97,7 @@ export const useGlobalResourceTable = create<GlobalResourceTableState>((set, get
     const category = { ...existing, ...patch }
     validateResourceRegistryIdentity({ categories: { [id]: category }, overrides: {}, entries: {} })
     if (patch.base_unit) registerLabel(patch.base_unit)
-    return set(state => {
+    set(state => {
       const next = { ...state.categories, [id]: category }
       cache.clear()
       return { categories: next }
@@ -122,12 +120,11 @@ export const useGlobalResourceTable = create<GlobalResourceTableState>((set, get
    * Set a unit override for a fully qualified resource ID.
    * @param fullId - The fully qualified resource ID.
    * @param def - The override definition.
-   * @returns The updated state.
    */
   setOverride: (fullId, def) => {
     assertFullResourceId(fullId)
     if (def.unit_override) registerLabel(def.unit_override)
-    return set(state => {
+    set(state => {
       const next = { ...state.overrides, [fullId]: def }
       cache.clear()
       return { overrides: next }

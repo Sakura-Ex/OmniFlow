@@ -8,10 +8,6 @@ export default defineConfig([
     files: ['src/**/*.{ts,tsx}'],
     extends: [tseslint.configs.strictTypeChecked],
     rules: {
-      '@typescript-eslint/no-confusing-void-expression': [
-        'error',
-        { ignoreArrowShorthand: true, ignoreVoidOperator: true },
-      ],
       '@typescript-eslint/restrict-template-expressions': [
         'error',
         {

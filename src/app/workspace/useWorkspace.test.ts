@@ -401,7 +401,7 @@ it('focuses only an explicitly accepted editor and restores its original externa
 })
 
 it('preserves the explicit tab when selection follows another machine, behind the draft guard', () => {
-  vi.stubGlobal('HTMLElement', class {})
+  vi.stubGlobal('HTMLElement', function MockHTMLElement() {})
   vi.stubGlobal('document', { activeElement: null })
   useCanvasStore.getState().setNodes([
     { id: 'a', type: 'recipeNode', position: { x: 0, y: 0 }, data: {} },
