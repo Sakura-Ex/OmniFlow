@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from '@/common/i18n'
 import { useEditorDraft } from '@/common/components/EditorDraftContext'
 import { useDocumentEdit } from '@/common/components/DocumentEditContext'
+import { classNames } from '@/common/components/classNames'
 import { Combobox } from '@/common/components/Combobox'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
@@ -134,7 +135,7 @@ export function BatchMachineLimitsEditor({
   const targets = preview?.targets ?? []
   return (
     <section
-      className={`${styles.dialog} ${styles.sidebar} ${batchStyles.editor}`}
+      className={classNames(styles.dialog, styles.sidebar, batchStyles.editor)}
       aria-label={t('batchMachine.title')}
     >
       <form
@@ -143,7 +144,7 @@ export function BatchMachineLimitsEditor({
           save()
         }}
       >
-        <div className={`${styles.body} ${batchStyles.body}`}>
+        <div className={classNames(styles.body, batchStyles.body)}>
           <h3>{t('batchMachine.title')}</h3>
           <p className={styles.hint}>{t('batchMachine.scope', { count: targets.length })}</p>
           <ul>

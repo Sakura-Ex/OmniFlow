@@ -1,3 +1,4 @@
+import { classNames } from '@/common/components/classNames'
 import { useModalDialog } from '@/common/components/useModalDialog'
 import { useTranslation } from '@/common/i18n'
 import type { ClipboardPasteReview } from '@/features/file-io/hooks/useClipboard'
@@ -78,7 +79,7 @@ export function ClipboardPasteDialog(props: ClipboardPasteReview) {
   return (
     <dialog
       ref={ref}
-      className={`${styles.leaveDialog} ${styles.clipboardDialog}`}
+      className={classNames(styles.leaveDialog, styles.clipboardDialog)}
       aria-labelledby="clipboard-paste-title"
       onCancel={handleCancel}
     >

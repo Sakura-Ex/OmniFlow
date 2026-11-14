@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react'
+import { classNames } from './classNames'
 import styles from './Icon.module.css'
 
 const paths = {
@@ -64,7 +65,7 @@ export function Icon({
 }) {
   return (
     <svg
-      className={`${styles.icon} ${className}`}
+      className={classNames(styles.icon, className)}
       style={style}
       width={size}
       height={size}

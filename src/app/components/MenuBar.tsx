@@ -2,6 +2,7 @@ import type { CommandRegistry } from '../commands/registry'
 import { useRef } from 'react'
 import { dispatchCommand, isCommandAvailable, type Command } from '../commands/command'
 import type { ComponentProps, KeyboardEvent, RefObject } from 'react'
+import { classNames } from '@/common/components/classNames'
 import { Icon } from '@/common/components/Icon'
 import { useTranslation } from '@/common/i18n'
 import styles from './MenuBar.module.css'
@@ -174,7 +175,10 @@ export function MenuBar(props: MenuBarProps) {
       </button>
       {openMenu === id && (
         <div
-          className={`${styles.dropdown} ${id === 'help' || id === 'settings' ? styles.alignEnd : ''}`}
+          className={classNames(
+            styles.dropdown,
+            (id === 'help' || id === 'settings') && styles.alignEnd,
+          )}
           role="menu"
           aria-labelledby={`canvas-menu-trigger-${id}`}
           id={`canvas-menu-${id}`}
@@ -188,7 +192,7 @@ export function MenuBar(props: MenuBarProps) {
               <div key={item.label} role="presentation">
                 {item.groupLabel && <div className={styles.groupLabel}>{item.groupLabel}</div>}
                 <button
-                  className={`${styles.item} ${item.danger ? styles.danger : ''}`}
+                  className={classNames(styles.item, item.danger && styles.danger)}
                   type="button"
                   role={
                     item.radio
@@ -244,7 +248,7 @@ export function MenuBar(props: MenuBarProps) {
         {t(props.registry.calculate.labelKey)}
       </button>
       <div
-        className={`${styles.status} ${styles[status]}`}
+        className={classNames(styles.status, styles[status])}
         role="status"
         title={props.status?.message || t(`calculation.${status}`)}
       >

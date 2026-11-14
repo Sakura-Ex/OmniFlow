@@ -1,6 +1,7 @@
 import { useTranslation } from '@/common/i18n'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
+import { classNames } from './classNames'
 import { filterComboboxOptions, nextComboboxOption, type ComboboxOption } from './combobox.options'
 import styles from './Combobox.module.css'
 import { Icon } from './Icon'
@@ -143,7 +144,7 @@ export function Combobox(props: ComboboxProps) {
       <input
         ref={inputRef}
         id={inputId}
-        className={`${styles.input}${className ? ` ${className}` : ''}`}
+        className={classNames(styles.input, className)}
         role="combobox"
         aria-label={props['aria-label']}
         aria-invalid={props['aria-invalid']}
@@ -234,7 +235,7 @@ export function Combobox(props: ComboboxProps) {
                 role="option"
                 aria-selected={option.value === value}
                 aria-disabled={option.disabled || undefined}
-                className={`${styles.option}${active === index ? ` ${styles.active}` : ''}`}
+                className={classNames(styles.option, active === index && styles.active)}
                 onPointerMove={() => {
                   if (!option.disabled) setActive(index)
                 }}

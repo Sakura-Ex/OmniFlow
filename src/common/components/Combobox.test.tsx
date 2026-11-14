@@ -3,6 +3,7 @@ import { expect, it, vi } from 'vitest'
 import { act, useState } from 'react'
 import { button, change, click, key, mount, required } from '../../../tests/helpers/reactDom'
 import { Combobox } from './Combobox'
+import styles from './Combobox.module.css'
 vi.mock('@/common/i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 const options = [
   { value: 'disabled', label: 'Disabled', disabled: true },
@@ -33,18 +34,25 @@ it.each(['dialog', 'popover', 'outside'])(
   },
 )
 it('routes arrows, filtering and Enter through the input, skipping disabled options', () => {
+  const { input: inputClass, option: optionClass, active: activeClass } = styles
+  if (!inputClass || !optionClass || !activeClass) throw new Error('Missing combobox styles')
   const onChange = vi.fn()
-  mount(<Combobox value="" onChange={onChange} options={options} />)
+  mount(<Combobox value="" onChange={onChange} options={options} className="custom input-wide" />)
   const input = required<HTMLInputElement>('input')
+  expect(input.className).toBe(`${inputClass} custom input-wide`)
   act(() => input.focus())
+  expect(required('[role=option][aria-disabled=true]').className).toBe(optionClass)
   key(input, 'ArrowDown')
-  expect(document.getElementById(input.getAttribute('aria-activedescendant')!)?.textContent).toBe(
-    'Supplier',
-  )
+  const supplierId = input.getAttribute('aria-activedescendant')
+  if (!supplierId) throw new Error('Missing active supplier option')
+  const supplier = document.getElementById(supplierId)
+  expect(supplier?.textContent).toBe('Supplier')
+  expect(supplier?.className).toBe(`${optionClass} ${activeClass}`)
   key(input, 'ArrowUp')
-  expect(document.getElementById(input.getAttribute('aria-activedescendant')!)?.textContent).toBe(
-    'Consumer',
-  )
+  expect(supplier?.className).toBe(optionClass)
+  const consumerId = input.getAttribute('aria-activedescendant')
+  if (!consumerId) throw new Error('Missing active consumer option')
+  expect(document.getElementById(consumerId)?.textContent).toBe('Consumer')
   change(input, 'sup')
   expect(
     Array.from(document.querySelectorAll('[role=option]')).map(item => item.textContent),

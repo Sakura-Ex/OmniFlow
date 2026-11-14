@@ -3,6 +3,7 @@ import { useTranslation } from '@/common/i18n'
 import { modifierNameKeys } from '@/common/i18n/editorMessages'
 import { useEditorDraft } from '@/common/components/EditorDraftContext'
 import { useDocumentEdit } from '@/common/components/DocumentEditContext'
+import { classNames } from '@/common/components/classNames'
 import { Combobox } from '@/common/components/Combobox'
 import { buildResourceId } from '@/common/utils/resourceId'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
@@ -160,7 +161,7 @@ export function BatchModifiersEditor({
     id
   return (
     <section
-      className={`${styles.dialog} ${styles.sidebar} ${batchStyles.editor}`}
+      className={classNames(styles.dialog, styles.sidebar, batchStyles.editor)}
       aria-label={t('batchModifier.title')}
     >
       <form
@@ -169,7 +170,7 @@ export function BatchModifiersEditor({
           save()
         }}
       >
-        <div className={`${styles.body} ${batchStyles.body}`}>
+        <div className={classNames(styles.body, batchStyles.body)}>
           <h3>{t('batchModifier.title')}</h3>
           <p className={styles.hint}>{t('batchModifier.scopeHint')}</p>
           <label>

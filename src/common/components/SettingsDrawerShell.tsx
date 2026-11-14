@@ -2,6 +2,7 @@ import { t, useTranslation } from '@/common/i18n'
 import { Icon } from '@/common/components/Icon'
 import type { ReactNode } from 'react'
 import modalStyles from '@/common/components/Modal.module.css'
+import { classNames } from './classNames'
 import styles from './SettingsDrawerShell.module.css'
 
 /**
@@ -49,7 +50,7 @@ export function SettingsDrawerShell({
   return (
     <div className={modalStyles.overlay} onClick={onClose} role="presentation">
       <div
-        className={`${modalStyles.panel} ${styles.modal}`}
+        className={classNames(modalStyles.panel, styles.modal)}
         onClick={e => e.stopPropagation()}
         role="dialog"
         aria-modal="true"

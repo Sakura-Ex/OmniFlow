@@ -39,7 +39,7 @@ it.each([
     ['cut', `${modifier}+X`],
     ['paste', `${modifier}+V`],
     ['duplicate', `${modifier}+D`],
-  ]) {
+  ] as const) {
     const command = menu.controls.find(
       control => control.type === 'button' && text(control).startsWith(`action.${action}`),
     )!

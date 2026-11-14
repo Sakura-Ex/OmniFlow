@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation, type UiTranslationKey } from '@/common/i18n'
 import { useEditorDraft } from '@/common/components/EditorDraftContext'
 import { useDocumentEdit } from '@/common/components/DocumentEditContext'
+import { classNames } from '@/common/components/classNames'
 import { Combobox } from '@/common/components/Combobox'
 import { documentKey } from '@/common/utils/saveBaseline'
 import { buildResourceId } from '@/common/utils/resourceId'
@@ -178,7 +179,7 @@ export function BatchEndpointModesEditor({
   useEditorDraft({ dirty, save, discard: reload })
   return (
     <section
-      className={`${styles.dialog} ${styles.sidebar} ${batchStyles.editor}`}
+      className={classNames(styles.dialog, styles.sidebar, batchStyles.editor)}
       aria-label={t('batchEndpoint.title')}
     >
       <form
@@ -187,7 +188,7 @@ export function BatchEndpointModesEditor({
           save()
         }}
       >
-        <div className={`${styles.body} ${batchStyles.body}`}>
+        <div className={classNames(styles.body, batchStyles.body)}>
           <h3>{t('batchEndpoint.title')}</h3>
           <p className={styles.hint}>{t('batchEndpoint.quantityHint')}</p>
           <label>
