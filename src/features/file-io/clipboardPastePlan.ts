@@ -213,8 +213,8 @@ export function resolveClipboardPaste(
   const neededUnits = new Set(plan.dependencies.roots.units.map(id => unitIds[id] ?? id))
   const neededPrefixes = new Set(plan.dependencies.roots.prefixes.map(id => prefixIds[id] ?? id))
   for (const id of neededUnits) {
-    // Validated closures are complete; current retains entries and rename points to inserted entries.
-    const definition = definitions.get(id)!
+    const definition = definitions.get(id)
+    if (!definition) throw new Error(`Unknown unit: ${id}`)
     for (const factor of definition.derived ?? []) {
       neededUnits.add(factor.baseUnitId)
       if (factor.prefixId !== undefined) neededPrefixes.add(factor.prefixId)
@@ -223,8 +223,8 @@ export function resolveClipboardPaste(
   const environment = new UnitSystem({
     ticksPerSecond: current.ticksPerSecond,
     definitions: [
-      ...current.definitions.map(item =>
-        neededUnits.has(item.id) ? definitions.get(item.id)! : item,
+      ...current.definitions.map(
+        item => (neededUnits.has(item.id) ? definitions.get(item.id) : undefined) ?? item,
       ),
       ...[...definitions.values()].filter(
         item =>
@@ -233,8 +233,8 @@ export function resolveClipboardPaste(
       ),
     ],
     prefixes: [
-      ...current.prefixes.map(item =>
-        neededPrefixes.has(item.id) ? prefixes.get(item.id)! : item,
+      ...current.prefixes.map(
+        item => (neededPrefixes.has(item.id) ? prefixes.get(item.id) : undefined) ?? item,
       ),
       ...[...prefixes.values()].filter(
         item =>

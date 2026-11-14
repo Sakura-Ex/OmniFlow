@@ -109,6 +109,25 @@ it('does not prompt for valid unused source differences or import unrelated dict
   expect(result.document.registry.entries['unused:x']).toBeUndefined()
 })
 
+it('rejects a current choice for a missing derived dependency and leaves the plan reusable', () => {
+  const source = sourceDocument({ unit: [{ baseUnitId: 'bundle', exponent: 1 }] })
+  source.environment.definitions = [
+    ...source.environment.definitions,
+    { id: 'cargo', symbol: 'cargo', scale: 2 },
+    { id: 'bundle', symbol: 'bundle', derived: [{ baseUnitId: 'cargo', exponent: 1 }] },
+  ]
+  const plan = planClipboardPaste(encodeCanvasDocument(source), createBlankDocument())
+  expect(plan.conflicts).toEqual([])
+  expect(plan.missingUnits.map(item => item.id)).toEqual(['cargo', 'bundle'])
+  const before = structuredClone(plan)
+
+  expect(() => resolveClipboardPaste(plan, { units: { cargo: 'current' } })).toThrow(
+    /^Unknown unit: cargo$/,
+  )
+  expect(plan).toEqual(before)
+  expect(resolveClipboardPaste(plan).addedUnits).toEqual(['cargo', 'bundle'])
+})
+
 it('requires only TPS acceptance, keeps quantities/time inputs, and resolves ticks at the target TPS', () => {
   const source = sourceDocument(),
     target = structuredClone(createBlankDocument())
@@ -155,6 +174,12 @@ it.each(['current', 'source', 'rename'] as const)(
     expect(plan.conflicts.map(item => [item.kind, item.id])).toEqual([['unit', 'cargo']])
     expect(() => resolveClipboardPaste(plan)).toThrow('cargo')
     const result = resolveClipboardPaste(plan, { units: { cargo: choice } })
+    const receiverUnitIds = plan.target.environment.definitions.map(item => item.id)
+    expect(result.document.environment.definitions.map(item => item.id)).toEqual(
+      choice === 'rename'
+        ? [...receiverUnitIds, 'cargo:clipboard', 'bundle:clipboard']
+        : receiverUnitIds,
+    )
     const reopened = readCanvasDocument(
       JSON.parse(JSON.stringify(encodeCanvasDocument(result.document))),
     ).document
@@ -211,6 +236,14 @@ it.each(['current', 'source', 'rename'] as const)(
     }
     const plan = planClipboardPaste(encodeCanvasDocument(source), target)
     const result = resolveClipboardPaste(plan, { prefixes: { k: choice } })
+    const receiverPrefixIds = plan.target.environment.prefixes.map(item => item.id)
+    const receiverUnitIds = plan.target.environment.definitions.map(item => item.id)
+    expect(result.document.environment.prefixes.map(item => item.id)).toEqual(
+      choice === 'rename' ? [...receiverPrefixIds, 'k:clipboard'] : receiverPrefixIds,
+    )
+    expect(result.document.environment.definitions.map(item => item.id)).toEqual(
+      choice === 'rename' ? [...receiverUnitIds, 'mass:clipboard'] : receiverUnitIds,
+    )
     const reopened = readCanvasDocument(encodeCanvasDocument(result.document)).document
     const port = endpointNode(reopened.ui.nodes[0]).data.ports[0]
     assert.isDefined(port)
