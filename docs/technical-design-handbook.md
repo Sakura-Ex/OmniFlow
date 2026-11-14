@@ -81,7 +81,7 @@ Add 的节点／配方创建与快照历史继续由 `useCanvasOperations` 管�
 | 配方求值与修饰器效果 | `src/features/modifier/modifier.pipeline.ts`、`modifier.types.ts` |
 | 端口、路由与数学编译 | `src/features/calculation/graphPorts.ts`、`topology.ts`、`networkCompiler.ts` |
 | 请求与旧响应隔离 | `src/features/calculation/calculationClient.ts`、`calculationSession.ts` |
-| 结果、设备与诊断 | `src/features/calculation/calculationResult.ts`、`installation.ts`、`capEx.ts`、`diagnostics.ts` |
+| 结果、设备与诊断 | `src/features/calculation/results/calculationResult.ts`、`src/features/calculation/installation.ts`、`src/features/calculation/capEx.ts`、`src/features/calculation/diagnostics.ts` |
 | 文档读取与原子替换 | `src/features/file-io/canvasDocument.ts`、`captureDocument.ts`、`replaceDocument.ts` |
 | 保存身份与退出保护 | `src/app/document/useDocumentSession.ts` |
 

@@ -8,7 +8,7 @@ import { captureNetworkInput, type NetworkInputCapture } from '@/features/canvas
 import { generateId } from '@/common/utils/id'
 import { requestCalculation } from '../calculationTransport'
 import { compileNetwork } from '../networkCompiler'
-import { mapCalculationResult } from '../calculationResult'
+import { mapCalculationResult } from '../results/calculationResult'
 import {
   calculationDocumentKey,
   CalculationSession,

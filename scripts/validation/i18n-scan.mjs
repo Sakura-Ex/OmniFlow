@@ -12,7 +12,7 @@ const catalogPath = path.join(repository, 'src/common/i18n/domainMessages.ts')
 const diagnosticKeys = {
   'src/data/recipeTypes/gtElectric.ts': ['domain.powerInsufficient'],
   'src/features/calculation/calculationClient.ts': ['domain.incompatibleResponse'],
-  'src/features/calculation/calculationResult.ts': ['domain.verifiedLimit'],
+  'src/features/calculation/results/calculationResult.ts': ['domain.verifiedLimit'],
   'src/features/calculation/diagnostics.ts': [
     'domain.assumptionScope',
     'domain.assumptionBounds',

@@ -10,7 +10,7 @@ import { DEFAULT_UNIT_SNAPSHOT } from '@/common/units/defaults'
 import { compileNetwork } from './networkCompiler'
 import { emptyNetworkConfiguration } from './networkConfig'
 import { configureEndpointPorts } from './endpointConfiguration'
-import { mapCalculationResult } from './calculationResult'
+import { mapCalculationResult } from './results/calculationResult'
 import {
   CalculationSession,
   calculationDocumentKey,

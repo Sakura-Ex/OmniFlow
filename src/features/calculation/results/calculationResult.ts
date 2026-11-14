@@ -1,8 +1,8 @@
-import { createMachineInstallationProjector, buildStartupChecklist } from './installation'
-import { computeCapexList } from './capEx'
+import { createMachineInstallationProjector, buildStartupChecklist } from '../installation'
+import { computeCapexList } from '../capEx'
 import type { LPResponse } from '@/common/types/lp'
 import type { CalculateResponse, CalculationNodeResult, NetSummary } from '@/common/types/api'
-import type { CompiledNetwork } from './networkCompiler'
+import type { CompiledNetwork } from '../networkCompiler'
 
 /**
  * Map the verified vector using the exact compiled model and origin table.
