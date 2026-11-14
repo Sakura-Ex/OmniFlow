@@ -29,7 +29,7 @@ import { resourceGeometrySignature } from '../nodeGeometry'
 import { GlobalPortIcon } from './GlobalPortIcon'
 import { useNodeDisplayStore } from '@/features/settings/nodeDisplay.store'
 import { NodeDetails } from './NodePresentation'
-import { NodeFrame, NodeHeader, NodeResourceLayout } from './NodeFrame'
+import { NodeFrame, NodeHeader, NodeResourceLayout } from './nodes/NodeFrame'
 import {
   NodeCategoryHeading,
   NodeQuantity,

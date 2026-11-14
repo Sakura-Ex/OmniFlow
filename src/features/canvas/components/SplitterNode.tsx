@@ -20,7 +20,7 @@ import {
   splitterAllocationKey,
   splitterWeightDrafts,
 } from '../splitterWeights'
-import { NodeFrame, NodeHeader, NodeResourceLayout } from './NodeFrame'
+import { NodeFrame, NodeHeader, NodeResourceLayout } from './nodes/NodeFrame'
 import { NodeCategoryHeading, NodeResourceIdentity, NodeResourceRow } from './NodeResource'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { UnitSystem } from '@/common/units/UnitSystem'

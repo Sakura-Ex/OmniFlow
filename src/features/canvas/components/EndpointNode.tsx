@@ -47,7 +47,7 @@ import { NodeDetails } from './NodePresentation'
 import { PortPolicyBadge } from './PortPolicyBadge'
 import { PortSupplyStatus } from './PortSupplyStatus'
 import { useNodeDisplayStore } from '@/features/settings/nodeDisplay.store'
-import { NodeFrame, NodeHeader, NodeResourceLayout } from './NodeFrame'
+import { NodeFrame, NodeHeader, NodeResourceLayout } from './nodes/NodeFrame'
 import {
   NodeCategoryHeading,
   NodeQuantity,
