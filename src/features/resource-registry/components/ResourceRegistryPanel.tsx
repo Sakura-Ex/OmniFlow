@@ -6,6 +6,7 @@ import { documentKey } from '@/common/utils/saveBaseline'
 import { categoryDisplayName } from '@/common/i18n/resourceLabels'
 import { translateDiagnostic } from '@/common/i18n/translateDiagnostic'
 import { Icon } from '@/common/components/Icon'
+import { classNames } from '@/common/components/classNames'
 import { RESOURCE_COLOR_PALETTE } from '@/common/utils/resourcePalette'
 import { Combobox } from '@/common/components/Combobox'
 import { useState, useMemo } from 'react'
@@ -17,6 +18,15 @@ import { parseResourceId } from '@/common/utils/resourceId'
 import { generateId } from '@/common/utils/id'
 import modalStyles from '@/common/components/Modal.module.css'
 import styles from './ResourceRegistryPanel.module.css'
+
+const tabClass = styles['resource-registry__tab']
+const activeTabClass = styles['resource-registry__tab--active']
+const tableClass = styles['resource-registry__table']
+const tableRowClass = styles['resource-registry__table-row']
+const tableHeaderClass = classNames(tableRowClass, styles['resource-registry__table-row--header'])
+const buttonClass = styles['resource-registry__btn']
+const primaryButtonClass = classNames(buttonClass, styles['resource-registry__btn--primary'])
+const dangerButtonClass = classNames(buttonClass, styles['resource-registry__btn--danger'])
 
 /** Props for the `ResourceRegistryPanel` component. */
 type ResourceRegistryPanelProps = {
@@ -264,7 +274,10 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
   return (
     <div className={embedded ? styles.embeddedHost : modalStyles.overlay} role="presentation">
       <div
-        className={`${embedded ? styles.embedded : modalStyles.panel} ${styles['resource-registry__modal']}`}
+        className={classNames(
+          embedded ? styles.embedded : modalStyles.panel,
+          styles['resource-registry__modal'],
+        )}
         role={embedded ? undefined : 'dialog'}
         aria-modal={embedded ? undefined : true}
       >
@@ -280,19 +293,19 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
 
         <div className={styles['resource-registry__tabs']}>
           <button
-            className={`${styles['resource-registry__tab']}${tab === 'categories' ? ` ${styles['resource-registry__tab--active']}` : ''}`}
+            className={classNames(tabClass, tab === 'categories' && activeTabClass)}
             onClick={() => setTab('categories')}
           >
             {t('editor.categories')}
           </button>
           <button
-            className={`${styles['resource-registry__tab']}${tab === 'overrides' ? ` ${styles['resource-registry__tab--active']}` : ''}`}
+            className={classNames(tabClass, tab === 'overrides' && activeTabClass)}
             onClick={() => setTab('overrides')}
           >
             {t('editor.overrides')}
           </button>
           <button
-            className={`${styles['resource-registry__tab']}${tab === 'entries' ? ` ${styles['resource-registry__tab--active']}` : ''}`}
+            className={classNames(tabClass, tab === 'entries' && activeTabClass)}
             onClick={() => setTab('entries')}
           >
             {t('editor.usedResources')}
@@ -305,12 +318,8 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
               <p className={styles['resource-registry__hint']}>{t('editor.categoryHint')}</p>
 
               <div className={styles['resource-registry__list-section']}>
-                <div
-                  className={`${styles['resource-registry__table']} ${styles['resource-registry__table--cats']}`}
-                >
-                  <div
-                    className={`${styles['resource-registry__table-row']} ${styles['resource-registry__table-row--header']}`}
-                  >
+                <div className={classNames(tableClass, styles['resource-registry__table--cats'])}>
+                  <div className={tableHeaderClass}>
                     <span>{t('editor.categoryId')}</span>
                     <span>{t('editor.displayName')}</span>
                     <span>{t('editor.defaultUnit')}</span>
@@ -322,7 +331,7 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
                     const isNew = id.startsWith('__new_')
                     const draftId = newCatIds[id] ?? ''
                     return (
-                      <div className={styles['resource-registry__table-row']} key={id}>
+                      <div className={tableRowClass} key={id}>
                         {isNew ? (
                           <input
                             type="text"
@@ -369,10 +378,7 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
                           onChange={e => updateCatDraft(id, { themeColor: e.target.value })}
                           className={styles['resource-registry__color-input']}
                         />
-                        <button
-                          className={`${styles['resource-registry__btn']} ${styles['resource-registry__btn--danger']}`}
-                          onClick={() => removeCatDraft(id)}
-                        >
+                        <button className={dangerButtonClass} onClick={() => removeCatDraft(id)}>
                           {t('editor.delete')}
                         </button>
                       </div>
@@ -380,7 +386,7 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
                   })}
 
                   <button
-                    className={`${styles['resource-registry__btn']} ${styles['resource-registry__btn--primary']}`}
+                    className={primaryButtonClass}
                     onClick={handleAddCategory}
                     style={{ justifySelf: 'start' }}
                   >
@@ -397,11 +403,9 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
 
               <div className={styles['resource-registry__list-section']}>
                 <div
-                  className={`${styles['resource-registry__table']} ${styles['resource-registry__table--overrides']}`}
+                  className={classNames(tableClass, styles['resource-registry__table--overrides'])}
                 >
-                  <div
-                    className={`${styles['resource-registry__table-row']} ${styles['resource-registry__table-row--header']}`}
-                  >
+                  <div className={tableHeaderClass}>
                     <span>{t('editor.category')}</span>
                     <span>{t('editor.assetId')}</span>
                     <span>{t('editor.overrideUnit')}</span>
@@ -423,7 +427,7 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
                     }
 
                     return (
-                      <div className={styles['resource-registry__table-row']} key={fullId}>
+                      <div className={tableRowClass} key={fullId}>
                         <Combobox
                           value={displayCat}
                           onChange={setEditCat}
@@ -454,10 +458,7 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
                           }
                           className={styles['resource-registry__mono']}
                         />
-                        <button
-                          className={`${styles['resource-registry__btn']} ${styles['resource-registry__btn--danger']}`}
-                          onClick={() => removeOvDraft(fullId)}
-                        >
+                        <button className={dangerButtonClass} onClick={() => removeOvDraft(fullId)}>
                           {t('editor.delete')}
                         </button>
                       </div>
@@ -465,7 +466,7 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
                   })}
 
                   <button
-                    className={`${styles['resource-registry__btn']} ${styles['resource-registry__btn--primary']}`}
+                    className={primaryButtonClass}
                     onClick={handleAddOverride}
                     style={{ justifySelf: 'start' }}
                   >
@@ -483,10 +484,8 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
               <div className={styles['resource-registry__list-section']}>
                 <h4>{t('editor.entryCount', { count: entryList.length })}</h4>
 
-                <div className={styles['resource-registry__table']}>
-                  <div
-                    className={`${styles['resource-registry__table-row']} ${styles['resource-registry__table-row--header']}`}
-                  >
+                <div className={tableClass}>
+                  <div className={tableHeaderClass}>
                     <span>{t('editor.identifier')}</span>
                     <span>{t('editor.alias')}</span>
                     <span>{t('editor.category')}</span>
@@ -498,7 +497,7 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
                     const catDef = categories[catId]
 
                     return (
-                      <div className={styles['resource-registry__table-row']} key={fullId}>
+                      <div className={tableRowClass} key={fullId}>
                         <span className={styles['resource-registry__mono']}>{fullId}</span>
                         <input
                           type="text"
@@ -513,7 +512,7 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
                           {catDef ? ` (${catDef.base_unit})` : ''}
                         </span>
                         <button
-                          className={`${styles['resource-registry__btn']} ${styles['resource-registry__btn--danger']}`}
+                          className={dangerButtonClass}
                           onClick={() => removeEntryDraft(fullId)}
                         >
                           {t('editor.delete')}
@@ -533,17 +532,14 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
         </div>
 
         <footer className={styles['resource-registry__footer']}>
-          <button className={styles['resource-registry__btn']} onClick={handleCancel}>
+          <button className={buttonClass} onClick={handleCancel}>
             {t(embedded ? 'settings.reset' : 'editor.cancel')}
           </button>
-          <button className={styles['resource-registry__btn']} onClick={handleApply}>
+          <button className={buttonClass} onClick={handleApply}>
             {t('editor.apply')}
           </button>
           {!embedded && (
-            <button
-              className={`${styles['resource-registry__btn']} ${styles['resource-registry__btn--primary']}`}
-              onClick={handleConfirm}
-            >
+            <button className={primaryButtonClass} onClick={handleConfirm}>
               {t('editor.confirm')}
             </button>
           )}
