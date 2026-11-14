@@ -87,6 +87,58 @@ def test_scaled_semantic_locks_keep_business_units(size: float) -> None:
     assert result.objective_results[0].lock_upper == pytest.approx(-9 * size)
 
 
+@pytest.mark.parametrize("factor", [1e-12, 1e-9, 1e-6, 1e-3, 1.0, 1e3, 1e6, 1e9, 1e12])
+def test_positive_objective_scaling_preserves_lexicographic_optimum(factor: float) -> None:
+    """Keep the optimum and priority locks when only objective coefficients scale."""
+    request = interval_model(cost=-factor, upper=10, scale=2)
+    request["variables"].extend(dict(id=name, lower=0, upper=10) for name in ("y", "z"))
+    request["inequalities"] = dict(
+        row_ids=["sum-cap", "difference-cap"],
+        rhs=[10, 6],
+        entries=[
+            dict(row=0, col=0, value=1),
+            dict(row=0, col=1, value=1),
+            dict(row=1, col=1, value=1),
+            dict(row=1, col=2, value=-1),
+        ],
+    )
+    request["objectives"][0]["coefficients"].append(dict(col=1, value=-2 * factor))
+    request["objectives"].append(dict(
+        id="finish",
+        priority=1,
+        coefficients=[dict(col=1, value=factor), dict(col=2, value=factor)],
+        normalization_scale=1,
+        abs_tolerance=0,
+        rel_tolerance=0,
+    ))
+
+    # Maximizing (x + y) + y attains 20 only at x = 0, y = 10.
+    # With y locked at 10, minimizing y + z chooses z = 4 from y - z <= 6.
+    result = solve_lp(request)
+    assert result.status == "success", result.model_dump()
+    assert result.solution is not None
+    assert result.solution.variable_ids == ["x", "y", "z"]
+    assert result.solution.values == pytest.approx([0, 10, 4])
+    assert result.solution.feasibility.passed
+
+    stages = result.objective_results
+    assert [(stage.objective_id, stage.priority) for stage in stages] == [("cost", 0), ("finish", 1)]
+    assert all(stage.status == "optimal" and stage.proven_optimal for stage in stages)
+    assert [stage.value for stage in stages] == pytest.approx([-20 * factor, 14 * factor], rel=1e-12, abs=0)
+    expected_normalized = pytest.approx([-10 * factor, 14 * factor], rel=1e-12, abs=0)
+    assert [stage.normalized_value for stage in stages] == expected_normalized
+    assert [stage.lock_upper for stage in stages] == expected_normalized
+
+    first, second = stages
+    assert first.feasibility is not None and first.feasibility.passed
+    assert second.feasibility is not None and second.feasibility.passed
+    first_lock, = [row for row in second.feasibility.row_residuals if row.kind == "objective_lock"]
+    assert first_lock.row_id == "cost"
+    assert first_lock.passed
+    assert first_lock.rhs == pytest.approx(-10 * factor, rel=1e-12, abs=0)
+    assert first_lock.activity == pytest.approx(-10 * factor, rel=1e-12, abs=0)
+
+
 @pytest.mark.parametrize("upper_sign_case", [False, True])
 def test_coupled_small_cost_cannot_claim_suboptimal_success(upper_sign_case: bool) -> None:
     payload = coupled_model()
