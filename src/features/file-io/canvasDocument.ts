@@ -68,7 +68,7 @@ const NodeSchema = z
     data: z.record(z.string(), z.unknown()),
     parentNode: NodeIdentitySchema.optional(),
   })
-  .passthrough()
+  .loose()
 const EdgeSchema = z
   .object({
     id: IdentitySchema,
@@ -76,9 +76,9 @@ const EdgeSchema = z
     target: NodeIdentitySchema,
     sourceHandle: z.string().nullable().optional(),
     targetHandle: z.string().nullable().optional(),
-    data: z.object({ portIssue: z.string().optional() }).passthrough().optional(),
+    data: z.object({ portIssue: z.string().optional() }).loose().optional(),
   })
-  .passthrough()
+  .loose()
 const DocumentSchema = z
   .object({
     networkConfiguration: NetworkConfigurationSchema,
@@ -99,7 +99,7 @@ const DocumentSchema = z
       document.ui[group].forEach((item, index) => {
         if (seen.has(item.id))
           context.addIssue({
-            code: z.ZodIssueCode.custom,
+            code: 'custom',
             message: 'Duplicate graph identity',
             path: ['ui', group, index, 'id'],
           })

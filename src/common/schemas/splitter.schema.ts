@@ -28,20 +28,20 @@ export const SplitterNodeDataSchema = z
     const sum = data.outputs.reduce((total, output) => total + output.ratio, 0)
     if (Math.abs(sum - 1) > 1e-8)
       context.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         message: 'Splitter ratios must sum to one',
         path: ['outputs'],
       })
     const ids = [data.input.portId, ...data.outputs.map(output => output.portId)]
     if (new Set(ids).size !== ids.length)
       context.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         message: 'Splitter port identities must be unique',
       })
     for (const [index, output] of data.outputs.entries()) {
       if (output.id !== data.input.id || output.category !== data.input.category)
         context.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: 'custom',
           message: 'All splitter branches must carry the input resource',
           path: ['outputs', index],
         })

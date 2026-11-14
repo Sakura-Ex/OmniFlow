@@ -124,7 +124,7 @@ const nodeBase = {
   style: z.record(z.string(), z.unknown()).optional(),
   className: z.string().optional(),
 }
-const endpoint = (mode: z.ZodTypeAny) =>
+const endpoint = (mode: z.ZodType) =>
   z
     .object({
       ports: z.array(persistedPort),

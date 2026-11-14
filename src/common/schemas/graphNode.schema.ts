@@ -21,7 +21,7 @@ const graphNodeBase = z
     id: z.string().refine(id => id.trim().length > 0),
     position: z.object({ x: z.number(), y: z.number() }),
   })
-  .passthrough()
+  .loose()
 
 /** Each kind owns its payload parsing, including splitter ratio normalization. */
 export const GraphNodeSchema = z.discriminatedUnion('type', [

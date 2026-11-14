@@ -60,7 +60,7 @@ export const LPRequestSchema = z
   .superRefine((request, context) => {
     const issue = (message: string, path: Array<string | number>) =>
       context.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         message,
         path,
       })
@@ -200,13 +200,13 @@ const feasibility = z
     const checks = [...evidence.row_residuals, ...evidence.bound_slacks]
     if (checks.some(item => item.passed !== item.violation <= item.tolerance)) {
       context.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         message: 'Individual check disagrees with violation and tolerance',
       })
     }
     if (evidence.passed !== checks.every(item => item.passed)) {
       context.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         message: 'Aggregate feasibility disagrees with individual checks',
       })
     }
@@ -215,7 +215,7 @@ const feasibility = z
       checks.reduce((maximum, item) => Math.max(maximum, item.violation), 0)
     ) {
       context.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         message: 'Maximum violation disagrees with individual checks',
       })
     }
@@ -284,7 +284,7 @@ export const LPResponseSchema = z
   .strict()
   .superRefine((response, context) => {
     const issue = (message: string, path: Array<string | number>) =>
-      context.addIssue({ code: z.ZodIssueCode.custom, message, path })
+      context.addIssue({ code: 'custom', message, path })
     if (response.solution) {
       const current = response.solution
       if (!['success', 'limit_reached'].includes(response.status))

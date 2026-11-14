@@ -32,4 +32,4 @@ export const ResourceSchema = z
     amount_mutable: z.boolean().optional(),
     _uid: z.string().optional(),
   })
-  .passthrough()
+  .loose()
