@@ -137,6 +137,30 @@ it.each([
   )
 })
 
+it('switches between input and display unit controls in the resource row', () => {
+  mount(
+    <ResourceDefinitionRow
+      item={{ category: 'item', id: 'ore', amount: 2 }}
+      index={0}
+      columns={RECIPE_INPUT_COLUMNS}
+      onUpdate={() => {}}
+      onRemove={() => {}}
+    />,
+  )
+  click(required<HTMLButtonElement>(`button[aria-label="${t('editor.editUnit')}"]`))
+
+  const input = button(t('editor.inputUnit'))
+  const display = button(t('editor.displayUnit'))
+  expect(input.getAttribute('aria-pressed')).toBe('true')
+  expect(display.getAttribute('aria-pressed')).toBe('false')
+  expect(button(t('editor.applyInputUnit')).disabled).toBe(false)
+
+  click(display)
+  expect(input.getAttribute('aria-pressed')).toBe('false')
+  expect(display.getAttribute('aria-pressed')).toBe('true')
+  expect(button(t('editor.applyDisplayUnit')).disabled).toBe(false)
+})
+
 it.each(['overrides', 'usedResources'] as const)(
   'shows the real category for equal-name registry %s',
   tab => {

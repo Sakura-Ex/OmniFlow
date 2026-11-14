@@ -272,7 +272,7 @@ export function ResourceDefinitionRow({
         return (
           <button
             key={col.id}
-            className={`${styles['icon-action']} ${styles['icon-action--danger']}`}
+            className={classNames(styles['icon-action'], styles['icon-action--danger'])}
             onClick={() => onRemove(index)}
             title={canDelete === false ? t('editor.cannotDelete') : t('editor.delete')}
             aria-label={t('editor.delete')}
@@ -338,7 +338,7 @@ export function ResourceDefinitionRow({
 
   return (
     <div
-      className={`${styles.row} ${styles['row--resource-route']}`}
+      className={classNames(styles.row, styles['row--resource-route'])}
       style={{ '--resource-columns': gridTemplate } as CSSProperties}
     >
       {primaryColumns.map(renderCell)}

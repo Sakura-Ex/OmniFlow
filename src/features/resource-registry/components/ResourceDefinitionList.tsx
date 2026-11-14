@@ -1,5 +1,6 @@
 import { useTranslation } from '@/common/i18n'
 import { Icon } from '@/common/components/Icon'
+import { classNames } from '@/common/components/classNames'
 import { useMemo, type CSSProperties } from 'react'
 import { ResourceDefinitionRow, type ResourceDefinitionRowProps } from './ResourceDefinitionRow'
 import type { ColumnDef } from './ResourceDefinitionRow.config'
@@ -100,7 +101,7 @@ export function ResourceDefinitionList<
   return (
     <div className={styles.tableViewport}>
       <div
-        className={`${styles.row} ${styles['row--resource-route-header']}`}
+        className={classNames(styles.row, styles['row--resource-route-header'])}
         style={{ '--resource-columns': gridTemplate } as CSSProperties}
       >
         {columns.map(col => (
@@ -147,7 +148,7 @@ export function ResourceDefinitionList<
       })}
 
       <button
-        className={`${styles.btn} ${styles['btn--ghost']}`}
+        className={classNames(styles.btn, styles['btn--ghost'])}
         onClick={onAddItem}
         style={{ marginTop: items.length > 0 ? 4 : 0 }}
         type="button"

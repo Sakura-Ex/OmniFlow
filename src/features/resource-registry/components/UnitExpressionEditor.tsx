@@ -1,6 +1,7 @@
 import { useTranslation } from '@/common/i18n'
 import { Icon } from '@/common/components/Icon'
 import { Combobox } from '@/common/components/Combobox'
+import { classNames } from '@/common/components/classNames'
 import { useId, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { UnitExpression } from '@/common/types/units'
 import { UnitSystem, Quantity } from '@/common/units/UnitSystem'
@@ -163,7 +164,7 @@ export function UnitExpressionEditor(props: UnitExpressionEditorProps) {
         {onDisplayChange && (
           <div className={styles.modes}>
             <button
-              className={`${styles.button} ${mode === 'input' ? styles.active : ''}`}
+              className={classNames(styles.button, mode === 'input' && styles.active)}
               aria-pressed={mode === 'input'}
               type="button"
               onClick={() => changeMode('input')}
@@ -171,7 +172,7 @@ export function UnitExpressionEditor(props: UnitExpressionEditorProps) {
               {t('editor.inputUnit')}
             </button>
             <button
-              className={`${styles.button} ${mode === 'display' ? styles.active : ''}`}
+              className={classNames(styles.button, mode === 'display' && styles.active)}
               aria-pressed={mode === 'display'}
               type="button"
               onClick={() => changeMode('display')}
@@ -264,7 +265,7 @@ export function UnitExpressionEditor(props: UnitExpressionEditorProps) {
             {t('editor.addFactor')}
           </button>
         </details>
-        <button className={`${styles.button} ${styles.active}`} type="button" onClick={apply}>
+        <button className={classNames(styles.button, styles.active)} type="button" onClick={apply}>
           {mode === 'display' ? t('editor.applyDisplayUnit') : t('editor.applyInputUnit')}
         </button>
         {error && (
