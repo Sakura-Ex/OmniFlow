@@ -69,6 +69,31 @@ it('aligns measured connection anchors instead of node centers', () => {
   expect(result.nodes[0].position.y + 305).toBe(result.nodes[1].position.y + 25)
 })
 
+it('counts parallel selected wires for alignment and ignores wires outside the selection', () => {
+  const outside = { ...node('outside', 0, -500), selected: false }
+  const nodes = [node('a'), node('b', 0, 300), node('target'), outside]
+  const inputs = [edge('a', 'target'), edge('b', 'target')]
+  const single = arrangeProduction(nodes, inputs)
+  if (!single.ok) throw new Error(single.reason)
+  expect(single.nodes[2]).toMatchObject({ position: { x: 260, y: 150 } })
+
+  const parallel = { ...edge('b', 'target'), id: 'parallel' }
+  const wired = arrangeProduction(nodes, [...inputs, parallel])
+  if (!wired.ok) throw new Error(wired.reason)
+  expect(wired.nodes[2]).toMatchObject({ position: { x: 260, y: 200 } })
+  expect(wired.nodes[3]).toBe(outside)
+  const sparseWires = [...inputs]
+  sparseWires.length++
+  sparseWires.push(
+    edge('missing', 'target'),
+    parallel,
+    edge('target', 'missing'),
+    edge('outside', 'target'),
+    edge('target', 'outside'),
+  )
+  expect(arrangeProduction(nodes, sparseWires)).toEqual(wired)
+})
+
 it('packs branches with different heights without overlap and is deterministic', () => {
   const nodes = [node('source'), node('a', 0, 0, 200, 500), node('b', 0, 0, 400, 100), node('sink')]
   const wires = [edge('source', 'a'), edge('source', 'b'), edge('a', 'sink'), edge('b', 'sink')]
@@ -151,6 +176,7 @@ it.each(['horizontal', 'vertical'] as ProductionLayoutDirection[])(
     const obstacles = [
       node('obstacle-a', 0, 0, 600, 100),
       node('obstacle-b', 0, 180, 600, 100),
+      node('obstacle-shorter', 0, 180, 600, 60),
     ].map(current => ({ ...current, selected: false, draggable: false }))
     if (direction === 'vertical')
       for (const obstacle of obstacles) {
@@ -173,6 +199,7 @@ it.each(['horizontal', 'vertical'] as ProductionLayoutDirection[])(
     expect(result.nodes[0].position[cross]).toBe(result.nodes[1].position[cross])
     expect(result.nodes[2]).toBe(nodes[2])
     expect(result.nodes[3]).toBe(nodes[3])
+    expect(result.nodes[4]).toBe(nodes[4])
     expect(arrangeProduction(nodes, wires, nodes, { direction })).toEqual(result)
     expect(arrangeProduction(result.nodes, wires, result.nodes, { direction })).toEqual(result)
     expect(JSON.stringify({ nodes, wires })).toBe(before)
@@ -418,11 +445,32 @@ it.each(['horizontal', 'vertical'] as ProductionLayoutDirection[])(
   },
 )
 
-it('refuses nonfinite generated outlines atomically when extreme dimensions overflow', () => {
+it('refuses nonfinite input outlines atomically when extreme dimensions overflow', () => {
   const nodes = [node('a', 1e308, 0, 1e308), node('b', 1e308, 0, 1e308)]
   const before = structuredClone(nodes)
   expect(
     arrangeProduction(nodes, [edge('a', 'b')], nodes, { direction: 'horizontal', groups: [] }),
   ).toEqual({ ok: false, reason: 'dimensions' })
+  expect(nodes).toEqual(before)
+})
+
+it('refuses a generated rank whose outline overflows despite finite input outlines', () => {
+  const nodes = ['a', 'b', 'c'].map(id => node(id, 0, 0, 8e307))
+  const before = structuredClone(nodes)
+  expect(arrangeProduction(nodes, [edge('a', 'b'), edge('b', 'c')])).toEqual({
+    ok: false,
+    reason: 'dimensions',
+  })
+  expect(nodes).toEqual(before)
+})
+
+it('refuses a nonfinite obstacle shift atomically', () => {
+  const obstacle = { ...node('obstacle', -9.5e307, 0, 1.79e308, 400), selected: false }
+  const nodes = [node('a', -1e308, 0, 1e307), node('b', -1e308, 0, 1e307), obstacle]
+  const before = structuredClone(nodes)
+  expect(arrangeProduction(nodes, [edge('a', 'b')], nodes, { direction: 'vertical' })).toEqual({
+    ok: false,
+    reason: 'dimensions',
+  })
   expect(nodes).toEqual(before)
 })

@@ -1,8 +1,8 @@
-import { stronglyConnectedComponents } from '@/common/utils/stronglyConnectedComponents'
 import { internalsSymbol, Position, type Edge, type Node } from 'reactflow'
 import { arrangeNodes, type LayoutResult } from './manualLayout'
 import { hasMeasuredOutline } from './measuredGeometry'
 import type { NodeGroup } from './nodeGroups'
+import { rankProductionGraph, type ProductionLayoutMember } from './productionLayoutGraph'
 
 /** Production axis; existing callers retain left-to-right placement by default. */
 export type ProductionLayoutDirection = 'horizontal' | 'vertical'
@@ -33,7 +33,6 @@ export function arrangeProduction<T extends Node>(
   const validation = arrangeNodes(nodes, 'left')
   if (!validation.ok) return validation
   const selected = nodes.filter(node => node.selected)
-  const byId = new Map(selected.map(node => [node.id, node]))
   const measured = new Map(measuredNodes.map(node => [node.id, node]))
   const membership = new Map(
     groups?.flatMap((group, index) => group.nodeIds.map(id => [id, index] as const)),
@@ -73,44 +72,7 @@ export function arrangeProduction<T extends Node>(
     if (!hasMeasuredOutline(obstacle)) return { ok: false, reason: 'dimensions' }
     obstacles.push(obstacle)
   }
-  const wires = edges.filter(edge => byId.has(edge.source) && byId.has(edge.target))
-  const outgoing = new Map(selected.map(node => [node.id, new Set<string>()]))
-  for (const edge of wires) {
-    outgoing.get(edge.source)!.add(edge.target)
-  }
-
-  const componentOf = new Map<string, number>()
-  const components = stronglyConnectedComponents(outgoing).map((ids, index) => {
-    for (const id of ids) componentOf.set(id, index)
-    return ids
-      .map(id => byId.get(id)!)
-      .sort(
-        (a, b) =>
-          a.position[axis.cross] - b.position[axis.cross] ||
-          a.position[axis.main] - b.position[axis.main] ||
-          a.id.localeCompare(b.id),
-      )
-  })
-  const successors = components.map(() => new Set<number>())
-  const indegree = components.map(() => 0),
-    ranks = components.map(() => 0)
-  for (const edge of wires) {
-    const source = componentOf.get(edge.source)!,
-      target = componentOf.get(edge.target)!
-    if (source !== target && !successors[source].has(target)) {
-      successors[source].add(target)
-      indegree[target]++
-    }
-  }
-  // Queue entries and successors are component indices, so the parallel arrays
-  // contain every indexed slot throughout this traversal.
-  const queue = indegree.flatMap((degree, index) => (degree === 0 ? [index] : []))
-  for (const index of queue) {
-    for (const target of successors[index]!) {
-      ranks[target] = Math.max(ranks[target]!, ranks[index]! + 1)
-      if (--indegree[target]! === 0) queue.push(target)
-    }
-  }
+  const components = rankProductionGraph(selected, edges)
   const originMain = Math.min(...selected.map(node => node.position[axis.main]))
   const originCross = Math.min(...selected.map(node => node.position[axis.cross]))
   const positions = new Map<string, { x: number; y: number }>()
@@ -119,30 +81,35 @@ export function arrangeProduction<T extends Node>(
     laneGap = 160
   // Rank the complete selected graph once, then split even cyclic components by
   // lane. Cross-group wires retain their ranks but do not pull lanes together.
-  const blocks = components.flatMap((members, index) => {
-    const byLane = new Map<number, Node[]>()
-    for (const member of members) {
-      const lane = laneOf(member.id)
-      const laneMembers = byLane.get(lane) ?? []
-      laneMembers.push(member)
-      byLane.set(lane, laneMembers)
+  /** At least one selected member from this component occupies the lane block. */
+  type LaneMembers = [ProductionLayoutMember, ...ProductionLayoutMember[]]
+  const blocks = components.flatMap(({ members, rank }, index) => {
+    const orderedMembers = members.sort(
+      ({ node: a }, { node: b }) =>
+        a.position[axis.cross] - b.position[axis.cross] ||
+        a.position[axis.main] - b.position[axis.main] ||
+        a.id.localeCompare(b.id),
+    )
+    const byLane = new Map<number, LaneMembers>()
+    for (const member of orderedMembers) {
+      const lane = laneOf(member.node.id)
+      const laneMembers = byLane.get(lane)
+      if (laneMembers) laneMembers.push(member)
+      else byLane.set(lane, [member])
     }
-    return [...byLane].map(([lane, members]) => ({ members, index, lane }))
+    return [...byLane].map(([lane, members]) => ({ members, index, lane, rank }))
   })
   let main = originMain
-  for (let rank = 0; rank <= Math.max(...ranks); rank++) {
-    const ranked = blocks.filter(block => ranks[block.index] === rank)
-    const desiredCross = (members: Node[]) => {
+  const lastRank = Math.max(...components.map(component => component.rank))
+  for (let rank = 0; rank <= lastRank; rank++) {
+    const ranked = blocks.filter(block => block.rank === rank)
+    const desiredCross = (members: LaneMembers) => {
       const aligned: number[] = []
       let offset = 0
-      for (const member of members) {
-        for (const edge of wires.filter(
-          wire =>
-            wire.target === member.id &&
-            positions.has(wire.source) &&
-            laneOf(wire.source) === laneOf(member.id),
-        )) {
-          const source = byId.get(edge.source)!
+      for (const { node: member, incoming } of members) {
+        for (const { source, edge } of incoming) {
+          const sourcePosition = positions.get(source.id)
+          if (!sourcePosition || laneOf(source.id) !== laneOf(member.id)) continue
           const sourceHandle = measured
             .get(source.id)
             ?.[internalsSymbol]?.handleBounds?.source?.find(
@@ -156,7 +123,7 @@ export function arrangeProduction<T extends Node>(
           // Side-facing ports remain on the sides in vertical mode. Center those
           // nodes rather than drifting one full node width on every rank.
           aligned.push(
-            positions.get(source.id)![axis.cross] +
+            sourcePosition[axis.cross] +
               (sourceHandle && facingAxis(sourceHandle.position)
                 ? sourceHandle[axis.cross] + sourceHandle[axis.crossSize] / 2
                 : source[axis.crossSize]! / 2) -
@@ -170,7 +137,7 @@ export function arrangeProduction<T extends Node>(
       }
       return aligned.length
         ? aligned.reduce((sum, value) => sum + value, 0) / aligned.length
-        : members[0].position[axis.cross]
+        : members[0].node.position[axis.cross]
     }
     const rankedByLane = new Map<number, typeof ranked>()
     for (const block of ranked) {
@@ -185,7 +152,7 @@ export function arrangeProduction<T extends Node>(
       let end = originCross
       for (const block of ordered) {
         let cross = Math.max(end, block.cross)
-        for (const member of block.members) {
+        for (const { node: member } of block.members) {
           positions.set(member.id, point(main, cross))
           cross += member[axis.crossSize]! + crossGap
         }
@@ -193,7 +160,7 @@ export function arrangeProduction<T extends Node>(
       }
     }
     main +=
-      Math.max(...ranked.flatMap(block => block.members.map(member => member[axis.mainSize]!))) +
+      Math.max(...ranked.flatMap(block => block.members.map(({ node }) => node[axis.mainSize]!))) +
       rankGap
   }
   if (groups !== undefined) {

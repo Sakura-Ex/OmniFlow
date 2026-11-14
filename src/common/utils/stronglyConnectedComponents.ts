@@ -3,16 +3,16 @@
  * @param outgoing - Adjacency whose targets are all present as keys.
  * @returns Components in traversal order, without recursion depth limits.
  */
-export function stronglyConnectedComponents(
-  outgoing: ReadonlyMap<string, ReadonlySet<string>>,
-): [string, ...string[]][] {
-  const incoming = new Map([...outgoing.keys()].map(id => [id, new Set<string>()]))
+export function stronglyConnectedComponents<Vertex>(
+  outgoing: ReadonlyMap<Vertex, ReadonlySet<Vertex>>,
+): [Vertex, ...Vertex[]][] {
+  const incoming = new Map([...outgoing.keys()].map(vertex => [vertex, new Set<Vertex>()]))
   for (const [source, targets] of outgoing)
     for (const target of targets) incoming.get(target)!.add(source)
-  const visited = new Set<string>(),
-    finished: string[] = []
-  for (const id of outgoing.keys()) {
-    const stack: [string, boolean][] = [[id, false]]
+  const visited = new Set<Vertex>(),
+    finished: Vertex[] = []
+  for (const vertex of outgoing.keys()) {
+    const stack: [Vertex, boolean][] = [[vertex, false]]
     while (stack.length) {
       const [current, done] = stack.pop()!
       if (done) {
@@ -25,13 +25,13 @@ export function stronglyConnectedComponents(
       for (const next of outgoing.get(current)!) if (!visited.has(next)) stack.push([next, false])
     }
   }
-  const assigned = new Set<string>(),
-    components: [string, ...string[]][] = []
-  for (const id of finished.reverse()) {
-    if (assigned.has(id)) continue
-    const component: string[] = [],
-      stack = [id]
-    assigned.add(id)
+  const assigned = new Set<Vertex>(),
+    components: [Vertex, ...Vertex[]][] = []
+  for (const vertex of finished.reverse()) {
+    if (assigned.has(vertex)) continue
+    const component: Vertex[] = [],
+      stack = [vertex]
+    assigned.add(vertex)
     while (stack.length) {
       const current = stack.pop()!
       component.push(current)
@@ -41,8 +41,8 @@ export function stronglyConnectedComponents(
           stack.push(previous)
         }
     }
-    // The stack starts with id, so the loop always appends at least that member.
-    components.push(component as [string, ...string[]])
+    // The stack starts with vertex, so the loop always appends at least that member.
+    components.push(component as [Vertex, ...Vertex[]])
   }
   return components
 }
