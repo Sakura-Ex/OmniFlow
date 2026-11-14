@@ -9,7 +9,7 @@ import {
   resolveProblemLocation,
   type ProblemLocation,
 } from '@/features/calculation/problemLocation'
-import { GraphIssuesPanel } from '@/features/canvas/components/GraphIssuesPanel'
+import { GraphIssuesPanel } from '@/features/canvas/components/panels/GraphIssuesPanel'
 import { DiagnosticsPanel } from '@/features/calculation/components/DiagnosticsPanel'
 import styles from './ProblemBrowser.module.css'
 

@@ -6,7 +6,7 @@ import { button, click, key, modal, mount, required } from '../../../tests/helpe
 import { getLocale, setLocale, t, type Locale } from '@/common/i18n'
 import { portKey } from '@/common/utils/portAddress'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
-import { GraphIssuesPanel } from '@/features/canvas/components/GraphIssuesPanel'
+import { GraphIssuesPanel } from '@/features/canvas/components/panels/GraphIssuesPanel'
 import { NodeDetails } from '@/features/canvas/components/NodePresentation'
 import { InspectNetworkButton } from '@/features/calculation/components/InspectNetworkButton'
 import { NetworkInspectorProvider } from '@/features/calculation/contexts/NetworkInspectorContext'
