@@ -1,7 +1,8 @@
-"""Condition native LP inputs and check floating primal/dual evidence.
+"""Condition native LP inputs and verify candidates using objective bounds.
 
-This is a bounded-precision numerical check, not an exact LP certificate. Native
-infeasible/unbounded classifications have no independent ray/Farkas verification.
+An exact bound can prove a zero candidate optimal. The general primal/dual
+check uses bounded precision. Native infeasible/unbounded classifications have
+no independent ray/Farkas verification.
 """
 
 from collections import deque
@@ -174,7 +175,7 @@ def implied_bounds(eq: csr_matrix, eq_rhs: np.ndarray, ub: csr_matrix, ub_rhs: n
 
 
 def verify_optimality(result: Any, c: np.ndarray, x: np.ndarray, eq: csr_matrix, eq_rhs: np.ndarray, ub: csr_matrix, ub_rhs: np.ndarray, lower: np.ndarray, upper: np.ndarray, check: Callable[[], None]) -> None:
-    """Reject excessive conservative objective loss after sign projection.
+    """Prove a zero optimum by bounds or verify the conservative primal/dual gap.
 
     No epsilon erases a residual along an infinite direction. Stable sums avoid
     subtracting large primal and dual objective offsets; all arithmetic remains
@@ -192,6 +193,15 @@ def verify_optimality(result: Any, c: np.ndarray, x: np.ndarray, eq: csr_matrix,
     z = marginal("eqlin", eq.shape[0])
     p = np.where(np.isfinite(lower), np.maximum(marginal("lower", len(c)), 0), 0)
     q = np.where(np.isfinite(upper), np.minimum(marginal("upper", len(c)), 0), 0)
+
+    # When zero is exactly feasible and minimizes each objective term over its
+    # explicit bounds, rounded native marginals cannot improve that proof.
+    if (np.all(x == 0) and np.all(eq_rhs == 0) and np.all(ub_rhs >= 0)
+            and np.all(lower <= 0) and np.all(upper >= 0)
+            and np.all(lower[c > 0] == 0) and np.all(upper[c < 0] == 0)):
+        check()
+        return
+
     lo, hi = lower, upper
     inferred = False
     eq_columns, ub_columns = eq.tocsc(), ub.tocsc()

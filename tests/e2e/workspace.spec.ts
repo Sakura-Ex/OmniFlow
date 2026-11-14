@@ -33,9 +33,9 @@ async function expectVerifiedMachines(page: Page, count: number) {
   ).toBeVisible()
 }
 
-async function changeDemand(page: Page, value: string) {
+async function changeDemand(page: Page, value: string, previous = '10') {
   const field = demand(page)
-  await expect(field).toHaveValue('10')
+  await expect(field).toHaveValue(previous)
   await field.fill(value)
   await field.press('Enter')
   await expect(field).toHaveValue(value)
@@ -80,6 +80,20 @@ test('retains the outdated result until the edited demand is recalculated', asyn
   await expect(summary(page).getByText('Installed machines 13', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Calculate', exact: true }).click()
   await expectVerifiedMachines(page, 7)
+
+  await changeDemand(page, '0', '5')
+  await expect(summary(page).getByRole('status')).toContainText('Previous result · Outdated')
+  await expect(summary(page).getByText('Installed machines 7', { exact: true })).toBeVisible()
+  const [response] = await Promise.all([
+    page.waitForResponse(
+      response =>
+        response.request().method() === 'POST' &&
+        new URL(response.url()).pathname === '/api/calculate',
+    ),
+    page.getByRole('button', { name: 'Calculate', exact: true }).click(),
+  ])
+  expect(response.status()).toBe(200)
+  await expectVerifiedMachines(page, 0)
 })
 
 test('opens a saved named production line from recents after starting a new line', async ({

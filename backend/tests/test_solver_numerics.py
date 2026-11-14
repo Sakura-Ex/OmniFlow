@@ -1,13 +1,17 @@
 """Analytic numerical-range regressions using the real native optimizer."""
 
+from collections.abc import Callable
 from copy import deepcopy
 import json
 import random
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import Mock
 
+from fastapi.testclient import TestClient
 import numpy as np
 import pytest
+from scipy.optimize import OptimizeResult
 from scipy.sparse import csr_matrix
 
 from backend.solver import LPResponse, solve_lp
@@ -18,7 +22,8 @@ from backend.solver.numerics import (
 from backend.solver.schema import Variable
 
 
-def interval_model(cost=-1.0, upper=None, coefficient=None, rhs=1.0, scale=1.0):
+def interval_model(cost: float = -1.0, upper: float | None = None, coefficient: float | None = None,
+                   rhs: float = 1.0, scale: float = 1.0) -> dict[str, Any]:
     """Build an independent interval LP with an analytic endpoint optimum."""
     return dict(schema_version="omniflow.solver.lp.v2", request_id="numerics", document_revision=0,
                 compiler_fingerprint="analytic", variables=[dict(id="x", lower=0, upper=upper)],
@@ -31,7 +36,7 @@ def interval_model(cost=-1.0, upper=None, coefficient=None, rhs=1.0, scale=1.0):
                 solver_options=dict(time_limit_ms=10000))
 
 
-def coupled_model():
+def coupled_model() -> dict[str, Any]:
     """Return a coupled small-cost counterexample with known optimal value -2+1e-9."""
     request = interval_model(upper=1, coefficient=1, rhs=1e9)
     request["variables"].append(dict(id="y", lower=0, upper=1e9))
@@ -48,39 +53,42 @@ def coupled_model():
     (interval_model(cost=1e-9, upper=1e9), 0),
     (interval_model(cost=0, upper=10), 0),
 ])
-def test_analytic_scaled_endpoints(payload, expected):
+def test_analytic_scaled_endpoints(payload: dict[str, Any], expected: float) -> None:
     result = solve_lp(payload)
     assert result.status == "success", result.model_dump()
+    assert result.solution is not None
     assert result.solution.values == pytest.approx([expected])
     stage = result.objective_results[0]
     assert stage.value == pytest.approx(payload["objectives"][0]["coefficients"][0]["value"] * expected)
     assert stage.normalized_value == pytest.approx(stage.value / payload["objectives"][0]["normalization_scale"])
 
 
-def test_fixed_seed_analytic_interval_oracle():
+def test_fixed_seed_analytic_interval_oracle() -> None:
     rng = random.Random(20261026)  # noqa: S311 - reproducible analytic test data, not secrets
     for trial in range(200):
         upper = rng.randint(1, 100)
         cost = rng.choice([-1, 1]) * 10 ** rng.randint(-9, 3)
         result = solve_lp(interval_model(cost=cost, upper=upper))
         assert result.status == "success", (trial, result.model_dump())
+        assert result.solution is not None
         assert result.solution.values == [upper if cost < 0 else 0], trial
 
 
 @pytest.mark.parametrize("size", [1, 1e-10, 1e10])
-def test_scaled_semantic_locks_keep_business_units(size):
+def test_scaled_semantic_locks_keep_business_units(size: float) -> None:
     request = interval_model(cost=-size, upper=10)
     request["objectives"][0]["abs_tolerance"] = size
     request["objectives"].append(dict(id="later", priority=1, coefficients=[dict(col=0, value=1)],
                                       normalization_scale=1, abs_tolerance=0, rel_tolerance=0))
     result = solve_lp(request)
     assert result.status == "success", result.model_dump()
+    assert result.solution is not None
     assert result.solution.values == pytest.approx([9])
     assert result.objective_results[0].lock_upper == pytest.approx(-9 * size)
 
 
 @pytest.mark.parametrize("upper_sign_case", [False, True])
-def test_coupled_small_cost_cannot_claim_suboptimal_success(upper_sign_case):
+def test_coupled_small_cost_cannot_claim_suboptimal_success(upper_sign_case: bool) -> None:
     payload = coupled_model()
     if upper_sign_case:
         # Exact optimum (10, 2.5); native returns (10, 10) and an illegal
@@ -101,7 +109,7 @@ def test_coupled_small_cost_cannot_claim_suboptimal_success(upper_sign_case):
     (np.nextafter(1e-9, 0), False), (1e-9, False), (np.nextafter(1e-9, 1), True),
     (1e-320, False),
 ])
-def test_matrix_native_drop_threshold_is_screened(ratio, supported):
+def test_matrix_native_drop_threshold_is_screened(ratio: float, supported: bool) -> None:
     request = coupled_model()
     request["objectives"] = []
     request["inequalities"]["entries"][1]["value"] = ratio
@@ -113,7 +121,7 @@ def test_matrix_native_drop_threshold_is_screened(ratio, supported):
 
 
 @pytest.mark.parametrize("bound,supported", [(np.nextafter(1e20, 0), True), (1e20, False), (np.nextafter(1e20, np.inf), False)])
-def test_native_infinite_bound_threshold(bound, supported):
+def test_native_infinite_bound_threshold(bound: float, supported: bool) -> None:
     result = solve_lp(interval_model(cost=1, upper=bound))
     assert result.status == ("success" if supported else "solver_error")
     if not supported:
@@ -121,16 +129,16 @@ def test_native_infinite_bound_threshold(bound, supported):
 
 
 @pytest.mark.parametrize("coefficient,rhs", [(1e-300, 1e100), (1e-10, 1e10)])
-def test_conditioned_rhs_overflow_or_native_infinity_is_unsupported(coefficient, rhs):
+def test_conditioned_rhs_overflow_or_native_infinity_is_unsupported(coefficient: float, rhs: float) -> None:
     result = solve_lp(interval_model(coefficient=coefficient, rhs=rhs))
     assert result.status == "solver_error"
     assert result.diagnostics[0].code == "unsupported_numerical_range"
 
 
-def test_native_threshold_policy_is_forwarded(monkeypatch):
+def test_native_threshold_policy_is_forwarded(monkeypatch: pytest.MonkeyPatch) -> None:
     actual = service.linprog
 
-    def inspect(*args, **kwargs):
+    def inspect(*args: Any, **kwargs: Any) -> OptimizeResult:
         assert all(kwargs["options"][key] == value for key, value in NATIVE_OPTIONS.items())
         return actual(*args, **kwargs)
 
@@ -138,11 +146,11 @@ def test_native_threshold_policy_is_forwarded(monkeypatch):
     assert solve_lp(interval_model(upper=1)).status == "success"
 
 
-def test_conditioned_primal_rejects_tiny_lock_violation(monkeypatch):
+def test_conditioned_primal_rejects_tiny_lock_violation(monkeypatch: pytest.MonkeyPatch) -> None:
     actual = service.linprog
     calls = []
 
-    def inject(*args, **kwargs):
+    def inject(*args: Any, **kwargs: Any) -> OptimizeResult:
         result = actual(*args, **kwargs)
         calls.append(1)
         if len(calls) == 2:
@@ -161,22 +169,26 @@ def test_conditioned_primal_rejects_tiny_lock_violation(monkeypatch):
     lambda result: result.update(lower=SimpleNamespace(marginals=[])),
     lambda result: result.update(upper=SimpleNamespace(marginals=[float("nan")])),
     lambda result: result.pop("ineqlin"),
+    lambda result: result.pop("eqlin"),
 ])
-def test_malformed_marginals_cannot_claim_optimality(monkeypatch, malform):
+@pytest.mark.parametrize("cost", [-1, 1])
+def test_malformed_marginals_cannot_claim_optimality(
+    monkeypatch: pytest.MonkeyPatch, malform: Callable[[OptimizeResult], object], cost: float,
+) -> None:
     actual = service.linprog
 
-    def inject(*args, **kwargs):
+    def inject(*args: Any, **kwargs: Any) -> OptimizeResult:
         result = actual(*args, **kwargs)
         malform(result)
         return result
 
     monkeypatch.setattr(service, "linprog", inject)
-    result = solve_lp(interval_model(upper=1))
+    result = solve_lp(interval_model(cost=cost, upper=1))
     assert result.status == "solver_error"
     assert not result.objective_results[0].proven_optimal
 
 
-def test_implied_endpoints_do_not_tighten_original_bounds_or_cycle():
+def test_implied_endpoints_do_not_tighten_original_bounds_or_cycle() -> None:
     # x=y, y=z, z<=5; x<=100 stays 100, missing y/z uppers become finite.
     eq = csr_matrix([[1., -1., 0.], [0., 1., -1.]])
     ub = csr_matrix([[0., 0., 1.]])
@@ -188,12 +200,12 @@ def test_implied_endpoints_do_not_tighten_original_bounds_or_cycle():
     assert lo.tolist() == [0, 0, 0]
 
 
-def test_budget_exhaustion_during_conditioning_skips_native(monkeypatch):
+def test_budget_exhaustion_during_conditioning_skips_native(monkeypatch: pytest.MonkeyPatch) -> None:
     now = [0.0]
     monkeypatch.setattr(service, "perf_counter", lambda: now[0])
     actual = service.condition_rows
 
-    def delay(*args, **kwargs):
+    def delay(*args: Any, **kwargs: Any) -> tuple[csr_matrix, np.ndarray]:
         now[0] = 11
         return actual(*args, **kwargs)
 
@@ -205,12 +217,14 @@ def test_budget_exhaustion_during_conditioning_skips_native(monkeypatch):
 
 
 @pytest.mark.parametrize("payload", [interval_model(), interval_model(coefficient=1, rhs=-1), interval_model(upper=1)])
-def test_deadline_applies_to_every_native_terminal_status(monkeypatch, payload):
+def test_deadline_applies_to_every_native_terminal_status(
+    monkeypatch: pytest.MonkeyPatch, payload: dict[str, Any],
+) -> None:
     now = [0.0]
     actual = service.linprog
     monkeypatch.setattr(service, "perf_counter", lambda: now[0])
 
-    def delay(*args, **kwargs):
+    def delay(*args: Any, **kwargs: Any) -> OptimizeResult:
         result = actual(*args, **kwargs)
         now[0] = 11
         return result
@@ -222,7 +236,7 @@ def test_deadline_applies_to_every_native_terminal_status(monkeypatch, payload):
 
 
 @pytest.mark.parametrize("phase", ["preparation", "objective_value", "final_validation"])
-def test_deadline_covers_completed_numerical_phases(monkeypatch, phase):
+def test_deadline_covers_completed_numerical_phases(monkeypatch: pytest.MonkeyPatch, phase: str) -> None:
     """Keep real numerical evidence while charging each phase to one deadline."""
     now = [0.0]
     monkeypatch.setattr(service, "perf_counter", lambda: now[0])
@@ -231,7 +245,7 @@ def test_deadline_covers_completed_numerical_phases(monkeypatch, phase):
     actual_phase = getattr(service, function)
     completed = []
 
-    def complete_phase(*args, **kwargs):
+    def complete_phase(*args: Any, **kwargs: Any) -> Any:
         value = actual_phase(*args, **kwargs)
         # A nonempty lock set identifies final revalidation semantically;
         # initial candidate checks must still run within the budget.
@@ -243,7 +257,7 @@ def test_deadline_covers_completed_numerical_phases(monkeypatch, phase):
     native_calls = []
     actual_native = service.linprog
 
-    def optimize(*args, **kwargs):
+    def optimize(*args: Any, **kwargs: Any) -> OptimizeResult:
         native_calls.append(kwargs["options"]["time_limit"])
         return actual_native(*args, **kwargs)
 
@@ -268,7 +282,9 @@ def test_deadline_covers_completed_numerical_phases(monkeypatch, phase):
     else:
         assert stage.value == -10.0
         assert stage.normalized_value == -5.0
+        assert stage.feasibility is not None
         assert stage.feasibility.passed
+        assert result.solution is not None
         assert result.solution.values == [10.0]
         evidence = result.solution.feasibility
         assert evidence.passed
@@ -281,21 +297,70 @@ def test_deadline_covers_completed_numerical_phases(monkeypatch, phase):
         assert any(diagnostic.code == "time_budget_exhausted" for diagnostic in result.diagnostics)
 
 
-def test_infinite_residual_direction_is_not_erased_by_epsilon(monkeypatch):
+def test_infinite_residual_direction_is_not_erased_by_epsilon(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A tiny negative cost on an unbounded variable prevents optimality."""
     actual = service.linprog
 
-    def perturb(*args, **kwargs):
-        result = actual(*args, **kwargs)
-        result.lower.marginals[0] = 1.0000000000000002
-        return result
+    def omit_tiny_cost(c: np.ndarray, **kwargs: Any) -> OptimizeResult:
+        assert c.tolist() == [1, -1e-18]
+        return actual(np.array([1., 0.]), **kwargs)
 
-    monkeypatch.setattr(service, "linprog", perturb)
-    result = solve_lp(interval_model(cost=1))
+    request = interval_model(cost=1)
+    request["variables"].append(dict(id="y", lower=0, upper=None))
+    request["objectives"][0]["coefficients"].append(dict(col=1, value=-1e-18))
+    monkeypatch.setattr(service, "linprog", omit_tiny_cost)
+    result = solve_lp(request)
     assert result.status == "solver_error"
     assert result.diagnostics[0].code == "unverified_optimality"
+    assert result.diagnostics[0].variable_id == "y"
 
 
-def test_objective_conditioning_underflow_is_unsupported():
+@pytest.mark.parametrize("constraint", ["equality", "inequality", "bound", "nonzero_candidate"])
+def test_zero_candidate_must_satisfy_constraints_exactly_to_prove_optimality(
+    monkeypatch: pytest.MonkeyPatch, constraint: str,
+) -> None:
+    """A near-zero point or a near-feasible origin needs the general verifier."""
+    actual = service.linprog
+
+    def return_approximate_candidate(*args: Any, **kwargs: Any) -> OptimizeResult:
+        result = actual(*args, **kwargs)
+        result.x = np.array([0, 5e-8 if constraint == "nonzero_candidate" else 0])
+        result.lower.marginals[0] = np.nextafter(1., np.inf)
+        return result
+
+    request = interval_model(cost=1)
+    request["variables"].append(dict(id="y", lower=5e-8 if constraint == "bound" else 0, upper=None))
+    if constraint == "equality":
+        request["equalities"] = dict(row_ids=["exact"], rhs=[5e-8], entries=[dict(row=0, col=1, value=1)])
+    if constraint == "inequality":
+        request["inequalities"] = dict(row_ids=["minimum"], rhs=[-5e-8], entries=[dict(row=0, col=1, value=-1)])
+    monkeypatch.setattr(service, "linprog", return_approximate_candidate)
+    result = solve_lp(request)
+    assert result.status == "solver_error"
+    assert result.diagnostics[0].code == "unverified_optimality"
+    assert result.diagnostics[0].variable_id == "x"
+
+
+def test_zero_upper_bound_proves_minimum_of_negative_cost(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The upper bound supplies the proof when the native residual needs a lower bound."""
+    actual = service.linprog
+
+    def round_upper_marginal(*args: Any, **kwargs: Any) -> OptimizeResult:
+        result = actual(*args, **kwargs)
+        result.upper.marginals[0] = np.nextafter(-1., -np.inf)
+        return result
+
+    request = interval_model(cost=-1, upper=0)
+    request["variables"][0]["lower"] = None
+    monkeypatch.setattr(service, "linprog", round_upper_marginal)
+    result = solve_lp(request)
+    assert result.status == "success"
+    assert result.solution is not None
+    assert result.solution.values == [0]
+    assert result.objective_results[0].proven_optimal
+
+
+def test_objective_conditioning_underflow_is_unsupported() -> None:
     request = coupled_model()
     request["objectives"][0]["coefficients"][0]["value"] = -1e308
     request["objectives"][0]["coefficients"][1]["value"] = -1e-308
@@ -309,11 +374,34 @@ def test_objective_conditioning_underflow_is_unsupported():
     (interval_model(upper=1e20), "solver_error", 500),
     (coupled_model(), "solver_error", 500),
 ])
-def test_numerical_outcomes_cross_real_http_contract(client, payload, expected, http_status):
+def test_numerical_outcomes_cross_real_http_contract(
+    client: TestClient, payload: dict[str, Any], expected: str, http_status: int,
+) -> None:
     response = client.post("/api/calculate", json=deepcopy(payload))
     assert response.status_code == http_status
     assert LPResponse.model_validate(response.json()).status == expected
 
+
+def test_zero_optimum_with_coupled_unbounded_variables_crosses_real_http_contract(client: TestClient) -> None:
+    """Zero attains the objective lower bound even with rounded HiGHS marginals."""
+    request = interval_model(cost=1)
+    request["variables"].extend(dict(id=name, lower=0, upper=None) for name in ("y", "s", "t"))
+    request["objectives"][0]["coefficients"].append(dict(col=1, value=1))
+    request["equalities"] = dict(
+        row_ids=["balance"], rhs=[0],
+        entries=[dict(row=0, col=col, value=value) for col, value in enumerate((-320, -2400, 1, 1))],
+    )
+
+    response = client.post("/api/calculate", json=request)
+    assert response.status_code == 200, response.json()
+    result = LPResponse.model_validate(response.json())
+    assert result.status == "success"
+    assert result.solution is not None
+    assert result.solution.values == [0, 0, 0, 0]
+    assert result.solution.feasibility.passed
+    stage = result.objective_results[0]
+    assert stage.proven_optimal
+    assert stage.value == stage.normalized_value == stage.lock_upper == 0
 
 
 @pytest.mark.parametrize("fixed, cost, tolerance, code", [
@@ -321,7 +409,9 @@ def test_numerical_outcomes_cross_real_http_contract(client, payload, expected, 
     pytest.param(1.0, 1e308, 1e308, "nonfinite_objective", id="lock-overflow"),
     pytest.param(1.0, 1e-320, 0.0, "invalid_objective_lock", id="lock-evidence-underflow"),
 ])
-def test_unrepresentable_objective_evidence_never_publishes_solution(monkeypatch, fixed, cost, tolerance, code):
+def test_unrepresentable_objective_evidence_never_publishes_solution(
+    monkeypatch: pytest.MonkeyPatch, fixed: float, cost: float, tolerance: float, code: str,
+) -> None:
     """Real native optima cannot publish unrepresentable original-unit evidence."""
     request = interval_model(cost=cost, upper=fixed)
     request["variables"][0]["lower"] = fixed
@@ -349,7 +439,7 @@ def test_unrepresentable_objective_evidence_never_publishes_solution(monkeypatch
     assert LPResponse.model_validate_json(encoded).status == "solver_error"
 
 
-def test_implied_endpoints_require_all_other_term_minima():
+def test_implied_endpoints_require_all_other_term_minima() -> None:
     # x+y<=0 permits either variable to grow while the other decreases.
     matrix, rhs = condition_rows(csr_matrix([[1., 1.]]), [0.],
                                  [["inequalities", "free-sum"]], lambda: None)
@@ -372,17 +462,17 @@ def test_implied_endpoints_require_all_other_term_minima():
     pytest.param(1e-8, 37, id="division-overflow"),
     pytest.param(0.055626846462681644, 38, id="outward-product-overflow"),
 ])
-def test_implied_endpoints_leave_unrepresentable_chain_bounds_missing(last_coefficient, finite_count):
+def test_implied_endpoints_leave_unrepresentable_chain_bounds_missing(last_coefficient: float, finite_count: int) -> None:
     # Each row gives x[i+1]<=1e8*x[i]; zero remains a feasible point.
     count = 40
-    matrix = np.zeros((count - 1, count))
+    coefficients = np.zeros((count - 1, count))
     for index in range(count - 1):
-        matrix[index, index] = -1.
-        matrix[index, index + 1] = 1e-8
+        coefficients[index, index] = -1.
+        coefficients[index, index + 1] = 1e-8
     # A supported ratio can infer the largest finite endpoint; using it in
     # the next row rounds -max_float outward to -infinity. Zero stays feasible.
-    matrix[36, 37] = last_coefficient
-    matrix, rhs = condition_rows(csr_matrix(matrix), np.zeros(count - 1),
+    coefficients[36, 37] = last_coefficient
+    matrix, rhs = condition_rows(csr_matrix(coefficients), [0.] * (count - 1),
                                  [["inequalities", str(i)] for i in range(count - 1)],
                                  lambda: None)
     lower, upper = explicit_bounds([
@@ -408,8 +498,9 @@ def test_implied_endpoints_leave_unrepresentable_chain_bounds_missing(last_coeff
 
 
 @pytest.mark.parametrize("location", ["equalities", "inequalities", "normalization", "conditioning", "bound"])
-def test_real_numerical_failures_retain_location(location):
+def test_real_numerical_failures_retain_location(location: str) -> None:
     """Locate finite wire inputs that exceed conditioning or native ranges."""
+    path: list[str | int]
     if location in ("equalities", "inequalities"):
         request = interval_model(coefficient=1e-300, rhs=1e100)
         if location == "equalities":
