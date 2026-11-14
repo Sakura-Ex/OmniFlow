@@ -11,32 +11,34 @@ import { resolveMachineLimits } from './machineLimits'
 
 /** Prepare installation projection once for one captured model and verified solution.
  * @param model - Original compiled model and captured machine policy.
- * @param response - Validated response with unique feasibility row identities.
- * @returns Project operating equivalents and an operation column into installation quantities.
+ * @param evidence - Verified feasibility evidence with unique row identities.
+ * @returns Project a recipe node's verified operating value and column into installation quantities.
  */
 export function createMachineInstallationProjector(
   model: CompiledNetwork,
-  response: LPResponse,
-): (value: number, column: number) => CalculationNodeResult {
-  const evidence = response.solution!.feasibility
+  evidence: NonNullable<LPResponse['solution']>['feasibility'],
+): (nodeId: string, value: number, column: number) => CalculationNodeResult {
   const residuals = new Map(evidence.row_residuals.map(row => [row.row_id, row]))
-  const incidentEntries = new Map<number, Array<{ rowId: string; value: number }>>()
+  const incidentEntries = new Map<
+    number,
+    Array<{ residual: (typeof evidence.row_residuals)[number] | undefined; value: number }>
+  >()
   for (const kind of ['equalities', 'inequalities'] as const) {
     const matrix = model.request[kind]
+    const rowResiduals = matrix.row_ids.map(rowId => residuals.get(rowId))
     for (const entry of matrix.entries) {
       const column = entry.col
       const entries = incidentEntries.get(column) ?? []
-      entries.push({ rowId: matrix.row_ids[entry.row]!, value: entry.value })
+      entries.push({ residual: rowResiduals[entry.row], value: entry.value })
       incidentEntries.set(column, entries)
     }
   }
-  return (value, column) => {
-    const nodeId = model.provenance.variables[column]!.nodeId!
-    const limits = resolveMachineLimits(
-      nodeId,
-      model.recipeDefinitions[nodeId]!,
-      model.configuration.machines[nodeId],
-    )
+  return (nodeId, value, column) => {
+    const recipe = Object.hasOwn(model.recipeDefinitions, nodeId)
+      ? model.recipeDefinitions[nodeId]
+      : undefined
+    if (recipe === undefined) throw new Error(`Missing compiled recipe for operation: ${nodeId}`)
+    const limits = resolveMachineLimits(nodeId, recipe, model.configuration.machines[nodeId])
     const fixed = limits.installed
     let recommended = 0
     if (value > 0) {
@@ -45,11 +47,10 @@ export function createMachineInstallationProjector(
       const bound = evidence.bound_slacks[column]
       const safe =
         delta <= (bound?.tolerance ?? 0) &&
-        (incidentEntries.get(column) ?? []).every(entry => {
-          const row = residuals.get(entry.rowId)
+        (incidentEntries.get(column) ?? []).every(({ residual, value: coefficient }) => {
           // Keep multiplication and the inclusive comparison: division changes
           // floating-point decisions at the verified tolerance boundary.
-          return row !== undefined && Math.abs(entry.value) * delta <= row.tolerance
+          return residual !== undefined && Math.abs(coefficient) * delta <= residual.tolerance
         })
       recommended = Math.max(0, safe ? nearest : Math.ceil(value))
     }

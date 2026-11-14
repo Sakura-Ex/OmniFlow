@@ -11,8 +11,12 @@ import { createMachineInstallationProjector } from './installation'
  * @returns Machine records; missing solutions retain unknown quantities rather than zero.
  */
 export function constraintTrialInstallation(model: CompiledNetwork, response: LPResponse) {
-  const projectInstallation = response.solution
-    ? createMachineInstallationProjector(model, response)
+  const solution = response.solution
+  const solved = solution
+    ? {
+        values: solution.values,
+        project: createMachineInstallationProjector(model, solution.feasibility),
+      }
     : null
   return model.provenance.variables.flatMap((origin, column) =>
     origin.kind === 'operation' && origin.nodeId
@@ -20,8 +24,8 @@ export function constraintTrialInstallation(model: CompiledNetwork, response: LP
           {
             nodeId: origin.nodeId,
             // Validated solutions have exactly one value per compiled variable, in order.
-            quantities: response.solution
-              ? projectInstallation!(response.solution.values[column]!, column)
+            quantities: solved
+              ? solved.project(origin.nodeId, solved.values[column]!, column)
               : null,
           },
         ]

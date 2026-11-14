@@ -86,6 +86,16 @@ describe('installation, operation and startup', () => {
       })
     })
 
+    it('reports the missing captured recipe even for an idle operation', () => {
+      const model = compileNetwork(compilerFixture())
+      delete model.recipeDefinitions.r
+      const solved = response(
+        model,
+        model.request.variables.map(() => 0),
+      )
+      expect(() => project(model, solved)).toThrow('Missing compiled recipe for operation: r')
+    })
+
     it.each([
       {
         name: 'bound tolerance boundary',
@@ -159,6 +169,8 @@ describe('installation, operation and startup', () => {
       expect(fixtureValue(project(model, solved)[0]).recommended_installed).toBe(2)
       model.request.equalities.entries = []
       expect(fixtureValue(project(model, solved)[0]).recommended_installed).toBe(1)
+      fixtureValue(solved.solution ?? undefined).feasibility.bound_slacks = []
+      expect(fixtureValue(project(model, solved)[0]).recommended_installed).toBe(2)
       for (const value of [0, -1]) {
         solved.solution!.values[0] = value
         expect(project(model, solved)[0]).toMatchObject({

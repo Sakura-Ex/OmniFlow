@@ -29,12 +29,15 @@ export function mapCalculationResult(
   if (response.solution) {
     const netById = new Map(nets.map(net => [net.id, net]))
     const portByKey = new Map(model.ports.map(port => [port.key, port]))
-    const projectInstallation = createMachineInstallationProjector(model, response)
+    const projectInstallation = createMachineInstallationProjector(
+      model,
+      response.solution.feasibility,
+    )
     response.solution.values.forEach((value, index) => {
       // Response validation binds vector length and order to the compiled variables.
       const origin = model.provenance.variables[index]!
       if (origin.kind === 'operation' && origin.nodeId) {
-        nodeResults[origin.nodeId] = projectInstallation(value, index)
+        nodeResults[origin.nodeId] = projectInstallation(origin.nodeId, value, index)
       }
       if (!['source', 'delivery', 'spill'].includes(origin.kind)) return
       const net = netById.get(origin.netId!)
