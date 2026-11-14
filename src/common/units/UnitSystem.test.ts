@@ -1,3 +1,4 @@
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { UnitSystem, Quantity } from './UnitSystem'
 import { DEFAULT_UNIT_SNAPSHOT, legacyUnit } from './defaults'
@@ -95,6 +96,48 @@ describe('composable unit algebra', () => {
 })
 
 describe('single rate adapter', () => {
+  it('round-trips canonical rates through amount and native rate expressions', () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: -1_000_000, max: 1_000_000 }),
+        fc.integer({ min: 1, max: 480 }),
+        fc.integer({ min: 1, max: 480 }),
+        (rateMillis, cycleQuarters, ticksPerSecondQuarters) => {
+          const rate = rateMillis / 1000
+          const duration = cycleQuarters / 4
+          const ticksPerSecond = ticksPerSecondQuarters / 4
+          const system = new UnitSystem({ ...DEFAULT_UNIT_SNAPSHOT, ticksPerSecond })
+          const millilitres = system.unit('L').withPrefix('milli').expression
+          const kilowatts = system.unit('W').withPrefix('k').expression
+          const euPerTick = system.unit('EU').divide(system.unit('tick')).expression
+          const bases = [
+            { timeBase: 'per_cycle', millilitreRate: 0.001 / duration },
+            { timeBase: 'rate_per_sec', millilitreRate: 0.001 },
+            { timeBase: 'rate_per_tick', millilitreRate: 0.001 * ticksPerSecond },
+          ]
+
+          for (const { timeBase, millilitreRate } of bases) {
+            const cases = [
+              { expression: millilitres, ratePerUnit: millilitreRate },
+              { expression: kilowatts, ratePerUnit: 1000 },
+              { expression: euPerTick, ratePerUnit: ticksPerSecond },
+            ]
+            for (const { expression, ratePerUnit } of cases) {
+              const amount = system.fromRate(rate, expression, timeBase, duration)
+              const expectedAmount = rate / ratePerUnit
+              expect(Math.abs(amount - expectedAmount)).toBeLessThanOrEqual(
+                Math.abs(expectedAmount) * 1e-12,
+              )
+              const recoveredRate = system.toRate(amount, expression, timeBase, duration)
+              expect(Math.abs(recoveredRate - rate)).toBeLessThanOrEqual(Math.abs(rate) * 1e-12)
+            }
+          }
+        },
+      ),
+      { seed: 19_406, numRuns: 150, examples: [[0, 11, 81]] },
+    )
+  })
+
   it('recomputes tick rates from captured TPS', () => {
     const forty = new UnitSystem({ ...DEFAULT_UNIT_SNAPSHOT, ticksPerSecond: 40 })
     const expression = [{ baseUnitId: 'EU', exponent: 1 }]
