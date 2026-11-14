@@ -124,11 +124,6 @@
       "count": 2
     }
   },
-  "src/app/workspace/ScenarioResultDetails.test.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    }
-  },
   "src/app/workspace/WorkspaceBrowser.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2

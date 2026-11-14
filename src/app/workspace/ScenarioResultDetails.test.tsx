@@ -1,17 +1,23 @@
 import { expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { LPResponseSchema } from '@/common/types/lp'
-import { compileNetwork } from '@/features/calculation/networkCompiler'
+import { compileNetwork, type CompiledNetwork } from '@/features/calculation/networkCompiler'
+import { fixtureValue } from '../../../fixtures/assertions'
 import { compilerFixture } from '../../../fixtures/compiler/cases'
 import responses from '../../../fixtures/diagnostics/responses.json'
 import { ScenarioResultDetails } from './ScenarioResultDetails'
 
+const scenario = (model: CompiledNetwork, operation = 10) => {
+  const response = LPResponseSchema.parse(fixtureValue(responses[0]).response)
+  const solution = fixtureValue(response.solution ?? undefined)
+  solution.variable_ids = model.request.variables.map(variable => variable.id)
+  solution.values = solution.variable_ids.map(() => operation)
+  return { model, response }
+}
+
 it('shows unknown inventory and independently labeled resource units instead of a zero baseline', () => {
-  const model = compileNetwork(compilerFixture()),
-    response = LPResponseSchema.parse(responses[0].response)
-  const html = renderToStaticMarkup(
-    <ScenarioResultDetails baseline={{ model, response }} candidate={{ model, response }} />,
-  )
+  const result = scenario(compileNetwork(compilerFixture()))
+  const html = renderToStaticMarkup(<ScenarioResultDetails baseline={result} candidate={result} />)
   expect(html).toContain('未知')
   expect(html).toContain('已建数量')
   expect(html).toContain('item:plate')
@@ -22,14 +28,10 @@ it('shows unknown inventory and independently labeled resource units instead of 
 it('shows absent entries and incompatible quantities distinctly from unknown solutions', () => {
   const model = compileNetwork(compilerFixture()),
     candidate = structuredClone(model)
-  const response = LPResponseSchema.parse(responses[0].response)
   candidate.request.variables[1].id = 'new-supply'
   candidate.environment.ticksPerSecond = 60
   const html = renderToStaticMarkup(
-    <ScenarioResultDetails
-      baseline={{ model, response }}
-      candidate={{ model: candidate, response }}
-    />,
+    <ScenarioResultDetails baseline={scenario(model)} candidate={scenario(candidate)} />,
   )
   expect(html).toContain('此方案无此项')
   expect(html).toContain('含义或单位不同')
@@ -37,15 +39,11 @@ it('shows absent entries and incompatible quantities distinctly from unknown sol
 })
 
 it('preserves small physical quantities and normalizes solver negative zero', () => {
-  const model = compileNetwork(compilerFixture()),
-    response = LPResponseSchema.parse(responses[0].response)
-  response.solution!.values[0] = 0.000123456
-  const candidate = structuredClone(response)
-  candidate.solution!.values[0] = -0
+  const model = compileNetwork(compilerFixture())
   const html = renderToStaticMarkup(
     <ScenarioResultDetails
-      baseline={{ model, response }}
-      candidate={{ model, response: candidate }}
+      baseline={scenario(model, 0.000123456)}
+      candidate={scenario(model, -0)}
     />,
   )
   expect(html).toContain('0.000123456 等效台数')

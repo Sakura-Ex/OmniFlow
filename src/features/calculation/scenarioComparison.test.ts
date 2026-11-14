@@ -276,8 +276,13 @@ it('projects machine policies independently and preserves unknown inventory and 
     candidate = structuredClone(model)
   const before = response(),
     after = response()
-  before.solution!.values[0] = 1.2
-  after.solution!.values[0] = 2.2
+  for (const [compiled, solution, operation] of [
+    [model, before.solution!, 1.2],
+    [candidate, after.solution!, 2.2],
+  ] as const) {
+    solution.variable_ids = compiled.request.variables.map(variable => variable.id)
+    solution.values = solution.variable_ids.map(() => operation)
+  }
   candidate.configuration.machines.r = { installed: 4, operatingUpper: null, existing: 1 }
   const [row] = compareScenarioInstallations(
     { model, response: before },

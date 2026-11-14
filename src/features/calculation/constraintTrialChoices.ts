@@ -4,6 +4,7 @@ import { compileNetwork } from './networkCompiler'
 import type { ConstraintChange } from './constraintTrial'
 import type { LPResponse } from '@/common/types/lp'
 import { createMachineInstallationProjector } from './installation'
+import { createSolutionValueReader } from './results/solutionValues'
 
 /** Project each trial's installation evidence without writing normal calculation results.
  * @param model - Exact model for this response, including fixed and existing installation.
@@ -14,7 +15,7 @@ export function constraintTrialInstallation(model: CompiledNetwork, response: LP
   const solution = response.solution
   const solved = solution
     ? {
-        values: solution.values,
+        valueAt: createSolutionValueReader(solution.values, model.request.variables.length),
         project: createMachineInstallationProjector(model, solution.feasibility),
       }
     : null
@@ -23,9 +24,8 @@ export function constraintTrialInstallation(model: CompiledNetwork, response: LP
       ? [
           {
             nodeId: origin.nodeId,
-            // Validated solutions have exactly one value per compiled variable, in order.
             quantities: solved
-              ? solved.project(origin.nodeId, solved.values[column]!, column)
+              ? solved.project(origin.nodeId, solved.valueAt(column), column)
               : null,
           },
         ]

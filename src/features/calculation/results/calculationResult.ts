@@ -3,6 +3,7 @@ import { computeCapexList } from '../capEx'
 import type { LPResponse } from '@/common/types/lp'
 import type { CalculateResponse, CalculationNodeResult, NetSummary } from '@/common/types/api'
 import type { CompiledNetwork } from '../networkCompiler'
+import { createSolutionValueReader } from './solutionValues'
 
 /**
  * Map the verified vector using the exact compiled model and origin table.
@@ -29,22 +30,7 @@ export function mapCalculationResult(
   if (response.solution) {
     const { values, feasibility } = response.solution
     const origins = model.provenance.variables
-    const columnCount = model.request.variables.length
-    if (values.length !== columnCount)
-      throw new Error(
-        `Solution vector has ${values.length} values for ${columnCount} compiled columns`,
-      )
-    const valueAt = (column: number) => {
-      const value =
-        Number.isInteger(column) &&
-        column >= 0 &&
-        column < columnCount &&
-        Object.hasOwn(values, column)
-          ? values[column]
-          : undefined
-      if (value === undefined) throw new Error(`Solution value is missing at column ${column}`)
-      return value
-    }
+    const valueAt = createSolutionValueReader(values, model.request.variables.length)
     const netById = new Map(nets.map(net => [net.id, net]))
     const portByKey = new Map(model.ports.map(port => [port.key, port]))
     const projectInstallation = createMachineInstallationProjector(model, feasibility)

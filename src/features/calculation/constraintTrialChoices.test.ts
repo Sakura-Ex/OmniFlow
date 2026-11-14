@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { compilerFixture } from '../../../fixtures/compiler/cases'
 import { splitterFixture } from '../../../fixtures/compiler/splitterCases'
 import { fixtureValue } from '../../../fixtures/assertions'
@@ -46,6 +46,41 @@ it('uses verified fractional and fixed installation evidence and leaves absent s
       Math.max(0, row.quantities!.planned_installed! - 1),
     )
   }
+})
+
+describe('invalid direct trial installation inputs', () => {
+  const trialFixture = () => {
+    const { id, input } = fixtureValue(installationInputs(compilerFixture)[0])
+    const model = compileNetwork(input)
+    const response = LPResponseSchema.parse(
+      fixtureValue(solverResponses.find(item => item.id === id)).response,
+    )
+    const { values } = fixtureValue(response.solution ?? undefined)
+    return { model, response, values }
+  }
+
+  it('rejects a short vector even when the operation value is present', () => {
+    const { model, response, values } = trialFixture()
+    values.pop()
+    expect(() => constraintTrialInstallation(model, response)).toThrow(
+      `Solution vector has ${values.length} values for ${model.request.variables.length} compiled columns`,
+    )
+  })
+
+  it.each([false, true])('rejects a missing operation value with inherited=%s', inherited => {
+    const { model, response, values } = trialFixture()
+    const column = model.provenance.variables.findIndex(origin => origin.kind === 'operation')
+    const operation = fixtureValue(values[column])
+    Reflect.deleteProperty(values, column)
+    if (inherited) {
+      const prototype = { [column]: operation }
+      Object.setPrototypeOf(prototype, Array.prototype)
+      Object.setPrototypeOf(values, prototype)
+    }
+    expect(() => constraintTrialInstallation(model, response)).toThrow(
+      `Solution value is missing at column ${column}`,
+    )
+  })
 })
 
 it('offers finite adjustable constraints and excludes exact delivery and unbounded operation', () => {
