@@ -81,7 +81,7 @@ export function RecipeSupplyDialog({
           setLoading(false)
         }
       },
-      failure => {
+      (failure: unknown) => {
         if (!cancelled && state.active) {
           setError(String(failure))
           setLoading(false)

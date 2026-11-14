@@ -65,7 +65,7 @@ export function RecipeLibraryPanel({ onInstantiate, getPosition }: RecipeLibrary
       value => {
         if (state.active && read === state.read) setLibrary(value)
       },
-      cause => {
+      (cause: unknown) => {
         if (state.active && read === state.read) setError(String(cause))
       },
     )

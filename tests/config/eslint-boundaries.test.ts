@@ -355,7 +355,16 @@ describe('ESLint architecture boundaries', () => {
   })
 })
 
-describe('Default L1 type-aware lint', () => {
+const typingProbe = (fieldType: string, rejectionParameter: string) => [
+  '/** Fields use id unless a different key is requested. */',
+  "type Field<T, Key extends string = 'id'> = Record<Key, T>",
+  `export const field: ${fieldType} = { id: 1 }`,
+  "export const customField: Field<number, 'name'> = { name: 1 }",
+  `export const caught = Promise.resolve(1).catch(${rejectionParameter} => String(reason))`,
+  `export const handled = Promise.resolve(1).then(value => value, ${rejectionParameter} => String(reason))`,
+]
+
+describe('Default type-aware lint', () => {
   it('keeps the source audit as an alias of the default rule owner', () => {
     expect(auditConfig).toBe(config)
   })
@@ -388,12 +397,17 @@ describe('Default L1 type-aware lint', () => {
         { file: 'src/common/components/Safe.tsx', unsafe: false },
       ]
       const unsafeSource =
-        'export const parsed: { name: string } = JSON.parse("{}")\nvoid console.log(parsed)\n'
+        [
+          'export const parsed: { name: string } = JSON.parse("{}")',
+          'void console.log(parsed)',
+          ...typingProbe("Field<number, 'id'>", 'reason'),
+        ].join('\n') + '\n'
       const safeSource =
         [
           'export const parsed: unknown = JSON.parse("{}")',
           // Both assertions are necessary under the audit assumptions; L2 would reject them.
           'export const read = (value: string | null, items: string[]) => [value!, items[0]!]',
+          ...typingProbe('Field<number>', '(reason: unknown)'),
         ].join('\n') + '\n'
       for (const item of cases) {
         const target = join(fixture, item.file)
@@ -436,6 +450,18 @@ describe('Default L1 type-aware lint', () => {
               }),
             ]),
           )
+          const typingRules = [
+            '@typescript-eslint/no-unnecessary-type-arguments',
+            '@typescript-eslint/use-unknown-in-catch-callback-variable',
+            '@typescript-eslint/use-unknown-in-catch-callback-variable',
+          ]
+          const reportedTypingRules = result.messages
+            .filter(
+              (message: { ruleId: string; severity: number }) =>
+                message.severity === 2 && typingRules.includes(message.ruleId),
+            )
+            .map((message: { ruleId: string }) => message.ruleId)
+          expect(reportedTypingRules, item.file).toEqual(typingRules)
         } else {
           expect(result, item.file).toMatchObject({ errorCount: 0, warningCount: 0 })
         }
@@ -509,7 +535,10 @@ describe('Default L1 type-aware lint', () => {
     'vite.config.ts',
   ])('keeps non-source TypeScript usable without a typed project: %s', async filePath => {
     const [result] = await eslint.lintText(
-      'export const parsed: { name: string } = JSON.parse("{}")\n',
+      [
+        'export const parsed: { name: string } = JSON.parse("{}")',
+        ...typingProbe("Field<number, 'id'>", 'reason'),
+      ].join('\n'),
       { filePath },
     )
     expect(result.messages).toEqual([])

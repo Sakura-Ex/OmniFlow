@@ -206,7 +206,7 @@ export function useFileIO({
           if (identity !== getDocumentIdentity()) return
           alert(t('canvas.canvas_saved_locally'))
         })
-        .catch(error => {
+        .catch((error: unknown) => {
           alert(error instanceof Error ? error.message : String(error))
         })
         .finally(() => {
@@ -263,7 +263,7 @@ export function useFileIO({
             savedDocument.current = record
             setActiveDocumentName(record.name)
             // Recency metadata must not turn an already successful open into a failure.
-            void markLocalDocumentOpened(id).catch(error =>
+            void markLocalDocumentOpened(id).catch((error: unknown) =>
               console.error('update document recency failed', error),
             )
             return true

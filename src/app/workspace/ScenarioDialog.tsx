@@ -63,7 +63,7 @@ export function ScenarioDialog({
           setIssues(result.issues)
         }
       })
-      .catch(failure => {
+      .catch((failure: unknown) => {
         if (!cancelled && state.active && read === state.read) setError(String(failure))
       })
     return () => {

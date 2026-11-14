@@ -51,7 +51,7 @@ export function LocalDocumentsDialog({
           setIssues(result.issues.length)
         }
       })
-      .catch(failure => {
+      .catch((failure: unknown) => {
         if (state.active && read === state.read)
           setError(failure instanceof Error ? failure.message : String(failure))
       })

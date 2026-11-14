@@ -227,7 +227,7 @@ async function pendingOpen() {
     value => {
       outcome = value
     },
-    error => {
+    (error: unknown) => {
       outcome = error
     },
   )

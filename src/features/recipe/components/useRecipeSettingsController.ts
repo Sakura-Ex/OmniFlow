@@ -16,10 +16,10 @@ import { useGlobalResourceTable } from '@/features/resource-registry/registry.st
 
 /** Form arrays and calculated previews supplied by the owning recipe editor. */
 export type RecipeSettingsProps = {
-  inputFields: UseFieldArrayReturn<RecipeFormData, 'base_inputs', 'id'>
-  outputFields: UseFieldArrayReturn<RecipeFormData, 'base_outputs', 'id'>
-  utilityInputFields: UseFieldArrayReturn<RecipeFormData, 'base_utility_inputs', 'id'>
-  utilityOutputFields: UseFieldArrayReturn<RecipeFormData, 'base_utility_outputs', 'id'>
+  inputFields: UseFieldArrayReturn<RecipeFormData, 'base_inputs'>
+  outputFields: UseFieldArrayReturn<RecipeFormData, 'base_outputs'>
+  utilityInputFields: UseFieldArrayReturn<RecipeFormData, 'base_utility_inputs'>
+  utilityOutputFields: UseFieldArrayReturn<RecipeFormData, 'base_utility_outputs'>
   onRecipeTypeChange?: (nextId: string) => void
   previewDurationSeconds: number
   previewInputRates: Resource[]

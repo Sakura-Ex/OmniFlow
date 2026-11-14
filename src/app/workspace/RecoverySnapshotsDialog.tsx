@@ -66,7 +66,7 @@ export function RecoverySnapshotsDialog({
           setIssues(result.issues.length)
         }
       })
-      .catch(failure => {
+      .catch((failure: unknown) => {
         if (state.active && read === state.read) setError(String(failure))
       })
       .finally(() => {
