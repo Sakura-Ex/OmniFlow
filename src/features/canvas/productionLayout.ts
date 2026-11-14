@@ -1,6 +1,6 @@
-import { internalsSymbol, Position, type Edge, type Node } from 'reactflow'
-import { arrangeNodes, type LayoutResult } from './manualLayout'
-import { hasMeasuredOutline } from './measuredGeometry'
+import { internalsSymbol, Position, type Edge, type Node, type XYPosition } from 'reactflow'
+import { validateLayoutSelection, type LayoutResult } from './manualLayout'
+import { hasMeasuredOutline, type MeasuredDimensions } from './measuredGeometry'
 import type { NodeGroup } from './nodeGroups'
 import { rankProductionGraph, type ProductionLayoutMember } from './productionLayoutGraph'
 
@@ -12,6 +12,9 @@ export interface ProductionLayoutOptions {
   direction: ProductionLayoutDirection
   groups?: readonly NodeGroup[]
 }
+
+/** Outline for one selected document occurrence sharing its graph vertex's position. */
+type PlacedOutline = MeasuredDimensions & { position: XYPosition; lane: number }
 
 /** Lay out the selected wired graph along one production axis.
  * Cycles are condensed before ranking; members share a rank and stack across it.
@@ -30,22 +33,15 @@ export function arrangeProduction<T extends Node>(
   options: ProductionLayoutOptions = { direction: 'horizontal' },
 ): LayoutResult<T> {
   const { direction, groups } = options
-  const validation = arrangeNodes(nodes, 'left')
+  // Production uses the same horizontal input bounds in either direction.
+  const validation = validateLayoutSelection(nodes, 2, 'x')
   if (!validation.ok) return validation
-  const selected = nodes.filter(node => node.selected)
+  const { selected, start: originX } = validation
   const measured = new Map(measuredNodes.map(node => [node.id, node]))
   const membership = new Map(
     groups?.flatMap((group, index) => group.nodeIds.map(id => [id, index] as const)),
   )
   const laneOf = (id: string) => (groups === undefined ? 0 : (membership.get(id) ?? groups.length))
-  const membersByLane = new Map<number, Node[]>()
-  for (const node of selected) {
-    const lane = laneOf(node.id),
-      members = membersByLane.get(lane) ?? []
-    members.push(node)
-    membersByLane.set(lane, members)
-  }
-  const lanes = [...membersByLane.keys()].sort((a, b) => a - b)
   const axis =
     direction === 'horizontal'
       ? ({ main: 'x', cross: 'y', mainSize: 'width', crossSize: 'height' } as const)
@@ -73,9 +69,11 @@ export function arrangeProduction<T extends Node>(
     obstacles.push(obstacle)
   }
   const components = rankProductionGraph(selected, edges)
-  const originMain = Math.min(...selected.map(node => node.position[axis.main]))
-  const originCross = Math.min(...selected.map(node => node.position[axis.cross]))
-  const positions = new Map<string, { x: number; y: number }>()
+  const originY = Math.min(...selected.map(node => node.position.y))
+  const originMain = direction === 'horizontal' ? originX : originY
+  const originCross = direction === 'horizontal' ? originY : originX
+  const positions = new Map<string, XYPosition>()
+  const placed = new Array<PlacedOutline>(selected.length)
   const crossGap = 64,
     rankGap = 160,
     laneGap = 160
@@ -126,14 +124,14 @@ export function arrangeProduction<T extends Node>(
             sourcePosition[axis.cross] +
               (sourceHandle && facingAxis(sourceHandle.position)
                 ? sourceHandle[axis.cross] + sourceHandle[axis.crossSize] / 2
-                : source[axis.crossSize]! / 2) -
+                : source[axis.crossSize] / 2) -
               (targetHandle && facingAxis(targetHandle.position)
                 ? targetHandle[axis.cross] + targetHandle[axis.crossSize] / 2
-                : member[axis.crossSize]! / 2) -
+                : member[axis.crossSize] / 2) -
               offset,
           )
         }
-        offset += member[axis.crossSize]! + crossGap
+        offset += member[axis.crossSize] + crossGap
       }
       return aligned.length
         ? aligned.reduce((sum, value) => sum + value, 0) / aligned.length
@@ -152,39 +150,43 @@ export function arrangeProduction<T extends Node>(
       let end = originCross
       for (const block of ordered) {
         let cross = Math.max(end, block.cross)
-        for (const { node: member } of block.members) {
-          positions.set(member.id, point(main, cross))
-          cross += member[axis.crossSize]! + crossGap
+        for (const { node: member, occurrences } of block.members) {
+          const position = point(main, cross)
+          positions.set(member.id, position)
+          for (const { node, index } of occurrences) {
+            placed[index] = { position, width: node.width, height: node.height, lane: block.lane }
+          }
+          cross += member[axis.crossSize] + crossGap
         }
         end = cross
       }
     }
     main +=
-      Math.max(...ranked.flatMap(block => block.members.map(({ node }) => node[axis.mainSize]!))) +
+      Math.max(...ranked.flatMap(block => block.members.map(({ node }) => node[axis.mainSize]))) +
       rankGap
   }
+  // Occurrence indices keep placed outlines in selection order after rank placement.
   if (groups !== undefined) {
+    const membersByLane = new Map<number, PlacedOutline[]>()
+    for (const outline of placed) {
+      const members = membersByLane.get(outline.lane) ?? []
+      members.push(outline)
+      membersByLane.set(outline.lane, members)
+    }
     let nextCross = originCross
-    for (const lane of lanes) {
-      const members = membersByLane.get(lane)!
-      const start = Math.min(...members.map(node => positions.get(node.id)![axis.cross]))
-      const end = Math.max(
-        ...members.map(node => positions.get(node.id)![axis.cross] + node[axis.crossSize]!),
-      )
-      for (const member of members) positions.get(member.id)![axis.cross] += nextCross - start
+    for (const [, members] of [...membersByLane].sort(([a], [b]) => a - b)) {
+      const start = Math.min(...members.map(node => node.position[axis.cross]))
+      const end = Math.max(...members.map(node => node.position[axis.cross] + node[axis.crossSize]))
+      for (const { position } of members) position[axis.cross] += nextCross - start
       nextCross += end - start + laneGap
     }
   }
   // Shift the entire envelope across ranks. Sorted forbidden intervals give the
   // first nonnegative safe offset in one finite pass, preserving internal layout.
-  const mainStart = Math.min(...selected.map(node => positions.get(node.id)![axis.main]))
-  const mainEnd = Math.max(
-    ...selected.map(node => positions.get(node.id)![axis.main] + node[axis.mainSize]!),
-  )
-  const crossStart = Math.min(...selected.map(node => positions.get(node.id)![axis.cross]))
-  const crossEnd = Math.max(
-    ...selected.map(node => positions.get(node.id)![axis.cross] + node[axis.crossSize]!),
-  )
+  const mainStart = Math.min(...placed.map(node => node.position[axis.main]))
+  const mainEnd = Math.max(...placed.map(node => node.position[axis.main] + node[axis.mainSize]))
+  const crossStart = Math.min(...placed.map(node => node.position[axis.cross]))
+  const crossEnd = Math.max(...placed.map(node => node.position[axis.cross] + node[axis.crossSize]))
   const forbidden = obstacles
     .filter(
       obstacle =>
@@ -201,17 +203,7 @@ export function arrangeProduction<T extends Node>(
     if (shift > interval.start && shift < interval.end) shift = interval.end
   if (!Number.isFinite(shift)) return { ok: false, reason: 'dimensions' }
   if (shift) for (const position of positions.values()) position[axis.cross] += shift
-  if (
-    selected.some(node => {
-      const position = positions.get(node.id)!
-      return (
-        !Number.isFinite(position.x) ||
-        !Number.isFinite(position.y) ||
-        !Number.isFinite(position.x + node.width!) ||
-        !Number.isFinite(position.y + node.height!)
-      )
-    })
-  )
+  if (placed.some(outline => !hasMeasuredOutline(outline)))
     return { ok: false, reason: 'dimensions' }
   return {
     ok: true,

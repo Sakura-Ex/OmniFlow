@@ -6,22 +6,25 @@ export type ManualLayoutAction =
   'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom' | 'horizontal' | 'vertical'
 /** User-facing reasons for leaving the selection unchanged. */
 export type LayoutFailure = 'selection' | 'dimensions' | 'locked' | 'space'
+/** Shared early return for selection validation and layout calculations. */
+type LayoutRejection = { ok: false; reason: LayoutFailure }
 /** Complete arrangement or atomic refusal with no partial node update. */
-export type LayoutResult<T extends Node = Node> =
-  { ok: true; nodes: T[] } | { ok: false; reason: LayoutFailure }
+export type LayoutResult<T extends Node = Node> = { ok: true; nodes: T[] } | LayoutRejection
 
-/** Arrange selected node outlines in canvas coordinates without changing graph data.
- * @param nodes - Current measured canvas nodes; unselected nodes retain their identity.
- * @param action - Alignment edge/center or equal-gap distribution axis.
- * @returns Atomic position update, or a reason why the entire operation is unavailable.
+/** Check that a layout can use the selected nodes and their active-axis bounds.
+ * @param nodes - Current canvas nodes in document order.
+ * @param minimum - Required number of selected nodes.
+ * @param axis - Canvas coordinate used to calculate the selection bounds.
+ * @returns Measured selection and bounds, or the first validation failure.
  */
-export function arrangeNodes<T extends Node>(
-  nodes: T[],
-  action: ManualLayoutAction,
-): LayoutResult<T> {
+export function validateLayoutSelection<T extends Node>(
+  nodes: readonly T[],
+  minimum: number,
+  axis: 'x' | 'y',
+):
+  { ok: true; selected: (T & MeasuredDimensions)[]; start: number; end: number } | LayoutRejection {
   const selected = nodes.filter(node => node.selected)
-  const distribute = action === 'horizontal' || action === 'vertical'
-  if (selected.length < (distribute ? 3 : 2)) return { ok: false, reason: 'selection' }
+  if (selected.length < minimum) return { ok: false, reason: 'selection' }
   if (selected.some(node => node.draggable === false || node.parentNode || node.parentId))
     return { ok: false, reason: 'locked' }
   if (
@@ -34,11 +37,28 @@ export function arrangeNodes<T extends Node>(
   ) {
     return { ok: false, reason: 'dimensions' }
   }
-  const axis = ['left', 'center', 'right', 'horizontal'].includes(action) ? 'x' : 'y'
   const size = axis === 'x' ? 'width' : 'height'
   const start = Math.min(...selected.map(node => node.position[axis]))
   const end = Math.max(...selected.map(node => node.position[axis] + node[size]))
   if (!Number.isFinite(end)) return { ok: false, reason: 'dimensions' }
+  return { ok: true, selected, start, end }
+}
+
+/** Arrange selected node outlines in canvas coordinates without changing graph data.
+ * @param nodes - Current measured canvas nodes; unselected nodes retain their identity.
+ * @param action - Alignment edge/center or equal-gap distribution axis.
+ * @returns Atomic position update, or a reason why the entire operation is unavailable.
+ */
+export function arrangeNodes<T extends Node>(
+  nodes: T[],
+  action: ManualLayoutAction,
+): LayoutResult<T> {
+  const distribute = action === 'horizontal' || action === 'vertical'
+  const axis = ['left', 'center', 'right', 'horizontal'].includes(action) ? 'x' : 'y'
+  const validation = validateLayoutSelection(nodes, distribute ? 3 : 2, axis)
+  if (!validation.ok) return validation
+  const { selected, start, end } = validation
+  const size = axis === 'x' ? 'width' : 'height'
   const positions = new Map<string, number>()
   if (distribute) {
     // Stable sorting preserves document order when two nodes start at the same coordinate.

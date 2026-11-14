@@ -1,16 +1,21 @@
 import { stronglyConnectedComponents } from '@/common/utils/stronglyConnectedComponents'
 import type { Edge, Node } from 'reactflow'
+import type { MeasuredDimensions } from './measuredGeometry'
+
+/** Selected graph node with sizes checked by layout validation. */
+type MeasuredNode = Node & MeasuredDimensions
 
 /** A selected wire and its resolved upstream node. */
 interface IncomingWire {
-  source: Node
+  source: MeasuredNode
   edge: Edge
 }
 
 /** Node and incoming wires that contribute to its placement. */
 export interface ProductionLayoutMember {
-  node: Node
+  node: MeasuredNode
   incoming: IncomingWire[]
+  occurrences: { node: MeasuredNode; index: number }[]
 }
 
 /** Members of a cycle or singleton sharing one production rank. */
@@ -39,19 +44,25 @@ interface Vertex {
  * @returns Components in traversal order with all selected incoming wires for placement.
  */
 export function rankProductionGraph(
-  selected: readonly Node[],
+  selected: readonly MeasuredNode[],
   edges: readonly Edge[],
 ): RankedComponent[] {
-  const byId = new Map(
-    selected.map((node): [string, Vertex] => [
-      node.id,
-      {
-        member: { node, incoming: [] },
+  const byId = new Map<string, Vertex>()
+  for (const [index, node] of selected.entries()) {
+    const occurrence = { node, index }
+    const vertex = byId.get(node.id)
+    if (vertex) {
+      // A repeated ID uses the last node for ranking and the first insertion order.
+      vertex.member.node = node
+      vertex.member.occurrences.push(occurrence)
+    } else {
+      byId.set(node.id, {
+        member: { node, incoming: [], occurrences: [occurrence] },
         outgoing: new Set(),
         component: { successors: new Set(), indegree: 0, rank: 0 },
-      },
-    ]),
-  )
+      })
+    }
+  }
   const wires: { source: Vertex; target: Vertex }[] = []
   edges.forEach(edge => {
     const source = byId.get(edge.source)

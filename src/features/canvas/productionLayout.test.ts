@@ -358,6 +358,38 @@ it.each(['horizontal', 'vertical'] as ProductionLayoutDirection[])(
   },
 )
 
+it('packs repeated IDs using each selected outline and shares the resulting position', () => {
+  const first = node('a', 700, 500, 100, 200)
+  const upstream = node('b')
+  const last = node('a', 50, 250, 120)
+  const downstream = node('c')
+  const hiddenAlias = { ...node('a'), selected: false, hidden: true }
+  const renderer = [first, upstream, last, downstream, hiddenAlias]
+  const nodes = renderer.slice(0, 4)
+  nodes.length++
+  nodes.push(hiddenAlias)
+  const edges = [edge('b', 'a'), edge('a', 'c')]
+  const groups = ['b', 'a', 'c'].map(id => ({ id, name: id, nodeIds: [id] }))
+  const options = { direction: 'horizontal', groups } as const
+  const result = arrangeProduction(nodes, edges, renderer, options)
+  if (!result.ok) throw new Error(result.reason)
+  const position = result.nodes[0]?.position
+  expect(position).toEqual({ x: 260, y: 230 })
+  expect(result.nodes[1]).toBe(upstream)
+  expect(result.nodes[2]?.position).toBe(position)
+  expect(result.nodes[3]?.position).toEqual({ x: 540, y: 600 })
+  expect(4 in result.nodes).toBe(false)
+  expect(result.nodes[5]?.position).toBe(position)
+
+  const obstacle = { ...node('obstacle', 0, 0, 600, 100), selected: false }
+  nodes.push(obstacle)
+  const shifted = arrangeProduction(nodes, edges, [...renderer, obstacle], options)
+  if (!shifted.ok) throw new Error(shifted.reason)
+  expect(shifted.nodes[0]?.position).toEqual({ x: 260, y: 394 })
+  expect(shifted.nodes[2]?.position).toBe(shifted.nodes[0]?.position)
+  expect(shifted.nodes[6]).toBe(obstacle)
+})
+
 it.each(['horizontal', 'vertical'] as ProductionLayoutDirection[])(
   'moves grouped lanes together around obstacles and does not expand a partial group in %s mode',
   direction => {
@@ -462,6 +494,31 @@ it('refuses a generated rank whose outline overflows despite finite input outlin
     reason: 'dimensions',
   })
   expect(nodes).toEqual(before)
+})
+
+it('checks horizontal selection bounds before obstacles when laying out vertically', () => {
+  const upstream = node('a', 0, 1e308, 100, 1e308)
+  const downstream = node('b')
+  const nodes = [upstream, downstream]
+  const edges = [edge('a', 'b')]
+  const options = { direction: 'vertical' } as const
+  const result = arrangeProduction(nodes, edges, nodes, options)
+  if (!result.ok) throw new Error(result.reason)
+  expect(result.nodes.map(({ position }) => position)).toEqual([
+    { x: 0, y: 0 },
+    { x: 0, y: 1e308 },
+  ])
+
+  const obstacle = { ...node('obstacle'), parentNode: 'parent', selected: false }
+  const overflowing = [node('a', 1e308, 0, 1e308), downstream, obstacle]
+  expect(arrangeProduction([...nodes, obstacle], edges, undefined, options)).toEqual({
+    ok: false,
+    reason: 'locked',
+  })
+  expect(arrangeProduction(overflowing, edges, undefined, options)).toEqual({
+    ok: false,
+    reason: 'dimensions',
+  })
 })
 
 it('refuses a nonfinite obstacle shift atomically', () => {
