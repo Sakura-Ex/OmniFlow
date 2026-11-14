@@ -58,6 +58,19 @@ jobs:
           name: review-metrics
           path: artifacts/metrics/latest.json
       - run: npm run test:compat
+      - name: Chromium workspace journeys
+        timeout-minutes: 10
+        env:
+          PLAYWRIGHT_PYTHON: python
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-traces
+          path: artifacts/playwright/test-results/**/trace.zip
+          if-no-files-found: ignore
       # Strict TypeScript debt remains advisory; L1 ESLint blocks in quality:check.
       - name: Strict type audit
         continue-on-error: true

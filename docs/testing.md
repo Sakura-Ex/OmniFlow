@@ -16,7 +16,22 @@ npm run build
 git diff --check
 ```
 
-On macOS/Linux use `python3` to create the environment and `.venv/bin/python` thereafter. Runtime-only setup and the first calculation are in the [README](../README.md). [CI](ci.md) runs blocking quality, type, build and coverage gates; full strict TypeScript and Python mypy audits remain advisory. L1 type-aware ESLint blocks by default. Browser checks remain manual.
+On macOS/Linux use `python3` to create the environment and `.venv/bin/python` thereafter. Runtime-only setup and the first calculation are in the [README](../README.md). [CI](ci.md) runs blocking quality, type, build, coverage and Chromium checks. Full strict TypeScript and Python mypy audits remain advisory. L1 type-aware ESLint blocks by default.
+
+## Chromium workspace journeys
+
+After installing the Node and Python dependencies above, run:
+
+```powershell
+npx playwright install chromium
+npm run test:e2e
+```
+
+On Linux, use `npx playwright install --with-deps chromium` if system browser dependencies are missing. Set `PLAYWRIGHT_PYTHON` when using an interpreter outside the repository's `.venv`. The suite builds the application with Vite into `artifacts/playwright/app` and owns its preview and FastAPI servers on `127.0.0.1:4183` and `127.0.0.1:7999`. Run one invocation at a time with both ports free.
+
+Playwright creates a fresh headless Chromium context for each journey. The five tests cover starter auto-calculation, retained results and demand recalculation, named local save/new/reopen, native modal Escape and focus restoration, and JSON import followed by scenario undo/redo. Ordinary import replaces the graph and clears history. Applying a saved scenario creates the undoable edit.
+
+The suite type-checks with `tsconfig.e2e.json` independently of the application build. Use `npx playwright show-trace <trace.zip>` to inspect failures under `artifacts/playwright/test-results/`. The native OS file picker and save dialogs, detailed geometry, accessibility and additional viewport/browser combinations still require manual verification.
 
 CI always checks the solver package with `python -m mypy backend/solver`. The separate blocking `node scripts/validation/changed-file-check.mjs --scope backend` checks changed Python files and selects all of `backend/` when `pyproject.toml` or a backend requirements file changes. For a local incremental check, run the same command with `--base <ref>` to select a comparison commit (default `HEAD`) and `--python <path>` to select the installed Python environment. Run `python -m mypy` for the advisory audit of the runtime files configured in `pyproject.toml`.
 
