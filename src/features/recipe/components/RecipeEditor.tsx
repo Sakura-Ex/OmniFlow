@@ -68,17 +68,15 @@ function buildFormDefaults(node: EditorTarget | null, stored?: RecipeNodeData): 
   const source = ensureRecipeDataShape(stored ?? node!.data)
   return {
     machine_name: source.machine_name ?? '',
-    base_duration_seconds: source.base_duration_seconds ?? source.duration_seconds ?? 0,
-    base_inputs: (source.base_inputs ?? []).map(item => ({ ...item })),
-    base_outputs: (source.base_outputs ?? []).map(item => ({ ...item })),
-    base_utility_inputs: (source.base_utility_inputs ?? []).map(item => ({ ...item })),
-    base_utility_outputs: (source.base_utility_outputs ?? []).map(item => ({ ...item })),
-    recipe_type_id: source.recipe_type_id!,
-    recipe_type_parameters: source.recipe_type_parameters ?? {},
-    active_modifiers: (source.active_modifiers ?? []).map(m => ({ ...m })),
-    recipe_type_configuration: source.recipe_type_configuration
-      ? { ...source.recipe_type_configuration }
-      : {},
+    base_duration_seconds: source.base_duration_seconds,
+    base_inputs: source.base_inputs.map(item => ({ ...item })),
+    base_outputs: source.base_outputs.map(item => ({ ...item })),
+    base_utility_inputs: source.base_utility_inputs.map(item => ({ ...item })),
+    base_utility_outputs: source.base_utility_outputs.map(item => ({ ...item })),
+    recipe_type_id: source.recipe_type_id,
+    recipe_type_parameters: source.recipe_type_parameters,
+    active_modifiers: source.active_modifiers.map(m => ({ ...m })),
+    recipe_type_configuration: { ...source.recipe_type_configuration },
   }
 }
 

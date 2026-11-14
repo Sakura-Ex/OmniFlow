@@ -149,11 +149,11 @@ export function runModifierPipeline(
       time_base: resource.time_base ?? 'per_cycle',
     }))
   const baseline = {
-    recipeInputs: structuredClone(normalized.base_inputs ?? []),
-    recipeOutputs: structuredClone(normalized.base_outputs ?? []),
+    recipeInputs: structuredClone(normalized.base_inputs),
+    recipeOutputs: structuredClone(normalized.base_outputs),
     utilityInputs: runtimeUtilities(normalized.base_utility_inputs),
     utilityOutputs: runtimeUtilities(normalized.base_utility_outputs),
-    durationSeconds: positive(normalized.base_duration_seconds ?? normalized.duration_seconds),
+    durationSeconds: positive(normalized.base_duration_seconds),
   }
   let ctx: PipelineContext = {
     ...baseline,
@@ -162,11 +162,11 @@ export function runModifierPipeline(
     instanceId: '',
     actualParallel: 1,
     machineStopped: false,
-    typeConfiguration: structuredClone(normalized.recipe_type_configuration ?? {}),
+    typeConfiguration: structuredClone(normalized.recipe_type_configuration),
   }
   const reasons: string[] = []
   const trace: ModifierTrace[] = []
-  const instances = normalized.active_modifiers ?? []
+  const instances = normalized.active_modifiers
   validateModifierSequence(instances)
   const ports = (context: PipelineContext) => [
     ...context.recipeInputs,
@@ -252,7 +252,7 @@ export function runModifierPipeline(
   const recipe_outputs = toNormalized(ctx.recipeOutputs)
   const utility_inputs = toNormalized(ctx.utilityInputs)
   const utility_outputs = toNormalized(ctx.utilityOutputs)
-  const typeEligibility = recipeTypeRegistry[normalized.recipe_type_id!]?.evaluateEligibility?.(
+  const typeEligibility = recipeTypeRegistry[normalized.recipe_type_id]?.evaluateEligibility?.(
     freeze(ctx),
   )
   if (typeEligibility) reasons.push(...typeEligibility.reasons)

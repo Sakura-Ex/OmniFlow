@@ -257,6 +257,11 @@ describe('minimal document reconstruction', () => {
     const malformed = structuredClone(saved)
     malformed.domain.recipes.a.portIds.inputs = []
     expect(() => readCanvasDocument(malformed)).toThrow('Port identity count mismatch')
+    const wrongFixedIdentity = structuredClone(malformed)
+    const wrongFixed = fixtureValue(wrongFixedIdentity.domain.recipes.a).portIds
+    wrongFixed.fixed = { 'utility-unknown': 'unexpected' }
+    expect(() => readCanvasDocument(wrongFixedIdentity)).toThrow('Fixed port identity mismatch: a')
+
     const definitionId = fixtureValue(malformed.domain.recipes.b).definition
     Reflect.deleteProperty(malformed.domain.definitions, definitionId)
     expect(() => readCanvasDocument(malformed)).toThrow('Missing recipe definition')

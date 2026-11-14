@@ -40,16 +40,12 @@ export function cloneSubgraph(nodes: Node[], edges: Edge[], offset = 30) {
       copy.data.outputs = copy.data.outputs.map(clonePort)
     } else if (copy.type === 'recipeNode') {
       const data = copy.data
-      for (const field of [
-        'base_inputs',
-        'base_outputs',
-        'base_utility_inputs',
-        'base_utility_outputs',
-        'inputs',
-        'outputs',
-      ] as const) {
-        data[field] = data[field].map(clonePort)
-      }
+      data.base_inputs = data.base_inputs.map(clonePort)
+      data.base_outputs = data.base_outputs.map(clonePort)
+      data.base_utility_inputs = data.base_utility_inputs.map(clonePort)
+      data.base_utility_outputs = data.base_utility_outputs.map(clonePort)
+      data.inputs = data.inputs.map(clonePort)
+      data.outputs = data.outputs.map(clonePort)
       data.active_modifiers = data.active_modifiers.map(inst => {
         const instance_id = generateId()
         instances.set(inst.instance_id, instance_id)

@@ -13,7 +13,11 @@ import { UnitSystem } from '@/common/units/UnitSystem'
 import { documentKey } from '@/common/utils/saveBaseline'
 import { validateRecipeResourceCategories } from '@/common/utils/recipeResources'
 import { identifyPorts } from '@/common/utils/ports'
-import { deriveRecipeTypeUtilities, getRecipeTypeDefinition } from '@/data/recipeTypes'
+import {
+  deriveRecipeTypeUtilities,
+  getRecipeTypeDefinition,
+  type FixedUtilityPort,
+} from '@/data/recipeTypes'
 import { ensureRecipeDataShape } from '@/features/modifier/modifier.normalize'
 import { getCompactBuiltinCatalog } from './compactBuiltinCatalog'
 import { NodeGroupSchema } from '@/features/canvas/nodeGroups'
@@ -335,25 +339,19 @@ export function encodeCanvasDocument(document: ParsedCanvasDocument): PersistedC
     const raw = document.domain.recipes[node.id]
     if (!raw) continue // A replacement temporarily unmounts/clears different stores separately.
     const recipe = ensureRecipeDataShape(raw)
-    const fixed = deriveRecipeTypeUtilities(
-      recipe.recipe_type_id!,
-      recipe.recipe_type_parameters ?? {},
-    )
+    const fixed = deriveRecipeTypeUtilities(recipe.recipe_type_id, recipe.recipe_type_parameters)
     const fixedKeys = new Set(
       [...fixed.utilityInputs, ...fixed.utilityOutputs].map(port => port._uid),
     )
-    const utilityInputs = (recipe.base_utility_inputs ?? []).filter(
-      port => !fixedKeys.has(port._uid ?? ''),
-    )
-    const utilityOutputs = (recipe.base_utility_outputs ?? []).filter(
-      port => !fixedKeys.has(port._uid ?? ''),
-    )
-    const inputs = recipe.base_inputs ?? recipe.inputs,
-      outputs = recipe.base_outputs ?? recipe.outputs
+    const isCustomUtility = (port: Resource) => port._uid === undefined || !fixedKeys.has(port._uid)
+    const utilityInputs = recipe.base_utility_inputs.filter(isCustomUtility)
+    const utilityOutputs = recipe.base_utility_outputs.filter(isCustomUtility)
+    const inputs = recipe.base_inputs,
+      outputs = recipe.base_outputs
     const definition: Definition = {
-      recipe_type_id: recipe.recipe_type_id!,
-      recipe_type_parameters: recipe.recipe_type_parameters ?? {},
-      duration_seconds: recipe.base_duration_seconds ?? recipe.duration_seconds,
+      recipe_type_id: recipe.recipe_type_id,
+      recipe_type_parameters: recipe.recipe_type_parameters,
+      duration_seconds: recipe.base_duration_seconds,
       inputs: inputs.map(port => encodePort(port, document)),
       outputs: outputs.map(port => encodePort(port, document)),
       utility_inputs: utilityInputs.map(port => encodePort(port, document)),
@@ -375,20 +373,21 @@ export function encodeCanvasDocument(document: ParsedCanvasDocument): PersistedC
       system: recipe.system,
       metadata,
       portIds: {
-        inputs: inputs.map(port => port.portId!),
-        outputs: outputs.map(port => port.portId!),
-        utility_inputs: utilityInputs.map(port => port.portId!),
-        utility_outputs: utilityOutputs.map(port => port.portId!),
+        inputs: inputs.map(port => port.portId),
+        outputs: outputs.map(port => port.portId),
+        utility_inputs: utilityInputs.map(port => port.portId),
+        utility_outputs: utilityOutputs.map(port => port.portId),
         fixed: Object.fromEntries(
-          [...(recipe.base_utility_inputs ?? []), ...(recipe.base_utility_outputs ?? [])]
-            .filter(port => fixedKeys.has(port._uid ?? ''))
-            .map(port => [port._uid!, port.portId!]),
+          [...recipe.base_utility_inputs, ...recipe.base_utility_outputs].flatMap(
+            ({ _uid, portId }): [string, string][] =>
+              _uid !== undefined && fixedKeys.has(_uid) ? [[_uid, portId]] : [],
+          ),
         ),
       },
-      recipe_type_configuration: recipe.recipe_type_configuration ?? {},
+      recipe_type_configuration: recipe.recipe_type_configuration,
       recipe_type_utility_overrides: (recipe.recipe_type_utility_overrides ??
         {}) as Instance['recipe_type_utility_overrides'],
-      active_modifiers: recipe.active_modifiers ?? [],
+      active_modifiers: recipe.active_modifiers,
       mode: recipe.mode ?? 'auto',
       ...(recipe.manual_machines !== undefined && { manual_machines: recipe.manual_machines }),
       ...(recipe.is_implemented !== undefined && { is_implemented: recipe.is_implemented }),
@@ -562,11 +561,11 @@ export function decodeCanvasDocument(input: unknown) {
       fixedKeys.some(key => !Object.hasOwn(instance.portIds.fixed, key))
     )
       throw new Error(`Fixed port identity mismatch: ${id}`)
-    const fixedPorts = (ports: Resource[]) =>
+    const fixedPorts = (ports: FixedUtilityPort[]) =>
       ports.map(port => ({
         ...port,
-        ...instance.recipe_type_utility_overrides[port._uid!],
-        portId: instance.portIds.fixed[port._uid!],
+        ...instance.recipe_type_utility_overrides[port._uid],
+        portId: instance.portIds.fixed[port._uid],
       }))
     const inputs = attach(definition.inputs, instance.portIds.inputs),
       outputs = attach(definition.outputs, instance.portIds.outputs)
