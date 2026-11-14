@@ -23,6 +23,9 @@ export interface NetworkTraceResult {
 /** Port direction followed from the current node. */
 type Direction = 'input' | 'output' | 'both'
 
+/** Confirmed network object shared by its member ports. */
+type PortNetwork = PortNetworkTopology['nets'][number]
+
 /** Trace confirmed relations; bus membership is indexed without materializing producer/consumer pairs.
  * @param topology - Current inspected topology, whose issues remain available to the caller.
  * @param query - Direction, seed identities and explicit optional bus expansion.
@@ -34,49 +37,47 @@ export function traceNetwork(
 ): NetworkTraceResult {
   const outgoing = new Map<string, Set<string>>(),
     incoming = new Map<string, Set<string>>()
-  const append = (index: Map<string, Set<string>>, source: string, target: string) => {
-    const values = index.get(source) ?? new Set<string>()
-    values.add(target)
-    index.set(source, values)
+  const append = <T>(index: Map<string, Set<T>>, key: string, value: T) => {
+    const values = index.get(key) ?? new Set<T>()
+    values.add(value)
+    index.set(key, values)
   }
   for (const edge of topology.validEdges) {
     append(outgoing, edge.source, edge.target)
     append(incoming, edge.target, edge.source)
   }
   const buses = query.includeGlobalBus ? topology.nets.filter(net => net.global) : []
-  const inputBuses = new Map<string, Set<number>>(),
-    outputBuses = new Map<string, Set<number>>()
-  buses.forEach((bus, index) =>
-    bus.ports.forEach(port => {
-      const map = port.direction === 'input' ? inputBuses : outputBuses
-      const values = map.get(port.nodeId) ?? new Set<number>()
-      values.add(index)
-      map.set(port.nodeId, values)
-    }),
-  )
+  const inputBuses = new Map<string, Set<PortNetwork>>(),
+    outputBuses = new Map<string, Set<PortNetwork>>()
+  for (const bus of buses) {
+    for (const port of bus.ports) {
+      const index = port.direction === 'input' ? inputBuses : outputBuses
+      append(index, port.nodeId, bus)
+    }
+  }
   const walk = (seeds: string[], direction: Direction, direct = false) => {
     const visited = new Set(seeds),
       queue = [...visited],
-      visitedBuses = new Set<number>()
-    const count = direct ? queue.length : Infinity
-    for (let cursor = 0; cursor < queue.length && cursor < count; cursor++) {
-      const node = queue[cursor]
-      const add = (id: string) => {
-        if (!visited.has(id)) {
-          visited.add(id)
-          queue.push(id)
-        }
+      visitedBuses = new Set<PortNetwork>()
+    const add = (id: string) => {
+      if (!visited.has(id)) {
+        visited.add(id)
+        queue.push(id)
       }
+    }
+    // Recursive walks also visit nodes appended while processing neighbors.
+    const nodesToVisit = direct ? [...queue] : queue
+    for (const node of nodesToVisit) {
       if (direction !== 'input') outgoing.get(node)?.forEach(add)
       if (direction !== 'output') incoming.get(node)?.forEach(add)
       const memberships = new Set([
         ...(direction !== 'input' ? (outputBuses.get(node) ?? []) : []),
         ...(direction !== 'output' ? (inputBuses.get(node) ?? []) : []),
       ])
-      for (const index of memberships) {
-        if (visitedBuses.has(index)) continue
-        visitedBuses.add(index)
-        for (const port of buses[index].ports) {
+      for (const bus of memberships) {
+        if (visitedBuses.has(bus)) continue
+        visitedBuses.add(bus)
+        for (const port of bus.ports) {
           if (direction === 'both' || port.direction !== direction) add(port.nodeId)
         }
       }
