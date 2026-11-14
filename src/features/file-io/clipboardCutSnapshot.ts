@@ -1,4 +1,4 @@
-import type { MutableRefObject } from 'react'
+import type { RefObject } from 'react'
 import type { Edge } from 'reactflow'
 import type { GraphNode as Node } from '@/common/types/graphNode'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
@@ -25,8 +25,8 @@ export type ClipboardCutSnapshot = {
  * @returns A snapshot of all state owned by the cut.
  */
 export function captureCutSnapshot(
-  nodesRef: MutableRefObject<Node[]>,
-  edgesRef: MutableRefObject<Edge[]>,
+  nodesRef: RefObject<Node[]>,
+  edgesRef: RefObject<Edge[]>,
 ): ClipboardCutSnapshot {
   const canvas = useCanvasStore.getState()
   return {

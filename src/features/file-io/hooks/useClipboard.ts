@@ -25,7 +25,7 @@ import {
 } from '../canvasDocument'
 import { cloneSubgraph } from '@/features/canvas/cloneSubgraph'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { MutableRefObject } from 'react'
+import type { RefObject } from 'react'
 import type { Edge } from 'reactflow'
 import type { GraphNode as Node } from '@/common/types/graphNode'
 import { deepClone, stripState } from '@/features/canvas/canvas.utils'
@@ -42,8 +42,8 @@ type ClipboardPayload = PersistedCanvasDocument
 
 /** Parameters for the `useClipboard` hook. */
 type UseClipboardParams = {
-  nodesRef: MutableRefObject<Node[]>
-  edgesRef: MutableRefObject<Edge[]>
+  nodesRef: RefObject<Node[]>
+  edgesRef: RefObject<Edge[]>
   setNodes: (nodes: Node[]) => void
   setEdges: (edges: Edge[]) => void
   commitEdit: (action: () => void) => void

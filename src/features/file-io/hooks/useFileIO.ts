@@ -11,7 +11,7 @@ import { replaceDocument } from '../replaceDocument'
 import { createBlankDocument } from '../createBlankDocument'
 import { createExampleDocument } from '../exampleDocuments'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { ChangeEvent, MutableRefObject } from 'react'
+import type { ChangeEvent, RefObject } from 'react'
 import type { Edge } from 'reactflow'
 import type { GraphNode as Node } from '@/common/types/graphNode'
 import { documentKey } from '@/common/utils/saveBaseline'
@@ -26,9 +26,9 @@ import {
 /** Parameters for the `useFileIO` hook. */
 type UseFileIOParams = {
   storageKey: string
-  fileInputRef: MutableRefObject<HTMLInputElement | null>
-  nodesRef: MutableRefObject<Node[]>
-  edgesRef: MutableRefObject<Edge[]>
+  fileInputRef: RefObject<HTMLInputElement | null>
+  nodesRef: RefObject<Node[]>
+  edgesRef: RefObject<Edge[]>
   setNodes: (nodes: Node[]) => void
   setEdges: (edges: Edge[]) => void
   commitEdit: (action: () => void) => void

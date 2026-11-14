@@ -2,7 +2,7 @@ import { configureEndpointPorts } from '@/features/calculation/endpointConfigura
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { useCallback } from 'react'
-import type { MutableRefObject } from 'react'
+import type { RefObject } from 'react'
 import type { Edge } from 'reactflow'
 import type { GraphNode as Node } from '@/common/types/graphNode'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
@@ -10,8 +10,8 @@ import { computeAutoFillEndpoints } from '@/features/calculation/autoFillEndpoin
 
 /** Parameters for the `useNodeOperations` hook. */
 type UseNodeOperationsParams = {
-  nodesRef: MutableRefObject<Node[]>
-  edgesRef: MutableRefObject<Edge[]>
+  nodesRef: RefObject<Node[]>
+  edgesRef: RefObject<Edge[]>
   setNodes: (nodes: Node[]) => void
   setEdges: (edges: Edge[]) => void
   takeSnapshot: () => void
