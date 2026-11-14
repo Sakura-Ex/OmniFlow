@@ -27,38 +27,56 @@ export function mapCalculationResult(
     spill: 0,
   }))
   if (response.solution) {
+    const { values, feasibility } = response.solution
+    const origins = model.provenance.variables
+    const columnCount = model.request.variables.length
+    if (values.length !== columnCount)
+      throw new Error(
+        `Solution vector has ${values.length} values for ${columnCount} compiled columns`,
+      )
+    const valueAt = (column: number) => {
+      const value =
+        Number.isInteger(column) &&
+        column >= 0 &&
+        column < columnCount &&
+        Object.hasOwn(values, column)
+          ? values[column]
+          : undefined
+      if (value === undefined) throw new Error(`Solution value is missing at column ${column}`)
+      return value
+    }
     const netById = new Map(nets.map(net => [net.id, net]))
     const portByKey = new Map(model.ports.map(port => [port.key, port]))
-    const projectInstallation = createMachineInstallationProjector(
-      model,
-      response.solution.feasibility,
-    )
-    response.solution.values.forEach((value, index) => {
-      // Response validation binds vector length and order to the compiled variables.
-      const origin = model.provenance.variables[index]!
+    const projectInstallation = createMachineInstallationProjector(model, feasibility)
+    // Response validation binds column order to the compiled variables.
+    for (const index of values.keys()) {
+      const value = valueAt(index)
+      const origin = Object.hasOwn(origins, index) ? origins[index] : undefined
+      if (origin === undefined)
+        throw new Error(`Compiled variable origin is missing at column ${index}`)
       if (origin.kind === 'operation' && origin.nodeId) {
         nodeResultsById.set(origin.nodeId, projectInstallation(origin.nodeId, value, index))
       }
-      if (!['source', 'delivery', 'spill'].includes(origin.kind)) return
-      const net = netById.get(origin.netId!)
+      const { kind, netId } = origin
+      if (kind !== 'source' && kind !== 'delivery' && kind !== 'spill') continue
+      const net = netId === undefined ? undefined : netById.get(netId)
       if (!net) throw new Error('Boundary variable has no compiled Net origin')
-      const kind = origin.kind as 'source' | 'delivery' | 'spill'
       net[kind] += value
       const aggregate = kind === 'source' ? inputs : kind === 'delivery' ? outputs : spills
       aggregate[net.resourceId] = (aggregate[net.resourceId] ?? 0) + value
       for (const key of origin.portKeys) {
-        const port = portByKey.get(key)!
+        const port = portByKey.get(key)
+        if (port === undefined) throw new Error(`Boundary variable has no compiled port: ${key}`)
         if (port.variable !== index) continue
         const node = nodeResultsById.get(port.nodeId) ?? { actual_amounts: {} }
         node.actual_amounts = { ...node.actual_amounts, [port.portId]: value }
         nodeResultsById.set(port.nodeId, node)
       }
-    })
+    }
     for (const port of model.ports) {
       if (port.semantics === 'state') continue
       const throughput =
-        port.constant +
-        (port.variable === null ? 0 : port.coefficient * response.solution.values[port.variable]!)
+        port.constant + (port.variable === null ? 0 : port.coefficient * valueAt(port.variable))
       const result = nodeResultsById.get(port.nodeId) ?? {}
       result.port_throughputs = { ...result.port_throughputs, [port.portId]: throughput }
       nodeResultsById.set(port.nodeId, result)

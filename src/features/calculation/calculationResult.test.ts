@@ -2,7 +2,6 @@ import { fixtureValue } from '../../../fixtures/assertions'
 import type { GraphNode } from '@/common/types/graphNode'
 import { compilerFixture } from '../../../fixtures/compiler/cases'
 import { portKey } from '@/common/utils/portAddress'
-import type { CompiledNetwork } from './networkCompiler'
 import { endpointNode } from '../../../fixtures/graphNodes'
 import { describe, expect, it } from 'vitest'
 import type { LPResponse } from '@/common/types/lp'
@@ -338,23 +337,109 @@ describe('compiled result presentation', () => {
     })
   })
 
-  it('keeps the existing missing-Net origin error', () => {
-    const model: CompiledNetwork = compileNetwork({
-      nodes,
-      edges,
-      recipes: {},
-      configuration: configuration(),
-      requestId: 'missing-net',
-      documentRevision: 1,
+  describe('invalid direct projection inputs', () => {
+    const endpointModel = () =>
+      compileNetwork({
+        nodes,
+        edges,
+        recipes: {},
+        configuration: configuration(),
+        requestId: 'invalid-projection',
+        documentRevision: 1,
+      })
+    const response = (values: number[]) =>
+      ({
+        status: 'limit_reached',
+        solution: { values, feasibility: { row_residuals: [], bound_slacks: [] } },
+        diagnostics: [],
+      }) as unknown as LPResponse
+
+    it.each([0, 1, 3])('rejects a solution vector with %i values for two columns', count => {
+      const model = endpointModel()
+      const solved = response(Array<number>(count).fill(10))
+      expect(() => mapCalculationResult(model, solved)).toThrow(
+        `Solution vector has ${count} values for 2 compiled columns`,
+      )
     })
-    fixtureValue(model.provenance.variables[0]).netId = 'missing'
-    const solved = {
-      status: 'limit_reached',
-      solution: { values: [10, 10], feasibility: { row_residuals: [], bound_slacks: [] } },
-      diagnostics: [],
-    } as unknown as LPResponse
-    expect(() => mapCalculationResult(model, solved)).toThrow(
-      'Boundary variable has no compiled Net origin',
+
+    it('rejects a sparse solution vector even when its length matches the model', () => {
+      const model = endpointModel()
+      const values = [10]
+      values.length = 2
+      expect(() => mapCalculationResult(model, response(values))).toThrow(
+        'Solution value is missing at column 1',
+      )
+    })
+
+    it('rejects an inherited solution value at a sparse column', () => {
+      const model = endpointModel()
+      const values = [10]
+      values.length = 2
+      const prototype = { 1: 10 }
+      Object.setPrototypeOf(prototype, Array.prototype)
+      Object.setPrototypeOf(values, prototype)
+      expect(() => mapCalculationResult(model, response(values))).toThrow(
+        'Solution value is missing at column 1',
+      )
+    })
+
+    it('rejects an undefined value stored at a solution column', () => {
+      const model = endpointModel()
+      const values = [10, 10]
+      Reflect.set(values, 1, undefined)
+      expect(() => mapCalculationResult(model, response(values))).toThrow(
+        'Solution value is missing at column 1',
+      )
+    })
+
+    it('reports the column with a missing compiled variable origin', () => {
+      const model = endpointModel()
+      model.provenance.variables.pop()
+      expect(() => mapCalculationResult(model, response([10, 10]))).toThrow(
+        'Compiled variable origin is missing at column 1',
+      )
+    })
+
+    it('rejects an inherited compiled variable origin', () => {
+      const model = endpointModel()
+      const origins = model.provenance.variables
+      const inherited = fixtureValue(origins.pop())
+      origins.length = 2
+      const prototype = { 1: inherited }
+      Object.setPrototypeOf(prototype, Array.prototype)
+      Object.setPrototypeOf(origins, prototype)
+      expect(() => mapCalculationResult(model, response([10, 10]))).toThrow(
+        'Compiled variable origin is missing at column 1',
+      )
+    })
+
+    it.each([undefined, 'missing'])('keeps the existing missing-Net origin error for %s', netId => {
+      const model = endpointModel()
+      fixtureValue(model.provenance.variables[0]).netId = netId
+      expect(() => mapCalculationResult(model, response([10, 10]))).toThrow(
+        'Boundary variable has no compiled Net origin',
+      )
+    })
+
+    it('reports the missing compiled port named by a boundary variable', () => {
+      const model = endpointModel()
+      const missingPort = portKey('s', 'missing')
+      fixtureValue(model.provenance.variables[0]).portKeys = [missingPort]
+      expect(() => mapCalculationResult(model, response([10, 10]))).toThrow(
+        `Boundary variable has no compiled port: ${missingPort}`,
+      )
+    })
+
+    it.each([-1, 0.5, 2])(
+      'reports the invalid solution column %s used by a compiled port',
+      column => {
+        const model = endpointModel()
+        const values = Object.assign([10, 10], { '-1': 10, '0.5': 10 })
+        fixtureValue(model.ports[0]).variable = column
+        expect(() => mapCalculationResult(model, response(values))).toThrow(
+          `Solution value is missing at column ${column}`,
+        )
+      },
     )
   })
   it('cleans removed node configuration and clears all policies on reset', () => {
