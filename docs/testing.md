@@ -53,6 +53,8 @@ History captures use `captureDocumentSnapshot` with the complete Canvas input (`
 
 `SplitterNode.test.tsx` 在真实 React Flow 中验证权重提交、非法提示、Escape 取消、提交后新增端口可开始连线，以及删除分支后的归一化和撤销。
 
+`ResourceRegistryPanel.test.tsx` 验证内嵌资源登记面板的类别、单位覆盖与条目草稿，覆盖校验失败、重置、应用及内置类别删除后的撤销。
+
 The `fast-check` properties in `UnitSystem.test.ts` and `splitterWeights.test.ts` run as part of the source project. They cover rate conversion across supported time bases and normalization of positive splitter weights. Each property uses a fixed seed and run count. Rerun both suites with `npm run test:source -- src/common/units/UnitSystem.test.ts src/features/canvas/splitterWeights.test.ts`. For a failure, use the reported `seed` and `path` in the corresponding `fc.assert` options to replay the shrunk counterexample locally.
 
 | Project | Test / hook timeout | Maximum workers |
