@@ -433,11 +433,16 @@ describe('Default type-aware lint', () => {
       ]
       const unsafeDelete =
         'export const removeDynamic = (value: Record<string, string>, key: string) => delete value[key]'
-      const unsafeExpressions = [
+      const unsafeRuleCases = [
         [
           'no-confusing-void-expression',
           'export const nested = () => Promise.resolve(console.log("nested"))',
         ],
+        [
+          'no-invalid-void-type',
+          'export const readResult = (): void | { ok: boolean } => undefined',
+        ],
+        ['no-invalid-void-type', 'export const accept = (value: void) => String(value)'],
         [
           'no-unnecessary-boolean-literal-compare',
           'export const testTrue = (ready: boolean) => ready === true',
@@ -448,7 +453,7 @@ describe('Default type-aware lint', () => {
         ],
         ['no-extraneous-class', 'export class Empty {}'],
       ] as const
-      const unsafeExpressionSource = unsafeExpressions.map(([, source]) => source)
+      const unsafeRuleSource = unsafeRuleCases.map(([, source]) => source)
       const unsafeSource =
         [
           'export const parsed: { name: string } = JSON.parse("{}")',
@@ -457,7 +462,7 @@ describe('Default type-aware lint', () => {
           'export const knownName = String(parsed.name)',
           unsafeDelete,
           ...unsafeAdditions,
-          ...unsafeExpressionSource,
+          ...unsafeRuleSource,
         ].join('\n') + '\n'
       const safeSource =
         [
@@ -473,6 +478,14 @@ describe('Default type-aware lint', () => {
           'export const removeDynamic = (value: Record<string, string>, key: string) => Reflect.deleteProperty(value, key)',
           'export const removeFixed = (value: { fixed?: string }) => delete value["fixed"]',
           'export const print = () => console.log("shorthand")',
+          '/** Returns control to the caller without a result. */',
+          'export type Callback = () => void',
+          '/** Signals when asynchronous work completes. */',
+          'export type Pending = Promise<void>',
+          '/** A result may be absent. */',
+          'export type MaybeResult = { ok: boolean } | undefined',
+          '/** A command can complete synchronously or asynchronously. */',
+          'export type Command = () => void | Promise<void>',
           'export const testTrue = (ready: boolean | undefined) => ready === true',
           'export const testFalse = (ready: boolean | undefined) => ready === false',
           'export const negate = (ready: boolean) => !ready',
@@ -487,7 +500,7 @@ describe('Default type-aware lint', () => {
       const outside = join(fixture, 'outside.ts')
       await writeFile(
         outside,
-        [...unsafeAdditions, unsafeDelete, ...unsafeExpressionSource].join('\n') + '\n',
+        [...unsafeAdditions, unsafeDelete, ...unsafeRuleSource].join('\n') + '\n',
       )
       const lint = (script: string) => runLintScript(fixture, script)
       const mixed = lint(scripts.lint)
@@ -554,12 +567,12 @@ describe('Default type-aware lint', () => {
               severity: 2,
             }),
           ])
-          const expressionRules = unsafeExpressions.map(([rule]) => `@typescript-eslint/${rule}`)
-          const expressionMessages = result.messages.filter((message: { ruleId: string }) =>
-            expressionRules.some(ruleId => ruleId === message.ruleId),
+          const ruleIds = unsafeRuleCases.map(([rule]) => `@typescript-eslint/${rule}`)
+          const ruleMessages = result.messages.filter((message: { ruleId: string }) =>
+            ruleIds.some(ruleId => ruleId === message.ruleId),
           )
-          expect(expressionMessages, item.file).toEqual(
-            unsafeExpressions.map(([rule, source]) =>
+          expect(ruleMessages, item.file).toEqual(
+            unsafeRuleCases.map(([rule, source]) =>
               expect.objectContaining({
                 ruleId: `@typescript-eslint/${rule}`,
                 line: lines.indexOf(source) + 1,
