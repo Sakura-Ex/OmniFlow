@@ -6,7 +6,7 @@ import type { Viewport } from 'reactflow'
 import { useTranslation, type UiTranslationKey } from '@/common/i18n'
 import { translateDiagnostic } from '@/common/i18n/translateDiagnostic'
 import { inspectNetworkTopology } from '@/features/calculation/networkTopology'
-import { traceNetwork, type NetworkTraceMode } from '@/features/calculation/networkTrace'
+import { traceNetwork, type NetworkTraceMode } from '@/features/calculation/analysis/networkTrace'
 import { applyTraceSelection, traceInputKey, traceSelectionScope } from './traceSelection'
 import styles from './NetworkTraceDialog.module.css'
 

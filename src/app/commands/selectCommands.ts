@@ -1,7 +1,7 @@
 import type { Edge } from 'reactflow'
 import type { GraphNode } from '@/common/types/graphNode'
 import type { RequestDocumentEdit } from '@/common/types/documentOperation'
-import type { NetworkTraceMode } from '@/features/calculation/networkTrace'
+import type { NetworkTraceMode } from '@/features/calculation/analysis/networkTrace'
 import type { Command } from './command'
 import { canvasShortcuts } from './shortcutMetadata'
 

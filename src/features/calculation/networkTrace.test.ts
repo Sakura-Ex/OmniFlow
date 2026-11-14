@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { RoutingMode } from '@/common/types/resource'
 import type { GraphPort } from './graphPorts'
 import { emptyNetworkConfiguration } from './networkConfig'
-import { traceNetwork } from './networkTrace'
+import { traceNetwork } from './analysis/networkTrace'
 import { resolvePortNetworks, type PortNetworkTopology } from './networkTopology'
 
 /** Build confirmed physical relations for traversal contracts.

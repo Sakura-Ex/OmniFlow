@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Viewport } from 'reactflow'
-import type { NetworkTraceMode } from '@/features/calculation/networkTrace'
+import type { NetworkTraceMode } from '@/features/calculation/analysis/networkTrace'
 import { createSelectCommands } from './selectCommands'
 
 /** Graph mutations remain with their owners; this hook owns Select preview state. */

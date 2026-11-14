@@ -1,4 +1,4 @@
-import type { PortNetworkTopology } from './networkTopology'
+import type { PortNetworkTopology } from '../networkTopology'
 
 /** Supported structural selection operations. */
 export type NetworkTraceMode =
