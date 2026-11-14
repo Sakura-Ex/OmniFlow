@@ -1,4 +1,5 @@
 import 'fake-indexeddb/auto'
+import { fixtureValue } from '../../../fixtures/assertions'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { db } from '@/common/db/omniflowDb'
 import exampleJson from '../../../fixtures/recipes/basic-library.json?raw'
@@ -133,16 +134,15 @@ it('keeps inserted recipes independent of later library updates and reopens with
   const gt = Object.values(restored.domain.recipes).find(
     recipe => recipe.recipe_type_id === 'gt_electric',
   )!
-  expect(gt.base_utility_inputs?.[0]).toMatchObject({
+  const energy = fixtureValue(gt.base_utility_inputs[0])
+  expect(energy).toMatchObject({
     category: 'energy',
     id: 'gt_eu',
     amount: 32,
     routing_mode: 'global',
   })
-  expect(gt.base_utility_inputs?.[0].portId).toBe(
-    plan.nodes.find(node => node.data.recipe_type_id === 'gt_electric')!.data
-      .base_utility_inputs?.[0].portId,
-  )
+  const planned = plan.nodes.find(node => node.data.recipe_type_id === 'gt_electric')!
+  expect(energy.portId).toBe(fixtureValue(planned.data.base_utility_inputs?.[0]).portId)
 })
 afterEach(() => {
   useCanvasStore.setState(initial.canvas, true)

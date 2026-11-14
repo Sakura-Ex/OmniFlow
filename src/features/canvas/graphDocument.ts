@@ -4,6 +4,12 @@ import { assertRecipeNodeData } from '@/common/schemas/recipe.schema'
 import type { RecipeNodeData } from '@/common/types/recipe'
 import { normalizeCanvasNode } from './canvas.validators'
 
+/** Normalized nodes retain the optional view fields declared on the editable node. */
+type NormalizedNode = ReturnType<typeof normalizeCanvasNode> & Node
+
+/** The authoritative recipe has the normalized port arrays. */
+type NormalizedRecipe = Extract<NormalizedNode, { type: 'recipeNode' }>['data']
+
 /**
  * Normalize editable identity independently of whether a recipe is currently runnable.
  * @returns Normalized nodes, independent recipes and unchanged edges.
@@ -16,8 +22,8 @@ export function normalizeGraph(
   edges: Edge[],
   recipes: Record<string, RecipeNodeData> = {},
 ) {
-  const nextRecipes: Record<string, RecipeNodeData> = {}
-  const nextNodes = nodes.map(node => {
+  const nextRecipes: Record<string, NormalizedRecipe> = {}
+  const nextNodes = nodes.map((node): NormalizedNode => {
     const recipe = Object.hasOwn(recipes, node.id) ? recipes[node.id] : undefined
     const normalized = normalizeCanvasNode(
       node.type === 'recipeNode' ? { ...node, data: recipe ?? node.data } : node,

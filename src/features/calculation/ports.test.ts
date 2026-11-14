@@ -149,7 +149,7 @@ describe('independent persistent port identities (T07/T08/T22)', () => {
     const graph = normalizeGraph(nodes, edges)
     const before = buildTopologicalNets(graph.nodes, edges, new Map(Object.entries(graph.recipes)))
     const reordered = structuredClone(graph)
-    reordered.recipes.r.base_inputs!.reverse()
+    fixtureValue(reordered.recipes.r).base_inputs.reverse()
     reordered.nodes.reverse()
     const after = buildTopologicalNets(
       JSON.parse(JSON.stringify(reordered.nodes)) as Node[],
@@ -179,7 +179,7 @@ describe('independent persistent port identities (T07/T08/T22)', () => {
       inputs: recipe.inputs.map(p => ({ ...p, portId: undefined, _uid: 'duplicate' })),
     }
     const graph = normalizeGraph([{ ...recipeNode(nodes[0]), data: raw }], [])
-    const ports = graph.recipes.r.base_inputs!
+    const ports = fixtureValue(graph.recipes.r).base_inputs
     expect(new Set(ports.map(p => p.portId)).size).toBe(2)
     expect(() =>
       normalizeGraph(
@@ -313,9 +313,7 @@ describe('independent persistent port identities (T07/T08/T22)', () => {
     expect(copied.edges.find(edge => edge.source === copied.nodeIds.r)?.sourceHandle).toBe(
       `dynamic:${instance.instance_id}:water`,
     )
-    expect(fixtureValue(fixtureValue(graph.recipes.r).active_modifiers?.[0]).instance_id).toBe(
-      'dyn',
-    )
+    expect(fixtureValue(fixtureValue(graph.recipes.r).active_modifiers[0]).instance_id).toBe('dyn')
   })
   it('accepts reordered compound dimensions and rejects changed powers independently of node order', () => {
     const environment = {
@@ -389,7 +387,9 @@ describe('independent persistent port identities (T07/T08/T22)', () => {
   })
   it('rejects incompatible quantities for the same resource even on disconnected nets', () => {
     const graph = normalizeGraph(nodes, edges)
-    graph.recipes.r.base_inputs![0].unit = [{ baseUnitId: 'g', exponent: 1 }]
+    fixtureValue(fixtureValue(graph.recipes.r).base_inputs[0]).unit = [
+      { baseUnitId: 'g', exponent: 1 },
+    ]
     expect(() => compile(nodes, edges, graph.recipes)).toThrow('Incompatible units')
   })
   it('normalizes explicit endpoint capacities and preserves identities after reorder', () => {
@@ -436,7 +436,7 @@ describe('independent persistent port identities (T07/T08/T22)', () => {
       ],
       [],
     )
-    const energy = graph.recipes.r.base_inputs![0]
+    const energy = fixtureValue(fixtureValue(graph.recipes.r).base_inputs[0])
     const twenty = graphPorts(graph.nodes, graph.recipes).find(
       port => port.portId === energy.portId,
     )!

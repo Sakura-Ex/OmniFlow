@@ -32,7 +32,7 @@ export function applyDocumentSnapshot(
   adapters: ReplacementAdapters,
 ): Node[] {
   const { document } = readCanvasDocument(snapshot)
-  let nodes = document.ui.nodes
+  let nodes: Node[] = document.ui.nodes
   commit(() => {
     nodes = replaceDocument(document, adapters)
   })

@@ -299,7 +299,7 @@ it('persists renamed fixed utility units in overrides through the actual codec a
       { baseUnitId: result.unitIds.EU, exponent: 1 },
     ])
     expect(
-      recipe.base_utility_inputs?.find(port => port._uid === 'utility-gt_energy')?.unit,
+      recipe.base_utility_inputs.find(port => port._uid === 'utility-gt_energy')?.unit,
     ).toEqual([{ baseUnitId: result.unitIds.EU, exponent: 1 }])
     expect(recipe.recipe_type_parameters).toEqual(
       source.domain.recipes['node-2']?.recipe_type_parameters,
@@ -325,6 +325,42 @@ it('keeps incomplete networks and existing repair diagnostics editable without c
     planClipboardPaste(encodeCanvasDocument(source), structuredClone(createBlankDocument())),
   )
   expect(result.document.ui.edges).toEqual(source.ui.edges)
+})
+
+it('binds a detached recipe node to the remapped authoritative recipe', () => {
+  const source = createExampleDocument('simple')
+  const plan = planClipboardPaste(encodeCanvasDocument(source), createBlankDocument())
+  const node = plan.document.ui.nodes.find(node => node.type === 'recipeNode')
+  assert.isDefined(node)
+  const original = node.data
+  const changed = {
+    ...original,
+    machine_name: 'Authoritative recipe',
+    recipe_type_utility_overrides: undefined,
+  }
+  plan.document.domain.recipes[node.id] = changed
+
+  const { document } = resolveClipboardPaste(plan)
+  const recipe = document.domain.recipes[node.id]
+  assert.isDefined(recipe)
+  expect(document.ui.nodes.find(item => item.id === node.id)?.data).toBe(recipe)
+  expect(recipe.machine_name).toBe(changed.machine_name)
+  expect(recipe.recipe_type_utility_overrides).toEqual({})
+  expect(recipe).not.toBe(changed)
+  expect(recipe.inputs).toEqual(recipe.base_inputs)
+  expect(recipe.inputs).not.toBe(recipe.base_inputs)
+  expect(node.data).toBe(original)
+  expect(plan.document.domain.recipes[node.id]).toBe(changed)
+})
+
+it('rejects a plan whose recipe node has only an inherited recipe key', () => {
+  const source = createExampleDocument('simple')
+  const plan = planClipboardPaste(encodeCanvasDocument(source), createBlankDocument())
+  const node = plan.document.ui.nodes.find(node => node.type === 'recipeNode')
+  assert.isDefined(node)
+  node.id = 'constructor'
+
+  expect(() => resolveClipboardPaste(plan)).toThrow(/^Missing recipe: constructor$/)
 })
 
 it('avoids rename collisions and does not add source dependencies cut off by a current-definition choice', () => {
@@ -490,7 +526,7 @@ it('retains ordinary GT overrides and custom occupied utilities through copy dep
     reopened.domain.recipes['node-2']?.recipe_type_utility_overrides?.['utility-gt_energy'],
   ).toEqual({ amount: 0 })
   expect(
-    reopened.domain.recipes['node-2']?.base_utility_inputs?.find(port => port.id === 'tool'),
+    reopened.domain.recipes['node-2']?.base_utility_inputs.find(port => port.id === 'tool'),
   ).toMatchObject({ amount: 2, consumable: false, unit: [{ baseUnitId: 'item', exponent: 1 }] })
 })
 

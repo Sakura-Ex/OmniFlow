@@ -256,7 +256,7 @@
   },
   "src/features/calculation/ports.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 10
+      "count": 6
     }
   },
   "src/features/calculation/scenarioComparison.test.ts": {
@@ -326,7 +326,7 @@
   },
   "src/features/file-io/canvasDocument.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 11
+      "count": 10
     }
   },
   "src/features/file-io/clipboardPastePlan.test.ts": {
@@ -371,7 +371,7 @@
   },
   "src/features/file-io/scenarioSnapshots.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
+      "count": 3
     }
   },
   "src/features/file-io/splitterDocument.test.ts": {

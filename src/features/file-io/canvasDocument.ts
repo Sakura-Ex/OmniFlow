@@ -49,6 +49,15 @@ export interface ParsedCanvasDocument {
   domain: { recipes: Record<string, RecipeNodeData> }
 }
 
+/** Graph fields carried through the expanded document reader. */
+type NormalizedGraph = ReturnType<typeof normalizeGraph>
+
+/** Successful document reconstruction includes normalized recipes and endpoint ports. */
+export interface NormalizedCanvasDocument extends ParsedCanvasDocument {
+  ui: Omit<ParsedCanvasDocument['ui'], 'nodes'> & Pick<NormalizedGraph, 'nodes'>
+  domain: Pick<NormalizedGraph, 'recipes'>
+}
+
 /** Collect retained repair details in file order, including warnings for unresolved edges.
  * @param edges - Validated file edges.
  * @returns Validated edges with their original repair details.
@@ -113,7 +122,7 @@ const DocumentSchema = z
  * @returns Validated independent editing inputs and current repair warnings.
  */
 export function readCanvasDocument(input: unknown): {
-  document: ParsedCanvasDocument
+  document: NormalizedCanvasDocument
   warnings: string[]
 } {
   return validateCanvasDocument(decodeCanvasDocument(input))
@@ -124,7 +133,7 @@ export function readCanvasDocument(input: unknown): {
  * @returns Independent inputs ready for an application document transaction.
  */
 export function validateCanvasDocument(input: unknown): {
-  document: ParsedCanvasDocument
+  document: NormalizedCanvasDocument
   warnings: string[]
 } {
   const parsed = DocumentSchema.parse(input)

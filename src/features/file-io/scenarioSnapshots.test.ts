@@ -271,7 +271,7 @@ it('compares recipe source fields once without generated payloads or shared-defi
   const { document } = readCanvasDocument(costDocument)
   const baseline = createScenarioSnapshot('Before', document)
   document.domain.recipes.r.base_duration_seconds = 2
-  document.domain.recipes.r.base_inputs![0].amount = 2
+  fixtureValue(fixtureValue(document.domain.recipes.r).base_inputs[0]).amount = 2
   const changes = compareScenarioConditionDetails(
     baseline,
     createScenarioSnapshot('After', document),

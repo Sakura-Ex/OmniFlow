@@ -1,7 +1,12 @@
 import { fixtureValue } from '../../../fixtures/assertions'
 import { describe, expect, it } from 'vitest'
 import baseline from '../../../fixtures/canvas/baseline.json'
-import { readCanvasDocument, validateCanvasDocument, encodeCanvasDocument } from './canvasDocument'
+import {
+  readCanvasDocument,
+  validateCanvasDocument,
+  encodeCanvasDocument,
+  type ParsedCanvasDocument,
+} from './canvasDocument'
 import { UnitSystem } from '@/common/units/UnitSystem'
 import { DEFAULT_UNIT_SNAPSHOT } from '@/common/units/defaults'
 import { UnitSnapshotSchema } from '@/common/schemas/units.schema'
@@ -9,7 +14,7 @@ import { ResourceSchema } from '@/common/schemas/resource.schema'
 import { runModifierPipeline } from '@/features/modifier/modifier.pipeline'
 import { createExampleDocument } from './exampleDocuments'
 
-const document = () => readCanvasDocument(baseline).document
+const document = (): ParsedCanvasDocument => readCanvasDocument(baseline).document
 
 describe('current document validation', () => {
   it('reads only the current compact format and keeps internal inputs unversioned', () => {
@@ -61,7 +66,7 @@ describe('current document validation', () => {
   it('rejects a recipe view without its authoritative domain record even when view data remains', () => {
     const expanded = document()
     const view = expanded.ui.nodes.find(node => node.type === 'recipeNode')!
-    expect(view.data).toEqual(expanded.domain.recipes[view.id])
+    expect(view.data).toBe(expanded.domain.recipes[view.id])
     Reflect.deleteProperty(expanded.domain.recipes, view.id)
     const before = structuredClone(expanded)
     expect(() => validateCanvasDocument(expanded)).toThrow(`Missing recipe: ${view.id}`)
@@ -82,7 +87,7 @@ describe('current document validation', () => {
 
   it('preserves declared compound units, prefixes and tick conversion through current JSON', () => {
     const expanded = createExampleDocument('simple'),
-      recipe = expanded.domain.recipes['node-2']
+      recipe = fixtureValue(expanded.domain.recipes['node-2'])
     expanded.environment = {
       ...expanded.environment,
       ticksPerSecond: 40,
@@ -115,16 +120,16 @@ describe('current document validation', () => {
     const restored = readCanvasDocument(
       encodeCanvasDocument(validateCanvasDocument(expanded).document),
     ).document
-    expect(restored.domain.recipes['node-2'].base_inputs?.map(port => port.unit)).toEqual(
+    const restoredRecipe = fixtureValue(restored.domain.recipes['node-2'])
+    expect(restoredRecipe.base_inputs.map(port => port.unit)).toEqual(
       recipe.base_inputs.map(port => port.unit),
     )
     const units = new UnitSystem(restored.environment)
     expect(units.unit('custom').conversionScale(units.unit('J'))).toBe(2)
     expect(
-      runModifierPipeline(
-        restored.domain.recipes['node-2'],
-        restored.environment,
-      ).final_ports.every(({ port }) => Number.isFinite(port.quantity_amount)),
+      runModifierPipeline(restoredRecipe, restored.environment).final_ports.every(({ port }) =>
+        Number.isFinite(port.quantity_amount),
+      ),
     ).toBe(true)
   })
 
@@ -175,9 +180,10 @@ describe('current document validation', () => {
       recipe = expanded.domain.recipes.r
     delete recipe.base_inputs![0].unit
     delete recipe.inputs[0].unit
-    expect(validateCanvasDocument(expanded).document.domain.recipes.r.base_inputs![0].unit).toEqual(
-      [{ baseUnitId: 'item', exponent: 1 }],
-    )
+    const restored = fixtureValue(validateCanvasDocument(expanded).document.domain.recipes.r)
+    expect(fixtureValue(restored.base_inputs[0]).unit).toEqual([
+      { baseUnitId: 'item', exponent: 1 },
+    ])
     expanded.registry.categories.item.base_unit = 'unregistered'
     expect(() => validateCanvasDocument(expanded)).toThrow('Unknown unit')
   })

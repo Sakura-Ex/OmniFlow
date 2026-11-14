@@ -44,7 +44,7 @@ it('retains fixed utility identity while allocating independent port and recipe 
   const original = normalizeGraph([node], [])
   const originalRecipe = fixtureValue(original.recipes.machine)
   const originalUtility = fixtureValue(
-    originalRecipe.base_utility_inputs?.find(port => port._uid === 'utility-gt_energy'),
+    originalRecipe.base_utility_inputs.find(port => port._uid === 'utility-gt_energy'),
   )
   const copy = cloneSubgraph(original.nodes, [])
   const recipe = fixtureValue(copy.recipes[fixtureValue(copy.nodeIds.machine)])

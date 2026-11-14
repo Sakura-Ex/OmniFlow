@@ -81,7 +81,7 @@ describe('minimal document reconstruction', () => {
     const saved = encodeCanvasDocument(document)
     expect(JSON.stringify(saved)).not.toContain('quantity_amount')
     const restored = readCanvasDocument(saved).document
-    const recipe = Object.values(restored.domain.recipes)[0]
+    const recipe = fixtureValue(Object.values(restored.domain.recipes)[0])
     expect(
       runModifierPipeline(recipe, restored.environment).final_ports.every(({ port }) =>
         Number.isFinite(port.quantity_amount),
@@ -129,7 +129,7 @@ describe('minimal document reconstruction', () => {
     expect(restored.domain.recipes.cooling.recipe_type_utility_overrides).toEqual(
       saved.domain.recipes.cooling.recipe_type_utility_overrides,
     )
-    expect(restored.domain.recipes.cooling.base_utility_inputs?.[0]).toMatchObject({
+    expect(fixtureValue(restored.domain.recipes.cooling).base_utility_inputs[0]).toMatchObject({
       amount: 0,
       routing_mode: 'global',
     })
@@ -162,9 +162,10 @@ describe('minimal document reconstruction', () => {
       groups: [],
     }
     document.networkConfiguration = { version: 1, ports: {}, machines: {} }
-    const restored = readCanvasDocument(JSON.parse(JSON.stringify(encodeCanvasDocument(document))))
-      .document.domain.recipes.repeat
-    expect(restored.base_inputs?.map(port => [port.portId, port.amount])).toEqual([
+    const saved = encodeCanvasDocument(document)
+    const { document: restoredDocument } = readCanvasDocument(JSON.parse(JSON.stringify(saved)))
+    const restored = fixtureValue(restoredDocument.domain.recipes.repeat)
+    expect(restored.base_inputs.map(port => [port.portId, port.amount])).toEqual([
       ['ore-a', 1],
       ['ore-b', 2],
     ])
@@ -243,16 +244,16 @@ describe('minimal document reconstruction', () => {
     expect(Object.values(saved.domain.definitions)[0].utility_inputs).toEqual([])
     const restored = readCanvasDocument(saved).document.domain.recipes
     for (const id of ['a', 'b']) {
-      expect(restored[id].base_inputs?.map(port => port.portId)).toEqual(
-        document.domain.recipes[id].base_inputs?.map(port => port.portId),
+      expect(fixtureValue(restored[id]).base_inputs.map(port => port.portId)).toEqual(
+        fixtureValue(document.domain.recipes[id]).base_inputs?.map(port => port.portId),
       )
       expect(restored[id].base_utility_inputs).toEqual(
         document.domain.recipes[id].base_utility_inputs,
       )
       expect(restored[id].active_modifiers).toEqual(document.domain.recipes[id].active_modifiers)
     }
-    expect(restored.a.base_utility_inputs?.[0].portId).not.toBe(
-      restored.b.base_utility_inputs?.[0].portId,
+    expect(fixtureValue(fixtureValue(restored.a).base_utility_inputs[0]).portId).not.toBe(
+      fixtureValue(fixtureValue(restored.b).base_utility_inputs[0]).portId,
     )
     const malformed = structuredClone(saved)
     malformed.domain.recipes.a.portIds.inputs = []
