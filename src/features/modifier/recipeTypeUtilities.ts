@@ -1,23 +1,23 @@
 import type { RecipeNodeData } from '@/common/types/recipe'
 import type { Resource, UtilityOverrides } from '@/common/types/resource'
-import { deriveRecipeTypeUtilities, getRecipeTypeDefinition } from '@/data/recipeTypes'
+import {
+  deriveFixedUtilities,
+  getRecipeTypeDefinition,
+  type FixedUtility,
+} from '@/data/recipeTypes'
 
 /** Enforce the type's editable surface for both imports and editor submissions.
- * @param data - Recipe with a validated type reference.
- * @param port - Generated port baseline.
+ * @param utility - Generated port baseline and its owning definition.
  * @param patch - Proposed differences from the baseline.
  * @param preserveExplicit - Retain allowed explicit values even when they currently equal defaults.
  * @returns Only permitted, meaningful instance overrides.
  */
 function validateOverrides(
-  data: RecipeNodeData,
-  port: Resource,
+  utility: FixedUtility,
   patch: Partial<Resource>,
   preserveExplicit = false,
 ): UtilityOverrides {
-  const definition = getRecipeTypeDefinition(data.recipe_type_id).fixed_utilities[
-    port._uid!.slice('utility-'.length)
-  ]
+  const { port, definition } = utility
   const editable = new Set<string>(definition.editable_fields ?? [])
   const defaults: Record<string, unknown> = {
     is_utility_output: definition.io === 'output',
@@ -50,17 +50,15 @@ export function captureRecipeTypeUtilityOverrides(input: RecipeNodeData): Recipe
     ...input,
     recipe_type_parameters: definition.parseParameters(input.recipe_type_parameters ?? {}),
   }
-  const defaults = deriveRecipeTypeUtilities(
-    data.recipe_type_id!,
-    data.recipe_type_parameters ?? {},
-  )
+  const defaults = deriveFixedUtilities(definition, data.recipe_type_parameters)
   const overrides: NonNullable<RecipeNodeData['recipe_type_utility_overrides']> = {}
   for (const [generated, existing] of [
     [defaults.utilityInputs, data.base_utility_inputs ?? data.base_inputs ?? data.inputs],
     [defaults.utilityOutputs, data.base_utility_outputs ?? []],
   ] as const) {
     const consumed = new Set<Resource>()
-    for (const port of generated) {
+    for (const utility of generated) {
+      const { port } = utility
       const match =
         existing.find(candidate => !consumed.has(candidate) && candidate._uid === port._uid) ??
         existing.find(
@@ -68,7 +66,7 @@ export function captureRecipeTypeUtilityOverrides(input: RecipeNodeData): Recipe
         )
       if (!match) continue
       consumed.add(match)
-      const explicit = data.recipe_type_utility_overrides?.[port._uid!] ?? {}
+      const explicit = data.recipe_type_utility_overrides?.[port._uid] ?? {}
       const patch = Object.fromEntries(
         Object.entries(match).filter(
           ([key, value]) =>
@@ -77,8 +75,8 @@ export function captureRecipeTypeUtilityOverrides(input: RecipeNodeData): Recipe
             (Object.hasOwn(explicit, key) || JSON.stringify(value) !== JSON.stringify(port[key])),
         ),
       )
-      const override = validateOverrides(data, port, patch, true)
-      if (Object.keys(override).length > 0) overrides[port._uid!] = override
+      const override = validateOverrides(utility, patch, true)
+      if (Object.keys(override).length > 0) overrides[port._uid] = override
     }
   }
   return { ...data, recipe_type_utility_overrides: overrides }
@@ -93,34 +91,30 @@ export function resolveRecipeTypeUtilities(input: RecipeNodeData) {
     input.recipe_type_utility_overrides === undefined
       ? captureRecipeTypeUtilityOverrides(input)
       : input
-  const defaults = deriveRecipeTypeUtilities(
-    data.recipe_type_id!,
-    data.recipe_type_parameters ?? {},
-  )
-  const knownKeys = new Set(
-    [...defaults.utilityInputs, ...defaults.utilityOutputs].map(port => port._uid!),
-  )
-  const knownTypes = new Set(
-    [...defaults.utilityInputs, ...defaults.utilityOutputs].map(port => port.utility_type!),
-  )
+  const definition = getRecipeTypeDefinition(data.recipe_type_id)
+  const defaults = deriveFixedUtilities(definition, data.recipe_type_parameters ?? {})
+  const fixedPorts = [...defaults.utilityInputs, ...defaults.utilityOutputs]
+  const knownKeys = new Set(fixedPorts.map(({ port }) => port._uid))
+  const knownTypes = new Set(fixedPorts.map(({ port }) => port.utility_type))
   const isReserved = (port: Resource) =>
     knownKeys.has(port._uid ?? '') || knownTypes.has(port.utility_type ?? '')
+  const portLabel = (port: Resource) => String(port._uid ?? port.utility_type)
   const rawInputs = data.base_inputs ?? data.inputs
   for (const port of rawInputs) {
     if (isReserved(port)) {
-      throw new Error(`Misplaced recipe type port: ${port._uid ?? port.utility_type}`)
+      throw new Error(`Misplaced recipe type port: ${portLabel(port)}`)
     }
   }
   for (const port of data.base_outputs ?? data.outputs) {
-    if (isReserved(port))
-      throw new Error(`Misplaced recipe type port: ${port._uid ?? port.utility_type}`)
+    if (isReserved(port)) throw new Error(`Misplaced recipe type port: ${portLabel(port)}`)
   }
   for (const key of Object.keys(data.recipe_type_utility_overrides ?? {})) {
     if (!knownKeys.has(key)) throw new Error(`Unknown recipeType utility override: ${key}`)
   }
-  const merge = (generated: Resource[], existing: Resource[]) => {
+  const merge = (generated: FixedUtility[], existing: Resource[]) => {
     const consumed = new Set<Resource>()
-    const result = generated.map(port => {
+    const result = generated.map(utility => {
+      const { port } = utility
       const match =
         existing.find(candidate => !consumed.has(candidate) && candidate._uid === port._uid) ??
         existing.find(
@@ -134,12 +128,11 @@ export function resolveRecipeTypeUtilities(input: RecipeNodeData) {
         const { portId, _uid, ...fields } = match
         void portId
         void _uid
-        validateOverrides(data, port, fields)
+        validateOverrides(utility, fields)
       }
       const overrides = validateOverrides(
-        data,
-        port,
-        data.recipe_type_utility_overrides?.[port._uid!] ?? {},
+        utility,
+        data.recipe_type_utility_overrides?.[port._uid] ?? {},
         true,
       )
       return { ...port, ...overrides, portId: match?.portId, _uid: port._uid }
@@ -147,9 +140,7 @@ export function resolveRecipeTypeUtilities(input: RecipeNodeData) {
     const custom = existing.filter(port => !consumed.has(port))
     for (const port of custom) {
       if (isReserved(port)) {
-        throw new Error(
-          `Duplicate or misplaced recipe type port: ${port._uid ?? port.utility_type}`,
-        )
+        throw new Error(`Duplicate or misplaced recipe type port: ${portLabel(port)}`)
       }
     }
     return [...result, ...custom]

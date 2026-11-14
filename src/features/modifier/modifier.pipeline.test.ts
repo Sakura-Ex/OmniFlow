@@ -16,8 +16,15 @@ import {
 } from './modifier.pipeline'
 import { ensureRecipeDataShape } from './modifier.normalize'
 import { changeRecipeType } from './recipeTypeTransition'
-import { captureRecipeTypeUtilityOverrides } from './recipeTypeUtilities'
-import { recipeTypeRegistry } from '@/data/recipeTypes'
+import {
+  captureRecipeTypeUtilityOverrides,
+  resolveRecipeTypeUtilities,
+} from './recipeTypeUtilities'
+import {
+  deriveRecipeTypeUtilities,
+  getRecipeTypeDefinition,
+  recipeTypeRegistry,
+} from '@/data/recipeTypes'
 import { UnitSystem } from '@/common/units/UnitSystem'
 import { validateModifierState } from './modifier.validation'
 import type { ModifierPipelinePayload, PipelineResource } from './modifier.pipeline'
@@ -898,6 +905,74 @@ describe('recipeType parameter and utility ownership', () => {
         }),
       ),
     ).toThrow('Fixed recipe type port field')
+  })
+
+  it('reports misplaced material ports identified only by their utility type', () => {
+    const port: Resource = {
+      category: 'energy',
+      id: 'gt_eu',
+      amount: 32,
+      utility_type: 'energy:gt_eu',
+    }
+    for (const field of ['inputs', 'outputs'] as const) {
+      expect(() =>
+        runModifierPipeline({ ...gt, [field]: [port], recipe_type_utility_overrides: {} }),
+      ).toThrow('Misplaced recipe type port: energy:gt_eu')
+    }
+  })
+
+  it('resolves a generic recipe with explicit empty overrides and omitted parameters', () => {
+    const draft = { ...recipe, recipe_type_utility_overrides: {} }
+    delete draft.recipe_type_parameters
+    expect(resolveRecipeTypeUtilities(draft)).toEqual({
+      materials: draft.inputs,
+      utilityInputs: [],
+      utilityOutputs: [],
+      overrides: {},
+    })
+  })
+
+  it('projects a fixed utility output with the edits allowed by its own definition', () => {
+    const typeId = 'test_fixed_utility_output'
+    const portUid = 'utility-exhaust'
+    recipeTypeRegistry[typeId] = {
+      ...getRecipeTypeDefinition('custom_generic'),
+      id: typeId,
+      fixed_utilities: {
+        exhaust: {
+          io: 'output',
+          type: 'fluid:exhaust',
+          routing_mode: 'wired',
+          editable_fields: ['amount'],
+        },
+      },
+    }
+    try {
+      const generated = deriveRecipeTypeUtilities(typeId, {})
+      expect(generated.utilityInputs).toEqual([])
+      expect(generated.utilityOutputs).toMatchObject([
+        { _uid: portUid, category: 'fluid', id: 'exhaust', amount: 0, is_utility: true },
+      ])
+      expect(generated.utilityOutputs[0]).not.toHaveProperty('definition')
+
+      const result = runModifierPipeline({
+        ...recipe,
+        recipe_type_id: typeId,
+        recipe_type_utility_overrides: { [portUid]: { amount: 8 } },
+      })
+      expect(result.utility_inputs).toEqual([])
+      expect(result.utility_outputs).toMatchObject([{ _uid: portUid, amount: 2 }])
+      expect(result.final_ports.find(({ port }) => port._uid === portUid)?.direction).toBe('output')
+      expect(() =>
+        runModifierPipeline({
+          ...recipe,
+          recipe_type_id: typeId,
+          recipe_type_utility_overrides: { [portUid]: { routing_mode: 'global' } },
+        }),
+      ).toThrow(`Fixed recipe type port field: ${portUid}.routing_mode`)
+    } finally {
+      Reflect.deleteProperty(recipeTypeRegistry, typeId)
+    }
   })
 
   it.each([

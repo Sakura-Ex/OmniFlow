@@ -340,7 +340,7 @@ export function encodeCanvasDocument(document: ParsedCanvasDocument): PersistedC
       recipe.recipe_type_parameters ?? {},
     )
     const fixedKeys = new Set(
-      [...fixed.utilityInputs, ...fixed.utilityOutputs].map(port => port._uid!),
+      [...fixed.utilityInputs, ...fixed.utilityOutputs].map(port => port._uid),
     )
     const utilityInputs = (recipe.base_utility_inputs ?? []).filter(
       port => !fixedKeys.has(port._uid ?? ''),
@@ -556,7 +556,7 @@ export function decodeCanvasDocument(input: unknown) {
       definition.recipe_type_id,
       definition.recipe_type_parameters,
     )
-    const fixedKeys = [...fixed.utilityInputs, ...fixed.utilityOutputs].map(port => port._uid!)
+    const fixedKeys = [...fixed.utilityInputs, ...fixed.utilityOutputs].map(port => port._uid)
     if (
       fixedKeys.length !== Object.keys(instance.portIds.fixed).length ||
       fixedKeys.some(key => !Object.hasOwn(instance.portIds.fixed, key))

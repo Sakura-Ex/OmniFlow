@@ -14,6 +14,15 @@ export const recipeTypeRegistry: Record<string, RecipeTypeDefinition> = {
 /** @description Flat array of all registered machine recipeTypes. */
 export const recipeTypes: RecipeTypeDefinition[] = Object.values(recipeTypeRegistry)
 
+/** A generated utility with its recipe-type-local identity and utility type. */
+export type FixedUtilityPort = Resource & { _uid: string; utility_type: string }
+
+/** A generated port and the declaration that owns its editable fields. */
+export interface FixedUtility {
+  port: FixedUtilityPort
+  definition: UtilityDef
+}
+
 /** Resolve a declared recipeType; unknown identities remain visible errors.
  * @param recipeTypeId - Explicit registered identity.
  * @returns The registered pure definition.
@@ -33,14 +42,32 @@ export function getRecipeTypeDefinition(recipeTypeId?: string | null): RecipeTyp
  * @returns Generated input and output utilities with stable local identities.
  */
 export function deriveRecipeTypeUtilities(recipeTypeId: string, input: Record<string, unknown>) {
-  const recipeType = getRecipeTypeDefinition(recipeTypeId)
+  const { utilityInputs, utilityOutputs } = deriveFixedUtilities(
+    getRecipeTypeDefinition(recipeTypeId),
+    input,
+  )
+  return {
+    utilityInputs: utilityInputs.map(({ port }) => port),
+    utilityOutputs: utilityOutputs.map(({ port }) => port),
+  }
+}
+
+/** Generate fixed ports alongside their owning definitions.
+ * @param recipeType - Resolved recipe type.
+ * @param input - RecipeType-owned parameters.
+ * @returns Generated input and output utilities with their declarations.
+ */
+export function deriveFixedUtilities(
+  recipeType: RecipeTypeDefinition,
+  input: Record<string, unknown>,
+) {
   const parameters = recipeType.parseParameters(input)
-  const utilityInputs: Resource[] = [],
-    utilityOutputs: Resource[] = []
+  const utilityInputs: FixedUtility[] = [],
+    utilityOutputs: FixedUtility[] = []
   for (const [utilityId, def] of Object.entries(recipeType.fixed_utilities)) {
     const resourceId = def.resource_id ?? (def.type.includes(':') ? getId(def.type) : utilityId)
     const parameter = def.parameter_key ? parameters[def.parameter_key] : undefined
-    const resource: Resource = {
+    const port: FixedUtilityPort = {
       scaling: def.scaling,
       category: def.type.includes(':') ? getCategory(def.type) : def.type,
       id: resourceId,
@@ -53,8 +80,9 @@ export function deriveRecipeTypeUtilities(recipeTypeId: string, input: Record<st
       routing_mode: def.routing_mode,
       routing_locked: !def.editable_fields?.includes('routing_mode'),
     }
-    if (def.io === 'output') utilityOutputs.push(resource)
-    else utilityInputs.push(resource)
+    const utility = { port, definition: def }
+    if (def.io === 'output') utilityOutputs.push(utility)
+    else utilityInputs.push(utility)
   }
   return { utilityInputs, utilityOutputs }
 }
