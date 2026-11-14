@@ -183,7 +183,9 @@ it.each([
       }
     }
     checkPermissions()
-    await act<void>(() => required<HTMLButtonElement>('button').click())
+    await act<undefined>(() => {
+      required<HTMLButtonElement>('button').click()
+    })
     expect(
       Array.from(document.querySelectorAll<HTMLInputElement>('[data-column="id"] input')).map(
         input => input.value,
@@ -260,7 +262,9 @@ it.each(['input', 'output'] as const)(
       const toggle = row?.querySelector<HTMLButtonElement>('[data-column="io_toggle"] button')
       if (!toggle) throw new Error('Missing utility direction button')
       expect(toggle.disabled).toBe(false)
-      await act<void>(() => toggle.click())
+      await act<undefined>(() => {
+        toggle.click()
+      })
     }
     await toggleRow()
     expect(latest).toEqual({
@@ -293,11 +297,15 @@ it('moves fixed modifiers through native buttons without changing instance state
       item => item.getAttribute('aria-label') === t('editor.fixedModifier'),
     )?.disabled,
   ).toBe(true)
-  await act<void>(() => down.click())
+  await act<undefined>(() => {
+    down.click()
+  })
   expect(current).toEqual([initial[1], initial[0]])
   expect(down.disabled).toBe(true)
   expect(up.disabled).toBe(false)
-  await act<void>(() => up.click())
+  await act<undefined>(() => {
+    up.click()
+  })
   expect(current).toEqual(initial)
   expect(document.querySelector('[class*=dragPreview]')).toBeNull()
 })
@@ -306,7 +314,7 @@ it('retains pointer sorting through the same handle and form update', async () =
   mount(<Harness />)
   const handle = required<HTMLElement>('[class*=modifier-drag-handle]')
   const pointer = async (target: EventTarget, type: string, y: number) => {
-    await act<void>(() => {
+    await act<undefined>(() => {
       target.dispatchEvent(
         new PointerEvent(type, {
           bubbles: true,

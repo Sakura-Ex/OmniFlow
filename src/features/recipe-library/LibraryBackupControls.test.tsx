@@ -120,7 +120,7 @@ afterEach(() => {
 
 it('retains committed success and consumes the preview even when the awaited refresh fails', async () => {
   await prepare()
-  const refresh = deferred<void>()
+  const refresh = deferred<undefined>()
   onRestored.mockReturnValueOnce(refresh.promise)
   click(control('library.restore'))
   await eventually(() => expect(onRestored).toHaveBeenCalledOnce())
@@ -218,7 +218,7 @@ it.each(['finish', 'unmount'] as const)(
   'notifies the latest busy callback when a pending refresh ends by %s',
   async ending => {
     const view = await prepare()
-    const refresh = deferred<void>()
+    const refresh = deferred<undefined>()
     onRestored.mockReturnValueOnce(refresh.promise)
     click(control('library.restore'))
     await eventually(() => expect(onRestored).toHaveBeenCalledOnce())
@@ -232,7 +232,7 @@ it.each(['finish', 'unmount'] as const)(
       expect(latest.mock.calls).toEqual([[false]])
     }
     await act(async () => {
-      if (ending === 'finish') refresh.resolve()
+      if (ending === 'finish') refresh.resolve(undefined)
       else refresh.reject(new Error('late refresh failed'))
       await refresh.promise.catch(() => {})
     })

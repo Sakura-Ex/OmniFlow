@@ -58,12 +58,16 @@ it('arbitrates the existing draft before entering modifier editing and cancellin
   )
   choose('modifier')
   expectEditor('machine')
-  await act<void>(() => guard.discard())
+  await act<undefined>(() => {
+    guard.discard()
+  })
   expect(discard).toHaveBeenCalledOnce()
   expectEditor('modifier')
   guard.register({ dirty: true, save: () => false, discard: vi.fn() })
   choose('endpoint')
-  await act<void>(() => guard.cancel())
+  await act<undefined>(() => {
+    guard.cancel()
+  })
   expectEditor('modifier')
 })
 
@@ -81,7 +85,9 @@ it('retains exactly one batch editor when operation switching is cancelled', asy
   choose('endpoint')
   expect(guard.getSnapshot().asking).toBe(true)
   expectEditor('machine')
-  await act<void>(() => guard.cancel())
+  await act<undefined>(() => {
+    guard.cancel()
+  })
   expectEditor('machine')
 })
 

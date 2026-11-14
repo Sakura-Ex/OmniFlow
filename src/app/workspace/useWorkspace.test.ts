@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import type { EffectCallback } from 'react'
 import type { ReactFlowInstance, Viewport } from 'reactflow'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { captureDocument } from '@/features/file-io/captureDocument'
@@ -10,8 +11,8 @@ import { useWorkspacePreferences } from './workspacePreferences'
 
 const lifecycle = vi.hoisted(() => ({
   cleanups: [] as (() => void)[],
-  effects: [] as (() => void | (() => void))[],
-  layouts: [] as (() => void | (() => void))[],
+  effects: [] as EffectCallback[],
+  layouts: [] as EffectCallback[],
 }))
 const isUpdater = vi.hoisted(
   () =>
@@ -23,12 +24,12 @@ vi.mock('react', async original => ({
   useCallback: (callback: unknown) => callback,
   useRef: (current: unknown) => ({ current }),
   useState: (initial: unknown) => [isUpdater(initial) ? initial() : initial, vi.fn()],
-  useLayoutEffect: (effect: () => void | (() => void)) => {
+  useLayoutEffect: (effect: EffectCallback) => {
     lifecycle.layouts.push(effect)
     const cleanup = effect()
     if (cleanup) lifecycle.cleanups.push(cleanup)
   },
-  useEffect: (effect: () => void | (() => void)) => {
+  useEffect: (effect: EffectCallback) => {
     lifecycle.effects.push(effect)
     const cleanup = effect()
     if (cleanup) lifecycle.cleanups.push(cleanup)

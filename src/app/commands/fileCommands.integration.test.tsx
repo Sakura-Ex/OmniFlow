@@ -89,7 +89,7 @@ const groupRejected = vi.fn()
 const closeNetworkInspection = vi.fn(),
   clearProblemLocation = vi.fn()
 const snapshotApplied = vi.fn<(nodes: Node[], edges: Edge[]) => void>()
-let pendingIO: void | Promise<unknown>
+let pendingIO: Promise<void> | Promise<boolean> | undefined
 const getTraceViewport = vi.fn(() => ({ x: 10, y: 20, zoom: 1 }))
 const clipboardCompletions = vi.fn<(operation: Promise<void>) => Promise<void>>(
   operation => operation,
@@ -254,7 +254,7 @@ function Harness({ calculate = async () => {} }: { calculate?: () => Promise<voi
     document: currentSession,
     file: {
       newDocument: file.handleNewDocument,
-      save: () => (pendingIO = file.handleSaveCanvas()),
+      save: () => (pendingIO = file.handleSaveCanvas() ?? undefined),
       importJson: file.handleImportClick,
       exportJson: file.handleExportJson,
     },

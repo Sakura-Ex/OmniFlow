@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import type { EffectCallback } from 'react'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { captureMachineLimitBatch } from '@/features/calculation/batchMachineLimits'
@@ -19,7 +20,7 @@ const isUpdater = vi.hoisted(
       typeof value === 'function',
 )
 vi.mock('react', async original => {
-  const effect = (callback: () => void | (() => void), dependencies: unknown[]) => {
+  const effect = (callback: EffectCallback, dependencies: unknown[]) => {
     const index = hooks.cursor++,
       previous = hooks.slots[index] as { dependencies: unknown[]; cleanup?: () => void } | undefined
     if (previous && dependencies.every((value, key) => value === previous.dependencies[key])) return
