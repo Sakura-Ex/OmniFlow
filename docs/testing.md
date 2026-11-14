@@ -51,6 +51,8 @@ History captures use `captureDocumentSnapshot` with the complete Canvas input (`
 
 `npm test` and `npm run test:coverage` discover all maintained tests under `src/`, `tests/config/` and `tests/coverage-contracts/` through the same Vitest 5 projects. The source project runs first; infrastructure runs after it. Per-file isolation remains enabled. To diagnose one group, use `npm run test:source` or `npm run test:infra`; `test:watch` uses both projects too.
 
+`SplitterNode.test.tsx` 在真实 React Flow 中验证权重提交、非法提示、Escape 取消、提交后新增端口可开始连线，以及删除分支后的归一化和撤销。
+
 The `fast-check` properties in `UnitSystem.test.ts` and `splitterWeights.test.ts` run as part of the source project. They cover rate conversion across supported time bases and normalization of positive splitter weights. Each property uses a fixed seed and run count. Rerun both suites with `npm run test:source -- src/common/units/UnitSystem.test.ts src/features/canvas/splitterWeights.test.ts`. For a failure, use the reported `seed` and `path` in the corresponding `fc.assert` options to replay the shrunk counterexample locally.
 
 | Project | Test / hook timeout | Maximum workers |
