@@ -80,9 +80,11 @@ afterEach(() => {
 })
 
 /** Mount the production node, contexts, editor and calculation observer on real history.
+ * @param props - Endpoint selection for the test card.
+ * @param props.endpointId - Persisted endpoint to display; defaults to the source fixture.
  * @returns The actual endpoint card with application-owned editing capabilities.
  */
-function Harness() {
+function Harness({ endpointId = 's' }: { endpointId?: string }) {
   const canvas = useCanvasStore()
   const history = useUndoRedo({ setNodes: canvas.setNodes, setEdges: canvas.setEdges })
   const editor = useNodeEditor({
@@ -95,13 +97,19 @@ function Harness() {
   useLayoutEffect(() => {
     current = { editor, history }
   })
-  const node = canvas.nodes.find(node => node.id === 's')
+  const node = canvas.nodes.find(node => node.id === endpointId)
   return (
     <ReactFlowProvider>
       <BoundaryCommitProvider value={editor.commitBoundary}>
         <BoundaryBatchCommitProvider value={editor.commitBoundaries}>
           <EndpointEditorProvider value={{ onEdit: editor.handleEditEndpoint }}>
-            {node?.type === 'sourceNode' && <EndpointNode id="s" data={node.data} role="source" />}
+            {(node?.type === 'sourceNode' || node?.type === 'targetNode') && (
+              <EndpointNode
+                id={node.id}
+                data={node.data}
+                role={node.type === 'sourceNode' ? 'source' : 'target'}
+              />
+            )}
           </EndpointEditorProvider>
         </BoundaryBatchCommitProvider>
       </BoundaryCommitProvider>
@@ -255,6 +263,109 @@ it('leaves history, redo, dirty and calculation revision unchanged for semantic 
   expect(current.history.canRedo).toBe(true)
   act(() => current.history.redo())
   expect(boundary()).toMatchObject({ capacity: 3 })
+})
+
+it('discards a focused valid quantity on Escape and keeps the committed limit', () => {
+  mount(<Harness />)
+  const input = quantity()
+  const { documentRevision } = useCanvasStore.getState()
+  act(() => input.focus())
+  change(input, '4')
+  expect(input.value).toBe('4')
+  expect(document.activeElement).toBe(input)
+  expect(boundary()).toMatchObject({ capacity: 2 })
+
+  key(input, 'Escape')
+
+  expect(input.value).toBe('2')
+  expect(document.activeElement).not.toBe(input)
+  expect(boundary()).toMatchObject({ capacity: 2 })
+  expect(useCanvasStore.getState()).toMatchObject({
+    documentRevision,
+    isDirty: false,
+    calculationStatus: 'success',
+  })
+  expect(current.history.canUndo).toBe(false)
+})
+
+it('links the rejected quantity to its error and clears both on Escape', () => {
+  mount(<Harness />)
+  commitQuantity('-1')
+  const input = quantity()
+  const alert = required('[role="alert"]')
+  expect(input.value).toBe('-1')
+  expect(input.getAttribute('aria-invalid')).toBe('true')
+  expect(input.getAttribute('aria-describedby')).toBe(alert.id)
+  expect(alert.textContent).toBe(t('canvas.invalidQuantity'))
+  expect(boundary()).toMatchObject({ capacity: 2 })
+
+  act(() => input.focus())
+  key(input, 'Escape')
+
+  expect(input.value).toBe('2')
+  expect(input.hasAttribute('aria-invalid')).toBe(false)
+  expect(input.hasAttribute('aria-describedby')).toBe(false)
+  expect(document.querySelector('[role="alert"]')).toBeNull()
+  expect(boundary()).toMatchObject({ capacity: 2 })
+})
+
+it('keeps target throughput visible as verification becomes stale and spill hides the minimum', () => {
+  const address = portKey('t', 'product')
+  useCanvasStore.setState({
+    nodes: [
+      {
+        id: 't',
+        type: 'targetNode',
+        position: { x: 0, y: 0 },
+        data: { ports: [{ portId: 'product', category: 'item', id: 'plate', amount: 5 }] },
+      },
+    ],
+    groups: [],
+    networkConfiguration: {
+      ...emptyNetworkConfiguration(),
+      ports: {
+        [address]: {
+          scopeId: 'document',
+          busId: 'default',
+          semantics: { kind: 'flow' },
+          boundary: { kind: 'delivery', mode: 'at_least', amount: 5, capacity: null },
+        },
+      },
+    },
+  })
+  const projected = {
+    status: 'limit_reached' as const,
+    has_verified_solution: true,
+    node_results: { t: { actual_amounts: { product: 6 } } },
+  }
+  useCanvasStore.getState().setCalculationResult(projected)
+  mount(<Harness endpointId="t" />)
+  const actual = required('[data-outcome="met"]')
+  const actualLabel = t('canvas.actual', { p0: 6, p1: '' }).trimEnd()
+  expect(actual.textContent).toBe('6')
+  expect(actual.getAttribute('aria-label')).toContain(actualLabel)
+  expect(actual.getAttribute('aria-label')).toContain(t('canvas.targetMet'))
+  expect(quantity().value).toBe('5')
+  expect(quantity().getAttribute('aria-label')).toContain(t('canvas.demand_minimum'))
+  expect(useCanvasStore.getState().calculationStatus).toBe('feasible')
+
+  commitQuantity('7')
+
+  expect(quantity().value).toBe('7')
+  expect(actual.textContent).toBe('6')
+  expect(actual.getAttribute('data-outcome')).toBe('unverified')
+  expect(actual.getAttribute('aria-label')).toContain(t('canvas.targetUnverified'))
+  expect(configuration().ports[address]?.boundary).toMatchObject({ mode: 'at_least', amount: 7 })
+  expect(useCanvasStore.getState()).toMatchObject({ calculationStatus: 'stale' })
+  expect(useCanvasStore.getState().lastCalculationResult).toBe(projected)
+
+  choose(t('canvas.overflow_disposal'))
+
+  expect(document.querySelector('input[inputmode="decimal"]')).toBeNull()
+  const spillActual = required(`span[aria-label*="${actualLabel}"]`)
+  expect(spillActual.textContent).toBe('6')
+  expect(spillActual.hasAttribute('data-outcome')).toBe(false)
+  expect(configuration().ports[address]?.boundary).toEqual({ kind: 'spill', capacity: null })
 })
 
 it('retains invalid and failed numeric drafts, preserves redo after failed writes, and retries one real edit', () => {
