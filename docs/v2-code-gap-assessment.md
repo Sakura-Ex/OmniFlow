@@ -23,11 +23,20 @@ The active calculation path compiles explicit resource networks in the frontend 
 | Feature integration | Async import/paste recheck document identity and drafts; analysis quantities share formatting. Clipboard and recipe insertion share dependency-registry merging and document transactions. All four calculation entry points share validated transport and best-effort queued cancellation. Grouping entries share guarded commands; trials/scans share bound-edit primitives while retaining their own allowed ranges. Startup quantities are canonical at projection time; 1.0.0 short references use a format-specific catalog independent of new-document defaults. Browser and external-service acceptance gaps remain listed in testing. |
 | Runtime | Running native solves cannot be forcibly cancelled. JSON decoding runs on the event loop under the body cap. Public hosting needs authentication and deployment controls. |
 | Model | Continuous steady-state LP, not integer installation optimization, inventory simulation, dynamic startup proof or automatic operating-condition selection. |
-| UI verification | CI covers five [workspace journeys](testing.md#chromium-workspace-journeys) in headless Chromium. Native OS file dialogs, broader accessibility, cross-browser and narrow-screen behavior still need manual verification. |
+| UI verification | Five workspace journeys passed locally in headless Chromium. The CI workflow requires the same journeys. Hosted execution, native OS file dialogs, broader accessibility, and wider cross-browser and narrow-screen coverage still need verification. [Workspace journeys](testing.md#chromium-workspace-journeys) · [CI workflow](ci.md) |
 | Delivery | The main bundle still emits a size warning. Split by measured usage needs rather than hiding the warning. SciPy forwards the explicit native thread option to HiGHS with a documented warning. |
 
 See [testing](testing.md) for executable coverage and [Technical design handbook](technical-design-handbook.md) / [solver contract](solver-lp.md) for semantics. Passing tests do not imply every planned feature or untested browser workflow is complete.
 
+## 风险登记
+
+| 编号 | 风险 | 已采取的措施 | 剩余风险 |
+| --- | --- | --- | --- |
+| R-01 | 删除或替换节点后，连线、配方、分组成员及端口和机器配置可能残留旧引用。 | `setNodes` 与 `deleteSelected` 的回归测试核对配置和分组清理，以及单次 Canvas 通知。命令集成测试核对连线和配方清理，历史事务测试核对回滚及跨单位撤销和重做的通知顺序。 [Canvas 状态测试](../src/features/canvas/canvas.networkConfiguration.test.ts) · [命令集成测试](../src/app/commands/fileCommands.integration.test.tsx) · [历史事务测试](../src/features/canvas/hooks/useUndoRedo.test.tsx) | 跨 store 写入依赖调用方按事务顺序更新。新增写入路径仍可能在清理完成前通知订阅者。 |
+| R-02 | 迁移或重开文档时可能丢失输入、端口身份或计算含义。 | 1.0.0 夹具覆盖 14 份画布示例和 4 份文档案例，验证保存重开、字节稳定及编译模型或诊断。独立转换器用两份 main 整数版本 2 源文件验证迁移。 [文档往返测试](../src/features/file-io/documentCorpus.test.ts) · [文档夹具](../fixtures/documents/README.md) · [转换测试](../scripts/compat/convertMainV2.test.ts) | 开发中间版仍会被拒绝。迁移后需按工具提示复核隐式供给、排放及无法解析的端口。 |
+| R-03 | 系数尺度和约束耦合可能影响最优解、优先级锁定及求解耗时。 | 本地完整后端套件通过 365 项，独立复验捕获 8 项数值变异。合成 LP 用真实求解器验证两层目标的系数以 10⁻¹² 至 10¹² 的九个正倍率同步缩放后，最优解与按倍率换算的锁定值仍正确。 [缩放测试](../backend/tests/test_solver_numerics.py) · [数值变异复验](testing.md#backend-mutation-testing) | 仍需用代表性产线实测目标和约束系数跨极端数量级且约束高度耦合时的数值稳定性及耗时。 |
+| R-04 | 工作区外壳调整可能破坏菜单、焦点或文档操作。 | 直接挂载 App 的 6 项测试覆盖画布和菜单操作。首次引入的 5 条 Chromium 旅程在本地运行 10 轮，50 次均通过。补上跨单位撤销与重做和零需求断言后，5 条旅程再次通过。 [App 测试](../src/app/App.test.tsx) · [Chromium 旅程](testing.md#chromium-workspace-journeys) | JSON 导入的系统文件选择器、浏览器提示保存下载文件时的系统对话框，以及其余文档工作流仍待人工验收。更广的窄屏和跨浏览器覆盖、辅助技术及托管 CI 运行结果也待核验。 |
+| R-05 | 历史大改动缺少逐行评审，失败路径可能遗漏。 | 变更预算检查单个提交和累计范围，各批实施有独立评审。首次接入记录了 22 个超限提交和累计范围超限，后续累计超限记录也继续保留。 [变更预算](testing.md#change-budgets) · [CI 范围检查](ci.md) | 十个模块的独立复核确认，拖动节点期间，待写的自动恢复任务仍可能写出中间位置。该问题已在本地复现，待登记到 GitHub issue。 |
 
 ## Approved capability roadmap
 
