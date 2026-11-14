@@ -14,7 +14,7 @@ export function mapCalculationResult(
   model: CompiledNetwork,
   response: LPResponse,
 ): CalculateResponse {
-  const nodeResults: Record<string, CalculationNodeResult> = {}
+  const nodeResultsById = new Map<string, CalculationNodeResult>()
   const inputs: Record<string, number> = {},
     outputs: Record<string, number> = {},
     spills: Record<string, number> = {}
@@ -37,7 +37,7 @@ export function mapCalculationResult(
       // Response validation binds vector length and order to the compiled variables.
       const origin = model.provenance.variables[index]!
       if (origin.kind === 'operation' && origin.nodeId) {
-        nodeResults[origin.nodeId] = projectInstallation(origin.nodeId, value, index)
+        nodeResultsById.set(origin.nodeId, projectInstallation(origin.nodeId, value, index))
       }
       if (!['source', 'delivery', 'spill'].includes(origin.kind)) return
       const net = netById.get(origin.netId!)
@@ -49,9 +49,9 @@ export function mapCalculationResult(
       for (const key of origin.portKeys) {
         const port = portByKey.get(key)!
         if (port.variable !== index) continue
-        const node = nodeResults[port.nodeId] ?? { actual_amounts: {} }
+        const node = nodeResultsById.get(port.nodeId) ?? { actual_amounts: {} }
         node.actual_amounts = { ...node.actual_amounts, [port.portId]: value }
-        nodeResults[port.nodeId] = node
+        nodeResultsById.set(port.nodeId, node)
       }
     })
     for (const port of model.ports) {
@@ -59,11 +59,12 @@ export function mapCalculationResult(
       const throughput =
         port.constant +
         (port.variable === null ? 0 : port.coefficient * response.solution.values[port.variable]!)
-      const result = nodeResults[port.nodeId] ?? {}
+      const result = nodeResultsById.get(port.nodeId) ?? {}
       result.port_throughputs = { ...result.port_throughputs, [port.portId]: throughput }
-      nodeResults[port.nodeId] = result
+      nodeResultsById.set(port.nodeId, result)
     }
   }
+  const nodeResults = Object.fromEntries(nodeResultsById)
   const bom = response.solution
     ? computeCapexList(model.recipes, nodeResults, model.environment)
     : {}

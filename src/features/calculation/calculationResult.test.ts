@@ -41,8 +41,8 @@ const nodes = [
   },
 ]
 const edges = [{ id: 'edge', source: 's', target: 't', sourceHandle: 'out', targetHandle: 'in' }]
-const configuration = () =>
-  nodes.reduce(
+const configuration = (endpointNodes = nodes) =>
+  endpointNodes.reduce(
     (config, node) => configureEndpointPorts(config, node, DEFAULT_UNIT_SNAPSHOT),
     emptyNetworkConfiguration(),
   )
@@ -79,6 +79,51 @@ describe('compiled result presentation', () => {
     expect(useCanvasStore.getState().calculationStatus).toBe('stale')
     expect(fixtureValue(useCanvasStore.getState().nodes[1]).data.actual_amounts).toEqual({ in: 10 })
     expect(useCanvasStore.getState().systemInputs).toEqual({ 'item:water': 10 })
+  })
+
+  it('keeps an endpoint named constructor as an own result key in order', () => {
+    const sourceId = 'constructor'
+    const renamedNodes = nodes.map(node => (node.id === 's' ? { ...node, id: sourceId } : node))
+    const model = compileNetwork({
+      nodes: renamedNodes,
+      edges: edges.map(edge => ({ ...edge, source: sourceId })),
+      recipes: {},
+      configuration: configuration(renamedNodes),
+      requestId: 'constructor-endpoint',
+      documentRevision: 1,
+    })
+    const response = {
+      status: 'limit_reached',
+      solution: { values: [10, 10], feasibility: { bound_slacks: [], row_residuals: [] } },
+      diagnostics: [],
+    } as unknown as LPResponse
+    // A regression can write these fields to the inherited Object constructor.
+    const savedDescriptors = ['actual_amounts', 'port_throughputs'].map(
+      key => [key, Object.getOwnPropertyDescriptor(Object, key)] as const,
+    )
+    let result: ReturnType<typeof mapCalculationResult>
+    let mappedDescriptors: (PropertyDescriptor | undefined)[]
+    try {
+      result = mapCalculationResult(model, response)
+      mappedDescriptors = savedDescriptors.map(([key]) =>
+        Object.getOwnPropertyDescriptor(Object, key),
+      )
+    } finally {
+      for (const [key, descriptor] of savedDescriptors) {
+        if (descriptor) Object.defineProperty(Object, key, descriptor)
+        else Reflect.deleteProperty(Object, key)
+      }
+    }
+
+    const nodeResults = fixtureValue(result.node_results)
+    const expected = {
+      constructor: { actual_amounts: { out: 10 }, port_throughputs: { out: 10 } },
+      t: { actual_amounts: { in: 10 }, port_throughputs: { in: 10 } },
+    }
+    expect(Object.getPrototypeOf(nodeResults)).toBe(Object.prototype)
+    expect(Object.entries(nodeResults)).toEqual(Object.entries(expected))
+    expect(JSON.stringify(nodeResults)).toBe(JSON.stringify(expected))
+    expect(mappedDescriptors).toEqual(savedDescriptors.map(([, descriptor]) => descriptor))
   })
 
   it('retains shared boundary ownership, exact quantities, ordering and call isolation', () => {
