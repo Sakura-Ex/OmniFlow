@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { act, useLayoutEffect, useRef, useState } from 'react'
+import { act, type ComponentProps, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactFlowInstance } from 'reactflow'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, expectTypeOf, it, vi } from 'vitest'
 import {
   button,
   change,
@@ -43,7 +43,7 @@ const initialRecipes = useRecipeStore.getState()
 const initialPanels = useWorkspacePreferences.getState()
 let guard: ReturnType<typeof useEditorGuard>
 const activate = vi.fn()
-const save = vi.fn<(id: string, value: RecipeNodeData) => { ok: boolean }>()
+const save = vi.fn<ComponentProps<typeof RecipeEditorSurface>['onSave']>()
 
 beforeEach(() => {
   setLocale('en')
@@ -161,6 +161,15 @@ async function openEditor() {
   return { ...view, trigger }
 }
 
+it('accepts only synchronous save statuses or undefined from node editors', () => {
+  expectTypeOf<ComponentProps<typeof WorkspaceProperties>['onSaveRecipe']>().returns.toEqualTypeOf<
+    { ok: boolean } | undefined
+  >()
+  expectTypeOf<
+    ComponentProps<typeof WorkspaceProperties>['onSaveEndpoint']
+  >().returns.toEqualTypeOf<{ ok: boolean } | undefined>()
+})
+
 it('retains the dialog, editor, RHF fields, caret and draft through float/dock transitions', async () => {
   const { unmount, trigger } = await openEditor()
   const dialog = surface()
@@ -268,7 +277,11 @@ it('uses current dock and save callbacks without reopening or replacing inputs',
   )
 })
 
-it('uses the latest registered save and saved baseline for a later discard on the mounted editor', async () => {
+it.each([
+  { outcome: 'success', result: { ok: true } },
+  { outcome: 'no status', result: undefined },
+])('uses the saved baseline for later discard after $outcome', async ({ result }) => {
+  save.mockReturnValue(result)
   await openEditor()
   const dialog = surface()
   const name = field('canvas.machine_name')

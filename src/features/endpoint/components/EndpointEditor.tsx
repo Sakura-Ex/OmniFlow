@@ -18,7 +18,7 @@ import styles from './EndpointEditor.module.css'
 type Props = {
   node: EndpointEditorTarget | null
   onClose: () => void
-  onSave: (id: string, data: EndpointPortPatch) => { ok: boolean } | void
+  onSave: (id: string, data: EndpointPortPatch) => { ok: boolean } | undefined
 }
 
 /**
@@ -29,7 +29,7 @@ type Props = {
  * @param props - Component props
  * @param props.node - The endpoint editor target containing the node ID, role (source/target), and current data
  * @param props.onClose - Request to leave through the container's draft guard
- * @param props.onSave - Callback invoked with the node ID and partial data patch when save is confirmed
+ * @param props.onSave - Save the port patch synchronously. Return `{ ok: false }` to retain the draft.
  * @returns Embedded endpoint editor, or null if no node is provided.
  */
 export function EndpointEditor({ node, onClose, onSave }: Props) {

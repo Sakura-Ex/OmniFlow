@@ -1,16 +1,18 @@
 // @vitest-environment jsdom
-import { act } from 'react'
+import { act, type ComponentProps } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { mount, click, button, required } from '../../../tests/helpers/reactDom'
 import { compilerFixture } from '../../../fixtures/compiler/cases'
 import { fixtureValue } from '../../../fixtures/assertions'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
+import { EndpointEditor } from '@/features/endpoint/components/EndpointEditor'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
 import { captureDocumentSnapshot, useUndoRedo } from '@/features/canvas/hooks/useUndoRedo'
 import { useNodeEditor } from './useNodeEditor'
 import { WorkspaceProperties } from '@/app/workspace/WorkspaceProperties'
-import { getLocale, setLocale } from '@/common/i18n'
+import { EditorDraftContext, type EditorDraft } from '@/common/components/EditorDraftContext'
+import { getLocale, setLocale, t } from '@/common/i18n'
 
 const initial = {
   canvas: useCanvasStore.getState(),
@@ -273,6 +275,49 @@ it.each(['recipe', 'endpoint'] as const)(
     }
   },
 )
+
+it.each([
+  { outcome: 'success', result: { ok: true } },
+  { outcome: 'no status', result: undefined },
+])('retains the rejected endpoint draft and retries with $outcome', ({ result }) => {
+  const save = vi.fn<ComponentProps<typeof EndpointEditor>['onSave']>()
+  const register = vi.fn<(draft: EditorDraft | null) => void>()
+  save.mockReturnValueOnce({ ok: false }).mockReturnValue(result)
+  mount(
+    <EditorDraftContext.Provider value={register}>
+      <EndpointEditor
+        node={{
+          id: 's',
+          role: 'source',
+          data: { ports: [{ id: 'ore', category: 'item', amount: 1, portId: 'port' }] },
+        }}
+        onClose={() => {}}
+        onSave={save}
+      />
+    </EditorDraftContext.Provider>,
+  )
+
+  const routing = required<HTMLInputElement>(`[aria-label="ore: ${t('editor.global')}"]`)
+  const saveButton = button(t('canvas.save'))
+  click(routing)
+  click(saveButton)
+  expect(save).toHaveBeenCalledExactlyOnceWith('s', {
+    ports: [expect.objectContaining({ id: 'ore', routing_mode: 'global' })],
+  })
+  expect(routing.checked).toBe(true)
+  expect(register.mock.lastCall?.[0]?.dirty).toBe(true)
+
+  click(saveButton)
+  expect(save).toHaveBeenCalledTimes(2)
+  expect(register.mock.lastCall?.[0]?.dirty).toBe(false)
+
+  click(routing)
+  const draft = register.mock.lastCall?.[0]
+  if (!draft) throw new Error('Expected the endpoint to register its draft')
+  act(() => draft.discard())
+  expect(routing.checked).toBe(true)
+  expect(register.mock.lastCall?.[0]?.dirty).toBe(false)
+})
 
 it('renders safe internal-failure guidance in both UI languages', () => {
   const previousLocale = getLocale()

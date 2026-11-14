@@ -40,7 +40,7 @@ type RecipeEditorProps = {
   node: EditorTarget | null
   presentation?: 'sidebar' | 'window'
   onClose: () => void
-  onSave: (id: string, data: RecipeNodeData) => { ok: boolean } | void
+  onSave: (id: string, data: RecipeNodeData) => { ok: boolean } | undefined
 }
 
 /**
@@ -88,7 +88,7 @@ function buildFormDefaults(node: EditorTarget | null, stored?: RecipeNodeData): 
  * @param root0.node - The node target to edit, or null.
  * @param root0.presentation - Original window layout or compact sidebar layout.
  * @param root0.onClose - Request to leave the editor through its container's draft guard.
- * @param root0.onSave - Callback invoked with the node ID and assembled recipe data on save.
+ * @param root0.onSave - Save the assembled recipe synchronously. Return `{ ok: false }` to retain the draft.
  * @returns Embedded recipe editor, or null when no target exists.
  */
 export function RecipeEditor({
