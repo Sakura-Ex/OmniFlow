@@ -83,19 +83,18 @@ export function sumFinite(terms: Iterable<number>, context = 'sum'): number {
     partials.length = count
     if (x !== 0) partials.push(x)
   }
-  let n = partials.length
-  if (n === 0) return 0
-  let hi = partials[--n]!
+  let hi = partials.pop()
+  if (hi === undefined) return 0
   let lo = 0
-  while (n > 0) {
+  for (let y = partials.pop(); y !== undefined; y = partials.pop()) {
     const x = hi
-    const y = partials[--n]!
     hi = result(x + y, false, context)
     lo = y - (hi - x)
     if (lo !== 0) break
   }
   // Same-sign lower partials break a half-way tie away from zero.
-  if (n > 0 && ((lo < 0 && partials[n - 1]! < 0) || (lo > 0 && partials[n - 1]! > 0))) {
+  const tail = partials.at(-1) ?? 0
+  if ((lo < 0 && tail < 0) || (lo > 0 && tail > 0)) {
     const y = lo * 2
     const x = hi + y
     if (y === x - hi) hi = result(x, false, context)

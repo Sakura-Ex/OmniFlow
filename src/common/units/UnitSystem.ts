@@ -70,6 +70,16 @@ export class UnitRegistry {
     Object.freeze(this)
   }
 
+  /** Resolve an expression's base unit in this registry snapshot.
+   * @param id - Unit definition identity.
+   * @returns Registered unit definition.
+   */
+  definition(id: string): UnitDefinition {
+    const definition = this.definitions.find(unit => unit.id === id)
+    if (!definition) throw new Error(`Unknown unit: ${id}`)
+    return definition
+  }
+
   /** Expand and sort a unit product without losing its multiplier.
    * @param expression - Structured factors to normalize.
    * @param ancestors - Definition identities visited during expansion.
@@ -86,8 +96,7 @@ export class UnitRegistry {
     Object.setPrototypeOf(dimensions, null)
     for (const factor of expression) {
       if (!Number.isSafeInteger(factor.exponent)) throw new Error('Unit powers must be integers')
-      const def = this.definitions.find(d => d.id === factor.baseUnitId)
-      if (!def) throw new Error(`Unknown unit: ${factor.baseUnitId}`)
+      const def = this.definition(factor.baseUnitId)
       if (ancestors.includes(def.id)) throw new Error(`Cyclic unit definition: ${def.id}`)
       if (def.offset && !allowOffset)
         throw new Error('Affine absolute units cannot participate in linear algebra')
@@ -213,9 +222,14 @@ export class Unit {
     const symbols = this.expression.map(f => {
       const symbol =
         (this.registry.prefixes.find(p => p.id === f.prefixId)?.symbol ?? '') +
-        this.registry.definitions.find(d => d.id === f.baseUnitId)!.symbol
+        this.registry.definition(f.baseUnitId).symbol
       return { symbol, exponent: f.exponent }
     })
+    /**
+     * Format the numerator or denominator of a unit expression.
+     * @param sign - Exponent sign selecting the side of the expression.
+     * @returns Space-separated symbols and powers for the requested side.
+     */
     const part = (sign: number) =>
       symbols
         .filter(f => f.exponent * sign > 0)
@@ -382,10 +396,10 @@ export class UnitSystem {
    */
   isNativeRate(expression: UnitExpression): boolean {
     const timePower = expression.reduce((power, factor) => {
-      const def = this.registry.definitions.find(d => d.id === factor.baseUnitId)
+      const def = this.registry.definition(factor.baseUnitId)
       const dimensions = this.registry.normalize([{ ...factor, exponent: 1 }]).dimensions
       const isTime = Object.keys(dimensions).length === 1 && dimensions.s === 1
-      return power + factor.exponent * (isTime ? 1 : def?.nativeRate ? -1 : 0)
+      return power + factor.exponent * (isTime ? 1 : def.nativeRate ? -1 : 0)
     }, 0)
     return timePower < 0
   }
@@ -407,16 +421,11 @@ export class UnitSystem {
     positive(durationSeconds)
     if (!['per_cycle', 'rate_per_tick', 'rate_per_sec'].includes(timeBase))
       throw new Error(`Unknown time base: ${timeBase}`)
-    let amount = Quantity.of(value, this.expression(expression))
-    if (!this.isNativeRate(expression)) {
-      if (timeBase === 'per_cycle')
-        amount = amount.divide(Quantity.of(durationSeconds, this.unit('s')))
-      else if (timeBase === 'rate_per_tick')
-        amount = amount.divide(Quantity.of(1, this.unit('tick')))
-      else if (timeBase === 'rate_per_sec') amount = amount.divide(Quantity.of(1, this.unit('s')))
-      else throw new Error(`Unknown time base: ${timeBase}`)
-    }
-    return amount
+    const amount = Quantity.of(value, this.expression(expression))
+    if (this.isNativeRate(expression)) return amount
+    const duration = timeBase === 'per_cycle' ? durationSeconds : 1
+    const timeUnit = this.unit(timeBase === 'rate_per_tick' ? 'tick' : 's')
+    return amount.divide(Quantity.of(duration, timeUnit))
   }
 
   /**
