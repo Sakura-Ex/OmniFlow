@@ -1,39 +1,37 @@
-# Continuous integration
+# 持续集成
 
-`.github/workflows/ci.yml` runs on pushes and pull requests with read-only repository permissions and full Git history for trusted-base checks.
+[CI 工作流](../.github/workflows/ci.yml)在 push 和 pull request 时运行。前端与后端作业均使用 Ubuntu、Node.js 24、Python 3.13 和完整 Git 历史，仓库权限为只读。两者都安装 `backend/requirements-dev.txt`，前端另外执行 `npm ci`。前端的 Node 覆盖率契约会调用真实 Python 覆盖率工具。
 
-Run [frontend mutation testing](testing.md#frontend-mutation-testing) independently when recording or comparing mutation scores.
+## 阻断检查
 
-- The frontend job uses Node.js 24 and Python 3.13, installs the committed dependency lockfile with `npm ci` and pinned `backend/requirements-dev.txt` dependencies, and runs `diff:budget`, `quality:check`, `typecheck`, `typecheck:compat`, `build`, `coverage:gate` and `test:compat` as blocking checks. Real Python instrumentation is required by the Node coverage contracts.
-- The backend job uses Python 3.13 and Node.js 24. Ruff, `python -m mypy backend/solver`, changed-file mypy and `coverage:gate:backend` are blocking. The solver type check runs on every push and pull request regardless of which files changed. The coverage gate runs the full pytest suite.
-- Default type-aware ESLint blocks through `quality:check` for all `src/**/*.{ts,tsx}`. Scripts and tests outside `src/` use non-type-aware lint. The frontend job runs the separate `npm run lint:strict` audit on `src/` with `continue-on-error: true`. See [testing](testing.md#test-runner-and-local-gates) for the default rules and strict audit options. The full strict TypeScript audit and the separate `python -m mypy` audit also remain advisory. The Python audit uses the runtime files configured in `pyproject.toml`.
+| 作业 | 按运行顺序执行 | 本地复现 |
+|---|---|---|
+| 前端 | 先运行提交预算 `diff:budget` 和质量门禁 `quality:check`，然后依次运行 `typecheck`、`typecheck:compat`、`build`、`coverage:gate`、`test:compat` 和 `test:e2e`。 | [提交规模](testing/review.md#检查提交和区间) · [质量门禁](testing/quality.md#质量检查的步骤) · [覆盖率](testing/coverage.md) · [转换夹具](testing/fixtures.md) · [Chromium 旅程](testing/browser.md#运行-chromium-工作区旅程) |
+| 后端 | 先运行 `python -m ruff check backend`，然后运行求解器与改动文件的 mypy 检查，最后运行 `coverage:gate:backend`，覆盖完整 pytest 套件。 | [覆盖率](testing/coverage.md) · [Python 类型检查](testing/coverage.md#python-类型检查) |
 
-Prettier 3.9.10 is locked as a devDependency, with `format` / `format:check` scripts for the source scope documented in [testing](testing.md#source-formatting). For 3.9.10 compatibility, one `format` call runs the official CLI twice, matching trusted-base coverage normalization; `format:check` remains direct. Recheck this compatibility on upgrades before removing the second passes, as described in testing. The mechanical baseline is applied; `format-check` now blocks through `quality:check` using the installed package binary and the same explicit globs/ignore rules. The byte-trusted `scripts/validation/coverage-policy.mjs` is explicitly excluded from formatting, with its policy and baseline pins unchanged.
+Chromium 步骤用 `npx playwright install --with-deps chromium` 安装浏览器和系统依赖，再执行 `npm run test:e2e`，总超时 10 分钟。
 
-The frontend checkout selects the actual PR head (or push SHA), so GitHub's synthetic PR merge commit is not counted as an additional oversized commit and the range endpoint trailers belong to the real head. The blocking change-budget step uses the same `QUALITY_BASE_REF` fallback and runs `diff:budget -- --range "$QUALITY_BASE_REF..HEAD"`. It checks each actual commit (including merged branches, using first-parent diffs) and the net base-to-HEAD diff independently. Limits, exclusions, exit codes and local opt-in `commit-msg` installation are described in [testing](testing.md#change-budgets). Both nonempty exception trailers must belong to each oversized commit; only the endpoint's trailers can waive the net range. Warnings record context, not authenticated approval. No PR labels or permanent history exemptions affect the result.
+## 比较基准
 
-On first adoption, the selected range can include existing oversized remediation history and fail. That failure is intentional evidence, not a reason to replace the base or claim historical compliance. Full fetched history remains required; a missing base/HEAD fails rather than skipping the check. Budget JSON is uploaded with `if: always()` from `artifacts/diff-budget/latest.json` as `diff-budget-evidence`, including budget failures. Early setup/tool failures may prevent JSON creation and are reported by the failed step.
+`QUALITY_BASE_REF` 用于提交预算、诊断与结构基线，以及后端改动文件类型检查。`COVERAGE_BASE_REF` 用于覆盖率门禁。两者在 PR 中使用 PR 基准 SHA，普通推送使用上次推送 SHA，初始推送回退到 `HEAD^`。
 
-CI runs the full frontend test inventory through `coverage:gate`. Local `npm test` and `test:coverage` use the same Vitest 5 projects: source tests first (5s per test, at most four workers), then infrastructure contracts (60s per test, at most two workers), with both caps limited by available CPUs. Isolation remains enabled. The coverage launcher does not supply global worker/timeout overrides. The standalone compatibility suite retains its own configuration. Frontend diff coverage normalizes trusted-base text only for format-clean current source; raw fallback, canonical deletion attribution and persisted comparison evidence follow the [coverage contracts](testing.md#test-runner-and-local-gates). The selected trusted base and coverage policy remain unchanged; backend comparison stays raw.
+前端显式检出实际 PR head 或推送 SHA，提交预算以真实的提交及其末端 trailer 为准。后端采用 checkout 的默认事件引用。使用缺失引用时，对应检查会失败。工作流沿用选定的比较基准，对诊断或结构基线首次引入不另外传入引导哈希。迁移或裁剪时查阅[诊断基线](testing/quality.md#typescript-诊断基线)与[结构基线](testing/structure.md)。
 
-The [i18n inventory](testing.md#i18n-inventory) runs locally as an advisory audit. The infrastructure suite exercises the scanner CLI against isolated fixtures. Repository findings carry no CI threshold.
+## 提示性检查
 
-The backend benchmark comparison in [testing](testing.md#manual-and-performance-checks) runs locally against saved reports. Median solve-time regressions generate advisory warnings. The infrastructure suite verifies the comparison CLI with fixture reports.
+前端的 `npm run lint:strict`、`npm run audit:types`，以及后端的 `python -m mypy` 均配置 `continue-on-error`。评审测量在构建和覆盖率步骤之后尝试读取现有产物，即使前序步骤失败也会执行。输入缺失时报告不可用项，测量步骤本身为提示性。[评审报告](testing/review.md#生成评审数据) · [严格 ESLint](testing/quality.md#默认和严格-eslint)
 
-The quality gate has six steps: diagnostic ratchet, full default lint, formatting check, structure ratchet, isolated infrastructure contracts and final guardrail tests. Structure contracts are required isolated suites. Protected files join the evidence hash inputs, including the formatter wrapper/configuration, `.gitignore` for untracked discovery (`--exclude-standard`) and formatter ignore/attributes files without conventional extensions, and actual identity/test-budget helpers. It remains separate from the full product suite. Frontend lint runs once per gate over the full scope without a per-file cache, so dependency/tsconfig changes cannot reuse stale typed findings. The optional standalone frontend changed-file CLI and its contracts remain maintained; CI does not invoke that duplicate check. The backend changed-file mypy step is unchanged. `audit:lint` remains a source-only compatibility command backed by a re-export of `eslint.config.js`; CI omits the redundant advisory lint run. Infrastructure contracts run separately from boundary tests that create temporary source fixtures. `tests/config/eslint-boundaries.test.ts` exercises the actual ESLint configuration with alias imports, relative extensionless imports, explicit TypeScript extensions and TSX files. It also runs real default CLI typed probes in a disposable project under ignored `artifacts/`, copying the owning configs unchanged: one CLI process checks two unsafe and two safe TS/TSX files, then a second confirms all-safe exit 0. Cleanup runs afterward. The resolver reads `tsconfig.app.json`, so `@/` and extensionless dependencies participate in architecture rules.
+国际化扫描、变异测试和后端性能比较可在本地独立执行。维护中的基础设施契约校验扫描和性能比较工具。[国际化清单](testing/i18n.md) · [变异测试](testing/mutation.md) · [性能比较](testing/browser.md#比较求解耗时)
 
-Feature patterns capture their internal paths. Additional permissions apply to specific editor components, orchestration hooks and integration tests; calculation domain modules and shared utilities still reject canvas dependencies. Recipe resources are flattened by a shared utility, avoiding a reverse dependency from the recipe store to the canvas feature.
+## 查看运行产物
 
-The workflow supplies `QUALITY_BASE_REF` and `COVERAGE_BASE_REF` from the pull-request base, the previous push commit, or `HEAD^` for an initial push. The quality gate passes that base to both diagnostic and structure ratchets unchanged. Diagnostic fingerprint v3 is the sole current identity. Git trust rejects new/replaced allowances while permitting strict monotonic v3 pruning and the one approved v2-to-v3 canonical hash pair documented in [testing](testing.md#test-runner-and-local-gates). That identity-only transition preserves all 923 diagnostic instances and reports `fingerprint-migration`, with zero removed diagnostics. Explicit hashes cannot authorize a different transition, metadata rewrite or additional allowance. The removed quality package-script hash only applied to first-introduction bootstrap; explicit bootstrap hashes remain supported when the trusted commit has no baseline. Coverage baseline and policy hash checks remain in place.
+| 产物名 | 来源 |
+|---|---|
+| `diff-budget-evidence` | `artifacts/diff-budget/latest.json` |
+| `quality-gate-evidence` | `artifacts/quality/latest` |
+| `frontend-coverage` | `artifacts/coverage-gate/latest` |
+| `backend-coverage` | `artifacts/coverage-gate/backend-latest` |
+| `review-metrics` | `artifacts/metrics/latest.json` |
+| `playwright-traces` | 失败时上传 `artifacts/playwright/test-results/**/trace.zip` 中已有的归档。 |
 
-The fixed identity bridge permits checks only for the exact approved v3 bytes against the exact approved v2 baseline. Other v2 trusted refs fail explicitly. Subsequent pruning requires a trusted commit containing v3; a pruned v3 baseline also fails against the approved old v2 ref. These limits apply to the real CI-selected base, including PRs whose base still contains v2. Do not change the workflow reference to force a pass. Remove the bridge once every supported trusted ref contains v3; the existing configHash normalization bridge remains separate and unchanged. Local migration verification is not evidence that hosted CI has passed.
-
-Quality evidence and frontend/backend coverage evidence are uploaded with `if: always()` from `artifacts/quality/latest`, `artifacts/coverage-gate/latest` and `artifacts/coverage-gate/backend-latest` respectively. See [testing](testing.md) for local setup, budgets and regression coverage.
-
-The Linux frontend job installs Chromium with system dependencies and runs the five blocking [workspace journeys](testing.md#chromium-workspace-journeys) in a 10-minute step. On failure, the `playwright-traces` artifact contains available trace archives.
-
-The structure baseline stores only excess production-source metrics; healthy growth remains allowed within 300 lines / 120 characters / zero long lines. Git trust permits strict monotonic pruning, including deletion/fix cleanup. The local `--expected-structure-baseline-sha256` quality option forwards explicit first-introduction trust to the structure tool when the selected commit lacks that baseline. It cannot replace or increase existing trusted debt; package scripts carry no permanent hash. The workflow supplies no bootstrap hash, so a real CI base predating adoption fails explicitly. Preserve that failure and the selected trusted ref. Candidate review, bootstrap and prune commands are in [testing](testing.md#structure-ratchet).
-
-Review metrics run after the existing build and coverage gate, reusing `dist/` and `artifacts/coverage-gate/latest/coverage/tests.json` with its matching summary. This step uses `continue-on-error: true`; it does not enter `quality:check` or rerun builds/tests. The existing `actions/upload-artifact@v4` uploads `artifacts/metrics/latest.json` with `if: always()`. Earlier failures yield explicit unavailable inputs when the metrics tool can run.
-
-The initial JS/CSS budget is advisory: fixed Node gzip level 9, maximum `floor(initial bytes × 1.02)`, with runtime and asset hashes in `scripts/validation/bundle-budget.json`. Exceeding it emits a CI warning and exits zero. Usage/output errors exit nonzero and remain advisory through the workflow. See [testing](testing.md#review-metrics) for source scope, provenance and local commands.
+除 Playwright trace 外，上传步骤始终尝试执行。某个检查在生成报告之前失败时，优先查看该步骤的日志。

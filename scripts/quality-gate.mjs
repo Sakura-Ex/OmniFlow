@@ -1,11 +1,14 @@
 import { spawn, execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { availableParallelism, totalmem } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { selectQualityTests } from './validation/quality-test-selection.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 let reportDirectory = path.join(root, 'artifacts/quality/latest')
+/** Run the selected quality checks and write their evidence under the output directory. */
 async function main() {
   const options = {
     base: process.env.QUALITY_BASE_REF || 'HEAD',
@@ -19,11 +22,15 @@ async function main() {
     '--expected-structure-baseline-sha256': 'structureHash',
     '--test': 'test',
   }
-  for (let i = 2; i < process.argv.length; i += 2) {
+  for (let i = 2; i < process.argv.length; i++) {
+    if (process.argv[i] === '--full') {
+      options.full = true
+      continue
+    }
     const name = names[process.argv[i]],
-      value = process.argv[i + 1]
+      value = process.argv[++i]
     if (!name || !value || value.startsWith('--'))
-      throw new Error(`Invalid quality-gate option: ${process.argv[i]}`)
+      throw new Error(`Invalid quality-gate option: ${process.argv[i - 1]}`)
     if (name === 'test') relatedTests.push(value)
     else options[name] = value
   }
@@ -54,9 +61,14 @@ async function main() {
     await readFile(path.resolve(root, file))
   }
   const started = performance.now()
+  // Parallel ESLint workers each load the typed project; leave room for the compiler and tests.
+  const memoryLimit = Math.min(totalmem(), process.constrainedMemory() || Infinity)
+  const wideRunner = availableParallelism() >= 12 && memoryLimit >= 16 * 1024 ** 3
+  /** Fingerprint gate inputs with SHA-256. */
   const digest = data => createHash('sha256').update(data).digest('hex')
+  /** Run Git at the candidate repository root. */
   const git = (...args) =>
-    execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }).trim()
+    execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })
   const protectedPaths = [
     'scripts/validation/type-diagnostic-baseline.json',
     'scripts/validation/type-diagnostic-ratchet.mjs',
@@ -74,6 +86,7 @@ async function main() {
     '.gitattributes',
     '.gitignore',
     'scripts/quality-gate.mjs',
+    'scripts/validation/quality-test-selection.mjs',
     'scripts/validation/changed-file-check.mjs',
     'eslint.config.js',
     'eslint.audit.config.js',
@@ -87,12 +100,12 @@ async function main() {
   ]
   for (const file of protectedPaths) await readFile(path.join(root, file))
   // Bind evidence to source and guardrail inputs, including untracked additions.
+  /** Fingerprint tracked inputs and protected files for the gate receipt. */
   async function captureInputs() {
     const files = [
       ...new Set([
         ...protectedPaths,
-        ...git('ls-files', '-z').split('\0'),
-        ...git('ls-files', '--others', '--exclude-standard', '-z').split('\0'),
+        ...git('ls-files', '--cached', '--others', '--exclude-standard', '-z').split('\0'),
       ]),
     ]
       .filter(
@@ -114,7 +127,67 @@ async function main() {
     )
   }
   const inputs = await captureInputs()
-  const head = git('rev-parse', 'HEAD')
+  const head = git('rev-parse', 'HEAD').trim()
+  const baseCommit = git(
+    'rev-parse',
+    '--verify',
+    '--end-of-options',
+    options.base + '^{commit}',
+  ).trim()
+  const changes = git('diff', '--name-status', '-z', '--no-renames', baseCommit, '--').split('\0')
+  const deleted = new Set()
+  const paths = new Set(
+    git('ls-files', '--others', '--exclude-standard', '-z').split('\0').filter(Boolean),
+  )
+  for (let i = 0; i < changes.length - 1; i += 2) {
+    paths.add(changes[i + 1])
+    if (changes[i] === 'D') deleted.add(changes[i + 1])
+  }
+  const selection = selectQualityTests([...paths])
+  const full = Boolean(options.full || selection.full || deleted.size)
+  const sourceFiles = selection.sourceFiles.filter(file => !deleted.has(file))
+  const selected = new Set([
+    ...relatedTests,
+    ...selection.configTests.filter(file => !deleted.has(file)),
+  ])
+  const launcherTest = 'tests/config/start-launcher.test.ts'
+  if (process.platform !== 'win32' && !relatedTests.includes(launcherTest))
+    selected.delete(launcherTest)
+  const sourceTests = sourceFiles.filter(file => /\.test\.tsx?$/.test(file))
+  for (const file of sourceTests) selected.add(file)
+  const implementations = sourceFiles.filter(file => !sourceTests.includes(file))
+  const allSource = [...paths].some(
+    file =>
+      /^(?:package(?:-lock)?\.json|(?:tsconfig[^/]*\.json|vitest\.config\.ts|vite\.config\.ts))$/.test(
+        file,
+      ) ||
+      (file.startsWith('src/') && (!/\.tsx?$/.test(file) || file.endsWith('.d.ts'))) ||
+      (file.startsWith('fixtures/') &&
+        !/\.tsx?$/.test(file) &&
+        !file.startsWith('fixtures/validation/')) ||
+      (deleted.has(file) && /^(?:src|tests\/helpers|fixtures)\//.test(file)),
+  )
+  if (implementations.length && !allSource) {
+    const { createVitest } = await import('vitest/node')
+    const runner = await createVitest({
+      root,
+      watch: false,
+      run: true,
+      related: implementations.map(file => path.resolve(root, file).replaceAll('\\', '/')),
+    })
+    try {
+      // Include infrastructure suites that import production code or its browser harness.
+      for (const spec of await runner.getRelevantTestSpecifications([
+        'src/',
+        'tests/config/geometry-',
+        'tests/config/node-geometry-observation',
+      ])) {
+        selected.add(path.relative(root, spec.moduleId).replaceAll('\\', '/'))
+      }
+    } finally {
+      await runner.close()
+    }
+  }
   const ratchetArgs = [
     'scripts/validation/type-diagnostic-ratchet.mjs',
     'check',
@@ -138,6 +211,7 @@ async function main() {
   )
   const formatterCli = path.resolve(root, 'node_modules/prettier', formatter.bin)
   const isolatedTests = [
+    'tests/config/diff-budget.test.ts',
     'tests/config/type-diagnostic-ratchet.test.ts',
     'tests/config/structure-ratchet.test.ts',
     'tests/config/quality-gate.test.ts',
@@ -146,10 +220,34 @@ async function main() {
     // only on Windows, since the suite deliberately skips unsupported platforms.
     ...(process.platform === 'win32' ? ['tests/config/start-launcher.test.ts'] : []),
   ]
+  const infrastructure = isolatedTests.filter(file => full || selected.has(file))
+  const guardrails = [...selected].filter(file => !isolatedTests.includes(file))
+  const requiredGuardrails = [
+    ...new Set([...(full ? ['tests/config/eslint-boundaries.test.ts'] : []), ...guardrails]),
+  ]
+  // A broad source change can exceed Windows' command-line limit with individual paths.
+  const runSourceDirectory =
+    allSource || guardrails.filter(file => file.startsWith('src/')).join(' ').length > 12000
+  const filters = [
+    ...(full ? ['tests/config'] : []),
+    ...(runSourceDirectory ? ['src'] : []),
+    ...guardrails.filter(
+      file =>
+        !(full && file.startsWith('tests/config/')) &&
+        !(runSourceDirectory && file.startsWith('src/')),
+    ),
+  ]
   const steps = [
     { id: 'type-ratchet', args: ratchetArgs },
     // Typed findings depend on other files and tsconfig contents, not just each file's bytes.
-    { id: 'source-lint', args: ['node_modules/eslint/bin/eslint.js', '.'] },
+    {
+      id: 'source-lint',
+      args: [
+        'node_modules/eslint/bin/eslint.js',
+        '.',
+        ...(wideRunner ? ['--concurrency', '3'] : []),
+      ],
+    },
     {
       id: 'format-check',
       args: [
@@ -163,12 +261,15 @@ async function main() {
     { id: 'structure-ratchet', args: structureArgs },
     {
       id: 'infrastructure-tests',
+      enabled: infrastructure.length > 0,
       report: 'infrastructure-tests.json',
-      requiredTests: isolatedTests,
+      requiredTests: infrastructure,
       args: [
         'node_modules/vitest/vitest.mjs',
         'run',
-        ...isolatedTests,
+        ...infrastructure,
+        // The other Vitest process owns the shared result and transformed-module caches.
+        ...(wideRunner ? ['--maxWorkers', '6', '--no-cache', '--no-fsModuleCache'] : []),
         '--reporter=default',
         '--reporter=json',
         `--outputFile=${path.join(output, 'infrastructure-tests.json')}`,
@@ -176,24 +277,22 @@ async function main() {
     },
     {
       id: 'guardrail-tests',
+      enabled: filters.length > 0,
       report: 'tests.json',
-      requiredTests: [
-        'tests/config/eslint-boundaries.test.ts',
-        ...relatedTests.filter(file => !isolatedTests.includes(file)),
-      ],
+      requiredTests: requiredGuardrails,
       args: [
         'node_modules/vitest/vitest.mjs',
         'run',
-        'tests/config',
-        ...relatedTests,
+        ...filters,
         ...isolatedTests.map(file => `--exclude=${file}`),
         '--reporter=default',
         '--reporter=json',
         `--outputFile=${path.join(output, 'tests.json')}`,
       ],
     },
-  ]
+  ].filter(step => step.enabled !== false)
 
+  /** Collect a child check’s exit status, output and elapsed time. */
   async function runStep(step) {
     const begin = performance.now()
     const chunks = []
@@ -225,10 +324,13 @@ async function main() {
     }
   }
 
-  // Infrastructure tests use isolated repositories or child-process harnesses. Boundary tests
-  // create real source fixtures, so those run only after repository scans end.
-  const results = await Promise.all(steps.slice(0, -1).map(runStep))
-  results.push(await runStep(steps.at(-1)))
+  // Custom suites may touch the checkout. Run those after the scans, as on smaller runners.
+  const deferGuardrails = !wideRunner || relatedTests.length > 0
+  const results = await Promise.all(
+    steps.filter(step => !deferGuardrails || step.id !== 'guardrail-tests').map(runStep),
+  )
+  const deferred = steps.find(step => deferGuardrails && step.id === 'guardrail-tests')
+  if (deferred) results.push(await runStep(deferred))
   for (const step of steps.filter(item => item.report)) {
     const tests = results.find(item => item.id === step.id)
     try {
@@ -261,6 +363,13 @@ async function main() {
     createdAt: new Date().toISOString(),
     head,
     base: options.base,
+    testSelection: {
+      mode: full ? 'full-guardrails' : 'affected',
+      baseCommit,
+      paths: [...paths].sort(),
+      allSource: runSourceDirectory,
+      selectedTests: [...selected].sort(),
+    },
     status:
       results.every(step => step.status === 'pass') && changedDuringRun.length === 0
         ? 'pass'
@@ -269,7 +378,7 @@ async function main() {
     fastTargetMs: 10000,
     fastTargetMet: durationMs < 10000,
     scope:
-      'One uncached full default L1 type-aware lint, strict TypeScript and structure ratchets, formatting check, maintained guardrail tests and explicitly selected related tests; not the full product suite.',
+      'Full type-aware lint, type and structure ratchets, formatting, and tests recorded in testSelection.',
     inputs,
     changedDuringRun,
     steps: results,

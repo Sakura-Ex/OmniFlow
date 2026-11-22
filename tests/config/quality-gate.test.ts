@@ -110,10 +110,12 @@ it.each([false, true])(
   'binds six gate steps, bootstrap trust and required evidence (tamper=%s)',
   tamper => {
     const fixture = mkdtempSync(path.join(os.tmpdir(), 'omniflow quality '))
+    /** Write a file beneath the isolated quality-gate checkout. */
     const write = (file: string, text: string) => {
       mkdirSync(path.dirname(path.join(fixture, file)), { recursive: true })
       writeFileSync(path.join(fixture, file), text)
     }
+    /** Run Git with the fixture’s local settings. */
     const git = (...args: string[]) =>
       execFileSync(
         'git',
@@ -141,6 +143,7 @@ it.each([false, true])(
         'scripts/validation/production-source-paths.mjs',
         'scripts/validation/get-state-calls.mjs',
         'scripts/quality-gate.mjs',
+        'scripts/validation/quality-test-selection.mjs',
         'scripts/validation/changed-file-check.mjs',
         'scripts/format-source.mjs',
         'scripts/validation/test-execution-budget.mts',
@@ -211,13 +214,13 @@ it.each([false, true])(
       git('init', '--quiet')
       git('add', '.', ':!scripts/validation/structure-baseline.json')
       git('commit', '--quiet', '-m', 'fixture before structure adoption')
-      const run = (hash?: string) => {
+      git('tag', 'fixture-base')
+      /** Execute the quality gate and capture its result. */
+      const run = (hash?: string, base = 'fixture-base') => {
         const result = spawnSync(
           process.execPath,
           [
             'scripts/quality-gate.mjs',
-            '--base',
-            'HEAD',
             '--output',
             'artifacts/result',
             ...(hash ? ['--expected-structure-baseline-sha256', hash] : []),
@@ -225,7 +228,11 @@ it.each([false, true])(
           {
             cwd: fixture,
             encoding: 'utf8',
-            env: { ...process.env, QUALITY_CONTRACT_MODE: tamper ? 'tamper' : '' },
+            env: {
+              ...process.env,
+              QUALITY_BASE_REF: base,
+              QUALITY_CONTRACT_MODE: tamper ? 'tamper' : '',
+            },
           },
         )
         const report = JSON.parse(
@@ -242,7 +249,7 @@ it.each([false, true])(
         )
       }
       const result = run(hash)
-      expect(result.code).toBe(tamper ? 1 : 0)
+      expect(result.code, JSON.stringify(result.report.steps)).toBe(tamper ? 1 : 0)
       expect(result.report.steps.map(step => step.id)).toEqual([
         'type-ratchet',
         'source-lint',
@@ -254,6 +261,13 @@ it.each([false, true])(
       const structure = result.report.steps.find(step => step.id === 'structure-ratchet')
       expect(structure.status).toBe('pass')
       expect(structure.command).toContain(hash)
+      for (const id of ['structure-ratchet', 'type-ratchet']) {
+        const args = result.report.steps.find(step => step.id === id).command
+        expect(args[args.indexOf('--base') + 1]).toBe('fixture-base')
+      }
+      expect(
+        JSON.parse(readFileSync(path.join(fixture, 'artifacts/result/structure.json'), 'utf8')),
+      ).toMatchObject({ status: 'pass', trust: 'explicit-bootstrap-hash' })
       const format = result.report.steps.find(step => step.id === 'format-check')
       expect(format.command.slice(1)).toEqual([
         path.join(fixture, 'node_modules/prettier/bin/prettier.cjs'),
@@ -263,6 +277,10 @@ it.each([false, true])(
         'scripts/**/*.{mjs,mts,ts}',
       ])
       const infrastructure = result.report.steps.find(step => step.id === 'infrastructure-tests')
+      expect(infrastructure.requiredSuites).toContainEqual({
+        file: 'tests/config/diff-budget.test.ts',
+        executedAssertions: 1,
+      })
       expect(infrastructure.requiredSuites).toContainEqual({
         file: 'tests/config/structure-ratchet.test.ts',
         executedAssertions: tamper ? 0 : 1,
@@ -274,12 +292,23 @@ it.each([false, true])(
       )
       if (tamper) expect(infrastructure.status).toBe('fail')
       else {
-        write('src/healthy.ts', 'store.getState()\n')
-        const growth = run(hash)
-        expect(growth.code).toBe(1)
-        expect(growth.report.steps.find(step => step.id === 'structure-ratchet').status).toBe(
-          'fail',
-        )
+        git('add', 'scripts/validation/structure-baseline.json')
+        git('commit', '--quiet', '-m', 'fixture with trusted baseline')
+        write('README.md', 'fixture documentation\n')
+        const docsOnly = run(undefined, 'HEAD')
+        expect(docsOnly.code).toBe(0)
+        expect(docsOnly.report.steps.map(step => step.id)).toEqual([
+          'type-ratchet',
+          'source-lint',
+          'format-check',
+          'structure-ratchet',
+        ])
+        write('scripts/validation/diff-budget.mjs', 'export {}\n')
+        const budget = run(undefined, 'HEAD')
+        expect(budget.code).toBe(0)
+        expect(budget.report.steps.at(-1).requiredSuites).toEqual([
+          { file: 'tests/config/diff-budget.test.ts', executedAssertions: 1 },
+        ])
       }
     } finally {
       rmSync(fixture, { recursive: true, force: true })
