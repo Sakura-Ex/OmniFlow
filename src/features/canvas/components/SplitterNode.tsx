@@ -1,26 +1,17 @@
-import { InspectNetworkButton } from '@/features/calculation/components/InspectNetworkButton'
 import { translateDiagnostic } from '@/common/i18n/translateDiagnostic'
 import { categoryDisplayName } from '@/common/i18n/resourceLabels'
 import { t, useTranslation } from '@/common/i18n'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
 import { resolveCategoryDef } from '@/features/recipe/recipe.endpointNorm'
 import { Icon } from '@/common/components/Icon'
-import { stripCalculationResults } from '@/common/utils/calculationState'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo } from 'react'
 import { Handle, Position, useUpdateNodeInternals, type NodeProps } from 'reactflow'
-import { SplitterNodeDataSchema, type SplitterNodeData } from '@/common/schemas/splitter.schema'
 import { generateId } from '@/common/utils/id'
 import { useNodeData } from '@/features/canvas/contexts/NodeDataContext'
 import { classNames } from '@/common/components/classNames'
 import styles from './SplitterNode.module.css'
 import { useNodeDisplayStore } from '@/features/settings/nodeDisplay.store'
-import { NodeDetails } from './nodes/NodePresentation'
 import { splitterGeometrySignature } from '../nodeGeometry'
-import {
-  normalizeSplitterWeights,
-  splitterAllocationKey,
-  splitterWeightDrafts,
-} from '../splitterWeights'
 import { NodeFrame, NodeHeader, NodeResourceLayout } from './nodes/NodeFrame'
 import { NodeCategoryHeading, NodeResourceIdentity, NodeResourceRow } from './NodeResource'
 import { useSettingsStore } from '@/features/settings/settings.store'
@@ -29,6 +20,9 @@ import { defaultResourceUnit } from '@/common/units/defaults'
 import { buildUnitSuffix } from '@/features/resource-registry/registry.units'
 import { buildResourceId } from '@/common/utils/resourceId'
 import { formatOpExRate } from '@/common/utils/format'
+import { InspectNetworkButton } from '@/features/calculation/components/InspectNetworkButton'
+import { NodeDetails } from './nodes/NodePresentation'
+import { useSplitterDraft, type SplitterNodeDataWithThroughputs } from './useSplitterDraft'
 
 /**
  * Edit branch ratios together while retaining the last valid allocation on the canvas.
@@ -37,10 +31,7 @@ import { formatOpExRate } from '@/common/utils/format'
  * @param props.data - Serializable allocation and verified port throughputs.
  * @returns Compact allocation card with an atomic, schema-validated draft.
  */
-export function SplitterNode({
-  id,
-  data,
-}: NodeProps<SplitterNodeData & { port_throughputs?: Record<string, number> }>) {
+export function SplitterNode({ id, data }: NodeProps<SplitterNodeDataWithThroughputs>) {
   useTranslation()
   const displayMode = useNodeDisplayStore(state => state.mode)
   const { updateNodeData } = useNodeData()
@@ -50,22 +41,21 @@ export function SplitterNode({
   const entries = useGlobalResourceTable(state => state.entries)
   const environment = useSettingsStore(state => state.units)
   const units = useMemo(() => new UnitSystem(environment), [environment])
-  const [advanced, setAdvanced] = useState(false)
-  const [dirty, setDirty] = useState(false)
-  const [draft, setDraft] = useState(() => stripCalculationResults(data))
-  const [error, setError] = useState('')
-  const allocationKey = splitterAllocationKey(data.outputs)
-  const [retainedWeights, setRetainedWeights] = useState(() => ({
-    key: allocationKey,
-    values: splitterWeightDrafts(data.outputs),
-  }))
-  const committedWeights =
-    retainedWeights.key === allocationKey
-      ? retainedWeights.values
-      : splitterWeightDrafts(data.outputs)
-  const [weights, setWeights] = useState(committedWeights)
-  const shownWeights = dirty || advanced ? weights : committedWeights
-  const shown = dirty || advanced ? draft : data
+  const {
+    advanced,
+    dirty,
+    error,
+    shown,
+    shownWeights,
+    normalized,
+    weightError,
+    change,
+    changeWeight,
+    setResource,
+    toggleAdvanced,
+    cancel,
+    save,
+  } = useSplitterDraft({ id, data, updateNodeData })
   const category = resolveCategoryDef(shown.input.category, categories, overrides)
   const handleSignature = splitterGeometrySignature(
     shown.input.portId,
@@ -73,110 +63,6 @@ export function SplitterNode({
     data.outputs.map(output => output.portId),
   )
   useEffect(() => updateNodeInternals(id), [id, handleSignature, updateNodeInternals])
-  /**
-   * Stage an edited splitter definition and mark it dirty.
-   * @param next - Replacement draft definition for the splitter.
-   */
-  const change = (next: SplitterNodeData) => {
-    if (!dirty && !advanced) setWeights(committedWeights)
-    setDraft(next)
-    setDirty(true)
-    setError('')
-  }
-  /**
-   * Stage a branch weight while retaining the current splitter definition.
-   * @param portId - Stable output port ID.
-   * @param value - Raw weight text, retained until draft validation.
-   */
-  const changeWeight = (portId: string, value: string) => {
-    if (!dirty && !advanced) setDraft(stripCalculationResults(data))
-    setWeights({ ...shownWeights, [portId]: value })
-    setDirty(true)
-    setError('')
-  }
-  /**
-   * Apply the chosen resource field across the splitter ports.
-   * @param field - Resource identity field to edit.
-   * @param value - New resource ID or category, according to field.
-   * @returns No value.
-   */
-  const setResource = (field: 'id' | 'category', value: string) =>
-    change({
-      ...shown,
-      input: { ...shown.input, [field]: value },
-      outputs: shown.outputs.map(output => ({ ...output, [field]: value })),
-    })
-  /** Close the draft with the committed definition and its displayed weights.
-   * @param next - Validated splitter definition after save or cancellation.
-   * @param values - Weight text corresponding to the committed outputs.
-   */
-  const closeEditor = (next: SplitterNodeData, values: Record<string, string>) => {
-    setDraft(next)
-    setWeights(values)
-    setDirty(false)
-    setAdvanced(false)
-    setError('')
-  }
-  /** Restore committed splitter values and clear the draft state.
-   * @returns No value.
-   */
-  const cancel = () => closeEditor(stripCalculationResults(data), committedWeights)
-  const normalized = normalizeSplitterWeights(
-    shown.outputs.map(output => {
-      const value = shownWeights[output.portId] ?? '0'
-      return value.trim() ? Number(value) : NaN
-    }),
-  )
-  const weightError = normalized.ok
-    ? ''
-    : t(
-        normalized.reason === 'zero'
-          ? 'canvas.weights_zero'
-          : normalized.reason === 'precision'
-            ? 'canvas.weights_precision'
-            : 'canvas.weights_invalid',
-      )
-  /** Validate and commit the normalized weights and splitter definition. */
-  const save = () => {
-    if (!normalized.ok) {
-      setError(weightError)
-      return
-    }
-    const weightsChanged =
-      shown.outputs.length !== data.outputs.length ||
-      shown.outputs.some(
-        (output, index) =>
-          output.portId !== data.outputs[index]?.portId ||
-          shownWeights[output.portId] !== committedWeights[output.portId],
-      )
-    const next = {
-      ...stripCalculationResults(shown),
-      outputs: shown.outputs.map((output, index) => ({
-        ...output,
-        ratio: weightsChanged ? normalized.ratios[index] : output.ratio,
-      })),
-    }
-    const parsed = SplitterNodeDataSchema.safeParse(next)
-    if (!parsed.success) {
-      setError(
-        parsed.error.issues
-          .map(issue =>
-            issue.message === 'Splitter ratios must sum to one'
-              ? t('canvas.ratios_must_total_100')
-              : issue.message,
-          )
-          .join('; '),
-      )
-      return
-    }
-    updateNodeData(id, parsed.data)
-    const values = Object.fromEntries(
-      shown.outputs.map(output => [output.portId, shownWeights[output.portId] ?? '0']),
-    )
-    setRetainedWeights({ key: splitterAllocationKey(parsed.data.outputs), values })
-    closeEditor(parsed.data, values)
-  }
-  const inputRate = data.port_throughputs?.[data.input.portId]
   const resourceName =
     entries[buildResourceId(shown.input.category, shown.input.id)]?.displayName || shown.input.id
   const expression =
@@ -191,6 +77,7 @@ export function SplitterNode({
    */
   const rate = (value: number | undefined) =>
     value === undefined ? '—' : formatOpExRate(units.fromRate(value, expression, 'rate_per_sec'))
+  const inputRate = data.port_throughputs?.[data.input.portId]
   return (
     <NodeFrame className={styles.node} mode={displayMode}>
       <NodeHeader
@@ -240,14 +127,7 @@ export function SplitterNode({
               aria-label={t('canvas.splitter_settings')}
               aria-expanded={advanced}
               title={t('canvas.resource_throughput_limit_and_branches')}
-              onClick={() => {
-                if (!dirty) {
-                  setDraft(stripCalculationResults(data))
-                  setWeights(committedWeights)
-                }
-                setAdvanced(!advanced)
-                setError('')
-              }}
+              onClick={toggleAdvanced}
             >
               <Icon name="settings" size={15} />
             </button>
