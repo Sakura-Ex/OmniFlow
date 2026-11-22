@@ -14,6 +14,10 @@ export function useClickOutside(
 ) {
   useEffect(() => {
     if (!enabled) return
+    /**
+     * Notify the caller when the event target lies outside the referenced element.
+     * @param e - Document pointer event.
+     */
     const handleClick = (e: MouseEvent) => {
       if (ref.current?.contains(e.target as Node)) return
       const portal =
