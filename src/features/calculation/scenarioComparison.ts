@@ -62,6 +62,12 @@ export function compareScenarioObjectives(
     documentKey(baseline.model.environment) === documentKey(candidate.model.environment) &&
     documentKey(objectiveDefinitions(baseline.model)) ===
       documentKey(objectiveDefinitions(candidate.model))
+  /**
+   * Find and evaluate the named objective for a calculated scenario.
+   * @param calculation - Compiled scenario and its verified response.
+   * @param id - Stable objective ID to evaluate.
+   * @returns Normalized objective value, or null if unavailable or nonfinite.
+   */
   const value = (calculation: ScenarioCalculation, id: string) => {
     const objective = calculation.model.request.objectives.find(item => item.id === id)
     if (!objective || !calculation.response.solution) return null
@@ -152,6 +158,10 @@ export async function runScenarioComparison(options: {
     }),
   )
   const result: ScenarioComparisonRun = { status: 'complete', objectives: [] }
+  /**
+   * Return an empty objective comparison on cancellation.
+   * @returns Cancelled result with no comparable objectives.
+   */
   const cancelled = (): ScenarioComparisonRun => ({ status: 'cancelled', objectives: [] })
   for (const [index, model] of models.entries()) {
     if (!options.isCurrent()) return cancelled()
@@ -240,6 +250,11 @@ export function compareScenarioQuantities(
   baseline: ScenarioCalculation,
   candidate: ScenarioCalculation,
 ): ScenarioQuantityComparison[] {
+  /**
+   * Index human-readable quantities for the compiled scenario.
+   * @param calculation - Compiled model and response for one scenario.
+   * @returns Quantity descriptions keyed by their stable IDs.
+   */
   const describe = (calculation: ScenarioCalculation) => {
     const labels = constraintTrialQuantities(calculation.model)
     return new Map(

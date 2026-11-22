@@ -123,6 +123,10 @@ export async function runParameterScan(options: {
     values,
     points: [],
   }
+  /**
+   * Discard partial points when returning a cancelled scan.
+   * @returns Cancelled result carrying the scan definition and no points.
+   */
   const cancelled = (): ParameterScanRun => ({ ...result, status: 'cancelled', points: [] })
   for (const [index, value] of values.entries()) {
     if (!options.isCurrent()) return cancelled()

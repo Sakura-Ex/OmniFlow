@@ -12,6 +12,10 @@ import { portKey } from '@/common/utils/portAddress'
 
 const machinePort = portKey('machine', 'ore')
 const sourcePort = portKey('source', 'out')
+/**
+ * Build an editable graph fixture with a machine and its planning inputs.
+ * @returns Fresh graph inputs, unit environment, and planning configuration.
+ */
 const inputs = (): PlanningInputs => ({
   nodes: [
     {
