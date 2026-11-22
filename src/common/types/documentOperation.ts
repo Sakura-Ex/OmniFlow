@@ -11,7 +11,13 @@ export type RequestDocumentEdit = (
 ) => DocumentEditAdmission
 /** A prepared commit must be handed back synchronously after its final external read. */
 export interface AuthorizedDocumentOperation<T> {
+  /**
+   * Prepare an authorized document commit asynchronously.
+   * @param ready - Callback that receives the prepared synchronous commit.
+   * @returns Promise that settles when preparation finishes.
+   */
   prepare: (ready: (commit: () => T) => void) => Promise<void>
+  /** Verify operation lifetime and document identity immediately before authorization or commit. */
   verify: () => void
   signal?: AbortSignal
   authorizeFirst?: boolean

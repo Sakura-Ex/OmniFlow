@@ -57,7 +57,23 @@ export interface ResolvedResourceProps {
  * per-resource overrides, entries, and property resolution.
  */
 export interface GlobalResourceTableState {
+  /**
+   * Apply the supplied registry snapshot as current state.
+   * @param snapshot - Registry snapshot to apply.
+   */
+  /**
+   * Apply the supplied registry snapshot as current state.
+   * @param snapshot - Registry snapshot to apply.
+   */
   apply: (snapshot: Pick<GlobalResourceTableState, 'categories' | 'overrides' | 'entries'>) => void
+  /**
+   * Restore the supplied snapshot during document rollback or recovery.
+   * @param snapshot - Registry snapshot to restore.
+   */
+  /**
+   * Restore the supplied snapshot during document rollback or recovery.
+   * @param snapshot - Registry snapshot to restore.
+   */
   restore: (
     snapshot: Pick<GlobalResourceTableState, 'categories' | 'overrides' | 'entries'>,
   ) => void

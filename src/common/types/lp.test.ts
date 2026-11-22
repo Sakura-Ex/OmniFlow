@@ -21,7 +21,15 @@ const models = z
 const responses = z
   .array(z.object({ id: z.string(), response: LPResponseSchema }))
   .parse(JSON.parse(responseJson))
+/**
+ * Clone the solver request fixture for independent mutation.
+ * @returns Deep copy of the solver request.
+ */
 const requestFixture = () => structuredClone(models[0].request)
+/**
+ * Clone the solver response fixture for independent mutation.
+ * @returns Deep copy of the solver response.
+ */
 const responseFixture = () => structuredClone(responses[0].response)
 
 describe('cross-language sparse LP fixtures', () => {
