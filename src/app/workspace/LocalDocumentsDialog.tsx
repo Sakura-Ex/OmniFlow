@@ -126,13 +126,15 @@ export function LocalDocumentsDialog({
       }
     }
   }
-  const visible =
-    mode === 'recent'
-      ? records
-          .filter(record => record.openedAt !== null)
-          .sort((a, b) => b.openedAt!.localeCompare(a.openedAt!) || a.id.localeCompare(b.id))
-      : records
-  const selected = visible.find(record => record.id === selectedId)
+  const visible = records.flatMap(record => {
+    const timestamp = mode === 'recent' ? record.openedAt : record.updatedAt
+    return timestamp === null ? [] : [{ record, timestamp }]
+  })
+  if (mode === 'recent')
+    visible.sort(
+      (a, b) => b.timestamp.localeCompare(a.timestamp) || a.record.id.localeCompare(b.record.id),
+    )
+  const selected = visible.find(({ record }) => record.id === selectedId)?.record
   const validName = name.trim().length > 0 && name.trim().length <= 200
   /**
    * Format a persisted document timestamp for the current locale.
@@ -219,10 +221,9 @@ export function LocalDocumentsDialog({
               {selectedId && !selected && (
                 <option value={selectedId}>{t('localDocument.missing')}</option>
               )}
-              {visible.map((record, index) => (
+              {visible.map(({ record, timestamp }, index) => (
                 <option key={record.id} value={record.id}>
-                  {index + 1}. {record.name} ·{' '}
-                  {date(mode === 'recent' ? record.openedAt! : record.updatedAt)}
+                  {index + 1}. {record.name} · {date(timestamp)}
                 </option>
               ))}
             </select>
