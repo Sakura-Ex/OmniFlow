@@ -149,6 +149,41 @@ it.each(['category', 'override'] as const)(
   },
 )
 
+it('releases the guard when each override key returns to its stored value without a transaction', () => {
+  const registry = useGlobalResourceTable.getState()
+  registry.setOverride('energy:reserve', { unit_override: 'EU' })
+  const original = useGlobalResourceTable.getState()
+  const close = vi.fn()
+  const view = mount(<Page theme="light" toggleTheme={vi.fn()} onClose={close} />)
+  click(button(t('settings.resources')))
+  click(button(t('editor.overrides')))
+  const assets = Array.from(
+    document.querySelectorAll<HTMLInputElement>(`input[placeholder="${t('editor.assetId')}"]`),
+  )
+  const energy = fixtureValue(assets.find(field => field.value === 'thermal_rf'))
+  const stress = fixtureValue(assets.find(field => field.value === 'create_su'))
+  act(() => stress.focus())
+  change(stress, '')
+  act(() => energy.focus())
+  change(energy, 'reserve')
+  key(energy, 'Enter')
+  expect(required('[role="alert"]').textContent).toBe(t('editor.overrideExists'))
+  change(energy, ' thermal_rf ')
+  act(() => energy.blur())
+  expect.soft(energy.value).toBe('thermal_rf')
+  expect.soft(document.querySelector('[role="alert"]')).toBeNull()
+  expect(stress.value).toBe('')
+  expect(unloadPrevented()).toBe(true)
+  change(stress, 'create_su')
+  key(stress, 'Enter')
+  expect(unloadPrevented()).toBe(false)
+  expect(useGlobalResourceTable.getState()).toBe(original)
+  expect(history.canUndo).toBe(false)
+  click(button(t('settings.back')))
+  expect(close).toHaveBeenCalledOnce()
+  view.unmount()
+})
+
 it.each(Object.entries(requests))(
   'clean %s calls the current owner without confirmation',
   (_, request) => {

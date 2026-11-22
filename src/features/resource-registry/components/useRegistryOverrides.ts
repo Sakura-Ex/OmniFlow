@@ -32,6 +32,17 @@ export function useRegistryOverrides(
     }))
   }
 
+  /** Discard the identifier text for one row, preserving edits to other rows.
+   * @param key - Override whose pending identifier has been resolved.
+   */
+  const discardKeyEdit = (key: string) => {
+    setOvEdits(prev => {
+      const next = { ...prev }
+      Reflect.deleteProperty(next, key)
+      return next
+    })
+  }
+
   /**
    * Delete a resource override from the draft registry.
    * @param key - Override key to remove.
@@ -42,11 +53,7 @@ export function useRegistryOverrides(
       Reflect.deleteProperty(next, key)
       return { ...prev, overrides: next }
     })
-    setOvEdits(prev => {
-      const next = { ...prev }
-      Reflect.deleteProperty(next, key)
-      return next
-    })
+    discardKeyEdit(key)
   }
 
   /**
@@ -81,7 +88,11 @@ export function useRegistryOverrides(
       return
     }
     const newKey = buildResourceId(edit.cat.trim(), edit.asset.trim())
-    if (newKey === tempKey) return
+    if (newKey === tempKey) {
+      discardKeyEdit(tempKey)
+      setError('')
+      return
+    }
     if (Object.hasOwn(draft.overrides, newKey)) {
       setError(t('editor.overrideExists'))
       return
