@@ -39,6 +39,7 @@ import { portIdentity } from '@/common/utils/ports'
 import { formatOpExRate } from '@/common/utils/format'
 import { buildResourceId } from '@/common/utils/resourceId'
 import { buildUnitSuffix } from '@/features/resource-registry/registry.units'
+import { classNames } from '@/common/components/classNames'
 import styles from './EndpointNode.module.css'
 import { groupPortsByCategory } from '../groupPortsByCategory'
 import { resourceGeometrySignature } from '../nodeGeometry'
@@ -110,28 +111,24 @@ function EndpointResourceRow(props: EndpointResourceRowProps) {
   const [invalid, setInvalid] = useState(false)
   const errorId = useId()
   const cancelBlur = useRef(false)
+  const hasGoal = boundary?.kind === 'delivery' && ['at_least', 'exact'].includes(boundary.mode)
   const quantity =
-    boundary?.kind === 'source'
-      ? boundary.capacity
-      : boundary?.kind === 'delivery' && ['at_least', 'exact'].includes(boundary.mode)
-        ? boundary.amount
-        : null
-  const editable = editableFlow && quantity !== null && quantity !== undefined
+    boundary?.kind === 'source' ? boundary.capacity : hasGoal ? boundary.amount : null
+  const editable = editableFlow && quantity != null
+  /**
+   * Format a boundary amount in the active unit expression.
+   * @param amount - Canonical flow rate or quantity, according to the current port semantics.
+   * @returns Numeric display text for the current unit expression.
+   */
   const display = (amount: number) =>
     formatOpExRate(
       editableFlow
         ? units.fromRate(amount, expression, 'rate_per_sec')
         : amount / units.registry.normalize(expression).scale,
     )
-  const missing =
-    boundary?.kind === 'delivery' &&
-    ['at_least', 'exact'].includes(boundary.mode) &&
-    actual !== undefined
-      ? Math.max(0, boundary.amount - actual)
-      : 0
+  const missing = hasGoal && actual !== undefined ? Math.max(0, boundary.amount - actual) : 0
   const insufficient = missing > Math.max(1, quantity ?? 0) * 1e-7
   const verified = status === 'success' || status === 'feasible'
-  const hasGoal = boundary?.kind === 'delivery' && ['at_least', 'exact'].includes(boundary.mode)
   const met =
     actual !== undefined &&
     hasGoal &&
@@ -164,6 +161,7 @@ function EndpointResourceRow(props: EndpointResourceRowProps) {
           ? t('canvas.targetUnverified')
           : ''
   const title = `${actualDescription}${outcomeDescription ? ` · ${outcomeDescription}` : ''}${editable ? `；${fieldLabel} ${display(quantity)} ${suffix}` : ''}${verified && insufficient ? t('canvas.shortfall', { p0: display(missing), p1: suffix }) : ''}`
+  /** Validate and commit the edited quantity unless blur was cancelled. */
   const confirm = () => {
     if (cancelBlur.current) {
       cancelBlur.current = false
@@ -186,7 +184,7 @@ function EndpointResourceRow(props: EndpointResourceRowProps) {
     }
   }
   const condition = editable ? (
-    <label className={`${styles.field} ${invalid ? styles.insufficient : ''}`} title={fieldLabel}>
+    <label className={classNames(styles.field, invalid && styles.insufficient)} title={fieldLabel}>
       <span aria-hidden="true">{relation}</span>
       <input
         type="text"
@@ -219,13 +217,13 @@ function EndpointResourceRow(props: EndpointResourceRowProps) {
   ) : undefined
   return (
     <NodeResourceRow
-      className={`${styles.port}${editable ? ` ${styles.editablePort}` : ''}`}
+      className={classNames(styles.port, editable && styles.editablePort)}
       mode={props.mode}
       style={{ '--port-color': props.color } as CSSProperties}
       identity={props.identity}
       actual={
         <div
-          className={`${styles.quantities} nodrag nopan`}
+          className={classNames(styles.quantities, 'nodrag nopan')}
           data-editable={editable || undefined}
           onClick={event => event.stopPropagation()}
         >
@@ -296,6 +294,10 @@ export function EndpointNode({
       : modes.every(mode => mode === modes[0])
         ? modes[0]
         : 'mixed'
+  /**
+   * Rebuild compatible flow boundaries for the selected endpoint mode.
+   * @param mode - New endpoint mode to commit through the shared policy converter.
+   */
   const changeMode = (mode: EndpointMode) => {
     if (hasNonFlow) return
     const boundaries: Record<string, Boundary> = {}
@@ -319,14 +321,14 @@ export function EndpointNode({
   }, [id, role, handleSignature, updateNodeInternals])
   return (
     <NodeFrame
-      className={`${styles.card} ${supply ? styles.supply : styles.demand}`}
+      className={classNames(styles.card, supply ? styles.supply : styles.demand)}
       mode={displayMode}
     >
       <NodeHeader
         title={supply ? t('canvas.source') : t('canvas.target')}
         controls={
           <div
-            className={`${styles.mode} nodrag nopan`}
+            className={classNames(styles.mode, 'nodrag nopan')}
             title={
               hasNonFlow ? t('canvas.contains_capacity_or_state_ports_use_advanced') : undefined
             }
@@ -370,7 +372,7 @@ export function EndpointNode({
         actions={
           <>
             <button
-              className={`${styles.iconButton} nodrag nopan`}
+              className={classNames(styles.iconButton, 'nodrag nopan')}
               onClick={() => onEdit(id, role, data)}
               title={t('canvas.edit_resources')}
               aria-label={t('canvas.edit_resources')}
@@ -378,7 +380,7 @@ export function EndpointNode({
               <Icon name="settings" size={15} />
             </button>
             <button
-              className={`${styles.iconButton} nodrag nopan`}
+              className={classNames(styles.iconButton, 'nodrag nopan')}
               onClick={() => openPlanning(id)}
               title={supply ? t('canvas.supply_settings') : t('canvas.demand_settings')}
               aria-label={supply ? t('canvas.supply_settings') : t('canvas.demand_settings')}

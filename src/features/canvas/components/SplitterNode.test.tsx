@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, useLayoutEffect, useRef } from 'react'
 import ReactFlow from 'reactflow'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, assert, beforeEach, expect, it, vi } from 'vitest'
 import { button, change, click, key, mount, required } from '../../../../tests/helpers/reactDom'
 import { t } from '@/common/i18n'
 import type { GraphNodeOf } from '@/common/types/graphNode'
@@ -111,16 +111,42 @@ function Harness() {
   )
 }
 
+/**
+ * Build the accessible selector for one branch weight.
+ * @param branch - One-based branch number used in the accessible label.
+ * @returns A CSS selector identifying the branch's input.
+ */
 const fieldSelector = (branch: number) =>
   `input[aria-label="${t('canvas.branch_weight', { p0: branch })}"]`
+/**
+ * Locate the requested branch’s weight input.
+ * @param branch - One-based number of the branch to edit.
+ * @returns The branch's weight input.
+ */
 const weight = (branch: number) => required<HTMLInputElement>(fieldSelector(branch))
+/**
+ * Find the button that commits splitter edits.
+ * @returns The save button for the splitter editor.
+ */
 const save = () => button(t('canvas.save'))
+/**
+ * Find the control that opens splitter settings.
+ * @returns The button that opens splitter settings.
+ */
 const settings = () =>
   required<HTMLButtonElement>(`button[aria-label="${t('canvas.splitter_settings')}"]`)
+/**
+ * Read the rendered source handle identities for a splitter.
+ * @returns Source handle IDs read from the rendered splitter.
+ */
 const handleIds = () =>
   Array.from(document.querySelectorAll(`.react-flow__handle.source[data-nodeid="${id}"]`), handle =>
     handle.getAttribute('data-handleid'),
   )
+/**
+ * Build the selector for the advanced settings region.
+ * @returns A CSS selector for the advanced settings section.
+ */
 const advancedSelector = () => `section[aria-label="${t('canvas.advanced_splitter_settings')}"]`
 
 /** Read the allocation and persistent port identities from the real document owner.
@@ -220,7 +246,7 @@ it('exposes the added branch as a connection source only after saving the draft'
   click(save())
   expect(weight(3).value).toBe('25')
   const portId = allocation()[2]?.[0]
-  expect(portId).toBeTruthy()
+  assert.isOk(portId, 'Expected a persistent ID for the saved branch')
   expect(allocation()).toEqual([
     ['left', 0.2],
     ['right', 0.6],

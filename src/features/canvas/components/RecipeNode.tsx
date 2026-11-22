@@ -23,6 +23,7 @@ import { resolveCategoryDef } from '@/features/recipe/recipe.endpointNorm'
 import { recipePortPresentation } from '@/features/canvas/recipePortPresentation'
 import { formatProbability, formatMachineExact, formatCapEx } from '@/common/utils/format'
 import type { ResourceIo, NormalizedResource } from '@/common/types/resource'
+import { classNames } from '@/common/components/classNames'
 import styles from './RecipeNode.module.css'
 import { groupPortsByCategory } from '../groupPortsByCategory'
 import { resourceGeometrySignature } from '../nodeGeometry'
@@ -112,6 +113,12 @@ function AvailableRecipeNode({
   ]
   const hasUtilities = payload.utility_inputs.length > 0 || payload.utility_outputs.length > 0
 
+  /**
+   * Render resource ports with their category grouping and handles.
+   * @param resources - Normalized inputs or outputs for the recipe.
+   * @param direction - Direction controlling the presentation and connection handles.
+   * @returns Grouped port list for that direction.
+   */
   const renderPorts = (resources: NormalizedResource[], direction: ResourceIo) => (
     <ul className={styles.ports}>
       {groupPortsByCategory(resources).map((port, index, grouped) => {
@@ -135,6 +142,12 @@ function AvailableRecipeNode({
         )
         const inventory = port.consumable === false || port.probability === 0
         const input = direction === 'input'
+        /** Format policy and supply amounts in the port's display unit.
+         * @param amount - Canonical amount for this port.
+         * @returns Formatted rate for the current recipe and unit environment.
+         */
+        const formatRate = (amount: number) =>
+          recipePortPresentation(port, payload, amount, units, category).rateValue
         const previous = grouped[index - 1]
         const startsCategory =
           previous &&
@@ -164,9 +177,7 @@ function AvailableRecipeNode({
                   <PortSupplyStatus
                     name={resourceName || t('canvas.this_input')}
                     policy={input && !inventory ? policy : undefined}
-                    formatAmount={amount =>
-                      recipePortPresentation(port, payload, amount, units, category).rateValue
-                    }
+                    formatAmount={formatRate}
                   />
                 </NodeResourceIdentity>
               }
@@ -182,9 +193,7 @@ function AvailableRecipeNode({
                   presentation={mode === 'detailed' ? 'detailed' : 'summary'}
                   policy={policy}
                   formatQuantity={presentation.formatQuantity}
-                  formatAmount={amount =>
-                    recipePortPresentation(port, payload, amount, units, category).rateValue
-                  }
+                  formatAmount={formatRate}
                 />
               }
               details={details}
@@ -201,9 +210,7 @@ function AvailableRecipeNode({
                     <PortPolicyBadge
                       policy={policy}
                       formatQuantity={presentation.formatQuantity}
-                      formatAmount={amount =>
-                        recipePortPresentation(port, payload, amount, units, category).rateValue
-                      }
+                      formatAmount={formatRate}
                     />
                   </NodeDetails>
                 )
@@ -216,7 +223,7 @@ function AvailableRecipeNode({
                     id={portId}
                     type={input ? 'target' : 'source'}
                     position={input ? Position.Left : Position.Right}
-                    className={`${styles.handle} ${input ? styles.left : styles.right}`}
+                    className={classNames(styles.handle, input ? styles.left : styles.right)}
                   />
                 )
               }
@@ -229,10 +236,7 @@ function AvailableRecipeNode({
   )
 
   return (
-    <NodeFrame
-      className={`${styles.card}${!payload.eligibility.eligible ? ` ${styles.blocked}` : ''}`}
-      mode={mode}
-    >
+    <NodeFrame className={classNames(styles.card, blocked && styles.blocked)} mode={mode}>
       <NodeHeader
         title={machineName || t('canvas.unnamed_machine')}
         titleAccessory={<ModifierBadges modifiers={modifiers} />}
@@ -420,7 +424,7 @@ function AvailableRecipeNode({
         </section>
       </NodeResourceLayout>
       {hasUtilities && (
-        <NodeResourceLayout className={`${styles.flowGroup} ${styles.utilities}`}>
+        <NodeResourceLayout className={classNames(styles.flowGroup, styles.utilities)}>
           <section className={styles.inputSection}>
             <h3>{t('canvas.utility_inputs')}</h3>
             {renderPorts(payload.utility_inputs, 'input')}

@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { useDocumentEdit } from '@/common/components/DocumentEditContext'
 import { useTranslation } from '@/common/i18n'
 import { useCanvasStore } from '../canvas.store'
+import { classNames } from '@/common/components/classNames'
 import styles from './RecipeNode.module.css'
 
 /** Edit the operating bound independently of installation results, through the document transaction.
@@ -20,6 +21,7 @@ export function MachineLimit({ id }: { id: string }) {
   const cancel = useRef(false)
   const invalid =
     draft !== null && draft.trim() !== '' && (!Number.isFinite(Number(draft)) || Number(draft) < 0)
+  /** Validate and commit the limit unless blur was cancelled. */
   const confirm = () => {
     if (cancel.current) {
       cancel.current = false
@@ -32,7 +34,7 @@ export function MachineLimit({ id }: { id: string }) {
   }
   return (
     <label
-      className={`${styles.machineLimit} nodrag nopan`}
+      className={classNames(styles.machineLimit, 'nodrag nopan')}
       title={invalid ? t('recipeDisplay.invalid') : t('recipeDisplay.upper')}
     >
       <span>{t('recipeDisplay.upper')}</span>

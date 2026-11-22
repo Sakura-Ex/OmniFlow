@@ -5,6 +5,7 @@ import type { ActiveModifier } from '@/common/types/recipe'
 import { modifierPresentation } from '@/features/modifier/modifierPresentation'
 import { modifierUIRegistry } from '@/features/modifier/modifier.ui.registry'
 import { NodeDetails } from './nodes/NodePresentation'
+import { classNames } from '@/common/components/classNames'
 import styles from './ModifierBadges.module.css'
 
 /** Full ordered configuration shared by overflow and the node detail dialog.
@@ -59,7 +60,7 @@ function ModifierBadge({ instance, position }: { instance: ActiveModifier; posit
     >
       <button
         type="button"
-        className={`${styles.badge} nodrag nopan`}
+        className={classNames(styles.badge, 'nodrag nopan')}
         aria-label={label}
         aria-describedby={open ? tooltipId : undefined}
         onFocus={() => setOpen(true)}

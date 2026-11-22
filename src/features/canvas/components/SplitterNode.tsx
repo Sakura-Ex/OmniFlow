@@ -11,6 +11,7 @@ import { Handle, Position, useUpdateNodeInternals, type NodeProps } from 'reactf
 import { SplitterNodeDataSchema, type SplitterNodeData } from '@/common/schemas/splitter.schema'
 import { generateId } from '@/common/utils/id'
 import { useNodeData } from '@/features/canvas/contexts/NodeDataContext'
+import { classNames } from '@/common/components/classNames'
 import styles from './SplitterNode.module.css'
 import { useNodeDisplayStore } from '@/features/settings/nodeDisplay.store'
 import { NodeDetails } from './nodes/NodePresentation'
@@ -72,31 +73,54 @@ export function SplitterNode({
     data.outputs.map(output => output.portId),
   )
   useEffect(() => updateNodeInternals(id), [id, handleSignature, updateNodeInternals])
+  /**
+   * Stage an edited splitter definition and mark it dirty.
+   * @param next - Replacement draft definition for the splitter.
+   */
   const change = (next: SplitterNodeData) => {
     if (!dirty && !advanced) setWeights(committedWeights)
     setDraft(next)
     setDirty(true)
     setError('')
   }
+  /**
+   * Stage a branch weight while retaining the current splitter definition.
+   * @param portId - Stable output port ID.
+   * @param value - Raw weight text, retained until draft validation.
+   */
   const changeWeight = (portId: string, value: string) => {
     if (!dirty && !advanced) setDraft(stripCalculationResults(data))
     setWeights({ ...shownWeights, [portId]: value })
     setDirty(true)
     setError('')
   }
+  /**
+   * Apply the chosen resource field across the splitter ports.
+   * @param field - Resource identity field to edit.
+   * @param value - New resource ID or category, according to field.
+   * @returns No value.
+   */
   const setResource = (field: 'id' | 'category', value: string) =>
     change({
       ...shown,
       input: { ...shown.input, [field]: value },
       outputs: shown.outputs.map(output => ({ ...output, [field]: value })),
     })
-  const cancel = () => {
-    setDraft(stripCalculationResults(data))
-    setWeights(committedWeights)
+  /** Close the draft with the committed definition and its displayed weights.
+   * @param next - Validated splitter definition after save or cancellation.
+   * @param values - Weight text corresponding to the committed outputs.
+   */
+  const closeEditor = (next: SplitterNodeData, values: Record<string, string>) => {
+    setDraft(next)
+    setWeights(values)
     setDirty(false)
     setAdvanced(false)
     setError('')
   }
+  /** Restore committed splitter values and clear the draft state.
+   * @returns No value.
+   */
+  const cancel = () => closeEditor(stripCalculationResults(data), committedWeights)
   const normalized = normalizeSplitterWeights(
     shown.outputs.map(output => {
       const value = shownWeights[output.portId] ?? '0'
@@ -112,6 +136,7 @@ export function SplitterNode({
             ? 'canvas.weights_precision'
             : 'canvas.weights_invalid',
       )
+  /** Validate and commit the normalized weights and splitter definition. */
   const save = () => {
     if (!normalized.ok) {
       setError(weightError)
@@ -149,11 +174,7 @@ export function SplitterNode({
       shown.outputs.map(output => [output.portId, shownWeights[output.portId] ?? '0']),
     )
     setRetainedWeights({ key: splitterAllocationKey(parsed.data.outputs), values })
-    setWeights(values)
-    setDraft(parsed.data)
-    setDirty(false)
-    setAdvanced(false)
-    setError('')
+    closeEditor(parsed.data, values)
   }
   const inputRate = data.port_throughputs?.[data.input.portId]
   const resourceName =
@@ -163,6 +184,11 @@ export function SplitterNode({
     shown.input.unit ??
     defaultResourceUnit(shown.input.category, shown.input.id)
   const suffix = buildUnitSuffix(expression, 'rate_per_sec', units)
+  /**
+   * Format an available branch rate in the selected units.
+   * @param value - Canonical branch rate per second, or undefined when unavailable.
+   * @returns Formatted numeric rate or an unavailable placeholder.
+   */
   const rate = (value: number | undefined) =>
     value === undefined ? '—' : formatOpExRate(units.fromRate(value, expression, 'rate_per_sec'))
   return (
@@ -210,7 +236,7 @@ export function SplitterNode({
             </NodeDetails>
             <button
               type="button"
-              className={`${styles.iconButton} nodrag nopan`}
+              className={classNames(styles.iconButton, 'nodrag nopan')}
               aria-label={t('canvas.splitter_settings')}
               aria-expanded={advanced}
               title={t('canvas.resource_throughput_limit_and_branches')}
@@ -324,7 +350,7 @@ export function SplitterNode({
       </NodeResourceLayout>
       {advanced && (
         <section
-          className={`${styles.editor} nodrag nowheel`}
+          className={classNames(styles.editor, 'nodrag nowheel')}
           aria-label={t('canvas.advanced_splitter_settings')}
         >
           <label>
@@ -389,7 +415,7 @@ export function SplitterNode({
         </section>
       )}
       {(dirty || advanced) && (
-        <footer className={`${styles.actions} nodrag nopan`}>
+        <footer className={classNames(styles.actions, 'nodrag nopan')}>
           <span className={normalized.ok ? styles.total : styles.invalid}>
             {normalized.ok ? t('canvas.weights_valid') : weightError}
           </span>
