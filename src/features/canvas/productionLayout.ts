@@ -38,6 +38,15 @@ export function arrangeProduction<T extends Node>(
   if (!validation.ok) return validation
   const { selected, start: originX } = validation
   const measured = new Map(measuredNodes.map(node => [node.id, node]))
+  /**
+   * Read optional handle measurements from the current renderer node.
+   * @param id - Canvas node instance ID.
+   * @returns Measured handles when renderer internals are available.
+   */
+  const handleBounds = (id: string) => {
+    const internals = measured.get(id)?.[internalsSymbol]
+    return internals?.handleBounds
+  }
   const membership = new Map(
     groups?.flatMap((group, index) => group.nodeIds.map(id => [id, index] as const)),
   )
@@ -128,16 +137,12 @@ export function arrangeProduction<T extends Node>(
         for (const { source, edge } of incoming) {
           const sourcePosition = positions.get(source.id)
           if (!sourcePosition || laneOf(source.id) !== laneOf(member.id)) continue
-          const sourceHandle = measured
-            .get(source.id)
-            ?.[internalsSymbol]?.handleBounds?.source?.find(
-              handle => handle.id === edge.sourceHandle,
-            )
-          const targetHandle = measured
-            .get(member.id)
-            ?.[internalsSymbol]?.handleBounds?.target?.find(
-              handle => handle.id === edge.targetHandle,
-            )
+          const sourceHandle = handleBounds(source.id)?.source?.find(
+            handle => handle.id === edge.sourceHandle,
+          )
+          const targetHandle = handleBounds(member.id)?.target?.find(
+            handle => handle.id === edge.targetHandle,
+          )
           // Side-facing ports remain on the sides in vertical mode. Center those
           // nodes rather than drifting one full node width on every rank.
           aligned.push(
