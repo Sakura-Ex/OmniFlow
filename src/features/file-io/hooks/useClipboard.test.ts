@@ -58,10 +58,29 @@ type ClipboardTestParameters = Omit<
       'commitEdit' | 'getDocumentIdentity' | 'requestDocumentEdit'
     >
   > & { takeSnapshot?: () => void }
+/**
+ * Supply synchronous document edits and snapshot tracking in hook tests.
+ * @param props - Optional overrides for the test adapters.
+ * @param props.takeSnapshot - Optional history observer called before the clipboard edit.
+ * @returns The clipboard operations with the supplied test adapters.
+ */
 const useClipboard = ({ takeSnapshot, ...parameters }: ClipboardTestParameters) =>
   createClipboard({
+    /**
+     * Supply the stable fixture document identity to clipboard edits.
+     * @returns The fixture's document identity.
+     */
     getDocumentIdentity: () => documentIdentity,
+    /**
+     * Apply document edits immediately in synchronous hook tests.
+     * @param action - Edit callback supplied by the hook.
+     * @returns {void} Runs the requested edit.
+     */
     requestDocumentEdit: action => action(),
+    /**
+     * Capture history before applying a clipboard edit in the fixture.
+     * @param action - Edit callback supplied by the hook.
+     */
     commitEdit: action => {
       takeSnapshot?.()
       action()
@@ -150,6 +169,10 @@ async function deferredPaste(
   vi.stubGlobal('navigator', {
     clipboard: {
       writeText,
+      /**
+       * Collect pending browser reads for manual resolution by the test.
+       * @returns A promise the test can resolve with clipboard text.
+       */
       readText: () =>
         new Promise<string>(resolve => {
           reads.push(resolve)
@@ -174,11 +197,19 @@ async function deferredPaste(
     edgesRef: { current: [] },
     setNodes,
     setEdges: vi.fn(),
+    /**
+     * Record the current fixture before invoking the clipboard mutation.
+     * @param action - Mutation prepared by the clipboard operation.
+     */
     commitEdit: action => {
       takeSnapshot()
       action()
     },
     onDeleteSelected: vi.fn(),
+    /**
+     * Read the replaceable fixture identity to detect a document switch.
+     * @returns The document identity active at the time of the call.
+     */
     getDocumentIdentity: () => identity,
     requestDocumentEdit,
   })
@@ -190,6 +221,7 @@ async function deferredPaste(
     takeSnapshot,
     reads,
     text: fixtureValue(writeText.mock.calls[0])[0],
+    /** Replace the document identity to invalidate any pending clipboard operation. */
     switchDocument: () => {
       identity = {}
     },
@@ -220,7 +252,13 @@ it('ignores an older clipboard read after a newer paste completes', async () => 
 
 it('rejects malformed external clipboard data before taking history or mutating the canvas', async () => {
   vi.stubGlobal('navigator', {
-    clipboard: { readText: () => Promise.resolve(JSON.stringify({ nodes: [{}], edges: [] })) },
+    clipboard: {
+      /**
+       * Supply an incomplete graph to test invalid clipboard input.
+       * @returns A promise resolving to the malformed graph JSON.
+       */
+      readText: () => Promise.resolve(JSON.stringify({ nodes: [{}], edges: [] })),
+    },
   })
   vi.stubGlobal('alert', vi.fn())
   const setNodes = vi.fn(),
@@ -537,13 +575,27 @@ function createTransfer(source: ParsedCanvasDocument) {
   useSettingsStore.getState().setEnvironment(source.environment)
   useGlobalResourceTable.getState().restore(createBlankDocument().registry)
   vi.stubGlobal('navigator', {
-    clipboard: { readText: () => Promise.resolve(JSON.stringify(encodeCanvasDocument(source))) },
+    clipboard: {
+      /**
+       * Expose an encoded canvas document through the browser clipboard adapter.
+       * @returns A promise resolving to the encoded source document.
+       */
+      readText: () => Promise.resolve(JSON.stringify(encodeCanvasDocument(source))),
+    },
   })
   vi.stubGlobal('alert', vi.fn())
   const nodesRef = { current: [] as Node[] },
     edgesRef = { current: [] as import('reactflow').Edge[] }
   const history = createHistory({
+    /**
+     * Capture the canvas and recipe state around the clipboard operation.
+     * @returns The active document snapshot.
+     */
     capture: () => captureDocumentSnapshot(useCanvasStore.getState()),
+    /**
+     * Restore the document and synchronize the canvas references used by the clipboard hook.
+     * @param snapshot - Snapshot to restore during a history action.
+     */
     restore: snapshot => {
       restoreSnapshot(snapshot)
       useCanvasStore.getState().setNodes(snapshot.nodes)
@@ -552,6 +604,11 @@ function createTransfer(source: ParsedCanvasDocument) {
       edgesRef.current = snapshot.edges
     },
   })
+  /**
+   * Apply pasted edges to the real canvas store.
+   * @param edges - Replacement edge collection containing the pasted connections.
+   * @returns {void}
+   */
   const setEdges = vi.fn((edges: import('reactflow').Edge[]) =>
     useCanvasStore.getState().setEdges(edges),
   )
@@ -559,11 +616,25 @@ function createTransfer(source: ParsedCanvasDocument) {
   const operations = createClipboard({
     nodesRef,
     edgesRef,
+    /**
+     * Update the real canvas store during the clipboard history test.
+     * @param nodes - Replacement canvas nodes.
+     * @returns {void} Applies the node update to the store.
+     */
     setNodes: nodes => useCanvasStore.getState().setNodes(nodes),
     setEdges,
     commitEdit,
     onDeleteSelected: vi.fn(),
+    /**
+     * Supply the persistent fixture document identity for successive clipboard edits.
+     * @returns The fixture's shared document identity.
+     */
     getDocumentIdentity: () => documentIdentity,
+    /**
+     * Call the prepared clipboard action synchronously.
+     * @param action - Clipboard edit callback.
+     * @returns {void} Runs the prepared clipboard edit.
+     */
     requestDocumentEdit: action => action(),
   })
   return { ...operations, nodesRef, edgesRef, history, commitEdit, setEdges }
@@ -577,6 +648,10 @@ it.each([2, 3, 4, 5, 6, 7, 8])(
     const before = captureDocument()
     vi.stubGlobal('navigator', {
       clipboard: {
+        /**
+         * Supply an encoded clipboard source with the version under test.
+         * @returns A promise resolving to source document JSON with the test version.
+         */
         readText: () =>
           Promise.resolve(JSON.stringify({ ...encodeCanvasDocument(source), version })),
       },

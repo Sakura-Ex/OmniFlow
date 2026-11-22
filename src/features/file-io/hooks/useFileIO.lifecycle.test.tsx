@@ -13,6 +13,10 @@ import { useFileIO } from './useFileIO'
 const original = useCanvasStore.getState()
 const onLoaded = vi.fn(),
   onSaved = vi.fn(),
+  /**
+   * Approve replacing the active test document.
+   * @returns True to allow the replacement.
+   */
   confirmReplace = vi.fn(() => true)
 const readers: ControlledReader[] = []
 
@@ -95,10 +99,28 @@ function Harness({ identity }: { identity: object }) {
     confirmReplace,
     onLoaded,
     onSaved,
+    /**
+     * Pass test canvas nodes through unchanged.
+     * @param node - Canvas node received by the adapter.
+     * @returns The same node.
+     */
     normalizeCanvasNode: node => node,
     resetSystemStats: canvas.resetCalculationState,
+    /**
+     * Read the mutable fixture identity after asynchronous file operations.
+     * @returns The identity currently stored in the fixture reference.
+     */
     getDocumentIdentity: () => identityRef.current,
+    /**
+     * Run the requested file edit immediately in the fixture.
+     * @param action - Prepared edit callback.
+     * @returns {void} Runs the prepared edit immediately.
+     */
     requestDocumentEdit: action => action(),
+    /**
+     * Fail if this fixture unexpectedly invokes an application-level document operation.
+     * @throws Error when invoked.
+     */
     runDocumentOperation: () => {
       throw new Error('Local opening is covered by application document integration tests')
     },
