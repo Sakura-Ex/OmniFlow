@@ -129,7 +129,7 @@ export function NetworkConfigurationEditor({
    * @returns The first available name, label, or ID.
    */
   const nodeName = (id: string): string =>
-    recipes[id]?.machine_name || nodes.find(node => node.id === id)?.data?.label || id
+    recipes[id]?.machine_name || nodes.find(node => node.id === id)?.data.label || id
   /**
    * Match the search text against node identity, name and resource.
    * @param id - Canvas node instance ID.
@@ -161,13 +161,15 @@ export function NetworkConfigurationEditor({
    */
   const patch = (key: string, value: NetworkPortConfiguration) =>
     setDraft(previous => ({ ...previous, ports: { ...previous.ports, [key]: value } }))
-  /** Discard draft edits and recapture the active planning baseline. */
-  const reload = () => {
+  /** Refresh the draft and reset its status.
+   * @param wasApplied - Whether the current baseline follows an accepted save.
+   */
+  const refresh = (wasApplied: boolean) => {
     const next = capturePlanningBaseline(captureNetworkInput().input, nodeId)
     setBaseline(next)
     setDraft(structuredClone(next.inputs.configuration))
     setError(null)
-    setApplied(false)
+    setApplied(wasApplied)
   }
   /**
    * Validate the draft against current input before committing.
@@ -185,11 +187,7 @@ export function NetworkConfigurationEditor({
     }
     try {
       if (dirty) commitEdit(() => setNetworkConfiguration(prepared.configuration))
-      const next = capturePlanningBaseline(captureNetworkInput().input, nodeId)
-      setBaseline(next)
-      setDraft(structuredClone(next.inputs.configuration))
-      setError(null)
-      setApplied(true)
+      refresh(true)
       if (!embedded && !sidebar) onClose()
       return true
     } catch (failure) {
@@ -197,7 +195,7 @@ export function NetworkConfigurationEditor({
       return false
     }
   }
-  useEditorDraft({ dirty, save, discard: reload })
+  useEditorDraft({ dirty, save, discard: () => refresh(false) })
   const contained = embedded || sidebar
   /**
    * Render controls for one addressed port and its draft policy.
@@ -464,6 +462,7 @@ export function NetworkConfigurationEditor({
           ))}
     </>
   )
+  const { minimizeMachines } = draft
   const optimization = (
     <>
       {!nodeId && (
@@ -472,19 +471,17 @@ export function NetworkConfigurationEditor({
           <label className={styles.check}>
             <input
               type="checkbox"
-              checked={Boolean(draft.minimizeMachines)}
-              onChange={event =>
-                setDraft(previous => ({
-                  ...previous,
-                  minimizeMachines: event.target.checked
-                    ? { priority: 1, weight: 1, scale: 1 }
-                    : undefined,
-                }))
-              }
+              checked={Boolean(minimizeMachines)}
+              onChange={event => {
+                const policy = event.target.checked
+                  ? { priority: 1, weight: 1, scale: 1 }
+                  : undefined
+                setDraft(previous => ({ ...previous, minimizeMachines: policy }))
+              }}
             />
             {t('canvas.customize_the_priority_of_minimizing_machine_operation')}
           </label>
-          {draft.minimizeMachines && (
+          {minimizeMachines && (
             <div className={styles.fields}>
               {(['priority', 'weight', 'scale'] as const).map(field => (
                 <label key={field}>
@@ -497,13 +494,17 @@ export function NetworkConfigurationEditor({
                   }
                   <input
                     type="number"
-                    value={draft.minimizeMachines![field]}
+                    value={minimizeMachines[field]}
                     onChange={event => {
                       const next = Number(event.target.value)
-                      setDraft(previous => ({
-                        ...previous,
-                        minimizeMachines: { ...previous.minimizeMachines!, [field]: next },
-                      }))
+                      setDraft(previous =>
+                        previous.minimizeMachines
+                          ? {
+                              ...previous,
+                              minimizeMachines: { ...previous.minimizeMachines, [field]: next },
+                            }
+                          : previous,
+                      )
                     }}
                   />
                 </label>
@@ -578,7 +579,7 @@ export function NetworkConfigurationEditor({
             </p>
           )}
           {conflict && (
-            <button className={styles.subtle} onClick={reload}>
+            <button className={styles.subtle} onClick={() => refresh(false)}>
               {t('workspace.reload')}
             </button>
           )}
@@ -708,7 +709,7 @@ export function NetworkConfigurationEditor({
           </span>
           <button
             onClick={() => {
-              if (contained) reload()
+              if (contained) refresh(false)
               else onClose()
             }}
           >

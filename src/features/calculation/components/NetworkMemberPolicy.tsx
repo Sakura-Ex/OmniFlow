@@ -89,8 +89,8 @@ export function NetworkMemberPolicy({
               scale: objective.scale,
             })}
           </p>
-          {objective.ratioGroup && (
-            <p>{t('network.ratio', { group: objective.ratioGroup, ratio: objective.ratio! })}</p>
+          {objective.ratioGroup && objective.ratio !== undefined && (
+            <p>{t('network.ratio', { group: objective.ratioGroup, ratio: objective.ratio })}</p>
           )}
         </details>
       )}
