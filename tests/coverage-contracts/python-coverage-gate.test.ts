@@ -22,12 +22,14 @@ const python =
     ? path.join(repository, 'artifacts/runtime/python/Scripts/python.exe')
     : 'python')
 const temporary: string[] = []
+/** Run Git inside the temporary Python coverage repository. */
 const git = (root: string, ...args: string[]) =>
   execFileSync('git', args, {
     cwd: root,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
   }).trim()
+/** Write a nested file into the coverage fixture. */
 const write = (root: string, name: string, contents: string) => {
   fs.mkdirSync(path.dirname(path.join(root, name)), { recursive: true })
   fs.writeFileSync(path.join(root, name), contents)
@@ -38,6 +40,7 @@ const baseline = {
   provenance: { description: 'Independent fixture' },
   metrics: { lines: { total: 100, covered: 50 }, branches: { total: 100, covered: 50 } },
 }
+/** Create a repository containing executable Python gate inputs. */
 function project() {
   fs.mkdirSync(path.join(repository, 'artifacts'), { recursive: true })
   const root = fs.mkdtempSync(path.join(repository, 'artifacts/python-coverage-contract-'))
@@ -62,6 +65,7 @@ function project() {
   git(root, 'commit', '-qm', 'fixture')
   return root
 }
+/** Build a coverage.py file record with hit and missing arcs. */
 const record = () => ({
   executed_lines: [1, 2, 5],
   missing_lines: [6],
@@ -78,6 +82,7 @@ const record = () => ({
     missing_branches: 1,
   },
 })
+/** Wrap a file record in a branch coverage report. */
 const report = (value = record()) => ({
   meta: { branch_coverage: true },
   files: { 'backend/example.py': value },
