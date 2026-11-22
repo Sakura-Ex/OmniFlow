@@ -5,7 +5,7 @@ export const UnitExpressionSchema = z.array(
   z.object({
     baseUnitId: z.string().min(1),
     prefixId: z.string().min(1).optional(),
-    exponent: z.number().int().safe(),
+    exponent: z.number().int(),
   }),
 )
 

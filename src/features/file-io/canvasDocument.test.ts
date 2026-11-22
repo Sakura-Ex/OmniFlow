@@ -14,6 +14,10 @@ import { ResourceSchema } from '@/common/schemas/resource.schema'
 import { runModifierPipeline } from '@/features/modifier/modifier.pipeline'
 import { createExampleDocument } from './exampleDocuments'
 
+/**
+ * Decode a fresh copy of the baseline fixture for each test.
+ * @returns The validated baseline document.
+ */
 const document = (): ParsedCanvasDocument => readCanvasDocument(baseline).document
 
 describe('current document validation', () => {
@@ -131,6 +135,27 @@ describe('current document validation', () => {
         Number.isFinite(port.quantity_amount),
       ),
     ).toBe(true)
+  })
+
+  it.each([
+    Number.MIN_SAFE_INTEGER,
+    Number.MAX_SAFE_INTEGER,
+    Number.MIN_SAFE_INTEGER - 1,
+    Number.MAX_SAFE_INTEGER + 1,
+    0.5,
+  ])('checks the safe integer range at the derived unit exponent %s', exponent => {
+    const environment = {
+      ...DEFAULT_UNIT_SNAPSHOT,
+      definitions: [{ id: 'custom', symbol: 'custom', derived: [{ baseUnitId: 'g', exponent }] }],
+    }
+    const result = UnitSnapshotSchema.safeParse(environment)
+    if (Number.isSafeInteger(exponent)) {
+      expect(result.data).toEqual(environment)
+    } else {
+      expect(result.error?.issues.map(issue => issue.path)).toEqual([
+        ['definitions', 0, 'derived', 0, 'exponent'],
+      ])
+    }
   })
 
   it('reconstructs JSON expressions, prefixes, derived relations and environment', () => {

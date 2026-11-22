@@ -4,6 +4,10 @@ import { instantiateLibraryRecipe, parseRecipePackage } from './recipePackage'
 import { runModifierPipeline } from '@/features/modifier/modifier.pipeline'
 import type { RecipeLibraryRegistry, RecipePackageContext } from './recipePackage'
 
+/**
+ * Create a two-second smelting recipe for package validation tests.
+ * @returns A fresh recipe with one input and one output.
+ */
 const recipe = () => ({
   id: 'smelt',
   recipeType: { id: 'custom_generic' },
@@ -11,6 +15,12 @@ const recipe = () => ({
   inputs: [{ resource: 'item:example:ore', amount: 1 }],
   outputs: [{ resource: 'item:example:ingot', amount: 1 }],
 })
+/**
+ * Serialize recipe fixtures inside a package envelope with optional field overrides.
+ * @param recipes - Recipes to include in the package.
+ * @param patch - Package fields to override for the test.
+ * @returns Serialized package JSON.
+ */
 const pack = (recipes: unknown[] = [recipe()], patch: Record<string, unknown> = {}) =>
   JSON.stringify({
     format: 'omniflow.recipe-library',
@@ -21,6 +31,26 @@ const pack = (recipes: unknown[] = [recipe()], patch: Record<string, unknown> = 
   })
 
 describe('recipe packages', () => {
+  it.each([
+    Number.MIN_SAFE_INTEGER,
+    Number.MAX_SAFE_INTEGER,
+    Number.MIN_SAFE_INTEGER - 1,
+    Number.MAX_SAFE_INTEGER + 1,
+    0.5,
+  ])('validates the declared unit exponent %s at its package location', exponent => {
+    const unit = { id: 'custom', symbol: 'custom', derived: [{ baseUnitId: 'g', exponent }] }
+    const result = parseRecipePackage(pack(undefined, { definitions: { units: [unit] } }))
+    if (Number.isSafeInteger(exponent)) {
+      expect(result.issues).toEqual([])
+      expect(result.package?.environment.definitions).toContainEqual(unit)
+    } else {
+      expect(result.package).toBeUndefined()
+      expect(result.issues.map(({ code, path }) => ({ code, path }))).toEqual([
+        { code: 'INVALID_PACKAGE', path: '/definitions/units/0/derived/0/exponent' },
+      ])
+    }
+  })
+
   it.each([
     { bytes: 0 },
     { recipes: -1 },
@@ -599,6 +629,11 @@ describe('recipe packages', () => {
       original = structuredClone(entry)
     const a = instantiateLibraryRecipe(entry, 'a'),
       b = instantiateLibraryRecipe(entry, 'b')
+    /**
+     * Collect stable port identities across the recipe and utility sides.
+     * @param value - Recipe instance produced from the package.
+     * @returns IDs in input, output, utility input, and utility output order.
+     */
     const ports = (value: typeof a) =>
       [
         ...value.base_inputs!,

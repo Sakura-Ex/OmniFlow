@@ -28,7 +28,7 @@ const unitExpression = z
       .object({
         baseUnitId: identity,
         prefixId: identity.optional(),
-        exponent: z.number().int().safe(),
+        exponent: z.number().int(),
       })
       .strict(),
   )
@@ -122,6 +122,14 @@ export function readPackageDocument(
   overrides: RecipePackageContext['limits'],
 ): { input?: PackageInput; limits: PackageLimits; issues: RecipeImportIssue[] } {
   const issues: RecipeImportIssue[] = []
+  /**
+   * Record an issue found while checking package limits.
+   * @param code - Stable issue code.
+   * @param path - Location in the package.
+   * @param detail - Human-readable explanation.
+   * @param recipeKey - ID of the affected recipe, when known.
+   * @returns The updated number of issues.
+   */
   const issue = (code: string, path: string, detail: string, recipeKey?: string) =>
     issues.push(importIssue(code, path, detail, recipeKey))
   const limits = { ...RECIPE_PACKAGE_LIMITS, ...overrides }
@@ -177,6 +185,14 @@ export function validateRecipeDeclarations(
   limits: PackageLimits,
 ): RecipeImportIssue[] {
   const issues: RecipeImportIssue[] = []
+  /**
+   * Record a package issue found while inspecting recipe entries.
+   * @param code - Stable issue code.
+   * @param path - Location in the package.
+   * @param detail - Human-readable explanation.
+   * @param recipeKey - ID of the affected recipe, when known.
+   * @returns The updated number of issues.
+   */
   const issue = (code: string, path: string, detail: string, recipeKey?: string) =>
     issues.push(importIssue(code, path, detail, recipeKey))
   let totalPorts = 0
