@@ -154,6 +154,24 @@ const choose = (label: string) => {
   if (!option) throw new Error(`Missing mode: ${label}`)
   click(option)
 }
+/**
+ * Read the detail value following its term label inside a dialog section.
+ * @param section - Port section rendered by the node detail dialog.
+ * @param label - Localized term text to resolve.
+ * @returns Text content of the matching value, when present.
+ */
+const detailValue = (section: Element, label: string) =>
+  [...section.querySelectorAll('dt')].find(term => term.textContent === label)?.nextElementSibling
+    ?.textContent
+/** Open the node details dialog and return its rendered port sections.
+ * @returns Sections rendered by the endpoint card's detail dialog.
+ */
+const detailSections = () => {
+  click(required<HTMLButtonElement>(`button[aria-label="${t('canvas.nodeDetails')}"]`))
+  const dialog = required<HTMLDialogElement>('dialog')
+  expect(dialog.open).toBe(true)
+  return [...dialog.querySelectorAll('section')]
+}
 
 it.each([
   ['source', 'output', 'source', 'M25 8 A 13 13 0 0 0 12 -5'],
@@ -189,6 +207,47 @@ it.each([
     expect(document.querySelector('svg[data-port-id="port-wired"]')).toBeNull()
   },
 )
+
+it('lists configured port policies and header entry points in the node dialog', () => {
+  mount(<Harness />)
+  expect(
+    required<HTMLButtonElement>(`button[aria-label="${t('canvas.edit_resources')}"]`),
+  ).toBeInstanceOf(HTMLButtonElement)
+  expect(
+    required<HTMLButtonElement>(`button[aria-label="${t('canvas.supply_settings')}"]`),
+  ).toBeInstanceOf(HTMLButtonElement)
+  const sections = detailSections()
+  expect(sections.map(section => section.querySelector('h3')?.textContent)).toEqual(['ore', 'dust'])
+  expect(detailValue(sections[0], t('canvas.resource_id'))).toBe('item / ore')
+  expect(detailValue(sections[0], t('canvas.actualPrefix'))).toContain('1')
+  expect(detailValue(sections[0], t('canvas.portIdentity'))).toBe('ore')
+  expect(detailValue(sections[0], t('canvas.routingIdentity'))).toBe('wired')
+  expect(detailValue(sections[0], t('canvas.boundaryPolicy'))).not.toBe('')
+})
+
+it('renders unconfigured and global-routing ports in the node dialog', () => {
+  const ports = [
+    { portId: 'wired', category: 'item', id: 'ore', amount: 2 },
+    { portId: 'bus', category: 'item', id: 'plate', amount: 3, routing_mode: 'global' as const },
+  ]
+  mount(
+    <ReactFlowProvider>
+      <EndpointEditorProvider value={{ onEdit: vi.fn() }}>
+        <EndpointNode id="s" data={{ ports, actual_amounts: { wired: 1 } }} role="source" />
+      </EndpointEditorProvider>
+    </ReactFlowProvider>,
+  )
+  const sections = detailSections()
+  expect(sections.map(section => section.querySelector('h3')?.textContent)).toEqual([
+    'ore',
+    'plate',
+  ])
+  expect(detailValue(sections[0], t('canvas.actualPrefix'))).toContain('1')
+  expect(detailValue(sections[0], t('canvas.routingIdentity'))).toBe('wired')
+  expect(detailValue(sections[1], t('canvas.actualPrefix'))).toContain('—')
+  expect(detailValue(sections[1], t('canvas.portIdentity'))).toBe('bus')
+  expect(detailValue(sections[1], t('canvas.routingIdentity'))).toBe('global · document / default')
+})
 
 it('commits real numeric fields independently, retaining policy, graph, selection, viewport and result data', () => {
   mount(<Harness />)
