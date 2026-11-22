@@ -12,6 +12,18 @@ cases = []
 
 
 def add(name, terms, values, rhs=0.0, kind="equality", bounds=None, accept=True):
+    """Append one reference case with its expected acceptance and evidence.
+
+    Args:
+        name: Fixture ID, also used as the request ID.
+        terms: Sparse pairs of zero-based variable column and coefficient.
+        values: Candidate variable values in request order.
+        rhs: Right-hand side in the row's units.
+        kind: Either "equality" or "inequality". Inequalities use <=.
+        bounds: Optional lower/upper pairs aligned with values. None means
+            an unbounded endpoint.
+        accept: Expected acceptance of the supplied candidate.
+    """
     variables = [
         {"id": f"x{i}", "lower": None, "upper": None} for i in range(len(values))
     ]
