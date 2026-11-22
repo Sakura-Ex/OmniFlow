@@ -14,7 +14,8 @@ import { captureNetworkInput } from '@/features/canvas/networkInput'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { UnitSystem } from '@/common/units/UnitSystem'
-import { graphPorts } from '../graphPorts'
+import type { GraphPort } from '../graphPorts'
+import { groupPlanningPorts, planningEditorView } from '../planningEditorView'
 import { portKey } from '@/common/utils/portAddress'
 import type { NetworkPortConfiguration } from '../networkConfig'
 import {
@@ -70,7 +71,7 @@ export function NetworkConfigurationEditor({
     capturePlanningBaseline(captureNetworkInput().input, nodeId),
   )
   const [draft, setDraft] = useState(() => structuredClone(baseline.inputs.configuration))
-  const { nodes, edges, recipes, environment } = baseline.inputs
+  const { nodes, edges, environment } = baseline.inputs
   const conflict = planningConflict(baseline, {
     nodes: liveNodes,
     edges: liveEdges,
@@ -91,7 +92,16 @@ export function NetworkConfigurationEditor({
   const [applied, setApplied] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const units = new UnitSystem(environment)
-  const focused = nodes.find(node => node.id === nodeId)
+  const {
+    focused,
+    visibleNodes,
+    filteredPorts,
+    machineNodes,
+    optimizationPorts,
+    obsoletePortKeys,
+    nodeName,
+    portError,
+  } = planningEditorView(baseline.inputs, nodeId, search, entries, draft.ports)
   const title =
     focused?.type === 'sourceNode'
       ? t('canvas.supply_settings')
@@ -100,50 +110,9 @@ export function NetworkConfigurationEditor({
         : focused?.type === 'recipeNode'
           ? t('canvas.machine_settings')
           : t('canvas.production_settings')
-  let ports: ReturnType<typeof graphPorts> = []
-  let displayError =
+  const displayError =
     error ??
-    (conflict ? t(conflict === 'missing' ? 'workspace.missing' : 'workspace.conflict') : null)
-  try {
-    ports = graphPorts(
-      nodeId ? nodes.filter(node => node.id === nodeId) : nodes,
-      recipes,
-      environment,
-    )
-  } catch (failure) {
-    displayError ??= failure instanceof Error ? failure.message : String(failure)
-  }
-  const visibleNodes = nodeId ? nodes.filter(node => node.id === nodeId) : nodes
-  /**
-   * Resolve a machine name, node label or fallback ID.
-   * @param id - Canvas node instance ID.
-   * @returns The first available name, label, or ID.
-   */
-  const nodeName = (id: string): string =>
-    recipes[id]?.machine_name || nodes.find(node => node.id === id)?.data.label || id
-  /**
-   * Match the search text against node identity, name and resource.
-   * @param id - Canvas node instance ID.
-   * @param resource - Optional resource identity to include in the search.
-   * @returns Whether the row matches the current text filter.
-   */
-  const matches = (id: string, resource = '') =>
-    [id, nodeName(id), resource]
-      .join(' ')
-      .toLocaleLowerCase()
-      .includes(search.trim().toLocaleLowerCase())
-  const scopedPorts = ports.filter(port => visibleNodes.some(node => node.id === port.nodeId))
-  const filteredPorts = scopedPorts.filter(port =>
-    matches(
-      port.nodeId,
-      port.port.id + ' ' + port.port.category + ' ' + (entries[port.resourceId]?.displayName ?? ''),
-    ),
-  )
-  const machineNodes = visibleNodes.filter(
-    node =>
-      node.type === 'recipeNode' &&
-      (matches(node.id) || filteredPorts.some(port => port.nodeId === node.id)),
-  )
+    (conflict ? t(conflict === 'missing' ? 'workspace.missing' : 'workspace.conflict') : portError)
   /**
    * Update one port policy in the editable draft.
    * @param key - Encoded node and port address.
@@ -204,54 +173,37 @@ export function NetworkConfigurationEditor({
    * @param view - Editor section selecting the policy controls.
    * @returns Grouped controls or the section's empty state.
    */
-  const renderPorts = (items: typeof ports, view: PlanningPortView = 'boundary') => {
-    const groups = new Map<string, typeof ports>()
-    for (const port of items) {
-      const group = groups.get(port.port.category) ?? []
-      group.push(port)
-      groups.set(port.port.category, group)
-    }
-    return [...groups]
-      .sort(([a], [b]) => Object.keys(categories).indexOf(a) - Object.keys(categories).indexOf(b))
-      .map(([category, group]) => (
-        <section key={category} className={styles.category}>
-          <h4>{categoryDisplayName(category, categories[category]?.displayName ?? category)}</h4>
-          {group.map(port => {
-            const key = portKey(port.nodeId, port.portId)
-            return (
-              <PlanningPortRow
-                key={key}
-                port={port}
-                view={view}
-                units={units}
-                value={draft.ports[key]}
-                resourceName={entries[port.resourceId]?.displayName || port.port.id}
-                ownerName={nodeName(port.nodeId)}
-                ownerPosition={
-                  nodeId ? undefined : visibleNodes.findIndex(node => node.id === port.nodeId) + 1
-                }
-                supplyInput={
-                  port.direction === 'input' &&
-                  nodes.some(node => node.id === port.nodeId && node.type === 'recipeNode')
-                }
-                onChange={next => patch(key, next)}
-                onRestore={() => restorePort(key)}
-              />
-            )
-          })}
-        </section>
-      ))
+  const renderPorts = (items: GraphPort[], view: PlanningPortView = 'boundary') => {
+    return groupPlanningPorts(items, Object.keys(categories)).map(([category, group]) => (
+      <section key={category} className={styles.category}>
+        <h4>{categoryDisplayName(category, categories[category]?.displayName ?? category)}</h4>
+        {group.map(port => {
+          const key = portKey(port.nodeId, port.portId)
+          return (
+            <PlanningPortRow
+              key={key}
+              port={port}
+              view={view}
+              units={units}
+              value={draft.ports[key]}
+              resourceName={entries[port.resourceId]?.displayName || port.port.id}
+              ownerName={nodeName(port.nodeId)}
+              ownerPosition={
+                nodeId ? undefined : visibleNodes.findIndex(node => node.id === port.nodeId) + 1
+              }
+              supplyInput={
+                port.direction === 'input' &&
+                nodes.some(node => node.id === port.nodeId && node.type === 'recipeNode')
+              }
+              onChange={next => patch(key, next)}
+              onRestore={() => restorePort(key)}
+            />
+          )
+        })}
+      </section>
+    ))
   }
 
-  const optimizationPorts = filteredPorts.filter(port => {
-    const boundary = draft.ports[portKey(port.nodeId, port.portId)]?.boundary
-    return (
-      boundary?.kind === 'source' ||
-      boundary?.kind === 'spill' ||
-      (boundary?.kind === 'delivery' &&
-        (boundary.mode === 'maximize' || boundary.objective !== undefined))
-    )
-  })
   const count =
     section === 'machines'
       ? machineNodes.length
@@ -261,15 +213,12 @@ export function NetworkConfigurationEditor({
   const network = (
     <>
       {renderPorts(filteredPorts, 'network')}{' '}
-      {!nodeId &&
-        Object.keys(draft.ports)
-          .filter(key => !ports.some(port => portKey(port.nodeId, port.portId) === key))
-          .map(key => (
-            <p key={key}>
-              {t('canvas.obsolete_configuration')} {key}{' '}
-              <button onClick={() => restorePort(key)}>{t('canvas.remove')}</button>
-            </p>
-          ))}
+      {obsoletePortKeys.map(key => (
+        <p key={key}>
+          {t('canvas.obsolete_configuration')} {key}{' '}
+          <button onClick={() => restorePort(key)}>{t('canvas.remove')}</button>
+        </p>
+      ))}
     </>
   )
   const optimization = (
