@@ -1,34 +1,19 @@
 import { translateDiagnostic } from '@/common/i18n/translateDiagnostic'
-import { useDraftState } from '@/common/components/DraftStateContext'
-import { useEditorDraft } from '@/common/components/EditorDraftContext'
-import { useDocumentEdit } from '@/common/components/DocumentEditContext'
-import { documentKey } from '@/common/utils/saveBaseline'
 import { categoryDisplayName } from '@/common/i18n/resourceLabels'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
 import { t, useTranslation } from '@/common/i18n'
 import { Icon } from '@/common/components/Icon'
 import { classNames } from '@/common/components/classNames'
 import { useState } from 'react'
-import { useCanvasStore } from '@/features/canvas/canvas.store'
-import { captureNetworkInput } from '@/features/canvas/networkInput'
-import { useRecipeStore } from '@/features/recipe/recipe.store'
-import { useSettingsStore } from '@/features/settings/settings.store'
 import { UnitSystem } from '@/common/units/UnitSystem'
 import type { GraphPort } from '../graphPorts'
 import { groupPlanningPorts, planningEditorView } from '../planningEditorView'
 import { portKey } from '@/common/utils/portAddress'
-import type { NetworkPortConfiguration } from '../networkConfig'
-import {
-  capturePlanningBaseline,
-  planningConflict,
-  planningScope,
-  preparePlanningCommit,
-} from '../planningDraft'
+import { usePlanningDraft } from './usePlanningDraft'
 import { PlanningPortRow, type PlanningPortView } from './PlanningPortRow'
 import { PlanningMachineSection } from './PlanningMachineSection'
 import { PlanningOptimizationSection } from './PlanningOptimizationSection'
 import { PlanningBoundarySections } from './PlanningBoundarySections'
-import { supplyUnconnectedInputs } from '../inputSupply'
 import modal from '@/common/components/Modal.module.css'
 import styles from './BoundaryEditor.module.css'
 
@@ -60,37 +45,16 @@ export function NetworkConfigurationEditor({
   sidebar?: boolean
 }) {
   useTranslation()
-  const commitEdit = useDocumentEdit()
-  const liveNodes = useCanvasStore(s => s.nodes)
-  const liveEdges = useCanvasStore(s => s.edges)
-  const liveRecipes = useRecipeStore(s => s.recipes)
-  const liveEnvironment = useSettingsStore(s => s.units)
-  const committed = useCanvasStore(state => state.networkConfiguration)
-  const setNetworkConfiguration = useCanvasStore(state => state.setNetworkConfiguration)
-  const [baseline, setBaseline] = useState(() =>
-    capturePlanningBaseline(captureNetworkInput().input, nodeId),
-  )
-  const [draft, setDraft] = useState(() => structuredClone(baseline.inputs.configuration))
-  const { nodes, edges, environment } = baseline.inputs
-  const conflict = planningConflict(baseline, {
-    nodes: liveNodes,
-    edges: liveEdges,
-    recipes: liveRecipes,
-    environment: liveEnvironment,
-    configuration: committed,
-  })
-  const dirty =
-    documentKey(planningScope(draft, nodeId)) !==
-    documentKey(planningScope(baseline.inputs.configuration, nodeId))
-  useDraftState(dirty)
+  const contained = embedded || sidebar
+  const session = usePlanningDraft(nodeId, contained ? undefined : onClose)
+  const { inputs, draft, conflict, error } = session
+  const { nodes, environment } = inputs
   const entries = useGlobalResourceTable(state => state.entries)
   const categories = useGlobalResourceTable(state => state.categories)
   const [section, setSection] = useState<'machines' | 'boundaries' | 'network' | 'optimization'>(
     'boundaries',
   )
   const [search, setSearch] = useState('')
-  const [applied, setApplied] = useState(false)
-  const [error, setError] = useState<string | null>(null)
   const units = new UnitSystem(environment)
   const {
     focused,
@@ -101,7 +65,7 @@ export function NetworkConfigurationEditor({
     obsoletePortKeys,
     nodeName,
     portError,
-  } = planningEditorView(baseline.inputs, nodeId, search, entries, draft.ports)
+  } = planningEditorView(inputs, nodeId, search, entries, draft.ports)
   const title =
     focused?.type === 'sourceNode'
       ? t('canvas.supply_settings')
@@ -113,60 +77,6 @@ export function NetworkConfigurationEditor({
   const displayError =
     error ??
     (conflict ? t(conflict === 'missing' ? 'workspace.missing' : 'workspace.conflict') : portError)
-  /**
-   * Update one port policy in the editable draft.
-   * @param key - Encoded node and port address.
-   * @param value - Replacement port configuration.
-   * @returns No value.
-   */
-  const patch = (key: string, value: NetworkPortConfiguration) =>
-    setDraft(previous => ({ ...previous, ports: { ...previous.ports, [key]: value } }))
-  /** Restore the default policy for an addressed port or remove an obsolete entry.
-   * @param key - Encoded node and port address.
-   */
-  const restorePort = (key: string) => {
-    setDraft(previous => {
-      const ports = { ...previous.ports }
-      Reflect.deleteProperty(ports, key)
-      return { ...previous, ports }
-    })
-  }
-  /** Refresh the draft and reset its status.
-   * @param wasApplied - Whether the current baseline follows an accepted save.
-   */
-  const refresh = (wasApplied: boolean) => {
-    const next = capturePlanningBaseline(captureNetworkInput().input, nodeId)
-    setBaseline(next)
-    setDraft(structuredClone(next.inputs.configuration))
-    setError(null)
-    setApplied(wasApplied)
-  }
-  /**
-   * Validate the draft against current input before committing.
-   * @returns Whether the prepared configuration was committed.
-   */
-  const save = (): boolean => {
-    const prepared = preparePlanningCommit(baseline, draft, captureNetworkInput().input)
-    if (!prepared.ok) {
-      setError(
-        prepared.reason === 'invalid'
-          ? (prepared.message ?? t('workspace.invalid'))
-          : t(prepared.reason === 'missing' ? 'workspace.missing' : 'workspace.conflict'),
-      )
-      return false
-    }
-    try {
-      if (dirty) commitEdit(() => setNetworkConfiguration(prepared.configuration))
-      refresh(true)
-      if (!embedded && !sidebar) onClose()
-      return true
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : String(failure))
-      return false
-    }
-  }
-  useEditorDraft({ dirty, save, discard: () => refresh(false) })
-  const contained = embedded || sidebar
   /**
    * Group the matching ports before rendering their controls.
    * @param items - Ports retained by the caller's filters.
@@ -195,8 +105,8 @@ export function NetworkConfigurationEditor({
                 port.direction === 'input' &&
                 nodes.some(node => node.id === port.nodeId && node.type === 'recipeNode')
               }
-              onChange={next => patch(key, next)}
-              onRestore={() => restorePort(key)}
+              onChange={next => session.patchPort(key, next)}
+              onRestore={() => session.restorePort(key)}
             />
           )
         })}
@@ -216,7 +126,7 @@ export function NetworkConfigurationEditor({
       {obsoletePortKeys.map(key => (
         <p key={key}>
           {t('canvas.obsolete_configuration')} {key}{' '}
-          <button onClick={() => restorePort(key)}>{t('canvas.remove')}</button>
+          <button onClick={() => session.restorePort(key)}>{t('canvas.remove')}</button>
         </p>
       ))}
     </>
@@ -225,19 +135,8 @@ export function NetworkConfigurationEditor({
     <PlanningOptimizationSection
       documentWide={!nodeId}
       policy={draft.minimizeMachines}
-      onToggle={enabled =>
-        setDraft(previous => ({
-          ...previous,
-          minimizeMachines: enabled ? { priority: 1, weight: 1, scale: 1 } : undefined,
-        }))
-      }
-      onEdit={(field, value) =>
-        setDraft(previous =>
-          previous.minimizeMachines
-            ? { ...previous, minimizeMachines: { ...previous.minimizeMachines, [field]: value } }
-            : previous,
-        )
-      }
+      onToggle={session.toggleObjective}
+      onEdit={session.editObjective}
     >
       {renderPorts(optimizationPorts, 'optimization')}
     </PlanningOptimizationSection>
@@ -305,7 +204,7 @@ export function NetworkConfigurationEditor({
             </p>
           )}
           {conflict && (
-            <button className={styles.subtle} onClick={() => refresh(false)}>
+            <button className={styles.subtle} onClick={session.discard}>
               {t('workspace.reload')}
             </button>
           )}
@@ -319,21 +218,7 @@ export function NetworkConfigurationEditor({
                   nodeId ? undefined : visibleNodes.findIndex(item => item.id === node.id) + 1
                 }
                 value={draft.machines[node.id]}
-                onChange={changes =>
-                  setDraft(previous => ({
-                    ...previous,
-                    machines: {
-                      ...previous.machines,
-                      [node.id]: {
-                        ...(previous.machines[node.id] ?? {
-                          installed: null,
-                          operatingUpper: null,
-                        }),
-                        ...changes,
-                      },
-                    },
-                  }))
-                }
+                onChange={changes => session.patchMachine(node.id, changes)}
               />
             ))}
           {(nodeId || section === 'boundaries') && (
@@ -343,9 +228,7 @@ export function NetworkConfigurationEditor({
               policies={draft.ports}
               focusedType={focused?.type}
               renderPorts={renderPorts}
-              onSupply={ports =>
-                setDraft(previous => supplyUnconnectedInputs(ports, visibleNodes, edges, previous))
-              }
+              onSupply={session.supplyPorts}
             />
           )}
           {nodeId ? (
@@ -371,17 +254,17 @@ export function NetworkConfigurationEditor({
         </div>
         <footer className={styles.footer}>
           <span role="status">
-            {dirty ? t('settings.pending') : applied ? t('settings.applied') : ''}
+            {session.dirty ? t('settings.pending') : session.applied ? t('settings.applied') : ''}
           </span>
           <button
             onClick={() => {
-              if (contained) refresh(false)
+              if (contained) session.discard()
               else onClose()
             }}
           >
             {t(contained ? 'settings.reset' : 'canvas.cancel')}
           </button>
-          <button className={styles.primary} onClick={save}>
+          <button className={styles.primary} onClick={session.save}>
             {t('settings.apply')}
           </button>
         </footer>

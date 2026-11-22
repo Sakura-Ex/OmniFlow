@@ -189,7 +189,13 @@ it('edits the document machine objective independently from port objectives', ()
   const group = fixtureValue(label.closest('section') ?? undefined)
   const before = useCanvasStore.getState().networkConfiguration
   expect(toggle.checked).toBe(true)
-  click(toggle)
+  const staleParameter = fixtureValue(
+    group.querySelector<HTMLInputElement>('input[type="number"]') ?? undefined,
+  )
+  act(() => {
+    toggle.click()
+    change(staleParameter, '8')
+  })
   expect(group.querySelector('input[type="number"]')).toBeNull()
   expect(document.querySelector('section[aria-label="plate · t"]')).not.toBeNull()
   expect(useCanvasStore.getState().networkConfiguration).toBe(before)
@@ -414,6 +420,45 @@ it('rejects a focused conflict before render and reloads a draft that can commit
   expect(commit).toHaveBeenCalledTimes(1)
   expect(useCanvasStore.getState().networkConfiguration.machines.r?.installed).toBe(8)
   expect(document.querySelector('[role="alert"]')).toBeNull()
+})
+
+it('retains a failed registered save for retry and discards to the last accepted baseline', async () => {
+  open('sidebar')
+  change(installedInput(), '4')
+  const before = useCanvasStore.getState().networkConfiguration
+  commit.mockImplementationOnce(() => {
+    throw new Error('write unavailable')
+  })
+  const registration = () => fixtureValue(register.mock.lastCall?.[0] ?? undefined)
+  await act(async () => {
+    expect(await registration().save()).toBe(false)
+  })
+  expect(useCanvasStore.getState().networkConfiguration).toBe(before)
+  expect(required('[role="alert"]').textContent).toContain('write unavailable')
+  expect(registration().dirty).toBe(true)
+  await act(async () => {
+    expect(await registration().save()).toBe(true)
+  })
+  expect(useCanvasStore.getState().networkConfiguration.machines.r?.installed).toBe(4)
+  expect(document.querySelector('[role="alert"]')).toBeNull()
+  change(installedInput(), '5')
+  act(() => registration().discard())
+  expect(installedInput().value).toBe('4')
+  expect(registration().dirty).toBe(false)
+  expect(close).not.toHaveBeenCalled()
+})
+
+it('rejects a registered save when the focused machine has just been removed', async () => {
+  open('sidebar')
+  change(installedInput(), '3')
+  const draft = fixtureValue(register.mock.lastCall?.[0] ?? undefined)
+  await act(async () => {
+    const nodes = useCanvasStore.getState().nodes.filter(node => node.id !== 'r')
+    useCanvasStore.setState({ nodes })
+    expect(await draft.save()).toBe(false)
+  })
+  expect(required('[role="alert"]').textContent).toContain(t('workspace.missing'))
+  expect(commit).not.toHaveBeenCalled()
 })
 
 it('resets without committing and unregisters draft ownership before restoring stores', () => {
