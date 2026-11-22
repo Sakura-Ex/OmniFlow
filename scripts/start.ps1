@@ -1,3 +1,11 @@
+<#
+.SYNOPSIS
+Check the local runtime and start the OmniFlow frontend and backend.
+.PARAMETER CheckOnly
+Validate installed dependencies without starting either service.
+.PARAMETER NoBrowser
+Start both services without opening a browser window.
+#>
 param(
   [ValidateRange(1, 65535)][int]$FrontendPort = 5173,
   [ValidateRange(1, 65535)][int]$BackendPort = 7998,
@@ -14,6 +22,12 @@ $previousAllowedOrigins = $env:OMNIFLOW_ALLOWED_ORIGINS
 $exitCode = 0
 
 function Assert-PortAvailable([int]$Port) {
+  <#
+  .SYNOPSIS
+  Check that the selected IPv4 loopback port can be bound.
+  .PARAMETER Port
+  Loopback TCP port to probe. The temporary listener is released before return.
+  #>
   $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, $Port)
   try {
     $listener.Start()
@@ -25,6 +39,14 @@ function Assert-PortAvailable([int]$Port) {
 }
 
 function Invoke-Checked([string]$Program, [string[]]$Arguments) {
+  <#
+  .SYNOPSIS
+  Run a native command and throw on a nonzero exit code.
+  .PARAMETER Program
+  Executable to invoke.
+  .PARAMETER Arguments
+  Individual command-line arguments passed to the executable.
+  #>
   & $Program @Arguments
   if ($LASTEXITCODE -ne 0) {
     throw "$Program failed (exit $LASTEXITCODE). See its output above."
@@ -32,6 +54,18 @@ function Invoke-Checked([string]$Program, [string[]]$Arguments) {
 }
 
 function Wait-Service($Process, [string]$Url, [string]$ExpectedText, [string]$ErrorLog) {
+  <#
+  .SYNOPSIS
+  Wait up to 45 seconds for the launched service to return its identifying text.
+  .PARAMETER Process
+  Child process to monitor for early exit.
+  .PARAMETER Url
+  URL that must respond with HTTP 200.
+  .PARAMETER ExpectedText
+  Text that must appear in the response body.
+  .PARAMETER ErrorLog
+  Log to tail on early exit and cite in readiness failures.
+  #>
   $deadline = [DateTime]::UtcNow.AddSeconds(45)
   while ([DateTime]::UtcNow -lt $deadline) {
     $Process.Refresh()

@@ -1,3 +1,7 @@
+<#
+.SYNOPSIS
+Run the real launcher with simulated system boundaries and emit its effects as JSON.
+#>
 param([string]$Launcher, [string]$Scenario, [int]$FrontendPort, [string]$Policy, [string]$PreviousUrl)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path (Split-Path $Launcher -Parent) -Parent
@@ -12,18 +16,65 @@ $initialPolicy = $env:OMNIFLOW_ALLOWED_ORIGINS
 $initialLocation = (Get-Location).Path
 
 # External boundaries are replaced, while the complete production script runs.
-function global:Test-Node { $global:LASTEXITCODE = 0; 'v24.0.0' }
-function global:Test-Python { $global:LASTEXITCODE = 0 }
-function global:Test-Port { }
-function global:Get-Command { [pscustomobject]@{ Source = 'Test-Node' } }
-function global:Test-Path { $true }
-function global:New-Item { }
-function global:Start-Sleep { }
+function global:Test-Node {
+  <#
+  .SYNOPSIS
+  Return a supported Node.js version and a successful exit code.
+  #>
+  $global:LASTEXITCODE = 0; 'v24.0.0'
+}
+function global:Test-Python {
+  <#
+  .SYNOPSIS
+  Report successful Python version and dependency probes.
+  #>
+  $global:LASTEXITCODE = 0
+}
+function global:Test-Port {
+  <#
+  .SYNOPSIS
+  Treat the requested TCP port as available for each scenario.
+  #>
+}
+function global:Get-Command {
+  <#
+  .SYNOPSIS
+  Resolve Node.js through the test version command.
+  #>
+  [pscustomobject]@{ Source = 'Test-Node' }
+}
+function global:Test-Path {
+  <#
+  .SYNOPSIS
+  Report installed dependencies and files to the launcher.
+  #>
+  $true
+}
+function global:New-Item {
+  <#
+  .SYNOPSIS
+  Allow log setup without creating directories in the test workspace.
+  #>
+}
+function global:Start-Sleep {
+  <#
+  .SYNOPSIS
+  Skip readiness polling delay in the simulated runtime.
+  #>
+}
 function global:Read-Host {
+  <#
+  .SYNOPSIS
+  Simulate immediate Enter or an injected console input failure.
+  #>
   if ($Scenario -eq 'input-failure') { throw 'input failed' }
   ''
 }
 function global:Start-Process {
+  <#
+  .SYNOPSIS
+  Capture each launch and its environment, or inject a selected startup error.
+  #>
   param($FilePath, $ArgumentList, $WorkingDirectory, $WindowStyle, [switch]$PassThru, $RedirectStandardOutput, $RedirectStandardError)
   $kind = if ($FilePath -like '*python.exe') { 'backend' } else { 'frontend' }
   $global:launches += [pscustomobject]@{ kind = $kind; origins = $env:OMNIFLOW_ALLOWED_ORIGINS; backendUrl = $env:VITE_BACKEND_URL; arguments = $ArgumentList }
@@ -34,8 +85,18 @@ function global:Start-Process {
   $process | Add-Member ScriptMethod Dispose { $global:disposed += $this.Id }
   $process
 }
-function global:Stop-Process { param($Id, $ErrorAction); $global:stops += $Id }
+function global:Stop-Process {
+  <#
+  .SYNOPSIS
+  Record the process ID the launcher attempts to stop.
+  #>
+  param($Id, $ErrorAction); $global:stops += $Id
+}
 function global:Invoke-WebRequest {
+  <#
+  .SYNOPSIS
+  Supply readiness text and simulate exact-origin CORS preflight checks.
+  #>
   param($Uri, $Method, $Headers, [switch]$UseBasicParsing, $TimeoutSec)
   if ($Method -eq 'Options') {
     $allowed = @($global:capturedOrigin.Split(',') | ForEach-Object { $_.Trim() })
