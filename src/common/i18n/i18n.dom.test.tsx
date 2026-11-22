@@ -32,6 +32,7 @@ it.each([
 it.each(['available', 'read-denied', 'write-denied', 'storage-denied'] as const)(
   'keeps page language and rendered labels aligned across toggles with %s storage',
   async failure => {
+    /** Simulate a browser denying access to storage. */
     const denied = () => {
       throw new DOMException('Storage denied', 'SecurityError')
     }

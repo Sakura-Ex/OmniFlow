@@ -36,6 +36,11 @@ describe('diagnostic presentation translation', () => {
   it('keeps matching catalogs and parameter names for every known diagnostic', () => {
     expect(Object.keys(domainEn).sort()).toEqual([...domainKeys].sort())
     for (const key of domainKeys) {
+      /**
+       * Read and sort the interpolation placeholders in a message.
+       * @param text - Localized message containing placeholders.
+       * @returns Placeholder names in sorted order.
+       */
       const parameters = (text: string) =>
         [...text.matchAll(parameterPattern)].map(match => match[1]).sort()
       expect(parameters(domainEn[key]), key).toEqual(parameters(domainZhCN[key]))
