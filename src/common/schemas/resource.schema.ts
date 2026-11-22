@@ -3,6 +3,11 @@ import { isResourceCategory } from '@/common/utils/resourceId'
 
 /** Category portion of the existing category:id encoding. */
 export const ResourceCategorySchema = z.string().refine(isResourceCategory, {
+  /**
+   * Format the error for a category identity containing a colon.
+   * @param issue - Zod issue context.
+   * @returns Validation message quoting the rejected value.
+   */
   error: issue =>
     `Invalid category identity ${JSON.stringify(issue.input)}: category must not contain ':'`,
 })

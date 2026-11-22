@@ -1,5 +1,10 @@
 import { z } from 'zod'
 
+/**
+ * Detect the prototype key reserved by object-backed node lookups.
+ * @param id - Identifier to check.
+ * @returns Whether the trimmed identifier is the reserved prototype key.
+ */
 const reservedIdentity = (id: string) => id.trim() === '__proto__'
 const reservedMessage = 'Unsupported identity: __proto__'
 
