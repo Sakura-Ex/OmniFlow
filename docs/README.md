@@ -29,3 +29,10 @@ Keep documentation focused on usage, contracts, decisions and unresolved limits.
 - [检查界面文本的国际化清单](testing/i18n.md)
 - [源码结构检查](testing/structure.md)
 - [变异测试](testing/mutation.md)
+
+- [覆盖率与改动行归属](testing/coverage.md)
+- [本地质量检查与诊断基线](testing/quality.md)
+- [网络编译、求解与结果回归](testing/calculation.md)
+- [文件、剪贴板、恢复与配方库的回归测试](testing/documents.md)
+- [工作区命令、编辑和视图的回归测试](testing/workspace.md)
+- [按功能选择回归测试](testing/README.md)
