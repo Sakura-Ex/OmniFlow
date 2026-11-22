@@ -72,6 +72,10 @@ export function useCanvasState(
     setNetworkConfiguration,
   ])
 
+  /**
+   * Apply React Flow node changes to the latest canvas nodes.
+   * @param changes - Node change batch from React Flow.
+   */
   const onNodesChange = useCallback(
     (changes: NodeChange[]) => {
       setNodes(applyGraphNodeChanges(changes, nodesRef.current))
@@ -79,6 +83,10 @@ export function useCanvasState(
     [setNodes],
   )
 
+  /**
+   * Apply React Flow edge changes to the latest canvas edges.
+   * @param changes - Edge change batch from React Flow.
+   */
   const onEdgesChange = useCallback(
     (changes: EdgeChange[]) => {
       setEdges(applyEdgeChanges(changes, edgesRef.current))

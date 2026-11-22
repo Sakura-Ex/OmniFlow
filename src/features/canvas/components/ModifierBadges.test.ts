@@ -7,6 +7,13 @@ import { modifierRegistry } from '@/features/modifier/modifier.registry'
 import { modifierUIRegistry } from '@/features/modifier/modifier.ui.registry'
 import { ModifierBadges, ModifierDetails } from './ModifierBadges'
 
+/**
+ * Construct a modifier instance with known identity and UI state.
+ * @param id - Instance identity used by the badge.
+ * @param definition - Modifier definition ID, defaulting to the time multiplier.
+ * @param uiState - Settings displayed by the modifier badge.
+ * @returns An active modifier fixture.
+ */
 const instance = (id: string, definition = 'time_multiplier', uiState = {}): ActiveModifier => ({
   instance_id: id,
   definition_id: definition,

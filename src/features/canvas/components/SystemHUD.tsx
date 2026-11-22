@@ -52,6 +52,11 @@ export function SystemHUD({
     ),
   ].sort()
   if (view.categoryId && !categoryIds.includes(view.categoryId)) categoryIds.push(view.categoryId)
+  /**
+   * Merge the display change into the current HUD preferences.
+   * @param patch - Partial view preferences from a HUD control.
+   * @returns No value.
+   */
   const update = (patch: Partial<ResultListView>) => onViewChange({ ...view, ...patch })
   const resourceSections = (
     [
@@ -70,6 +75,11 @@ export function SystemHUD({
       locale,
     }),
   }))
+  /**
+   * Format a finite nonnegative rate for display.
+   * @param value - Internal canonical rate to format, if present.
+   * @returns Formatted rate or a placeholder for unavailable or invalid input.
+   */
   const number = (value: number | null | undefined) =>
     typeof value === 'number' && Number.isFinite(value) && value >= 0
       ? formatSimpleRate(value)

@@ -9,7 +9,19 @@ import { CustomEdge } from './CustomEdge'
 
 vi.mock('reactflow', async original => ({
   ...(await original<typeof import('reactflow')>()),
+  /**
+   * Render the label directly in the static fixture.
+   * @param root0 - Props passed to the edge label renderer.
+   * @param root0.children - Label content normally rendered by React Flow.
+   * @returns The label content unchanged.
+   */
   EdgeLabelRenderer: ({ children }: { children: ReactNode }) => children,
+  /**
+   * Render the computed edge path as SVG.
+   * @param root0 - Props passed to the mock edge renderer.
+   * @param root0.path - SVG path commands computed by the custom edge.
+   * @returns An SVG path containing the supplied geometry.
+   */
   BaseEdge: ({ path }: { path: string }) => <path d={path} />,
 }))
 vi.mock('../canvas.store', async original => {
@@ -88,6 +100,10 @@ it('shows registered names with exact connection identity, hides labels only, an
     sourceHandleId: 'out',
     targetHandleId: 'in',
   }
+  /**
+   * Serialize the custom edge to static markup.
+   * @returns Static markup for the current edge props.
+   */
   const render = () => renderToStaticMarkup(<CustomEdge {...props} />)
   const visible = render()
   expect(visible).toContain('>Iron ore</div>')

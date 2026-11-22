@@ -63,6 +63,7 @@ export function CoreResultSummary({
   })
   const trigger = useRef<HTMLButtonElement>(null)
   const open = expanded && showDetails
+  /** Collapse the detail panel and return focus to its trigger. */
   const close = () => {
     setExpanded(false)
     trigger.current?.focus({ preventScroll: true })

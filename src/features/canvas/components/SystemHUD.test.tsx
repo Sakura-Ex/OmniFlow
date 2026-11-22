@@ -49,8 +49,18 @@ it('renders cycle components as members rather than invented directed paths', ()
 })
 
 vi.mock('@/common/i18n', () => ({
+  /**
+   * Expose English translation keys and interpolation values.
+   * @returns An English translation stub for HUD labels.
+   */
   useTranslation: () => ({
     locale: 'en',
+    /**
+     * Include interpolation values in visible test labels.
+     * @param key - Translation key included as the first part of the label.
+     * @param values - Optional interpolation data to append as JSON.
+     * @returns A stable label for HUD assertions.
+     */
     t: (key: string, values?: Record<string, unknown>) =>
       key + (values ? JSON.stringify(values) : ''),
   }),

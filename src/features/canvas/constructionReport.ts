@@ -40,8 +40,18 @@ export interface ConstructionReport {
   }>
 }
 
+/**
+ * Accept finite nonnegative canonical quantities.
+ * @param value - Quantity to check, if present.
+ * @returns The original quantity when finite and nonnegative, or null.
+ */
 const quantity = (value: number | null | undefined): number | null =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null
+/**
+ * Accept nonnegative safe integer counts.
+ * @param value - Count to check, if present.
+ * @returns The original count when representable as a nonnegative safe integer, or null.
+ */
 const count = (value: number | null | undefined): number | null =>
   quantity(value) !== null && Number.isSafeInteger(value) ? value! : null
 

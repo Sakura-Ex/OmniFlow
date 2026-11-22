@@ -11,8 +11,22 @@ it('uses quantity formatting for capacity and state, and rate formatting for flo
     busId: 'default',
     semantics: { kind: 'capacity', available: 2 },
   }
+  /**
+   * Format flow in millilitres per second.
+   * @param amount - Flow in litres per second.
+   * @returns Flow label expressed in millilitres per second.
+   */
   const formatAmount = (amount: number) => `${amount * 1000} mL/s`
+  /**
+   * Format quantity in millilitres.
+   * @param amount - Quantity in litres.
+   * @returns Quantity label expressed in millilitres.
+   */
   const formatQuantity = (amount: number) => `${amount * 1000} mL`
+  /**
+   * Render the policy badge with the supplied unit formatters.
+   * @returns Static badge markup for the fixture policy.
+   */
   const render = () =>
     renderToStaticMarkup(createElement(PortPolicyBadge, { policy, formatAmount, formatQuantity }))
   expect(render()).toContain('容量 2000 mL')
@@ -31,12 +45,27 @@ it('hides routine flow policy text together while preserving non-flow semantics 
     busId: 'default',
     semantics: { kind: 'flow' },
   }
+  /**
+   * Format flow in litres per second.
+   * @param amount - Flow in litres per second.
+   * @returns Flow label in litres per second.
+   */
   const formatAmount = (amount: number) => `${amount} L/s`
+  /**
+   * Render the policy badge for the selected boundary.
+   * @param presentation - Badge detail mode.
+   * @returns Static badge markup for that presentation.
+   */
   const render = (presentation: 'summary' | 'detailed') =>
     renderToStaticMarkup(
       createElement(PortPolicyBadge, {
         policy,
         formatAmount,
+        /**
+         * Format quantity in litres.
+         * @param amount - Quantity in litres.
+         * @returns Quantity label in litres.
+         */
         formatQuantity: amount => `${amount} L`,
         presentation,
       }),
@@ -65,11 +94,20 @@ it('marks only explicit flow supply, independently of routing identity', () => {
     busId: 'power',
     semantics: { kind: 'flow' },
   }
+  /**
+   * Render the supply status with the fixture formatters.
+   * @returns Static markup for the current supply status.
+   */
   const render = () =>
     renderToStaticMarkup(
       createElement(PortSupplyStatus, {
         name: 'Water',
         policy,
+        /**
+         * Format flow in millilitres per second.
+         * @param amount - Flow in litres per second.
+         * @returns Flow label expressed in millilitres per second.
+         */
         formatAmount: amount => `${amount * 1000} mL/s`,
       }),
     )

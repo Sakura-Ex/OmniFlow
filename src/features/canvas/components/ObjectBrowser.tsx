@@ -76,6 +76,7 @@ export function ObjectBrowser({
   useEffect(() => {
     if (editing && organizing) nameInput.current?.focus()
   }, [editing, organizing])
+  /** Submit the trimmed group name as a create or rename request. */
   const saveName = () => {
     if (!name.trim()) return
     onGroup(editing ? { kind: 'rename', groupId: editing, name } : { kind: 'create', name }, () => {

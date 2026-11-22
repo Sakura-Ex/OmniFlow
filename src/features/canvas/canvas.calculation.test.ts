@@ -210,6 +210,10 @@ it('retains result-owned labels and units across edits, panel lifetimes and fail
 
 it('ignores rebuilt compatibility port aliases but detects changes to authoritative recipe amounts', () => {
   const state = useCanvasStore.getState()
+  /**
+   * Compute the identity of the current calculation inputs.
+   * @returns The document key derived from the current calculation inputs.
+   */
   const key = () =>
     calculationDocumentKey(
       state.nodes,

@@ -11,6 +11,10 @@ import {
 } from './constructionReport'
 import type { NodeGroup } from './nodeGroups'
 
+/**
+ * Build editable recipe and unit evidence for report tests.
+ * @returns A fresh result evidence fixture with recipe ownership and unit settings.
+ */
 const evidence = (): ResultEvidence => ({
   environment: structuredClone(DEFAULT_UNIT_SNAPSHOT),
   recipes: {

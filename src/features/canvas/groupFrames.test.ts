@@ -3,6 +3,15 @@ import type { Node } from 'reactflow'
 import type { NodeGroup } from './nodeGroups'
 import { GROUP_FRAME_PADDING, GROUP_FRAME_TITLE_HEIGHT, groupFrames } from './groupFrames'
 
+/**
+ * Build a measured fixture node at the supplied position.
+ * @param id - Stable canvas node identity.
+ * @param x - Horizontal canvas position.
+ * @param y - Vertical canvas position.
+ * @param width - Measured node width in canvas units.
+ * @param height - Measured node height in canvas units.
+ * @returns A measured node for frame calculations.
+ */
 const node = (id: string, x = 0, y = 0, width = 100, height = 80): Node => ({
   id,
   position: { x, y },
