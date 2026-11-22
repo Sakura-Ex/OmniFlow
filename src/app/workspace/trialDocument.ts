@@ -69,12 +69,14 @@ export function applyConstraintTrial(
 ): 'applied' | 'stale' {
   if (!isTrialInputCurrent(input)) return 'stale'
   const candidate = prepareConstraintTrialGroup(input, changes, 'trial-apply')
+  const configuration = candidate.input.configuration
+  if (!configuration) throw new Error('Trial candidate is missing its network configuration')
   commit(() => {
     const current = captureNetworkInput()
     if (!matchesTrialInput(input, current)) throw new Error('Trial baseline changed before commit')
     // Only one authoritative store write; keep current geometry, selection and unrelated presentation.
     useCanvasStore.setState({
-      networkConfiguration: candidate.input.configuration!,
+      networkConfiguration: configuration,
       nodes: changes.some(change => change.kind === 'splitter')
         ? current.input.nodes.map(node => {
             const change = changes.find(item => item.kind === 'splitter' && item.nodeId === node.id)
