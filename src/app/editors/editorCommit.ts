@@ -4,7 +4,7 @@ import type { GraphNode as Node } from '@/common/types/graphNode'
 import type { RecipeNodeData, EndpointPortPatch } from '@/common/types/recipe'
 import { stripCalculationResults } from '@/common/utils/calculationState'
 import { documentKey } from '@/common/utils/saveBaseline'
-import { buildResourceId, DEFAULT_RESOURCE_CATEGORY } from '@/common/utils/resourceId'
+import { buildResourceId } from '@/common/utils/resourceId'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
@@ -51,19 +51,14 @@ export function captureNodeEditor(id: string): NodeEditorCapture | null {
 }
 
 /** Refuse stale or deleted targets before entering the document transaction.
- * @param current - Target captured for the current commit.
+ * @param id - Node identity requested by the editor.
  * @param baseline - Identity captured when the draft was opened.
- * @returns Failure reason, or null for a valid draft baseline.
+ * @returns Current node or the reason the editor cannot commit.
  */
-function conflict(
-  current: NodeEditorCapture | null,
-  baseline: string | null,
-): 'missing' | 'conflict' | null {
-  return current === null
-    ? 'missing'
-    : baseline === null || current.baseline !== baseline
-      ? 'conflict'
-      : null
+function resolveEditorTarget(id: string, baseline: string | null): Node | 'missing' | 'conflict' {
+  const current = captureNodeEditor(id)
+  if (!current) return 'missing'
+  return current.baseline === baseline ? current.node : 'conflict'
 }
 
 /** Save a recipe and routing consequences as one reversible document edit.
@@ -82,10 +77,9 @@ export function commitRecipeEditor(
   setNodes: (nodes: Node[]) => void,
 ): EditorSaveResult {
   try {
-    const current = captureNodeEditor(id)
-    const reason = conflict(current, baseline)
-    if (reason) return { ok: false, reason }
-    if (current?.node.type !== 'recipeNode') return { ok: false, reason: 'missing' }
+    const current = resolveEditorTarget(id, baseline)
+    if (typeof current === 'string') return { ok: false, reason: current }
+    if (current.type !== 'recipeNode') return { ok: false, reason: 'missing' }
     const validation = validateRecipeDraft(data)
     if (!validation.success) return { ok: false, reason: 'invalid', cause: validation.error }
     try {
@@ -134,11 +128,9 @@ export function commitEndpointEditor(
   setNodes: (nodes: Node[]) => void,
 ): EditorSaveResult {
   try {
-    const current = captureNodeEditor(id)
-    const reason = conflict(current, baseline)
-    if (reason) return { ok: false, reason }
+    const previous = resolveEditorTarget(id, baseline)
+    if (typeof previous === 'string') return { ok: false, reason: previous }
     const canvas = useCanvasStore.getState()
-    const previous = current!.node
     if (previous.type !== 'sourceNode' && previous.type !== 'targetNode')
       return { ok: false, reason: 'missing' }
     let edited: Node
@@ -166,9 +158,8 @@ export function commitEndpointEditor(
     )
     commit(() => {
       const registry = useGlobalResourceTable.getState()
-      for (const port of patch.ports ?? []) {
-        if (port.id?.trim())
-          registry.ensureEntry(buildResourceId(port.category ?? DEFAULT_RESOURCE_CATEGORY, port.id))
+      for (const port of edited.data.ports ?? []) {
+        if (port.id.trim()) registry.ensureEntry(buildResourceId(port.category, port.id))
       }
       setNodes(canvas.nodes.map(node => (node.id === id ? edited : node)))
       if (edges !== canvas.edges) canvas.setEdges(edges)
