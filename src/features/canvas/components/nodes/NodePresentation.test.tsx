@@ -13,6 +13,11 @@ afterEach(() => vi.restoreAllMocks())
 it('retains the node detail DOM, labels and canvas event isolation across presentation changes', () => {
   const canvasClick = vi.fn()
   const canvasKey = vi.fn()
+  /**
+   * Render the detail trigger with canvas event handlers.
+   * @param updated - Whether to render the modified resource title.
+   * @returns The detail trigger inside the canvas event boundary.
+   */
   const render = (updated: boolean) => (
     <div onClick={canvasClick} onKeyDown={canvasKey}>
       <NodeDetails
@@ -40,7 +45,7 @@ it('retains the node detail DOM, labels and canvas event isolation across presen
   expect(trigger.classList.contains(styles.inlineButton!)).toBe(true)
   expect(trigger.classList.contains('nodrag')).toBe(true)
   expect(trigger.classList.contains('nopan')).toBe(true)
-  expect(dialog.className).toBe(`${styles.dialog} nodrag nopan nowheel`)
+  expect(Array.from(dialog.classList)).toEqual([styles.dialog, 'nodrag', 'nopan', 'nowheel'])
   key(trigger, 'Enter')
   click(trigger)
   expect(dialog.open).toBe(true)
@@ -110,6 +115,11 @@ it.each(['button', 'cancel', 'native'] as const)(
 it('reopens after each real Inspect action closes natively before navigation', () => {
   const canvasClick = vi.fn()
   let navigations = 0
+  /**
+   * Check that the details dialog closes before navigating to the port.
+   * @param nodeId - Machine node ID forwarded by the detail action.
+   * @param portId - Port identity forwarded by the detail action.
+   */
   const navigate = vi.fn((nodeId: string, portId: string) => {
     navigations += 1
     expect(required<HTMLDialogElement>('dialog').open).toBe(false)

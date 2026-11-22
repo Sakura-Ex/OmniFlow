@@ -1,5 +1,6 @@
 import { t, useTranslation } from '@/common/i18n'
 import type { NetworkPortConfiguration } from '@/common/schemas/network.schema'
+import { classNames } from '@/common/components/classNames'
 import styles from './PortPolicyBadge.module.css'
 
 /** Describe explicit policy independently of node density and solver results.
@@ -64,7 +65,12 @@ export function PortPolicyBadge({
   if (presentation === 'summary' && (!policy || policy.semantics.kind === 'flow')) return null
   const label = portPolicyLabel(policy, formatAmount, formatQuantity)
   return label ? (
-    <span className={`${styles.badge} nodrag nopan`} tabIndex={0} title={label} aria-label={label}>
+    <span
+      className={classNames(styles.badge, 'nodrag nopan')}
+      tabIndex={0}
+      title={label}
+      aria-label={label}
+    >
       {label}
     </span>
   ) : null

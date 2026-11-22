@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { NodeDisplayMode } from '@/common/types/nodeDisplay'
+import { classNames } from '@/common/components/classNames'
 import styles from './NodeFrame.module.css'
 
 /** Keep node chrome and display-mode identity independent of node-specific content.
@@ -19,10 +20,7 @@ export function NodeFrame({
   children: ReactNode
 }) {
   return (
-    <article
-      className={`${styles.frame}${className ? ` ${className}` : ''}`}
-      data-display-mode={mode}
-    >
+    <article className={classNames(styles.frame, className)} data-display-mode={mode}>
       {children}
     </article>
   )
@@ -55,8 +53,8 @@ export function NodeHeader({
         </h2>
         {titleAccessory}
       </div>
-      {controls && <div className={`${styles.controls} nodrag nopan`}>{controls}</div>}
-      <div className={`${styles.actions} nodrag nopan`}>{actions}</div>
+      {controls && <div className={classNames(styles.controls, 'nodrag nopan')}>{controls}</div>}
+      <div className={classNames(styles.actions, 'nodrag nopan')}>{actions}</div>
     </header>
   )
 }
@@ -77,9 +75,5 @@ export function NodeResourceLayout({
   className?: string
   columns?: 'single' | 'split'
 }) {
-  return (
-    <div className={`${styles.resources} ${styles[columns]}${className ? ` ${className}` : ''}`}>
-      {children}
-    </div>
-  )
+  return <div className={classNames(styles.resources, styles[columns], className)}>{children}</div>
 }

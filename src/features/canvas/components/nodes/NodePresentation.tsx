@@ -2,6 +2,7 @@ import { useId, useRef, useState, type ReactNode } from 'react'
 import { Icon } from '@/common/components/Icon'
 import { useModalDialog } from '@/common/components/useModalDialog'
 import { t, useTranslation } from '@/common/i18n'
+import { classNames } from '@/common/components/classNames'
 import styles from './NodePresentation.module.css'
 
 /** Explicit temporary inspection in the top layer leaves canvas geometry untouched.
@@ -31,8 +32,16 @@ export function NodeDetails({
   const trigger = useRef<HTMLButtonElement>(null)
   const { ref: dialog, onCancel } = useModalDialog({
     modal,
+    /**
+     * Close the controlled node detail dialog.
+     * @returns No value.
+     */
     onRequestClose: () => setModal(false),
     // Native close owns trigger focus, including Inspect's close-before-navigation path.
+    /**
+     * Leave focus restoration to the detail trigger's close handler.
+     * @returns Null so the native dialog hook leaves focus restoration to the trigger.
+     */
     restoreFocus: () => null,
   })
   const titleId = useId()
@@ -41,7 +50,7 @@ export function NodeDetails({
       <button
         ref={trigger}
         type="button"
-        className={`${styles.detailsButton}${inline ? ` ${styles.inlineButton}` : ''} nodrag nopan`}
+        className={classNames(styles.detailsButton, inline && styles.inlineButton, 'nodrag nopan')}
         title={label ?? t('canvas.nodeDetails')}
         aria-label={label ?? t('canvas.nodeDetails')}
         onKeyDown={event => event.stopPropagation()}
@@ -54,7 +63,7 @@ export function NodeDetails({
       </button>
       <dialog
         ref={dialog}
-        className={`${styles.dialog} nodrag nopan nowheel`}
+        className={classNames(styles.dialog, 'nodrag nopan nowheel')}
         aria-labelledby={titleId}
         onClick={event => event.stopPropagation()}
         onKeyDown={event => event.stopPropagation()}

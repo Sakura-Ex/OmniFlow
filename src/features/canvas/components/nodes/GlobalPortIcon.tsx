@@ -1,4 +1,5 @@
 import { t, useTranslation } from '@/common/i18n'
+import { classNames } from '@/common/components/classNames'
 import styles from '../shared-port.module.css'
 
 /** Render the original wireless port symbol on the corresponding node edge.
@@ -18,7 +19,10 @@ export function GlobalPortIcon({
   useTranslation()
   return (
     <svg
-      className={`${styles['recipe-node__global-icon']} ${styles[`recipe-node__global-icon--${side}`]}`}
+      className={classNames(
+        styles['recipe-node__global-icon'],
+        styles[`recipe-node__global-icon--${side}`],
+      )}
       data-port-id={portId}
       data-port-direction={direction}
       viewBox="0 0 16 16"

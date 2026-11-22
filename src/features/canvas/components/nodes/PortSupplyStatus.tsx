@@ -1,6 +1,7 @@
 import { Icon } from '@/common/components/Icon'
 import { t, useTranslation } from '@/common/i18n'
 import type { NetworkPortConfiguration } from '@/common/schemas/network.schema'
+import { classNames } from '@/common/components/classNames'
 import styles from './PortSupplyStatus.module.css'
 
 /** Present explicit flow supply independently of wired or global routing.
@@ -28,7 +29,7 @@ export function PortSupplyStatus({
       : t('canvas.limitedSupplyStatus', { capacity: formatAmount(boundary.capacity) })
   return (
     <span
-      className={`${styles.status} nodrag nopan`}
+      className={classNames(styles.status, 'nodrag nopan')}
       role="img"
       tabIndex={0}
       aria-label={`${name}: ${description}`}

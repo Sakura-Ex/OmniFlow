@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react'
 import type { NodeDisplayMode } from '@/common/types/nodeDisplay'
 import { Icon } from '@/common/components/Icon'
+import { classNames } from '@/common/components/classNames'
 import styles from './NodeResource.module.css'
 
 /** Render a resource category once, without changing the geometry for translated labels.
@@ -27,7 +28,7 @@ export function NodeCategoryHeading({
 }) {
   return (
     <Tag
-      className={`${styles.category}${separated ? ` ${styles.categorySeparated}` : ''}${className ? ` ${className}` : ''}`}
+      className={classNames(styles.category, separated && styles.categorySeparated, className)}
       style={color ? ({ '--port-color': color } as CSSProperties) : undefined}
       title={label}
     >
@@ -90,7 +91,7 @@ export function NodeQuantity({
   const description = title ?? `${value}${unit ? ` ${unit}` : ''}`
   return (
     <span
-      className={`${styles.quantity} ${styles[emphasis]}${className ? ` ${className}` : ''}`}
+      className={classNames(styles.quantity, styles[emphasis], className)}
       data-outcome={outcome}
       title={description}
       aria-label={description}
@@ -155,7 +156,7 @@ export function NodeResourceRow({
   const showActual = actual != null && (mode !== 'compact' || actualInCompact)
   return (
     <Tag
-      className={`${styles.row}${className ? ` ${className}` : ''}`}
+      className={classNames(styles.row, className)}
       data-mode={mode}
       data-actual={showActual || undefined}
       style={style}
