@@ -248,9 +248,9 @@ export function RecipeSupplyDialog({
           />
         </label>
         {!loading && !candidates.length && <p>{t('supply.noCandidates')}</p>}
-        {Boolean(catalog.producers?.unavailable.length) && (
+        {catalog.producers && catalog.producers.unavailable.length > 0 && (
           <p>
-            {t('library.unavailableProducers', { count: catalog.producers!.unavailable.length })}
+            {t('library.unavailableProducers', { count: catalog.producers.unavailable.length })}
           </p>
         )}
         {selectedEntry && (

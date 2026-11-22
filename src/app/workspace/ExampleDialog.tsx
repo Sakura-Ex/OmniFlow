@@ -25,7 +25,7 @@ export function ExampleDialog({
 }) {
   const { t } = useTranslation()
   const dialog = useModalDialog({ onRequestClose: onClose })
-  const [selectedId, setSelectedId] = useState<string>(EXAMPLE_DOCUMENTS[0]?.id ?? '')
+  const [selectedId, setSelectedId] = useState<string>(EXAMPLE_DOCUMENTS[0].id)
   const [error, setError] = useState('')
   const selected = EXAMPLE_DOCUMENTS.find(example => example.id === selectedId)
   /** Load the selected example and close the dialog after a successful load. */

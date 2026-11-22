@@ -69,9 +69,10 @@ export function ConstructionReportDialog({
    */
   const groupName = (id: string | null) => {
     if (id === null) return t('build.ungrouped')
-    const group = report?.groups.find(item => item.id === id)
+    if (!report) return id
+    const group = report.groups.find(item => item.id === id)
     if (!group) return id
-    return report!.groups.some(item => item.id !== id && item.name === group.name)
+    return report.groups.some(item => item.id !== id && item.name === group.name)
       ? `${group.name} · ${id}`
       : group.name
   }
@@ -83,7 +84,6 @@ export function ConstructionReportDialog({
     const state = useCanvasStore.getState()
     if (
       !canExport ||
-      !filtered ||
       state.lastCalculationResult !== result ||
       state.resultEvidence !== evidence ||
       state.groups !== groups ||
