@@ -9,24 +9,21 @@ import { t, useTranslation } from '@/common/i18n'
 import { Icon } from '@/common/components/Icon'
 import { classNames } from '@/common/components/classNames'
 import { useState } from 'react'
-import { PortNetworkFields } from './PortNetworkFields'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { captureNetworkInput } from '@/features/canvas/networkInput'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { UnitSystem } from '@/common/units/UnitSystem'
-import { defaultResourceUnit } from '@/common/units/defaults'
-import { buildUnitSuffix } from '@/features/resource-registry/registry.units'
 import { graphPorts } from '../graphPorts'
 import { portKey } from '@/common/utils/portAddress'
-import { type NetworkPortConfiguration, type Boundary } from '../networkConfig'
+import type { NetworkPortConfiguration } from '../networkConfig'
 import {
   capturePlanningBaseline,
   planningConflict,
   planningScope,
   preparePlanningCommit,
 } from '../planningDraft'
-import { BoundaryEditor } from './BoundaryEditor'
+import { PlanningPortRow, type PlanningPortView } from './PlanningPortRow'
 import { supplyUnconnectedInputs } from '../inputSupply'
 import modal from '@/common/components/Modal.module.css'
 import styles from './BoundaryEditor.module.css'
@@ -208,106 +205,12 @@ export function NetworkConfigurationEditor({
   useEditorDraft({ dirty, save, discard: () => refresh(false) })
   const contained = embedded || sidebar
   /**
-   * Render controls for one addressed port and its draft policy.
-   * @param port - Port and its resolved unit and node context.
-   * @param view - Editor section selecting the relevant policy controls.
-   * @returns Controls for that port in the selected section.
-   */
-  const renderPort = (
-    port: (typeof ports)[number],
-    view: 'boundary' | 'network' | 'optimization',
-  ) => {
-    const key = portKey(port.nodeId, port.portId)
-    const value = draft.ports[key] ?? {
-      scopeId: 'document',
-      busId: 'default',
-      semantics: { kind: 'flow' as const },
-    }
-    const expression =
-      port.port.displayUnit ??
-      port.port.unit ??
-      defaultResourceUnit(port.port.category, port.port.id)
-    const unitLabel = buildUnitSuffix(expression, 'rate_per_sec', units)
-    /**
-     * Convert boundary quantities between internal and display rates.
-     * @param boundary - Boundary policy to convert, if present.
-     * @param toDisplay - True to convert internal rates to display rates, false for the reverse.
-     * @returns Converted policy with the same role.
-     */
-    const convert = (boundary: Boundary | undefined, toDisplay: boolean): Boundary | undefined => {
-      if (!boundary || boundary.kind === 'forbid_spill') return boundary
-      /**
-       * Apply the unit expression in the selected conversion direction.
-       * @param rate - Rate in the conversion's input units.
-       * @returns Rate in the conversion's output units.
-       */
-      const amount = (rate: number) =>
-        toDisplay
-          ? units.fromRate(rate, expression, 'rate_per_sec')
-          : units.toRate(rate, expression, 'rate_per_sec', 1)
-      return {
-        ...boundary,
-        capacity: boundary.capacity === null ? null : amount(boundary.capacity),
-        ...(boundary.kind === 'delivery' ? { amount: amount(boundary.amount) } : {}),
-      }
-    }
-    return (
-      <section
-        key={key}
-        className={styles.portRow}
-        aria-label={port.port.id + ' · ' + nodeName(port.nodeId)}
-      >
-        <div className={styles.resourceName}>
-          <strong title={port.port.id}>
-            {entries[port.resourceId]?.displayName || port.port.id}
-          </strong>
-          <span>
-            {port.direction === 'input' ? t('canvas.input_port') : t('canvas.output_port')}
-          </span>
-          {!nodeId && (
-            <small title={port.nodeId}>
-              {nodeName(port.nodeId)} ·{' '}
-              {visibleNodes.findIndex(node => node.id === port.nodeId) + 1}
-            </small>
-          )}
-        </div>
-        <div className={styles.portFields}>
-          {view === 'network' ? (
-            <PortNetworkFields
-              resourceId={port.port.id}
-              value={value}
-              onChange={next => patch(key, next)}
-              onRestore={() => restorePort(key)}
-            />
-          ) : value.semantics.kind === 'flow' ? (
-            <BoundaryEditor
-              direction={port.direction}
-              supplyInput={
-                port.direction === 'input' &&
-                nodes.some(node => node.id === port.nodeId && node.type === 'recipeNode')
-              }
-              value={convert(value.boundary, true)}
-              unitLabel={unitLabel}
-              mode={view}
-              onChange={boundary => patch(key, { ...value, boundary: convert(boundary, false) })}
-            />
-          ) : (
-            <span className={styles.hint}>{t('canvas.capacity_and_operating_state')}</span>
-          )}
-        </div>
-      </section>
-    )
-  }
-  /**
    * Group the matching ports before rendering their controls.
    * @param items - Ports retained by the caller's filters.
    * @param view - Editor section selecting the policy controls.
    * @returns Grouped controls or the section's empty state.
    */
-  const renderPorts = (
-    items: typeof ports,
-    view: 'boundary' | 'network' | 'optimization' = 'boundary',
-  ) => {
+  const renderPorts = (items: typeof ports, view: PlanningPortView = 'boundary') => {
     const groups = new Map<string, typeof ports>()
     for (const port of items) {
       const group = groups.get(port.port.category) ?? []
@@ -319,7 +222,29 @@ export function NetworkConfigurationEditor({
       .map(([category, group]) => (
         <section key={category} className={styles.category}>
           <h4>{categoryDisplayName(category, categories[category]?.displayName ?? category)}</h4>
-          {group.map(port => renderPort(port, view))}
+          {group.map(port => {
+            const key = portKey(port.nodeId, port.portId)
+            return (
+              <PlanningPortRow
+                key={key}
+                port={port}
+                view={view}
+                units={units}
+                value={draft.ports[key]}
+                resourceName={entries[port.resourceId]?.displayName || port.port.id}
+                ownerName={nodeName(port.nodeId)}
+                ownerPosition={
+                  nodeId ? undefined : visibleNodes.findIndex(node => node.id === port.nodeId) + 1
+                }
+                supplyInput={
+                  port.direction === 'input' &&
+                  nodes.some(node => node.id === port.nodeId && node.type === 'recipeNode')
+                }
+                onChange={next => patch(key, next)}
+                onRestore={() => restorePort(key)}
+              />
+            )
+          })}
         </section>
       ))
   }

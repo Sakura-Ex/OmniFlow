@@ -51,14 +51,18 @@ afterEach(() => {
 
 /** Mount the actual editor with synchronous document commits and draft ownership.
  * @param host - Host mode whose Apply/close behavior is under test.
+ * @param scope - Show the focused recipe or the whole document.
  */
-function open(host: 'modal' | 'embedded' | 'sidebar' = 'sidebar') {
+function open(
+  host: 'modal' | 'embedded' | 'sidebar' = 'sidebar',
+  scope: 'recipe' | 'document' = 'recipe',
+) {
   root = mount(
     <DocumentEditProvider value={commit}>
       <DraftStateContext.Provider value={report}>
         <EditorDraftContext.Provider value={register}>
           <NetworkConfigurationEditor
-            nodeId="r"
+            nodeId={scope === 'recipe' ? 'r' : undefined}
             onClose={close}
             embedded={host === 'embedded'}
             sidebar={host === 'sidebar'}
@@ -107,6 +111,77 @@ it.each(['modal', 'embedded', 'sidebar'] as const)(
     }
   },
 )
+
+it.each([
+  [
+    'display unit',
+    [{ baseUnitId: 'L', exponent: 1 }],
+    [{ baseUnitId: 'L', prefixId: 'milli', exponent: 1 }],
+    'mL/s',
+    1000,
+  ],
+  ['declared unit', [{ baseUnitId: 'L', prefixId: 'milli', exponent: 1 }], undefined, 'mL/s', 1000],
+  ['resource default', undefined, undefined, 'mB/s', 1],
+] as const)(
+  'round-trips delivery rates through the %s of a planning port',
+  (_name, unit, displayUnit, suffix, factor) => {
+    const recipe = fixtureValue(useRecipeStore.getState().recipes.r)
+    useRecipeStore.getState().setRecipe('r', {
+      ...recipe,
+      inputs: [
+        {
+          portId: 'in',
+          category: 'fluid',
+          id: 'water',
+          amount: 1,
+          unit: unit && [...unit],
+          displayUnit: displayUnit && [...displayUnit],
+        },
+      ],
+    })
+    const address = portKey('r', 'in')
+    const original = useCanvasStore.getState().networkConfiguration
+    const objective = { priority: 0, weight: 2, scale: 3 }
+    useCanvasStore.getState().setNetworkConfiguration({
+      ...original,
+      ports: {
+        ...original.ports,
+        [address]: {
+          scopeId: 'site',
+          busId: 'water',
+          semantics: { kind: 'flow' },
+          boundary: { kind: 'delivery', mode: 'exact', amount: 1.25, capacity: 2.5, objective },
+        },
+      },
+    })
+    open()
+    const before = useCanvasStore.getState().networkConfiguration
+    const amount = required<HTMLInputElement>(
+      `input[aria-label="${t('canvas.target_output')} ${suffix}"]`,
+    )
+    const capacity = required<HTMLInputElement>(
+      `input[aria-label="${t('canvas.acceptance_limit')} ${suffix}"]`,
+    )
+    expect(Number(amount.value)).toBe(1.25 * factor)
+    expect(Number(capacity.value)).toBe(2.5 * factor)
+    change(amount, String(0.375 * factor))
+    change(capacity, '')
+    expect(useCanvasStore.getState().networkConfiguration).toBe(before)
+    click(button(t('settings.apply')))
+    expect(useCanvasStore.getState().networkConfiguration.ports[address]).toEqual({
+      scopeId: 'site',
+      busId: 'water',
+      semantics: { kind: 'flow' },
+      boundary: { kind: 'delivery', mode: 'exact', amount: 0.375, capacity: null, objective },
+    })
+  },
+)
+
+it('distinguishes equal resources by owner and document order in the full planning view', () => {
+  open('modal', 'document')
+  expect(required('section[aria-label="ore · test"] small[title="r"]').textContent).toBe('test · 1')
+  expect(required('section[aria-label="ore · s"] small[title="s"]').textContent).toBe('s · 2')
+})
 
 it('applies and restores the addressed port policy through the network fields', () => {
   const address = portKey('r', 'in')
