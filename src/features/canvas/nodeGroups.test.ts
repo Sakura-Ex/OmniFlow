@@ -166,7 +166,7 @@ it('undoes organization and layout without invalidating accepted or in-flight ca
       useCanvasStore.getState().nodes.map(node => ({ ...node, position: { x: 100, y: 50 } })),
     )
   })
-  expect(captureDocument().ui.groups?.[1].nodeIds).toEqual(['c', 'a'])
+  expect(captureDocument().ui.groups[1].nodeIds).toEqual(['c', 'a'])
   history.undo()
   expect(useCanvasStore.getState().groups[0].nodeIds).toEqual(['a', 'b'])
   expect(useCanvasStore.getState().nodes[0].position.x).toBe(0)

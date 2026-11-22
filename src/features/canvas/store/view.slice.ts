@@ -14,19 +14,19 @@ function selectItems<T extends { id: string; selected?: boolean }>(
   ids: readonly string[],
 ): T[] {
   const selectedIds = new Set(ids)
-  let changed = false
-  const next = items.map(item => {
+  let next = items
+  items.forEach((item, index) => {
     const selected =
       selection.type === 'explicit'
         ? selectedIds.has(item.id)
         : selection.type === 'invert'
           ? !item.selected
           : selection.type === 'all'
-    if (item.selected === selected) return item
-    changed = true
-    return { ...item, selected }
+    if (item.selected === selected) return
+    if (next === items) next = items.slice()
+    next[index] = { ...item, selected }
   })
-  return changed ? next : items
+  return next
 }
 
 /**
