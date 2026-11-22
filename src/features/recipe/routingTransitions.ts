@@ -61,6 +61,11 @@ export function disconnectNewGlobalPorts(
   after: readonly EditableRoutingPort[],
   edges: Edge[],
 ): Edge[] {
+  /**
+   * Key a port by direction and identity so opposite-side ports stay distinct.
+   * @param port - Port whose address is needed.
+   * @returns A serialized direction and port ID pair.
+   */
   const address = (port: EditableRoutingPort) => JSON.stringify([port.direction, port.portId])
   const previous = new Map(before.map(port => [address(port), port]))
   const inputs = new Set<string>(),

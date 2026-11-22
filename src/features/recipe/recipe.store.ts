@@ -56,6 +56,11 @@ function shapeAndCompute(data: RecipeNodeData): RecipeNodeData {
   const environment = useSettingsStore.getState().units
   const cached = data._computed
   const displayPorts = new Map(flattenRecipeResources(shaped).map(p => [p.portId, p.displayUnit]))
+  /**
+   * Attach the display unit selected for a computed port.
+   * @param port - Computed port whose identity is used to find display settings.
+   * @returns A copy of the port with its display unit.
+   */
   const withDisplay = (port: ComputedNodePayload['recipe_inputs'][number]) => ({
     ...port,
     displayUnit: displayPorts.get(port.portId),
@@ -128,6 +133,12 @@ export function serializeRecipes(
 export const useRecipeStore = create<RecipeStore>((set, get) => ({
   recipes: {},
 
+  /**
+   * Store a complete recipe after computing its payload and registering its resources.
+   * @param nodeId - Canvas node that owns the recipe.
+   * @param data - Recipe data to normalize and evaluate.
+   * @returns The stored recipe.
+   */
   setRecipe: (nodeId, data) => {
     set(state => {
       const shaped = shapeAndCompute(data)
@@ -138,6 +149,11 @@ export const useRecipeStore = create<RecipeStore>((set, get) => ({
     return get().recipes[nodeId]!
   },
 
+  /**
+   * Apply a recipe patch and recompute the payload, capturing utility overrides when utility ports change.
+   * @param nodeId - Canvas node that owns the recipe.
+   * @param patch - Recipe fields to replace.
+   */
   updateRecipe: (nodeId, patch) => {
     set(state => {
       const current = state.recipes[nodeId]
@@ -153,6 +169,10 @@ export const useRecipeStore = create<RecipeStore>((set, get) => ({
     })
   },
 
+  /**
+   * Remove the stored recipe for a canvas node.
+   * @param nodeId - Canvas node whose recipe is removed.
+   */
   removeRecipe: nodeId => {
     set(state => {
       const next = { ...state.recipes }
@@ -161,6 +181,11 @@ export const useRecipeStore = create<RecipeStore>((set, get) => ({
     })
   },
 
+  /**
+   * Apply the target type's defaults, then recalculate the recipe and register its resources.
+   * @param nodeId - Canvas node that owns the recipe.
+   * @param recipeTypeId - Recipe type to activate.
+   */
   switchRecipeType: (nodeId, recipeTypeId) => {
     set(state => {
       const current = state.recipes[nodeId]
@@ -171,6 +196,11 @@ export const useRecipeStore = create<RecipeStore>((set, get) => ({
     })
   },
 
+  /**
+   * Look up the computed recipe payload used by calculation and previews.
+   * @param nodeId - Canvas node that owns the recipe.
+   * @returns Cached payload or null if it is unavailable.
+   */
   getPayload: nodeId => {
     const recipe = get().recipes[nodeId]
     if (!recipe) return null
@@ -178,6 +208,10 @@ export const useRecipeStore = create<RecipeStore>((set, get) => ({
     return computed ?? null
   },
 
+  /**
+   * Load recipes into the store and recompute each one in the current environment.
+   * @param recipes - Recipe records keyed by canvas node ID.
+   */
   loadAll: recipes => {
     set(state => {
       const shaped: Record<string, RecipeNodeData> = {}
@@ -189,6 +223,10 @@ export const useRecipeStore = create<RecipeStore>((set, get) => ({
     })
   },
 
+  /**
+   * Serialize stored recipes for a document snapshot.
+   * @returns Recipe records keyed by canvas node ID.
+   */
   dumpAll: () => serializeRecipes(get().recipes),
 }))
 

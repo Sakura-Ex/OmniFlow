@@ -111,6 +111,7 @@ export function useRecipeSettingsController(props: RecipeSettingsProps) {
     Record<string, unknown> | undefined
   const modifiers = useMemo(() => listModifiers(), [])
 
+  /** Create a wired draft port with one unit per cycle and an empty resource ID. */
   const emptyResource = useCallback(
     (): Resource => ({
       category: DEFAULT_RESOURCE_CATEGORY,
@@ -170,6 +171,7 @@ export function useRecipeSettingsController(props: RecipeSettingsProps) {
     [recipeType.default_modifiers],
   )
 
+  /** Delegate a recipe type transition to the editor when available, otherwise update the form field. */
   const setRecipeType = useCallback(
     (nextId: string) => {
       if (onRecipeTypeChange) onRecipeTypeChange(nextId)
@@ -177,12 +179,15 @@ export function useRecipeSettingsController(props: RecipeSettingsProps) {
     },
     [onRecipeTypeChange, setValue],
   )
+  /** Replace the machine name in the recipe draft. */
   const setMachineName = useCallback((value: string) => setValue('machine_name', value), [setValue])
+  /** Set the unmodified cycle duration in seconds. */
   const setBaseDurationSeconds = useCallback(
     (value: number) => setValue('base_duration_seconds', value),
     [setValue],
   )
 
+  /** Merge a change into an existing input using the registry category defaults. */
   const handleUpdateInput = useCallback(
     (index: number, patch: Partial<Resource>) => {
       const current = getValues('base_inputs')[index]
@@ -190,6 +195,7 @@ export function useRecipeSettingsController(props: RecipeSettingsProps) {
     },
     [inputFields, registryCategories, getValues],
   )
+  /** Merge a change into the output at the given form index. */
   const handleUpdateOutput = useCallback(
     (index: number, patch: Partial<Resource>) => {
       const current = getValues('base_outputs')[index]
@@ -199,19 +205,24 @@ export function useRecipeSettingsController(props: RecipeSettingsProps) {
     },
     [outputFields, registryCategories, getValues],
   )
+  /** Append a fresh per-cycle input to the draft. */
   const handleAddInput = useCallback(
     () => inputFields.append(emptyResource()),
     [emptyResource, inputFields],
   )
+  /** Append a fresh per-cycle output to the draft. */
   const handleAddOutput = useCallback(
     () => outputFields.append(emptyResource()),
     [emptyResource, outputFields],
   )
+  /** Remove the input at its current form index. */
   const handleRemoveInput = useCallback((index: number) => inputFields.remove(index), [inputFields])
+  /** Remove the output at its current form index. */
   const handleRemoveOutput = useCallback(
     (index: number) => outputFields.remove(index),
     [outputFields],
   )
+  /** Switch the selected input’s routing mode if routing is editable. */
   const handleToggleInputRouting = useCallback(
     (index: number) => {
       const current = getValues('base_inputs')[index]
@@ -220,6 +231,7 @@ export function useRecipeSettingsController(props: RecipeSettingsProps) {
     },
     [inputFields, getValues],
   )
+  /** Switch the selected output’s routing mode if routing is editable. */
   const handleToggleOutputRouting = useCallback(
     (index: number) => {
       const current = getValues('base_outputs')[index]
@@ -229,6 +241,7 @@ export function useRecipeSettingsController(props: RecipeSettingsProps) {
     [outputFields, getValues],
   )
 
+  /** Update a utility by its position in the combined list of inputs followed by outputs. */
   const handleUpdateUtility = useCallback(
     (index: number, patch: Partial<Resource>) => {
       const inputs = getValues('base_utility_inputs')
@@ -245,9 +258,11 @@ export function useRecipeSettingsController(props: RecipeSettingsProps) {
     },
     [getValues, registryCategories, utilityInputFields, utilityOutputFields],
   )
+  /** Append a fresh utility input to the draft. */
   const handleAddUtilityInput = useCallback(() => {
     utilityInputFields.append(emptyResource())
   }, [emptyResource, utilityInputFields])
+  /** Remove the utility at its combined input-then-output index. */
   const handleRemoveUtility = useCallback(
     (index: number) => {
       const inputCount = getValues('base_utility_inputs').length
@@ -256,6 +271,7 @@ export function useRecipeSettingsController(props: RecipeSettingsProps) {
     },
     [getValues, utilityInputFields, utilityOutputFields],
   )
+  /** Switch the routing mode of an unlocked utility at its combined list index. */
   const handleToggleUtilityRouting = useCallback(
     (index: number) => {
       const inputCount = getValues('base_utility_inputs').length
@@ -273,6 +289,7 @@ export function useRecipeSettingsController(props: RecipeSettingsProps) {
     },
     [getValues, utilityInputFields, utilityOutputFields],
   )
+  /** Move the utility to the opposite direction, retaining its resource settings. */
   const handleToggleUtilityIO = useCallback(
     (item: UtilityItem) => {
       const { sourceResource, sourceIndex } = item
@@ -287,10 +304,12 @@ export function useRecipeSettingsController(props: RecipeSettingsProps) {
     [utilityInputFields, utilityOutputFields],
   )
 
+  /** Check whether the selected recipe type defines this utility. */
   const isFixedUtility = useCallback(
     (port: Resource) => Boolean(getUtilityDefForResource(port, recipeTypeId)),
     [recipeTypeId],
   )
+  /** Check whether the recipe type owns the utility and restricts edits to this field. */
   const isUtilityFieldLocked = useCallback(
     (port: Resource, key: keyof Resource) => {
       const definition = getUtilityDefForResource(port, recipeTypeId)
@@ -299,6 +318,7 @@ export function useRecipeSettingsController(props: RecipeSettingsProps) {
     [recipeTypeId],
   )
 
+  /** Apply an update to the draft’s current modifier list, starting from an empty list when absent. */
   const updateActiveModifiers = useCallback(
     (update: (current: ActiveModifier[]) => ActiveModifier[]) => {
       const current = getValues('active_modifiers') ?? []
@@ -306,6 +326,7 @@ export function useRecipeSettingsController(props: RecipeSettingsProps) {
     },
     [getValues, setValue],
   )
+  /** Replace one type-specific option while preserving the other configuration fields. */
   const setTypeConfigurationValue = useCallback(
     (key: string, value: unknown) => {
       const current = getValues('recipe_type_configuration') ?? {}
@@ -313,6 +334,7 @@ export function useRecipeSettingsController(props: RecipeSettingsProps) {
     },
     [getValues, setValue],
   )
+  /** Set the scaling rule for a single draft port in the selected resource group. */
   const setPortScaling = useCallback(
     (group: RecipeScalingGroup, index: number, value: Resource['scaling']) => {
       const current = getValues(group)

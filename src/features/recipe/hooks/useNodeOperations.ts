@@ -54,6 +54,7 @@ export function useNodeOperations({
 }: UseNodeOperationsParams) {
   const storeUpdateNodeData = useCanvasStore(state => state.updateNodeData)
   const setNetworkConfiguration = useCanvasStore(state => state.setNetworkConfiguration)
+  /** Capture an undo snapshot before applying a node patch. */
   const updateNodeData = useCallback(
     (nodeId: string, nextData: Record<string, unknown>) => {
       takeSnapshot()
@@ -62,6 +63,7 @@ export function useNodeOperations({
     [takeSnapshot, storeUpdateNodeData],
   )
 
+  /** Build missing endpoints for the requested recipes against the progressively updated graph. */
   const fillNodes = useCallback(
     (ids: string[]) => {
       let nextNodes = nodesRef.current,
@@ -111,7 +113,9 @@ export function useNodeOperations({
       setNetworkConfiguration,
     ],
   )
+  /** Fill eligible unconnected ports for one recipe node. */
   const autoFillEndpoints = useCallback((nodeId: string) => fillNodes([nodeId]), [fillNodes])
+  /** Fill eligible ports for the recipe nodes selected at execution time. */
   const handleAutoFillSelected = useCallback(() => {
     fillNodes(
       nodesRef.current

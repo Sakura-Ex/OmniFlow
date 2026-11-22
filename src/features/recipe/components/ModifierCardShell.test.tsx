@@ -10,9 +10,19 @@ vi.mock('@/common/i18n', async original => {
   const actual = await original<typeof import('@/common/i18n')>()
   return {
     ...actual,
+    /**
+     * Pin the mocked translation hook to Simplified Chinese for card assertions.
+     * @returns The test locale and translation helpers.
+     */
     useTranslation: () => ({
       locale: 'zh-CN' as const,
       setLocale: actual.setLocale,
+      /**
+       * Delegate translation to the real dictionary using the test locale.
+       * @param key - Translation key.
+       * @param params - Optional interpolation values.
+       * @returns The localized Simplified Chinese label.
+       */
       t: (key: Parameters<typeof actual.t>[0], params?: Parameters<typeof actual.t>[1]) =>
         actual.t(key, params, 'zh-CN'),
     }),
@@ -40,15 +50,32 @@ function elements(node: ReactNode): ReactElement<ElementProps>[] {
   return [node, ...elements(node.props.children)]
 }
 
+/**
+ * Create a test modifier that exposes the supplied controls in the card.
+ * @param controls - Control schemas to render.
+ * @returns A display fixture whose evaluation makes no recipe changes.
+ */
 const definition = (controls: RecipeModifierDefinition['ui_schema']): RecipeModifierDefinition => ({
   id: 'test_controls',
   apiVersion: 2,
   version: 1,
   name: 'Test controls',
   ui_schema: controls,
+  /**
+   * Return an empty recipe patch for tests focused on the card's controls.
+   * @returns A patch with no recipe changes.
+   */
   evaluate: () => ({}),
 })
 
+/**
+ * Assemble editable or read-only card props with a removal spy.
+ * @param modifier - Modifier definition to display.
+ * @param state - Current settings passed to its controls.
+ * @param onChange - Change handler to spy on.
+ * @param readOnly - Whether editors should be disabled.
+ * @returns Props for rendering the modifier card.
+ */
 const props = (
   modifier: RecipeModifierDefinition,
   state: Record<string, unknown>,

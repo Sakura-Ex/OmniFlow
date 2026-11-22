@@ -11,6 +11,11 @@ import { captureDocumentSnapshot, restoreSnapshot } from '@/features/canvas/hook
  * @returns Recipe with ordinary input/output and utility input/output ports.
  */
 function recipe(): RecipeNodeData {
+  /**
+   * Create a wired resource port with a supplied identity for transition assertions.
+   * @param portId - ID used to match the port across snapshots.
+   * @returns A wired port fixture.
+   */
   const port = (portId: string) => ({
     portId,
     category: 'item',

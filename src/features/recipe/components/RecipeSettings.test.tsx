@@ -166,6 +166,7 @@ it.each([
       delete: true,
       io_toggle: true,
     }
+    /** Check editing restrictions for generated and custom resource rows. */
     const checkPermissions = () => {
       for (const resourceId of [id, 'custom']) {
         const input = Array.from(
@@ -254,6 +255,7 @@ it.each(['input', 'output'] as const)(
     mount(<Harness utilities={inputs} utilityOutputs={outputs} />)
     const before = structuredClone(latest)
     const moved = direction === 'input' ? input : output
+    /** Find the moved resource row and click its input or output toggle. */
     const toggleRow = async () => {
       const idControl = Array.from(
         document.querySelectorAll<HTMLInputElement>('[data-column="id"] input'),
@@ -284,6 +286,11 @@ it.each(['input', 'output'] as const)(
 
 it('moves fixed modifiers through native buttons without changing instance state', async () => {
   mount(<Harness />)
+  /**
+   * Find a reorder button for the overclocker by its accessible name.
+   * @param direction - Translation key for the reorder direction.
+   * @returns The requested button.
+   */
   const button = (direction: 'editor.moveModifierUp' | 'editor.moveModifierDown') =>
     required<HTMLButtonElement>(
       `button[aria-label="${t(direction, { name: t('editor.gtOverclocker') })}"]`,
@@ -313,6 +320,13 @@ it('moves fixed modifiers through native buttons without changing instance state
 it('retains pointer sorting through the same handle and form update', async () => {
   mount(<Harness />)
   const handle = required<HTMLElement>('[class*=modifier-drag-handle]')
+  /**
+   * Dispatch a primary pointer event at the requested drag position within React act.
+   * @param target - Element that receives the event.
+   * @param type - Pointer event name.
+   * @param y - Vertical coordinate in viewport pixels.
+   * @returns A promise that settles after React applies the update.
+   */
   const pointer = async (target: EventTarget, type: string, y: number) => {
     await act<undefined>(() => {
       target.dispatchEvent(
