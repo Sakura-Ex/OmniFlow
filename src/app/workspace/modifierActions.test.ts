@@ -15,12 +15,25 @@ const initial = {
   settings: useSettingsStore.getState(),
   registry: useGlobalResourceTable.getState(),
 }
+/**
+ * Capture the current document for modifier history.
+ * @returns Current document snapshot.
+ */
 const capture = () => captureDocumentSnapshot(useCanvasStore.getState())
+/**
+ * Restore the document contents and republish the captured canvas nodes.
+ * @param snapshot - Captured document to apply.
+ */
 const restore = (snapshot: ReturnType<typeof capture>) => {
   restoreSnapshot(snapshot)
   useCanvasStore.getState().setNodes(snapshot.nodes)
   useCanvasStore.getState().setEdges(snapshot.edges)
 }
+/**
+ * Build a minimal custom recipe with the requested identifier.
+ * @param id - Identifier to resolve in the test fixture.
+ * @returns Minimal recipe fixture with the supplied identifier.
+ */
 const recipe = (id: string): RecipeNodeData => ({
   recipe_type_id: 'custom_generic',
   recipe_type_parameters: {},
@@ -62,9 +75,21 @@ afterEach(() => {
   useSettingsStore.setState(initial.settings, true)
   useGlobalResourceTable.setState(initial.registry, true)
 })
+/**
+ * Capture the modifier addition batch for the fixture graph and action.
+ * @returns Preview of the batch change against the test graph.
+ */
 const preview = () => batch.captureModifierAdditionBatch(readModifierAdditionInput(), action)
+/**
+ * Build modifier edit dependencies with a stable identity and commit spy.
+ * @returns Identity, document identity reader, and commit spy.
+ */
 const context = () => ({
   identity,
+  /**
+   * Expose the current mocked document identity.
+   * @returns Current identity token.
+   */
   getDocumentIdentity: () => identity,
   commit: vi.fn(history.commit),
 })
@@ -107,6 +132,12 @@ it('rolls back earlier recipes and history when a later write fails', () => {
   const before = capture(),
     reviewed = preview(),
     original = useRecipeStore.getState().setRecipe
+  /**
+   * Inject a write failure on the second machine to exercise rollback.
+   * @param id - Recipe node instance ID.
+   * @param value - New recipe state for the target node.
+   * @returns Stored recipe for successful writes.
+   */
   const write = vi.fn((id: string, value: RecipeNodeData) => {
     if (id === 'b') throw new Error('write failed')
     return original(id, value)

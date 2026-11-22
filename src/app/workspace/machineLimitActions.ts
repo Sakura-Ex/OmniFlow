@@ -54,7 +54,12 @@ export function commitMachineLimitBatch(
     commit,
   }: {
     identity: unknown
+    /** Read the active document session token. */
     getDocumentIdentity: () => unknown
+    /**
+     * Commit validated machine limit changes as a single history entry.
+     * @param action - Synchronous machine limit edit.
+     */
     commit: (action: () => void) => void
   },
 ):

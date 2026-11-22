@@ -28,7 +28,12 @@ describe('trace preview boundaries', () => {
     let outcome: string | undefined
     guard.register({
       dirty: true,
+      /** Provide a discard callback for a draft with no cleanup effects. */
       discard: () => {},
+      /**
+       * Exercise the configured draft-save outcome in the guard.
+       * @returns Whether the fixture accepts the draft save.
+       */
       save: () => {
         useRecipeStore.setState({
           recipes: { ...input.recipes, r: { ...input.recipes.r, duration_seconds: 2 } },
@@ -36,6 +41,7 @@ describe('trace preview boundaries', () => {
         return true
       },
     })
+    /** Apply the fixture trace after the test guard authorizes it. */
     const apply = () => {
       outcome = applyTraceSelection(
         baseline,

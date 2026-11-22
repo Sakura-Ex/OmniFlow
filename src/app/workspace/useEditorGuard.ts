@@ -13,6 +13,10 @@ export function useEditorGuard() {
   )
   const lastEditorFocus = useRef<HTMLElement | null>(null)
   useEffect(() => {
+    /**
+     * Remember the control to focus if the user cancels leaving the draft.
+     * @param event - Event whose target identifies the control.
+     */
     const remember = (event: FocusEvent) => {
       if (
         event.target instanceof HTMLElement &&
@@ -59,6 +63,10 @@ export function useEditorGuard() {
     return () => cancelAnimationFrame(frame)
   }, [state.failed, state.returnFocus])
   useEffect(() => {
+    /**
+     * Warn the browser before leaving with an unsaved editor draft.
+     * @param event - Browser beforeunload event.
+     */
     const leave = (event: BeforeUnloadEvent) => {
       if (!controller.hasDraft()) return
       event.preventDefault()

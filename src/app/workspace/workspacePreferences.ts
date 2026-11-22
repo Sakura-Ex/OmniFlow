@@ -29,9 +29,19 @@ function read(): Panels {
 
 /** Panel preferences never enter canvas history or calculation identity. */
 export const useWorkspacePreferences = create<
-  Panels & { setPanels: (patch: Partial<Panels>) => void }
+  Panels & {
+    /**
+     * Update one or more saved panel visibility preferences.
+     * @param patch - Fields to merge into the current preferences.
+     */
+    setPanels: (patch: Partial<Panels>) => void
+  }
 >((set, get) => ({
   ...read(),
+  /**
+   * Merge panel visibility changes into the current preference store.
+   * @param patch - Panel fields to update.
+   */
   setPanels: patch => {
     const next = parseWorkspacePreferences({ ...get(), ...patch })
     try {

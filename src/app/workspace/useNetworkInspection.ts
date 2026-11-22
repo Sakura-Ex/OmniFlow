@@ -12,10 +12,16 @@ const EMPTY_IDS = new Set<string>()
  */
 export function useNetworkInspection() {
   const [address, setAddress] = useState<string | null>(null)
+  /**
+   * Inspect the resource network connected to a canvas port.
+   * @param nodeId - Canvas node identifier.
+   * @param portId - Port identifier within the node.
+   */
   const open = useCallback(
     (nodeId: string, portId: string) => setAddress(portKey(nodeId, portId)),
     [],
   )
+  /** Clear the active network inspection and its canvas highlights. */
   const close = useCallback(() => setAddress(null), [])
   const nodes = useCanvasStore(state => state.nodes),
     edges = useCanvasStore(state => state.edges)

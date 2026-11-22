@@ -42,11 +42,30 @@ export function useWorkspaceViewportBindings({
 }: {
   flowRef: RefObject<ReactFlowInstance | null>
   nodes: GraphNode[]
+  /**
+   * Locate several canvas nodes and preserve the viewport to restore.
+   * @param ids - Node identifiers.
+   * @param viewport - Viewport to restore after inspection.
+   */
   locateMany: (ids: string[], viewport?: Viewport) => void
+  /** Close the active network inspection panel. */
   closeNetworkInspection: () => void
+  /**
+   * Resolve and locate the canvas elements identified by a problem.
+   * @param evidence - Evidence from the selected diagnostic.
+   * @returns Location result used to drive workspace feedback.
+   */
   locateProblemEvidence: (evidence: Partial<ProblemLocation>) => ProblemLocation
 }) {
+  /**
+   * Read rendered nodes for canvas measurement and positioning.
+   * @returns Current React Flow nodes, or an empty list before mounting.
+   */
   const getMeasuredNodes = useCallback(() => flowRef.current?.getNodes() ?? [], [flowRef])
+  /**
+   * Focus the canvas on nodes selected from the Objects browser.
+   * @param ids - Identifiers of nodes represented by the chosen entries.
+   */
   const locateBrowserMembers = (ids: string[]) => {
     const measured = getMeasuredNodes()
     const selectedIds = new Set(ids)
@@ -83,6 +102,10 @@ export function useWorkspaceViewportBindings({
         : undefined
     locateMany(ids, viewport)
   }
+  /**
+   * Locate the canvas elements associated with selected problem evidence.
+   * @param evidence - Evidence from the diagnostic entry.
+   */
   const locateProblem = (evidence: Partial<ProblemLocation>) => {
     closeNetworkInspection()
     const location = locateProblemEvidence(evidence)
@@ -102,6 +125,10 @@ export function useWorkspaceViewportBindings({
         : undefined
     locateMany(location.nodeIds, viewport)
   }
+  /**
+   * Locate network members and remember the viewport from before inspection.
+   * @param ids - Identifiers of network members to frame.
+   */
   const locateNetworkMembers = (ids: string[]) => {
     const canvas = document.querySelector('.react-flow')?.getBoundingClientRect()
     const panel = document.querySelector('[data-network-inspector]')?.getBoundingClientRect()

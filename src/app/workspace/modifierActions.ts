@@ -58,7 +58,12 @@ export function commitModifierAddition(
     commit,
   }: {
     identity: unknown
+    /** Read the active document session token. */
     getDocumentIdentity: () => unknown
+    /**
+     * Commit validated modifier changes as a single history entry.
+     * @param action - Synchronous modifier edit.
+     */
     commit: (action: () => void) => void
   },
 ): { ok: true } | { ok: false; reason: 'stale' | 'invalid'; message?: string } {

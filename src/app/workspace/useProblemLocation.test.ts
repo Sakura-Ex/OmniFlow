@@ -40,14 +40,34 @@ vi.mock('@/features/settings/settings.store', async original => {
 })
 vi.mock('react', async original => ({
   ...(await original<typeof import('react')>()),
+  /**
+   * Evaluate the memo factory during the fixture render.
+   * @param factory - Value factory for the mock calculation.
+   * @returns Computed fixture value.
+   */
   useMemo: (factory: () => unknown) => factory(),
+  /**
+   * Pass through the callback without React memoization.
+   * @param callback - Function passed to the mocked hook.
+   * @returns Original callback supplied by the fixture.
+   */
   useCallback: (callback: unknown) => callback,
+  /**
+   * Model React state in the controlled hook fixture.
+   * @returns Current state and a setter for the fixture.
+   */
   useState: () => [
     state.value,
     (value: unknown) => {
       state.value = value
     },
   ],
+  /**
+   * Read the snapshot immediately in the hook fixture.
+   * @param _subscribe - Subscription callback ignored by the synchronous fixture.
+   * @param getSnapshot - Getter for the current state.
+   * @returns Value supplied by the external store getter.
+   */
   useSyncExternalStore: (_subscribe: unknown, getSnapshot: () => unknown) => getSnapshot(),
 }))
 

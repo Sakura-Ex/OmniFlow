@@ -30,6 +30,7 @@ export function useProblemLocation() {
     located === null
       ? null
       : calculationDocumentKey(nodes, edges, recipes, configuration, environment)
+  /** Clear the current problem location and its highlight. */
   const clear = useCallback(() => setLocated(null), [])
   const location = located?.key === key && located.revision === revision ? located.location : null
   const nodeIds = useMemo(() => (location ? new Set(location.nodeIds) : EMPTY_IDS), [location])
@@ -38,6 +39,11 @@ export function useProblemLocation() {
     location,
     nodeIds,
     edgeIds,
+    /**
+     * Locate the canvas members identified by diagnostic evidence.
+     * @param evidence - Diagnostic evidence to map to nodes and edges.
+     * @returns Resolved problem location for viewport and status handling.
+     */
     locate: (evidence: Partial<ProblemLocation>) => {
       const resolved = resolveProblemLocation(nodes, edges, evidence)
       setLocated({
