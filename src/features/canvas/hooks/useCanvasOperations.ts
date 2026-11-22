@@ -1,5 +1,5 @@
 import { createSplitterData } from '@/features/calculation/splitter'
-import { graphPorts, connectionIssue } from '@/features/calculation/graphPorts'
+import { graphPorts, resolveConnection } from '@/features/calculation/graphPorts'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { useCallback } from 'react'
@@ -52,39 +52,61 @@ export function useCanvasOperations({
   const deleteSelectedEdges = useCanvasStore(s => s.deleteSelectedEdges)
   const setSelection = useCanvasStore(s => s.setSelection)
 
-  const isValidConnection = useCallback((connection: Connection) => {
+  /**
+   * Resolve the two current endpoints and validate their compatibility.
+   * @param connection - Proposed source and target node/handle pair.
+   * @returns The compatible endpoint pair when both handles resolve.
+   */
+  const connectedPorts = useCallback((connection: Connection) => {
     try {
       const state = useCanvasStore.getState()
-      return !connectionIssue(
+      const resolved = resolveConnection(
         connection,
         graphPorts(
           state.nodes.filter(n => n.id === connection.source || n.id === connection.target),
           useRecipeStore.getState().recipes,
           useSettingsStore.getState().units,
+          state.networkConfiguration,
         ),
       )
+      return typeof resolved === 'string' ? undefined : resolved
     } catch {
-      return false
+      return undefined
     }
   }, [])
+  const isValidConnection = useCallback(
+    (connection: Connection) => connectedPorts(connection) !== undefined,
+    [connectedPorts],
+  )
 
+  /**
+   * Record history and add a connection after validating the current endpoints.
+   * @param params - Connection proposed by React Flow.
+   */
   const onConnect = useCallback(
     (params: Connection) => {
-      if (!isValidConnection(params)) return
+      const ports = connectedPorts(params)
+      if (!ports) return
+      const { source, target } = ports
       takeSnapshot()
       const edge: Edge = {
-        id: `e-${params.source}-${params.sourceHandle || ''}-${params.target}-${params.targetHandle || ''}-${Date.now()}`,
-        source: params.source!,
-        sourceHandle: params.sourceHandle,
-        target: params.target!,
-        targetHandle: params.targetHandle,
+        id: `e-${source.nodeId}-${source.portId}-${target.nodeId}-${target.portId}-${Date.now()}`,
+        source: source.nodeId,
+        sourceHandle: source.portId,
+        target: target.nodeId,
+        targetHandle: target.portId,
         type: 'default',
       }
       addEdge(edge)
     },
-    [isValidConnection, addEdge, takeSnapshot],
+    [connectedPorts, addEdge, takeSnapshot],
   )
 
+  /**
+   * Remove the activated edge as an undoable edit.
+   * @param _ - Mouse event supplied by React Flow.
+   * @param edge - Double-clicked edge.
+   */
   const onEdgeDoubleClick = useCallback(
     (_: MouseEvent, edge: Edge) => {
       takeSnapshot()
@@ -93,6 +115,7 @@ export function useCanvasOperations({
     [removeEdge, takeSnapshot],
   )
 
+  /** Add a default splitter at the viewport center and capture undo history. */
   const handleAddSplitter = useCallback(() => {
     takeSnapshot()
     addNode({
@@ -103,6 +126,7 @@ export function useCanvasOperations({
     })
   }, [takeSnapshot, getViewportCenter, addNode])
 
+  /** Add an unlimited source near the viewport center and capture undo history. */
   const handleAddSource = useCallback(() => {
     takeSnapshot()
     const id = makeId()
@@ -122,6 +146,7 @@ export function useCanvasOperations({
     addNode(newNode)
   }, [takeSnapshot, getViewportCenter, addNode])
 
+  /** Add a default electric recipe machine near the viewport center. */
   const handleAddFurnace = useCallback(() => {
     takeSnapshot()
     const id = makeId()
@@ -150,6 +175,7 @@ export function useCanvasOperations({
     addRecipeNode(id, nodeData, newNode)
   }, [takeSnapshot, getViewportCenter, addRecipeNode])
 
+  /** Add a blank custom recipe machine near the viewport center. */
   const handleAddCustomRecipe = useCallback(() => {
     takeSnapshot()
     const id = makeId()
@@ -178,6 +204,7 @@ export function useCanvasOperations({
     addRecipeNode(id, nodeData, newNode)
   }, [takeSnapshot, getViewportCenter, addRecipeNode])
 
+  /** Add a maximizing delivery endpoint near the viewport center. */
   const handleAddTarget = useCallback(() => {
     takeSnapshot()
     const id = makeId()
@@ -197,34 +224,41 @@ export function useCanvasOperations({
     addNode(newNode)
   }, [takeSnapshot, getViewportCenter, addNode])
 
+  /** Capture undo history before clearing the editable graph. */
   const handleClear = useCallback(() => {
     takeSnapshot()
     clearAll()
   }, [takeSnapshot, clearAll])
 
+  /** Delete selected nodes and edges as one undoable edit. */
   const handleDeleteSelected = useCallback(() => {
     takeSnapshot()
     deleteSelected()
   }, [takeSnapshot, deleteSelected])
 
+  /** Delete the selected edges as one undoable edit. */
   const handleDeleteSelectedEdges = useCallback(() => {
     takeSnapshot()
     deleteSelectedEdges()
   }, [takeSnapshot, deleteSelectedEdges])
 
+  /** Delete selected nodes and their incident edges as one undoable edit. */
   const handleDeleteSelectedNodes = useCallback(() => {
     takeSnapshot()
     deleteSelected('nodes')
   }, [takeSnapshot, deleteSelected])
 
+  /** Select all graph nodes and edges. */
   const handleSelectAll = useCallback(() => {
     setSelection({ type: 'all' })
   }, [setSelection])
 
+  /** Clear the current node and edge selections. */
   const handleClearSelection = useCallback(() => {
     setSelection({ type: 'none' })
   }, [setSelection])
 
+  /** Invert selection independently for every node and edge. */
   const handleInvertSelection = useCallback(() => {
     setSelection({ type: 'invert' })
   }, [setSelection])

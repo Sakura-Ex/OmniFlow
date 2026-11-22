@@ -5,6 +5,7 @@ import type { Connection, Edge } from 'reactflow'
 import type { GraphNode } from '@/common/types/graphNode'
 import type { RecipeNodeData } from '@/common/types/recipe'
 import { DEFAULT_UNIT_SNAPSHOT } from '@/common/units/defaults'
+import { portKey } from '@/common/utils/portAddress'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { mount } from '../../../../tests/helpers/reactDom'
@@ -62,10 +63,15 @@ function start(snapshot: () => void = () => {}) {
     const graph = useCanvasState(nodes, [])
     const history = useUndoRedo({ setNodes: graph.setNodes, setEdges: graph.setEdges })
     const operations = useCanvasOperations({
+      /** Capture real undo history and notify the snapshot spy. */
       takeSnapshot: () => {
         history.takeSnapshot()
         snapshot()
       },
+      /**
+       * Use the origin as the insertion point in the fixture.
+       * @returns A viewport center at canvas coordinates zero, zero.
+       */
       getViewportCenter: () => ({ x: 0, y: 0 }),
     })
     current = { graph, history, operations }
@@ -178,6 +184,49 @@ it('validates fresh nodes, authoritative recipes and units before React rerender
   expect(useCanvasStore.getState().edges[0]).toMatchObject(fresh)
 })
 
+it('uses current capacity units for physical connections before recording history', () => {
+  const snapshot = vi.fn()
+  const read = start(snapshot)
+  const { operations } = read()
+  const canvas = useCanvasStore.getState()
+  const mass = { baseUnitId: 'g', exponent: 1 }
+  const perSecond = { baseUnitId: 's', exponent: -1 }
+  const port = { category: 'mass', id: 'ore', amount: 1 }
+  const position = { x: 0, y: 0 }
+  const capacity = {
+    scopeId: 'document',
+    busId: 'default',
+    semantics: { kind: 'capacity' as const, available: 1 },
+  }
+  act(() => {
+    canvas.setNodes([
+      {
+        id: 's',
+        position,
+        type: 'sourceNode',
+        data: { ports: [{ ...port, portId: 's', unit: [mass, perSecond] }] },
+      },
+      {
+        id: 't',
+        position,
+        type: 'targetNode',
+        data: { ports: [{ ...port, portId: 't', unit: [mass] }] },
+      },
+    ])
+    expect(operations.isValidConnection(connection)).toBe(true)
+    canvas.setNetworkConfiguration({
+      version: 1,
+      machines: {},
+      ports: { [portKey('s', 's')]: capacity, [portKey('t', 't')]: capacity },
+    })
+    expect(operations.isValidConnection(connection)).toBe(false)
+    operations.onConnect(connection)
+  })
+  expect(snapshot).not.toHaveBeenCalled()
+  expect(useCanvasStore.getState().edges).toEqual([])
+  expect(read().history.canUndo).toBe(false)
+})
+
 it('rejects invalid or throwing port validation without history and propagates snapshot failures before ID creation', () => {
   const snapshot = vi.fn()
   const read = start(snapshot)
@@ -222,10 +271,18 @@ it('keeps React Flow deduplication and notification semantics while selected act
   const order: string[] = []
   const read = start(() => order.push('snapshot'))
   const state = useCanvasStore.getState()
+  /**
+   * Record the edge insertion and apply it to the real graph.
+   * @param edge - Edge to add after the history snapshot.
+   */
   const add = vi.fn((edge: Edge) => {
     order.push('add')
     state.addEdge(edge)
   })
+  /**
+   * Record the edge deletion and apply it to the real graph.
+   * @param id - React Flow edge ID to remove.
+   */
   const remove = vi.fn((id: string) => {
     order.push('remove')
     state.removeEdge(id)
