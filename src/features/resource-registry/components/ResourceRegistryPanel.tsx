@@ -5,11 +5,12 @@ import { useDraftState } from '@/common/components/DraftStateContext'
 import { documentKey } from '@/common/utils/saveBaseline'
 import { translateDiagnostic } from '@/common/i18n/translateDiagnostic'
 import { classNames } from '@/common/components/classNames'
-import { RESOURCE_COLOR_PALETTE } from '@/common/utils/resourcePalette'
 import { useState, useMemo } from 'react'
 import type { ValueOf } from '@/common/types/common'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
-import type { ResourceCategoryDef, UnitOverride, ResourceEntry } from '@/common/types/registry'
+import type { UnitOverride } from '@/common/types/registry'
+import type { ResourceRegistrySnapshot } from '../resourceDependencies'
+import { useRegistryCategories } from './useRegistryCategories'
 import { generateId } from '@/common/utils/id'
 import modalStyles from '@/common/components/Modal.module.css'
 import { RegistryCategories } from './RegistryCategories'
@@ -40,28 +41,6 @@ const ResourceRegistryTab = {
 type ResourceRegistryTab = ValueOf<typeof ResourceRegistryTab>
 
 /**
- * Pick the first unused colour from the palette.
- * @param used - Set of already-used colour strings.
- * @returns An unused colour, or a reused palette colour when all are assigned.
- */
-function unusedColor(used: Set<string>): string {
-  for (const c of RESOURCE_COLOR_PALETTE) {
-    if (!used.has(c)) return c
-  }
-  return RESOURCE_COLOR_PALETTE[used.size % RESOURCE_COLOR_PALETTE.length]
-}
-
-/** Draft override entry used within the registry editor before committing changes. */
-type DraftOverride = UnitOverride & { _category?: string; _asset?: string }
-
-/** Complete draft state for the resource registry editor. */
-type DraftState = {
-  categories: Record<string, ResourceCategoryDef>
-  overrides: Record<string, DraftOverride>
-  entries: Record<string, ResourceEntry>
-}
-
-/**
  * Full-screen modal panel for managing the global resource registry.
  * Provides three tabs:
  *  - **Categories** – define resource categories (id, display name, base unit, time base, color).
@@ -87,108 +66,26 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
 
   const [tab, setTab] = useState<ResourceRegistryTab>('categories')
 
-  const [draft, setDraft] = useState<DraftState>(
-    () => JSON.parse(JSON.stringify({ categories, overrides, entries })) as DraftState,
+  const [draft, setDraft] = useState<ResourceRegistrySnapshot>(() =>
+    structuredClone({ categories, overrides, entries }),
   )
 
-  const [newCatIds, setNewCatIds] = useState<Record<string, string>>({})
+  const categoryDraft = useRegistryCategories(draft.categories, setDraft, setError)
   const [ovEdits, setOvEdits] = useState<Record<string, OverrideKeyDraft>>({})
   useDraftState(
     documentKey(draft) !== documentKey({ categories, overrides, entries }) ||
-      Object.keys(newCatIds).length > 0 ||
+      categoryDraft.hasPendingIds ||
       Object.keys(ovEdits).length > 0,
   )
 
-  const categoryEntries = useMemo(() => Object.entries(draft.categories), [draft.categories])
   const overrideEntries = useMemo(() => Object.entries(draft.overrides), [draft.overrides])
   const categoryIds = useMemo(() => Object.keys(draft.categories), [draft.categories])
-  const usedColors = useMemo(
-    () => new Set(categoryEntries.map(([, d]) => d.themeColor)),
-    [categoryEntries],
-  )
-
-  /**
-   * Merge field edits into the draft category with the supplied identity.
-   * @param id - Category key in the draft.
-   * @param patch - Fields to replace.
-   */
-  const updateCatDraft = (id: string, patch: Partial<ResourceCategoryDef>) => {
-    setDraft(prev => ({
-      ...prev,
-      categories: { ...prev.categories, [id]: { ...prev.categories[id], ...patch } },
-    }))
-  }
-
-  /**
-   * Remove a category from the draft registry.
-   * @param id - Category key to remove.
-   */
-  const removeCatDraft = (id: string) => {
-    setDraft(prev => {
-      const next = { ...prev.categories }
-      Reflect.deleteProperty(next, id)
-      return { ...prev, categories: next }
-    })
-    setNewCatIds(prev => {
-      const next = { ...prev }
-      Reflect.deleteProperty(next, id)
-      return next
-    })
-  }
-
-  /**
-   * Insert a category under its own ID in the registry draft.
-   * @param def - Complete category definition.
-   */
-  const addCatDraft = (def: ResourceCategoryDef) => {
-    setDraft(prev => ({
-      ...prev,
-      categories: { ...prev.categories, [def.id]: def },
-    }))
-  }
-
-  /** Create an unsaved category with a temporary ID and unused color. */
-  const handleAddCategory = () => {
-    const key = `__new_${generateId()}`
-    addCatDraft({
-      id: key,
-      displayName: '',
-      base_unit: '',
-      themeColor: unusedColor(usedColors),
-      preferred_time_base: 'rate_per_sec',
-    })
-  }
-
-  /**
-   * Validate a new category ID and rekey its draft definition.
-   * @param tempKey - Temporary key of the category being edited.
-   */
-  const commitCategoryId = (tempKey: string) => {
-    const newId = newCatIds[tempKey]?.trim()
-    if (!newId || newId === tempKey) return
-    try {
-      assertResourceCategory(newId)
-    } catch (error) {
-      setError(String(error))
-      return
-    }
-    if (Object.hasOwn(draft.categories, newId)) {
-      setError(t('editor.categoryExists'))
-      return
-    }
-    setError('')
-    const def = draft.categories[tempKey]
-    if (!def) return
-    removeCatDraft(tempKey)
-    addCatDraft({ ...def, id: newId })
-  }
-
   /**
    * Merge field edits into a draft resource override.
    * @param key - Override key in the draft.
    * @param patch - Fields to replace.
    */
-  const updateOvDraft = (key: string, patch: Partial<DraftOverride>) => {
+  const updateOvDraft = (key: string, patch: Partial<UnitOverride>) => {
     setDraft(prev => ({
       ...prev,
       overrides: { ...prev.overrides, [key]: { ...prev.overrides[key], ...patch } },
@@ -217,7 +114,7 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
    * @param key - Temporary or complete resource key.
    * @param def - Initial override fields.
    */
-  const addOvDraft = (key: string, def: DraftOverride) => {
+  const addOvDraft = (key: string, def: UnitOverride) => {
     setDraft(prev => ({
       ...prev,
       overrides: { ...prev.overrides, [key]: def },
@@ -289,7 +186,7 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
       commitEdit(() => apply(draft))
       const { categories, overrides, entries } = useGlobalResourceTable.getState()
       setDraft(structuredClone({ categories, overrides, entries }))
-      setNewCatIds({})
+      categoryDraft.resetIds()
       setOvEdits({})
       setError('')
       return true
@@ -309,7 +206,7 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
     if (embedded) {
       const { categories, overrides, entries } = useGlobalResourceTable.getState()
       setDraft(structuredClone({ categories, overrides, entries }))
-      setNewCatIds({})
+      categoryDraft.resetIds()
       setOvEdits({})
       setError('')
     } else onClose()
@@ -357,17 +254,7 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
         </div>
 
         <div className={styles['resource-registry__body']}>
-          {tab === 'categories' && (
-            <RegistryCategories
-              categoryEntries={categoryEntries}
-              newCatIds={newCatIds}
-              onIdChange={(id, text) => setNewCatIds(previous => ({ ...previous, [id]: text }))}
-              onCommitId={commitCategoryId}
-              onUpdate={updateCatDraft}
-              onRemove={removeCatDraft}
-              onAdd={handleAddCategory}
-            />
-          )}
+          {tab === 'categories' && <RegistryCategories {...categoryDraft.fields} />}
 
           {tab === 'overrides' && (
             <RegistryOverrides
