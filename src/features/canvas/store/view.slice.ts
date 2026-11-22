@@ -36,6 +36,11 @@ function selectItems<T extends { id: string; selected?: boolean }>(
  */
 export const createViewSlice: StateCreator<CanvasStore, [], [], ViewSlice> = set => ({
   viewport: { x: 0, y: 0, zoom: 1 },
+  /**
+   * Apply node and edge selection together against the current graph.
+   * @param selection - Selection identities to apply to the current nodes and edges.
+   * @returns No value.
+   */
   setSelection: selection =>
     set(state => {
       const nodes = selectItems(
