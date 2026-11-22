@@ -1,6 +1,7 @@
 import type { Edge } from 'reactflow'
 import type { GraphNode as Node } from '@/common/types/graphNode'
 import type { RecipeNodeData } from '@/common/types/recipe'
+import { RecipeNodeDataSchema } from '@/common/schemas/recipe.schema'
 import {
   NetworkConfigurationSchema,
   type NetworkConfiguration,
@@ -45,9 +46,9 @@ export function captureMachineLimitBatch(input: MachineLimitBatchInput): Machine
     throw new Error('Duplicate selected node identity')
   const machines = selected.filter(node => node.type === 'recipeNode')
   const targets = machines.map(node => {
-    const recipe = input.recipes[node.id]
+    const recipe = Object.hasOwn(input.recipes, node.id) ? input.recipes[node.id] : undefined
     if (!recipe) throw new Error(`Missing selected recipe: ${node.id}`)
-    if (recipe.mode !== undefined && recipe.mode !== 'auto' && recipe.mode !== 'limit')
+    if (!RecipeNodeDataSchema.shape.mode.safeParse(recipe.mode).success)
       throw new Error(`Invalid machine mode: ${node.id}`)
     const policy = configuration.machines[node.id]
     const limits = resolveMachineLimits(node.id, recipe, policy)

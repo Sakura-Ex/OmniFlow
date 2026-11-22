@@ -82,6 +82,21 @@ function boundary(value: EndpointModeBatchInput, id: string, boundary: Boundary,
   }
 }
 
+it.each(['id', 'category'] as const)(
+  'checks runtime port %s only for the requested role',
+  field => {
+    const malformed = port()
+    Object.assign(malformed, { [field]: 42 })
+    const current = input([node('t', 'targetNode', [malformed]), node('s')])
+    const reviewed = captureEndpointModeBatch(current, 'limited')
+    expect(reviewed.skipped).toEqual([{ nodeId: 't', reason: 'role' }])
+    expect(reviewed.targets.map(target => target.nodeId)).toEqual(['s'])
+    expect(() => captureEndpointModeBatch(current, 'demand')).toThrow(
+      'Invalid endpoint resource or amount',
+    )
+  },
+)
+
 it('reviews mixed selections by role and skips entire advanced or empty endpoints', () => {
   const value = input([
     node('s'),

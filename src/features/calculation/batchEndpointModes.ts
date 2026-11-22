@@ -113,8 +113,10 @@ export function captureEndpointModeBatch(
     Object.setPrototypeOf(boundaries, null)
     for (const port of ports) {
       if (
-        !port.category?.trim() ||
-        !port.id?.trim() ||
+        typeof port.category !== 'string' ||
+        !port.category.trim() ||
+        typeof port.id !== 'string' ||
+        !port.id.trim() ||
         !Number.isFinite(port.amount) ||
         port.amount < 0
       )

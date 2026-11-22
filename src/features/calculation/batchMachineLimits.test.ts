@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { assert, describe, expect, it } from 'vitest'
 import { compilerFixture } from '../../../fixtures/compiler/cases'
 import {
   captureMachineLimitBatch,
@@ -172,6 +172,23 @@ describe('batch operating upper bounds', () => {
       badRecipe.recipes.second.manual_machines = count
       expect(() => captureMachineLimitBatch(badRecipe)).toThrow()
     }
+  })
+
+  it('requires an own recipe and rejects an unknown installation mode before applying a batch', () => {
+    const current = input()
+    const preview = captureMachineLimitBatch(current)
+    const { second, ...remaining } = current.recipes
+    assert.isDefined(second)
+    Object.setPrototypeOf(remaining, { second })
+    current.recipes = remaining
+    expect(() => captureMachineLimitBatch(current)).toThrow('Missing selected recipe: second')
+    current.recipes = { ...remaining, second }
+    Object.assign(second, { mode: 'unknown' })
+    expect(prepareMachineLimitBatch(preview, 1, current)).toEqual({
+      ok: false,
+      reason: 'stale',
+      message: 'Error: Invalid machine mode: second',
+    })
   })
 
   it.each([
