@@ -47,6 +47,19 @@ function resourceKey(value: unknown): string[] {
     : []
 }
 
+/** Classify a persisted node kind for the object browser.
+ * @param type - Node kind from the document.
+ * @returns A recognized kind or the fallback for an unknown object.
+ */
+function browserNodeType(type: string | undefined): BrowserObject['type'] {
+  return type === 'recipeNode' ||
+    type === 'sourceNode' ||
+    type === 'targetNode' ||
+    type === 'splitterNode'
+    ? type
+    : 'otherNode'
+}
+
 /** Derive searchable objects without changing the graph or treating limits as failures.
  * @param input - Current authoritative graph, definitions and explicit issue evidence.
  * @returns One row per real node, in document order.
@@ -76,13 +89,7 @@ export function deriveBrowserObjects(input: BrowserInput): BrowserObject[] {
   }
   const allPorts: GraphPort[] = []
   const rows = input.nodes.map((node): BrowserObject => {
-    const type =
-      node.type === 'recipeNode' ||
-      node.type === 'sourceNode' ||
-      node.type === 'targetNode' ||
-      node.type === 'splitterNode'
-        ? node.type
-        : 'otherNode'
+    const type = browserNodeType(node.type)
     const recipe = input.recipes[node.id]
     const data = node.data
     const explicitName =

@@ -26,7 +26,9 @@ function portIdentity(
   direction: 'input' | 'output',
 ): EdgePortIdentity | null {
   if (!node || !handle) return null
-  let ports: Array<{ portId?: string; category?: string; id?: string; routing_mode?: string }> = []
+  let ports: Array<
+    { portId?: string; category?: string; id?: string; routing_mode?: string } | null | undefined
+  > = []
   if (node.type === 'recipeNode')
     ports =
       recipe?._computed?.final_ports
@@ -83,5 +85,10 @@ export function edgePresentation(
         : from.global || to.global
           ? 'globalPort'
           : null
-  return { source: from, target: to, reason, resourceId: reason ? null : from!.resourceId }
+  return {
+    source: from,
+    target: to,
+    reason,
+    resourceId: reason ? null : (from?.resourceId ?? null),
+  }
 }

@@ -103,7 +103,7 @@ function AvailableRecipeNode({
     updateNodeInternals(id)
   }, [id, handleSignature, blocked, updateNodeInternals])
   const machineName = recipe.machine_name
-  const implemented = recipe?.is_implemented ?? false
+  const implemented = recipe.is_implemented ?? false
   const modifiers = recipe.active_modifiers ?? []
   const allPorts = [
     ...payload.recipe_inputs,
