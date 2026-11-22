@@ -73,8 +73,10 @@ export function EndpointPortList({
             (configuration?.semantics.kind ?? 'flow') === 'flow' ? 'rate_per_sec' : undefined,
             units,
           )
+          const quantityUnit = units.expression(expression).toString()
           const name = entries[buildResourceId(port.category, port.id)]?.displayName || port.id
-          const startsCategory = index > 0 && ports[index - 1].category !== port.category
+          const previous = ports[index - 1]
+          const startsCategory = previous !== undefined && previous.category !== port.category
           const boundary = configuration?.boundary
           return (
             <Fragment key={portId}>
@@ -119,7 +121,7 @@ export function EndpointPortList({
                       `${formatOpExRate(units.fromRate(amount, expression, 'rate_per_sec'))} ${suffix}`
                     }
                     formatQuantity={amount =>
-                      `${formatOpExRate(amount / units.registry.normalize(expression).scale)} ${units.expression(expression).toString()}`
+                      `${formatOpExRate(amount / units.registry.normalize(expression).scale)} ${quantityUnit}`
                     }
                   />
                 }

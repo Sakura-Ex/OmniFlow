@@ -324,7 +324,7 @@ it('removes an obsolete port policy from the network view', () => {
   click(button(t('settings.network')))
   const obsolete = fixtureValue(
     Array.from(document.querySelectorAll('p')).find(paragraph =>
-      paragraph.textContent?.includes(t('canvas.obsolete_configuration')),
+      paragraph.textContent.includes(t('canvas.obsolete_configuration')),
     ),
   )
   expect(obsolete.textContent).toContain(stale)
@@ -540,7 +540,7 @@ it('resets without committing and unregisters draft ownership before restoring s
   expect(useCanvasStore.getState().networkConfiguration).toBe(before)
   expect(register).toHaveBeenLastCalledWith(expect.objectContaining({ dirty: false }))
   change(installedInput(), '4')
-  root!.unmount()
+  root?.unmount()
   expect(register).toHaveBeenLastCalledWith(null)
   expect(report).toHaveBeenLastCalledWith(expect.any(String), false)
   const registrations = register.mock.calls.length

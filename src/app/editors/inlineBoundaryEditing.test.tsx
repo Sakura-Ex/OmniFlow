@@ -172,6 +172,16 @@ const detailSections = () => {
   expect(dialog.open).toBe(true)
   return [...dialog.querySelectorAll('section')]
 }
+/** Return one rendered port section by position, failing when absent.
+ * @param sections - Port sections rendered by the node detail dialog.
+ * @param index - Zero-based position of the section.
+ * @returns The section at the requested position.
+ */
+const sectionAt = (sections: HTMLElement[], index: number): HTMLElement => {
+  const section = sections[index]
+  if (section === undefined) throw new Error(`Missing detail section ${index}`)
+  return section
+}
 
 it.each([
   ['source', 'output', 'source', 'M25 8 A 13 13 0 0 0 12 -5'],
@@ -218,11 +228,11 @@ it('lists configured port policies and header entry points in the node dialog', 
   ).toBeInstanceOf(HTMLButtonElement)
   const sections = detailSections()
   expect(sections.map(section => section.querySelector('h3')?.textContent)).toEqual(['ore', 'dust'])
-  expect(detailValue(sections[0], t('canvas.resource_id'))).toBe('item / ore')
-  expect(detailValue(sections[0], t('canvas.actualPrefix'))).toContain('1')
-  expect(detailValue(sections[0], t('canvas.portIdentity'))).toBe('ore')
-  expect(detailValue(sections[0], t('canvas.routingIdentity'))).toBe('wired')
-  expect(detailValue(sections[0], t('canvas.boundaryPolicy'))).not.toBe('')
+  expect(detailValue(sectionAt(sections, 0), t('canvas.resource_id'))).toBe('item / ore')
+  expect(detailValue(sectionAt(sections, 0), t('canvas.actualPrefix'))).toContain('1')
+  expect(detailValue(sectionAt(sections, 0), t('canvas.portIdentity'))).toBe('ore')
+  expect(detailValue(sectionAt(sections, 0), t('canvas.routingIdentity'))).toBe('wired')
+  expect(detailValue(sectionAt(sections, 0), t('canvas.boundaryPolicy'))).not.toBe('')
 })
 
 it('renders unconfigured and global-routing ports in the node dialog', () => {
@@ -242,11 +252,13 @@ it('renders unconfigured and global-routing ports in the node dialog', () => {
     'ore',
     'plate',
   ])
-  expect(detailValue(sections[0], t('canvas.actualPrefix'))).toContain('1')
-  expect(detailValue(sections[0], t('canvas.routingIdentity'))).toBe('wired')
-  expect(detailValue(sections[1], t('canvas.actualPrefix'))).toContain('—')
-  expect(detailValue(sections[1], t('canvas.portIdentity'))).toBe('bus')
-  expect(detailValue(sections[1], t('canvas.routingIdentity'))).toBe('global · document / default')
+  expect(detailValue(sectionAt(sections, 0), t('canvas.actualPrefix'))).toContain('1')
+  expect(detailValue(sectionAt(sections, 0), t('canvas.routingIdentity'))).toBe('wired')
+  expect(detailValue(sectionAt(sections, 1), t('canvas.actualPrefix'))).toContain('—')
+  expect(detailValue(sectionAt(sections, 1), t('canvas.portIdentity'))).toBe('bus')
+  expect(detailValue(sectionAt(sections, 1), t('canvas.routingIdentity'))).toBe(
+    'global · document / default',
+  )
 })
 
 it('commits real numeric fields independently, retaining policy, graph, selection, viewport and result data', () => {

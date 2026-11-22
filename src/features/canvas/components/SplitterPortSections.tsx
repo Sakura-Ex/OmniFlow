@@ -45,6 +45,8 @@ export function SplitterPortSections({
   useTranslation()
   const { shown, shownWeights, dirty, advanced, normalized, weightError, error } = draft
   const { changeWeight, cancel, save } = draft
+  const capacityText =
+    shown.capacity === null ? t('canvas.unlimited') : `${rate(shown.capacity)} ${suffix}`
   return (
     <>
       <NodeResourceLayout className={styles.flow}>
@@ -74,7 +76,7 @@ export function SplitterPortSections({
               (displayMode === 'detailed' || shown.capacity !== null) && (
                 <span
                   className={styles.capacity}
-                  title={`${t('canvas.throughput_limit')} ${shown.capacity === null ? t('canvas.unlimited') : `${rate(shown.capacity)} ${suffix}`}`}
+                  title={`${t('canvas.throughput_limit')} ${capacityText}`}
                 >
                   {t('canvas.throughput_limit')}{' '}
                   {shown.capacity === null

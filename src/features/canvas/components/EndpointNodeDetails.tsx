@@ -81,6 +81,7 @@ export function EndpointNodeDetails({
             port.displayUnit ?? port.unit ?? defaultResourceUnit(port.category, port.id)
           const flow = (policy?.semantics.kind ?? 'flow') === 'flow'
           const suffix = buildUnitSuffix(expression, flow ? 'rate_per_sec' : undefined, units)
+          const quantityUnit = units.expression(expression).toString()
           const name = entries[buildResourceId(port.category, port.id)]?.displayName || port.id
           return (
             <section key={portId}>
@@ -119,7 +120,7 @@ export function EndpointNodeDetails({
                       `${formatOpExRate(units.fromRate(amount, expression, 'rate_per_sec'))} ${suffix}`
                     }
                     formatQuantity={amount =>
-                      `${formatOpExRate(amount / units.registry.normalize(expression).scale)} ${units.expression(expression).toString()}`
+                      `${formatOpExRate(amount / units.registry.normalize(expression).scale)} ${quantityUnit}`
                     }
                   />
                 </dd>
