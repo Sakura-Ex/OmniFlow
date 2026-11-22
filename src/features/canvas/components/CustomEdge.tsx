@@ -8,6 +8,7 @@ import { useGlobalResourceTable } from '@/features/resource-registry/registry.st
 import { FALLBACK_CATEGORY } from '@/features/resource-registry/registry.defaults'
 import type { ResourceCategoryDef } from '@/common/types/registry'
 import { getCategory } from '@/common/utils/resourceId'
+import { classNames } from '@/common/components/classNames'
 import styles from './CustomEdge.module.css'
 
 /**
@@ -83,6 +84,12 @@ export function CustomEdge({
   const label = resourceId
     ? entries[resourceId]?.displayName || resourceId
     : t('edge.resourceUnknown')
+  /**
+   * Choose the machine name, node label or ID for the edge description.
+   * @param node - Endpoint node, if present in the graph.
+   * @param machineName - Authoritative recipe machine name, when available.
+   * @returns Accessible endpoint name or an unknown placeholder.
+   */
   const nodeName = (node: typeof source, machineName?: string) =>
     machineName || (typeof node?.data.label === 'string' && node.data.label) || node?.id || '?'
   const connection = t('edge.connection', {
@@ -132,7 +139,7 @@ export function CustomEdge({
               transform: `translate(-50%, -50%) translate(${labelX}px,${labelY}px)`,
               color,
             }}
-            className={`${styles.label} nodrag nopan`}
+            className={classNames(styles.label, 'nodrag nopan')}
           >
             {label}
           </div>

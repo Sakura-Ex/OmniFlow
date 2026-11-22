@@ -30,7 +30,7 @@ export function GraphIssuesPanel({
       {issues.map((issue, index) => (
         <button
           className={styles.issue}
-          key={`${issue.edgeId ?? issue.nodeId ?? issue.portKey}:${index}`}
+          key={`${String(issue.edgeId ?? issue.nodeId ?? issue.portKey)}:${index}`}
           onClick={() =>
             onLocate({
               nodeIds: issue.nodeId ? [issue.nodeId] : [],

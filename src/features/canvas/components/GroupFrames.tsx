@@ -2,6 +2,7 @@ import { useNodes, useViewport } from 'reactflow'
 import { useTranslation } from '@/common/i18n'
 import type { NodeGroup } from '../nodeGroups'
 import { groupFrames, GROUP_FRAME_TITLE_HEIGHT } from '../groupFrames'
+import { classNames } from '@/common/components/classNames'
 import styles from './GroupFrames.module.css'
 
 /** Display real group membership behind the graph without adding interactive graph objects.
@@ -33,7 +34,10 @@ export function GroupFrames({ groups }: { groups: readonly NodeGroup[] }) {
               data-group-id={frame.id}
               role="group"
               aria-label={[frame.name, count, selection].filter(Boolean).join(' · ')}
-              className={`${styles.frame}${frame.selected ? ` ${styles.selected}` : frame.partiallySelected ? ` ${styles.partial}` : ''}`}
+              className={classNames(
+                styles.frame,
+                frame.selected ? styles.selected : frame.partiallySelected && styles.partial,
+              )}
               style={{ left: frame.x, top: frame.y, width: frame.width, height: frame.height }}
             >
               <div className={styles.title} style={{ height: GROUP_FRAME_TITLE_HEIGHT }}>
