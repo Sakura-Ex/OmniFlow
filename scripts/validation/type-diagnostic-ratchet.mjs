@@ -10,14 +10,20 @@ export const baselinePath = 'scripts/validation/type-diagnostic-baseline.json'
 const configPath = 'tsconfig.audit.json'
 const schemaVersion = 1
 const fingerprintVersion = 3
+/** Hash exact configuration or baseline contents. */
 export const sha256 = value => createHash('sha256').update(value).digest('hex')
+/** Normalize path separators for stable identities. */
 const slash = value => value.replaceAll('\\', '/')
+/** Sort identity strings independent of locale. */
 const sorted = values => [...values].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+/** Serialize the baseline with a final newline. */
 const json = value => `${JSON.stringify(value, null, 2)}\n`
+/** Reject invalid diagnostic evidence. */
 const fail = message => {
   throw new Error(message)
 }
 
+/** Normalize paths in diagnostic message data relative to the checkout. */
 function normalize(value, root) {
   if (typeof value === 'string') {
     const text = slash(value)
@@ -33,6 +39,7 @@ function normalize(value, root) {
   return value
 }
 
+/** Build a repeatable identity for one compiler finding. */
 export function fingerprintDiagnostic(diagnostic, root) {
   const identity = {
     tool: 'typescript',
@@ -45,10 +52,12 @@ export function fingerprintDiagnostic(diagnostic, root) {
   return { fingerprint: sha256(JSON.stringify(identity)), ...identity }
 }
 
-export function collectDiagnostics(root) {
+/** Resolve and validate the compiler configuration. */
+function readAuditConfig(root) {
   const configFiles = new Map()
   const host = {
     ...ts.sys,
+    /** Record configuration bytes read by the compiler host. */
     readFile(file) {
       const contents = ts.sys.readFile(file)
       if (contents !== undefined)
@@ -63,13 +72,34 @@ export function collectDiagnostics(root) {
   if (parsed.errors.length)
     fail(
       ts.formatDiagnosticsWithColorAndContext(parsed.errors, {
+        /** Retain the spelling supplied by the diagnostic formatter. */
         getCanonicalFileName: name => name,
+        /** Resolve formatted diagnostics relative to the audited checkout. */
         getCurrentDirectory: () => root,
+        /** Use LF consistently when rendering diagnostic text. */
         getNewLine: () => '\n',
       }),
     )
   if (parsed.options.strict !== true || parsed.options.noUncheckedIndexedAccess !== true)
     fail('Audit configuration must enable strict and noUncheckedIndexedAccess')
+  return {
+    parsed,
+    metadata: {
+      tool: 'typescript',
+      version: ts.version,
+      config: configPath,
+      configHash: sha256(
+        JSON.stringify(
+          normalize({ options: parsed.options, files: Object.fromEntries(configFiles) }, root),
+        ),
+      ),
+      fingerprintVersion,
+    },
+  }
+}
+
+/** Run the configured TypeScript checks and group diagnostic fingerprints. */
+function compileDiagnostics(root, { parsed, metadata }) {
   const program = ts.createProgram({
     rootNames: parsed.fileNames,
     options: parsed.options,
@@ -91,22 +121,18 @@ export function collectDiagnostics(root) {
   }
   return {
     schemaVersion,
-    metadata: {
-      tool: 'typescript',
-      version: ts.version,
-      config: configPath,
-      configHash: sha256(
-        JSON.stringify(
-          normalize({ options: parsed.options, files: Object.fromEntries(configFiles) }, root),
-        ),
-      ),
-      fingerprintVersion,
-    },
+    metadata,
     total: findings.length,
     diagnostics: sorted(entries.keys()).map(key => entries.get(key)),
   }
 }
 
+/** Collect the audit configuration and its current compiler diagnostics. */
+export function collectDiagnostics(root) {
+  return compileDiagnostics(root, readAuditConfig(root))
+}
+
+/** Validate the diagnostic baseline and fingerprint counts. */
 export function validateBaseline(value) {
   if (
     !value ||
@@ -122,6 +148,7 @@ export function validateBaseline(value) {
     !Array.isArray(value.diagnostics)
   )
     fail('Malformed or incompatible baseline')
+  /** Reject fields outside the allowed baseline schema. */
   const hasOnlyKeys = (object, keys) => Object.keys(object).every(key => keys.includes(key))
   if (
     !hasOnlyKeys(value, ['schemaVersion', 'metadata', 'total', 'diagnostics']) ||
@@ -180,21 +207,21 @@ export function validateBaseline(value) {
 const legacyConfigHash = '05acd280a68af100dbc443245b1b633c365fb24f0abf15bae023129724b4fb7c'
 const portableConfigHash = 'bfdd43b704182a229586121f6b2d8e1c4e277b9137800aa2c21e7662b5f0345f'
 
-export function compareDiagnostics(baseline, current) {
-  validateBaseline(baseline)
-  validateBaseline(current)
-  const previousMetadata = { ...baseline.metadata }
+/** Require matching configuration metadata or the reviewed portable transition. */
+function verifyMetadata(baseline, current) {
+  const previousMetadata = { ...baseline }
   if (
     previousMetadata.version === '6.0.3' &&
     previousMetadata.configHash === legacyConfigHash &&
-    current.metadata.configHash === portableConfigHash
+    current.configHash === portableConfigHash
   )
     previousMetadata.configHash = portableConfigHash
-  if (
-    JSON.stringify(normalize(previousMetadata, '')) !==
-    JSON.stringify(normalize(current.metadata, ''))
-  )
+  if (JSON.stringify(normalize(previousMetadata, '')) !== JSON.stringify(normalize(current, '')))
     fail('Tool/configuration metadata changed; baseline requires explicit review')
+}
+
+/** Find fingerprints with new or increased multiplicities. */
+function addedDiagnostics(baseline, current) {
   const previous = new Map(baseline.diagnostics.map(entry => [entry.fingerprint, entry.count]))
   return current.diagnostics.flatMap(entry => {
     const added = entry.count - (previous.get(entry.fingerprint) ?? 0)
@@ -202,6 +229,15 @@ export function compareDiagnostics(baseline, current) {
   })
 }
 
+/** Compare fingerprint multiplicities and configuration metadata. */
+export function compareDiagnostics(baseline, current) {
+  validateBaseline(baseline)
+  validateBaseline(current)
+  verifyMetadata(baseline.metadata, current.metadata)
+  return addedDiagnostics(baseline, current)
+}
+
+/** Read trusted objects from the selected checkout. */
 function git(root, args) {
   return execFileSync('git', args, {
     cwd: root,
@@ -218,9 +254,15 @@ function git(root, args) {
 const migrationOldSha256 = 'a0c671e1de0f2999af4102d52eb40e90e3975b68676dd7e98dfa736c8b1feef9'
 const migrationNewSha256 = '2b434d8f308a1846664564eb4ccf8d27b23b4249ac68af687444558e1b70ba32'
 
+/** Validate the submitted baseline against its trusted Git revision. */
 export function verifyTrust(root, base, bytes, expectedHash) {
   const submitted = validateBaseline(JSON.parse(bytes))
-  const commit = git(root, ['rev-parse', '--verify', `${base}^{commit}`]).trim()
+  return verifyTrustedBaseline(root, base, bytes, submitted, expectedHash)
+}
+
+/** Resolve Git trust for a submitted baseline whose schema has been validated. */
+function verifyTrustedBaseline(root, base, bytes, submitted, expectedHash) {
+  const commit = git(root, ['rev-parse', '--verify', '--end-of-options', `${base}^{commit}`]).trim()
   const present =
     git(root, ['ls-tree', '--name-only', commit, '--', baselinePath]).trim() === baselinePath
   const hash = sha256(bytes)
@@ -230,21 +272,22 @@ export function verifyTrust(root, base, bytes, expectedHash) {
     // Git checkout may change LF to CRLF; compare canonical text bytes.
     const canonicalTrusted = trusted.replaceAll('\r\n', '\n')
     const canonicalSubmitted = bytes.replaceAll('\r\n', '\n')
-    const previousValue = JSON.parse(trusted)
-    if (previousValue?.metadata?.fingerprintVersion === 2) {
-      if (
-        sha256(canonicalTrusted) !== migrationOldSha256 ||
-        sha256(canonicalSubmitted) !== migrationNewSha256
-      ) {
-        fail(
-          `Unapproved v2 baseline identity transition relative to trusted commit ${commit}; only the reviewed canonical v2/v3 hash pair is allowed`,
-        )
-      }
-      baselineChange = { status: 'fingerprint-migration', removedDiagnosticCount: 0 }
-    } else {
-      const previous = validateBaseline(previousValue)
-      if (canonicalSubmitted !== canonicalTrusted) {
-        if (submitted.total >= previous.total || compareDiagnostics(previous, submitted).length)
+    if (canonicalSubmitted !== canonicalTrusted) {
+      const previousValue = JSON.parse(trusted)
+      if (previousValue?.metadata?.fingerprintVersion === 2) {
+        if (
+          sha256(canonicalTrusted) !== migrationOldSha256 ||
+          sha256(canonicalSubmitted) !== migrationNewSha256
+        ) {
+          fail(
+            `Unapproved v2 baseline identity transition relative to trusted commit ${commit}; only the reviewed canonical v2/v3 hash pair is allowed`,
+          )
+        }
+        baselineChange = { status: 'fingerprint-migration', removedDiagnosticCount: 0 }
+      } else {
+        const previous = validateBaseline(previousValue)
+        if (submitted.total < previous.total) verifyMetadata(previous.metadata, submitted.metadata)
+        if (submitted.total >= previous.total || addedDiagnostics(previous, submitted).length)
           fail(
             `Baseline changed relative to trusted commit ${commit}; only strict monotonic pruning is allowed`,
           )
@@ -267,6 +310,16 @@ export function verifyTrust(root, base, bytes, expectedHash) {
   }
 }
 
+/**
+ * Check current TypeScript diagnostics against the accepted baseline or update that baseline.
+ * @param options - Repository and operation settings.
+ * @param options.root - Repository root containing TypeScript configuration and the baseline.
+ * @param options.command - Check, bootstrap, or prune.
+ * @param options.base - Git reference for the trusted diagnostic baseline.
+ * @param options.expectedHash - Expected SHA-256 of the trusted diagnostic baseline.
+ * @returns The operation status with its baseline hash or diagnostic evidence.
+ * @throws Error if the baseline cannot be validated or the requested operation is invalid.
+ */
 export function runRatchet({
   root = process.cwd(),
   command = 'check',
@@ -291,7 +344,7 @@ export function runRatchet({
   if (!['check', 'prune'].includes(command)) fail(`Unknown command: ${command}`)
   const bytes = fs.readFileSync(filename, 'utf8')
   const baseline = validateBaseline(JSON.parse(bytes))
-  const trust = verifyTrust(root, base, bytes, expectedHash)
+  const trust = verifyTrustedBaseline(root, base, bytes, baseline, expectedHash)
   if (command === 'prune') {
     if (trust.trust !== 'git')
       fail('Prune requires a baseline already present in the trusted Git commit')
@@ -299,8 +352,13 @@ export function runRatchet({
       fail(
         'Prune requires a trusted Git commit containing the v3 baseline; identity migration is check-only',
       )
-    const current = collectDiagnostics(root)
-    if (compareDiagnostics(baseline, current).length)
+  }
+  const config = readAuditConfig(root)
+  verifyMetadata(baseline.metadata, config.metadata)
+  const current = validateBaseline(compileDiagnostics(root, config))
+  const added = addedDiagnostics(baseline, current)
+  if (command === 'prune') {
+    if (added.length)
       fail(
         'Prune refused: current diagnostics contain new fingerprints or increased multiplicities',
       )
@@ -326,10 +384,10 @@ export function runRatchet({
       ].filter(Boolean),
     ),
   )
-  const current = collectDiagnostics(root)
-  const newDiagnostics = compareDiagnostics(baseline, current).map(entry => ({
+  const changed = new Set(changedFiles)
+  const newDiagnostics = added.map(entry => ({
     ...entry,
-    fileChanged: changedFiles.includes(entry.file),
+    fileChanged: changed.has(entry.file),
   }))
   return {
     status: newDiagnostics.length ? 'regression' : 'pass',
