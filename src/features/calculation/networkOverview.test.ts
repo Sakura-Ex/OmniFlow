@@ -119,7 +119,7 @@ describe('resource network overview', () => {
 
   it('keeps identical resources in separate wired or scoped global networks', () => {
     const input = fixture()
-    input.edges = []
+    input.edges = input.edges.filter(edge => edge.source !== 's')
     let overview = inspectResourceNetworks(input)
     expect(overview.networks.filter(net => net.resourceId === 'item:ore')).toHaveLength(2)
     fixtureValue(endpointNode(input.nodes[1]).data.ports[0]).routing_mode = 'global'
@@ -128,6 +128,7 @@ describe('resource network overview', () => {
       scopeId: 'document',
       busId: 'separate',
       semantics: { kind: 'flow' },
+      boundary: { kind: 'source', capacity: 1 },
     }
     overview = inspectResourceNetworks(input)
     expect(overview.networks.filter(net => net.resourceId === 'item:ore')).toHaveLength(2)
@@ -137,7 +138,20 @@ describe('resource network overview', () => {
       busId: 'separate',
       edgeIds: [],
     })
-    input.configuration.ports[portKey('r', 'in')].busId = 'default'
+    const policy = fixtureValue(input.configuration.ports[portKey('r', 'in')])
+    policy.busId = 'default'
+    policy.scopeId = 'factory'
+    overview = inspectResourceNetworks(input)
+    const scoped = fixtureValue(overview.networkByPort.get(portKey('r', 'in')))
+    expect(scoped).toMatchObject({
+      routing: 'global',
+      scopeId: 'factory',
+      busId: 'default',
+      nodeIds: ['r'],
+    })
+    const compiled = compileNetwork(input)
+    expect(compiled.nets.find(net => net.id === scoped.id)?.ports).toEqual([portKey('r', 'in')])
+    policy.scopeId = 'document'
     expect(inspectResourceNetworks(input).networkByPort.get(portKey('r', 'in'))!.nodeIds).toEqual([
       'r',
       's',

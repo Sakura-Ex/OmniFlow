@@ -48,12 +48,11 @@ interface NetworkGroupMembership {
 }
 
 /** A current resource network with physical wires and independent configured assumptions. */
-interface ResourceNetworkOverview {
+type ResourceNetworkOverview = (
+  { routing: 'global'; scopeId: string; busId: string } | { routing: 'wired' }
+) & {
   id: string
   resourceId: string
-  routing: 'wired' | 'global'
-  scopeId?: string
-  busId?: string
   members: NetworkMember[]
   nodeIds: string[]
   edgeIds: string[]
@@ -79,7 +78,7 @@ export function inspectResourceNetworks(
   groups: readonly NetworkGroupInput[] = [],
 ): NetworkOverview {
   const topology = inspectNetworkTopology(input)
-  const nodeTypes = new Map(input.nodes.map(node => [node.id, node.type ?? '']))
+  const nodeTypes = new Map(input.nodes.map(node => [node.id, node.type]))
   const limitsByNode = new Map<string, NetworkNodeLimits>()
   for (const node of input.nodes) {
     try {
@@ -126,7 +125,11 @@ export function inspectResourceNetworks(
   )
   const edgesByNetwork = new Map<string, string[]>()
   for (const edge of topology.validEdges) {
-    const id = topology.netByPort.get(portKey(edge.source, edge.sourceHandle!))!
+    const id =
+      edge.sourceHandle == null
+        ? undefined
+        : topology.netByPort.get(portKey(edge.source, edge.sourceHandle))
+    if (id === undefined) throw new Error(`Validated edge has no source network: ${edge.id}`)
     const edges = edgesByNetwork.get(id) ?? []
     edges.push(edge.id)
     edgesByNetwork.set(id, edges)
@@ -141,7 +144,10 @@ export function inspectResourceNetworks(
           const policy = configured
             ? NetworkConfigurationSchema.shape.ports.valueType.parse(configured)
             : { scopeId: 'document', busId: 'default', semantics: { kind: 'flow' as const } }
-          return { ...port, key, nodeType: nodeTypes.get(port.nodeId)!, policy }
+          const nodeType = nodeTypes.get(port.nodeId)
+          if (nodeType === undefined)
+            throw new Error(`Network member references missing node: ${key}`)
+          return { ...port, key, nodeType, policy }
         })
         .sort((a, b) => a.key.localeCompare(b.key))
       const membership = new Map<string | null, NetworkGroupMembership>()
@@ -181,15 +187,17 @@ export function inspectResourceNetworks(
       return {
         id: net.id,
         resourceId: net.resourceId,
-        routing: net.global ? ('global' as const) : ('wired' as const),
         ...(net.global
-          ? { scopeId: members[0].policy.scopeId, busId: members[0].policy.busId }
-          : {}),
+          ? { routing: 'global' as const, scopeId: net.scopeId, busId: net.busId }
+          : { routing: 'wired' as const }),
         members,
         nodeIds,
         edgeIds,
         groups: [...membership.values()],
-        limits: nodeIds.flatMap(id => (limitsByNode.has(id) ? [limitsByNode.get(id)!] : [])),
+        limits: nodeIds.flatMap(id => {
+          const limit = limitsByNode.get(id)
+          return limit ? [limit] : []
+        }),
         issues,
       }
     })

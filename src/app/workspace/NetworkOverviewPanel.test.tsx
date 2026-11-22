@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { isValidElement, type ReactNode, type ReactElement } from 'react'
+import { fixtureValue } from '../../../fixtures/assertions'
+import { Children, isValidElement, type ReactNode, type ReactElement } from 'react'
 import { getRecipeSupplyTarget } from '@/features/recipe-library/recipeSupply'
 import { createBlankDocument } from '@/features/file-io/createBlankDocument'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
@@ -8,10 +9,28 @@ import type { useNetworkInspection } from './useNetworkInspection'
 
 vi.mock('react', async original => ({
   ...(await original<typeof import('react')>()),
+  /**
+   * Model a React ref in the hook fixture.
+   * @returns Ref containing the fixture's current value.
+   */
   useRef: () => ({ current: null }),
+  /** Provide effect registration in the mocked hooks. */
   useEffect: () => {},
 }))
-vi.mock('@/common/i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
+vi.mock('@/common/i18n', () => ({
+  /**
+   * Supply a deterministic translator for the rendered fixture.
+   * @returns Translation fixture with a stable translation function.
+   */
+  useTranslation: () => ({
+    /**
+     * Expose translation keys and fixture substitutions for assertions.
+     * @param key - Translation key used by the component.
+     * @returns Deterministic text derived from the translation key.
+     */
+    t: (key: string) => key,
+  }),
+}))
 vi.mock('@/features/recipe-library/recipeSupply', () => ({ getRecipeSupplyTarget: vi.fn() }))
 vi.mock('@/features/canvas/canvas.store', async original => {
   const module = await original<typeof import('@/features/canvas/canvas.store')>()
@@ -47,7 +66,12 @@ vi.mock('@/features/resource-registry/registry.store', async original => {
   }
 })
 /** Entry-button handlers and enabled state exposed by the inspector. */
-type Props = { children?: ReactNode; onClick?: () => void; disabled?: boolean }
+type Props = {
+  children?: ReactNode
+  /** Expose the click handler on the test control. */
+  onClick?: () => void
+  disabled?: boolean
+}
 /** Inspect the panel's own actions without rendering nested policy editors.
  * @param node - Network inspector tree.
  * @returns Panel elements.
@@ -59,7 +83,19 @@ function elements(node: ReactNode): ReactElement<Props>[] {
 }
 afterEach(() => vi.clearAllMocks())
 
-it('offers lookup only on input members and delegates eligible addresses without mutating the document', () => {
+it.each([
+  { route: { routing: 'wired' }, label: 'network.wired' },
+  {
+    route: { routing: 'global', scopeId: 'factory', busId: 'steam' },
+    label: 'canvas.global_bus · factory / steam',
+  },
+])('shows $label and delegates lookup only for eligible input members', ({ route, label }) => {
+  /**
+   * Build a network member for the fixture target node.
+   * @param portId - Identifier of the fixture port.
+   * @param direction - Port direction relative to the resource network.
+   * @returns Network member with the supplied port identity and direction.
+   */
   const member = (portId: string, direction: 'input' | 'output') => ({
     nodeId: 'target',
     portId,
@@ -77,7 +113,7 @@ it('offers lookup only on input members and delegates eligible addresses without
   const inspection = {
     network: {
       resourceId: 'item:dust',
-      routing: 'wired',
+      ...route,
       nodeIds: ['target'],
       edgeIds: [],
       members: [eligible, member('blocked', 'input'), member('out', 'output')],
@@ -104,10 +140,19 @@ it('offers lookup only on input members and delegates eligible addresses without
   const buttons = controls.filter(
     control => control.type === 'button' && control.props.children === 'supply.find',
   )
+  const paragraphs = controls
+    .filter(control => control.type === 'p')
+    .map(control =>
+      Children.toArray(control.props.children)
+        .filter(child => typeof child === 'string')
+        .join(''),
+    )
+  expect(paragraphs).toContain(label)
   expect(buttons).toHaveLength(2)
-  expect(buttons[0].props.disabled).toBe(false)
-  expect(buttons[1].props.disabled).toBe(true)
-  buttons[0].props.onClick!()
+  const available = fixtureValue(buttons[0]).props
+  expect(available.disabled).toBe(false)
+  expect(fixtureValue(buttons[1]).props.disabled).toBe(true)
+  fixtureValue(available.onClick)()
   expect(onFindProducer).toHaveBeenCalledWith({ nodeId: 'target', portId: 'in' })
   expect(useCanvasStore.getState()).toBe(before)
 })
