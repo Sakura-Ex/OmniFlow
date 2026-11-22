@@ -13,6 +13,16 @@ const parameters = z
 export const gtElectricRecipeType: RecipeTypeDefinition = {
   id: 'gt_electric',
   version: 2,
+  /**
+   * Check baseline demand against hatch voltage and effective demand against total hatch power.
+   * @param options - Recipe baseline, utility inputs, duration, unit system and type configuration.
+   * @param options.baseline - Recipe inputs and duration before modifiers.
+   * @param options.utilityInputs - Effective utility inputs after modifiers.
+   * @param options.durationSeconds - Effective cycle duration in seconds.
+   * @param options.units - Unit system used to convert energy demand to EU per tick.
+   * @param options.typeConfiguration - Configured energy hatch tiers and amperages.
+   * @returns Eligibility and a power-supply diagnostic when either check fails.
+   */
   evaluateEligibility: ({ baseline, utilityInputs, durationSeconds, units, typeConfiguration }) => {
     const baseEu = gtEuPerTick(baseline.utilityInputs, baseline.durationSeconds, units)
     const finalEu = gtEuPerTick(utilityInputs, durationSeconds, units)
@@ -26,6 +36,12 @@ export const gtElectricRecipeType: RecipeTypeDefinition = {
     const eligible = voltageFits && finalEu <= totalEuPerTick
     return { eligible, reasons: eligible ? [] : ['供电不足，请提高能源仓电压或数量。'] }
   },
+  /**
+   * Parse the GregTech electric archetype parameters.
+   * @param input - Raw electrical configuration.
+   * @returns Validated parameters with an optional EU-per-tick value.
+   * @throws ZodError if the input has an unsupported field or an invalid energy rate.
+   */
   parseParameters: input => parameters.parse(input),
   name: '格雷电力配方类型',
   fixed_utilities: {
@@ -44,6 +60,12 @@ export const gtElectricRecipeType: RecipeTypeDefinition = {
   traits: {
     energyHatches: {
       key: 'energyHatches',
+      /**
+       * Parse the configured energy hatches.
+       * @param value - Raw array of tier and amperage settings.
+       * @returns Validated list of voltage tiers and positive integral amperage values.
+       * @throws ZodError if a hatch has an unsupported tier, invalid amperage, or unknown field.
+       */
       parse: value =>
         z
           .array(
