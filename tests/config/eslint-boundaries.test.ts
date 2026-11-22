@@ -378,7 +378,7 @@ describe('ESLint architecture boundaries', () => {
 
   it('parses TSX and enforces boundaries for aliased TSX imports', async () => {
     const [result] = await eslint.lintText(
-      "import '@/features/canvas/components/RecipeNode'\nexport const Shared = () => <span />\n",
+      "import '@/features/canvas/components/nodes/RecipeNode'\nexport const Shared = () => <span />\n",
       {
         filePath: 'src/common/components/Combobox.tsx',
       },
