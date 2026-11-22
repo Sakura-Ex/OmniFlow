@@ -4,6 +4,7 @@ import type { Edge } from 'reactflow'
 import type { GraphNode as Node } from '@/common/types/graphNode'
 import { EditorDraftContext } from '@/common/components/EditorDraftContext'
 import { Icon } from '@/common/components/Icon'
+import { classNames } from '@/common/components/classNames'
 import { useTranslation, type UiTranslationKey } from '@/common/i18n'
 import { buildResourceId } from '@/common/utils/resourceId'
 import type { RecipeEditor } from '@/features/recipe/components/RecipeEditor'
@@ -27,12 +28,6 @@ const nodeLabels: Record<string, UiTranslationKey> = {
   sourceNode: 'workspace.sourceNode',
   targetNode: 'workspace.targetNode',
   splitterNode: 'workspace.splitterNode',
-}
-const errorLabels: Record<EditorFailure, UiTranslationKey> = {
-  missing: 'workspace.missing',
-  conflict: 'workspace.conflict',
-  invalid: 'workspace.invalid',
-  internal: 'workspace.internal',
 }
 
 /** Existing domain editors keep their own public targets and save signatures. */
@@ -59,7 +54,12 @@ interface WorkspacePropertiesProps {
   onSaveEndpoint: ComponentProps<typeof EndpointEditor>['onSave']
   registerDraft: ComponentProps<typeof EditorDraftContext.Provider>['value']
   error: EditorFailure | null
+  /** Read the active document session token. */
   getDocumentIdentity: () => unknown
+  /**
+   * Request draft authorization for a properties edit.
+   * @param action - Proposed edit to run when authorized.
+   */
   requestEdit: (action: () => void) => void
 }
 
@@ -84,13 +84,28 @@ export function WorkspaceProperties(props: WorkspacePropertiesProps) {
   const panelId = useId()
   const recipes = useRecipeStore(state => state.recipes)
   const entries = useGlobalResourceTable(state => state.entries)
-  const typeName = (item: Node) => t(nodeLabels[item.type ?? ''] ?? 'workspace.otherNode')
+  /**
+   * Resolve the display name for an item’s node type.
+   * @param item - Item represented in the properties panel.
+   * @returns Localized node type label, with a generic label for unknown types.
+   */
+  const typeName = (item: Node) => t(nodeLabels[item.type] ?? 'workspace.otherNode')
+  /**
+   * Resolve the locale-aware name of a resource.
+   * @param value - Resource identifier or display value.
+   * @returns Resource label for the current locale.
+   */
   const resourceName = (value: unknown): string => {
     if (!value || typeof value !== 'object') return ''
     const resource = value as Record<string, unknown>
     if (typeof resource.category !== 'string' || typeof resource.id !== 'string') return ''
     return entries[buildResourceId(resource.category, resource.id)]?.displayName || resource.id
   }
+  /**
+   * Resolve the title displayed for a node in the properties panel.
+   * @param item - Node or node reference presented by the panel.
+   * @returns Display label for the selected node.
+   */
   const nodeName = (item: Node): string => {
     if (item.type === 'recipeNode' && recipes[item.id]?.machine_name)
       return recipes[item.id].machine_name
@@ -244,7 +259,11 @@ export function WorkspaceProperties(props: WorkspacePropertiesProps) {
 
   return (
     <aside
-      className={`${styles.sidebar} ${styles.properties} ${workspace.expanded ? styles.expanded : ''}`}
+      className={classNames(
+        styles.sidebar,
+        styles.properties,
+        workspace.expanded && styles.expanded,
+      )}
       hidden={!workspace.properties}
       aria-label={t('workspace.properties')}
       data-workspace-properties
@@ -306,7 +325,7 @@ export function WorkspaceProperties(props: WorkspacePropertiesProps) {
       >
         {error && (
           <div role="alert" className={styles.empty}>
-            {t(errorLabels[error])}{' '}
+            {t(`workspace.${error}`)}{' '}
             <button
               className={styles.overviewAction}
               onClick={() =>

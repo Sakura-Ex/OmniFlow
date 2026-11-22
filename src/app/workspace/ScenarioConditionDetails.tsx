@@ -47,6 +47,19 @@ export function ScenarioConditionDetails({
   objectNames?: ReadonlyMap<string, string>
 }) {
   const { t } = useTranslation()
+  /** Format a changed object's optional display name alongside its persistent ID.
+   * @param id - Changed object identity.
+   * @returns Label for the change summary.
+   */
+  const objectLabel = (id: string) => {
+    const name = objectNames?.get(id)
+    return name === undefined ? id : `${name} · ${id}`
+  }
+  /**
+   * Resolve a localized name for a changed scenario field.
+   * @param path - Path identifying the changed condition.
+   * @returns Human-readable path with localized field names.
+   */
   const fieldName = (path: string[]) =>
     path.length
       ? path
@@ -59,6 +72,13 @@ export function ScenarioConditionDetails({
           )
           .join(' › ')
       : t('scenario.wholeObject')
+  /**
+   * Format a scenario input value according to its field and category.
+   * @param field - Changed condition field.
+   * @param input - Input value on one side of the comparison.
+   * @param category - Condition category used to interpret the input.
+   * @returns Localized field value or a label for missing or unset input.
+   */
   const value = (
     field: ScenarioFieldChange,
     input: unknown,
@@ -90,11 +110,8 @@ export function ScenarioConditionDetails({
       {changes.map(change => (
         <details key={`${change.category}:${change.id}`}>
           <summary>
-            {t(`scenario.category.${change.category}`)} ·{' '}
-            {objectNames?.has(change.id)
-              ? `${objectNames.get(change.id)} · ${change.id}`
-              : change.id}{' '}
-            · {t(`scenario.change.${change.kind}`)}
+            {t(`scenario.category.${change.category}`)} · {objectLabel(change.id)} ·{' '}
+            {t(`scenario.change.${change.kind}`)}
           </summary>
           <table aria-label={t('scenario.fields')}>
             <thead>
