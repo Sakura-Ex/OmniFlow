@@ -107,6 +107,48 @@ const requests = {
   Back: () => click(button(t('settings.back'))),
 }
 
+it.each(['category', 'override'] as const)(
+  'releases the draft guard after removing a new %s',
+  kind => {
+    const close = vi.fn()
+    const view = mount(<Page theme="light" toggleTheme={vi.fn()} onClose={close} />)
+    click(button(t('settings.resources')))
+    if (kind === 'override') click(button(t('editor.overrides')))
+    const addLabel = t(kind === 'category' ? 'editor.addCategory' : 'editor.addOverride')
+    const placeholder = kind === 'category' ? 'ID' : t('editor.assetId')
+    const selector = `input[placeholder="${placeholder}"]`
+    const existing = new Set(document.querySelectorAll<HTMLInputElement>(selector))
+    click(
+      fixtureValue(
+        Array.from(document.querySelectorAll('button')).find(
+          el => el.textContent.trim() === addLabel,
+        ),
+      ),
+    )
+    const field = fixtureValue(
+      Array.from(document.querySelectorAll<HTMLInputElement>(selector)).find(
+        el => !existing.has(el),
+      ),
+    )
+    act(() => field.focus())
+    change(field, ' ')
+    act(() => field.blur())
+    expect(unloadPrevented()).toBe(true)
+    const row = fixtureValue(field.parentElement ?? undefined)
+    click(
+      fixtureValue(
+        Array.from(row.querySelectorAll('button')).find(
+          el => el.textContent === t('editor.delete'),
+        ),
+      ),
+    )
+    expect(unloadPrevented()).toBe(false)
+    click(button(t('settings.back')))
+    expect(close).toHaveBeenCalledOnce()
+    view.unmount()
+  },
+)
+
 it.each(Object.entries(requests))(
   'clean %s calls the current owner without confirmation',
   (_, request) => {
