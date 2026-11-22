@@ -144,8 +144,14 @@ export function ResourceDefinitionRow({
   const gridTemplate = columns.map(c => c.width ?? 'auto').join(' ')
   const [expanded, setExpanded] = useState(false)
   const advancedColumns = columns.filter(column => column.id === 'probability')
+  const probability = item.consumable === false ? 0 : (item.probability ?? 1)
   const primaryColumns = columns.filter(column => column.id !== 'probability')
 
+  /**
+   * Select the editor control configured for the requested resource field.
+   * @param col - Column definition for the field.
+   * @returns The control for that column.
+   */
   const renderControl = (col: ColumnDef) => {
     switch (col.id) {
       case 'id':
@@ -233,7 +239,7 @@ export function ResourceDefinitionRow({
               aria-label={col.headerKey ? t(col.headerKey) : t('editor.consumptionChance')}
               step={0.01}
               disabled={probabilityLocked}
-              value={item.consumable === false ? 0 : (item.probability ?? 1)}
+              value={probability}
               onChange={e => {
                 const v = Math.max(0, Math.min(1, Number(e.target.value) || 0))
                 onUpdate(index, {
@@ -324,6 +330,11 @@ export function ResourceDefinitionRow({
         return null
     }
   }
+  /**
+   * Wrap a resource editor control with its layout and column metadata.
+   * @param col - Column definition that identifies the field and its order.
+   * @returns The resource editor cell.
+   */
   const renderCell = (col: ColumnDef) => (
     <div
       key={col.id}
@@ -352,9 +363,7 @@ export function ResourceDefinitionRow({
           >
             <span>
               {t('canvas.advanced_settings')}
-              {(item.probability ?? 1) !== 1 || item.consumable === false
-                ? ` · ${item.consumable === false ? 0 : item.probability}`
-                : ''}
+              {probability !== 1 && ` · ${probability}`}
             </span>
             <Icon name={expanded ? 'chevronUp' : 'chevronDown'} size={12} />
           </button>
