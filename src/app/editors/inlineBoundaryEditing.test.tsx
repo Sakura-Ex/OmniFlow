@@ -116,15 +116,36 @@ function Harness({ endpointId = 's' }: { endpointId?: string }) {
     </ReactFlowProvider>
   )
 }
+/**
+ * Read current network configuration from the canvas store.
+ * @returns Live canvas network configuration.
+ */
 const configuration = () => useCanvasStore.getState().networkConfiguration
+/**
+ * Read the boundary for the named port on the source fixture.
+ * @param id - Identifier to resolve in the test fixture.
+ * @returns Boundary configured for the given port, when present.
+ */
 const boundary = (id = 'ore') => configuration().ports[portKey('s', id)]?.boundary
+/**
+ * Find the decimal quantity editor.
+ * @returns Decimal input used by the inline editor.
+ */
 const quantity = () => required<HTMLInputElement>('input[inputmode="decimal"]')
+/**
+ * Focus, change, and commit the quantity input.
+ * @param value - Value chosen for this test case.
+ */
 const commitQuantity = (value: string) => {
   const input = quantity()
   act(() => input.focus())
   change(input, value)
   key(input, 'Enter')
 }
+/**
+ * Open the boundary mode selector and choose an option by label.
+ * @param label - Visible or accessible label to match.
+ */
 const choose = (label: string) => {
   click(required<HTMLButtonElement>('[role="combobox"]'))
   const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
@@ -378,6 +399,7 @@ it('retains invalid and failed numeric drafts, preserves redo after failed write
   const write = useCanvasStore.getState().setNetworkConfiguration
   act(() =>
     useCanvasStore.setState({
+      /** Inject a failure into the network configuration write. */
       setNetworkConfiguration: () => {
         throw new Error('write failed')
       },
@@ -413,6 +435,10 @@ it('rejects an invalid batch before writing and rolls back partial writer failur
   let fail = true
   act(() =>
     useCanvasStore.setState({
+      /**
+       * Inject a failure into the network configuration write.
+       * @param next - Configuration to write.
+       */
       setNetworkConfiguration: next => {
         write(next)
         if (fail) {

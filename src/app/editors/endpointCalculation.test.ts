@@ -23,6 +23,7 @@ function Controls() {
   return createElement(
     'button',
     {
+      /** Expose the click handler on the test control. */
       onClick: () => {
         void handleCalculate()
       },

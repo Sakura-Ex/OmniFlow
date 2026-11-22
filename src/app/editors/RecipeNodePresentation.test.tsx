@@ -80,10 +80,28 @@ function mountRecipe(mode: NodeDisplayMode, modifiers: ActiveModifier[] = []) {
   return saved
 }
 
+/**
+ * Build a selector for a button with the given accessible label.
+ * @param label - Visible or accessible label to match.
+ * @returns CSS selector for a button with the given accessible label.
+ */
 const buttonLabel = (label: string) => `button[aria-label="${label}"]`
+/**
+ * Build a selector for the plate port detail button.
+ * @returns CSS selector for the plate port details button.
+ */
 const portDetails = () => buttonLabel(`plate · ${t('canvas.nodeDetails')}`)
+/**
+ * Build a selector for the fixture's actual input rate.
+ * @returns CSS selector matching the expected actual input rate.
+ */
 const inputRate = () => `[aria-label^="${t('canvas.actualPrefix')} 6 "]`
 
+/**
+ * Find the list item containing the specified React Flow handle.
+ * @param id - Identifier to resolve in the test fixture.
+ * @returns List item for the given handle identifier.
+ */
 const portRow = (id: string) => required(`li:has(> [data-handleid="${id}"])`)
 
 it('shows installation and resource identities in compact mode', () => {
@@ -149,6 +167,11 @@ it('keeps wired handles, the global port and recipe authority across mode switch
   }
 })
 
+/**
+ * Build distinct time modifiers for the requested badge count.
+ * @param count - Expected number of modifiers.
+ * @returns Time multiplier fixtures with distinct identifiers.
+ */
 const timeModifiers = (count: number): ActiveModifier[] =>
   Array.from({ length: count }, (_, index) => ({
     instance_id: `time-${index + 1}`,
@@ -156,6 +179,11 @@ const timeModifiers = (count: number): ActiveModifier[] =>
     uiState: { multiplier: index + 1 },
   }))
 
+/**
+ * Read the modifier badge elements for the expected modifier count.
+ * @param count - Expected number of modifiers.
+ * @returns Modifier badge elements in render order.
+ */
 const titleBadges = (count: number) =>
   Array.from(
     required(
@@ -163,6 +191,11 @@ const titleBadges = (count: number) =>
     ).querySelectorAll<HTMLButtonElement>(':scope > li > button'),
   )
 
+/**
+ * Build the expected accessible label for a time modifier badge.
+ * @param position - One-based modifier position.
+ * @returns Localized label expected on the modifier badge.
+ */
 const badgeLabel = (position: number) =>
   t('canvas.modifierPosition', { position, name: t('editor.timeMultiplier') })
 

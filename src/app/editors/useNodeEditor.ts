@@ -22,9 +22,21 @@ import {
 
 /** Application dependencies for opening and committing node edit sessions. */
 type UseNodeEditorParams = {
+  /**
+   * Publish the updated canvas nodes.
+   * @param nodes - Replacement list of graph nodes.
+   */
   setNodes: (nodes: Node[]) => void
   commitEdit: EditorCommit
+  /**
+   * Refresh React Flow handle geometry for an edited node.
+   * @param nodeId - Identifier of the edited node.
+   */
   updateNodeInternals: (nodeId: string) => void
+  /**
+   * Notify the workspace about a rejected editor update.
+   * @param reason - Editor rejection code.
+   */
   onError: (reason: EditorFailure) => void
 }
 
@@ -54,6 +66,11 @@ export function useNodeEditor({
   const [recipeBaseline, setRecipeBaseline] = useState<string | null>(null)
   const [endpointBaseline, setEndpointBaseline] = useState<string | null>(null)
 
+  /**
+   * Apply endpoint boundary changes as one history entry when any value differs.
+   * @param nodeId - Endpoint node identifier.
+   * @param boundaries - Boundary changes indexed by port identifier.
+   */
   const commitBoundaries = useCallback(
     (nodeId: string, boundaries: Record<string, Boundary>) => {
       const canvas = useCanvasStore.getState()
@@ -64,6 +81,12 @@ export function useNodeEditor({
     },
     [commitEdit],
   )
+  /**
+   * Apply one endpoint boundary through the batch commit path.
+   * @param nodeId - Endpoint node identifier.
+   * @param portId - Identifier of the port to update.
+   * @param boundary - New boundary setting.
+   */
   const commitBoundary = useCallback(
     (nodeId: string, portId: string, boundary: Boundary) => {
       commitBoundaries(nodeId, { [portId]: boundary })
@@ -71,6 +94,10 @@ export function useNodeEditor({
     [commitBoundaries],
   )
 
+  /**
+   * Open a recipe editor session using a copy of the current recipe.
+   * @param id - Recipe node identifier.
+   */
   const handleEditNode = useCallback(
     (id: string) => {
       const current = captureNodeEditor(id)
@@ -84,7 +111,14 @@ export function useNodeEditor({
     },
     [onError],
   )
+  /** Clear the active recipe editor target. */
   const handleCloseEditor = useCallback(() => setEditingNode(null), [])
+  /**
+   * Commit a recipe draft and refresh its editor baseline and handle measurements.
+   * @param id - Recipe node identifier.
+   * @param data - Proposed recipe data.
+   * @returns Commit outcome, including a reason when the draft cannot be applied.
+   */
   const handleSaveEditor = useCallback(
     (id: string, data: RecipeNodeData) => {
       const result = commitRecipeEditor(
@@ -115,6 +149,12 @@ export function useNodeEditor({
     [editingNode, recipeBaseline, commitEdit, setNodes, updateNodeInternals, onError],
   )
 
+  /**
+   * Open an endpoint editor session using the latest available node data.
+   * @param id - Endpoint node identifier.
+   * @param role - Source or target role for the editor.
+   * @param data - Fallback data supplied by the caller.
+   */
   const handleEditEndpoint = useCallback(
     (id: string, role: EndpointRole, data: SourceNodeData | TargetNodeData) => {
       const captured = captureNodeEditor(id)
@@ -134,7 +174,14 @@ export function useNodeEditor({
     },
     [onError],
   )
+  /** Clear the active endpoint editor target. */
   const handleCloseEndpointEditor = useCallback(() => setEditingEndpoint(null), [])
+  /**
+   * Commit endpoint port changes and refresh the draft baseline and handle measurements.
+   * @param id - Endpoint node identifier.
+   * @param patch - Proposed endpoint port changes.
+   * @returns Commit outcome, including a reason when the draft cannot be applied.
+   */
   const handleSaveEndpoint = useCallback(
     (id: string, patch: EndpointPortPatch) => {
       const result = commitEndpointEditor(
