@@ -37,7 +37,9 @@ beforeEach(() => {
   localStorage.setItem(themeKey, 'dark')
   vi.stubGlobal('matchMedia', () => ({
     matches: false,
+    /** Stub event registration for the mock browser capability. */
     addEventListener: () => {},
+    /** Stub event unregistration for the mock browser capability. */
     removeEventListener: () => {},
   }))
   // Supply the layout measurements React Flow needs to attach the real edges in jsdom.
@@ -92,8 +94,18 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+/**
+ * Open the specified canvas menu using its trigger.
+ * @param menu - Menu identifier.
+ * @returns {void}
+ */
 const openMenu = (menu: 'add' | 'edit' | 'file' | 'layout' | 'view') =>
   click(required(`#canvas-menu-trigger-${menu}`))
+/**
+ * Find the menu button with the given visible label.
+ * @param label - Visible or accessible label to match.
+ * @returns Button with matching visible text.
+ */
 const menuItem = (label: UiTranslationKey) => {
   const item = Array.from(
     document.querySelectorAll<HTMLButtonElement>('[role="menu"] button[role^="menuitem"]'),
@@ -101,12 +113,26 @@ const menuItem = (label: UiTranslationKey) => {
   if (!item) throw new Error(`Menu item not found for ${label}`)
   return item
 }
+/**
+ * Open a menu and invoke the item with the given label.
+ * @param menu - Menu identifier.
+ * @param label - Visible or accessible label to match.
+ */
 const choose = (menu: Parameters<typeof openMenu>[0], label: UiTranslationKey) => {
   openMenu(menu)
   click(menuItem(label))
 }
+/**
+ * Find the hidden JSON import input in the app shell.
+ * @returns Hidden file input used by the JSON import command.
+ */
 const importInput = () =>
   required<HTMLInputElement>('.app-shell input[type="file"][accept="application/json"]')
+/**
+ * Install a synthetic JSON file on the input and dispatch its change event.
+ * @param input - File input receiving the synthetic selection.
+ * @param content - JSON text to put in the file.
+ */
 const loadFile = (input: HTMLInputElement, content: string) => {
   Object.defineProperty(input, 'files', {
     configurable: true,
@@ -116,6 +142,11 @@ const loadFile = (input: HTMLInputElement, content: string) => {
     input.dispatchEvent(new Event('change', { bubbles: true }))
   })
 }
+/**
+ * Assert the expected rendered node and edge counts.
+ * @param nodes - Expected number of rendered nodes.
+ * @param edges - Expected rendered edge count.
+ */
 const graph = (nodes: number, edges: number) => {
   expect(document.querySelectorAll('.react-flow__node')).toHaveLength(nodes)
   expect(document.querySelectorAll('.react-flow__edge')).toHaveLength(edges)
