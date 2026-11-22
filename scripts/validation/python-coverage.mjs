@@ -3,15 +3,20 @@ import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
 const helper = fileURLToPath(new URL('./python-coverage-helper.py', import.meta.url))
+/** Invoke the isolated Python helper and parse its JSON response. */
 export const pythonHelper = (python, request) =>
   JSON.parse(
     execFileSync(python, ['-I', helper], { input: JSON.stringify(request), encoding: 'utf8' }),
   )
+/** Reject malformed Python coverage evidence. */
 const fail = message => {
   throw new Error(message)
 }
+/** Initialize zero line and branch coverage totals. */
 const empty = () => ({ lines: { total: 0, covered: 0 }, branches: { total: 0, covered: 0 } })
+/** Validate coverage.py records and count covered lines and arcs in scope. */
 export function measurePythonFile(record, changed, sourcePath, python) {
+  /** Validate and index positive source line numbers. */
   const lines = (values, name) => {
     if (
       !Array.isArray(values) ||
@@ -30,6 +35,7 @@ export function measurePythonFile(record, changed, sourcePath, python) {
     excluded.some(line => executable.includes(line))
   )
     fail('Overlapping Python executable lines')
+  /** Validate and index branch endpoint pairs. */
   const arcs = values => {
     if (
       !Array.isArray(values) ||

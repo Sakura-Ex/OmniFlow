@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto'
 import { productionMetrics, menuBarProps } from './source-metrics.mjs'
 import { measureBundle, checkBudget } from './bundle-size.mjs'
 
+/** Record the absolute input path and digest of its bytes. */
 export function inputFile(filename, bytes = fs.readFileSync(filename)) {
   return {
     source: path.resolve(filename),
@@ -14,6 +15,7 @@ export function inputFile(filename, bytes = fs.readFileSync(filename)) {
   }
 }
 
+/** Parse the supplied test report and validate its evidence. */
 export function readTestReport(filename, summaryFilename) {
   const bytes = fs.readFileSync(filename)
   const report = JSON.parse(bytes)
@@ -60,6 +62,18 @@ export function readTestReport(filename, summaryFilename) {
   }
 }
 
+/**
+ * Collect review metrics and retain a reason for each unavailable measurement.
+ * @param options - Source tree, evidence paths, and provenance labels.
+ * @param options.root - Repository root used to resolve files and identify HEAD.
+ * @param options.dist - Build output directory for bundle measurement.
+ * @param options.tests - Existing Vitest JSON report used for test counts and timing.
+ * @param options.budget - Initial bundle budget JSON, if supplied.
+ * @param options.testSummary - Optional test run summary that accompanies the report.
+ * @param options.stage - Label that describes when these measurements were collected.
+ * @param options.testOrigin - Label that identifies where the test evidence came from.
+ * @returns The review report with metric values, provenance, and unavailable entries.
+ */
 export async function collectMetrics({
   root,
   dist,
@@ -71,6 +85,7 @@ export async function collectMetrics({
 }) {
   root = path.resolve(root)
   const unavailable = []
+  /** Run one measurement and retain its failure reason. */
   async function read(metric, action, fallback) {
     try {
       return await action()
@@ -146,6 +161,7 @@ export async function collectMetrics({
   }
 }
 
+/** Parse review options and emit the requested metrics. */
 export async function main(args) {
   const options = {}
   for (let index = 0; index < args.length; index += 2) {

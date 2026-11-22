@@ -1,3 +1,4 @@
+/** Identify directory segments excluded from production source analysis. */
 export const excludedPath = file =>
   file
     .split('/')
@@ -16,6 +17,7 @@ export const excludedPath = file =>
       ].includes(part),
     ) || /^src\/common\/i18n(?:\/|$)/.test(file)
 
+/** Match eligible TypeScript implementation paths below src. */
 export function isSource(file) {
   return (
     file.startsWith('src/') &&

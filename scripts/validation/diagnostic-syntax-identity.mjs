@@ -33,6 +33,7 @@ const localKinds = new Set([
   ts.SyntaxKind.JsxAttribute,
 ])
 
+/** Recover meaningful JSX text for a stable syntax identity. */
 function jsxTextValue(node) {
   if (ts.isJsxText(node)) {
     if (node.containsOnlyTriviaWhiteSpaces) return ''
@@ -64,6 +65,7 @@ function jsxTextValue(node) {
   }
 }
 
+/** Represent syntax as structural data independent of incidental formatting. */
 function syntaxTree(node, file) {
   if (ts.isParenthesizedExpression(node)) return syntaxTree(node.expression, file)
   if (ts.isParenthesizedTypeNode(node)) return syntaxTree(node.type, file)
@@ -121,12 +123,15 @@ function syntaxTree(node, file) {
   return tree
 }
 
+/** Serialize a syntax subtree for diagnostic identity comparison. */
 export function canonicalSyntax(node, file) {
   return JSON.stringify(syntaxTree(node, file))
 }
 
+/** Find the enclosing syntax path for a diagnostic offset. */
 function diagnosticRoute(file, position) {
   const route = [file]
+  /** Descend into children whose spans contain the offset. */
   function visit(node) {
     ts.forEachChild(node, child => {
       if (position >= child.getStart(file) && position < child.getEnd()) {
@@ -139,6 +144,7 @@ function diagnosticRoute(file, position) {
   return route
 }
 
+/** Select the enclosing context used to distinguish similar diagnostics. */
 function localContext(route, file) {
   for (let index = route.length - 1; index > 0; index--) {
     const node = route[index]

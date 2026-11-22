@@ -3,6 +3,7 @@ import { statSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+/** Run Git in the checkout whose changes are being selected. */
 const git = (root, args) =>
   execFileSync('git', args, {
     cwd: root,
@@ -50,6 +51,7 @@ export function selectChangedFiles(root, scope, base = process.env.QUALITY_BASE_
   return { full, files }
 }
 
+/** Build the scoped lint or mypy invocation for the selected paths. */
 export function checkCommand(root, scope, selection, python = 'python') {
   const targets = selection.full ? [scope === 'frontend' ? 'src' : 'backend'] : selection.files
   if (scope === 'frontend') {
@@ -79,6 +81,16 @@ export function checkCommand(root, scope, selection, python = 'python') {
   }
 }
 
+/**
+ * Execute the changed-file check when the selection has targets.
+ * @param options - Repository and checker settings.
+ * @param options.root - Repository root for resolving changed paths.
+ * @param options.scope - Checker scope used to select paths and the command.
+ * @param options.base - Git reference used as the comparison base.
+ * @param options.python - Executable used for Python checks.
+ * @returns The checker's exit status, or zero when there are no targets.
+ * @throws Error if the checker cannot start or is terminated by a signal.
+ */
 export function runChangedFileCheck({ root = process.cwd(), scope, base, python = 'python' }) {
   const selection = selectChangedFiles(root, scope, base)
   if (!selection.full && selection.files.length === 0) {
@@ -95,6 +107,7 @@ export function runChangedFileCheck({ root = process.cwd(), scope, base, python 
   return result.status ?? 1
 }
 
+/** Parse CLI options and propagate the child check’s exit status. */
 function main() {
   const options = {}
   for (let index = 2; index < process.argv.length; index += 2) {

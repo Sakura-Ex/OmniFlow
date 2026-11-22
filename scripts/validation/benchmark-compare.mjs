@@ -3,18 +3,22 @@ import { isDeepStrictEqual } from 'node:util'
 
 const usage = 'Usage: node scripts/validation/benchmark-compare.mjs BASELINE.json CURRENT.json'
 
+/** Accept an object with named fields. */
 function isRecord(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
+/** Require nonblank benchmark metadata. */
 function isText(value) {
   return typeof value === 'string' && value.trim().length > 0
 }
 
+/** Check the lower bound on a safe integer count. */
 function isCount(value, minimum = 1) {
   return Number.isSafeInteger(value) && value >= minimum
 }
 
+/** Validate run metadata and index unique datasets with their original median tokens. */
 function validateReport(report, timingTokens, baseline) {
   if (!isRecord(report) || !['in-process', 'http'].includes(report.mode))
     throw new Error('mode must be in-process or http')
@@ -82,6 +86,7 @@ function validateReport(report, timingTokens, baseline) {
   }
 }
 
+/** Parse a report while retaining the exact JSON decimals for timing comparisons. */
 function readReport(filename, baseline) {
   try {
     const timingTokens = new WeakMap()
@@ -96,6 +101,7 @@ function readReport(filename, baseline) {
   }
 }
 
+/** Split a JSON decimal into unsigned digits and a base-ten exponent. */
 function decimalParts(token) {
   const [coefficient, exponent = '0'] = token.toLowerCase().split('e')
   const [integer, fraction = ''] = coefficient.split('.')
@@ -105,6 +111,7 @@ function decimalParts(token) {
   }
 }
 
+/** Test whether the current median exceeds 130% of baseline using exact decimal arithmetic. */
 function exceedsThreshold(baseline, current) {
   if (current.median === 0) return false
   const before = decimalParts(baseline.token)
@@ -119,6 +126,7 @@ function exceedsThreshold(baseline, current) {
   return after.digits.padEnd(width, '0') > limit.padEnd(width, '0')
 }
 
+/** Check run compatibility and report each dataset’s change in median solve time. */
 function compareReports(baseline, current) {
   for (const [field, value] of Object.entries(baseline.metadata)) {
     if (!isDeepStrictEqual(value, current.metadata[field]))

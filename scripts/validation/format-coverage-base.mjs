@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { createHash } from 'node:crypto'
 
+/** Hash the exact file contents used by the formatting baseline. */
 const sha256 = value => createHash('sha256').update(value).digest('hex')
 const { root, files } = JSON.parse(fs.readFileSync(0, 'utf8'))
 const configPath = path.join(root, '.prettierrc.json')

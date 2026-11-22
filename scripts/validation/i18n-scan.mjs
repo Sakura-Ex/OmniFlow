@@ -60,8 +60,10 @@ const dataLiterals = {
   ],
 }
 
+/** Build the per-file inventory of approved source text. */
 function buildAllowlist() {
   const allowlist = new Map()
+  /** Register a classified literal or template under its stable identity. */
   function add(file, kind, parts, classification) {
     const identity = JSON.stringify([kind, ...parts])
     if (
@@ -90,6 +92,7 @@ function buildAllowlist() {
   return allowlist
 }
 
+/** Walk the production source tree and yield eligible files. */
 function* sourceFiles(root, directory = 'src') {
   for (const entry of fs.readdirSync(path.join(root, directory), { withFileTypes: true })) {
     const file = `${directory}/${entry.name}`
@@ -98,6 +101,7 @@ function* sourceFiles(root, directory = 'src') {
   }
 }
 
+/** Decode JSX numeric character references before checking the text. */
 function decodeJsxText(text) {
   return text.replace(/&#(x[0-9a-fA-F]+|[0-9]+);/g, (entity, digits) => {
     const code = digits.startsWith('x') ? Number.parseInt(digits.slice(1), 16) : Number(digits)
@@ -105,6 +109,7 @@ function decodeJsxText(text) {
   })
 }
 
+/** Identify TypeScript declarations erased from emitted JavaScript. */
 function isErased(node) {
   if (
     ts.canHaveModifiers(node) &&
@@ -138,8 +143,10 @@ function isErased(node) {
   return ts.isTypeNode(node)
 }
 
+/** Collect occurrences of Han characters in runtime text. */
 function scanSource(source, entries) {
   const occurrences = []
+  /** Record the source position and classification of a matching occurrence. */
   function record(node, kind, parts, start = node.getStart(source)) {
     if (!parts.some(part => han.test(part))) return
     const position = source.getLineAndCharacterOfPosition(start)
@@ -152,6 +159,7 @@ function scanSource(source, entries) {
       ...(entries?.get(JSON.stringify([kind, ...parts])) ?? { category: 'unverified' }),
     })
   }
+  /** Traverse runtime expressions while skipping erased type syntax. */
   function visit(node) {
     if (isErased(node)) return
     if (ts.isTemplateExpression(node)) {
@@ -184,6 +192,7 @@ function scanSource(source, entries) {
   return occurrences
 }
 
+/** Compare source occurrences with the approved inventory. */
 function scan(root) {
   const allowlist = buildAllowlist()
   const files = [...sourceFiles(root)].sort()
@@ -212,6 +221,7 @@ function scan(root) {
   return { root, catalog: catalogPath, typescriptVersion: ts.version, counts, occurrences }
 }
 
+/** Run the scan and print findings in the requested format. */
 function main() {
   const { values } = parseArgs({ options: { root: { type: 'string' }, json: { type: 'boolean' } } })
   if (values.root === '') throw new Error('Expected a directory after --root')
