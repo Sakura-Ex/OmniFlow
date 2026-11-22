@@ -12,7 +12,12 @@ const gzipOptions = {
   strategy: constants.Z_DEFAULT_STRATEGY,
 }
 
-// Read Vite's current HTML entry, rather than summing every asset (including lazy chunks).
+/**
+ * Measure the assets loaded by the built HTML entry.
+ * @param directory - Build output directory containing index.html and its referenced assets.
+ * @returns Asset paths and byte counts, including gzip totals.
+ * @throws Error if the entry references unsupported or invalid assets.
+ */
 export function measureBundle(directory) {
   const root = fs.realpathSync(directory)
   const htmlBytes = fs.readFileSync(path.join(root, 'index.html'))
@@ -81,6 +86,7 @@ export function measureBundle(directory) {
   }
 }
 
+/** Derive a gzip size budget from an initial bundle measurement. */
 export function initialBudget(bundle) {
   if (
     !Number.isSafeInteger(bundle.gzipBytes) ||
@@ -97,6 +103,13 @@ export function initialBudget(bundle) {
   }
 }
 
+/**
+ * Validate the budget and compare the measured gzip size with its limit.
+ * @param bundle - Initial asset measurement produced with the budget's gzip algorithm.
+ * @param budget - Recorded baseline and its two-percent allowance.
+ * @returns Advisory status with the baseline, limit, and measured byte counts.
+ * @throws Error if the budget, measurement, or algorithm is invalid.
+ */
 export function checkBudget(bundle, budget) {
   if (
     !budget ||

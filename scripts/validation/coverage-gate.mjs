@@ -13,17 +13,24 @@ const scopes = {
   frontend: { root: 'src', isSource, metrics: ['lines', 'statements', 'branches', 'functions'] },
   backend: { root: 'backend', isSource: isBackendSource, metrics: ['lines', 'branches'] },
 }
+/** Resolve coverage settings for a named scope or reject the name. */
 const scopeFor = scope => scopes[scope] ?? fail(`Invalid coverage scope: ${scope}`)
+/** Select the checked-in baseline for the coverage scope. */
 const baselineFor = scope => (scope === 'backend' ? backendBaselinePath : baselinePath)
 
 export const baselinePath = 'scripts/validation/coverage-baseline.json'
 export const policyPath = 'scripts/validation/coverage-policy.mjs'
+/** Normalize path separators for report keys. */
 const slash = value => value.replaceAll('\\', '/')
+/** Hash the exact bytes used as trust evidence. */
 export const sha256 = value => createHash('sha256').update(value).digest('hex')
+/** Stop coverage evaluation with the supplied reason. */
 const fail = message => {
   throw new Error(message)
 }
+/** Serialize a human-readable JSON report with a final newline. */
 const json = value => `${JSON.stringify(value, null, 2)}\n`
+/** Query the repository that owns the baseline and source paths. */
 const git = (root, args) =>
   execFileSync('git', args, {
     cwd: root,
@@ -32,13 +39,17 @@ const git = (root, args) =>
     stdio: ['ignore', 'pipe', 'pipe'],
   })
 const metricNames = ['lines', 'statements', 'branches', 'functions']
+/** Create zeroed totals for the requested coverage metrics. */
 const empty = (names = metricNames) =>
   Object.fromEntries(names.map(name => [name, { total: 0, covered: 0 }]))
+/** Return percent covered, or null for an empty denominator. */
 export const percentage = metric => (metric.total ? (100 * metric.covered) / metric.total : null)
+/** Attach percentages to the raw coverage counters. */
 const display = metrics =>
   Object.fromEntries(
     Object.entries(metrics).map(([name, value]) => [name, { ...value, pct: percentage(value) }]),
   )
+/** Accumulate covered and total counts into the target counters. */
 const add = (target, source) => {
   for (const name of Object.keys(target)) {
     target[name].total += source[name].total
@@ -46,6 +57,7 @@ const add = (target, source) => {
   }
 }
 
+/** Enumerate eligible tracked and untracked sources under the scope root. */
 export function sourceFiles(root, scope = 'frontend') {
   const { root: sourceRoot, isSource } = scopeFor(scope)
   return [
@@ -65,9 +77,11 @@ export function sourceFiles(root, scope = 'frontend') {
     .sort()
 }
 
+/** Count physical source lines, excluding the trailing split after a final newline. */
 const sourceLineCount = source =>
   source.split('\n').length - Number(source.endsWith('\n') || !source)
 
+/** Collect new-side line numbers from unified diff hunks. */
 function diffLines(diff, scope, currentLines = 0) {
   const lines = new Set()
   for (const match of diff.matchAll(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/gm)) {
@@ -90,6 +104,7 @@ function diffLines(diff, scope, currentLines = 0) {
   return [...lines].sort((a, b) => a - b)
 }
 
+/** Compare source revisions after applying the reference formatting policy. */
 function canonicalDiff(root, before, current) {
   const parent = path.join(root, 'artifacts')
   fs.mkdirSync(parent, { recursive: true })
@@ -123,6 +138,7 @@ function canonicalDiff(root, before, current) {
   }
 }
 
+/** Attribute working-tree changes to current source lines relative to the base. */
 export function changedLines(root, base, scope = 'frontend') {
   root = path.resolve(root)
   const { root: sourceRoot, isSource } = scopeFor(scope)
@@ -225,6 +241,7 @@ export function changedLines(root, base, scope = 'frontend') {
   return result
 }
 
+/** Check whether a coverage location has ordered positive line coordinates. */
 function validLocation(loc) {
   return (
     loc &&
@@ -239,6 +256,7 @@ function validLocation(loc) {
   )
 }
 
+/** Count file and changed-region coverage from an Istanbul record. */
 export function measureFile(file, changed) {
   if (!file || typeof file !== 'object') fail('Missing detailed coverage record')
   const all = empty()
@@ -246,6 +264,7 @@ export function measureFile(file, changed) {
   const uncovered = []
   const lineHits = new Map()
   const diffLineHits = new Map()
+  /** Check whether a location overlaps any selected line or the entire file. */
   const touches = loc =>
     changed === null || [...changed].some(line => line >= loc.start.line && line <= loc.end.line)
   for (const [mapName, hitsName, metric] of [
@@ -315,6 +334,7 @@ export function measureFile(file, changed) {
   return { all, diff, uncovered }
 }
 
+/** Validate the baseline schema and scope-specific metric records. */
 export function validateBaseline(value, scope = 'frontend') {
   const metricNames = scopeFor(scope).metrics
   if (value?.schemaVersion !== 1 || value.scope !== scope || !value.provenance)
@@ -333,6 +353,7 @@ export function validateBaseline(value, scope = 'frontend') {
   return value
 }
 
+/** Verify baseline bytes against the expected digest and reference revision. */
 export function verifyBaseline(root, base, expectedHash, scope = 'frontend') {
   const baselinePath = baselineFor(scope)
   const metricNames = scopeFor(scope).metrics
@@ -361,6 +382,7 @@ export function verifyBaseline(root, base, expectedHash, scope = 'frontend') {
   }
 }
 
+/** Verify the policy file against the trusted reference and digest. */
 export function verifyPolicy(root, base, expectedHash) {
   const commit = git(root, ['rev-parse', '--verify', `${base}^{commit}`]).trim()
   const bytes = fs.readFileSync(path.join(root, policyPath), 'utf8').replaceAll('\r\n', '\n')
@@ -384,6 +406,7 @@ export function verifyPolicy(root, base, expectedHash) {
   }
 }
 
+/** Check configured percentage thresholds before measuring coverage. */
 function validatePolicy() {
   if (
     policy.version !== 1 ||
@@ -400,6 +423,18 @@ function validatePolicy() {
     fail('Coverage policy violates hard requirements')
 }
 
+/**
+ * Compare collected coverage against baseline and changed-line requirements.
+ * @param root - Repository root used to resolve covered source files.
+ * @param coverage - Detailed per-file coverage from Vitest or Python coverage.
+ * @param changes - Current-side changed line numbers grouped by repository path.
+ * @param baseline - Previously accepted aggregate and layer coverage.
+ * @param options - Coverage scope and interpreter settings.
+ * @param options.scope - Frontend or backend source scope.
+ * @param options.python - Interpreter used to analyze backend coverage records.
+ * @returns Measured coverage, uncovered changes, and any gate violations.
+ * @throws Error if detailed coverage, policy, or source paths are invalid.
+ */
 export function evaluateCoverage(
   root,
   coverage,
@@ -408,6 +443,7 @@ export function evaluateCoverage(
   { scope = 'frontend', python = 'python' } = {},
 ) {
   const { isSource, metrics: metricNames } = scopeFor(scope)
+  /** Initialize the selected scope’s per-metric counters. */
   const empty = () => Object.fromEntries(metricNames.map(name => [name, { total: 0, covered: 0 }]))
   if (scope === 'backend') {
     if (coverage?.meta?.branch_coverage !== true || !coverage.files)
@@ -499,6 +535,7 @@ export function evaluateCoverage(
   }
 }
 
+/** Capture repository input identities for the coverage run. */
 function snapshot(root) {
   const names = git(root, ['ls-files', '-z', '--cached', '--others', '--exclude-standard'])
     .split('\0')
@@ -514,6 +551,20 @@ function snapshot(root) {
   )
 }
 
+/**
+ * Run coverage for the selected scope and write the gate report.
+ * @param options - Test run, comparison, and evidence output settings.
+ * @param options.root - Repository root where tests and Git reads run.
+ * @param options.base - Git reference for the trusted policy, baseline, and changed lines.
+ * @param options.expectedHash - Expected SHA-256 of the trusted coverage baseline.
+ * @param options.expectedPolicyHash - Expected SHA-256 of the trusted coverage policy.
+ * @param options.scope - Frontend or backend source scope.
+ * @param options.python - Executable used for the backend coverage run.
+ * @param options.mode - Operation selected by the CLI, including the normal gate check.
+ * @param options.output - Evidence directory under the repository's artifacts directory.
+ * @returns Scope-specific coverage results and gate status.
+ * @throws Error when prerequisites, evidence, or trusted inputs cannot be validated.
+ */
 export function runCoverageGate({
   root = process.cwd(),
   base = process.env.COVERAGE_BASE_REF || 'HEAD',
