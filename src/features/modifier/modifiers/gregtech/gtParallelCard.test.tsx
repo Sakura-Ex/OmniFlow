@@ -9,8 +9,18 @@ import { ParallelCardBody } from './gtParallelCard'
 /** Props captured from the injected select control. */
 type SelectProps = Parameters<ModifierCardRenderProps['Select']>[0]
 
+/**
+ * Render the parallel card with test controls to capture its combobox options and change handler.
+ * @param state - State provided to the parallel card.
+ * @returns Captured select props and the change spy.
+ */
 const render = (state: Record<string, unknown>) => {
   let received: SelectProps | undefined
+  /**
+   * Capture the props passed to the card's select control.
+   * @param props - Props assembled by the card.
+   * @returns Null so the capture adds no markup.
+   */
   const Select: ModifierCardRenderProps['Select'] = props => {
     received = props
     return null
@@ -20,10 +30,26 @@ const render = (state: Record<string, unknown>) => {
     createElement(ParallelCardBody, {
       state,
       onChange,
+      /**
+       * Omit field wrappers from the select-control fixture.
+       * @returns Null to omit wrapper markup.
+       */
       Field: () => null,
+      /**
+       * Omit checkboxes from the select-control fixture.
+       * @returns Null to omit checkbox markup.
+       */
       Toggle: () => null,
       Select,
+      /**
+       * Omit sliders from the select-control fixture.
+       * @returns Null to omit slider markup.
+       */
       Slider: () => null,
+      /**
+       * Omit numeric inputs from the select-control fixture.
+       * @returns Null to omit numeric input markup.
+       */
       Input: () => null,
     }),
   )

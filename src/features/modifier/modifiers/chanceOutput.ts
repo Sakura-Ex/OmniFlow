@@ -32,6 +32,12 @@ export const chanceOutputModifier: RecipeModifierDefinition = {
       max: 1,
     },
   ],
+  /**
+   * Adjust output amounts to expected values for one resource or all outputs.
+   * @param ctx - Modifier state containing the current outputs.
+   * @param uiState - Probability and optional resource ID selected for this instance.
+   * @returns The affected output lists.
+   */
   evaluate: (ctx: PipelineContext, uiState: Record<string, unknown>) => {
     const prob = Number(uiState.probability)
     const normalizedProb = Number.isFinite(prob) ? Math.max(0, Math.min(1, prob)) : 1
@@ -45,6 +51,11 @@ export const chanceOutputModifier: RecipeModifierDefinition = {
             : String(raw)
           : ''
 
+    /**
+     * Scale matching outputs by the clamped probability.
+     * @param arr - Recipe or utility output list.
+     * @returns Copies with expected amounts for the selected outputs.
+     */
     const scaleOutputs = <T extends Resource>(arr: readonly T[]): T[] =>
       arr.map(r => {
         if (targetId && r.id !== targetId) return { ...r }

@@ -24,8 +24,19 @@ export const baseChassisEfficiencyModifier: RecipeModifierDefinition = {
       max: 100,
     },
   ],
+  /**
+   * Scale recipe and utility amounts by the configured chassis efficiency.
+   * @param ctx - Current recipe and utility ports.
+   * @param uiState - Modifier settings containing the efficiency multiplier.
+   * @returns The port lists with chassis efficiency applied.
+   */
   evaluate: (ctx: PipelineContext, uiState: Record<string, unknown>) => {
     const m = Number(uiState.efficiency) || 1.0
+    /**
+     * Scale a port amount while retaining its other fields and type.
+     * @param r - Port to scale by chassis efficiency.
+     * @returns A copy of the port with its scaled amount.
+     */
     const mul = <T extends Resource>(r: T): T => ({
       ...r,
       amount: multiplyFinite(r.amount, m, `Chassis ${r.id} amount`),

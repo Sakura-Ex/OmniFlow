@@ -31,6 +31,12 @@ export const gtProbabilityOutputModifier: RecipeModifierDefinition = {
   compatible_recipe_types: ['gt_electric'],
   max_placements: 1,
   ui_schema: [],
+  /**
+   * Adjust probabilistic output amounts using GregTech voltage-tier boosts.
+   * @param ctx - Current outputs, recipe baseline, and unit environment.
+   * @param uiState - Per-resource probability boost settings.
+   * @returns Output patches when GregTech EU applies.
+   */
   evaluate: (ctx: PipelineContext, uiState: Record<string, unknown>) => {
     const baseEu = gtEuPerTick(ctx.baseline.utilityInputs, ctx.baseline.durationSeconds, ctx.units)
     if (baseEu <= 0) return {}
@@ -47,6 +53,11 @@ export const gtProbabilityOutputModifier: RecipeModifierDefinition = {
     const tierDiff = Math.max(0, machineTierIdx - recipeTierIdx)
     if (tierDiff === 0) return {}
 
+    /**
+     * Adjust expected amounts for outputs with probabilities between zero and one.
+     * @param resources - Recipe or utility output ports.
+     * @returns A copy of the outputs with applicable boosts reflected in their amounts.
+     */
     const applyBoost = <T extends Resource>(resources: readonly T[]): T[] =>
       resources.map(r => {
         const p = r.probability

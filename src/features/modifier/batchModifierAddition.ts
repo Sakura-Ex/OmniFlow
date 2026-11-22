@@ -42,6 +42,11 @@ export type ModifierAdditionBatchResult =
  * @returns Comparison input excluding display names and calculation evidence.
  */
 function recipeBaseline(recipe: RecipeNodeData) {
+  /**
+   * Strip display preferences so comparisons use the port's calculation data.
+   * @param items - Port records before or after the modifier is added.
+   * @returns Ports with display units omitted.
+   */
   const ports = (items: RecipeNodeData['inputs']) =>
     items.map(({ displayUnit, ...port }) => {
       void displayUnit

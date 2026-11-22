@@ -2,6 +2,12 @@ import { describe, expect, it } from 'vitest'
 import type { ActiveModifier } from '@/common/types/recipe'
 import { modifierPresentation } from './modifierPresentation'
 
+/**
+ * Create a modifier instance for display and status assertions.
+ * @param definition_id - ID of the modifier definition under test.
+ * @param uiState - Settings to show in the modifier presentation.
+ * @returns A stable-ID modifier instance.
+ */
 const instance = (
   definition_id: string,
   uiState: Record<string, unknown> = {},

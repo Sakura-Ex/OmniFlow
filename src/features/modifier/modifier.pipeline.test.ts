@@ -398,6 +398,11 @@ describe('declared modifier state boundaries', () => {
   ])(
     '$definition_id accepts omitted controls with the same result as declared defaults',
     ({ input, definition_id, defaults }) => {
+      /**
+       * Evaluate the selected modifier with one candidate set of UI settings.
+       * @param uiState - Candidate settings to pass to the modifier.
+       * @returns The pipeline result for the supplied settings.
+       */
       const run = (uiState: Record<string, unknown>) =>
         runModifierPipeline({
           ...input,
@@ -447,6 +452,11 @@ describe('declared modifier state boundaries', () => {
   it.each(GT_PARALLEL_LIMITS)(
     'accepts numeric and string parallel selection %s with identical scaling',
     parallelLimit => {
+      /**
+       * Evaluate a GregTech parallel selection with zero configured EU draw.
+       * @param value - Candidate parallel-limit field value.
+       * @returns The pipeline result for the supplied limit.
+       */
       const run = (value: string | number) =>
         runModifierPipeline({
           ...gt,
@@ -584,6 +594,11 @@ describe('declared modifier state boundaries', () => {
 
   // No built-in omits options/bounds or declares slider. Exercise the validator's
   // existing declaration type directly without registering a fictitious plugin.
+  /**
+   * Create a registry declaration using the time multiplier and a candidate control schema.
+   * @param control - Control declaration under test.
+   * @returns A modifier definition with the supplied control.
+   */
   const declaration = (
     control: RecipeModifierDefinition['ui_schema'][number],
   ): RecipeModifierDefinition => ({
@@ -625,6 +640,12 @@ describe('declared modifier state boundaries', () => {
 describe('final GT operating eligibility', () => {
   const oc = { instance_id: 'oc', definition_id: 'gt_overclocker', uiState: {} }
   const parallel = { instance_id: 'p', definition_id: 'gt_parallel', uiState: { parallelLimit: 4 } }
+  /**
+   * Create an energy multiplier instance for the sequence under test.
+   * @param multiplier - Factor stored in the instance settings.
+   * @param instance_id - Unique instance ID in the sequence.
+   * @returns A configured energy multiplier instance.
+   */
   const energy = (multiplier: number, instance_id = 'e') => ({
     instance_id,
     definition_id: 'energy_multiplier',

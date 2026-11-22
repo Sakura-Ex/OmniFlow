@@ -77,6 +77,11 @@ function evaluateGtOverclock(
 
   const baseTicks = Math.max(1, Math.floor(units.secondsToTicks(baseDurationSeconds)))
 
+  /**
+   * Report an unavailable overclock while retaining the original recipe timing.
+   * @param eu - Original EU demand per tick.
+   * @returns An overclock evaluation with zero applied overclocks.
+   */
   const noop = (eu: number): GtOverclockResult => ({
     canStart: false,
     actualOverclockCount: 0,
@@ -159,6 +164,12 @@ export const gtOverclockerModifier: RecipeModifierDefinition = {
       defaultValue: false,
     },
   ],
+  /**
+   * Apply GregTech overclocking using baseline and current EU rates and the configured hatches.
+   * @param ctx - Current recipe state, baseline, and unit environment.
+   * @param uiState - Overclock controls for this modifier instance.
+   * @returns A timing and utility-input patch when an overclock applies.
+   */
   evaluate: (ctx: PipelineContext, uiState: Record<string, unknown>) => {
     const baseEu = gtEuPerTick(ctx.baseline.utilityInputs, ctx.baseline.durationSeconds, ctx.units)
     const workingEu = gtEuPerTick(ctx.utilityInputs, ctx.durationSeconds, ctx.units)

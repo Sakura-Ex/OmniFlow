@@ -24,6 +24,12 @@ export const energyMultiplierModifier: RecipeModifierDefinition = {
       max: 100,
     },
   ],
+  /**
+   * Scale GregTech EU utility inputs by the configured multiplier.
+   * @param ctx - Current utility input ports.
+   * @param uiState - Modifier settings containing the multiplier.
+   * @returns The utility input list with EU amounts updated.
+   */
   evaluate: (ctx: PipelineContext, uiState: Record<string, unknown>) => {
     const multiplier = Number(uiState.multiplier) || 1.0
     return {

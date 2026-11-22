@@ -70,6 +70,12 @@ export const gtParallelModifier: RecipeModifierDefinition = {
       defaultValue: String(DEFAULT_GT_PARALLEL_LIMIT),
     },
   ],
+  /**
+   * Apply the parallel count supported by the GregTech power configuration.
+   * @param ctx - Current recipe state, baseline, and configured energy hatches.
+   * @param uiState - Parallel settings for this modifier instance.
+   * @returns A patch containing the parallel count and scaled port amounts when parallelization applies.
+   */
   evaluate: (ctx: PipelineContext, uiState: Record<string, unknown>) => {
     const baseEu = gtEuPerTick(ctx.baseline.utilityInputs, ctx.baseline.durationSeconds, ctx.units)
     const result = evaluateGtParallel(
@@ -84,6 +90,11 @@ export const gtParallelModifier: RecipeModifierDefinition = {
     if (result.actualParallel <= 1) return { actualParallel: 1 }
 
     const p = result.actualParallel
+    /**
+     * Scale slot-bound amounts while preserving machine-bound and fixed occupancy quantities.
+     * @param r - Recipe or utility port to evaluate.
+     * @returns A port with its amount adjusted according to its scaling rule.
+     */
     const mul = <T extends Resource>(r: T): T =>
       r.scaling === 'per_running_machine' ||
       r.scaling === 'per_installed_machine' ||

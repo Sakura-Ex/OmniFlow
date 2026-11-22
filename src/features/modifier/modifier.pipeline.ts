@@ -143,6 +143,11 @@ export function runModifierPipeline(
   // Resolve only runtime copies: custom utilities already default to per-cycle in
   // normalizeRate; type-generated utilities retain their declared base (e.g. GT ticks).
   // Keep shaped editing data untouched so cache identity and persistence stay stable.
+  /**
+   * Clone utility ports and interpret a missing time base as per cycle.
+   * @param resources - Stored utility ports to prepare for modifier evaluation.
+   * @returns Independent utility ports with explicit time bases.
+   */
   const runtimeUtilities = (resources: readonly Resource[]): RuntimeUtilityResource[] =>
     structuredClone(resources).map(resource => ({
       ...resource,
@@ -168,12 +173,22 @@ export function runModifierPipeline(
   const trace: ModifierTrace[] = []
   const instances = normalized.active_modifiers
   validateModifierSequence(instances)
+  /**
+   * Gather all recipe and utility ports for pipeline validation.
+   * @param context - Modifier evaluation state.
+   * @returns Input and output ports in recipe and utility order.
+   */
   const ports = (context: PipelineContext) => [
     ...context.recipeInputs,
     ...context.recipeOutputs,
     ...context.utilityInputs,
     ...context.utilityOutputs,
   ]
+  /**
+   * Check the numerical range and unique port identities of an intermediate modifier state.
+   * @param context - Current modifier evaluation state.
+   * @throws Error for an invalid duration, parallel count, or port.
+   */
   const validate = (context: PipelineContext) => {
     positive(context.durationSeconds)
     if (!Number.isSafeInteger(context.actualParallel) || context.actualParallel < 1)
@@ -234,6 +249,11 @@ export function runModifierPipeline(
   // their numeric/unit checks belong to the final conversion below, not every step.
   validate(ctx)
   const dur = positive(ctx.durationSeconds)
+  /**
+   * Attach canonical quantity amounts for units used in recipe aggregation.
+   * @param resources - Evaluated ports to convert.
+   * @returns Ports with quantities scaled to their registry base units.
+   */
   const toNormalized = (resources: readonly Resource[]): PipelineResource[] =>
     resources.map(res =>
       withResourceConversionContext(res, () => ({
@@ -304,6 +324,11 @@ export function flattenForBackend(payload: ComputedNodePayload): {
     const key = buildResourceId(port.category, port.id)
     ;(target[key] ??= []).push(port.amount)
   }
+  /**
+   * Sum finite quantities for each resource separately.
+   * @param groups - Quantity terms grouped by resource key.
+   * @returns Totals keyed by resource identity.
+   */
   const aggregate = (groups: Record<string, number[]>) =>
     Object.fromEntries(
       Object.entries(groups).map(([key, terms]) => [

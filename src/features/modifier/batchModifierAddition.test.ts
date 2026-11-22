@@ -14,6 +14,10 @@ const action: ModifierAdditionAction = {
   state: { multiplier: 2 },
   position: 'end',
 }
+/**
+ * Create the four-second recipe used to compare batch modifier results.
+ * @returns A fresh recipe fixture.
+ */
 const recipe = (): RecipeNodeData => ({
   recipe_id: 'recipe',
   machine_name: 'Machine',
@@ -41,6 +45,10 @@ const recipe = (): RecipeNodeData => ({
   ],
   metadata: {},
 })
+/**
+ * Build a selection containing two recipe nodes and their connecting edge.
+ * @returns Batch modifier arguments for the selected graph.
+ */
 const input = (): ModifierAdditionBatchInput => ({
   nodes: ['a', 'b'].map(id => ({
     id,
