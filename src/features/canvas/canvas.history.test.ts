@@ -128,6 +128,10 @@ it('loads database graph identities using authoritative recipes and replaces the
 it('undoes and redoes TPS, registry units and installed quantities through the real document history', () => {
   const canvas = useCanvasStore.getState()
   const original = captureDocumentSnapshot(canvas)
+  /**
+   * Restore the captured owners and republish the fixture graph.
+   * @param snapshot - Saved document state to restore.
+   */
   const restore = (snapshot: ReturnType<typeof captureDocumentSnapshot>) => {
     restoreSnapshot(snapshot)
     useCanvasStore.getState().setNodes(snapshot.nodes)
@@ -153,6 +157,10 @@ it('undoes and redoes TPS, registry units and installed quantities through the r
     )
     const initial = captureDocumentSnapshot(useCanvasStore.getState())
     const history = createHistory({
+      /**
+       * Capture the current editable document for history.
+       * @returns The current editable document snapshot.
+       */
       capture: () => captureDocumentSnapshot(useCanvasStore.getState()),
       restore,
     })
@@ -217,11 +225,22 @@ it('undoes and redoes TPS, registry units and installed quantities through the r
 it('restores display mode through presentation-only undo, redo and rollback without changing preference or calculation', () => {
   const originalCanvas = useCanvasStore.getState(),
     originalMode = useNodeDisplayStore.getState().mode
-  const storage = { getItem: vi.fn(() => 'compact'), setItem: vi.fn() }
+  const storage = {
+    /**
+     * Return the stored compact display preference.
+     * @returns Fixture's saved display mode.
+     */
+    getItem: vi.fn(() => 'compact'),
+    setItem: vi.fn(),
+  }
   vi.stubGlobal('localStorage', storage)
   try {
     useCanvasStore.setState({ nodes: [], edges: [], calculationStatus: 'success' })
     useNodeDisplayStore.getState().restoreMode('compact')
+    /**
+     * Capture the current editable document for history.
+     * @returns The current document, including its node display mode.
+     */
     const capture = () => captureDocumentSnapshot(useCanvasStore.getState())
     const history = createHistory({ capture, restore: restoreSnapshot })
     const initial = capture()
@@ -255,12 +274,20 @@ it('restores display mode through presentation-only undo, redo and rollback with
 it('restores display mode with changed calculation inputs on undo, redo and failed document application', () => {
   const canvas = useCanvasStore.getState(),
     original = captureDocumentSnapshot(canvas)
+  /**
+   * Restore the captured owners and republish the fixture graph.
+   * @param snapshot - Document snapshot selected by undo or redo.
+   */
   const restore = (snapshot: ReturnType<typeof captureDocumentSnapshot>) => {
     restoreSnapshot(snapshot)
     useCanvasStore.getState().setNodes(snapshot.nodes)
     useCanvasStore.getState().setEdges(snapshot.edges)
   }
   try {
+    /**
+     * Capture the current editable document for history.
+     * @returns The current graph and editable document settings.
+     */
     const capture = () => captureDocumentSnapshot(useCanvasStore.getState())
     const history = createHistory({ capture, restore })
     const initial = capture(),

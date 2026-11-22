@@ -4,9 +4,31 @@ import type { Node } from 'reactflow'
 import { GroupFrames } from './GroupFrames'
 
 const flow = vi.hoisted(() => ({ nodes: [] as Node[], viewport: { x: 0, y: 0, zoom: 1 } }))
-vi.mock('reactflow', () => ({ useNodes: () => flow.nodes, useViewport: () => flow.viewport }))
+vi.mock('reactflow', () => ({
+  /**
+   * Return the fixture’s measured nodes.
+   * @returns The nodes with the fixture's measured geometry.
+   */
+  useNodes: () => flow.nodes,
+  /**
+   * Return the controlled viewport.
+   * @returns Pan and zoom values controlled by the test.
+   */
+  useViewport: () => flow.viewport,
+}))
 vi.mock('@/common/i18n', () => ({
+  /**
+   * Provide group labels for the fixture.
+   * @returns A translation stub for group frame labels.
+   */
   useTranslation: () => ({
+    /**
+     * Format the node count when supplied.
+     * @param key - Translation key used when no count is supplied.
+     * @param values - Optional translation interpolation data.
+     * @param values.count - Number of member nodes.
+     * @returns The rendered node count or untranslated key.
+     */
     t: (key: string, values?: { count: number }) => (values ? `${values.count} nodes` : key),
   }),
 }))

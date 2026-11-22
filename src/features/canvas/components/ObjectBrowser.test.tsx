@@ -15,7 +15,17 @@ import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
 
 vi.mock('@/common/i18n', () => ({
+  /**
+   * Expose stable translation keys and interpolation values.
+   * @returns A translation stub with predictable labels.
+   */
   useTranslation: () => ({
+    /**
+     * Include interpolation values in visible test labels.
+     * @param key - Translation key included as the first part of the label.
+     * @param values - Optional interpolation data to append as JSON.
+     * @returns A stable label string for control queries.
+     */
     t: (key: string, values?: Record<string, unknown>) =>
       key + (values ? JSON.stringify(values) : ''),
   }),
@@ -23,6 +33,10 @@ vi.mock('@/common/i18n', () => ({
 
 const onGroup = vi.fn<ComponentProps<typeof ObjectBrowser>['onGroup']>()
 const onSelectMany = vi.fn<ComponentProps<typeof ObjectBrowser>['onSelectMany']>()
+/**
+ * Mount the browser with controlled grouping and navigation callbacks.
+ * @returns The mounted view for queries and rerenders.
+ */
 const render = () =>
   mount(
     <ObjectBrowser
@@ -35,10 +49,28 @@ const render = () =>
       canReturn={false}
     />,
   )
+/**
+ * Locate the group name field.
+ * @returns The input that edits the group name.
+ */
 const groupName = () => required<HTMLInputElement>('[aria-label="workspace.groupName"]')
+/**
+ * Locate the resource filter.
+ * @returns The input that filters graph objects by resource.
+ */
 const resourceControl = () => required<HTMLInputElement>('[aria-label="workspace.filterResource"]')
+/**
+ * Change a labeled filter using native control events.
+ * @param label - Accessible name of the filter control.
+ * @param value - Value to enter or select.
+ * @returns {void} Dispatches the control's native change events.
+ */
 const filter = (label: string, value: string) =>
   change(required<HTMLInputElement | HTMLSelectElement>(`[aria-label="${label}"]`), value)
+/**
+ * Read identities from the currently visible selectable buttons.
+ * @returns Object IDs in the current display order.
+ */
 const visibleIds = () =>
   Array.from(document.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')).map(
     control => control.title.split('\n')[1],

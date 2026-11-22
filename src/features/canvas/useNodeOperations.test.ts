@@ -34,6 +34,11 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+/**
+ * Build a custom recipe with the requested identity.
+ * @param id - Identity used for both recipe ID and machine label.
+ * @returns A custom recipe fixture.
+ */
 const recipe = (id: string): RecipeNodeData => ({
   recipe_id: id,
   machine_name: id,
@@ -46,6 +51,10 @@ const recipe = (id: string): RecipeNodeData => ({
   metadata: {},
 })
 
+/**
+ * Prepare controlled node refs and mount the hook harness.
+ * @returns The mounted hook harness, controlled refs, and last committed actions.
+ */
 const setup = () => {
   const nodesRef = {
     current: ['first', 'second', 'unselected'].map(id => ({
@@ -59,8 +68,22 @@ const setup = () => {
   const edgesRef = { current: [] as Edge[] }
   for (const node of nodesRef.current) useRecipeStore.getState().setRecipe(node.id, recipe(node.id))
   useCanvasStore.getState().setNodes(nodesRef.current)
+  /**
+   * Apply the requested node update to the real canvas store.
+   * @param nodes - Replacement canvas nodes.
+   * @returns {void}
+   */
   const setNodes = vi.fn((nodes: Node[]) => useCanvasStore.getState().setNodes(nodes))
+  /**
+   * Apply the requested edge update to the real canvas store.
+   * @param edges - Replacement canvas edges.
+   * @returns {void}
+   */
   const setEdges = vi.fn((edges: Edge[]) => useCanvasStore.getState().setEdges(edges))
+  /**
+   * Capture independent history data at the snapshot boundary.
+   * @returns Cloned nodes, edges, and network configuration.
+   */
   const takeSnapshot = vi.fn(() =>
     structuredClone({
       nodes: nodesRef.current,
@@ -78,6 +101,10 @@ const setup = () => {
     lastSystemOutputs: {},
   }
   let operations: ReturnType<typeof useNodeOperations> | undefined
+  /**
+   * Publish the hook’s current actions after React commits.
+   * @returns Null because the harness publishes actions without rendering controls.
+   */
   const Harness = () => {
     const current = useNodeOperations(params)
     useLayoutEffect(() => {
@@ -87,6 +114,10 @@ const setup = () => {
   }
   view = mount(createElement(Harness))
   return {
+    /**
+     * Read the last committed hook actions or fail the fixture.
+     * @returns The last committed node operations.
+     */
     get operations() {
       return fixtureValue(operations)
     },

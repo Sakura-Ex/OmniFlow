@@ -9,7 +9,20 @@ import { useCanvasStore } from '../canvas.store'
 import { captureDocumentSnapshot, restoreSnapshot } from '../hooks/useUndoRedo'
 import { MachineLimit } from './MachineLimit'
 
-vi.mock('@/common/i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
+vi.mock('@/common/i18n', () => ({
+  /**
+   * Expose translation keys as test labels.
+   * @returns The translation stub used by editor assertions.
+   */
+  useTranslation: () => ({
+    /**
+     * Use the translation key as visible text.
+     * @param key - Requested translation key.
+     * @returns The key unchanged.
+     */
+    t: (key: string) => key,
+  }),
+}))
 
 const original = { canvas: useCanvasStore.getState(), recipes: useRecipeStore.getState() }
 let view: ReturnType<typeof mount> | undefined
@@ -40,9 +53,21 @@ afterEach(() => {
   useRecipeStore.setState(original.recipes, true)
 })
 
+/**
+ * Mount the editor with a real document history transaction.
+ * @returns The mounted editor and its document history.
+ */
 function setup() {
   const history = createHistory({
+    /**
+     * Capture the editable document before the transaction.
+     * @returns The pre-edit canvas document snapshot.
+     */
     capture: () => captureDocumentSnapshot(useCanvasStore.getState()),
+    /**
+     * Restore the document and republish its graph.
+     * @param snapshot - Document snapshot to install and publish to the canvas.
+     */
     restore: snapshot => {
       restoreSnapshot(snapshot)
       useCanvasStore.getState().setNodes(snapshot.nodes)
@@ -248,6 +273,10 @@ it('propagates a patched setter failure, rolls back real history and retains the
   expect(useCanvasStore.getState().networkConfiguration).toEqual(before)
   expect(history.canUndo()).toBe(false)
   const failures: string[] = []
+  /**
+   * Record and consume the expected browser error.
+   * @param event - Browser error event emitted by the failed edit.
+   */
   const onError = (event: ErrorEvent) => {
     failures.push(event.message)
     event.preventDefault()

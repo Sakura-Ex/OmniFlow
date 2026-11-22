@@ -11,8 +11,21 @@ const harness = vi.hoisted(() => ({
   state: {} as ReactFlowState,
 }))
 vi.mock('reactflow', () => ({
+  /**
+   * Expose the fixture’s node measurement readiness.
+   * @returns Whether fixture nodes have been measured.
+   */
   useNodesInitialized: () => harness.initialized,
+  /**
+   * Provide the test’s fitView spy.
+   * @returns An object exposing the fixture's fitView spy.
+   */
   useReactFlow: () => ({ fitView: harness.fitView }),
+  /**
+   * Evaluate a selector against the simulated React Flow state.
+   * @param selector - React Flow state selector under test.
+   * @returns The selected value from the simulated state.
+   */
   useStore: (selector: (state: ReactFlowState) => unknown) => selector(harness.state),
 }))
 const node: Node = { id: 'new', position: { x: 100, y: 200 }, data: {} }
@@ -32,6 +45,10 @@ beforeEach(() => {
 })
 it('waits for replacement identity, position, measurement and initialization then fits once', () => {
   const root = mount(<FitLoadedGraph nodes={nodes} onDone={onDone} />)
+  /**
+   * Render the fit controller with the current nodes.
+   * @returns {void} Updates the mounted React root.
+   */
   const render = () => root.render(<FitLoadedGraph nodes={nodes} onDone={onDone} />)
   harness.initialized = true
   for (const actual of [

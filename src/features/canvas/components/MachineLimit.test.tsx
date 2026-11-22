@@ -7,20 +7,52 @@ import { MachineLimit } from './MachineLimit'
 const hooks = vi.hoisted(() => ({
   draft: null as string | null,
   cancel: { current: false },
+  /**
+   * Run the supplied mutation immediately in the test.
+   * @param action - Action issued by the component through the injected callback.
+   * @returns {void}
+   */
   commit: vi.fn((action: () => void) => action()),
 }))
 vi.mock('react', async original => ({
   ...(await original<typeof import('react')>()),
+  /**
+   * Bind draft edits to the controlled test state.
+   * @returns The controlled draft value and its fixture setter.
+   */
   useState: () => [
     hooks.draft,
     (next: string | null) => {
       hooks.draft = next
     },
   ],
+  /**
+   * Return the shared cancellation ref.
+   * @returns The ref shared with the test's cancellation state.
+   */
   useRef: () => hooks.cancel,
 }))
-vi.mock('@/common/i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
-vi.mock('@/common/components/DocumentEditContext', () => ({ useDocumentEdit: () => hooks.commit }))
+vi.mock('@/common/i18n', () => ({
+  /**
+   * Expose translation keys as test labels.
+   * @returns The translation stub used by machine limit assertions.
+   */
+  useTranslation: () => ({
+    /**
+     * Use the translation key as visible text.
+     * @param key - Requested translation key.
+     * @returns The key unchanged.
+     */
+    t: (key: string) => key,
+  }),
+}))
+vi.mock('@/common/components/DocumentEditContext', () => ({
+  /**
+   * Provide the test transaction callback.
+   * @returns The transaction callback under test.
+   */
+  useDocumentEdit: () => hooks.commit,
+}))
 vi.mock('../canvas.store', async original => {
   const actual = await original<typeof import('../canvas.store')>()
   return {
@@ -64,6 +96,10 @@ afterEach(() => {
   useRecipeStore.setState(initial.recipes, true)
 })
 
+/**
+ * Locate the machine limit input in the rendered element tree.
+ * @returns The input element for the current limit draft.
+ */
 const field = () =>
   (MachineLimit({ id: 'r' }).props as { children: ReactElement[] }).children[1].props as {
     onChange: (event: { target: { value: string } }) => void
