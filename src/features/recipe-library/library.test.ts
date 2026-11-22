@@ -30,6 +30,11 @@ beforeEach(async () => {
   )
 })
 
+/**
+ * Require a valid recipe package before inspecting its library behavior.
+ * @param text - Serialized recipe package fixture.
+ * @returns The parsed package after checking its issue list.
+ */
 const parse = (text = examplePackage) => {
   const result = parseRecipePackage(text)
   expect(result.issues).toEqual([])
@@ -398,7 +403,15 @@ it.each([
     // IndexedDB accepts numeric/array keys even though the application requires strings.
     await new Promise<void>((resolve, reject) => {
       const transaction = db.backendDB().transaction(table, 'readwrite')
+      /**
+       * Resolve after the direct IndexedDB write commits.
+       * @returns {void}
+       */
       transaction.oncomplete = () => resolve()
+      /**
+       * Propagate the transaction error when the fixture write aborts.
+       * @returns {void}
+       */
       transaction.onabort = () =>
         reject(
           transaction.error ?? new Error('Raw library write aborted without an IndexedDB error'),
@@ -412,7 +425,15 @@ it.each([
     await commitRecipeImport(previewRecipeImport(parse(), [], inspected), accept, false)
     const retained = await new Promise<unknown>((resolve, reject) => {
       const request = db.backendDB().transaction(table).objectStore(table).get(key)
+      /**
+       * Resolve with the raw record returned by IndexedDB.
+       * @returns {void}
+       */
       request.onsuccess = () => resolve(request.result)
+      /**
+       * Reject when the raw record read fails.
+       * @returns {void}
+       */
       request.onerror = () =>
         reject(request.error ?? new Error('Raw library read failed without an IndexedDB error'))
     })

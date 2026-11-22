@@ -37,12 +37,20 @@ function deferred<T>() {
   })
   return { promise, resolve, reject }
 }
+/**
+ * Create a catalog with no records, issues, or occupied storage IDs.
+ * @returns An empty library fixture.
+ */
 const empty = (): InspectedRecipeLibrarySnapshot => ({
   entries: [],
   heads: [],
   issues: [],
   storage: { entryIds: [], sourceKeys: [] },
 })
+/**
+ * Convert the sample package into a catalog with matching entry and head records.
+ * @returns A populated library fixture.
+ */
 const catalog = (): InspectedRecipeLibrarySnapshot => {
   const plan = previewRecipeImport(fixtureValue(parseRecipePackage(sample).package), [], empty())
   const entries = plan.rows.map(row => row.candidate)
@@ -59,23 +67,55 @@ const catalog = (): InspectedRecipeLibrarySnapshot => {
 }
 const onRestored = vi.fn<() => Promise<void>>()
 const onBusyChange = vi.fn<(busy: boolean) => void>()
+/**
+ * Construct backup controls under Strict Mode to exercise their lifecycle behavior.
+ * @param notify - Optional spy for changes to busy state.
+ * @returns The Strict Mode test tree.
+ */
 const controls = (notify = onBusyChange) => (
   <StrictMode>
     <LibraryBackupControls onRestored={onRestored} onBusyChange={notify} />
   </StrictMode>
 )
+/**
+ * Mount the backup controls and open their disclosure panel.
+ * @returns The mounted test view.
+ */
 const render = () => {
   const view = mount(controls())
   click(required<HTMLElement>('summary'))
   expect(required<HTMLDetailsElement>('details').open).toBe(true)
   return view
 }
+/**
+ * Find a backup button from its localized label.
+ * @param key - Translation key for the button.
+ * @returns The matching button.
+ */
 const control = (key: UiTranslationKey) => button(t(key))
+/**
+ * Check if a backup action is currently exposed.
+ * @param key - Translation key for the button label.
+ * @returns Whether a matching button exists.
+ */
 const hasControl = (key: UiTranslationKey) =>
   Array.from(document.querySelectorAll('button')).some(element => element.textContent === t(key))
+/**
+ * Read backup feedback text for an accessibility role.
+ * @param role - Role used to select feedback elements.
+ * @returns Current messages in document order.
+ */
 const messages = (role: 'alert' | 'status') =>
   Array.from(document.querySelectorAll(`[role="${role}"]`), element => element.textContent)
+/**
+ * Find the fieldset that tracks whether backup actions are disabled.
+ * @returns The backup fieldset.
+ */
 const fieldset = () => required<HTMLFieldSetElement>('fieldset')
+/**
+ * Wait for backup controls to become enabled after an asynchronous operation.
+ * @returns A promise that settles when the fieldset is enabled.
+ */
 const idle = () => eventually(() => expect(fieldset().disabled).toBe(false))
 let source: InspectedRecipeLibrarySnapshot, backup: string, ids: string[]
 
@@ -92,6 +132,10 @@ function enterBackup(value = backup) {
     textarea.dispatchEvent(new Event('input', { bubbles: true }))
   })
 }
+/**
+ * Open the backup editor and preview the fixture with its conflict selections visible.
+ * @returns The mounted view after the preview is ready.
+ */
 const prepare = async () => {
   const view = render()
   enterBackup()
@@ -285,6 +329,10 @@ it('awaits a selected file before making its real backup text available for prev
   render()
   const content = deferred<string>()
   const file = new File(['pending'], 'backup.json', { type: 'application/json' })
+  /**
+   * Hold parsing until the test releases the backup contents.
+   * @returns The controlled backup-text promise.
+   */
   const text = vi.fn(() => content.promise)
   Object.defineProperty(file, 'text', { value: text })
   const input = required<HTMLInputElement>('input[type="file"]')
@@ -346,10 +394,15 @@ it.each(['mounted', 'unmounted'] as const)(
       expect(blob.type).toBe('application/json')
       const text = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader()
+        /** Resolve the downloaded backup text after checking the reader result. */
         reader.onload = () => {
           if (typeof reader.result === 'string') resolve(reader.result)
           else reject(new Error('Expected downloaded backup text'))
         }
+        /**
+         * Reject the download check when reading the backup fails.
+         * @returns {void}
+         */
         reader.onerror = () => reject(new Error('Could not read downloaded backup'))
         reader.readAsText(blob)
       })

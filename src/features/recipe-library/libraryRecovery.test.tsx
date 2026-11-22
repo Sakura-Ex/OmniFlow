@@ -17,8 +17,24 @@ import { RecipeLibraryPanel } from './RecipeLibraryPanel'
 import { LibraryBackupControls } from './LibraryBackupControls'
 
 vi.mock('@/common/i18n', () => ({
+  /**
+   * Keep recovery tests on the English locale for predictable assertions.
+   * @returns The English locale ID.
+   */
   getLocale: () => 'en',
-  useTranslation: () => ({ locale: 'en', t: (key: string) => key }),
+  /**
+   * Use translation keys as labels in recovery tests.
+   * @returns The translation hook stub for English.
+   */
+  useTranslation: () => ({
+    locale: 'en',
+    /**
+     * Echo each translation key so assertions stay independent of wording.
+     * @param key - Translation key requested by the component.
+     * @returns The key unchanged.
+     */
+    t: (key: string) => key,
+  }),
 }))
 
 /** IndexedDB completes on tasks rather than microtasks; flush those tasks inside React act.
@@ -73,6 +89,10 @@ it('requires an explicit backup repair choice and preserves the damaged original
   const text = exportRecipeLibrary(healthy)
   const damaged = { ...entry, recipe: null }
   await db.recipeLibraryEntries.put(damaged as never)
+  /**
+   * Record completion of the asynchronous library restoration.
+   * @returns A fulfilled promise with no value.
+   */
   const onRestored = vi.fn(async () => {})
   mount(<LibraryBackupControls onRestored={onRestored} />)
   const textarea = required<HTMLTextAreaElement>('textarea')
@@ -107,6 +127,11 @@ it('reports exclusions and downloads only after explicit partial-backup confirma
   const bad = { ...healthy.entries[1]!, id: 'damaged-history', recipe: null }
   await db.recipeLibraryEntries.add(bad as never)
   let downloaded: Blob | undefined
+  /**
+   * Capture the export contents when a blob URL is requested.
+   * @param blob - Exported file data supplied by the download action.
+   * @returns Fixture blob URL.
+   */
   const createObjectURL = vi.fn((blob: Blob) => {
     downloaded = blob
     return 'blob:checked'
@@ -131,10 +156,12 @@ it('reports exclusions and downloads only after explicit partial-backup confirma
   expect(downloaded).toBeDefined()
   const text = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader()
+    /** Resolve the exported document after checking for text content. */
     reader.onload = () => {
       if (typeof reader.result === 'string') resolve(reader.result)
       else reject(new Error('Expected text from FileReader.readAsText'))
     }
+    /** Propagate a failed read of the exported document. */
     reader.onerror = () => {
       reject(reader.error ?? new Error('Failed to read the exported document'))
     }

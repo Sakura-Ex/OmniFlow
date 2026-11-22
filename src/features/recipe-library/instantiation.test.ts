@@ -31,6 +31,10 @@ const initial = {
   settings: useSettingsStore.getState(),
   registry: useGlobalResourceTable.getState(),
 }
+/**
+ * Parse the example package into library candidates for instantiation tests.
+ * @returns The candidates from an import preview against an empty library.
+ */
 const entries = () =>
   previewRecipeImport(parseRecipePackage(exampleJson).package!, [], {
     entries: [],
@@ -71,6 +75,11 @@ it('rechecks library sources before insertion but permits unrelated library addi
     false,
   )
   const before = captureDocument()
+  /**
+   * Run the supplied mutation immediately in the test.
+   * @param action - Action issued by the component through the injected callback.
+   * @returns {void}
+   */
   const commit = vi.fn((action: () => void) => action())
   await expect(commitRecipeInstantiation(plan, commit)).rejects.toThrow('库内容已改变')
   expect(commit).not.toHaveBeenCalled()
@@ -188,7 +197,15 @@ it('requires explicit adoption of a different tick rate and merges the target ti
 
 it('restores the whole insertion with one undo and rolls back a failed transaction', () => {
   const history = createHistory({
+    /**
+     * Record the active document before instantiating library recipes.
+     * @returns The pre-edit document snapshot.
+     */
     capture: () => captureDocumentSnapshot(useCanvasStore.getState()),
+    /**
+     * Restore domain state and canvas graph for an instantiation history action.
+     * @param snapshot - Document snapshot to restore.
+     */
     restore: snapshot => {
       restoreSnapshot(snapshot)
       useCanvasStore.getState().setNodes(snapshot.nodes)

@@ -41,12 +41,20 @@ function deferred<T>() {
   })
   return { promise, resolve, reject }
 }
+/**
+ * Create a catalog with no entries, heads, issues, or occupied IDs.
+ * @returns An empty library fixture.
+ */
 const empty = (): InspectedRecipeLibrarySnapshot => ({
   entries: [],
   heads: [],
   issues: [],
   storage: { entryIds: [], sourceKeys: [] },
 })
+/**
+ * Build entries and head pointers from the example recipe package.
+ * @returns The populated catalog fixture.
+ */
 const populated = (): InspectedRecipeLibrarySnapshot => {
   const preview = previewRecipeImport(
     fixtureValue(parseRecipePackage(examplePackage).package),
@@ -65,10 +73,29 @@ const populated = (): InspectedRecipeLibrarySnapshot => {
     storage: { entryIds: entries.map(entry => entry.id), sourceKeys: heads.map(head => head.key) },
   }
 }
+/**
+ * Record the asynchronous recipe-instantiation request.
+ * @returns A fulfilled promise with no value.
+ */
 const onInstantiate = vi.fn(async () => {})
+/**
+ * Mount the library panel with a fixed placement position and an instantiation spy.
+ * @returns The mounted test view.
+ */
 const render = () =>
   mount(<RecipeLibraryPanel onInstantiate={onInstantiate} getPosition={() => ({ x: 0, y: 0 })} />)
+/**
+ * Find a library action from its localized button label.
+ * @param key - Translation key for the control.
+ * @returns The matching button.
+ */
 const control = (key: UiTranslationKey) => button(t(key))
+/**
+ * Open the library disclosure with the expected localized heading.
+ * @param key - Translation key for the heading.
+ * @param params - Interpolation values for that heading.
+ * @returns {void} Clicks the matching disclosure control.
+ */
 const expand = (key: UiTranslationKey, params?: TranslationParams) =>
   click(
     fixtureValue(
@@ -77,10 +104,24 @@ const expand = (key: UiTranslationKey, params?: TranslationParams) =>
       ),
     ),
   )
+/**
+ * Check whether a library action is present.
+ * @param key - Translation key for the button label.
+ * @returns Whether a matching button exists.
+ */
 const hasControl = (key: UiTranslationKey) =>
   Array.from(document.querySelectorAll('button')).some(item => item.textContent === t(key))
+/**
+ * Read library feedback text for the requested accessibility role.
+ * @param role - Role used to select feedback elements.
+ * @returns Current messages in document order.
+ */
 const messages = (role: 'alert' | 'status') =>
   Array.from(document.querySelectorAll(`[role="${role}"]`), item => item.textContent)
+/**
+ * Wait for the library operation fieldset to be enabled again.
+ * @returns A promise that settles once the operation controls are enabled.
+ */
 const idle = () =>
   eventually(() => expect(required<HTMLFieldSetElement>('section > fieldset').disabled).toBe(false))
 
@@ -95,6 +136,10 @@ function enterPackage() {
     textarea.dispatchEvent(new Event('input', { bubbles: true }))
   })
 }
+/**
+ * Open the import and backup panels and prepare the example package for import.
+ * @returns The mounted view after the preview is ready.
+ */
 const preview = async () => {
   const view = render()
   await eventually(() => expect(readRecipeLibrary).toHaveBeenCalledOnce())
@@ -130,6 +175,10 @@ it.each(['resolve', 'reject'] as const)(
     expect(readRecipeLibrary).toHaveBeenCalledOnce()
     click(control('library.reload'))
     await idle()
+    /**
+     * Collect the emphasized recipe names displayed by the library.
+     * @returns Rendered name text in document order.
+     */
     const names = () => Array.from(document.querySelectorAll('strong'), item => item.textContent)
     expect(names()).toEqual(currentLibraryEntries(refreshed).map(entry => entry.name))
     expect(names()).toHaveLength(2)
@@ -271,6 +320,10 @@ it('ignores the late initial catalog while a package file is being read', async 
   vi.mocked(readRecipeLibrary).mockReturnValueOnce(initial.promise)
   render()
   const file = new File(['pending'], 'recipes.json', { type: 'application/json' })
+  /**
+   * Hold the import file read until the test releases its contents.
+   * @returns The controlled file-text promise.
+   */
   const text = vi.fn(() => content.promise)
   Object.defineProperty(file, 'text', { value: text })
   expand('library.import')
