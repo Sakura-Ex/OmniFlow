@@ -3,7 +3,7 @@ import { defaultResourceUnit } from '@/common/units/defaults'
 import { UnitSystem } from '@/common/units/UnitSystem'
 import { parseResourceId } from '@/common/utils/resourceId'
 import type { ResultEvidence } from './resultEvidence'
-import { resultQuantity } from './resultSummary'
+import { installationCount, resultQuantity } from './resultSummary'
 
 /** Resource values remain canonical evidence, independent of their display units. */
 interface ResultResourceListRow {
@@ -165,18 +165,9 @@ export function machineResultList(
         (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
     )
   if (options.sort === 'planned') {
-    /**
-     * Read the planned installation count only when it is representable.
-     * @param row - Machine result row carrying installation evidence.
-     * @returns Nonnegative safe integer count, or null if unavailable or invalid.
-     */
-    const planned = (row: ResultMachineListRow) =>
-      Number.isSafeInteger(row.node.planned_installed) && row.node.planned_installed! >= 0
-        ? row.node.planned_installed!
-        : null
     rows.sort((a, b) => {
-      const left = planned(a),
-        right = planned(b)
+      const left = installationCount(a.node.planned_installed),
+        right = installationCount(b.node.planned_installed)
       return left === null ? (right === null ? 0 : 1) : right === null ? -1 : right - left
     })
   }

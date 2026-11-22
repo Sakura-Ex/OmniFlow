@@ -2,6 +2,7 @@ import type { CalculateResponse } from '@/common/types/api'
 import type { UnitExpression, UnitSnapshot } from '@/common/types/units'
 import { UnitSystem } from '@/common/units/UnitSystem'
 import type { ResultEvidence } from './resultEvidence'
+import { installationCount } from './resultSummary'
 import type { NodeGroup } from './nodeGroups'
 
 /** Result-owned machine plans and document-wide occupancy with export provenance. */
@@ -47,13 +48,6 @@ export interface ConstructionReport {
  */
 const quantity = (value: number | null | undefined): number | null =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null
-/**
- * Accept nonnegative safe integer counts.
- * @param value - Count to check, if present.
- * @returns The original count when representable as a nonnegative safe integer, or null.
- */
-const count = (value: number | null | undefined): number | null =>
-  quantity(value) !== null && Number.isSafeInteger(value) ? value! : null
 
 /** Build installation and occupancy evidence without re-deriving machine plans.
  * @param result - Accepted calculation result.
@@ -93,9 +87,9 @@ export function buildConstructionReport(
       name: evidence.recipes[nodeId]?.machine_name ?? nodeId,
       system: evidence.recipes[nodeId]?.system ?? null,
       groupId: membership.get(nodeId) ?? null,
-      planned: count(row?.planned_installed),
-      existing: count(row?.existing_installed),
-      additional: count(row?.additional_installed),
+      planned: installationCount(row?.planned_installed),
+      existing: installationCount(row?.existing_installed),
+      additional: installationCount(row?.additional_installed),
       operating: quantity(row?.operating_equivalent),
       utilization: quantity(row?.utilization),
     }

@@ -17,6 +17,14 @@ import type { ResultEvidence } from './resultEvidence'
 /** Presentation metadata for explicit delivery resources, never inferred graph leaves. */
 export type DeliveryResource = { resourceId: string; unit?: UnitExpression }
 
+/** Read a machine count from accepted result evidence.
+ * @param value - Reported installation count, when available.
+ * @returns The nonnegative safe integer count, or null for unavailable evidence.
+ */
+export function installationCount(value: number | null | undefined): number | null {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null
+}
+
 /** Select authoritative delivery totals without adding net or endpoint copies.
  * @param result - Accepted evidence or no result.
  * @param targets - Explicit target metadata captured with the evidence.
