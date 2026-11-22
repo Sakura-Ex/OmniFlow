@@ -22,3 +22,10 @@ Keep documentation focused on usage, contracts, decisions and unresolved limits.
 - [工作区的设计判断与研究依据](workspace/design-evidence.md)
 - [查找对象、追踪网络与整理产线](workspace/navigation.md)
 - [节点显示、端口与容量](workspace/node-presentation.md)
+
+- [选择与更新共享夹具](testing/fixtures.md)
+- [浏览器验收和性能测量](testing/browser.md)
+- [评审测量与提交规模](testing/review.md)
+- [检查界面文本的国际化清单](testing/i18n.md)
+- [源码结构检查](testing/structure.md)
+- [变异测试](testing/mutation.md)
