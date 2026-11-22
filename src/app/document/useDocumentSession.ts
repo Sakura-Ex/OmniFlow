@@ -19,22 +19,30 @@ export function useDocumentSession() {
   const identity = useRef(Symbol('document'))
   const [recoveryError, setRecoveryError] = useState<string | null>(null)
   const recovery = useRef<ReturnType<typeof createRecoveryWriter> | null>(null)
+  /**
+   * Read the current identity used to reject stale document operations.
+   * @returns Session token for the current document state.
+   */
   const getDocumentIdentity = useCallback(() => identity.current, [])
   // Whole-document edits invalidate pending work but remain edits of this recovery session.
+  /** Replace the document identity to invalidate previously prepared operations. */
   const invalidateDocumentIdentity = useCallback(() => {
     identity.current = Symbol('document')
   }, [])
+  /** Start a new document identity and recovery session after loading a document. */
   const markOpened = useCallback(() => {
     invalidateDocumentIdentity()
     recovery.current?.replace()
   }, [invalidateDocumentIdentity])
   const [capture] = useState(createDocumentCapture)
   const baseline = useRef(capture().key)
+  /** Refresh dirty state and observe recovery inputs once any canvas drag finishes. */
   const update = useCallback(() => {
     // Drag positions arrive at frame rate. Mark the document dirty immediately, but
     // wait for drag completion before encoding the complete graph and scheduling recovery.
     const canvas = useCanvasStore.getState()
     if (hasDraggingNode(canvas.nodes)) {
+      recovery.current?.suspend()
       setDirty(true)
       return
     }
@@ -55,6 +63,10 @@ export function useDocumentSession() {
       useGlobalResourceTable.subscribe(update),
       useNodeDisplayStore.subscribe(update),
     ]
+    /**
+     * Guard browser navigation while the document has unsaved changes.
+     * @param event - Browser beforeunload event.
+     */
     const leave = (event: BeforeUnloadEvent) => {
       if (baseline.current === capture(true).key) return
       event.preventDefault()
@@ -69,6 +81,10 @@ export function useDocumentSession() {
       window.removeEventListener('beforeunload', leave)
     }
   }, [capture, update, invalidateDocumentIdentity])
+  /**
+   * Update the saved baseline and recompute the dirty state.
+   * @param snapshot - Document content acknowledged by persistence.
+   */
   const markSaved = useCallback(
     (snapshot: PersistedCanvasDocument) => {
       baseline.current = documentKey(snapshot)
@@ -76,10 +92,15 @@ export function useDocumentSession() {
     },
     [update],
   )
+  /**
+   * Check whether the current document can be replaced, confirming with the user if dirty.
+   * @returns Whether the document is clean or the user approves replacement.
+   */
   const confirmReplace = useCallback(
     () => baseline.current === capture(true).key || window.confirm(t('shell.discardDocument')),
     [capture],
   )
+  /** Retry persistence of the active recovery snapshot. */
   const retryRecovery = useCallback(() => recovery.current?.retry(), [])
   return {
     markSaved,

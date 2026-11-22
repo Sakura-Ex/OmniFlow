@@ -39,6 +39,10 @@ function mountSession(strict = false) {
   const child = createElement(Harness)
   const view = mount(strict ? createElement(StrictMode, null, child) : child)
   return {
+    /**
+     * Read the current rendered document session.
+     * @returns Current session fixture.
+     */
     get session() {
       return fixtureValue(current)
     },
@@ -51,6 +55,10 @@ const initialRecipes = useRecipeStore.getState()
 const initialSettings = useSettingsStore.getState()
 const initialRegistry = useGlobalResourceTable.getState()
 const initialDisplay = useNodeDisplayStore.getState()
+/**
+ * Decline the replacement confirmation.
+ * @returns False to keep the active document.
+ */
 const confirm = vi.fn(() => false)
 
 beforeEach(() => {
@@ -287,6 +295,12 @@ it('defers full document capture and recovery until node dragging ends', async (
   const observe = vi.spyOn(writer, 'observe')
   encode.mockClear()
   const createdAt = new Date().toISOString()
+  /**
+   * Build a source node at the given horizontal position and drag state.
+   * @param x - Horizontal position in canvas coordinates.
+   * @param dragging - Whether the node is currently being dragged.
+   * @returns Source node fixture with the requested position and drag state.
+   */
   const node = (x: number, dragging: boolean) => ({
     id: 'drag-target',
     type: 'sourceNode' as const,
@@ -325,6 +339,37 @@ it('defers full document capture and recovery until node dragging ends', async (
   ).toEqual([[{ id: 'drag-target', position: { x: 60, y: 0 } }]])
   expect(session.confirmReplace()).toBe(false)
 })
+
+it.each([
+  { retry: false, finalX: 40 },
+  { retry: false, finalX: 0 },
+  { retry: true, finalX: 0 },
+])(
+  'recovers the settled drag at x=$finalX with a pending write or retry=$retry',
+  async ({ retry, finalX }) => {
+    const { setNodes } = useCanvasStore.getState()
+    const node = { id: 'pending-drag', type: 'sourceNode' as const, data: { ports: [] } }
+    setNodes([{ ...node, position: { x: 0, y: 0 } }])
+    const view = mountSession()
+    const save = vi.mocked(saveDocumentRecovery)
+    if (retry) save.mockRejectedValueOnce(new Error('storage unavailable'))
+    useSettingsStore.getState().setTps(initialSettings.tps + 1)
+    await act(() => vi.advanceTimersByTimeAsync(retry ? 1000 : 500))
+    if (retry) {
+      expect(view.session.recoveryError).toBe('storage unavailable')
+      save.mockClear()
+    }
+    setNodes([{ ...node, position: { x: 20, y: 0 }, dragging: true }])
+    if (retry) act(() => view.session.retryRecovery())
+    await act(() => vi.advanceTimersByTimeAsync(1000))
+    expect(save).not.toHaveBeenCalled()
+    setNodes([{ ...node, position: { x: finalX, y: 0 }, dragging: false }])
+    await act(() => vi.advanceTimersByTimeAsync(1000))
+    expect(save).toHaveBeenCalledOnce()
+    expect(fixtureValue(save.mock.calls[0])[0].document).toEqual(captureDocument())
+    expect(view.session.recoveryError).toBeNull()
+  },
+)
 
 it('does not clear newer edits when an earlier captured save finishes', () => {
   const { session } = mountSession()
@@ -466,9 +511,17 @@ it('writes only the stable graph after owner notifications and cancels writes on
 it('recovers a whole-document edit and its undo in the same session without acknowledging a save', async () => {
   const { session } = mountSession()
   const identity = session.getDocumentIdentity()
+  /**
+   * Capture the active canvas for the dirty state regression.
+   * @returns Current document snapshot.
+   */
   const capture = () => captureDocumentSnapshot(useCanvasStore.getState())
   const history = createHistory({
     capture,
+    /**
+     * Restore the captured test state.
+     * @param snapshot - Fixture state to load or restore.
+     */
     restore: snapshot => {
       restoreSnapshot(snapshot)
       useCanvasStore.getState().setNodes(snapshot.nodes)
@@ -540,12 +593,22 @@ it.each(['save', 'discard', 'cancel', 'failed'] as const)(
         setEdges: useCanvasStore.getState().setEdges,
         normalizeCanvasNode,
         resetSystemStats: useCanvasStore.getState().invalidateCalculation,
+        /**
+         * Run a synchronous edit through the test commit binding.
+         * @param action - Synchronous edit or selection action.
+         * @returns {void}
+         */
         commitEdit: action => action(),
         confirmReplace: session.confirmReplace,
         onLoaded: vi.fn(),
         onSaved: session.markSaved,
         getDocumentIdentity: session.getDocumentIdentity,
         requestDocumentEdit: guard.request,
+        /**
+         * Run the operation through the test document guard.
+         * @param operation - Operation submitted by the fixture.
+         * @returns Promise for the committed or cancelled outcome.
+         */
         runDocumentOperation: operation => runAuthorizedDocumentOperation(guard.request, operation),
       })
       return null
@@ -556,6 +619,10 @@ it.each(['save', 'discard', 'cancel', 'failed'] as const)(
     guard.register({
       dirty: true,
       discard,
+      /**
+       * Exercise the configured draft-save outcome in the guard.
+       * @returns Whether the fixture accepts the draft save.
+       */
       save: () => {
         if (decision === 'failed') return false
         useSettingsStore.getState().setTps(before.environment.ticksPerSecond + 1)

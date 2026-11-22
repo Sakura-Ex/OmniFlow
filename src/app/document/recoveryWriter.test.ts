@@ -19,6 +19,11 @@ function createRecoveryWriter(
   }, report)
   return {
     ...writer,
+    /**
+     * Observe the current fixture document in the recovery writer.
+     * @param document - Document state to observe.
+     * @returns {void}
+     */
     observe: (document: PersistedCanvasDocument) =>
       writer.observe({ document, key: documentKey(document) }),
   }
@@ -26,6 +31,11 @@ function createRecoveryWriter(
 
 vi.mock('@/features/file-io/documentRecovery', () => ({ saveDocumentRecovery: vi.fn() }))
 const save = vi.mocked(saveDocumentRecovery)
+/**
+ * Build a minimal persisted document fixture carrying a revision marker.
+ * @param value - Value chosen for this test case.
+ * @returns Minimal persisted document with the supplied marker.
+ */
 const document = (value: number) => ({ value }) as unknown as PersistedCanvasDocument
 beforeEach(() => {
   vi.useFakeTimers()
@@ -37,6 +47,10 @@ afterEach(() => {
 
 it('captures the final committed state after debounce and ignores unchanged observations and rollback', async () => {
   let current = document(0)
+  /**
+   * Read the current recovery snapshot from the fixture.
+   * @returns Snapshot selected by the test at capture time.
+   */
   const capture = vi.fn(() => current)
   const writer = createRecoveryWriter(capture, vi.fn())
   writer.observe(current)
@@ -135,6 +149,23 @@ it('isolates pending writes across replacement and disposal and cancels schedule
   expect(save).toHaveBeenCalledOnce()
 })
 
+it('drops suspended retries from the previous session and accepts a retry for the replacement', async () => {
+  let current = document(0)
+  const writer = createRecoveryWriter(() => current, vi.fn())
+  current = document(1)
+  writer.observe(current)
+  writer.suspend()
+  writer.retry()
+  current = document(2)
+  writer.replace()
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(save).not.toHaveBeenCalled()
+  writer.retry()
+  expect(save).toHaveBeenCalledOnce()
+  expect(save).toHaveBeenCalledWith(expect.objectContaining({ document: current, revision: 1 }))
+  writer.dispose()
+})
+
 it('ignores a late older failure after a newer successful write', async () => {
   let current = document(0)
   const report = vi.fn()
@@ -161,6 +192,10 @@ it('ignores a late older failure after a newer successful write', async () => {
 
 it('reports timer capture failures and retries the latest committed document', async () => {
   let current = document(0)
+  /**
+   * Read the current recovery snapshot from the fixture.
+   * @returns Snapshot selected by the test at capture time.
+   */
   const capture = vi.fn(() => current)
   const report = vi.fn()
   const writer = createRecoveryWriter(capture, report)
@@ -182,6 +217,10 @@ it('reports timer capture failures and retries the latest committed document', a
 
 it('keeps a newer capture error when an earlier write succeeds, then isolates replacement', async () => {
   let current = document(0)
+  /**
+   * Read the current recovery snapshot from the fixture.
+   * @returns Snapshot selected by the test at capture time.
+   */
   const capture = vi.fn(() => current)
   const report = vi.fn()
   let resolveOld!: (outcome: 'saved') => void
