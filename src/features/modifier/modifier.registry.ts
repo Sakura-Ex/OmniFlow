@@ -37,5 +37,16 @@ export function listModifiers(): RecipeModifierDefinition[] {
  * @returns The matching {@link RecipeModifierDefinition} or `null` if not found.
  */
 export function getModifierById(modifierId: string): RecipeModifierDefinition | null {
-  return modifierRegistry[modifierId] ?? null
+  return Object.hasOwn(modifierRegistry, modifierId) ? (modifierRegistry[modifierId] ?? null) : null
+}
+
+/** Resolve an ID when the caller needs a registered definition to proceed.
+ * @param modifierId - Requested modifier identity.
+ * @returns The registered definition.
+ * @throws Error if the registry has no such entry.
+ */
+export function requireModifierById(modifierId: string): RecipeModifierDefinition {
+  const definition = getModifierById(modifierId)
+  if (!definition) throw new Error(`Unknown modifier: ${modifierId}`)
+  return definition
 }

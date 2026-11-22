@@ -5,7 +5,7 @@ import type { UnitSnapshot } from '@/common/types/units'
 import { documentKey } from '@/common/utils/saveBaseline'
 import { getRecipeTypeDefinition } from '@/data/recipeTypes'
 import { ensureRecipeDataShape, runModifierPipeline } from './modifier.pipeline'
-import { getModifierById } from './modifier.registry'
+import { requireModifierById } from './modifier.registry'
 import { modifierPlacementIssue } from './modifier.validation'
 
 /** One explicitly configured insertion, with no implicit dependency additions. */
@@ -66,6 +66,20 @@ function recipeBaseline(recipe: RecipeNodeData) {
   }
 }
 
+/** Validate insertion controls supplied by the editor or a retained preview.
+ * @param action - Requested modifier identity, position and state.
+ * @param action.modifierId - Definition to look up before inspecting the selection.
+ * @param action.position - Requested end of the modifier sequence.
+ * @param action.state - Control values that must form a record.
+ */
+function validateAction(action: { modifierId: string; position: unknown; state: unknown }) {
+  requireModifierById(action.modifierId)
+  if (action.position !== 'start' && action.position !== 'end')
+    throw new Error('Choose the start or end of the modifier sequence')
+  if (!action.state || typeof action.state !== 'object' || Array.isArray(action.state))
+    throw new Error('Invalid modifier state')
+}
+
 /** Build detached candidates before exposing any mutation.
  * @param input - Explicit document inputs.
  * @param requested - User-selected definition, state and insertion position.
@@ -73,11 +87,7 @@ function recipeBaseline(recipe: RecipeNodeData) {
  */
 function inspect(input: ModifierAdditionBatchInput, requested: ModifierAdditionAction) {
   const action = structuredClone(requested)
-  if (!getModifierById(action.modifierId)) throw new Error(`Unknown modifier: ${action.modifierId}`)
-  if (action.position !== 'start' && action.position !== 'end')
-    throw new Error('Choose the start or end of the modifier sequence')
-  if (!action.state || typeof action.state !== 'object' || Array.isArray(action.state))
-    throw new Error('Invalid modifier state')
+  validateAction(action)
   const targets: ModifierAdditionBatchPreview['targets'] = [],
     skipped: ModifierAdditionBatchPreview['skipped'] = []
   const recipes: Record<string, RecipeNodeData> = {}
@@ -155,7 +165,7 @@ function inspect(input: ModifierAdditionBatchInput, requested: ModifierAdditionA
       const definitions = [
         ...new Set(candidate.active_modifiers.map(instance => instance.definition_id)),
       ].map(id => {
-        const definition = getModifierById(id)!
+        const definition = requireModifierById(id)
         return {
           id,
           version: definition.version,

@@ -136,6 +136,15 @@ it('uses explicit start/end positions without repairing dependencies or ordering
   expect(result.recipes.a.inputs).toEqual(value.recipes.a.inputs)
 })
 
+it.each(['constructor', 'toString', '__proto__'])(
+  'rejects inherited registry name %s even before any node is selected',
+  modifierId => {
+    expect(() =>
+      captureModifierAdditionBatch({ ...input(), nodes: [] }, { ...action, modifierId }),
+    ).toThrow(`Unknown modifier: ${modifierId}`)
+  },
+)
+
 it('rejects unknown definitions, invalid originals and invalid candidates atomically with node identity', () => {
   expect(() => captureModifierAdditionBatch(input(), { ...action, modifierId: 'missing' })).toThrow(
     'Unknown modifier',

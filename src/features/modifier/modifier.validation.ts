@@ -1,7 +1,7 @@
 import type { ActiveModifier } from '@/common/types/recipe'
 import { errorMessage } from '@/common/utils/errorMessage'
 import type { RecipeModifierDefinition } from './modifier.types'
-import { getModifierById } from './modifier.registry'
+import { getModifierById, requireModifierById } from './modifier.registry'
 
 /** A placement refusal shared by editor choices and normalization. */
 export type ModifierPlacementIssue = 'unknown' | 'incompatible' | 'invalidLimit' | 'limit'
@@ -52,6 +52,15 @@ export function validateModifierPlacements(
   }
 }
 
+/** Check the runtime version fields before invoking a modifier definition.
+ * @param apiVersion - Evaluation protocol implemented by the definition.
+ * @param version - Revision used for computation identity.
+ * @returns Whether the definition implements the current protocol with a valid revision.
+ */
+function supportsModifierVersion(apiVersion: number, version: number): boolean {
+  return apiVersion === 2 && Number.isSafeInteger(version) && version >= 1
+}
+
 /** Validate order and identities exactly as declared, without adding dependencies.
  * @param instances - Complete sequence, including type defaults.
  */
@@ -61,12 +70,7 @@ export function validateModifierSequence(instances: readonly ActiveModifier[]): 
   const positions = new Map(instances.map((instance, index) => [instance.definition_id, index]))
   for (const [index, instance] of instances.entries()) {
     const definition = getModifierById(instance.definition_id)
-    if (
-      !definition ||
-      definition.apiVersion !== 2 ||
-      !Number.isSafeInteger(definition.version) ||
-      definition.version < 1
-    )
+    if (!definition || !supportsModifierVersion(definition.apiVersion, definition.version))
       throw new Error(`Unsupported modifier: ${instance.definition_id}`)
     for (const dependency of definition.requires ?? []) {
       if (!positions.has(dependency)) throw new Error(`${definition.id} requires ${dependency}`)
@@ -86,8 +90,7 @@ export function validateModifierSequence(instances: readonly ActiveModifier[]): 
  */
 export function validateModifierInstances(instances: readonly ActiveModifier[]): void {
   for (const instance of instances) {
-    const definition = getModifierById(instance.definition_id)
-    if (!definition) throw new Error(`Unknown modifier: ${instance.definition_id}`)
+    const definition = requireModifierById(instance.definition_id)
     try {
       validateModifierState(definition, instance.uiState)
     } catch (cause) {

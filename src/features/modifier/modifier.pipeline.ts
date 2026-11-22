@@ -8,7 +8,7 @@ import type { UnitSnapshot } from '@/common/types/units'
 import type { ModifierTrace } from '@/common/types/computation'
 import type { PipelineContext, RuntimeUtilityResource } from './modifier.types'
 import { ensureRecipeDataShape } from './modifier.normalize'
-import { getModifierById, modifierRegistry } from './modifier.registry'
+import { requireModifierById, modifierRegistry } from './modifier.registry'
 import { validateModifierSequence, validateModifierState } from './modifier.validation'
 import { UnitSystem, positive, finite } from '@/common/units/UnitSystem'
 import { DEFAULT_UNIT_SNAPSHOT, defaultResourceUnit } from '@/common/units/defaults'
@@ -195,7 +195,7 @@ export function runModifierPipeline(
       throw new Error('Invalid parallel count')
     const seen = new Set<string>()
     for (const port of ports(context)) {
-      if (!port.category?.trim() || !port.id.trim())
+      if (typeof port.category !== 'string' || !port.category.trim() || !port.id.trim())
         throw new Error('Resource category and ID must not be blank')
       assertResourceCategory(port.category)
       const id = portIdentity(port)
@@ -209,7 +209,7 @@ export function runModifierPipeline(
     withResourceConversionContext(port, () => normalizeRate(port, ctx.durationSeconds, units))
   }
   for (const inst of instances) {
-    const modifier = getModifierById(inst.definition_id)!
+    const modifier = requireModifierById(inst.definition_id)
     const before = ctx
     const beforeIds = ports(before).map(portIdentity)
     const state = freeze(structuredClone(inst.uiState))
