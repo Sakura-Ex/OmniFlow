@@ -13,6 +13,10 @@ import { ResourceRegistryPanel } from './ResourceRegistryPanel'
 const registry = useGlobalResourceTable.getState
 const settings = useSettingsStore.getState
 const ore = 'item:mod:ore'
+/**
+ * Capture independent registry and unit settings before each panel test.
+ * @returns A copy of the states restored during cleanup.
+ */
 const snapshot = () => {
   const { categories, overrides, entries } = registry()
   return structuredClone({ registry: { categories, overrides, entries }, units: settings().units })
@@ -21,6 +25,10 @@ const initial = snapshot()
 const locale = getLocale()
 let editor: ReturnType<typeof mount> | undefined
 
+/**
+ * Restore units before installing the registry that references them.
+ * @param previous - Saved unit environment and registry.
+ */
 const restore = (previous: typeof initial) => {
   settings().setEnvironment(previous.units)
   registry().restore(previous.registry)
@@ -47,8 +55,18 @@ function open() {
   return history
 }
 
+/**
+ * Find a displayed label or heading by its exact text.
+ * @param text - Visible text to look for.
+ * @returns The matching element when present.
+ */
 const label = (text: string) =>
   Array.from(document.querySelectorAll('span, p, h4')).find(element => element.textContent === text)
+/**
+ * Find the row that contains the matching registry label.
+ * @param input - Text used to identify the row.
+ * @returns The parent element of the label.
+ */
 const row = (input: Element) => fixtureValue(input.parentElement ?? undefined)
 
 /** Filter and choose a real combobox option.
@@ -65,25 +83,78 @@ function select(container: HTMLElement, option: string) {
   expect(input.value).toBe(option)
 }
 
+/**
+ * Click a registry action by its visible text within the supplied container.
+ * @param text - Button label to match.
+ * @param scope - Container to search, defaulting to the document.
+ */
 const action = (text: string, scope: ParentNode = document) => {
   const actions = Array.from(scope.querySelectorAll('button'))
   click(fixtureValue(actions.find(action => action.textContent?.trim() === text)))
 }
 
+/**
+ * Construct the selector used for registry inputs with a known placeholder.
+ * @param text - Exact placeholder text.
+ * @returns A CSS input selector.
+ */
 const placeholder = (text: string) => `input[placeholder="${text}"]`
+/**
+ * Find the override row's asset input by its current value.
+ * @param value - Asset ID displayed in the input.
+ * @returns The matching asset input.
+ */
 const overrideAsset = (value: string) => {
   const fields = document.querySelectorAll<HTMLInputElement>(placeholder(t('editor.assetId')))
   return fixtureValue(Array.from(fields).find(input => input.value === value))
 }
 
+/**
+ * Find the ID input for a draft category.
+ * @returns The category ID field.
+ */
 const categoryId = () => required<HTMLInputElement>(placeholder('ID'))
+/**
+ * Find the alias editor for a resource entry.
+ * @returns The resource alias input.
+ */
 const alias = () => required<HTMLInputElement>(placeholder(t('editor.noAlias')))
+/**
+ * Click Apply to commit the registry draft.
+ * @returns {void} Clicks Apply in the mounted editor.
+ */
 const apply = () => click(button(t('editor.apply')))
+/**
+ * Click Reset to reload registry settings.
+ * @returns {void} Clicks Reset in the mounted editor.
+ */
 const reset = () => click(button(t('settings.reset')))
+/**
+ * Open the resource overrides section.
+ * @returns {void} Clicks the Overrides disclosure.
+ */
 const overrides = () => click(button(t('editor.overrides')))
+/**
+ * Open the used resources section.
+ * @returns {void} Clicks the Used resources disclosure.
+ */
 const entries = () => click(button(t('editor.usedResources')))
+/**
+ * Read the current registry validation alert.
+ * @returns Visible alert text.
+ */
 const alert = () => required('[role="alert"]').textContent
+/**
+ * Click the delete action within a registry row.
+ * @param container - Row that contains the action.
+ * @returns {void} Clicks the delete control for that row.
+ */
 const remove = (container: HTMLElement) => action(t('editor.delete'), container)
+/**
+ * Find the category row's plain text fields, excluding combobox and placeholder inputs.
+ * @param id - Category label identifying the row.
+ * @returns Plain text fields in render order.
+ */
 const categoryFields = (id: HTMLInputElement) =>
   row(id).querySelectorAll<HTMLInputElement>('input[type="text"]:not([placeholder]):not([role])')
 

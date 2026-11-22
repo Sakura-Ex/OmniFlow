@@ -124,6 +124,12 @@ export function ResourceDefinitionList<
           item,
           index,
           columns,
+          /**
+           * Forward row edits as a patch to the list's item type.
+           * @param i - Index of the edited row.
+           * @param patch - Fields changed in the row.
+           * @returns {void} Dispatches the patch to the list's update callback.
+           */
           onUpdate: (i, patch) => onUpdateItem(i, patch as Partial<T>),
           onRemove: onRemoveItem,
           onToggleRouting: onToggleRoutingItem,
