@@ -286,6 +286,54 @@ it('leaves history, redo, dirty and calculation revision unchanged for semantic 
   expect(boundary()).toMatchObject({ capacity: 3 })
 })
 
+it('shows mixed modes and disables the quick selector for non-flow or empty endpoints', () => {
+  mount(<Harness />)
+  const selector = required<HTMLInputElement>('[role="combobox"]')
+  const address = portKey('s', 'ore')
+  const config = configuration()
+  act(() =>
+    useCanvasStore.getState().setNetworkConfiguration({
+      ...config,
+      ports: {
+        [address]: {
+          scopeId: 'scope',
+          busId: 'bus',
+          semantics: { kind: 'flow' },
+          boundary: { kind: 'source', capacity: 2 },
+        },
+      },
+    }),
+  )
+  expect(selector.value).toBe(t('canvas.mixed'))
+  expect(selector.disabled).toBe(false)
+  act(() =>
+    useCanvasStore.getState().setNetworkConfiguration({
+      ...config,
+      ports: {
+        [address]: {
+          scopeId: 'scope',
+          busId: 'bus',
+          semantics: { kind: 'capacity', available: 3 },
+        },
+      },
+    }),
+  )
+  expect(selector.value).toBe(t('canvas.advanced_settings'))
+  expect(selector.disabled).toBe(true)
+  const nodes = useCanvasStore.getState().nodes
+  act(() =>
+    useCanvasStore
+      .getState()
+      .setNodes(
+        nodes.map(node =>
+          node.type === 'sourceNode' ? { ...node, data: { ...node.data, ports: [] } } : node,
+        ),
+      ),
+  )
+  expect(selector.value).toBe(t('canvas.select'))
+  expect(selector.disabled).toBe(true)
+})
+
 it('discards a focused valid quantity on Escape and keeps the committed limit', () => {
   mount(<Harness />)
   const input = quantity()

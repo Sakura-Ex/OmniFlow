@@ -3,7 +3,7 @@ import { categoryDisplayName } from '@/common/i18n/resourceLabels'
 import { t, useTranslation } from '@/common/i18n'
 import { Icon } from '@/common/components/Icon'
 import { Fragment, useLayoutEffect, useMemo } from 'react'
-import { Combobox } from '@/common/components/Combobox'
+import { EndpointModeControl } from './EndpointModeControl'
 import { Handle, Position, useUpdateNodeInternals } from 'reactflow'
 import type { SourceNodeData, TargetNodeData } from '@/common/types/recipe'
 import { useEndpointEditor } from '@/features/canvas/contexts/EndpointEditorContext'
@@ -85,12 +85,13 @@ export function EndpointNode({
   const hasNonFlow = ports.some(
     port => (policies[portKey(id, portIdentity(port))]?.semantics.kind ?? 'flow') !== 'flow',
   )
+  const firstMode = modes[0]
   const sharedMode = hasNonFlow
     ? 'advanced'
-    : !modes.length
+    : firstMode === undefined
       ? 'unset'
-      : modes.every(mode => mode === modes[0])
-        ? modes[0]
+      : modes.every(mode => mode === firstMode)
+        ? firstMode
         : 'mixed'
   /**
    * Rebuild compatible flow boundaries for the selected endpoint mode.
@@ -125,47 +126,13 @@ export function EndpointNode({
       <NodeHeader
         title={supply ? t('canvas.source') : t('canvas.target')}
         controls={
-          <div
-            className={classNames(styles.mode, 'nodrag nopan')}
-            title={
-              hasNonFlow ? t('canvas.contains_capacity_or_state_ports_use_advanced') : undefined
-            }
-          >
-            <Combobox
-              aria-label={supply ? t('canvas.supply_mode') : t('canvas.target_mode')}
-              value={sharedMode}
-              disabled={hasNonFlow || !ports.length}
-              onChange={selected => changeMode(selected as EndpointMode)}
-              options={[
-                ...(['mixed', 'advanced', 'unset'].includes(sharedMode)
-                  ? [
-                      {
-                        value: sharedMode,
-                        label:
-                          sharedMode === 'mixed'
-                            ? t('canvas.mixed')
-                            : sharedMode === 'advanced'
-                              ? t('canvas.advanced_settings')
-                              : t('canvas.select'),
-                        disabled: true,
-                      },
-                    ]
-                  : []),
-                ...(supply
-                  ? [
-                      { value: 'unlimited', label: t('canvas.unlimited_supply') },
-                      { value: 'limited', label: t('canvas.supplyCap') },
-                    ]
-                  : [
-                      { value: 'demand', label: t('canvas.demand_minimum') },
-                      { value: 'maximize', label: t('canvas.maximize_output') },
-                      { value: 'spill', label: t('canvas.overflow_disposal') },
-                      { value: 'exact', label: t('canvas.fixed_output_exact') },
-                      { value: 'export', label: t('canvas.receive_surplus') },
-                    ]),
-              ]}
-            />
-          </div>
+          <EndpointModeControl
+            supply={supply}
+            sharedMode={sharedMode}
+            hasNonFlow={hasNonFlow}
+            hasPorts={ports.length > 0}
+            onChange={changeMode}
+          />
         }
         actions={
           <>
