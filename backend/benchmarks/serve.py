@@ -18,6 +18,7 @@ def main():
     server = uvicorn.Server(uvicorn.Config('backend.main:app', host='127.0.0.1', port=args.port, log_level='warning'))
     done = Event()
     def monitor():
+        """Publish process memory atomically and check the stop file."""
         while not done.wait(.05):
             memory = dict(pid=os.getpid(), peak_working_set_bytes=peak_memory())
             target = args.directory / 'memory.json'
