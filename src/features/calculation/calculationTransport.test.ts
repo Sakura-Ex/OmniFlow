@@ -5,9 +5,19 @@ import { requestCalculation } from './calculationTransport'
 import responses from '../../../fixtures/diagnostics/responses.json'
 import { LPRequestSchema, LPResponseSchema } from '@/common/types/lp'
 
+/**
+ * Build a request with the chosen correlation ID.
+ * @param id - Request ID to place in the versioned payload.
+ * @returns Validated LP request with the chosen ID.
+ */
 const request = (id = 'queued/request') =>
   LPRequestSchema.parse({ ...fixtureValue(models[0]).original, request_id: id })
 const backendUrl = 'http://solver.test'
+/**
+ * Build matching response evidence for the request.
+ * @param id - Request ID echoed by the simulated solver.
+ * @returns Validated response with matching request identity fields.
+ */
 const evidence = (id = 'queued/request') =>
   LPResponseSchema.parse({
     ...fixtureValue(responses[0]).original,
@@ -16,6 +26,10 @@ const evidence = (id = 'queued/request') =>
     compiler_fingerprint: request().compiler_fingerprint,
     model_stats: null,
   })
+/**
+ * Keep the submitted fetch pending until cancellation.
+ * @returns A fetch mock that resolves DELETE and rejects the pending POST on abort.
+ */
 const pendingFetch = () =>
   vi.fn<typeof fetch>((_url, init) => {
     const signal = init?.signal
@@ -47,12 +61,22 @@ describe('calculation HTTP lifetime', () => {
       const original = structuredClone(model)
       let deliver!: () => void
       const ready = new Promise<Response>(resolve => {
-        if (phase === 'headers') deliver = () => resolve(Response.json(result))
+        if (phase === 'headers')
+          /**
+           * Release the simulated POST response at the headers boundary.
+           * @returns {void}
+           */
+          deliver = () => resolve(Response.json(result))
         else
           resolve(
             new Response(
               new ReadableStream({
+                /**
+                 * Defer streaming the result until the test releases it.
+                 * @param stream - Response-body controller retained until the test releases the result.
+                 */
                 start(stream) {
+                  /** Write and close the held response body when the test releases it. */
                   deliver = () => {
                     stream.enqueue(new TextEncoder().encode(JSON.stringify(result)))
                     stream.close()
@@ -232,11 +256,21 @@ describe('calculation HTTP lifetime', () => {
       const headers = new Promise<void>(resolve => {
         headersReceived = resolve
       })
+      /**
+       * Keep body reading in progress and observe cancellation at the POST signal.
+       * @param _url - Request destination supplied by the transport.
+       * @param init - HTTP method and cancellation signal from the transport.
+       * @returns A promise resolving to a cancellation reply or a streaming POST response.
+       */
       const send = vi.fn<typeof fetch>((_url, init) => {
         if (init?.method === 'DELETE') return Promise.resolve(Response.json({ cancelled: false }))
         return Promise.resolve(
           new Response(
             new ReadableStream({
+              /**
+               * Forward abort events into the response stream.
+               * @param stream - Response-body controller that receives the POST abort reason.
+               */
               start(stream) {
                 init?.signal?.addEventListener('abort', () => stream.error(init.signal!.reason), {
                   once: true,

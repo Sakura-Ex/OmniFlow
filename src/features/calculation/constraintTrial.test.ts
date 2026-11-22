@@ -23,6 +23,11 @@ const source = { kind: 'boundary' as const, portKey: portKey('s', 's'), upper: 1
 type Solve = (request: LPRequest) => Promise<LPResponse>
 
 // Parse inside the executor so fixture errors reject rather than escape synchronously.
+/**
+ * Return an infeasible response correlated with the submitted trial.
+ * @param request - Submitted trial request providing the correlation identity.
+ * @returns A promise resolving to validated infeasible evidence.
+ */
 const infeasible: Solve = request =>
   new Promise(resolve =>
     resolve(
@@ -61,6 +66,11 @@ it('solves subsets against one baseline and retains captured change values acros
   const input = compilerFixture()
   input.configuration!.machines.r = { installed: null, operatingUpper: 10 }
   const changes = [{ ...source }, { kind: 'operation' as const, nodeId: 'r', upper: 15 }]
+  /**
+   * Mutate the caller's first change during the run to exercise captured inputs.
+   * @param request - Trial request to correlate with the response.
+   * @returns A promise resolving to infeasible evidence for that request.
+   */
   const solve = vi.fn<Solve>(request => {
     fixtureValue(changes[0]).upper = 99
     return infeasible(request)
@@ -72,6 +82,10 @@ it('solves subsets against one baseline and retains captured change values acros
     objectiveId: 'priority:0',
     requestPrefix: 'search',
     budgetMs: 1000,
+    /**
+     * Keep this fixture generation current throughout the operation.
+     * @returns True for the entire simulated run.
+     */
     isCurrent: () => true,
     solve,
   })
@@ -91,8 +105,21 @@ it('solves subsets against one baseline and retains captured change values acros
     objectiveId: 'priority:0',
     requestPrefix: 'partial',
     budgetMs: 100,
+    /**
+     * Keep this fixture generation current throughout the operation.
+     * @returns True for the entire simulated run.
+     */
     isCurrent: () => true,
+    /**
+     * Read the simulated clock used by the deadline check.
+     * @returns Current simulated elapsed milliseconds.
+     */
     now: () => clock,
+    /**
+     * Advance the clock at the second request and return infeasible evidence.
+     * @param request - Trial request whose sequence suffix controls clock advancement.
+     * @returns A promise resolving to infeasible evidence for that request.
+     */
     solve: request => {
       if (request.request_id.endsWith(':1')) clock = 101
       return infeasible(request)
@@ -316,6 +343,10 @@ it('compiles and dispatches joint increases together while preserving baseline a
     mode: 'joint',
     requestPrefix: 'joint',
     budgetMs: 1000,
+    /**
+     * Keep this fixture generation current throughout the operation.
+     * @returns True for the entire simulated run.
+     */
     isCurrent: () => true,
     solve,
   })
@@ -372,6 +403,10 @@ it('uses unique identities and independent candidates without writing the input'
     changes: [source, { ...source, upper: 20 }],
     requestPrefix: 'run',
     budgetMs: 1000,
+    /**
+     * Keep this fixture generation current throughout the operation.
+     * @returns True for the entire simulated run.
+     */
     isCurrent: () => true,
     solve,
   })
@@ -387,6 +422,11 @@ it('uses unique identities and independent candidates without writing the input'
 
 it('discards a superseded in-flight response and does not dispatch further trials', async () => {
   let current = true
+  /**
+   * Expire the active generation during a solve.
+   * @param request - Trial request to correlate with the response.
+   * @returns A promise resolving to infeasible evidence after expiration.
+   */
   const solve = vi.fn<Solve>(request => {
     current = false
     return infeasible(request)
@@ -397,6 +437,10 @@ it('discards a superseded in-flight response and does not dispatch further trial
     changes: [source],
     requestPrefix: 'cancel',
     budgetMs: 1000,
+    /**
+     * Read the fixture's mutable generation flag.
+     * @returns Whether the simulated generation is still current.
+     */
     isCurrent: () => current,
     solve,
   })
@@ -411,6 +455,11 @@ it('discards a superseded in-flight response and does not dispatch further trial
 
 it('stops at the shared deadline', async () => {
   let clock = 0
+  /**
+   * Move the simulated clock to the request deadline.
+   * @param request - Trial request to correlate with the response.
+   * @returns A promise resolving to infeasible evidence at the deadline.
+   */
   const solve = vi.fn<Solve>(request => {
     clock = 100
     return infeasible(request)
@@ -421,17 +470,36 @@ it('stops at the shared deadline', async () => {
     changes: [source],
     requestPrefix: 'budget',
     budgetMs: 100,
+    /**
+     * Keep this fixture generation current throughout the operation.
+     * @returns True for the entire simulated run.
+     */
     isCurrent: () => true,
   }
-  expect((await runConstraintTrials({ ...options, solve, now: () => clock })).status).toBe(
-    'budget_exhausted',
-  )
+  expect(
+    (
+      await runConstraintTrials({
+        ...options,
+        solve,
+        /**
+         * Read the simulated clock used by the deadline check.
+         * @returns Current simulated elapsed milliseconds.
+         */
+        now: () => clock,
+      })
+    ).status,
+  ).toBe('budget_exhausted')
   expect(solve).toHaveBeenCalledOnce()
 })
 
 it('retains completed evidence when transport reaches the deadline and preserves earlier errors', async () => {
   let clock = 0
   const failure = new Error('transport failed')
+  /**
+   * Resolve the first trial and inject a failure at the second trial's deadline.
+   * @param request - Trial request whose suffix identifies its sequence.
+   * @returns Infeasible evidence for the first request or a rejected promise for the second.
+   */
   const solve = vi.fn<Solve>(request => {
     if (request.request_id.endsWith(':1')) {
       clock = 100
@@ -445,7 +513,15 @@ it('retains completed evidence when transport reaches the deadline and preserves
     changes: [source, { ...source, upper: 20 }],
     requestPrefix: 'deadline',
     budgetMs: 100,
+    /**
+     * Keep this fixture generation current throughout the operation.
+     * @returns True for the entire simulated run.
+     */
     isCurrent: () => true,
+    /**
+     * Read the simulated clock used by the deadline check.
+     * @returns Current simulated elapsed milliseconds.
+     */
     now: () => clock,
   }
   const result = await runConstraintTrials({ ...options, solve })
@@ -460,10 +536,18 @@ it('retains completed evidence when transport reaches the deadline and preserves
   expect(
     await runConstraintTrials({
       ...options,
+      /**
+       * Advance the test clock before rejecting the solve.
+       * @returns A promise rejected with the injected solve failure.
+       */
       solve: () => {
         clock = 100
         return Promise.reject(failure)
       },
+      /**
+       * Check whether the simulated clock still identifies the original generation.
+       * @returns Whether the clock still has its initial value.
+       */
       isCurrent: () => clock === 0,
     }),
   ).toEqual({ status: 'cancelled', objectiveId: 'priority:0', plannedTrials: 2, trials: [] })

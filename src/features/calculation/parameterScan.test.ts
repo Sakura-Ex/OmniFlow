@@ -22,6 +22,11 @@ const source: ScanParameter = { kind: 'boundary', portKey: portKey('s', 's') }
 type Solve = (request: LPRequest) => Promise<LPResponse>
 
 // Parse inside the executor so fixture errors reject rather than escape synchronously.
+/**
+ * Return infeasible evidence correlated to the scan point.
+ * @param request - Scan request providing the correlation identity.
+ * @returns A promise resolving to validated infeasible evidence.
+ */
 const infeasible: Solve = request =>
   new Promise(resolve =>
     resolve(
@@ -240,6 +245,10 @@ it('rejects missing, unbounded and exact-delivery selections before dispatch', a
         requestPrefix: 'invalid',
         budgetMs: 1000,
         solve,
+        /**
+         * Keep this fixture generation current throughout the operation.
+         * @returns True for the entire simulated run.
+         */
         isCurrent: () => true,
       }),
     ).rejects.toThrow()
@@ -252,6 +261,11 @@ it('captures each sample from the original inputs, binds unique requests and ret
   const input = compilerFixture(),
     parameter = { ...source },
     original = structuredClone(input)
+  /**
+   * Edit the original inputs during the scan to exercise snapshot isolation.
+   * @param request - Request for the compiled scan point.
+   * @returns A promise resolving to infeasible evidence for the point.
+   */
   const solve = vi.fn<Solve>((request: LPRequest) => {
     input.configuration!.ports[portKey('s', 's')].boundary = { kind: 'source', capacity: 999 }
     parameter.portKey = 'later-change'
@@ -268,6 +282,10 @@ it('captures each sample from the original inputs, binds unique requests and ret
     requestPrefix: 'scan',
     budgetMs: 1000,
     solve,
+    /**
+     * Keep this fixture generation current throughout the operation.
+     * @returns True for the entire simulated run.
+     */
     isCurrent: () => true,
   }
   const result = await runParameterScan(options)
@@ -335,6 +353,10 @@ it('records local invalid input separately and continues solving the remaining v
     requestPrefix: 'lower-bound',
     budgetMs: 1000,
     solve,
+    /**
+     * Keep this fixture generation current throughout the operation.
+     * @returns True for the entire simulated run.
+     */
     isCurrent: () => true,
   })
   expect(result.points.map(point => point.status)).toEqual([
@@ -362,18 +384,44 @@ it('discards cancelled evidence and retains only completed points when the total
       budgetMs: 100,
     }
   let current = true
+  /**
+   * Expire the active generation during the second scan point.
+   * @param request - Scan request whose suffix identifies the point.
+   * @returns A promise resolving to infeasible evidence for the point.
+   */
   const solve = vi.fn<Solve>(request => {
     if (request.request_id.endsWith(':1')) current = false
     return infeasible(request)
   })
-  const cancelled = await runParameterScan({ ...options, solve, isCurrent: () => current })
+  const cancelled = await runParameterScan({
+    ...options,
+    solve,
+    /**
+     * Read the fixture's mutable generation flag.
+     * @returns Whether the simulated generation is still current.
+     */
+    isCurrent: () => current,
+  })
   expect(cancelled).toMatchObject({ status: 'cancelled', points: [] })
   expect(solve).toHaveBeenCalledTimes(2)
   let clock = 0
   const partial = await runParameterScan({
     ...options,
+    /**
+     * Keep this fixture generation current throughout the operation.
+     * @returns True for the entire simulated run.
+     */
     isCurrent: () => true,
+    /**
+     * Read the simulated clock used by the deadline check.
+     * @returns Current simulated elapsed milliseconds.
+     */
     now: () => clock,
+    /**
+     * Advance the simulated solve clock and return infeasible evidence.
+     * @param request - Scan request for the point that consumes simulated time.
+     * @returns A promise resolving to infeasible evidence for the point.
+     */
     solve: request => {
       clock += 60
       return infeasible(request)
@@ -394,16 +442,34 @@ it('handles cancellation and deadline failures during response-body reading with
     budgetMs: 1000,
   }
   let current = true
+  /**
+   * Simulate cancellation interrupting response-body reading.
+   * @param request - Request accepted by the solver mock.
+   * @returns A rejected promise after marking the scan stale.
+   */
   const cancelSolve = vi.fn<Solve>(request => {
     void request
     current = false
     return Promise.reject(new Error('body interrupted'))
   })
   expect(
-    await runParameterScan({ ...options, solve: cancelSolve, isCurrent: () => current }),
+    await runParameterScan({
+      ...options,
+      solve: cancelSolve,
+      /**
+       * Read the fixture's mutable generation flag.
+       * @returns Whether the simulated generation is still current.
+       */
+      isCurrent: () => current,
+    }),
   ).toMatchObject({ status: 'cancelled', points: [] })
   expect(cancelSolve).toHaveBeenCalledTimes(1)
   let clock = 0
+  /**
+   * Reject the second scan point after advancing the clock past the deadline.
+   * @param request - Scan request whose suffix identifies the point.
+   * @returns Infeasible evidence for the first point or a rejected promise for the second.
+   */
   const delayed = vi.fn<Solve>(request => {
     if (request.request_id.endsWith(':1')) {
       clock = 1001
@@ -414,7 +480,15 @@ it('handles cancellation and deadline failures during response-body reading with
   const result = await runParameterScan({
     ...options,
     solve: delayed,
+    /**
+     * Read the simulated clock used by the deadline check.
+     * @returns Current simulated elapsed milliseconds.
+     */
     now: () => clock,
+    /**
+     * Keep this fixture generation current throughout the operation.
+     * @returns True for the entire simulated run.
+     */
     isCurrent: () => true,
   })
   expect(result.status).toBe('budget_exhausted')
@@ -424,6 +498,10 @@ it('handles cancellation and deadline failures during response-body reading with
     runParameterScan({
       ...options,
       solve: vi.fn<Solve>().mockRejectedValue(new Error('Invalid JSON')),
+      /**
+       * Keep this fixture generation current throughout the operation.
+       * @returns True for the entire simulated run.
+       */
       isCurrent: () => true,
     }),
   ).rejects.toThrow('Invalid JSON')
@@ -440,7 +518,17 @@ it('sends no request after prior cancellation or an exhausted compilation budget
     budgetMs: 100,
   }
   const solve = vi.fn<Solve>(infeasible)
-  expect(await runParameterScan({ ...options, solve, isCurrent: () => false })).toMatchObject({
+  expect(
+    await runParameterScan({
+      ...options,
+      solve,
+      /**
+       * Simulate an already expired generation.
+       * @returns False to model a stale generation.
+       */
+      isCurrent: () => false,
+    }),
+  ).toMatchObject({
     status: 'cancelled',
     points: [],
   })
@@ -449,7 +537,15 @@ it('sends no request after prior cancellation or an exhausted compilation budget
     await runParameterScan({
       ...options,
       solve,
+      /**
+       * Keep this fixture generation current throughout the operation.
+       * @returns True for the entire simulated run.
+       */
       isCurrent: () => true,
+      /**
+       * Advance the scan clock on each time read.
+       * @returns Simulated elapsed milliseconds after adding 100.
+       */
       now: () => {
         clock += 100
         return clock
@@ -458,6 +554,11 @@ it('sends no request after prior cancellation or an exhausted compilation budget
   ).toMatchObject({ status: 'budget_exhausted', points: [] })
   expect(solve).not.toHaveBeenCalled()
   clock = 0
+  /**
+   * Charge each solve 20 simulated milliseconds.
+   * @param request - Scan request to correlate with the response.
+   * @returns A promise resolving to infeasible evidence after advancing the clock.
+   */
   const boundedSolve = vi.fn<Solve>(request => {
     clock += 20
     return infeasible(request)
@@ -465,7 +566,15 @@ it('sends no request after prior cancellation or an exhausted compilation budget
   const result = await runParameterScan({
     ...options,
     solve: boundedSolve,
+    /**
+     * Keep this fixture generation current throughout the operation.
+     * @returns True for the entire simulated run.
+     */
     isCurrent: () => true,
+    /**
+     * Read the simulated clock used by the deadline check.
+     * @returns Current simulated elapsed milliseconds.
+     */
     now: () => clock,
   })
   expect(result.status).toBe('complete')
@@ -485,7 +594,16 @@ it('retains verified feasible and limited results without promoting them to a sc
     samples: 2,
     requestPrefix: 'verified',
     budgetMs: 1000,
+    /**
+     * Keep this fixture generation current throughout the operation.
+     * @returns True for the entire simulated run.
+     */
     isCurrent: () => true,
+    /**
+     * Return the fixture solution under the submitted request identity.
+     * @param request - Scan point request providing the correlation identity.
+     * @returns A promise resolving to the recorded feasible or limited response with matching identity.
+     */
     solve: request =>
       new Promise<LPResponse>(resolve =>
         resolve(

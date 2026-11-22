@@ -14,7 +14,16 @@ import {
   runScenarioComparison,
 } from './scenarioComparison'
 
+/**
+ * Parse recorded solver evidence for the comparison.
+ * @returns Validated shared LP response for the comparison.
+ */
 const response = () => LPResponseSchema.parse(responses[0].response)
+/**
+ * Correlate an infeasible fixture response to the current request.
+ * @param request - Scenario request providing the correlation identity.
+ * @returns Validated infeasible response matching the given request.
+ */
 const infeasible = (request: LPRequest) =>
   LPResponseSchema.parse({
     ...responses[0].original,
@@ -127,6 +136,11 @@ it('captures both inputs before dispatch, validates separate responses and prese
     candidate = compilerFixture(),
     original = structuredClone(baseline)
   const expected = compileNetwork(candidate).fingerprint
+  /**
+   * Edit the original candidate after the comparison submits its request.
+   * @param request - Scenario request to correlate with the response.
+   * @returns A promise resolving to infeasible evidence for that scenario.
+   */
   const solve = vi.fn(
     (request: LPRequest) =>
       new Promise<LPResponse>(resolve => {
@@ -139,6 +153,10 @@ it('captures both inputs before dispatch, validates separate responses and prese
     candidate,
     requestPrefix: 'compare',
     budgetMs: 1000,
+    /**
+     * Keep this fixture generation current throughout the operation.
+     * @returns True for the entire simulated run.
+     */
     isCurrent: () => true,
     solve,
   })
@@ -159,6 +177,11 @@ it('discards cancelled responses and bounds total time', async () => {
   const input = compilerFixture()
   const options = { baseline: input, candidate: input, requestPrefix: 'compare', budgetMs: 1000 }
   let current = true
+  /**
+   * Expire the active comparison while solver evidence is pending.
+   * @param request - Scenario request to correlate with the response.
+   * @returns A promise resolving to infeasible evidence after expiration.
+   */
   const solve = vi.fn(
     (request: LPRequest) =>
       new Promise<LPResponse>(resolve => {
@@ -166,15 +189,36 @@ it('discards cancelled responses and bounds total time', async () => {
         resolve(infeasible(request))
       }),
   )
-  const cancelled = runScenarioComparison({ ...options, isCurrent: () => current, solve })
+  const cancelled = runScenarioComparison({
+    ...options,
+    /**
+     * Read the fixture's mutable generation flag.
+     * @returns Whether the simulated generation is still current.
+     */
+    isCurrent: () => current,
+    solve,
+  })
   expect(current).toBe(false)
   expect(await cancelled).toEqual({ status: 'cancelled', objectives: [] })
   expect(solve).toHaveBeenCalledTimes(1)
   let clock = 0
   const partial = await runScenarioComparison({
     ...options,
+    /**
+     * Read the simulated clock used by the deadline check.
+     * @returns Current simulated elapsed milliseconds.
+     */
     now: () => clock,
+    /**
+     * Keep this fixture generation current throughout the operation.
+     * @returns True for the entire simulated run.
+     */
     isCurrent: () => true,
+    /**
+     * Return simulated evidence while advancing the comparison clock.
+     * @param request - Scenario request whose sequence suffix controls clock advancement.
+     * @returns A promise resolving to infeasible evidence for that scenario.
+     */
     solve: request =>
       new Promise<LPResponse>(resolve => {
         if (request.request_id.endsWith(':1')) clock = 1001

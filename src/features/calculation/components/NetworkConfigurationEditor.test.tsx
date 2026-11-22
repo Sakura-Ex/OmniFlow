@@ -15,6 +15,11 @@ import { NetworkConfigurationEditor } from './NetworkConfigurationEditor'
 const canvas = useCanvasStore.getState()
 const recipes = useRecipeStore.getState()
 const settings = useSettingsStore.getState()
+/**
+ * Commit synchronously when the test editor submits an action.
+ * @param action - Editor mutation to apply.
+ * @returns {void}
+ */
 const commit = vi.fn((action: () => void) => action())
 const close = vi.fn()
 const report = vi.fn<(id: string, dirty: boolean) => void>()
