@@ -4,6 +4,21 @@ import type { GraphPort } from './graphPorts'
 import type { NetworkConfiguration } from './networkConfig'
 import { portKey } from '@/common/utils/portAddress'
 
+/** Check whether an input consumes a positive flow under its draft port policy.
+ * @param port - Resolved port on a recipe node.
+ * @param policies - Draft port policies by persistent address.
+ * @returns Whether this port belongs in the recipe input supply section.
+ */
+export function isConsumableFlowInput(port: GraphPort, policies: NetworkConfiguration['ports']) {
+  return (
+    port.direction === 'input' &&
+    port.port.amount > 0 &&
+    port.port.consumable !== false &&
+    port.port.probability !== 0 &&
+    (policies[portKey(port.nodeId, port.portId)]?.semantics.kind ?? 'flow') === 'flow'
+  )
+}
+
 /**
  * Explicitly mark eligible unconnected recipe inputs as unlimited external supply.
  * @param ports - Final compiled port descriptions.
@@ -23,16 +38,13 @@ export function supplyUnconnectedInputs(
   for (const port of ports) {
     if (
       !recipeIds.has(port.nodeId) ||
-      port.direction !== 'input' ||
       port.port.routing_mode === 'global' ||
-      !(port.port.amount > 0) ||
-      port.port.consumable === false ||
-      port.port.probability === 0
+      !isConsumableFlowInput(port, configuration.ports)
     )
       continue
     const key = portKey(port.nodeId, port.portId)
     const current = configuration.ports[key]
-    if (current?.boundary || (current && current.semantics.kind !== 'flow')) continue
+    if (current?.boundary) continue
     const connected = edges.some(
       edge =>
         (edge.source === port.nodeId && edge.sourceHandle === port.portId) ||

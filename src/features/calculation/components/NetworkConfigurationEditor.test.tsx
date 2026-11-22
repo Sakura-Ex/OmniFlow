@@ -209,6 +209,41 @@ it('edits machine counts and a fractional operating limit in the whole document'
   expect(commit).toHaveBeenCalledTimes(2)
 })
 
+it('supplies only eligible unconnected inputs visible in the boundary groups', () => {
+  const recipe = fixtureValue(useRecipeStore.getState().recipes.r)
+  useRecipeStore.getState().setRecipe('r', {
+    ...recipe,
+    inputs: [
+      ...recipe.inputs,
+      { portId: 'extra', category: 'item', id: 'ore-extra', amount: 2 },
+      { portId: 'catalyst', category: 'item', id: 'ore-catalyst', amount: 1, consumable: false },
+      { portId: 'hidden', category: 'item', id: 'water', amount: 1 },
+    ],
+  })
+  open('embedded', 'document')
+  const before = useCanvasStore.getState().networkConfiguration
+  change(required<HTMLInputElement>('input[type="search"]'), 'ore')
+  const headings = Array.from(document.querySelectorAll('h3'), heading => heading.textContent)
+  expect(headings).toEqual([
+    t('canvas.input_supply'),
+    t('settings.otherPorts'),
+    t('settings.boundaries'),
+  ])
+  expect(document.querySelector('section[aria-label="water · test"]')).toBeNull()
+  click(button(t('settings.supplyVisible')))
+  expect(useCanvasStore.getState().networkConfiguration).toBe(before)
+  click(button(t('settings.apply')))
+  expect(useCanvasStore.getState().networkConfiguration.ports).toEqual({
+    ...before.ports,
+    [portKey('r', 'extra')]: {
+      scopeId: 'document',
+      busId: 'default',
+      semantics: { kind: 'flow' },
+      boundary: { kind: 'source', capacity: null },
+    },
+  })
+})
+
 it('distinguishes equal resources by owner and document order in the full planning view', () => {
   open('modal', 'document')
   expect(required('section[aria-label="ore · test"] small[title="r"]').textContent).toBe('test · 1')

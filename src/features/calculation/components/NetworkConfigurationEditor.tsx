@@ -25,6 +25,7 @@ import {
 } from '../planningDraft'
 import { PlanningPortRow, type PlanningPortView } from './PlanningPortRow'
 import { PlanningMachineSection } from './PlanningMachineSection'
+import { PlanningBoundarySections } from './PlanningBoundarySections'
 import { supplyUnconnectedInputs } from '../inputSupply'
 import modal from '@/common/components/Modal.module.css'
 import styles from './BoundaryEditor.module.css'
@@ -112,15 +113,6 @@ export function NetworkConfigurationEditor({
     displayError ??= failure instanceof Error ? failure.message : String(failure)
   }
   const visibleNodes = nodeId ? nodes.filter(node => node.id === nodeId) : nodes
-  const recipeInputs = ports.filter(
-    port =>
-      visibleNodes.some(node => node.id === port.nodeId && node.type === 'recipeNode') &&
-      port.direction === 'input' &&
-      port.port.amount > 0 &&
-      port.port.consumable !== false &&
-      port.port.probability !== 0 &&
-      (draft.ports[portKey(port.nodeId, port.portId)]?.semantics.kind ?? 'flow') === 'flow',
-  )
   /**
    * Resolve a machine name, node label or fallback ID.
    * @param id - Canvas node instance ID.
@@ -250,16 +242,6 @@ export function NetworkConfigurationEditor({
       ))
   }
 
-  const suppliedInputs = filteredPorts.filter(port => recipeInputs.includes(port))
-  const otherInputs = filteredPorts.filter(
-    port =>
-      !recipeInputs.includes(port) &&
-      port.direction === 'input' &&
-      nodes.some(node => node.id === port.nodeId && node.type === 'recipeNode'),
-  )
-  const remainingPorts = filteredPorts.filter(
-    port => !suppliedInputs.includes(port) && !otherInputs.includes(port),
-  )
   const optimizationPorts = filteredPorts.filter(port => {
     const boundary = draft.ports[portKey(port.nodeId, port.portId)]?.boundary
     return (
@@ -438,44 +420,16 @@ export function NetworkConfigurationEditor({
               />
             ))}
           {(nodeId || section === 'boundaries') && (
-            <>
-              {suppliedInputs.length > 0 && (
-                <section className={styles.group}>
-                  <header className={styles.groupHeader}>
-                    <h3>{t('canvas.input_supply')}</h3>
-                    <button
-                      title={t('canvas.only_unconnected_ordinary_inputs_without_conditions_are')}
-                      onClick={() =>
-                        setDraft(previous =>
-                          supplyUnconnectedInputs(suppliedInputs, visibleNodes, edges, previous),
-                        )
-                      }
-                    >
-                      {t(
-                        nodeId
-                          ? 'canvas.provide_sufficient_supply_to_unconnected_inputs'
-                          : 'settings.supplyVisible',
-                      )}
-                    </button>
-                  </header>
-                  {renderPorts(suppliedInputs)}
-                </section>
-              )}
-              {otherInputs.length > 0 && (
-                <section className={styles.group}>
-                  <h3>{t('settings.otherPorts')}</h3>
-                  {renderPorts(otherInputs)}
-                </section>
-              )}
-              {remainingPorts.length > 0 && (
-                <section className={styles.group}>
-                  <h3>
-                    {t(focused?.type === 'recipeNode' ? 'settings.outputs' : 'settings.boundaries')}
-                  </h3>
-                  {renderPorts(remainingPorts)}
-                </section>
-              )}
-            </>
+            <PlanningBoundarySections
+              ports={filteredPorts}
+              nodes={visibleNodes}
+              policies={draft.ports}
+              focusedType={focused?.type}
+              renderPorts={renderPorts}
+              onSupply={ports =>
+                setDraft(previous => supplyUnconnectedInputs(ports, visibleNodes, edges, previous))
+              }
+            />
           )}
           {nodeId ? (
             <>
