@@ -128,6 +128,11 @@ const nodeBase = {
   style: z.record(z.string(), z.unknown()).optional(),
   className: z.string().optional(),
 }
+/**
+ * Use the supplied mode validator for the compact endpoint schema.
+ * @param mode - Schema describing the endpoint's allowed modes.
+ * @returns A strict schema for persisted endpoint data.
+ */
 const endpoint = (mode: z.ZodType) =>
   z
     .object({
@@ -343,6 +348,11 @@ export function encodeCanvasDocument(document: ParsedCanvasDocument): PersistedC
     const fixedKeys = new Set(
       [...fixed.utilityInputs, ...fixed.utilityOutputs].map(port => port._uid),
     )
+    /**
+     * Check whether a utility port must be saved separately from generated ports.
+     * @param port - Utility port in the recipe.
+     * @returns Whether the port has no known generated utility key.
+     */
     const isCustomUtility = (port: Resource) => port._uid === undefined || !fixedKeys.has(port._uid)
     const utilityInputs = recipe.base_utility_inputs.filter(isCustomUtility)
     const utilityOutputs = recipe.base_utility_outputs.filter(isCustomUtility)
@@ -537,12 +547,20 @@ export function decodeCanvasDocument(input: unknown) {
       throw new Error(`Duplicate modifier instance identity: ${id}`)
     const type = getRecipeTypeDefinition(definition.recipe_type_id)
     if (
-      type.default_modifiers?.some(
+      type.default_modifiers.some(
         required =>
           !instance.active_modifiers.some(modifier => modifier.definition_id === required),
       )
     )
       throw new Error(`Missing required modifier: ${id}`)
+    /**
+     * Assign saved IDs to ports in template order and mark utility ports.
+     * @param ports - Template ports to restore.
+     * @param ids - Persisted IDs in the same order.
+     * @param utility - Whether to mark the restored ports as utility ports.
+     * @returns The ports with restored identities.
+     * @throws Error when the number of ports and IDs differs.
+     */
     const attach = (ports: Definition['inputs'], ids: string[], utility = false): Resource[] => {
       if (ports.length !== ids.length) throw new Error(`Port identity count mismatch: ${id}`)
       return ports.map((port, index) => ({
@@ -561,6 +579,11 @@ export function decodeCanvasDocument(input: unknown) {
       fixedKeys.some(key => !Object.hasOwn(instance.portIds.fixed, key))
     )
       throw new Error(`Fixed port identity mismatch: ${id}`)
+    /**
+     * Reapply per-instance overrides and identities to generated utility ports.
+     * @param ports - Utility ports produced by the recipe type.
+     * @returns The generated ports with their saved overrides and IDs.
+     */
     const fixedPorts = (ports: FixedUtilityPort[]) =>
       ports.map(port => ({
         ...port,

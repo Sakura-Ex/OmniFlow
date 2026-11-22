@@ -9,8 +9,8 @@ import { edgeRepairWarnings, type ParsedCanvasDocument } from './canvasDocument'
  */
 function localizePortIssues(edge: ParsedCanvasDocument['ui']['edges'][number], detail: string) {
   const keys = ['domain.missingPort', 'domain.ambiguousPort'] as const
-  const source = { value: `${edge.source}/${edge.sourceHandle}` }
-  const target = { value: `${edge.target}/${edge.targetHandle}` }
+  const source = { value: `${edge.source}/${String(edge.sourceHandle)}` }
+  const target = { value: `${edge.target}/${String(edge.targetHandle)}` }
 
   for (const key of keys) {
     if (detail === t(key, source, 'en')) return t(key, source)

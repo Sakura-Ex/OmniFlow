@@ -15,7 +15,7 @@ import type { GraphNode as Node } from '@/common/types/graphNode'
 import type { RecipeNodeData } from '@/common/types/recipe'
 import type { Resource } from '@/common/types/resource'
 import type { ResourceCategoryDef, ResourceEntry, UnitOverride } from '@/common/types/registry'
-import type { UnitSnapshot } from '@/common/types/units'
+import type { UnitExpression, UnitSnapshot } from '@/common/types/units'
 import { NODE_DISPLAY_MODES, type NodeDisplayMode } from '@/common/types/nodeDisplay'
 import { UnitSnapshotSchema } from '@/common/schemas/units.schema'
 import { RecipeNodeDataSchema } from '@/common/schemas/recipe.schema'
@@ -144,17 +144,26 @@ export function validateCanvasDocument(input: unknown): {
   const registry = parsed.registry
   validateResourceRegistryIdentity(registry)
   const environment = structuredClone(parsed.environment) as UnitSnapshot
+  const resolvedPorts: { unit: UnitExpression; displayUnit?: UnitExpression }[] = []
+  /**
+   * Check that a persisted port has an identity and resolve its resource unit.
+   * @param resource - Persisted resource port to validate.
+   * @returns The port with an explicit unit, using the registry defaults when needed.
+   * @throws Error when the port has no persisted identity.
+   */
   const validatePort = <T extends Resource>(resource: T): T => {
     if (!resource.portId) throw new Error('Missing persisted port identity')
     const label =
       registry.overrides[buildResourceId(resource.category, resource.id)]?.unit_override ??
       registry.categories[resource.category]?.base_unit
-    return {
+    const resolved = {
       ...resource,
       unit:
         resource.unit ??
         (label ? legacyUnit(label) : defaultResourceUnit(resource.category, resource.id)),
     }
+    resolvedPorts.push(resolved)
+    return resolved
   }
   const recipes: Record<string, RecipeNodeData> = {}
   for (const [id, recipe] of Object.entries(parsed.domain.recipes)) {
@@ -210,27 +219,10 @@ export function validateCanvasDocument(input: unknown): {
     }
   })
   const units = new UnitSystem(environment)
-  const validateUnits = (port: Resource) => {
-    const rate = units.rateQuantity(1, port.unit!, 'rate_per_sec', 1).unit
+  // Check dimensions once every node and persisted port identity has been validated.
+  for (const port of resolvedPorts) {
+    const rate = units.rateQuantity(1, port.unit, 'rate_per_sec', 1).unit
     if (port.displayUnit) units.expression(port.displayUnit).conversionScale(rate)
-  }
-  for (const recipe of Object.values(recipes)) {
-    for (const group of [
-      'inputs',
-      'outputs',
-      'base_inputs',
-      'base_outputs',
-      'base_utility_inputs',
-      'base_utility_outputs',
-    ] as const) {
-      for (const port of recipe[group] ?? []) validateUnits(port)
-    }
-  }
-  for (const node of nodes) {
-    if (node.type === 'splitterNode')
-      for (const port of [node.data.input, ...node.data.outputs]) validateUnits(port)
-    // Endpoint ports have already passed the required array parse above.
-    else if (node.type !== 'recipeNode') for (const port of node.data.ports!) validateUnits(port)
   }
   const graph = normalizeGraph(nodes, parsed.ui.edges, recipes)
   return {

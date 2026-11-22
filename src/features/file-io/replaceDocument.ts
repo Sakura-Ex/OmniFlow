@@ -59,7 +59,7 @@ export function replaceDocument(
   setNetworkConfiguration(document.networkConfiguration)
   adapters.setNodes(nodes)
   adapters.setEdges(document.ui.edges)
-  setGroups(document.ui.groups ?? [])
+  setGroups(document.ui.groups)
   useNodeDisplayStore.getState().restoreMode(document.ui.nodeDisplayMode)
   return nodes
 }
