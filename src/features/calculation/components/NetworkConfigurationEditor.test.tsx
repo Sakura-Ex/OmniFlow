@@ -177,6 +177,40 @@ it.each([
   },
 )
 
+it('edits the document machine objective independently from port objectives', () => {
+  open('embedded', 'document')
+  click(button(t('settings.optimization')))
+  const toggleLabel = t('canvas.customize_the_priority_of_minimizing_machine_operation')
+  const label = fixtureValue(
+    Array.from(document.querySelectorAll('label')).find(item => item.textContent === toggleLabel),
+  )
+  const toggle = required<HTMLInputElement>('input[type="checkbox"]')
+  expect(toggle.closest('label')).toBe(label)
+  const group = fixtureValue(label.closest('section') ?? undefined)
+  const before = useCanvasStore.getState().networkConfiguration
+  expect(toggle.checked).toBe(true)
+  click(toggle)
+  expect(group.querySelector('input[type="number"]')).toBeNull()
+  expect(document.querySelector('section[aria-label="plate · t"]')).not.toBeNull()
+  expect(useCanvasStore.getState().networkConfiguration).toBe(before)
+  click(button(t('settings.apply')))
+  expect(useCanvasStore.getState().networkConfiguration.minimizeMachines).toBeUndefined()
+  click(toggle)
+  const fields = Array.from(group.querySelectorAll<HTMLInputElement>('input[type="number"]'))
+  expect(fields.map(input => input.value)).toEqual(['1', '1', '1'])
+  change(fixtureValue(fields[0]), '0')
+  change(fixtureValue(fields[1]), '0.5')
+  change(fixtureValue(fields[2]), '0')
+  click(button(t('settings.apply')))
+  expect(commit).toHaveBeenCalledTimes(1)
+  change(fixtureValue(fields[2]), '3')
+  click(button(t('settings.apply')))
+  const saved = useCanvasStore.getState().networkConfiguration
+  expect(saved.minimizeMachines).toEqual({ priority: 0, weight: 0.5, scale: 3 })
+  expect(saved.ports).toEqual(before.ports)
+  expect(commit).toHaveBeenCalledTimes(2)
+})
+
 it('edits machine counts and a fractional operating limit in the whole document', () => {
   open('embedded', 'document')
   click(button(t('settings.machines')))

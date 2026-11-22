@@ -25,6 +25,7 @@ import {
 } from '../planningDraft'
 import { PlanningPortRow, type PlanningPortView } from './PlanningPortRow'
 import { PlanningMachineSection } from './PlanningMachineSection'
+import { PlanningOptimizationSection } from './PlanningOptimizationSection'
 import { PlanningBoundarySections } from './PlanningBoundarySections'
 import { supplyUnconnectedInputs } from '../inputSupply'
 import modal from '@/common/components/Modal.module.css'
@@ -271,59 +272,26 @@ export function NetworkConfigurationEditor({
           ))}
     </>
   )
-  const { minimizeMachines } = draft
   const optimization = (
-    <>
-      {!nodeId && (
-        <section className={styles.group}>
-          {' '}
-          <label className={styles.check}>
-            <input
-              type="checkbox"
-              checked={Boolean(minimizeMachines)}
-              onChange={event => {
-                const policy = event.target.checked
-                  ? { priority: 1, weight: 1, scale: 1 }
-                  : undefined
-                setDraft(previous => ({ ...previous, minimizeMachines: policy }))
-              }}
-            />
-            {t('canvas.customize_the_priority_of_minimizing_machine_operation')}
-          </label>
-          {minimizeMachines && (
-            <div className={styles.fields}>
-              {(['priority', 'weight', 'scale'] as const).map(field => (
-                <label key={field}>
-                  {
-                    {
-                      priority: t('canvas.priority_lower_first'),
-                      weight: t('canvas.weight'),
-                      scale: t('canvas.normalization_scale'),
-                    }[field]
-                  }
-                  <input
-                    type="number"
-                    value={minimizeMachines[field]}
-                    onChange={event => {
-                      const next = Number(event.target.value)
-                      setDraft(previous =>
-                        previous.minimizeMachines
-                          ? {
-                              ...previous,
-                              minimizeMachines: { ...previous.minimizeMachines, [field]: next },
-                            }
-                          : previous,
-                      )
-                    }}
-                  />
-                </label>
-              ))}
-            </div>
-          )}
-        </section>
-      )}
+    <PlanningOptimizationSection
+      documentWide={!nodeId}
+      policy={draft.minimizeMachines}
+      onToggle={enabled =>
+        setDraft(previous => ({
+          ...previous,
+          minimizeMachines: enabled ? { priority: 1, weight: 1, scale: 1 } : undefined,
+        }))
+      }
+      onEdit={(field, value) =>
+        setDraft(previous =>
+          previous.minimizeMachines
+            ? { ...previous, minimizeMachines: { ...previous.minimizeMachines, [field]: value } }
+            : previous,
+        )
+      }
+    >
       {renderPorts(optimizationPorts, 'optimization')}
-    </>
+    </PlanningOptimizationSection>
   )
   return (
     <div className={contained ? styles.embeddedHost : modal.overlay}>
