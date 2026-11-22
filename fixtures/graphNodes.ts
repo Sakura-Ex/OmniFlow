@@ -2,6 +2,7 @@ import type { GraphNode, GraphNodeOf } from '@/common/types/graphNode'
 import { assertRecipeNodeData } from '@/common/schemas/recipe.schema'
 import type { EndpointPort } from '@/common/types/recipe'
 
+/** Graph fixture source or target containing an editable port list. */
 type EndpointWithPorts = (GraphNodeOf<'sourceNode'> | GraphNodeOf<'targetNode'>) & { data: { ports: EndpointPort[] } }
 
 /** Narrow endpoint declarations without copying their mutable fixture data. */
