@@ -26,7 +26,15 @@ export function ProblemBrowser({
   onTrial,
 }: {
   openRequest: number
+  /**
+   * Locate the canvas elements described by a diagnostic.
+   * @param evidence - Evidence attached to the diagnostic.
+   */
   onLocate: (evidence: Partial<ProblemLocation>) => void
+  /**
+   * Open a constraint trial from an eligible diagnostic.
+   * @param id - Identifier of the diagnostic’s target.
+   */
   onTrial?: (id?: string) => void
 }) {
   const { t } = useTranslation()
@@ -56,6 +64,11 @@ export function ProblemBrowser({
     }
   }, [openRequest])
   if (!hasEvidence && !openRequest) return null
+  /**
+   * Check whether the current filter includes a diagnostic category.
+   * @param kind - Diagnostic category to test.
+   * @returns Whether the filter matches the category or shows every category.
+   */
   const shown = (kind: string) => filter === 'all' || filter === kind
   const hasFiltered =
     (shown('structure') && issues.length) ||

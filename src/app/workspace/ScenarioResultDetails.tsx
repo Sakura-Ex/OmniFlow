@@ -30,12 +30,34 @@ export function ScenarioResultDetails({
     [baseline, candidate],
   )
   const formatter = createQuantityFormatter(locale)
+  /**
+   * Format a comparison quantity for the active locale.
+   * @param value - Numeric value to display.
+   * @returns Localized number or the translated unknown label.
+   */
   const number = (value: number | null | undefined) =>
     value == null ? t('scenario.unknown') : formatter(value)
+  /**
+   * Look up a node’s display name in a comparison result.
+   * @param calculation - Calculation result containing node labels.
+   * @param nodeId - Canvas node identifier.
+   * @returns Recipe machine name, or the node identifier when no machine name is available.
+   */
   const name = (calculation: ScenarioCalculation, nodeId: string | undefined) =>
     nodeId ? calculation.model.recipeDefinitions[nodeId]?.machine_name || nodeId : ''
+  /**
+   * Display a node rename when both sides provide different names.
+   * @param before - Display name from the baseline side.
+   * @param after - Display name from the comparison side.
+   * @returns Shared or sole available name, or both names joined by a change arrow.
+   */
   const names = (before: string, after: string) =>
     before === after || !after ? before : !before ? after : `${before} → ${after}`
+  /**
+   * Render the quantity and unit for one side of a comparison row.
+   * @param side - Quantity information for that side.
+   * @returns Rendered quantity and unit, or the translated absent label.
+   */
   const quantityCell = (side: (typeof quantities)[number]['baseline']) => {
     if (!side) return t('scenario.absent')
     const unit =
@@ -112,6 +134,11 @@ export function ScenarioResultDetails({
                     'utilization',
                   ] as const
                 ).map(metric => {
+                  /**
+                   * Format an optional result value for display.
+                   * @param value - Numeric value, when available.
+                   * @returns Localized metric value or the unknown label.
+                   */
                   const display = (value: number | null | undefined) =>
                     value == null
                       ? t('scenario.unknown')

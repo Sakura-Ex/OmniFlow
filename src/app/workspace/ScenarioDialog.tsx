@@ -33,8 +33,18 @@ export function ScenarioDialog({
   onClose,
   onApply,
 }: {
+  /**
+   * Request draft authorization before applying a scenario.
+   * @param action - Apply action awaiting authorization.
+   * @param cancel - Optional callback when the request is cancelled.
+   */
   request: (action: () => void, cancel?: () => void) => void
+  /** Close the scenario comparison dialog. */
   onClose: () => void
+  /**
+   * Replace the workspace with the selected scenario snapshot.
+   * @param snapshot - Scenario snapshot selected for applying.
+   */
   onApply: (snapshot: ScenarioSnapshot) => void
 }) {
   const { t } = useTranslation()
@@ -75,6 +85,7 @@ export function ScenarioDialog({
   }, [])
   // Invalidate reads and abort comparison work before releasing the modal and restoring focus.
   const { ref: dialog, onCancel } = useModalDialog({
+    /** Cancel the comparison and close the scenario dialog. */
     onRequestClose: () => {
       if (!busy) onClose()
     },
@@ -101,12 +112,17 @@ export function ScenarioDialog({
     }
     return names
   }, [baseline, candidate])
+  /** Abort the active scenario comparison. */
   const cancelCalculation = () => {
     ++calculation.current.generation
     calculation.current.controller?.abort()
     setRunning(false)
     setResult(null)
   }
+  /**
+   * Compare the selected scenario against the captured current document.
+   * @returns Promise that settles after publishing the comparison result or error.
+   */
   const runComparison = async () => {
     if (!baseline || !candidate) return
     const generation = ++calculation.current.generation
@@ -121,7 +137,16 @@ export function ScenarioDialog({
         candidate: scenarioCalculationInput(candidate, 'candidate'),
         requestPrefix: generateId(),
         budgetMs: 10000,
+        /**
+         * Check whether this comparison still owns the active request.
+         * @returns Whether the dialog is active and the comparison generation still matches.
+         */
         isCurrent: () => generation === calculation.current.generation && lifetime.current.active,
+        /**
+         * Calculate the submitted scenario under the current comparison request.
+         * @param submitted - Scenario input to calculate.
+         * @returns Promise for the solver response under the comparison's abort signal.
+         */
         solve: submitted => requestCalculation(submitted, { signal: controller.signal }),
       })
       if (generation === calculation.current.generation && lifetime.current.active)
@@ -134,6 +159,7 @@ export function ScenarioDialog({
         setRunning(false)
     }
   }
+  /** Apply the chosen scenario after draft authorization. */
   const apply = () => {
     if (!candidate || busy || running) return
     const selected = candidate
@@ -146,6 +172,7 @@ export function ScenarioDialog({
       }
     }, onClose)
   }
+  /** Save the current scenario using the entered name. */
   const persist = async () => {
     cancelCalculation()
     ++lifetime.current.read
@@ -171,6 +198,11 @@ export function ScenarioDialog({
       if (lifetime.current.active) setBusy(false)
     }
   }
+  /**
+   * Build a display label for a scenario snapshot.
+   * @param snapshot - Snapshot to summarize.
+   * @returns Snapshot name followed by its creation date and time.
+   */
   const label = (snapshot: ScenarioSnapshot) =>
     `${snapshot.name} · ${new Date(snapshot.createdAt).toLocaleString()}`
   return (

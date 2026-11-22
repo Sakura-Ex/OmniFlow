@@ -7,6 +7,11 @@ import { compilerFixture } from '../../../fixtures/compiler/cases'
 import responses from '../../../fixtures/diagnostics/responses.json'
 import { ParameterScanResults } from './ParameterScanResults'
 
+/**
+ * Build a solved scan sample from a numeric value.
+ * @param value - Value chosen for this test case.
+ * @returns Solver result shaped as a scan sample.
+ */
 const sample = (value: number) => {
   const input = compilerFixture(),
     model = compileNetwork(input)
@@ -14,6 +19,11 @@ const sample = (value: number) => {
   response.solution!.values = model.request.variables.map((_, column) => value + column * 10)
   return { status: response.status, value, input, model, response }
 }
+/**
+ * Build a completed parameter scan from the supplied sample points.
+ * @param points - Sample points to include in the completed scan.
+ * @returns Completed scan result for the supplied points.
+ */
 const run = (points: ParameterScanRun['points']): ParameterScanRun => ({
   status: 'complete',
   parameter: { kind: 'operation', nodeId: 'r' },

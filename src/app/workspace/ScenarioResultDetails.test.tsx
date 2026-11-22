@@ -7,6 +7,12 @@ import { compilerFixture } from '../../../fixtures/compiler/cases'
 import responses from '../../../fixtures/diagnostics/responses.json'
 import { ScenarioResultDetails } from './ScenarioResultDetails'
 
+/**
+ * Build a calculation result for the scenario comparison fixtures.
+ * @param model - Compiled fixture model.
+ * @param operation - Operation value in the scenario fixture.
+ * @returns Calculated scenario result for comparison.
+ */
 const scenario = (model: CompiledNetwork, operation = 10) => {
   const response = LPResponseSchema.parse(fixtureValue(responses[0]).response)
   const solution = fixtureValue(response.solution ?? undefined)

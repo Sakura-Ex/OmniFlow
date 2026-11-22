@@ -15,6 +15,10 @@ interface PanelTabsProps<T extends string> {
   label: string
   items: PanelTab<T>[]
   value: T
+  /**
+   * Report the tab chosen by the user.
+   * @param value - Value associated with the selected tab.
+   */
   onChange: (value: T) => void
   trailing?: ReactNode
 }

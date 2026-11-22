@@ -11,6 +11,7 @@ interface WorkspaceBrowserProps
   extends ComponentProps<typeof ObjectBrowser>, ComponentProps<typeof RecipeLibraryPanel> {
   open: boolean
   generation: number
+  /** Close the workspace browser from either the Objects or Recipe Library tab. */
   onClose: () => void
 }
 

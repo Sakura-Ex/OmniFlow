@@ -36,8 +36,14 @@ export function RecoverySnapshotsDialog({
 }: {
   request: RequestDocumentEdit
   operationSignal?: AbortSignal
+  /** Read the active document session token. */
   getDocumentIdentity: () => unknown
+  /**
+   * Replace the current workspace with the recovered document.
+   * @param document - Document decoded from the recovery snapshot.
+   */
   onApply: (document: PersistedCanvasDocument) => void
+  /** Close the recovery snapshot picker. */
   onClose: () => void
 }) {
   const { t, locale } = useTranslation()
@@ -56,6 +62,10 @@ export function RecoverySnapshotsDialog({
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  /**
+   * Read the available recovery records and their display metadata.
+   * @returns Promise that settles after publishing the current list or its error.
+   */
   const readRecords = () => {
     const state = lifetime.current,
       read = ++state.read
@@ -73,6 +83,7 @@ export function RecoverySnapshotsDialog({
         if (state.active && read === state.read) setLoading(false)
       })
   }
+  /** Reload recovery records and clear the previous load error. */
   const refresh = () => {
     setLoading(true)
     setError('')
@@ -93,17 +104,31 @@ export function RecoverySnapshotsDialog({
   }, [])
   // Owner invalidation precedes modal cleanup; draft cancellation can yield focus without a render.
   const { ref: dialog, onCancel } = useModalDialog({
+    /** Close the recovery picker through its current cancellation rules. */
     onRequestClose: () => {
       if (!lifetime.current.busy) onClose()
     },
+    /**
+     * Restore focus to the prior element or recovery fallback.
+     * @param previous - Element focused before the picker opened.
+     * @returns Previous focus target if the dialog still owns restoration, otherwise null.
+     */
     restoreFocus: previous => (lifetime.current.restoreFocus ? previous : null),
   })
   const selected = records.find(record => record.id === selectedId)
+  /**
+   * Select a recovery snapshot for preview and possible restore.
+   * @param id - Recovery record identifier.
+   */
   const select = (id: string) => {
     lifetime.current.selected = id
     setSelectedId(id)
     setError('')
   }
+  /**
+   * Return to the editor after a recovery request is cancelled.
+   * @param reason - Edit guard cancellation reason.
+   */
   const returnToEditor = (reason: DocumentEditCancellation = 'cancelled') => {
     if (
       !lifetime.current.active ||
@@ -116,6 +141,7 @@ export function RecoverySnapshotsDialog({
     dialog.current?.close()
     onClose()
   }
+  /** Start recovery for the selected snapshot, with verification before applying it. */
   const restore = () => {
     if (!selected || lifetime.current.busy) return
     const source = selected,
@@ -144,6 +170,10 @@ export function RecoverySnapshotsDialog({
         setLoading(false)
         const operation = ++state.operation,
           identity = getDocumentIdentity()
+        /**
+         * Check whether the restore request and its selected snapshot are still current.
+         * @returns Whether the request, selection, document session, and target document still match.
+         */
         const valid = () =>
           !operationSignal?.aborted &&
           state.active &&
@@ -151,9 +181,14 @@ export function RecoverySnapshotsDialog({
           state.selected === source.id &&
           identity === getDocumentIdentity() &&
           documentKey(captureDocument()) === baseline
+        /** Reject recovery when the selection or active document no longer matches. */
         const verify = () => {
           if (!valid()) throw new Error(t('recovery.changed'))
         }
+        /**
+         * Read the source selected for restoring the document.
+         * @returns Fresh recovery record verified against the captured source key.
+         */
         const readSource = async () => {
           const fresh = await getDocumentRecovery(source.id)
           verify()
@@ -161,12 +196,21 @@ export function RecoverySnapshotsDialog({
             throw new Error(t('recovery.sourceChanged'))
           return fresh
         }
+        /**
+         * Apply the decoded document after the final identity check.
+         * @returns Promise that settles after the authorized restore operation.
+         */
         const apply = async () => {
           const result = await runAuthorizedDocumentOperation(request, {
             signal: operationSignal
               ? AbortSignal.any([operationSignal, operationLifetime.current.signal])
               : operationLifetime.current.signal,
             verify,
+            /**
+             * Read and validate the snapshot before handing off a synchronous restore.
+             * @param ready - Callback accepting the prepared restore.
+             * @returns Promise that settles once the verified restore callback is ready.
+             */
             prepare: async ready => {
               const fresh = await readSource()
               ready(() => {
@@ -208,6 +252,11 @@ export function RecoverySnapshotsDialog({
         : operationLifetime.current.signal,
     )
   }
+  /**
+   * Format a recovery snapshot timestamp for the active locale.
+   * @param value - Persisted timestamp.
+   * @returns Localized date and time.
+   */
   const date = (value: string) => new Date(value).toLocaleString(locale)
   return (
     <dialog

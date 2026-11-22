@@ -48,20 +48,45 @@ export function ParameterScanResults({ result }: { result: ParameterScanRun }) {
   ]
   const selectedKey = choices.some(choice => choice.key === selected) ? selected : choices[0]?.key
   const formatter = createQuantityFormatter(locale)
+  /**
+   * Format a scan result number for the current locale.
+   * @param value - Numeric quantity to render.
+   * @returns Localized number or the translated unknown label.
+   */
   const number = (value: number | null | undefined) =>
     value == null ? t('scenario.unknown') : formatter(value)
+  /**
+   * Resolve the displayed symbol for a scan result unit.
+   * @param value - Unit code to look up.
+   * @returns Unit symbol or localized unit label.
+   */
   const unit = (value: string | undefined) =>
     value === 'operating_equivalent'
       ? t('problem.equivalentMachines')
       : (value ?? t('problem.unknownUnit'))
+  /**
+   * Build a display label for the selected scan quantity.
+   * @param quantity - Definition of the measured quantity.
+   * @returns Label combining the available quantity name, kind, and resource.
+   */
   const label = (quantity: (typeof choices)[number]) =>
     [quantity.name, t(`trial.quantityKind.${quantity.kind}`), quantity.resourceId]
       .filter(Boolean)
       .join(' · ')
+  /**
+   * Resolve the localized status of a scan sample.
+   * @param sample - Sample result to label.
+   * @returns Localized solver or input validation status.
+   */
   const status = (sample: (typeof samples)[number]) =>
     sample.point.status === 'invalid_input'
       ? t('scan.invalidInput')
       : t(`trial.status.${sample.point.status}`)
+  /**
+   * Format the selected quantity for a scan sample.
+   * @param sample - Sample result whose value should be displayed.
+   * @returns Formatted sample value followed by its display unit.
+   */
   const value = (sample: (typeof samples)[number]) =>
     `${number(sample.point.value)} ${unit(result.unit)}`
   return (

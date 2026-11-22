@@ -47,14 +47,45 @@ const actions = () => ({
 })
 const initial = useCanvasStore.getState()
 const locale = getLocale()
+/**
+ * Find the workspace browser tab for the requested view.
+ * @param value - Value chosen for this test case.
+ * @returns Tab button for the given view.
+ */
 const tab = (value: string) => required<HTMLButtonElement>(`#workspace-browser-tab-${value}`)
+/**
+ * Find the workspace browser panel for the requested view.
+ * @param value - Value chosen for this test case.
+ * @returns Panel element for the given view.
+ */
 const panel = (value: string) => required<HTMLDivElement>(`#workspace-browser-panel-${value}`)
+/**
+ * Find the canvas object search field.
+ * @returns Search input for canvas objects.
+ */
 const objectSearch = () =>
   required<HTMLInputElement>(`[aria-label="${t('workspace.searchObjects')}"]`)
+/**
+ * Find the recipe library search field.
+ * @returns Search input for recipe library entries.
+ */
 const librarySearch = () =>
   required<HTMLInputElement>('#workspace-browser-panel-recipes input[type="search"]')
+/**
+ * Find the checkbox on a library recipe card.
+ * @returns Selection checkbox in the recipe card.
+ */
 const recipeChoice = () => required<HTMLInputElement>('label:has(strong) input[type="checkbox"]')
+/**
+ * Find a button by its accessible label.
+ * @param label - Visible or accessible label to match.
+ * @returns Button with the requested accessible label.
+ */
 const labeled = (label: string) => required<HTMLButtonElement>(`button[aria-label="${label}"]`)
+/**
+ * Wait for the problem browser filter controls to become available.
+ * @returns Promise that settles once the browser's controls are enabled.
+ */
 const idle = () =>
   eventually(() => expect(required<HTMLFieldSetElement>('section > fieldset').disabled).toBe(false))
 

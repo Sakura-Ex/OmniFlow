@@ -43,7 +43,12 @@ export function commitEndpointModeBatch(
     commit,
   }: {
     identity: unknown
+    /** Read the active document session token. */
     getDocumentIdentity: () => unknown
+    /**
+     * Commit authorized endpoint mode changes in history.
+     * @param action - Canvas mutation to record as one edit.
+     */
     commit: (action: () => void) => void
   },
 ):

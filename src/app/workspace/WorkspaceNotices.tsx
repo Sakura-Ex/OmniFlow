@@ -9,16 +9,21 @@ import styles from './Workspace.module.css'
 /** Presentation data and event capabilities supplied by the existing application owners. */
 type NoticeProps = Pick<ComponentProps<typeof ProblemBrowser>, 'onLocate' | 'onTrial'> & {
   pasteNotice: Pick<ResolvedClipboardPaste, 'addedUnits' | 'addedPrefixes'> | null
+  /** Dismiss the clipboard paste notice. */
   onDismissPasteNotice: () => void
   recoveryError: string | null
+  /** Retry writing the current document recovery snapshot. */
   onRetryRecovery: () => void
   layoutFailure: LayoutFailure | null
+  /** Dismiss the layout failure notice. */
   onClearLayoutFailure: () => void
   hasProblemLocation: boolean
   locatedNodeCount: number
   locatedEdgeCount: number
+  /** Remove the active problem location highlight. */
   onClearProblemLocation: () => void
   canReturn: boolean
+  /** Return to the viewport saved before inspection. */
   onReturnView: () => void
   problemBrowserRequest: number
 }
