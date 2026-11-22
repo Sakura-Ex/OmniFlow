@@ -6,6 +6,11 @@ it.each([
   JSON.parse('{"__proto__":{"toString":"retained"},"constructor":1,"a":null}') as unknown,
   { z: { b: 0, a: false }, a: [null, { y: '', x: [1, 2] }] },
 ])('preserves deterministic JSON identity across reversed object insertion order', value => {
+  /**
+   * Reverse object key order recursively while preserving the order of array elements.
+   * @param input - JSON-compatible value to transform.
+   * @returns Equivalent value whose objects have reversed key order.
+   */
   const reverseObjects = (input: unknown): unknown => {
     if (input === null || typeof input !== 'object') return input
     if (Array.isArray(input)) return input.map(reverseObjects)

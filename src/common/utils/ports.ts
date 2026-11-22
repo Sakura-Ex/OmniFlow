@@ -15,17 +15,34 @@ type Identified<T extends IdentifiedPort> = {
  * @param ports - Independent ports to inspect.
  * @param scope - Stable migration namespace for missing identities.
  * @param used - Port identities already used within this node.
+ * @throws Error if a supplied port identifier is already used in the node.
  */
 export function identifyPorts<I extends IdentifiedPort, O extends IdentifiedPort>(
   ports: [I, ...O[]],
   scope: string,
   used?: Set<string>,
 ): [Identified<I>, ...Identified<O>[]]
+/**
+ * Assign persistent node-local identifiers to a list of ports.
+ * @param ports - Ports to identify.
+ * @param scope - Scope used to generate fallback identities.
+ * @param used - Identifiers reserved by related ports.
+ * @returns Ports with effective identifiers.
+ * @throws Error if a supplied port identifier is already used in the node.
+ */
 export function identifyPorts<T extends IdentifiedPort>(
   ports: T[],
   scope: string,
   used?: Set<string>,
 ): Identified<T>[]
+/**
+ * Assign persistent node-local identifiers, preferring existing identity and then legacy identity.
+ * @param ports - Ports to identify.
+ * @param scope - Scope used to generate fallback identities.
+ * @param used - Reserved identifiers, updated with the identities assigned to these ports.
+ * @returns Ports with effective identifiers.
+ * @throws Error if a supplied port identifier is already used in the node.
+ */
 export function identifyPorts<T extends IdentifiedPort>(
   ports: T[],
   scope: string,
@@ -44,6 +61,7 @@ export function identifyPorts<T extends IdentifiedPort>(
  * Runtime access never falls back to resource identity.
  * @returns Persisted port identity.
  * @param port - Port with a persisted identity.
+ * @throws Error if the port has no persistent identifier.
  */
 export function portIdentity(port: IdentifiedPort): string {
   if (!port.portId) throw new Error('Port has no persistent identity')
