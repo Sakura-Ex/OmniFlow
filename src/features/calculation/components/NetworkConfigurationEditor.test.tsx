@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
 import { act } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { button, change, click, mount } from '../../../../tests/helpers/reactDom'
+import { button, change, click, mount, required } from '../../../../tests/helpers/reactDom'
+import { fixtureValue } from '../../../../fixtures/assertions'
 import { compilerFixture } from '../../../../fixtures/compiler/cases'
 import { DocumentEditProvider } from '@/common/components/DocumentEditContext'
 import { DraftStateContext } from '@/common/components/DraftStateContext'
 import { EditorDraftContext, type EditorDraft } from '@/common/components/EditorDraftContext'
 import { t } from '@/common/i18n'
+import { portKey } from '@/common/utils/portAddress'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
@@ -105,6 +107,92 @@ it.each(['modal', 'embedded', 'sidebar'] as const)(
     }
   },
 )
+
+it('applies and restores the addressed port policy through the network fields', () => {
+  const address = portKey('r', 'in')
+  const original = useCanvasStore.getState().networkConfiguration
+  useCanvasStore.getState().setNetworkConfiguration({
+    ...original,
+    ports: {
+      ...original.ports,
+      [address]: {
+        scopeId: 'site',
+        busId: 'main',
+        semantics: { kind: 'flow' },
+        boundary: { kind: 'source', capacity: 4 },
+      },
+    },
+  })
+  const before = useCanvasStore.getState().networkConfiguration
+  open()
+  const purpose = required<HTMLInputElement>(
+    `[role="combobox"][aria-label="${t('canvas.resourcePurposeForPort', { p0: 'ore' })}"]`,
+  )
+  const row = fixtureValue(purpose.closest('section') ?? undefined)
+  click(fixtureValue(row.closest('details')?.querySelector('summary') ?? undefined))
+  /** Select a purpose using the options presented by the live combobox.
+   * @param label - Visible purpose label.
+   */
+  const choose = (label: string) => {
+    click(purpose)
+    click(
+      fixtureValue(
+        Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).find(
+          item => item.textContent === label,
+        ),
+      ),
+    )
+  }
+  /** Resolve an input by its label within this port row.
+   * @param label - Visible input label.
+   * @returns The labelled field.
+   */
+  const field = (label: string) =>
+    fixtureValue(
+      Array.from(row.querySelectorAll('label'))
+        .find(item => item.textContent === label)
+        ?.querySelector('input') ?? undefined,
+    )
+  choose(t('canvas.shared_capacity'))
+  const capacity = field(t('canvas.available_capacity_standard_units'))
+  expect(capacity.value).toBe('0')
+  change(capacity, '-1')
+  click(button(t('settings.apply')))
+  expect(commit).not.toHaveBeenCalled()
+  expect(useCanvasStore.getState().networkConfiguration).toBe(before)
+  change(capacity, '2.75')
+  click(button(t('settings.apply')))
+  expect(useCanvasStore.getState().networkConfiguration.ports[address]).toEqual({
+    scopeId: 'site',
+    busId: 'main',
+    semantics: { kind: 'capacity', available: 2.75 },
+  })
+  choose(t('canvas.fixed_operating_state'))
+  change(field(t('canvas.actual_operating_state')), '-0.25')
+  change(field(t('canvas.minimum_requirement')), '-2')
+  change(field(t('canvas.minimum_requirement')), '')
+  change(field(t('canvas.maximum_requirement')), '0')
+  change(field(t('canvas.global_scope')), 'floor')
+  change(field(t('canvas.global_bus')), 'line')
+  click(button(t('settings.apply')))
+  expect(useCanvasStore.getState().networkConfiguration.ports[address]).toEqual({
+    scopeId: 'floor',
+    busId: 'line',
+    semantics: { kind: 'state', actual: -0.25, maximum: 0 },
+  })
+  choose(t('canvas.flow_conserved'))
+  click(button(t('settings.apply')))
+  expect(useCanvasStore.getState().networkConfiguration.ports[address]).toEqual({
+    scopeId: 'floor',
+    busId: 'line',
+    semantics: { kind: 'flow' },
+  })
+  click(fixtureValue(row.querySelector('button') ?? undefined))
+  expect(purpose.value).toBe(t('canvas.flow_conserved'))
+  click(button(t('settings.apply')))
+  expect(useCanvasStore.getState().networkConfiguration.ports).toEqual(original.ports)
+  expect(commit).toHaveBeenCalledTimes(4)
+})
 
 it('merges an authoritative concurrent edit when Apply precedes the next render', () => {
   open()

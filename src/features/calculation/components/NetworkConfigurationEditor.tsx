@@ -9,7 +9,7 @@ import { t, useTranslation } from '@/common/i18n'
 import { Icon } from '@/common/components/Icon'
 import { classNames } from '@/common/components/classNames'
 import { useState } from 'react'
-import { Combobox } from '@/common/components/Combobox'
+import { PortNetworkFields } from './PortNetworkFields'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { captureNetworkInput } from '@/features/canvas/networkInput'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
@@ -161,6 +161,16 @@ export function NetworkConfigurationEditor({
    */
   const patch = (key: string, value: NetworkPortConfiguration) =>
     setDraft(previous => ({ ...previous, ports: { ...previous.ports, [key]: value } }))
+  /** Restore the default policy for an addressed port or remove an obsolete entry.
+   * @param key - Encoded node and port address.
+   */
+  const restorePort = (key: string) => {
+    setDraft(previous => {
+      const ports = { ...previous.ports }
+      Reflect.deleteProperty(ports, key)
+      return { ...previous, ports }
+    })
+  }
   /** Refresh the draft and reset its status.
    * @param wasApplied - Whether the current baseline follows an accepted save.
    */
@@ -241,110 +251,6 @@ export function NetworkConfigurationEditor({
         ...(boundary.kind === 'delivery' ? { amount: amount(boundary.amount) } : {}),
       }
     }
-    const networkFields = (
-      <>
-        {' '}
-        <div className={styles.fields}>
-          <label>
-            {t('canvas.resource_purpose')}
-            <Combobox
-              aria-label={t('canvas.resourcePurposeForPort', { p0: port.port.id })}
-              value={value.semantics.kind}
-              onChange={selected =>
-                patch(key, {
-                  ...value,
-                  boundary: undefined,
-                  semantics:
-                    selected === 'capacity'
-                      ? { kind: 'capacity', available: 0 }
-                      : selected === 'state'
-                        ? { kind: 'state', actual: 0 }
-                        : { kind: 'flow' },
-                })
-              }
-              options={[
-                { value: 'flow', label: t('canvas.flow_conserved') },
-                { value: 'capacity', label: t('canvas.shared_capacity') },
-                { value: 'state', label: t('canvas.fixed_operating_state') },
-              ]}
-            />
-          </label>
-          {value.semantics.kind === 'capacity' && (
-            <label>
-              {t('canvas.available_capacity_standard_units')}
-              <input
-                type="number"
-                min="0"
-                step="any"
-                value={value.semantics.available}
-                onChange={event =>
-                  patch(key, {
-                    ...value,
-                    semantics: { kind: 'capacity', available: Number(event.target.value) },
-                  })
-                }
-              />
-            </label>
-          )}
-          {value.semantics.kind === 'state' &&
-            (['actual', 'minimum', 'maximum'] as const).map(field => (
-              <label key={field}>
-                {
-                  {
-                    actual: t('canvas.actual_operating_state'),
-                    minimum: t('canvas.minimum_requirement'),
-                    maximum: t('canvas.maximum_requirement'),
-                  }[field]
-                }
-                <input
-                  type="number"
-                  step="any"
-                  value={value.semantics.kind === 'state' ? (value.semantics[field] ?? '') : ''}
-                  onChange={event =>
-                    value.semantics.kind === 'state' &&
-                    patch(key, {
-                      ...value,
-                      semantics: {
-                        ...value.semantics,
-                        [field]:
-                          event.target.value === '' && field !== 'actual'
-                            ? undefined
-                            : Number(event.target.value),
-                      },
-                    })
-                  }
-                />
-              </label>
-            ))}
-          <label>
-            {t('canvas.global_scope')}
-            <input
-              value={value.scopeId}
-              onChange={event => patch(key, { ...value, scopeId: event.target.value })}
-            />
-          </label>
-          <label>
-            {t('canvas.global_bus')}
-            <input
-              value={value.busId}
-              onChange={event => patch(key, { ...value, busId: event.target.value })}
-            />
-          </label>
-        </div>
-        <button
-          className={styles.subtle}
-          onClick={() =>
-            setDraft(previous => {
-              const next = { ...previous.ports }
-              Reflect.deleteProperty(next, key)
-              return { ...previous, ports: next }
-            })
-          }
-        >
-          {t('canvas.restore_closed_port')}
-        </button>
-      </>
-    )
     return (
       <section
         key={key}
@@ -367,7 +273,12 @@ export function NetworkConfigurationEditor({
         </div>
         <div className={styles.portFields}>
           {view === 'network' ? (
-            networkFields
+            <PortNetworkFields
+              resourceId={port.port.id}
+              value={value}
+              onChange={next => patch(key, next)}
+              onRestore={() => restorePort(key)}
+            />
           ) : value.semantics.kind === 'flow' ? (
             <BoundaryEditor
               direction={port.direction}
@@ -447,17 +358,7 @@ export function NetworkConfigurationEditor({
           .map(key => (
             <p key={key}>
               {t('canvas.obsolete_configuration')} {key}{' '}
-              <button
-                onClick={() =>
-                  setDraft(previous => {
-                    const next = { ...previous.ports }
-                    Reflect.deleteProperty(next, key)
-                    return { ...previous, ports: next }
-                  })
-                }
-              >
-                {t('canvas.remove')}
-              </button>
+              <button onClick={() => restorePort(key)}>{t('canvas.remove')}</button>
             </p>
           ))}
     </>
