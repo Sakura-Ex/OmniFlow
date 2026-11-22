@@ -110,6 +110,12 @@ export function sameCalculationInputs(
 ): boolean {
   const [nodes, edges, recipes, configuration, environment] = next
   if (configuration !== previous[3] || environment !== previous[4]) return false
+  /**
+   * Compare serialized projections after filtering calculation-irrelevant fields.
+   * @param a - First projection to compare.
+   * @param b - Second projection to compare.
+   * @returns Whether the two filtered serializations match.
+   */
   const equalProjection = (a: unknown, b: unknown) =>
     JSON.stringify(a, calculationField) === JSON.stringify(b, calculationField)
   if (
@@ -168,6 +174,10 @@ export class CalculationSession {
     this.controller = new AbortController()
     return {
       signal: this.controller.signal,
+      /**
+       * Check that the captured generation still owns a live request.
+       * @returns Whether the generation remains current and its signal remains active.
+       */
       isCurrent: () => generation === this.generation && !this.controller?.signal.aborted,
     }
   }

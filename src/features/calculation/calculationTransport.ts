@@ -33,6 +33,7 @@ export async function requestCalculation(
   const controller = new AbortController()
   let submitted = false,
     cancelled = false
+  /** Request server cancellation once for a submitted calculation. */
   const cancelQueued = () => {
     if (!submitted || cancelled) return
     cancelled = true
@@ -48,6 +49,7 @@ export async function requestCalculation(
       }
     })()
   }
+  /** Abort the local request and attempt server cancellation if it was submitted. */
   const abort = () => {
     controller.abort(options.signal.reason)
     cancelQueued()

@@ -83,10 +83,19 @@ export function BoundaryEditor({
       : value && value.kind !== 'forbid_spill'
         ? value.cost
         : undefined
+  /**
+   * Update the objective fields supported by the current boundary role.
+   * @param next - Replacement objective, or undefined to clear the current role's objective.
+   */
   const setObjective = (next: Objective | undefined) => {
     if (!value || value.kind === 'forbid_spill') return
     onChange(value.kind === 'delivery' ? { ...value, objective: next } : { ...value, cost: next })
   }
+  /**
+   * Replace the boundary with defaults for the selected role.
+   * @param kind - Boundary role selected by the editor.
+   * @returns No value.
+   */
   const setKind = (kind: string) =>
     onChange(
       kind === 'source'

@@ -4,6 +4,12 @@ import { computeCapexList as compiledCapex } from './capEx'
 import { runModifierPipeline } from '@/features/modifier/modifier.pipeline'
 import type { CalculationNodeResult } from '@/common/types/api'
 
+/**
+ * Compile fixture recipes before computing their capital requirements.
+ * @param recipes - Recipe definitions keyed by machine node ID.
+ * @param results - Calculation results for the same machine IDs.
+ * @returns Compiled capital requirements for the known machine results.
+ */
 const computeCapexList = (
   recipes: Record<string, RecipeNodeData>,
   results: Record<string, CalculationNodeResult>,
@@ -88,6 +94,12 @@ it('does not borrow installed counts from another node matching a recipe templat
 })
 
 it('converts mixed prefixes before adding occupancy and rejects incompatible dimensions', () => {
+  /**
+   * Build a recipe with a reusable water input of the requested size.
+   * @param amount - Declared water input quantity per installed machine.
+   * @param prefixId - Optional prefix on the declared water unit.
+   * @returns Recipe fixture with one reusable water requirement.
+   */
   const water = (amount: number, prefixId?: string) => ({
     ...recipe,
     base_inputs: [

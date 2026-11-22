@@ -36,6 +36,10 @@ it('creates independently identified endpoints for repeated resources with prese
     allEdges: [],
     lastSystemInputs: { 'item:powder': 500 },
     lastSystemOutputs: {},
+    /**
+     * Generate deterministic sequential node IDs.
+     * @returns Next node ID in the fixture sequence.
+     */
     makeId: () => `node-${nextId++}`,
   })
   expect(result.nodesToAdd).toHaveLength(2)
@@ -61,6 +65,10 @@ const recipe: RecipeNodeData = {
   outputs: [{ portId: 'output', category: 'item', id: 'product', amount: 1 }],
   metadata: {},
 }
+/**
+ * Build an empty-graph endpoint-fill request for the fixture recipe.
+ * @returns Fresh fill inputs with no existing nodes or edges.
+ */
 const params = () => ({
   nodeId: 'r',
   recipeNodeData: structuredClone(recipe),
@@ -68,9 +76,18 @@ const params = () => ({
   allEdges: [],
   lastSystemInputs: {},
   lastSystemOutputs: {},
+  /**
+   * Supply a fresh UUID for each generated endpoint.
+   * @returns A unique identifier for the generated endpoint.
+   */
   makeId: () => crypto.randomUUID(),
   configuration: emptyNetworkConfiguration(),
 })
+/**
+ * Construct the fixture's shared-bus flow policy.
+ * @param boundary - Optional external boundary for the shared flow bus.
+ * @returns Flow policy with the fixture scope and bus.
+ */
 const policy = (boundary?: Boundary): NetworkPortConfiguration => ({
   scopeId: 'scope',
   busId: 'bus',

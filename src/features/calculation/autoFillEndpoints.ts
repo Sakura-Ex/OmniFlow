@@ -73,6 +73,11 @@ export function computeAutoFillEndpoints(params: ComputeAutoFillParams): AutoFil
 
   const units = new UnitSystem(params.environment ?? DEFAULT_UNIT_SNAPSHOT)
   const computed = runModifierPipeline(recipeNodeData, params.environment ?? DEFAULT_UNIT_SNAPSHOT)
+  /**
+   * Check whether a recipe port permits automatic endpoint creation.
+   * @param port - Normalized recipe port to inspect.
+   * @returns Whether the port allows automatic endpoint creation.
+   */
   const canFill = (port: NormalizedResource) => {
     const policy = params.configuration?.ports[portKey(nodeId, portIdentity(port))]
     return (

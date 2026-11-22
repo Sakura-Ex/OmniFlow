@@ -40,6 +40,11 @@ const nodes = [
   },
 ]
 const edges = [{ id: 'edge', source: 's', target: 't', sourceHandle: 'out', targetHandle: 'in' }]
+/**
+ * Configure boundary policies for the fixture endpoints.
+ * @param endpointNodes - Endpoint nodes whose configured ports should become boundaries.
+ * @returns Network configuration with a policy for each fixture port.
+ */
 const configuration = (endpointNodes = nodes) =>
   endpointNodes.reduce(
     (config, node) => configureEndpointPorts(config, node, DEFAULT_UNIT_SNAPSHOT),
@@ -270,6 +275,7 @@ describe('compiled result presentation', () => {
     ]
     const absent = { status: 'infeasible', solution: null, diagnostics } as LPResponse
     Object.defineProperty(model, 'ports', {
+      /** Fail if a no-solution response prepares port indexes. */
       get() {
         throw new Error('No-solution mapping must not prepare port indexes')
       },
@@ -338,6 +344,10 @@ describe('compiled result presentation', () => {
   })
 
   describe('invalid direct projection inputs', () => {
+    /**
+     * Compile the endpoints against their reconstructed policies.
+     * @returns Compiled fixture with the endpoints and their boundary columns.
+     */
     const endpointModel = () =>
       compileNetwork({
         nodes,
@@ -347,6 +357,11 @@ describe('compiled result presentation', () => {
         requestId: 'invalid-projection',
         documentRevision: 1,
       })
+    /**
+     * Create limit-reached evidence with the supplied solution values.
+     * @param values - Solver variable values in compiled column order.
+     * @returns Partial limit-reached response used by the projection test.
+     */
     const response = (values: number[]) =>
       ({
         status: 'limit_reached',

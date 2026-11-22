@@ -37,6 +37,12 @@ export function traceNetwork(
 ): NetworkTraceResult {
   const outgoing = new Map<string, Set<string>>(),
     incoming = new Map<string, Set<string>>()
+  /**
+   * Index keyed memberships in place.
+   * @param index - Node-keyed membership index.
+   * @param key - Identity of the bucket to update.
+   * @param value - Member to insert once.
+   */
   const append = <T>(index: Map<string, Set<T>>, key: string, value: T) => {
     const values = index.get(key) ?? new Set<T>()
     values.add(value)
@@ -55,10 +61,21 @@ export function traceNetwork(
       append(index, port.nodeId, bus)
     }
   }
+  /**
+   * Traverse reachable nodes from the seeds in the requested direction.
+   * @param seeds - Initial node IDs.
+   * @param direction - Whether to follow upstream or downstream links.
+   * @param direct - Whether to stop after direct neighbors.
+   * @returns Node IDs reached from the seeds, including the seeds themselves.
+   */
   const walk = (seeds: string[], direction: Direction, direct = false) => {
     const visited = new Set(seeds),
       queue = [...visited],
       visitedBuses = new Set<PortNetwork>()
+    /**
+     * Queue a newly discovered node for traversal.
+     * @param id - Node ID reached by the current step.
+     */
     const add = (id: string) => {
       if (!visited.has(id)) {
         visited.add(id)

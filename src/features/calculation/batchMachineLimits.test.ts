@@ -7,6 +7,10 @@ import {
 } from './batchMachineLimits'
 import { machinePolicyWithOperatingUpper, updateMachineOperatingUpper } from './machineLimits'
 
+/**
+ * Build a compiler fixture with selectable machine nodes.
+ * @returns Compiler input with two selected recipe machines.
+ */
 const input = (): MachineLimitBatchInput => {
   const fixture = compilerFixture()
   return {

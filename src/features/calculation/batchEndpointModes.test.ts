@@ -38,12 +38,25 @@ function input(nodes: Node[]): EndpointModeBatchInput {
     },
   }
 }
+/**
+ * Create an ore port with the selected identity and quantity.
+ * @param portId - Stable identity of the endpoint port.
+ * @param amount - Declared ore quantity in the port's input units.
+ * @returns Ore port used by the endpoint fixture.
+ */
 const port = (portId = 'p', amount = 3): EndpointPort => ({
   portId,
   category: 'item',
   id: 'ore',
   amount,
 })
+/**
+ * Construct a selected node of the requested role.
+ * @param id - Canvas node instance ID.
+ * @param type - Node role that determines the fixture's data shape.
+ * @param ports - Port definitions for source and target nodes.
+ * @returns A selected canvas node of the requested role.
+ */
 const node = (
   id: string,
   type: 'sourceNode' | 'targetNode' | 'recipeNode' = 'sourceNode',

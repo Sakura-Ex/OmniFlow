@@ -123,8 +123,19 @@ export function NetworkConfigurationEditor({
       port.port.probability !== 0 &&
       (draft.ports[portKey(port.nodeId, port.portId)]?.semantics.kind ?? 'flow') === 'flow',
   )
+  /**
+   * Resolve a machine name, node label or fallback ID.
+   * @param id - Canvas node instance ID.
+   * @returns The first available name, label, or ID.
+   */
   const nodeName = (id: string): string =>
     recipes[id]?.machine_name || nodes.find(node => node.id === id)?.data?.label || id
+  /**
+   * Match the search text against node identity, name and resource.
+   * @param id - Canvas node instance ID.
+   * @param resource - Optional resource identity to include in the search.
+   * @returns Whether the row matches the current text filter.
+   */
   const matches = (id: string, resource = '') =>
     [id, nodeName(id), resource]
       .join(' ')
@@ -142,8 +153,15 @@ export function NetworkConfigurationEditor({
       node.type === 'recipeNode' &&
       (matches(node.id) || filteredPorts.some(port => port.nodeId === node.id)),
   )
+  /**
+   * Update one port policy in the editable draft.
+   * @param key - Encoded node and port address.
+   * @param value - Replacement port configuration.
+   * @returns No value.
+   */
   const patch = (key: string, value: NetworkPortConfiguration) =>
     setDraft(previous => ({ ...previous, ports: { ...previous.ports, [key]: value } }))
+  /** Discard draft edits and recapture the active planning baseline. */
   const reload = () => {
     const next = capturePlanningBaseline(captureNetworkInput().input, nodeId)
     setBaseline(next)
@@ -151,6 +169,10 @@ export function NetworkConfigurationEditor({
     setError(null)
     setApplied(false)
   }
+  /**
+   * Validate the draft against current input before committing.
+   * @returns Whether the prepared configuration was committed.
+   */
   const save = (): boolean => {
     const prepared = preparePlanningCommit(baseline, draft, captureNetworkInput().input)
     if (!prepared.ok) {
@@ -177,6 +199,12 @@ export function NetworkConfigurationEditor({
   }
   useEditorDraft({ dirty, save, discard: reload })
   const contained = embedded || sidebar
+  /**
+   * Render controls for one addressed port and its draft policy.
+   * @param port - Port and its resolved unit and node context.
+   * @param view - Editor section selecting the relevant policy controls.
+   * @returns Controls for that port in the selected section.
+   */
   const renderPort = (
     port: (typeof ports)[number],
     view: 'boundary' | 'network' | 'optimization',
@@ -192,8 +220,19 @@ export function NetworkConfigurationEditor({
       port.port.unit ??
       defaultResourceUnit(port.port.category, port.port.id)
     const unitLabel = buildUnitSuffix(expression, 'rate_per_sec', units)
+    /**
+     * Convert boundary quantities between internal and display rates.
+     * @param boundary - Boundary policy to convert, if present.
+     * @param toDisplay - True to convert internal rates to display rates, false for the reverse.
+     * @returns Converted policy with the same role.
+     */
     const convert = (boundary: Boundary | undefined, toDisplay: boolean): Boundary | undefined => {
       if (!boundary || boundary.kind === 'forbid_spill') return boundary
+      /**
+       * Apply the unit expression in the selected conversion direction.
+       * @param rate - Rate in the conversion's input units.
+       * @returns Rate in the conversion's output units.
+       */
       const amount = (rate: number) =>
         toDisplay
           ? units.fromRate(rate, expression, 'rate_per_sec')
@@ -350,6 +389,12 @@ export function NetworkConfigurationEditor({
       </section>
     )
   }
+  /**
+   * Group the matching ports before rendering their controls.
+   * @param items - Ports retained by the caller's filters.
+   * @param view - Editor section selecting the policy controls.
+   * @returns Grouped controls or the section's empty state.
+   */
   const renderPorts = (
     items: typeof ports,
     view: 'boundary' | 'network' | 'optimization' = 'boundary',

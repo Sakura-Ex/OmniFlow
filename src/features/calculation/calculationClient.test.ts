@@ -8,13 +8,25 @@ import { readCalculationResponse, formatCalculationError } from './calculationCl
 
 const models = JSON.parse(modelJson) as Array<{ id: string; request: unknown }>
 const responses = JSON.parse(responseJson) as Array<{ id: string; response: unknown }>
+/**
+ * Parse a real fixture LP request.
+ * @returns A validated copy of the first shared LP request.
+ */
 const request = () => LPRequestSchema.parse(fixtureValue(models[0]).request)
+/**
+ * Parse the corresponding solver evidence.
+ * @returns A validated copy of the first recorded LP response.
+ */
 const response = () => LPResponseSchema.parse(fixtureValue(responses[0]).response)
 const rejections = JSON.parse(rejectionJson) as Array<{
   id: string
   http_status: number
   response: unknown
 }>
+/**
+ * Parse a recorded solver rejection.
+ * @returns Validated solver evidence for the first HTTP rejection fixture.
+ */
 const rejection = () => LPResponseSchema.parse(rejections[0]?.response)
 
 describe('versioned LP response acceptance', () => {
@@ -212,6 +224,10 @@ describe('versioned LP response acceptance', () => {
           const id = evidence.row_id
           Object.defineProperty(evidence, 'row_id', {
             enumerable: true,
+            /**
+             * Count reads of the request identity.
+             * @returns The request ID after incrementing the read count.
+             */
             get: () => {
               reads++
               return id
