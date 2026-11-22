@@ -227,17 +227,16 @@ export async function runNetworkDiagnostics(
       result.compiler_fingerprint !== diagnostic.request.compiler_fingerprint
     )
       return report('unavailable', '诊断响应与当前请求不匹配。')
-    if (!result.solution || !['success', 'limit_reached'].includes(result.status))
+    const { solution } = result
+    if (!solution || !['success', 'limit_reached'].includes(result.status))
       return report('unavailable', '在允许的假设和预算内未得到诊断；原模型仍为不可行。')
     if (
-      result.solution.variable_ids.length !== diagnostic.request.variables.length ||
-      result.solution.variable_ids.some(
-        (id, index) => id !== diagnostic.request.variables[index].id,
-      )
+      solution.variable_ids.length !== diagnostic.request.variables.length ||
+      solution.variable_ids.some((id, index) => id !== diagnostic.request.variables[index].id)
     )
       return report('unavailable', '诊断变量身份不匹配。')
     const issues = diagnostic.relaxations.flatMap(item => {
-      const value = result.solution!.values[item.col]
+      const value = solution.values[item.col]
       if (value <= 1e-7) return []
       return [
         {

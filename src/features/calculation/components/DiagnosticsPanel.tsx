@@ -19,7 +19,7 @@ export function DiagnosticsPanel(props: {
   onTrial?: (id: string) => void
 }) {
   useTranslation()
-  const { report, limits = [], onLocate } = props
+  const { report, limits = [], onLocate, onTrial } = props
   const [onlyBinding, setOnlyBinding] = useState(true)
   const [kind, setKind] = useState('all')
   if (!report && !limits.length) return null
@@ -113,9 +113,7 @@ export function DiagnosticsPanel(props: {
                         p0: `${limit.slack.toPrecision(6)} ${limit.kind === 'operation' ? t('problem.equivalentMachines') : (limit.unitLabel ?? t('problem.unknownUnit'))}`,
                       })}
                 </button>
-                {props.onTrial && (
-                  <button onClick={() => props.onTrial!(limit.id)}>{t('trial.open')}</button>
-                )}
+                {onTrial && <button onClick={() => onTrial(limit.id)}>{t('trial.open')}</button>}
               </div>
             ))}
         </section>

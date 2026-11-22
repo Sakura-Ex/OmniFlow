@@ -280,7 +280,7 @@ describe('bounded structured infeasibility diagnostics', () => {
       response = LPResponseSchema.parse(responses[0].response)
     const limits = explainActiveLimits(model, response)
     expect(limits.some(limit => limit.atLimit)).toBe(true)
-    expect(limits.every(limit => limit.benefit === 'unknown')).toBe(true)
+    for (const limit of limits) expect(limit.benefit).toBe('unknown')
     expect(explainActiveLimits(model, LPResponseSchema.parse(responses[0].original))).toEqual([])
   })
   it('keeps machine, flow and capacity bounds in their original units', () => {
