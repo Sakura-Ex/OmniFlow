@@ -10,10 +10,12 @@ beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   modal.show.mockReset()
   modal.close.mockReset()
+  /** Mark the test dialog open and record the modal invocation. */
   HTMLDialogElement.prototype.showModal = function () {
     this.open = true
     modal.show(this)
   }
+  /** Mark the test dialog closed and record its dismissal. */
   HTMLDialogElement.prototype.close = function () {
     this.open = false
     modal.close(this)
@@ -32,18 +34,25 @@ export function mount(
   host: HTMLElement = document.body.appendChild(document.createElement('div')),
 ) {
   const root = createRoot(host)
+  /** Unmount the registered test root once inside React act. */
   const unmount = () => {
     if (mounted.delete(unmount)) act(() => root.unmount())
   }
   mounted.add(unmount)
   act(() => root.render(node))
-  return { host, unmount, render: (next: ReactNode) => act(() => root.render(next)) }
+  return {
+    host,
+    unmount,
+    /** Render updated content into the existing test root inside act. */
+    render: (next: ReactNode) => act(() => root.render(next)),
+  }
 }
 
 /** Send user events through React's DOM event delegation. */
 export function click(element: HTMLElement) {
   act(() => element.click())
 }
+/** Set the native control value and dispatch its change events. */
 export function change(element: HTMLInputElement | HTMLSelectElement, value: string) {
   act(() => {
     const prototype =
@@ -56,6 +65,7 @@ export function change(element: HTMLInputElement | HTMLSelectElement, value: str
     )
   })
 }
+/** Dispatch a bubbling keydown inside React act. */
 export function key(element: HTMLElement, value: string) {
   act(() =>
     element.dispatchEvent(
@@ -63,6 +73,7 @@ export function key(element: HTMLElement, value: string) {
     ),
   )
 }
+/** Find a button by its visible text or fail the assertion. */
 export function button(text: string): HTMLButtonElement {
   const found = Array.from(document.querySelectorAll('button')).find(
     element => element.textContent === text,
@@ -77,6 +88,7 @@ export async function eventually(assertion: () => void) {
     assertion()
   })
 }
+/** Resolve a required DOM element or throw with the missing selector. */
 export function required<T extends Element>(selector: string): T {
   const element = document.querySelector<T>(selector)
   if (!element) throw new Error(`Element not found: ${selector}`)
