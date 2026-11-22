@@ -21,7 +21,7 @@ describe('persistent port identification', () => {
       ['splitter:2', 0.75],
     ])
     expect(source.portId).toBeUndefined()
-    expect(branches.every(port => port.portId === undefined)).toBe(true)
+    expect(branches.map(port => port.portId)).toEqual([undefined, undefined])
   })
 
   it('resolves legacy uid collisions across input and outputs in one namespace', () => {

@@ -90,7 +90,7 @@ function select(container: HTMLElement, option: string) {
  */
 const action = (text: string, scope: ParentNode = document) => {
   const actions = Array.from(scope.querySelectorAll('button'))
-  click(fixtureValue(actions.find(action => action.textContent?.trim() === text)))
+  click(fixtureValue(actions.find(action => action.textContent.trim() === text)))
 }
 
 /**
