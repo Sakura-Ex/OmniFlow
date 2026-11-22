@@ -31,11 +31,13 @@ export function splitterFixture(): NetworkCompileInput {
  */
 export function splitterCases() {
   const cases: Array<{ id: string; request: ReturnType<typeof compileNetwork>['request']; expected: { status: string; values: number[] } }> = []
+  /** Record the compiled request for one splitter variant. */
   const add = (id: string, mutate: (input: NetworkCompileInput) => void, values: number[]) => {
     const input = splitterFixture()
     mutate(input)
     cases.push({ id, request: compileNetwork(input).request, expected: { status: 'success', values } })
   }
+  /** Remove the second branch endpoint and its edge. */
   const closeSecondBranch = (input: NetworkCompileInput) => {
     input.nodes = input.nodes.filter(node => node.id !== 'u')
     input.edges = input.edges.filter(edge => edge.target !== 'u')

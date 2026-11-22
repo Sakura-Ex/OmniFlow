@@ -33,6 +33,7 @@ export function compilerFixture(): NetworkCompileInput {
 /** Reproducible compiler outputs consumed by Vitest and the real Python solver. */
 export function compilerCases() {
   const cases: Array<{ id: string; request: ReturnType<typeof compileNetwork>["request"]; expected: { status: string; values: number[] | null } }> = []
+  /** Register the LP compiled from an independently mutated fixture. */
   const add = (id: string, mutate: (input: NetworkCompileInput) => void, status: string, values: number[] | null) => {
     const input = compilerFixture()
     mutate(input)
@@ -116,7 +117,9 @@ export function compilerCases() {
   }, 'success', [2, 2, 2])
   const modifierId = 'compiler-fixture-dynamic-output'
   const previous = modifierRegistry[modifierId]
-  modifierRegistry[modifierId] = { id: modifierId, apiVersion: 2, version: 1, name: 'fixture', ui_schema: [], evaluate: context => ({ recipeOutputs: [...context.recipeOutputs, { portId: 'dynamic:fixture-instance:bonus', category: 'item', id: 'plate', amount: 1 }] }) }
+  modifierRegistry[modifierId] = { id: modifierId, apiVersion: 2, version: 1, name: 'fixture', ui_schema: [],
+    /** Append a modifier-generated output to the fixture recipe. */
+    evaluate: context => ({ recipeOutputs: [...context.recipeOutputs, { portId: 'dynamic:fixture-instance:bonus', category: 'item', id: 'plate', amount: 1 }] }) }
   try {
     add('T11-final-dynamic-ports-compiled-once', input => {
       input.recipes.r.active_modifiers = [{ instance_id: 'fixture-instance', definition_id: modifierId, uiState: {} }]
@@ -126,6 +129,7 @@ export function compilerCases() {
     if (previous) modifierRegistry[modifierId] = previous
     else delete modifierRegistry[modifierId]
   }
+  /** Configure the fixture recipe to consume water through two ports. */
   const dualWater = (input: NetworkCompileInput, coolingAmount: number, firstCapacity: number) => {
     input.recipes.r.inputs[0] = { ...input.recipes.r.inputs[0], category: 'fluid', id: 'water', amount: 2 }
     input.recipes.r.inputs.push({ portId: 'cooling', category: 'fluid', id: 'water', amount: coolingAmount })
