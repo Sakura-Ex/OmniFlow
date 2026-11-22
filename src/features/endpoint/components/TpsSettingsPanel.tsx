@@ -1,3 +1,4 @@
+import { classNames } from '@/common/components/classNames'
 import { t, useTranslation } from '@/common/i18n'
 import { useState } from 'react'
 import { useDocumentEdit } from '@/common/components/DocumentEditContext'
@@ -27,6 +28,10 @@ export function TpsSettingsPanel({
   const [edit, setEdit] = useState({ base: tps, text: String(tps) })
   const draft = edit.base === tps ? edit.text : String(tps)
   useDraftState(draft !== String(tps))
+  /**
+   * Apply a positive ticks-per-second draft as one history edit.
+   * @param input - Number input whose native constraints are checked before committing.
+   */
   const commit = (input: HTMLInputElement) => {
     if (!input.reportValidity() || !draft.trim()) return
     const value = Number(draft)
@@ -54,7 +59,7 @@ export function TpsSettingsPanel({
 
       <div className={styles['list-section']}>
         <div className={styles.table}>
-          <div className={`${styles['table-row']} ${styles['table-row--header']}`}>
+          <div className={classNames(styles['table-row'], styles['table-row--header'])}>
             <span>{t('canvas.parameter')}</span>
             <span>{t('canvas.current_value')}</span>
           </div>

@@ -1,3 +1,4 @@
+import { classNames } from '@/common/components/classNames'
 import { t, useTranslation } from '@/common/i18n'
 import { useEditorDraft } from '@/common/components/EditorDraftContext'
 import { documentKey } from '@/common/utils/saveBaseline'
@@ -53,18 +54,32 @@ export function EndpointEditor({ node, onClose, onSave }: Props) {
   const [baseline, setBaseline] = useState(ports)
   const [error, setError] = useState(false)
 
+  /**
+   * Merge field edits into one draft port.
+   * @param index - Zero-based position in the draft list.
+   * @param patch - Fields to replace.
+   */
   const handleUpdatePort = (index: number, patch: Partial<EndpointPort>) => {
     setPorts(prev => prev.map((p, i) => (i === index ? { ...p, ...patch } : p)))
   }
 
+  /** Append an empty port using the first draft port's category when available. */
   const handleAddPort = () => {
     setPorts(prev => [...prev, emptyEndpointPort(prev[0]?.category ?? DEFAULT_RESOURCE_CATEGORY)])
   }
 
+  /**
+   * Delete a port from the draft list.
+   * @param index - Zero-based position to remove.
+   */
   const handleRemovePort = (index: number) => {
     setPorts(prev => prev.filter((_, i) => i !== index))
   }
 
+  /**
+   * Switch an editable port between wired and global routing.
+   * @param index - Zero-based position of the port to toggle.
+   */
   const handleToggleRouting = (index: number) => {
     setPorts(prev =>
       prev.map((p, i) => {
@@ -74,6 +89,10 @@ export function EndpointEditor({ node, onClose, onSave }: Props) {
     )
   }
 
+  /**
+   * Validate endpoint IDs and amounts before committing the port list.
+   * @returns Whether the endpoint was saved.
+   */
   const handleSave = () => {
     if (!node) return false
     if (ports.some(port => !port.id.trim() || !Number.isFinite(port.amount) || port.amount < 0)) {
@@ -90,6 +109,7 @@ export function EndpointEditor({ node, onClose, onSave }: Props) {
   useEditorDraft({
     dirty: documentKey(ports) !== documentKey(baseline),
     save: handleSave,
+    /** Restore the original ports and clear the validation error. */
     discard: () => {
       setPorts(baseline)
       setError(false)
@@ -123,14 +143,11 @@ export function EndpointEditor({ node, onClose, onSave }: Props) {
       </div>
 
       <footer className={styles['ep-editor__footer']}>
-        <button
-          className={`${styles['ep-editor__btn']} ${styles['ep-editor__btn--cancel']}`}
-          onClick={onClose}
-        >
+        <button className={styles['ep-editor__btn']} onClick={onClose}>
           {t('canvas.cancel')}
         </button>
         <button
-          className={`${styles['ep-editor__btn']} ${styles['ep-editor__btn--save']}`}
+          className={classNames(styles['ep-editor__btn'], styles['ep-editor__btn--save'])}
           onClick={handleSave}
         >
           {t('canvas.save')}
