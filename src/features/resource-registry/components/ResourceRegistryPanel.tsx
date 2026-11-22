@@ -4,27 +4,18 @@ import { useDocumentEdit } from '@/common/components/DocumentEditContext'
 import { useDraftState } from '@/common/components/DraftStateContext'
 import { documentKey } from '@/common/utils/saveBaseline'
 import { translateDiagnostic } from '@/common/i18n/translateDiagnostic'
-import { Icon } from '@/common/components/Icon'
 import { classNames } from '@/common/components/classNames'
 import { RESOURCE_COLOR_PALETTE } from '@/common/utils/resourcePalette'
-import { Combobox } from '@/common/components/Combobox'
 import { useState, useMemo } from 'react'
 import type { ValueOf } from '@/common/types/common'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
 import type { ResourceCategoryDef, UnitOverride, ResourceEntry } from '@/common/types/registry'
-import { parseResourceId } from '@/common/utils/resourceId'
 import { generateId } from '@/common/utils/id'
 import modalStyles from '@/common/components/Modal.module.css'
 import { RegistryCategories } from './RegistryCategories'
 import { RegistryEntries } from './RegistryEntries'
-import {
-  buttonClass,
-  dangerButtonClass,
-  primaryButtonClass,
-  tableClass,
-  tableHeaderClass,
-  tableRowClass,
-} from './registryTableClasses'
+import { RegistryOverrides, type OverrideKeyDraft } from './RegistryOverrides'
+import { buttonClass, primaryButtonClass } from './registryTableClasses'
 import styles from './ResourceRegistryPanel.module.css'
 
 const tabClass = styles['resource-registry__tab']
@@ -101,7 +92,7 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
   )
 
   const [newCatIds, setNewCatIds] = useState<Record<string, string>>({})
-  const [ovEdits, setOvEdits] = useState<Record<string, { cat: string; asset: string }>>({})
+  const [ovEdits, setOvEdits] = useState<Record<string, OverrideKeyDraft>>({})
   useDraftState(
     documentKey(draft) !== documentKey({ categories, overrides, entries }) ||
       Object.keys(newCatIds).length > 0 ||
@@ -379,91 +370,16 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
           )}
 
           {tab === 'overrides' && (
-            <>
-              <p className={styles['resource-registry__hint']}>{t('editor.overrideHint')}</p>
-
-              <div className={styles['resource-registry__list-section']}>
-                <div
-                  className={classNames(tableClass, styles['resource-registry__table--overrides'])}
-                >
-                  <div className={tableHeaderClass}>
-                    <span>{t('editor.category')}</span>
-                    <span>{t('editor.assetId')}</span>
-                    <span>{t('editor.overrideUnit')}</span>
-                    <span></span>
-                  </div>
-                  {overrideEntries.map(([fullId, ov]) => {
-                    const parsed = parseResourceId(fullId)
-                    const cat = parsed.category
-                    const asset = parsed.id
-                    const edit = ovEdits[fullId]
-                    const displayCat = edit?.cat ?? cat
-                    const displayAsset = edit?.asset ?? asset
-
-                    /**
-                     * Update the pending override category while preserving the current asset text.
-                     * @param v - Category text entered by the user.
-                     */
-                    const setEditCat = (v: string) => {
-                      setOvEdits(prev => ({ ...prev, [fullId]: { cat: v, asset: displayAsset } }))
-                    }
-                    /**
-                     * Update the pending override asset while preserving the current category text.
-                     * @param v - Asset text entered by the user.
-                     */
-                    const setEditAsset = (v: string) => {
-                      setOvEdits(prev => ({ ...prev, [fullId]: { cat: displayCat, asset: v } }))
-                    }
-
-                    return (
-                      <div className={tableRowClass} key={fullId}>
-                        <Combobox
-                          value={displayCat}
-                          onChange={setEditCat}
-                          onBlur={() => commitOverrideKey(fullId)}
-                          aria-label={t('editor.overrideCategory')}
-                          options={[
-                            { value: '', label: '—' },
-                            ...categoryIds.map(cid => ({ value: cid, label: cid })),
-                          ]}
-                        />
-                        <input
-                          type="text"
-                          placeholder={t('editor.assetId')}
-                          value={displayAsset}
-                          onChange={e => setEditAsset(e.target.value)}
-                          onBlur={() => commitOverrideKey(fullId)}
-                          onKeyDown={e => {
-                            if (e.key === 'Enter') commitOverrideKey(fullId)
-                          }}
-                          className={styles['resource-registry__mono']}
-                        />
-                        <input
-                          type="text"
-                          placeholder={t('editor.noOverride')}
-                          value={ov.unit_override ?? ''}
-                          onChange={e =>
-                            updateOvDraft(fullId, { unit_override: e.target.value || undefined })
-                          }
-                          className={styles['resource-registry__mono']}
-                        />
-                        <button className={dangerButtonClass} onClick={() => removeOvDraft(fullId)}>
-                          {t('editor.delete')}
-                        </button>
-                      </div>
-                    )
-                  })}
-
-                  <button
-                    className={primaryButtonClass}
-                    onClick={handleAddOverride}
-                    style={{ justifySelf: 'start' }}
-                  >
-                    <Icon name="plus" size={14} /> {t('editor.addOverride')}
-                  </button>
-                </div>
-              </div>
-            </>
+            <RegistryOverrides
+              overrideEntries={overrideEntries}
+              categoryIds={categoryIds}
+              keyDrafts={ovEdits}
+              onKeyChange={(id, edit) => setOvEdits(previous => ({ ...previous, [id]: edit }))}
+              onCommitKey={commitOverrideKey}
+              onUpdate={updateOvDraft}
+              onRemove={removeOvDraft}
+              onAdd={handleAddOverride}
+            />
           )}
 
           {tab === 'entries' && (
