@@ -111,7 +111,14 @@ class RowResidual(WireModel):
 
     @model_validator(mode="after")
     def validate_check(self) -> "RowResidual":
-        """Require the declared row check to agree with its numerical evidence."""
+        """Require the declared row check to agree with its numerical evidence.
+
+        Returns:
+            The row residual with its pass flag validated.
+
+        Raises:
+            ValueError: If the pass flag disagrees with violation versus tolerance.
+        """
         if self.passed != (self.violation <= self.tolerance):
             raise ValueError("Row check disagrees with its violation and tolerance")
         return self
@@ -130,7 +137,14 @@ class BoundSlack(WireModel):
 
     @model_validator(mode="after")
     def validate_check(self) -> "BoundSlack":
-        """Require the declared bound check to agree with its numerical evidence."""
+        """Require the declared bound check to agree with its numerical evidence.
+
+        Returns:
+            The bound slack record with its pass flag validated.
+
+        Raises:
+            ValueError: If the pass flag disagrees with violation versus tolerance.
+        """
         if self.passed != (self.violation <= self.tolerance):
             raise ValueError("Bound check disagrees with its violation and tolerance")
         return self
@@ -148,7 +162,15 @@ class FeasibilityEvidence(WireModel):
 
     @model_validator(mode="after")
     def validate_checks(self) -> "FeasibilityEvidence":
-        """Keep aggregate feasibility consistent with every individual check."""
+        """Keep aggregate feasibility consistent with every individual check.
+
+        Returns:
+            The validated aggregate feasibility record.
+
+        Raises:
+            ValueError: If the aggregate pass flag or maximum violation
+                disagrees with the row and bound checks.
+        """
         checks: list[RowResidual | BoundSlack] = [*self.row_residuals, *self.bound_slacks]
         if self.passed != all(item.passed for item in checks):
             raise ValueError("Aggregate feasibility disagrees with row or bound checks")
@@ -166,7 +188,15 @@ class Solution(WireModel):
 
     @model_validator(mode="after")
     def validate_alignment(self) -> "Solution":
-        """Ensure identities, values and bound evidence describe the same vector."""
+        """Ensure identities, values and bound evidence describe the same vector.
+
+        Returns:
+            The validated solution and its aligned bound evidence.
+
+        Raises:
+            ValueError: If variable identities repeat or bound evidence
+                differs from the solution identities or values.
+        """
         if len(set(self.variable_ids)) != len(self.variable_ids):
             raise ValueError("Solution variable identities must be unique")
         if self.variable_ids != [item.variable_id for item in self.feasibility.bound_slacks]:
@@ -194,7 +224,15 @@ class ObjectiveResult(WireModel):
 
     @model_validator(mode="after")
     def validate_optimality(self) -> "ObjectiveResult":
-        """Require a proven optimum to carry finite values and feasible evidence."""
+        """Require a proven optimum to carry finite values and feasible evidence.
+
+        Returns:
+            The validated objective stage result.
+
+        Raises:
+            ValueError: If optimality disagrees with the stage status, or an
+                optimal stage lacks values, a lock, or feasible evidence.
+        """
         if self.proven_optimal != (self.status == "optimal"):
             raise ValueError("Stage status and proven optimality must agree")
         if self.proven_optimal and (
@@ -217,7 +255,7 @@ class ModelStats(WireModel):
 
 
 class Timings(WireModel):
-    """Keep execution timing extensible to the future bounded request pool."""
+    """Report milliseconds spent before dispatch, in the optimizer, and end to end."""
 
     queue_ms: Nonnegative
     solve_ms: Nonnegative
@@ -240,7 +278,16 @@ class LPResponse(WireModel):
 
     @model_validator(mode="after")
     def validate_outcome(self) -> "LPResponse":
-        """Reject internally inconsistent success or unverified solution data."""
+        """Reject internally inconsistent success or unverified solution data.
+
+        Returns:
+            The validated LP response.
+
+        Raises:
+            ValueError: If the outcome carries a solution under an incompatible
+                status, includes unverified or misaligned solution data, or
+                claims success without evidence for every stage.
+        """
         if self.solution is not None:
             if self.status not in ("success", "limit_reached"):
                 raise ValueError("Only success and limit_reached may carry a solution")

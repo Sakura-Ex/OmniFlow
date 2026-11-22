@@ -20,7 +20,15 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """Own the bounded solver workers for the complete application lifetime."""
+    """Own the bounded solver workers for the complete application lifetime.
+
+    Args:
+        app: Application whose state exposes the solver runtime.
+
+    Yields:
+        Control to FastAPI while the worker pool serves requests. Shutdown
+        waits for dispatched jobs before releasing the runtime.
+    """
     app.state.solver_runtime = SolverRuntime()
     await app.state.solver_runtime.start()
     try:
@@ -37,14 +45,30 @@ app.add_middleware(
 
 
 def http_response(result: LPResponse) -> JSONResponse:
-    """Preserve mathematical outcomes and distinguish invalid/server failures."""
+    """Preserve mathematical outcomes and distinguish invalid/server failures.
+
+    Args:
+        result: Verified LP outcome or structured failure.
+
+    Returns:
+        JSON with HTTP 422 for an invalid model, 500 for a solver error,
+        or 200 for the remaining mathematical outcomes.
+    """
     status = {"invalid_model": 422, "solver_error": 500}.get(result.status, 200)
     return JSONResponse(status_code=status, content=result.model_dump(mode="json"))
 
 
 @app.exception_handler(RequestValidationError)
 async def invalid_request(_request: Request, error: RequestValidationError) -> JSONResponse:
-    """Return the LP envelope for malformed JSON without echoing request data."""
+    """Return the LP envelope for malformed JSON without echoing request data.
+
+    Args:
+        _request: Request supplied by FastAPI's exception handler.
+        error: Validation failure containing diagnostic types and field paths.
+
+    Returns:
+        HTTP 422 with validation diagnostics in the LP response schema.
+    """
     result = LPResponse(
         request_id=None, document_revision=None, compiler_fingerprint=None,
         status="invalid_model", solution=None, objective_results=[], model_stats=None,
@@ -57,7 +81,16 @@ async def invalid_request(_request: Request, error: RequestValidationError) -> J
 
 @app.exception_handler(HTTPException)
 async def body_decoding_failure(request: Request, error: HTTPException) -> Response:
-    """Normalize only the calculation parser failures wrapped by FastAPI."""
+    """Normalize only the calculation parser failures wrapped by FastAPI.
+
+    Args:
+        request: Request whose method and route determine parser handling.
+        error: HTTP exception raised during request processing.
+
+    Returns:
+        LP validation response for oversized nesting or invalid Unicode
+        on calculation routes, or FastAPI's original error response.
+    """
     # FastAPI wraps non-JSONDecodeError parser failures in HTTP 400 with a cause.
     # Preserve unrelated HTTP errors rather than globally rewriting every 400.
     route_path = getattr(request.scope.get("route"), "path", None)
@@ -77,13 +110,27 @@ async def body_decoding_failure(request: Request, error: HTTPException) -> Respo
 
 @app.get("/api/health")
 async def health() -> dict[str, str]:
-    """Provide a cheap event-loop responsiveness probe."""
+    """Provide a cheap event-loop responsiveness probe.
+
+    Returns:
+        Service status and the supported LP schema identifier.
+    """
     return {"status": "ok", "schema_version": "omniflow.solver.lp.v2"}
 
 
 
 async def run_calculation(payload: dict, request: Request) -> JSONResponse:
-    """Use the same runtime for calculation and debug, with no alternate modeling."""
+    """Use the same runtime for calculation and debug, with no alternate modeling.
+
+    Args:
+        payload: Parsed JSON object to admit to the solver pool.
+        request: Request carrying the runtime and the body-read start time.
+
+    Returns:
+        The LP response with its status mapped to HTTP, preserving explicit
+        admission errors. Unexpected execution failures return HTTP 500
+        with a sanitized solver error.
+    """
     try:
         result, status = await request.app.state.solver_runtime.submit(payload, started=request.state.started)
     except Exception:
@@ -104,19 +151,44 @@ async def run_calculation(payload: dict, request: Request) -> JSONResponse:
 
 @app.post("/api/calculate")
 async def calculate(payload: dict, request: Request) -> JSONResponse:
-    """Solve only the versioned LP contract through bounded execution."""
+    """Solve only the versioned LP contract through bounded execution.
+
+    Args:
+        payload: Parsed LP request with sparse constraints and objectives.
+        request: Request carrying the runtime and ingress timing.
+
+    Returns:
+        LP response with admission, validation, or solve evidence.
+    """
     return await run_calculation(payload, request)
 
 
 @app.post("/api/debug")
 async def debug(payload: dict, request: Request) -> JSONResponse:
-    """Inspect the same verified stages and residuals as the calculation service."""
+    """Inspect the same verified stages and residuals as the calculation service.
+
+    Args:
+        payload: Parsed LP request supplied to the shared solver runtime.
+        request: Request carrying the runtime and ingress timing.
+
+    Returns:
+        LP response with the same status and evidence as calculation.
+    """
     return await run_calculation(payload, request)
 
 
 @app.delete("/api/calculate/{request_id}", deprecated=True)
 @app.delete("/api/calculate")
 async def cancel_queued(request_id: Identifier, request: Request) -> dict[str, bool]:
-    """Cancel by opaque query identity; retain the legacy single-segment route."""
+    """Cancel pending work by its opaque identity.
+
+    Args:
+        request_id: Validated query identity or legacy path segment.
+        request: HTTP request carrying the application runtime.
+
+    Returns:
+        A mapping whose cancelled flag is true if the job was removed from
+        the queue. A dispatched or absent job returns false.
+    """
     cancelled = await request.app.state.solver_runtime.cancel(request_id)
     return {"cancelled": cancelled}

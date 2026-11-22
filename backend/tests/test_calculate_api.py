@@ -110,6 +110,7 @@ def test_non_parser_bad_requests_preserve_detail_and_headers(route, cause):
 
     @boundary.post(route)
     async def reject():
+        """Raise an application-owned HTTP error for the normal FastAPI handler."""
         raise HTTPException(400, detail="Request rejected", headers={"X-Rejection": "policy"}) from cause
 
     with TestClient(boundary) as client:

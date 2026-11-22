@@ -24,6 +24,7 @@ def cancellation_server(monkeypatch):
     loop = None
 
     def solver(request, *, limits):
+        """Hold the worker slot until the test releases the blocking request."""
         calls.append(request.request_id)
         if request.request_id == "running":
             entered.set()
@@ -35,6 +36,7 @@ def cancellation_server(monkeypatch):
 
     @asynccontextmanager
     async def lifespan(application):
+        """Run a one-worker solver runtime for the test application lifetime."""
         nonlocal loop
         loop = asyncio.get_running_loop()
         application.state.solver_runtime = runtime
@@ -45,6 +47,7 @@ def cancellation_server(monkeypatch):
             await runtime.close()
 
     async def wait_queued(request_id):
+        """Wait until the request occupies the queue behind the blocked worker."""
         async with asyncio.timeout(3):
             while True:
                 async with runtime.condition:
@@ -54,6 +57,7 @@ def cancellation_server(monkeypatch):
                 await asyncio.sleep(0.005)
 
     def queued(request_id):
+        """Check queue admission on the server event loop."""
         asyncio.run_coroutine_threadsafe(wait_queued(request_id), loop).result(4)
 
     monkeypatch.setattr(app.router, "lifespan_context", lifespan)
