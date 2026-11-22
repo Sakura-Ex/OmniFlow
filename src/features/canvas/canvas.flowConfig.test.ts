@@ -3,7 +3,7 @@ import { nodeTypes, edgeTypes } from './canvas.flowConfig'
 import { RecipeNode } from './components/RecipeNode'
 import { SourceNode } from './components/nodes/SourceNode'
 import { TargetNode } from './components/nodes/TargetNode'
-import { SplitterNode } from './components/SplitterNode'
+import { SplitterNode } from './components/nodes/SplitterNode'
 import { CustomEdge } from './components/CustomEdge'
 
 it('registers every persisted node kind and the default edge with stable renderer identities', () => {

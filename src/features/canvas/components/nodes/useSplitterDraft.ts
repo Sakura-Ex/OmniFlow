@@ -7,7 +7,7 @@ import {
   splitterAllocationKey,
   splitterWeightDrafts,
   type NormalizedSplitterWeights,
-} from '../splitterWeights'
+} from '../../splitterWeights'
 
 /** Committed splitter allocation with verified port throughputs attached by the calculation owner. */
 export type SplitterNodeDataWithThroughputs = SplitterNodeData & {

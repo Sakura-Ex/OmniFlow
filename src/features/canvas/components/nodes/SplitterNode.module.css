@@ -1,6 +1,6 @@
 .node { width: 480px; font-size: 12px; }
 .capacity { height: 14px; line-height: 14px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--muted); }
-.iconButton { composes: iconButton from './nodes/node-chrome.module.css'; }
+.iconButton { composes: iconButton from './node-chrome.module.css'; }
 .input, .output { min-width: 0; padding: 18px 0 10px; }
 .flow h3 { margin: 0 18px 10px; font-size: 16px; line-height: 20px; font-weight: 600; color: var(--text-strong); }
 .inputPort {

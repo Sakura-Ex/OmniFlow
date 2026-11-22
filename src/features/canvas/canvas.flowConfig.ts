@@ -5,7 +5,7 @@ import { RecipeNode } from '@/features/canvas/components/RecipeNode'
 import { SourceNode } from '@/features/canvas/components/nodes/SourceNode'
 import { TargetNode } from '@/features/canvas/components/nodes/TargetNode'
 import { CustomEdge } from '@/features/canvas/components/CustomEdge'
-import { SplitterNode } from '@/features/canvas/components/SplitterNode'
+import { SplitterNode } from '@/features/canvas/components/nodes/SplitterNode'
 
 /** Map of custom node type identifiers to their React components. */
 export const nodeTypes = Object.freeze({

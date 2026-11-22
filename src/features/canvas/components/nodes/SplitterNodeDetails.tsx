@@ -2,7 +2,7 @@ import { InspectNetworkButton } from '@/features/calculation/components/InspectN
 import { Icon } from '@/common/components/Icon'
 import { classNames } from '@/common/components/classNames'
 import { t, useTranslation } from '@/common/i18n'
-import { NodeDetails } from './nodes/NodePresentation'
+import { NodeDetails } from './NodePresentation'
 import { type SplitterNodeDataWithThroughputs } from './useSplitterDraft'
 import styles from './SplitterNode.module.css'
 
