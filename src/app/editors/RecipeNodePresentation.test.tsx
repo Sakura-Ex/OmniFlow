@@ -4,13 +4,14 @@ import { ReactFlowProvider } from 'reactflow'
 import { afterEach, expect, it, vi } from 'vitest'
 import { fixtureValue } from '../../../fixtures/assertions'
 import { compilerFixture } from '../../../fixtures/compiler/cases'
-import { click, mount, required } from '../../../tests/helpers/reactDom'
+import { change, click, key, mount, required } from '../../../tests/helpers/reactDom'
 import { DocumentEditProvider } from '@/common/components/DocumentEditContext'
 import { t } from '@/common/i18n'
 import type { GraphNodeOf } from '@/common/types/graphNode'
 import type { NodeDisplayMode } from '@/common/types/nodeDisplay'
 import type { ActiveModifier } from '@/common/types/recipe'
 import { PlanningEditorProvider } from '@/features/calculation/contexts/PlanningEditorContext'
+import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { RecipeNode } from '@/features/canvas/components/RecipeNode'
 import { RecipeEditorProvider } from '@/features/recipe/contexts/RecipeEditorContext'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
@@ -19,6 +20,7 @@ import { useNodeDisplayStore } from '@/features/settings/nodeDisplay.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
 
 const initial = {
+  canvas: useCanvasStore.getState(),
   recipes: useRecipeStore.getState(),
   registry: useGlobalResourceTable.getState(),
   mode: useNodeDisplayStore.getState().mode,
@@ -26,6 +28,7 @@ const initial = {
 
 afterEach(() =>
   act(() => {
+    useCanvasStore.setState(initial.canvas, true)
     useRecipeStore.setState(initial.recipes, true)
     useGlobalResourceTable.getState().restore(initial.registry)
     useNodeDisplayStore.getState().restoreMode(initial.mode)
@@ -180,20 +183,32 @@ it('adds utilization and opens the resource coefficient and chance details in de
   ])
 })
 
-it('keeps wired handles, the global port and recipe authority across mode switches', () => {
+it('preserves port identities, recipe authority and the inline limit draft across mode switches', () => {
+  useCanvasStore.setState({ nodes: compilerFixture().nodes })
   const saved = mountRecipe('compact')
+  const selector = `input[aria-label="${t('recipeDisplay.upper')}"]`
+  const limit = required<HTMLInputElement>(selector)
+  const configuration = useCanvasStore.getState().networkConfiguration
+  act(() => limit.focus())
+  change(limit, '3.50')
   const input = required('[data-handleid="in"].target')
   const output = required('[data-handleid="out"].source')
   const global = required('svg[data-port-id="bus"][data-port-direction="input"]')
   for (const mode of ['standard', 'detailed', 'compact'] as const) {
     act(() => useNodeDisplayStore.getState().restoreMode(mode))
     expect(required('article').getAttribute('data-display-mode')).toBe(mode)
+    expect(required(selector)).toBe(limit)
+    expect(limit.value).toBe('3.50')
+    expect(useCanvasStore.getState().networkConfiguration).toBe(configuration)
     expect(required('[data-handleid="in"].target')).toBe(input)
     expect(required('[data-handleid="out"].source')).toBe(output)
     expect(required('svg[data-port-id="bus"][data-port-direction="input"]')).toBe(global)
     expect(document.querySelector('[data-handleid="bus"]')).toBeNull()
     expect(useRecipeStore.getState().recipes.r).toBe(saved)
   }
+  key(limit, 'Enter')
+  expect(useCanvasStore.getState().networkConfiguration.machines.r?.operatingUpper).toBe(3.5)
+  expect(limit.value).toBe('3.5')
 })
 
 /**
