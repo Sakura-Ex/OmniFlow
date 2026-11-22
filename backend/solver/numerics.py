@@ -47,7 +47,15 @@ OPTIMALITY_PRECISION = 1e-7
 
 
 def native_options(*, time_limit: float, threads: int) -> _NativeOptions:
-    """Combine native numerical policy with the remaining budget and thread cap."""
+    """Combine native numerical policy with the remaining budget and thread cap.
+
+    Args:
+        time_limit: Remaining native execution budget in seconds.
+        threads: Server-owned limit on native solver threads.
+
+    Returns:
+        HiGHS options for this invocation.
+    """
     return {**NATIVE_OPTIONS, "time_limit": time_limit, "threads": threads}
 
 
@@ -55,6 +63,13 @@ class NumericalFailure(ValueError):
     """Carry a located numerical failure without changing the wire status set."""
 
     def __init__(self, message: str, path: list[str | int], *, code: str = "unsupported_numerical_range"):
+        """Build a numerical diagnostic linked to a wire field.
+
+        Args:
+            message: Safe diagnostic text.
+            path: Request field path, optionally including a row or objective ID.
+            code: Stable diagnostic code returned to callers.
+        """
         super().__init__(message)
         self.diagnostic = Diagnostic(code=code, message=message, path=path)
         match path:
@@ -65,7 +80,22 @@ class NumericalFailure(ValueError):
 
 
 def condition_rows(matrix: csr_matrix, rhs: Sequence[float], paths: Sequence[Sequence[str | int]], check: Callable[[], None]) -> tuple[csr_matrix, np.ndarray]:
-    """Positively scale each sparse row while preserving every nonzero term."""
+    """Scale each row and its right-hand side by the largest coefficient magnitude.
+
+    Args:
+        matrix: Original sparse row coefficients.
+        rhs: Original right-hand sides in the same row order.
+        paths: Wire diagnostic locations in the same row order.
+        check: Deadline check called before conditioning each row.
+
+    Returns:
+        A conditioned sparse matrix and dense right-hand sides for HiGHS.
+
+    Raises:
+        NumericalFailure: If conditioning would exceed the supported native
+            range or change a nonzero term into zero.
+        TimeoutError: If the deadline check detects an expired budget.
+    """
     result = matrix.copy()
     bounds = np.asarray(rhs, dtype=float).copy()
     for row, path in enumerate(paths):
@@ -84,7 +114,19 @@ def condition_rows(matrix: csr_matrix, rhs: Sequence[float], paths: Sequence[Seq
 
 
 def condition_objective(objective: csr_matrix, objective_id: str | None) -> np.ndarray:
-    """Return the native dense cost vector without changing business units."""
+    """Build the dense cost vector for the native solve.
+
+    Args:
+        objective: Sparse single-row objective with canonical variable indices.
+        objective_id: Objective identity for diagnostics, if there is one.
+
+    Returns:
+        Dense costs scaled by their largest magnitude. Business objective
+        values are evaluated separately using the original scale.
+
+    Raises:
+        NumericalFailure: If scaling yields a nonfinite or zero coefficient.
+    """
     c = np.zeros(objective.shape[1], dtype=float)
     if objective.nnz:
         with np.errstate(over="ignore", under="ignore", invalid="ignore"):
@@ -96,7 +138,18 @@ def condition_objective(objective: csr_matrix, objective_id: str | None) -> np.n
 
 
 def explicit_bounds(variables: list[Variable]) -> tuple[np.ndarray, np.ndarray]:
-    """Screen finite bounds before HiGHS can interpret them as infinity."""
+    """Screen finite bounds before passing them to HiGHS.
+
+    Args:
+        variables: Variables in native column order with nullable endpoints.
+
+    Returns:
+        Lower and upper arrays with signed infinity for missing endpoints.
+
+    Raises:
+        NumericalFailure: If an explicit bound reaches the native infinity
+            threshold.
+    """
     lower, upper = [], []
     for index, variable in enumerate(variables):
         for name, value in (("lower", variable.lower), ("upper", variable.upper)):
@@ -108,7 +161,21 @@ def explicit_bounds(variables: list[Variable]) -> tuple[np.ndarray, np.ndarray]:
 
 
 def primal_passes(x: np.ndarray, eq: csr_matrix, eq_rhs: np.ndarray, ub: csr_matrix, ub_rhs: np.ndarray, lower: np.ndarray, upper: np.ndarray) -> bool:
-    """Check the conditioned rows and explicit bounds with absolute precision."""
+    """Check the conditioned rows and explicit bounds with absolute precision.
+
+    Args:
+        x: Candidate variable values in native column order.
+        eq: Conditioned equality coefficient matrix.
+        eq_rhs: Conditioned equality right-hand sides.
+        ub: Conditioned upper-bound inequality coefficient matrix.
+        ub_rhs: Conditioned inequality right-hand sides.
+        lower: Explicit lower bounds, with negative infinity when absent.
+        upper: Explicit upper bounds, with positive infinity when absent.
+
+    Returns:
+        Whether row residuals are finite and the rows and bounds pass the
+        absolute native precision check.
+    """
     with np.errstate(over="ignore", invalid="ignore"):
         equality = eq @ x - eq_rhs
         inequality = ub @ x - ub_rhs
@@ -126,6 +193,18 @@ def implied_bounds(eq: csr_matrix, eq_rhs: np.ndarray, ub: csr_matrix, ub_rhs: n
     tightened. The sparse work queue terminates even for cyclic constraints.
     Outward rounding limits arithmetic optimism, but is not interval proof.
     These endpoints never change native bounds or reported feasibility.
+
+    Args:
+        eq: Conditioned equality rows, evaluated in both directions.
+        eq_rhs: Conditioned equality right-hand sides.
+        ub: Conditioned upper-bound inequality rows.
+        ub_rhs: Conditioned inequality right-hand sides.
+        lower: Explicit lower bounds used to seed inference.
+        upper: Explicit upper bounds used to seed inference.
+        check: Callback that enforces the shared solve deadline.
+
+    Returns:
+        Copies of the bound arrays with inferred finite endpoints filled in.
     """
     rows = vstack([ub, eq, -eq], format="csr")
     rhs = np.concatenate([ub_rhs, eq_rhs, -eq_rhs])
@@ -180,10 +259,29 @@ def verify_optimality(result: Any, c: np.ndarray, x: np.ndarray, eq: csr_matrix,
     No epsilon erases a residual along an infinite direction. Stable sums avoid
     subtracting large primal and dual objective offsets; all arithmetic remains
     floating point and the absolute gap budget does not imply exact optimality.
+
+    Args:
+        result: Native result containing dual marginals.
+        c: Conditioned objective coefficients.
+        x: Candidate primal variable vector in column order.
+        eq: Conditioned equality coefficient matrix.
+        eq_rhs: Conditioned equality right-hand sides.
+        ub: Conditioned inequality coefficient matrix, including objective locks.
+        ub_rhs: Conditioned inequality right-hand sides.
+        lower: Explicit lower bound array.
+        upper: Explicit upper bound array.
+        check: Callback that enforces the shared solve deadline.
+
+    Raises:
+        NumericalFailure: If the evidence fails to certify the objective
+            within the native absolute gap budget.
+        ValueError: If a native marginal vector has the wrong length or
+            contains nonfinite values.
     """
     check()
 
     def marginal(name: str, length: int) -> np.ndarray:
+        """Read one marginal vector and reject malformed optimality evidence."""
         values = np.asarray(getattr(result, name).marginals, dtype=float)
         if values.shape != (length,) or not np.all(np.isfinite(values)):
             raise ValueError("Malformed native marginal vector")

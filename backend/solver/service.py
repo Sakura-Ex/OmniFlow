@@ -68,7 +68,13 @@ class SolverLimits:
     max_time_limit_ms: float = 60_000
 
     def __post_init__(self) -> None:
-        """Reject invalid server configuration before handling a model."""
+        """Reject invalid server configuration before handling a model.
+
+        Raises:
+            ValueError: If a model size cap is negative or not an integer,
+                the thread count is not a positive integer, or the time cap
+                is not finite and positive.
+        """
         for value in (
             self.max_variables, self.max_rows, self.max_nonzeros, self.max_objective_layers,
         ):
@@ -89,7 +95,11 @@ class InvalidModel(ValueError):
     """Carry a structured model error raised before the optimizer is called."""
 
     def __init__(self, diagnostic: Diagnostic):
-        """Retain the diagnostic for a JSON-safe invalid_model response."""
+        """Retain the diagnostic for a JSON-safe invalid_model response.
+
+        Args:
+            diagnostic: Located validation issue suitable for the LP response.
+        """
         super().__init__(diagnostic.message)
         self.diagnostic = diagnostic
 
@@ -125,7 +135,16 @@ class CompiledModel:
 
 
 def _invalid(code: str, message: str, path: list[str | int]) -> None:
-    """Raise a located error without entering the solver."""
+    """Raise a located validation error.
+
+    Args:
+        code: Stable validation diagnostic code.
+        message: Human-readable explanation.
+        path: Field path within the LP request.
+
+    Raises:
+        InvalidModel: Always, with the supplied diagnostic.
+    """
     raise InvalidModel(Diagnostic(code=code, message=message, path=path))
 
 
@@ -139,7 +158,17 @@ def _unique(values: Sequence[str | int], path: list[str | int]) -> None:
 
 
 def _sum_entries(entries: list[tuple[int, int, float]]) -> dict[tuple[int, int], float]:
-    """Sum duplicate coordinates accurately and remove only exact zero sums."""
+    """Sum duplicate coordinates accurately and remove only exact zero sums.
+
+    Args:
+        entries: Additive row, column, and coefficient triplets.
+
+    Returns:
+        Finite nonzero sums keyed by sparse coordinates.
+
+    Raises:
+        InvalidModel: If any coordinate sum is nonfinite or overflows.
+    """
     groups: dict[tuple[int, int], list[float]] = {}
     for row, col, value in entries:
         groups.setdefault((row, col), []).append(value)
@@ -177,7 +206,20 @@ def _validate_rows(rows: SparseRows, columns: int, name: str) -> None:
 
 
 def _compile(request: LPRequest, limits: SolverLimits) -> CompiledModel:
-    """Validate semantic invariants and construct only sparse coefficient matrices."""
+    """Validate model invariants and construct sparse coefficient matrices.
+
+    Args:
+        request: Schema-validated LP request.
+        limits: Server-owned dimension, entry, and budget limits.
+
+    Returns:
+        Sparse equality and inequality matrices, sorted objective stages,
+        canonical counts, and diagnostics for inconsistent constant rows.
+
+    Raises:
+        InvalidModel: If the request violates model invariants or server limits.
+        NumericalFailure: If objective normalization loses a coefficient.
+    """
     columns = len(request.variables)
     rows = len(request.equalities.row_ids) + len(request.inequalities.row_ids)
     # Count submitted entries, including duplicates, to bound preprocessing work.
@@ -336,11 +378,16 @@ def solve_lp(payload: LPRequest | Mapping[str, Any], *, limits: SolverLimits | N
     """Solve generic sparse LP stages within one shared wall-clock budget.
 
     Args:
-        payload: Versioned request or untrusted JSON-compatible mapping.
-        limits: Server-owned resource caps.
+        payload: Versioned LP request or JSON-compatible mapping. Both forms
+            undergo wire and semantic validation. The caller defines the units
+            of each variable and row and supplies the objective normalization.
+        limits: Server caps on model size, native threads and wall-clock
+            time. Use the service defaults when omitted.
 
     Returns:
-        Structured outcome; only success or limit_reached may contain a verified solution.
+        Structured outcome with diagnostics and timings in milliseconds. Success
+        includes a verified solution. A limit_reached outcome may include a
+        verified incumbent. Invalid input returns invalid_model.
     """
     started = perf_counter()
     server_limits = limits or SolverLimits()
@@ -354,7 +401,15 @@ def solve_lp(payload: LPRequest | Mapping[str, Any], *, limits: SolverLimits | N
 
 
 def _invalid_request(error: ValidationError, *, started: float) -> LPResponse:
-    """Report request validation errors without echoing untrusted metadata."""
+    """Report request validation errors using diagnostic codes and field paths.
+
+    Args:
+        error: Wire schema validation failure.
+        started: Monotonic timestamp in seconds at the start of validation.
+
+    Returns:
+        An invalid_model response containing diagnostics and elapsed timing.
+    """
     return LPResponse(
         request_id=None, document_revision=None, compiler_fingerprint=None,
         status="invalid_model", solution=None, objective_results=[], model_stats=None,
@@ -371,6 +426,14 @@ def _solve_validated(request: LPRequest, *, limits: SolverLimits | None = None,
     Internal callers own schema validation and must not pass mutated wire data.
     Public entry validation time is charged through ``started``; runtime callers
     supply the remaining budget after validating inside their bounded worker.
+
+    Args:
+        request: Validated LP request and its active time budget.
+        limits: Server caps on model size, native threads and wall-clock time.
+        started: Monotonic timestamp to include time already spent validating.
+
+    Returns:
+        Verified LP outcome with per-stage evidence and diagnostics.
     """
     started = perf_counter() if started is None else started
     server_limits = limits or SolverLimits()

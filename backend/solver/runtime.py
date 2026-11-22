@@ -40,6 +40,17 @@ class SolverRuntime:
 
     def __init__(self, *, workers: int = 2, queue_size: int = 8,
                  limits: SolverLimits | None = None, solver: Callable = _solve_validated):
+        """Configure capacity for the asynchronous queue and dedicated thread pool.
+
+        Args:
+            workers: Positive number of worker slots.
+            queue_size: Extra requests that may wait beyond the worker slots.
+            limits: Optional server-owned model and time limits.
+            solver: Synchronous callable accepting a validated request and remaining limits.
+
+        Raises:
+            ValueError: If workers is below one or queue_size is negative.
+        """
         if workers < 1 or queue_size < 0:
             raise ValueError("Runtime limits must have positive workers and nonnegative queue size")
         self.limits = limits or SolverLimits()
@@ -59,7 +70,18 @@ class SolverRuntime:
 
     def outcome(self, request: AdmissionIdentity, code: str, started: float,
                 queue_ms: float, status: Status = "limit_reached") -> LPResponse:
-        """Build a wire-compatible runtime outcome without publishing a fake solution."""
+        """Build a timed wire response for an admission or runtime outcome.
+
+        Args:
+            request: Validated routing identity to copy into the response.
+            code: Stable diagnostic code describing the admission or runtime result.
+            started: Monotonic ingress timestamp in seconds.
+            queue_ms: Time spent waiting before dispatch, in milliseconds.
+            status: Wire outcome, defaulting to limit_reached.
+
+        Returns:
+            A timed LP outcome with one diagnostic and an empty solution.
+        """
         return LPResponse(request_id=request.request_id, document_revision=request.document_revision,
                           compiler_fingerprint=request.compiler_fingerprint, status=status,
                           solution=None, objective_results=[], model_stats=None,
@@ -68,7 +90,22 @@ class SolverRuntime:
                                           total_ms=max(0, (perf_counter() - started) * 1000)))
 
     async def submit(self, payload: dict, *, started: float | None = None) -> tuple[LPResponse, int]:
-        """Bound admission before expensive validation and charge all work to one budget."""
+        """Admit a request to the bounded pool and await its outcome or deadline.
+
+        Args:
+            payload: Parsed JSON mapping. Admission checks the routing identity
+                and size before a worker validates the full LP.
+            started: Request start from perf_counter(), in seconds. Defaults to
+                the time of submission.
+
+        Returns:
+            An LP outcome and the admission HTTP status. The routing layer
+            maps ordinary worker outcomes to HTTP status by LP status.
+
+        Raises:
+            asyncio.CancelledError: If the caller cancels the wait. Queued
+                work is removed and dispatched work retains its worker slot.
+        """
         started = perf_counter() if started is None else started
         try:
             request = AdmissionIdentity.model_validate(payload)
@@ -83,7 +120,14 @@ class SolverRuntime:
             return result, 422
         # Server-owned size caps are checked before work can consume a queue slot.
         def length(value: object) -> int:
-            """Read collection sizes without traversing unvalidated model entries."""
+            """Read collection sizes without traversing unvalidated model entries.
+
+            Args:
+                value: Raw model field encountered during admission.
+
+            Returns:
+                The number of entries if the value is a list, otherwise zero.
+            """
             return len(value) if isinstance(value, list) else 0
 
         row_sets = [rows for name in ("equalities", "inequalities")
@@ -123,7 +167,16 @@ class SolverRuntime:
             raise
 
     async def cancel(self, request_id: str, *, code: str = "queued_request_cancelled") -> bool:
-        """Remove only queued work; native calls remain bounded by their solver budget."""
+        """Remove a queued request and resolve its waiter with limit_reached.
+
+        Args:
+            request_id: Exact opaque identity used at admission.
+            code: Diagnostic code to include in the waiting caller's response.
+
+        Returns:
+            True if a queued job was removed, or False if it is absent or
+            already dispatched.
+        """
         async with self.condition:
             job = self.active.get(request_id)
             if job is None or job.dispatched:
@@ -169,7 +222,14 @@ class SolverRuntime:
                     job.future.set_result(result)
 
     def _execute(self, job: Job) -> LPResponse:
-        """Validate inside the fixed worker pool and pass only the remaining budget."""
+        """Validate inside the fixed worker pool and pass only the remaining budget.
+
+        Args:
+            job: Admitted request, queue timing, and absolute deadline.
+
+        Returns:
+            The solver outcome, validation error, or budget exhaustion response.
+        """
         validation_started = perf_counter()
         try:
             request = LPRequest.model_validate(job.payload)
