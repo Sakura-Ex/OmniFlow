@@ -25,21 +25,37 @@ export function assembleModel(
     portsByNet.set(port.netId, members)
   }
   const variables = collected.operations.map(operation => ({ ...operation.variable }))
-  const variableOrigins = collected.operations.map(operation => ({ ...operation.origin }))
+  const variableOrigins: ModelOrigin[] = collected.operations.map(operation => ({
+    ...operation.origin,
+  }))
   const rowOrigins: Record<string, ModelOrigin> = {}
   const equalities: LPRequest['equalities'] = { row_ids: [], rhs: [], entries: [] }
   const inequalities: LPRequest['inequalities'] = { row_ids: [], rhs: [], entries: [] }
   const layers = new Map<number, LPRequest['objectives'][number]>()
   const ratios = new Map<
     string,
-    { col: number; ratio: number; key: string; priority: number; sign: number }[]
+    { col: number; ratio: number | undefined; key: string; priority: number; sign: number }[]
   >()
+  /**
+   * Append an LP variable and parallel origin record.
+   * @param id - Stable variable ID in the compiled request.
+   * @param lower - Lower bound in the variable's internal units.
+   * @param upper - Upper bound in internal units, or null when unbounded.
+   * @param origin - Domain provenance for result and diagnostic projection.
+   * @returns Zero-based column of the appended variable.
+   */
   const addVariable = (id: string, lower: number, upper: number | null, origin: ModelOrigin) => {
     const col = variables.length
     variables.push({ id, lower, upper })
     variableOrigins.push({ ...origin })
     return col
   }
+  /**
+   * Accumulate an objective term into the requested priority layer.
+   * @param col - Zero-based index of the variable.
+   * @param value - Signed coefficient already adjusted for the caller's objective scale.
+   * @param priority - Layer priority, with lower values evaluated first.
+   */
   const addObjectiveCoefficient = (col: number, value: number, priority: number) => {
     const layer = layers.get(priority) ?? {
       id: `priority:${priority}`,
@@ -52,6 +68,18 @@ export function assembleModel(
     layer.coefficients.push({ col, value })
     layers.set(priority, layer)
   }
+  /**
+   * Scale and sign a policy weight before adding its objective coefficient.
+   * @param col - Zero-based column of the boundary variable.
+   * @param sign - Sign that expresses the policy's direction in the minimization model.
+   * @param policy - Validated objective and optional fixed-ratio policy.
+   * @param policy.priority - Objective layer priority, with lower values first.
+   * @param policy.weight - Relative importance in the objective layer.
+   * @param policy.scale - Positive scale converting the weighted coefficient to the layer's units.
+   * @param policy.ratioGroup - Optional ID of the fixed-ratio group.
+   * @param policy.ratio - Relative contribution within the fixed-ratio group.
+   * @param key - Port address used to locate invalid arithmetic or ratio declarations.
+   */
   const addObjective = (
     col: number,
     sign: number,
@@ -71,7 +99,7 @@ export function assembleModel(
     )
     if (policy.ratioGroup) {
       const group = ratios.get(policy.ratioGroup) ?? []
-      group.push({ col, ratio: policy.ratio!, key, priority: policy.priority, sign })
+      group.push({ col, ratio: policy.ratio, key, priority: policy.priority, sign })
       ratios.set(policy.ratioGroup, group)
     }
   }
@@ -84,7 +112,8 @@ export function assembleModel(
     })
   }
   for (const net of networks.nets) {
-    const members = portsByNet.get(net.id)!
+    const members = portsByNet.get(net.id)
+    if (!members) throw new Error(`Network has no compiled ports: ${net.id}`)
     if (net.semantics === 'state') {
       if (members.some(port => configuration.ports[port.key]?.boundary))
         throw new Error(`State ports cannot have flow boundaries: ${net.id}`)
@@ -94,6 +123,12 @@ export function assembleModel(
     const constants: number[] = []
     let available: number | undefined
     let hasProducer = false
+    let requiresProducer = false
+    /**
+     * Accumulate another coefficient for a column before reduction.
+     * @param col - Zero-based variable column.
+     * @param value - Signed coefficient in the row's units per unit of the variable.
+     */
     const add = (col: number, value: number) => {
       const terms = coefficients.get(col) ?? []
       terms.push(value)
@@ -115,8 +150,17 @@ export function assembleModel(
         constants.push(sign * port.constant)
         if (port.direction === 'output' && port.coefficient > 0) hasProducer = true
       }
-      const nodeType = nodesById.get(port.nodeId)!.type
+      const node = nodesById.get(port.nodeId)
+      if (!node) throw new Error(`Compiled port references missing node: ${port.key}`)
+      const nodeType = node.type
       const endpoint = nodeType === 'sourceNode' || nodeType === 'targetNode'
+      if (
+        !endpoint &&
+        port.direction === 'input' &&
+        port.coefficient > 0 &&
+        (port.variable !== null || port.constant > 0)
+      )
+        requiresProducer = true
       if (endpoint && (!boundary || boundary.kind === 'forbid_spill'))
         throw new Error(`Endpoint requires explicit source/delivery/spill: ${port.key}`)
       if (endpoint && port.direction === 'output' && boundary?.kind !== 'source')
@@ -164,17 +208,7 @@ export function assembleModel(
           addObjective(col, 1, boundary.cost, port.key)
       }
     }
-    if (
-      net.semantics === 'flow' &&
-      !hasProducer &&
-      members.some(
-        port =>
-          port.direction === 'input' &&
-          port.coefficient > 0 &&
-          (port.variable !== null || port.constant > 0) &&
-          !['sourceNode', 'targetNode'].includes(nodesById.get(port.nodeId)!.type),
-      )
-    )
+    if (net.semantics === 'flow' && !hasProducer && requiresProducer)
       throw new Error(
         `Missing positive flow source: ${members
           .filter(port => port.direction === 'input')
@@ -185,13 +219,18 @@ export function assembleModel(
     const row = rows.row_ids.length
     const id = `${net.semantics}:${row}`
     rows.row_ids.push(id)
-    // Every capacity net has a member with schema-validated, consistent available capacity.
-    rows.rhs.push(
-      sumFinite(
-        net.semantics === 'capacity' ? [available!, ...constants] : constants.map(value => -value),
-        `Net ${net.id} rhs`,
-      ),
-    )
+    const rhsContext = `Net ${net.id} rhs`
+    if (net.semantics === 'capacity') {
+      if (available === undefined) throw new Error(`${rhsContext}: non-finite input`)
+      rows.rhs.push(sumFinite([available, ...constants], rhsContext))
+    } else {
+      rows.rhs.push(
+        sumFinite(
+          constants.map(value => -value),
+          rhsContext,
+        ),
+      )
+    }
     for (const [col, terms] of coefficients) {
       const value = sumFinite(terms, `Net ${net.id} column ${col}`)
       if (value !== 0)
@@ -209,16 +248,18 @@ export function assembleModel(
       throw new Error(`Conflicting spill policies on shared Net: ${net.id}`)
   }
   for (const [group, members] of ratios) {
-    const first = members[0]!
-    if (members.length < 2)
+    const [first, ...rest] = members
+    if (!first || rest.length === 0)
       throw new Error(`Fixed-ratio group requires at least two members: ${group}`)
     if (members.some(member => member.priority !== first.priority || member.sign !== first.sign))
       throw new Error(`Fixed-ratio group must share priority and objective direction: ${group}`)
-    for (const member of members.slice(1)) {
+    for (const member of rest) {
       const row = equalities.row_ids.length,
         id = `ratio:${row}`
       equalities.row_ids.push(id)
       equalities.rhs.push(0)
+      if (first.ratio === undefined || member.ratio === undefined)
+        throw new Error(`Ratio ${group}: non-finite input`)
       equalities.entries.push(
         { row, col: first.col, value: divideFinite(1, first.ratio, `Ratio ${group}`) },
         { row, col: member.col, value: divideFinite(-1, member.ratio, `Ratio ${group}`) },
@@ -228,15 +269,15 @@ export function assembleModel(
   }
   if (
     !configuration.minimizeMachines &&
-    variableOrigins.some(origin => origin.kind === 'operation')
+    collected.operations.some(({ origin }) => origin.kind === 'operation')
   ) {
     const priorities = [...layers.keys()]
     const priority = priorities.length ? Math.max(...priorities) + 1 : 0
     if (!Number.isSafeInteger(priority))
       throw new Error('Reserve a safe priority after user objectives for machine minimization')
-    variableOrigins.forEach((origin, col) => {
+    collected.operations.forEach(({ origin }, col) => {
       if (origin.kind === 'operation')
-        addObjective(col, 1, { priority, weight: 1, scale: 1 }, origin.nodeId!)
+        addObjective(col, 1, { priority, weight: 1, scale: 1 }, origin.nodeId)
     })
   }
   const mathematical = {

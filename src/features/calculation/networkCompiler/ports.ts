@@ -33,7 +33,7 @@ type CollectedGraphPort =
 /** Machine/splitter bounds and evidence in deterministic LP column order. */
 interface CollectedOperation {
   variable: LPRequest['variables'][number]
-  origin: ModelOrigin
+  origin: ModelOrigin & { nodeId: string }
   objectiveCoefficient?: number
 }
 
@@ -69,6 +69,7 @@ export function collectPorts(
   for (const node of nodes) {
     let graph: CollectedGraphPort[]
     let operation: number | null = null
+    let splitterOrigin: CollectedOperation['origin'] | undefined
     switch (node.type) {
       case 'recipeNode': {
         const recipe = input.recipes[node.id]
@@ -125,13 +126,14 @@ export function collectPorts(
         const data = SplitterNodeDataSchema.parse(stripCalculationResults(node.data))
         graph = splitterPorts(node.id, data).map(value => ({ source: 'raw', value }))
         operation = operations.length
+        splitterOrigin = {
+          kind: 'splitter',
+          nodeId: node.id,
+          portKeys: graph.map(({ value }) => portKey(node.id, value.portId)),
+        }
         operations.push({
           variable: { id: `splitter:${node.id}`, lower: 0, upper: data.capacity },
-          origin: {
-            kind: 'splitter',
-            nodeId: node.id,
-            portKeys: graph.map(({ value }) => portKey(node.id, value.portId)),
-          },
+          origin: splitterOrigin,
         })
         break
       }
@@ -225,7 +227,7 @@ export function collectPorts(
         const installed = recipe
           ? resolveMachineLimits(node.id, recipe, machine).installed
           : (machine?.installed ?? null)
-        if (installed === null || installed === undefined)
+        if (installed === null)
           throw new Error(`Fixed installation required for fixed load: ${key}`)
         port.constant = multiplyFinite(amount, installed, `Port ${key} installed load`)
         port.variable = null
@@ -238,8 +240,7 @@ export function collectPorts(
         )
           throw new Error(`Fixed state requirement failed: ${key}`)
       }
-      if (node.type === 'splitterNode' && operation !== null)
-        operations[operation]!.origin.unit = unit
+      if (splitterOrigin) splitterOrigin.unit = unit
       ports.push(port)
       portIndex.set(key, port)
     }

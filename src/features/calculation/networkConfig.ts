@@ -28,12 +28,18 @@ export function remapNetworkConfiguration(
     if (objective?.ratioGroup)
       groups.set(objective.ratioGroup, [...(groups.get(objective.ratioGroup) ?? []), address])
   }
+  const copiedGroups = new Map<string, string>()
   for (const [group, members] of groups) {
-    if (
-      members.some(address => address in portAddresses) &&
-      members.some(address => !(address in portAddresses))
-    )
+    const selected = members.filter(address => address in portAddresses)
+    if (!selected.length) continue
+    if (selected.length !== members.length)
       throw new Error(`Copy all fixed-ratio group members together: ${group}`)
+    const copiedGroup = JSON.stringify([
+      'copy',
+      group,
+      members.map(address => portAddresses[address]).sort(),
+    ])
+    for (const address of members) copiedGroups.set(address, copiedGroup)
   }
   const copiedPorts = Object.entries(configuration.ports).flatMap(([address, policy]) => {
     const copiedAddress = portAddresses[address]
@@ -46,15 +52,8 @@ export function remapNetworkConfiguration(
         : boundary && boundary.kind !== 'forbid_spill'
           ? boundary.cost
           : undefined
-    if (objective?.ratioGroup)
-      objective.ratioGroup = JSON.stringify([
-        'copy',
-        objective.ratioGroup,
-        groups
-          .get(objective.ratioGroup)!
-          .map(member => portAddresses[member])
-          .sort(),
-      ])
+    const copiedGroup = copiedGroups.get(address)
+    if (objective && copiedGroup !== undefined) objective.ratioGroup = copiedGroup
     return [[copiedAddress, copied] as const]
   })
   const copiedMachines = Object.entries(nodeIds)

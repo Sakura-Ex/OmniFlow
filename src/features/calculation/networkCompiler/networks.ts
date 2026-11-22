@@ -30,7 +30,9 @@ export function assembleNetworks(
   const portsByNode = new Map<string, CompiledPort[]>()
   const dimensions = new Map<string, string>()
   for (const source of collected.ports) {
-    const port = { ...source, netId: topology.netByPort.get(source.key)! }
+    const netId = topology.netByPort.get(source.key)
+    if (netId === undefined) throw new Error(`Missing network for collected port: ${source.key}`)
+    const port = { ...source, netId }
     ports.push(port)
     const nodePorts = portsByNode.get(port.nodeId) ?? []
     nodePorts.push(port)
@@ -53,10 +55,11 @@ export function assembleNetworks(
   for (const node of [...collected.nodesById.values()].filter(
     node => node.type === 'splitterNode',
   )) {
-    const members = portsByNode.get(node.id)!
-    const inputNet = members.find(port => port.direction === 'input')!.netId
+    const members = portsByNode.get(node.id)
+    const input = members?.find(port => port.direction === 'input')
+    if (!members || !input) throw new Error(`Splitter requires an input port: ${node.id}`)
     const outputNets = members.filter(port => port.direction === 'output').map(port => port.netId)
-    if (outputNets.includes(inputNet))
+    if (outputNets.includes(input.netId))
       throw new Error(`Splitter input and output cannot share a Net: ${node.id}`)
     if (new Set(outputNets).size !== outputNets.length)
       throw new Error(`Splitter outputs cannot merge into one Net: ${node.id}`)

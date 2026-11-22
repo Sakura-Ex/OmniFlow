@@ -12,6 +12,7 @@ import type { NetworkCompileInput } from './networkCompiler'
 import { collectPorts } from './networkCompiler/ports'
 import { assembleNetworks } from './networkCompiler/networks'
 import { assembleModel } from './networkCompiler/model'
+import { stable } from './networkCompiler/identity'
 
 /** Resolve the same explicit environment and policies as the public entry point.
  * @param input - Complete real compiler fixture.
@@ -25,6 +26,12 @@ function collect(input: NetworkCompileInput) {
   )
   return { collected: collectPorts(input, environment, units, configuration), configuration }
 }
+
+it('retains null placeholders for non-JSON values in sorted compiler identities', () => {
+  expect(stable({ z: undefined, a: [Symbol('unspecified'), undefined] })).toBe(
+    '{"a":[null,null],"z":null}',
+  )
+})
 
 describe('networkCompiler port collection boundary', () => {
   it('preserves the pipeline quantity contract in collected and compiled recipe evidence', () => {

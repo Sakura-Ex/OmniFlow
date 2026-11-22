@@ -1,3 +1,6 @@
+// Native JSON.stringify can return undefined for a top-level non-JSON value.
+const stringifyScalar: (value: unknown) => string | undefined = JSON.stringify
+
 /**
  * Serialize object keys canonically so graph ordering cannot alter identity.
  * @param value - Serializable snapshot.
@@ -10,7 +13,7 @@ export function stable(value: unknown): string {
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([key, item]) => `${JSON.stringify(key)}:${stable(item)}`)
       .join(',')}}`
-  return JSON.stringify(value) ?? 'null'
+  return stringifyScalar(value) ?? 'null'
 }
 
 /**
