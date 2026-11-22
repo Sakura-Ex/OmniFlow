@@ -12,14 +12,26 @@ import { applyDocumentSnapshot } from './replaceDocument'
 import fixture from '../../../fixtures/canvas/cost-alternatives.json'
 import scenarioFixture from '../../../fixtures/documents/scenario-applied.json'
 
+/**
+ * Capture the canvas and domain state before changing the test document.
+ * @returns The current document snapshot.
+ */
 const capture = () => captureDocumentSnapshot(useCanvasStore.getState())
 const initial = capture()
+/**
+ * Restore the test snapshot and reattach its graph to the canvas store.
+ * @param snapshot - Snapshot taken before the test.
+ */
 const restore = (snapshot: ReturnType<typeof capture>) => {
   restoreSnapshot(snapshot)
   useCanvasStore.getState().setNodes(snapshot.nodes)
   useCanvasStore.getState().setEdges(snapshot.edges)
 }
 afterEach(() => restore(initial))
+/**
+ * Expose real store actions to the snapshot application test.
+ * @returns The snapshot application adapters.
+ */
 const adapters = () => ({
   setNodes: useCanvasStore.getState().setNodes,
   setEdges: useCanvasStore.getState().setEdges,
@@ -63,6 +75,10 @@ it('rolls back nodes, recipes, units and display when application fails midway',
   expect(() =>
     applyDocumentSnapshot(scenario.document, history.commit, {
       ...adapters(),
+      /**
+       * Force node normalization to fail so the test can verify rollback.
+       * @throws Error for each attempted normalization.
+       */
       normalizeCanvasNode: () => {
         throw new Error('normalization failed')
       },

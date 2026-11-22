@@ -15,6 +15,10 @@ import {
   updateLocalDocument,
 } from './localDocuments'
 
+/**
+ * Encode a fresh blank canvas for tests of local document storage.
+ * @returns A persistable canvas document.
+ */
 const document = () => encodeCanvasDocument(createBlankDocument())
 beforeEach(async () => {
   await db.localDocuments.clear()

@@ -66,6 +66,11 @@ function conditionObjects(
   snapshot: ScenarioSnapshot,
 ): Record<ScenarioConditionChange['category'], Record<string, unknown>> {
   const document = readScenarioSnapshot(snapshot).document
+  /**
+   * Index environment definitions by their persisted IDs for comparison.
+   * @param items - Definitions in the snapshot.
+   * @returns The definitions keyed by ID.
+   */
   const byId = (items: Array<{ id: string }>) =>
     Object.fromEntries(items.map(item => [item.id, item]))
   const recipes = Object.fromEntries(
@@ -110,6 +115,11 @@ function fieldChanges(
   path: string[] = [],
 ): ScenarioFieldChange[] {
   if (documentKey(baseline) === documentKey(candidate)) return []
+  /**
+   * Recognize object records in persisted scenario data.
+   * @param value - Value from the snapshot being decoded.
+   * @returns Whether the value is a non-null object other than an array.
+   */
   const record = (value: unknown): value is Record<string, unknown> =>
     value !== null && typeof value === 'object' && !Array.isArray(value)
   if (

@@ -175,6 +175,11 @@ const sources = import.meta.glob<string>(
   { eager: true, import: 'default', query: '?raw' },
 )
 
+/**
+ * Parse a named corpus fixture from the imported source files.
+ * @param filename - Filename relative to the fixture directory.
+ * @returns The parsed JSON before document validation.
+ */
 const readFixture = (filename: string): unknown => {
   const source = sources[`${fixtureDirectory}${filename}`]
   assert.isDefined(source)
@@ -182,6 +187,11 @@ const readFixture = (filename: string): unknown => {
   return input
 }
 
+/**
+ * Load, serialize, and reload a corpus document while checking the expected export format.
+ * @param input - Raw fixture from the corpus.
+ * @returns The documents used to compare behavior across the round trip.
+ */
 const roundTrip = (input: unknown) => {
   const original = readCanvasDocument(input)
   expect(original.warnings).toEqual([])
@@ -195,6 +205,11 @@ const roundTrip = (input: unknown) => {
   return { original: original.document, reopened: reopened.document }
 }
 
+/**
+ * Compile a fixture with its persisted graph, recipes, and calculation settings.
+ * @param document - Document from the fixture corpus.
+ * @returns The compiler result for the corpus assertions.
+ */
 const compile = (document: ParsedCanvasDocument) =>
   compileNetwork({
     nodes: document.ui.nodes,
@@ -206,6 +221,15 @@ const compile = (document: ParsedCanvasDocument) =>
     documentRevision: 0,
   })
 
+/**
+ * Count the dimensions and nonzero entries that characterize a compiled fixture.
+ * @param props - Compiled model rows, variables, and objectives.
+ * @param props.variables - Variables in the compiled model.
+ * @param props.equalities - Equality row IDs and sparse matrix entries.
+ * @param props.inequalities - Inequality row IDs and sparse matrix entries.
+ * @param props.objectives - Ordered objective phases and their entries.
+ * @returns Counts used to detect changes in the model's size.
+ */
 const modelStatistics = ({ variables, equalities, inequalities, objectives }: LPRequest) => ({
   variables: variables.length,
   equalityRows: equalities.row_ids.length,
@@ -367,6 +391,11 @@ it('reopens library recipe instances with a shared definition and a local modifi
   const model = compile(reopened)
   expect(model.recipes['crusher-standard']?.duration_seconds).toBe(2)
   expect(model.recipes['crusher-slow']?.duration_seconds).toBe(4)
+  /**
+   * Extract the directional port coefficients for one fixture node.
+   * @param nodeId - ID of the node under test.
+   * @returns Coefficients keyed by input or output direction.
+   */
   const rates = (nodeId: string) =>
     Object.fromEntries(
       model.ports

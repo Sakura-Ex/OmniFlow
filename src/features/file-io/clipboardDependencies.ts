@@ -73,6 +73,10 @@ export function clipboardDependencies(
   )
   const units = new Set<string>(),
     prefixes = new Set<string>()
+  /**
+   * Collect base unit and prefix IDs required by an expression in the clipboard selection.
+   * @param expression - Unit factors to inspect, if present.
+   */
   const addExpression = (expression: UnitExpression | undefined) => {
     for (const factor of expression ?? []) {
       units.add(factor.baseUnitId)

@@ -13,6 +13,12 @@ import {
   type DocumentRecoveryRecord,
 } from './documentRecovery'
 
+/**
+ * Create an automatic recovery record with a deterministic revision timestamp.
+ * @param id - Recovery record ID.
+ * @param revision - Revision number, also used as the timestamp's seconds offset.
+ * @returns An encoded blank document with recovery metadata.
+ */
 const record = (id = 'session', revision = 1): DocumentRecoveryRecord => ({
   id,
   revision,

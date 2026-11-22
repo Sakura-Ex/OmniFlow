@@ -140,6 +140,12 @@ export function resolveClipboardPaste(
     prefixIds = Object.create(null) as Record<string, string>
   const unitNames = new Set([...current.definitions, ...incoming.definitions].map(item => item.id))
   const prefixNames = new Set([...current.prefixes, ...incoming.prefixes].map(item => item.id))
+  /**
+   * Reserve a unique clipboard name by adding a numeric suffix on collisions.
+   * @param id - Original definition ID.
+   * @param names - Occupied IDs, updated with the reservation.
+   * @returns The reserved ID.
+   */
   const rename = (id: string, names: Set<string>) => {
     let candidate = `${id}:clipboard`,
       suffix = 2
@@ -177,6 +183,11 @@ export function resolveClipboardPaste(
       }
     }
   }
+  /**
+   * Rewrite copied unit factors using the selected unit and prefix IDs.
+   * @param value - Expression from the source document.
+   * @returns An expression that refers to definitions in the paste environment.
+   */
   const expression = (value: UnitExpression): UnitExpression =>
     value.map(factor => ({
       ...factor,
@@ -240,6 +251,11 @@ export function resolveClipboardPaste(
     if (currentRegistry.overrides[id]) declarations.overrides[id] = currentRegistry.overrides[id]
   const registry = mergeResourceRegistries(currentRegistry, declarations)
   const document = structuredClone(plan.document)
+  /**
+   * Rewrite explicit quantity and display units on a copied port.
+   * @param value - Source port with optional unit expressions.
+   * @returns The port with remapped expressions.
+   */
   const port = <T extends { unit?: UnitExpression; displayUnit?: UnitExpression }>(
     value: T,
   ): T => ({

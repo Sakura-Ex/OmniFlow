@@ -99,6 +99,11 @@ export function useFileIO({
   const saveGeneration = useRef(0)
   const [activeDocumentName, setActiveDocumentName] = useState<string | null>(null)
 
+  /**
+   * Parse the payload, confirm replacement and commit the restored owners before establishing the new baseline.
+   * @param payload - Serialized document to load.
+   * @returns Whether replacement was accepted and committed.
+   */
   const loadGraph = useCallback(
     (payload: unknown) => {
       const { document } = readCanvasDocument(payload)
@@ -134,6 +139,7 @@ export function useFileIO({
     ],
   )
 
+  /** Open a blank document through the normal replacement workflow. */
   const handleNewCanvas = useCallback(() => {
     try {
       return loadGraph(encodeCanvasDocument(createBlankDocument()))
@@ -144,6 +150,7 @@ export function useFileIO({
     }
   }, [loadGraph])
 
+  /** Load the example identified by its catalog ID and report whether replacement succeeded. */
   const handleLoadExample = useCallback(
     (id: string): boolean => {
       try {
@@ -157,6 +164,11 @@ export function useFileIO({
     [loadGraph],
   )
 
+  /**
+   * Create a named local record and adopt it if the same session still owns the save.
+   * @param name - Name for the new local record.
+   * @throws Error if another save is busy or the document changed before the write completed.
+   */
   const handleSaveAs = useCallback(
     async (name: string): Promise<void> => {
       if (saveBusy.current) throw new Error(t('localDocument.saveBusy'))
@@ -178,6 +190,7 @@ export function useFileIO({
     [getDocumentIdentity, onSaved, serializeGraph],
   )
 
+  /** Update the named record against its saved baseline, or write the unnamed canvas to local storage. */
   const handleSaveCanvas = useCallback((): void | Promise<void> => {
     if (saveBusy.current) {
       alert(t('localDocument.saveBusy'))
@@ -225,6 +238,7 @@ export function useFileIO({
     }
   }, [serializeGraph, storageKey, onSaved, getDocumentIdentity])
 
+  /** Read the unnamed canvas from browser storage and request replacement. */
   const handleLoadCanvas = useCallback(() => {
     try {
       const raw = localStorage.getItem(storageKey)
@@ -241,11 +255,20 @@ export function useFileIO({
     }
   }, [loadGraph, storageKey])
 
+  /**
+   * Load a named local record after draft authorization and recheck the session before replacement.
+   * @param id - Local document record ID.
+   * @param signal - Optional signal to cancel the open operation.
+   */
   const handleOpenLocalDocument = useCallback(
     (id: string, signal?: AbortSignal): Promise<boolean> => {
       const identity = getDocumentIdentity()
       // The guard owns admission; only a committed document switch invalidates an
       // admitted local open. A rejected file/local request must not supersede it.
+      /**
+       * Ensure that the destination document has stayed current during the local file read.
+       * @throws Error if the active document changed.
+       */
       const verify = () => {
         if (identity !== getDocumentIdentity()) throw new Error(t('localDocument.changed'))
       }
@@ -254,6 +277,10 @@ export function useFileIO({
           ? AbortSignal.any([signal, operationLifetime.current.signal])
           : operationLifetime.current.signal,
         verify,
+        /**
+         * Read the local document and stage its load after confirming the destination is unchanged.
+         * @param ready - Callback that registers the final document replacement.
+         */
         prepare: async ready => {
           const record = await readLocalDocument(id)
           verify()
@@ -274,6 +301,7 @@ export function useFileIO({
     [getDocumentIdentity, loadGraph, runDocumentOperation],
   )
 
+  /** Validate the current serialized document and download it as JSON. */
   const handleExportJson = useCallback(() => {
     const payload = serializeGraph()
     readCanvasDocument(payload)
@@ -288,25 +316,35 @@ export function useFileIO({
     URL.revokeObjectURL(url)
   }, [serializeGraph])
 
+  /** Open the document file chooser through the mounted input. */
   const handleImportClick = useCallback(() => {
     fileInputRef.current?.click()
   }, [fileInputRef])
 
+  /** Read the selected file and apply it only while the import generation and document identity match. */
   const handleImportJson = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
       const file = event.target.files?.[0]
       if (!file) return
       const identity = getDocumentIdentity()
       const generation = ++importGeneration.current
+      /**
+       * Check whether both the import request and destination document are still current.
+       * @returns Whether this import can update the active document.
+       */
       const isCurrent = () =>
         identity === getDocumentIdentity() && generation === importGeneration.current
       const reader = new FileReader()
+      /** Report the file read failure while the import still owns the document. */
+      /** Report the file read failure while the import still owns the document. */
       reader.onerror = () => {
         if (!isCurrent()) return
         console.error('read import file failed', reader.error)
         alert(t('canvas.import_failed_read_file'))
       }
       // Intentional aborts dispatch a separate event and need no failure notice.
+      /** Parse the imported JSON and recheck authorization before replacing the document. */
+      /** Parse the imported JSON and recheck authorization before replacing the document. */
       reader.onload = () => {
         if (!isCurrent()) return
         try {

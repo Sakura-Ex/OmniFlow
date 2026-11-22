@@ -210,6 +210,11 @@ describe('minimal document reconstruction', () => {
       domain: { recipes: starter.recipes },
     }).document
     const after = readCanvasDocument(encodeCanvasDocument(before)).document
+    /**
+     * Compile the document using its persisted environment and network configuration.
+     * @param document - Document before or after a compact round trip.
+     * @returns The compiler result used to compare calculation behavior.
+     */
     const compile = (document: typeof before) => {
       const graph = normalizeGraph(document.ui.nodes, document.ui.edges, document.domain.recipes)
       return compileNetwork({
