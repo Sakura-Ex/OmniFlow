@@ -26,15 +26,29 @@ const prior = { x: 37, y: -12, zoom: 0.65 }
 let measured: Node[], flow: { current: ReactFlowInstance | null }
 const fitView = vi.fn(),
   setViewport = vi.fn<(viewport: Viewport) => void>()
+/**
+ * Return the viewport before the diagnostic navigation.
+ * @returns Prior viewport recorded by the fixture.
+ */
 const getViewport = vi.fn(() => prior)
+/**
+ * Translate coordinates from the fixture screen origin into canvas space.
+ * @param point - Screen pixel coordinates from the viewport adapter.
+ * @returns Canvas position translated by the fixture's origin.
+ */
 const screenToFlowPosition = vi.fn((point: { x: number; y: number }) => ({
   x: point.x - 400,
   y: point.y - 200,
 }))
 const order: string[] = []
+/** Record network inspector closure in the test action order. */
 const close = () => {
   order.push('close')
 }
+/**
+ * Resolve diagnostic targets after recording resolution order.
+ * @returns Node IDs reached by the diagnostic navigation.
+ */
 const resolve = vi.fn(() => {
   order.push('resolve')
   return { nodeIds: ['a', 'b'], portKeys: [], edgeIds: [] }
@@ -52,12 +66,22 @@ let current: {
  */
 function Harness({ nodes = rendered }: { nodes?: GraphNode[] }) {
   const centre = useViewportCenter(flow)
-  const operations = useCanvasOperations({ takeSnapshot: () => {}, getViewportCenter: centre })
+  const operations = useCanvasOperations({
+    /** Provide a no-op history snapshot binding. */
+    takeSnapshot: () => {},
+    getViewportCenter: centre,
+  })
   const workspace = useWorkspace({
     nodes,
     edges: [],
     flow,
+    /**
+     * Invoke the proposed document action in the test guard.
+     * @param action - Synchronous edit or selection action.
+     * @returns {void}
+     */
     request: action => action(),
+    /** Provide the editor activation callback required by the test harness. */
     activate: () => {},
   })
   const bindings = useWorkspaceViewportBindings({
@@ -117,6 +141,10 @@ beforeEach(() => {
       setViewport,
       getViewport,
       screenToFlowPosition,
+      /**
+       * Read the measured graph nodes supplied by the viewport fixture.
+       * @returns Rendered node measurements.
+       */
       getNodes: () => measured,
     } as unknown as ReactFlowInstance,
   }
@@ -126,7 +154,9 @@ beforeEach(() => {
   })
   vi.stubGlobal('matchMedia', () => ({
     matches: false,
+    /** Stub event registration for the mock browser capability. */
     addEventListener: () => {},
+    /** Stub event unregistration for the mock browser capability. */
     removeEventListener: () => {},
   }))
   document.body.innerHTML =
@@ -148,6 +178,10 @@ it('keeps the centre reader stable and uses current flow and DOM geometry for ev
     centre = current.centre
   view.render(<Harness />)
   expect(current.centre).toBe(centre)
+  /**
+   * Supply a replacement conversion after the viewport adapter changes.
+   * @returns Canvas coordinates from the replacement adapter.
+   */
   const replacement = vi.fn(() => ({ x: 701, y: 902 }))
   flow.current = { ...flow.current, screenToFlowPosition: replacement } as ReactFlowInstance
   geometry('.react-flow', 500, 300, 600, 400)
@@ -189,7 +223,14 @@ it('fits fresh renderer members and complete live group outlines, retaining one 
     ...node,
     position: { x: node.position.x - 200, y: node.position.y - 50 },
   }))
-  flow.current = { ...flow.current, getNodes: () => measured } as ReactFlowInstance
+  flow.current = {
+    ...flow.current,
+    /**
+     * Read the measured graph nodes supplied by the viewport fixture.
+     * @returns Rendered node measurements.
+     */
+    getNodes: () => measured,
+  } as ReactFlowInstance
   click(required('button'))
   inside(
     setViewport.mock.calls.at(-1)![0],
