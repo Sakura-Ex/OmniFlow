@@ -66,9 +66,9 @@ export function SettingsPage({ theme, toggleTheme, onClose }: SettingsPageProps)
     window.addEventListener('beforeunload', leave)
     return () => window.removeEventListener('beforeunload', leave)
   }, [hasDrafts])
-  const [activeSection, setActiveSection] = useState<(typeof sections)[number]['id']>('general')
+  const [selected, setSelected] = useState<(typeof sections)[number]>(sections[0])
+  const activeSection = selected.id
   const { ref, onCancel } = useModalDialog({ onRequestClose: close })
-  const selected = sections.find(section => section.id === activeSection)!
   return (
     <DraftStateContext.Provider value={reportDraft}>
       <dialog
@@ -95,7 +95,7 @@ export function SettingsPage({ theme, toggleTheme, onClose }: SettingsPageProps)
                 type="button"
                 className={styles.navItem}
                 aria-current={activeSection === section.id ? 'page' : undefined}
-                onClick={() => setActiveSection(section.id)}
+                onClick={() => setSelected(section)}
               >
                 <Icon name={section.icon} />
                 {t(section.key)}
