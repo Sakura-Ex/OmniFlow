@@ -65,7 +65,16 @@ it.each([0, 1, 2, 3])('shares precise trace availability with %s selected nodes'
 
 it.each(modes)('authorizes %s preview entry without applying selection', mode => {
   const { commands, guard, actions } = bindings(2)
-  guard.register({ dirty: true, save: () => false, discard: () => {} })
+  guard.register({
+    dirty: true,
+    /**
+     * Report a failed save to the guard.
+     * @returns False to keep the draft open.
+     */
+    save: () => false,
+    /** Provide a discard callback for a draft with no cleanup effects. */
+    discard: () => {},
+  })
   void dispatchCommand(commands[mode])
   expect(guard.getSnapshot().asking).toBe(true)
   expect(actions.onTraceSelection).not.toHaveBeenCalled()

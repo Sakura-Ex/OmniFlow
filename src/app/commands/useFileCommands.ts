@@ -21,17 +21,45 @@ export function useFileCommands(actions: FileActions) {
     commands: createFileCommands({
       ...actions,
       openLocalDocuments: setLocalDocumentMode,
+      /**
+       * Display the example document picker.
+       * @returns {void}
+       */
       openExamples: () => setShowExamples(true),
+      /**
+       * Display the scenario comparison dialog.
+       * @returns {void}
+       */
       openScenarios: () => setShowScenarios(true),
+      /**
+       * Display the recovery snapshot picker.
+       * @returns {void}
+       */
       openRecovery: () => setShowRecovery(true),
     }),
     localDocumentMode,
     showExamples,
     showScenarios,
     showRecovery,
+    /**
+     * Close the local documents dialog.
+     * @returns {void}
+     */
     closeLocalDocuments: () => setLocalDocumentMode(null),
+    /**
+     * Close the example document picker.
+     * @returns {void}
+     */
     closeExamples: () => setShowExamples(false),
+    /**
+     * Close the scenario dialog.
+     * @returns {void}
+     */
     closeScenarios: () => setShowScenarios(false),
+    /**
+     * Close the recovery snapshot picker.
+     * @returns {void}
+     */
     closeRecovery: () => setShowRecovery(false),
   }
 }

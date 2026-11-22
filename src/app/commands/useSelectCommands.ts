@@ -8,6 +8,7 @@ type SelectActions = Omit<
   Parameters<typeof createSelectCommands>[0],
   'onTraceSelection' | 'includeGlobalBus' | 'onToggleGlobalBus'
 > & {
+  /** Read the viewport at the time the trace is requested. */
   getViewport: () => Viewport
 }
 
@@ -22,16 +23,28 @@ export function useSelectCommands(actions: SelectActions) {
   return {
     commands: createSelectCommands({
       ...actions,
+      /**
+       * Open an inspection of the network reachable from selected graph elements.
+       * @param mode - Traversal mode for the trace.
+       */
       onTraceSelection: mode => {
         setTraceViewport(actions.getViewport())
         setTraceMode(mode)
       },
       includeGlobalBus,
+      /**
+       * Include or exclude global bus connections in network traces.
+       * @returns {void}
+       */
       onToggleGlobalBus: () => setIncludeGlobalBus(value => !value),
     }),
     traceMode,
     traceViewport,
     includeGlobalBus,
+    /**
+     * Close the selection trace dialog.
+     * @returns {void}
+     */
     closeTrace: () => setTraceMode(null),
   }
 }

@@ -20,6 +20,7 @@ export interface ApplicationCommandCapabilities {
   edges: Edge[]
   groups: NodeGroup[]
   request: RequestDocumentEdit
+  /** Cancel any action waiting for draft authorization. */
   resetGuard: () => void
   operations: Parameters<typeof createAddCommands>[0] &
     Pick<
@@ -33,8 +34,13 @@ export interface ApplicationCommandCapabilities {
       Parameters<typeof useSelectCommands>[0],
       'handleSelectAll' | 'handleClearSelection' | 'handleInvertSelection'
     >
+  /** Fill in eligible connections among selected nodes. */
   autoFillSelected: () => void
   history: Omit<Parameters<typeof createHistoryCommands>[0], 'request'> & {
+    /**
+     * Record a graph edit in the current document history.
+     * @param action - Synchronous mutation to commit.
+     */
     commitEdit: (action: () => void) => void
   }
   clipboard: Omit<Parameters<typeof createClipboardCommands>[0], 'nodes' | 'request'>
@@ -56,13 +62,29 @@ export interface ApplicationCommandCapabilities {
     | 'reset'
   >
   flow: {
+    /** Read the current canvas position and zoom. */
     getViewport: () => Viewport
+    /** Read React Flow nodes with their measured dimensions. */
     getMeasuredNodes: () => Node[] | undefined
+    /**
+     * Fit the canvas viewport to the requested area.
+     * @param options - React Flow viewport fit options.
+     */
     fitView: (options: FitViewOptions) => void
+    /**
+     * Change the canvas zoom.
+     * @param zoom - Zoom multiplier, where 1 is actual size.
+     */
     zoomTo: (zoom: number) => void
   }
+  /**
+   * Ask for a group name.
+   * @param initialName - Current name or an empty string for a new group.
+   * @returns Entered name, or null if the user cancels.
+   */
   promptGroupName: (initialName: string) => string | null
   onGroupRejected: Parameters<typeof useArrangeCommands>[0]['onGroupRejected']
+  /** Calculate the current graph. */
   calculate: () => Promise<void>
   isCalculating: boolean
 }
@@ -107,6 +129,10 @@ export function useApplicationCommands(capabilities: ApplicationCommandCapabilit
     objects: workspace.objects,
     properties: workspace.properties,
     toggleObjects: workspace.toggleObjects,
+    /**
+     * Close the Properties panel if open or show properties for the current graph selection.
+     * @returns {void}
+     */
     toggleProperties: () =>
       workspace.properties
         ? workspace.closeProperties()

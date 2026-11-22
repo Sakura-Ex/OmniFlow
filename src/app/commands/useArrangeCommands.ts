@@ -15,9 +15,20 @@ import {
 /** Layout state and orchestration own authorization; group requests retain their shared owner. */
 type ArrangeActions = Pick<Parameters<typeof createArrangeCommands>[0], 'nodes' | 'groups'> & {
   request: RequestDocumentEdit
+  /**
+   * Record a layout or group edit in document history.
+   * @param action - Synchronous canvas mutation to commit.
+   */
   commitEdit: (action: () => void) => void
+  /** Read the active document session token. */
   getDocumentIdentity: () => unknown
+  /** Read rendered sizes for production layout. */
   getMeasuredNodes: () => Node[] | undefined
+  /**
+   * Ask for the group name before applying a group edit.
+   * @param initialName - Text to prefill in the prompt.
+   * @returns Entered name, or null if the user cancels.
+   */
   promptGroupName: (initialName: string) => string | null
   onGroupRejected: Parameters<typeof createGroupActions>[0]['onRejected']
 }
@@ -35,6 +46,10 @@ export function useArrangeCommands(actions: ArrangeActions) {
     commit: actions.commitEdit,
     onRejected: actions.onGroupRejected,
   })
+  /**
+   * Report layout failure or commit the arranged node positions.
+   * @param result - Computed positions or a failure reason.
+   */
   const applyLayout = (result: LayoutResult<GraphNode>) => {
     if (!result.ok) {
       setLayoutFailure(result.reason)
@@ -43,6 +58,10 @@ export function useArrangeCommands(actions: ArrangeActions) {
     setLayoutFailure(null)
     actions.commitEdit(() => setNodes(result.nodes))
   }
+  /**
+   * Request a group edit for the current canvas selection.
+   * @param action - Group operation from the Arrange menu.
+   */
   const onGroup = (action: MenuGroupAction) => {
     const canvas = useCanvasStore.getState()
     const group = selectedArrangeGroup(canvas.nodes, canvas.groups)
@@ -50,7 +69,14 @@ export function useArrangeCommands(actions: ArrangeActions) {
       if (!canvas.nodes.some(node => node.selected)) return
       requestGroup(
         { kind: action, name: '' },
-        { selectionSensitive: true, resolveName: () => actions.promptGroupName('') },
+        {
+          selectionSensitive: true,
+          /**
+           * Ask for the new group's name after authorization.
+           * @returns Entered name, or null if the user cancels.
+           */
+          resolveName: () => actions.promptGroupName(''),
+        },
       )
     } else if (group) {
       requestGroup(
@@ -68,11 +94,20 @@ export function useArrangeCommands(actions: ArrangeActions) {
     commands: createArrangeCommands({
       nodes: actions.nodes,
       groups: actions.groups,
+      /**
+       * Arrange current canvas nodes after draft authorization.
+       * @param action - Requested alignment or distribution action.
+       */
       onManualLayout: action => {
         actions.request(() => {
           applyLayout(arrangeNodes(useCanvasStore.getState().nodes, action))
         })
       },
+      /**
+       * Arrange the current production graph after draft authorization.
+       * @param direction - Axis and direction for production flow.
+       * @param byGroup - Whether to lay out using the document groups.
+       */
       onProductionLayout: (direction, byGroup = false) => {
         actions.request(() => {
           const canvas = useCanvasStore.getState()
@@ -87,6 +122,10 @@ export function useArrangeCommands(actions: ArrangeActions) {
       onGroup,
     }),
     layoutFailure,
+    /**
+     * Dismiss the layout failure notice.
+     * @returns {void}
+     */
     clearLayoutFailure: () => setLayoutFailure(null),
     requestGroup,
   }
