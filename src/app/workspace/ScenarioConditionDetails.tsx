@@ -103,7 +103,8 @@ export function ScenarioConditionDetails({
     if (input === '') return t('scenario.emptyString')
     if (typeof input === 'number') return String(input)
     if (typeof input === 'string') return input
-    return JSON.stringify(input) ?? t('scenario.unset')
+    const stringify: (value: unknown) => string | undefined = JSON.stringify
+    return stringify(input) ?? t('scenario.unset')
   }
   return (
     <div>

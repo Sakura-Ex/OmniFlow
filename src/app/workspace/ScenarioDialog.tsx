@@ -63,21 +63,19 @@ export function ScenarioDialog({
   useEffect(() => {
     const state = lifetime.current,
       run = calculation.current
-    let cancelled = false
     state.active = true
     const read = ++state.read
     void listScenarioSnapshots()
       .then(result => {
-        if (!cancelled && state.active && read === state.read) {
+        if (state.active && read === state.read) {
           setSnapshots(result.snapshots)
           setIssues(result.issues)
         }
       })
       .catch((failure: unknown) => {
-        if (!cancelled && state.active && read === state.read) setError(String(failure))
+        if (state.active && read === state.read) setError(String(failure))
       })
     return () => {
-      cancelled = true
       state.active = false
       ++run.generation
       run.controller?.abort()
@@ -175,27 +173,28 @@ export function ScenarioDialog({
   /** Save the current scenario using the entered name. */
   const persist = async () => {
     cancelCalculation()
-    ++lifetime.current.read
+    const read = ++lifetime.current.read
+    const isCurrent = () => lifetime.current.active && lifetime.current.read === read
     setBusy(true)
     setError('')
     setNotice('')
     try {
       const snapshot = createScenarioSnapshot(name, captureDocument())
       await saveScenarioSnapshot(snapshot)
-      if (!lifetime.current.active) return
+      if (!isCurrent()) return
       // A successful write remains successful even if refreshing the library fails.
       setSnapshots(current => [...current.filter(item => item.id !== snapshot.id), snapshot])
       setName('')
       setCandidateId(snapshot.id)
       setNotice(t('scenario.saved', { name: snapshot.name }))
       const result = await listScenarioSnapshots()
-      if (!lifetime.current.active) return
+      if (!isCurrent()) return
       setSnapshots(result.snapshots)
       setIssues(result.issues)
     } catch (failure) {
-      if (lifetime.current.active) setError(String(failure))
+      if (isCurrent()) setError(String(failure))
     } finally {
-      if (lifetime.current.active) setBusy(false)
+      if (isCurrent()) setBusy(false)
     }
   }
   /**

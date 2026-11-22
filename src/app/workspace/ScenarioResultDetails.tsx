@@ -87,7 +87,8 @@ export function ScenarioResultDetails({
         </thead>
         <tbody>
           {quantities.map(item => {
-            const origin = item.candidate ?? item.baseline!
+            const origin = item.candidate ?? item.baseline
+            if (!origin) return null
             const label = names(
               name(baseline, item.baseline?.nodeId),
               name(candidate, item.candidate?.nodeId),
