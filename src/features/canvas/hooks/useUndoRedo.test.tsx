@@ -40,6 +40,12 @@ it('restores complete documents and keeps current selection through undo, redo a
   try {
     if (!history) throw new Error('History hook did not mount')
     const controller = history
+    /**
+     * Move the fixture nodes to the supplied horizontal position.
+     * @param name - Group name stored by the edit.
+     * @param x - New horizontal canvas position.
+     * @param installed - Installed machine count applied by the edit.
+     */
     const change = (name: string, x: number, installed: number) => {
       useCanvasStore.setState({
         nodes: nodes.map(node => ({ ...node, position: { x, y: 0 } })),

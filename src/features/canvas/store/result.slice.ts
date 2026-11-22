@@ -28,7 +28,17 @@ export const createResultSlice: StateCreator<CanvasStore, [], [], ResultSlice> =
   diagnosticReport: undefined,
   activeLimits: [],
   startup: undefined,
+  /**
+   * Publish the diagnostic report for the current solve.
+   * @param diagnosticReport - Diagnostic report to publish, or null to clear it.
+   * @returns No value.
+   */
   setDiagnosticReport: diagnosticReport => set({ diagnosticReport }),
+  /**
+   * Replace the list of active constraints.
+   * @param activeLimits - Active-limit evidence for the accepted solve.
+   * @returns No value.
+   */
   setActiveLimits: activeLimits => set({ activeLimits }),
   documentRevision: 0,
   calculationStatus: 'idle',
@@ -38,8 +48,17 @@ export const createResultSlice: StateCreator<CanvasStore, [], [], ResultSlice> =
   systemSpills: {},
   lastCalculationResult: null,
   resultEvidence: null,
+  /**
+   * Capture compiled evidence using the resource registry at solve time.
+   * @param model - Compiled model whose provenance and resource labels will be retained.
+   * @returns Evidence snapshot for later presentation.
+   */
   captureResultEvidence: model =>
     compiledResultEvidence(model, useGlobalResourceTable.getState().entries),
+  /**
+   * Mark calculation as running and reset request feedback.
+   * @returns No value.
+   */
   beginCalculation: () =>
     set({
       calculationStatus: 'running',
@@ -49,6 +68,10 @@ export const createResultSlice: StateCreator<CanvasStore, [], [], ResultSlice> =
       activeLimits: [],
       diagnosticReport: undefined,
     }),
+  /**
+   * Advance the document revision and mark calculation evidence stale.
+   * @returns No value.
+   */
   invalidateCalculation: () =>
     set(state => ({
       documentRevision: state.documentRevision + 1,
@@ -67,14 +90,58 @@ export const createResultSlice: StateCreator<CanvasStore, [], [], ResultSlice> =
   globalOutputIds: [],
   capexList: {},
   error: null,
+  /**
+   * Replace the displayed system input rates.
+   * @param v - Canonical input rates keyed by resource ID.
+   * @returns No value.
+   */
   setSystemInputs: v => set({ systemInputs: v }),
+  /**
+   * Replace the displayed system output rates.
+   * @param v - Canonical output rates keyed by resource ID.
+   * @returns No value.
+   */
   setSystemOutputs: v => set({ systemOutputs: v }),
+  /**
+   * Record previous system input rates for comparison.
+   * @param v - Previous canonical input rates keyed by resource ID.
+   * @returns No value.
+   */
   setLastSystemInputs: v => set({ lastSystemInputs: v }),
+  /**
+   * Record previous system output rates for comparison.
+   * @param v - Previous canonical output rates keyed by resource ID.
+   * @returns No value.
+   */
   setLastSystemOutputs: v => set({ lastSystemOutputs: v }),
+  /**
+   * Replace the resource identities listed as global inputs.
+   * @param v - Resource IDs shown as global inputs.
+   * @returns No value.
+   */
   setGlobalInputIds: v => set({ globalInputIds: v }),
+  /**
+   * Replace the resource identities listed as global outputs.
+   * @param v - Resource IDs shown as global outputs.
+   * @returns No value.
+   */
   setGlobalOutputIds: v => set({ globalOutputIds: v }),
+  /**
+   * Replace the calculated capital requirements.
+   * @param v - Capital requirements from the calculation result.
+   * @returns No value.
+   */
   setCapexList: v => set({ capexList: v }),
+  /**
+   * Publish or clear the calculation error.
+   * @param v - Error text to present, or null to clear it.
+   * @returns No value.
+   */
   setError: v => set({ error: v }),
+  /**
+   * Reset calculation state and discard retained evidence.
+   * @returns No value.
+   */
   resetCalculationState: () =>
     set(state => ({
       lastCalculationResult: null,
@@ -97,6 +164,11 @@ export const createResultSlice: StateCreator<CanvasStore, [], [], ResultSlice> =
       capexList: {},
       error: null,
     })),
+  /**
+   * Project the solver result into node data and update system totals and status.
+   * @param result - Mapped calculation outcome for the current request.
+   * @param evidence - Optional provenance and resource metadata captured at compilation.
+   */
   setCalculationResult: (result, evidence) => {
     const nodeResults = result.node_results ?? {}
     const nextSystemInputs = result.system_inputs ?? {}

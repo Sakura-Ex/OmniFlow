@@ -11,5 +11,10 @@ export const createSessionSlice: StateCreator<CanvasStore, [], [], SessionSlice>
   isDirty: false,
   canvasId: null,
   projectId: null,
+  /**
+   * Update document dirtiness only when the flag changes.
+   * @param dirty - Whether committed edits differ from the saved document.
+   * @returns No value.
+   */
   setDirty: dirty => set(state => (state.isDirty === dirty ? state : { isDirty: dirty })),
 })

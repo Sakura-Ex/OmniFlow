@@ -34,6 +34,10 @@ const nodes: Node[] = [
   },
 ]
 
+/**
+ * Clone the graph and attach recipe metadata for browser queries.
+ * @returns Independent browser query input with graph and recipe data.
+ */
 const input = () => ({
   nodes: structuredClone(nodes),
   recipes: { 'press-42': structuredClone(recipe) },

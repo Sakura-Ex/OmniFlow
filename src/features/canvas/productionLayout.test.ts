@@ -3,6 +3,15 @@ import { internalsSymbol, Position, type Node, type Edge } from 'reactflow'
 import { arrangeProduction, type ProductionLayoutDirection } from './productionLayout'
 import type { NodeGroup } from './nodeGroups'
 
+/**
+ * Build a measured selected node at the supplied position.
+ * @param id - Stable canvas node identity.
+ * @param x - Horizontal canvas position.
+ * @param y - Vertical canvas position.
+ * @param width - Measured node width in canvas units.
+ * @param height - Measured node height in canvas units.
+ * @returns A selected node with geometry for the layout.
+ */
 const node = (id: string, x = 0, y = 0, width = 100, height = 80): Node => ({
   id,
   position: { x, y },
@@ -11,6 +20,12 @@ const node = (id: string, x = 0, y = 0, width = 100, height = 80): Node => ({
   selected: true,
   data: { id },
 })
+/**
+ * Connect two fixture nodes by their input and output handles.
+ * @param source - ID of the upstream fixture node.
+ * @param target - ID of the downstream fixture node.
+ * @returns A directed edge between their output and input handles.
+ */
 const edge = (source: string, target: string): Edge => ({
   id: `${source}-${target}`,
   source,
@@ -297,6 +312,11 @@ it.each(['horizontal', 'vertical'] as ProductionLayoutDirection[])(
     const mainSize = direction === 'horizontal' ? 'width' : 'height',
       crossSize = direction === 'horizontal' ? 'height' : 'width'
     const placed = new Map(result.nodes.map(current => [current.id, current]))
+    /**
+     * Measure the cross-axis span occupied by the selected layout members.
+     * @param ids - Placed node identities whose bounds are measured.
+     * @returns The minimum and maximum coordinates across the layout axis.
+     */
     const envelope = (ids: string[]) => ({
       start: Math.min(...ids.map(id => placed.get(id)!.position[cross])),
       end: Math.max(

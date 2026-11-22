@@ -9,6 +9,10 @@ import {
   type ResultResourceListOptions,
 } from './resultLists'
 
+/**
+ * Build result-owned resources and units for list projection.
+ * @returns Independent result evidence for projecting a resource list.
+ */
 const evidence = (): ResultEvidence => ({
   environment: structuredClone(DEFAULT_UNIT_SNAPSHOT),
   recipes: {},
@@ -16,6 +20,11 @@ const evidence = (): ResultEvidence => ({
   targets: [],
   netKinds: {},
 })
+/**
+ * Build the default list filters with case-specific overrides.
+ * @param overrides - List filters or sort settings to change for the case.
+ * @returns The combined list options.
+ */
 const options = (
   overrides: Partial<ResultResourceListOptions> = {},
 ): ResultResourceListOptions => ({

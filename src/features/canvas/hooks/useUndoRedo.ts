@@ -58,7 +58,15 @@ type UseUndoRedoParams = GraphSetters & {
 export function useUndoRedo({ setNodes, setEdges, historyLimit = 20 }: UseUndoRedoParams) {
   const [history] = useState(() =>
     createHistory({
+      /**
+       * Capture the editable document across stores before a history change.
+       * @returns The current document snapshot for history.
+       */
       capture: () => captureDocumentSnapshot(useCanvasStore.getState()),
+      /**
+       * Restore the snapshot and preserve selection for surviving IDs.
+       * @param snapshot - Document snapshot restored as one history operation.
+       */
       restore: (snapshot: Snapshot) => {
         const canvas = useCanvasStore.getState()
         const selectedNodes = new Set(

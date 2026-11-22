@@ -28,6 +28,11 @@ export const createDocumentSlice: StateCreator<CanvasStore, [], [], DocumentSlic
   get,
 ) => ({
   groups: [],
+  /**
+   * Validate group membership against current nodes and mark the document dirty.
+   * @param groups - Candidate group definitions and node membership.
+   * @returns No value.
+   */
   setGroups: groups =>
     set(state => ({
       groups: validateNodeGroups(
@@ -37,8 +42,18 @@ export const createDocumentSlice: StateCreator<CanvasStore, [], [], DocumentSlic
       isDirty: true,
     })),
   networkConfiguration: emptyNetworkConfiguration(),
+  /**
+   * Validate routing configuration before storing it as a document edit.
+   * @param configuration - Candidate configuration parsed with the network schema.
+   * @returns No value.
+   */
   setNetworkConfiguration: configuration =>
     set({ networkConfiguration: NetworkConfigurationSchema.parse(configuration), isDirty: true }),
+  /**
+   * Update a live recipe machine's operating upper bound through the shared policy.
+   * @param id - Recipe node instance ID.
+   * @param value - Operating upper limit, or null for unrestricted operation.
+   */
   setMachineOperatingUpper: (id, value) => {
     const canvas = get()
     const recipe = useRecipeStore.getState().recipes[id]
@@ -53,6 +68,11 @@ export const createDocumentSlice: StateCreator<CanvasStore, [], [], DocumentSlic
   },
   nodes: [],
   edges: [],
+  /**
+   * Reproject calculation fields and prune groups and policies when node membership changes.
+   * @param nodes - Complete replacement node collection.
+   * @returns No value.
+   */
   setNodes: nodes =>
     set(state => {
       const ids = new Set(nodes.map(node => node.id))
@@ -88,9 +108,34 @@ export const createDocumentSlice: StateCreator<CanvasStore, [], [], DocumentSlic
         networkConfiguration: { ...state.networkConfiguration, ports, machines },
       }
     }),
+  /**
+   * Replace the complete edge collection.
+   * @param edges - Complete replacement edge collection.
+   * @returns No value.
+   */
   setEdges: edges => set({ edges }),
+  /**
+   * Append an edge using React Flow's duplicate-connection rules.
+   * @param edge - Candidate connection to add to the current edge list.
+   * @returns No value.
+   */
   addEdge: edge => set(state => ({ edges: addEdge(edge, state.edges) })),
+  /**
+   * Remove the edge with the supplied identity from the current graph.
+   * @param id - React Flow edge ID to remove.
+   * @returns No value.
+   */
   removeEdge: id => set(state => ({ edges: state.edges.filter(edge => edge.id !== id) })),
+  /**
+   * Normalize the loaded graph, restore recipes and reset previous calculation state.
+   * @param canvasId - Stored canvas identity.
+   * @param projectId - Project owning the stored canvas.
+   * @param nodes - Stored nodes to normalize.
+   * @param edges - Stored edges connecting the restored nodes.
+   * @param viewport - Saved canvas pan and zoom.
+   * @param recipes - Recipe definitions keyed by node instance ID.
+   * @param configuration - Optional saved network policy.
+   */
   loadFromDB: (
     canvasId,
     projectId,
@@ -115,6 +160,10 @@ export const createDocumentSlice: StateCreator<CanvasStore, [], [], DocumentSlic
       isDirty: false,
     })
   },
+  /**
+   * Clear the active canvas identity, graph, routing policies and displayed results.
+   * @returns No value.
+   */
   resetCanvas: () =>
     set({
       groups: [],
@@ -139,6 +188,10 @@ export const createDocumentSlice: StateCreator<CanvasStore, [], [], DocumentSlic
       capexList: {},
       error: null,
     }),
+  /**
+   * Normalize a new node and initialize its endpoint policies.
+   * @param node - New canvas node to append.
+   */
   addNode: node => {
     set(state => {
       const normalized = normalizeCanvasNode(node)
@@ -152,10 +205,20 @@ export const createDocumentSlice: StateCreator<CanvasStore, [], [], DocumentSlic
       }
     })
   },
+  /**
+   * Store the authoritative recipe before appending its canvas node.
+   * @param id - Node instance ID used as the recipe key.
+   * @param nodeData - Recipe input to normalize and store.
+   * @param newNode - Canvas node receiving the authoritative recipe data.
+   */
   addRecipeNode: (id, nodeData, newNode) => {
     const recipe = useRecipeStore.getState().setRecipe(id, nodeData)
     set(state => ({ nodes: [...state.nodes, { ...newNode, data: recipe }] }))
   },
+  /**
+   * Delete selected members and prune incident edges and owned policies.
+   * @param scope - Selection category to delete, defaulting to both nodes and edges.
+   */
   deleteSelected: (scope = 'all') => {
     set(state => {
       const toRemove = state.nodes.filter(n => n.selected).map(n => n.id)
@@ -193,9 +256,11 @@ export const createDocumentSlice: StateCreator<CanvasStore, [], [], DocumentSlic
       }
     })
   },
+  /** Remove the currently selected edges. */
   deleteSelectedEdges: () => {
     set(state => ({ edges: state.edges.filter(e => !e.selected) }))
   },
+  /** Clear graph contents, recipes, policies and calculation results. */
   clearAll: () => {
     get().resetCalculationState()
     useRecipeStore.setState({ recipes: {} })
@@ -217,6 +282,11 @@ export const createDocumentSlice: StateCreator<CanvasStore, [], [], DocumentSlic
       error: null,
     })
   },
+  /**
+   * Merge an edit with authoritative data and project retained results onto the node.
+   * @param nodeId - Node instance ID to update.
+   * @param nextData - Replacement or patched node data supplied by the editor.
+   */
   updateNodeData: (nodeId, nextData) => {
     set(state => {
       const currentNode = state.nodes.find(n => n.id === nodeId)

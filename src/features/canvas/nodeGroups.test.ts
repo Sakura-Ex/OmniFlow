@@ -23,6 +23,7 @@ beforeEach(() => {
   useCanvasStore.getState().resetCanvas()
   useRecipeStore.setState({ recipes: {} })
 })
+/** Populate the canvas with the group membership fixture. */
 const seed = () => {
   const canvas = useCanvasStore.getState()
   canvas.setNodes(
@@ -124,13 +125,25 @@ it('undoes organization and layout without invalidating accepted or in-flight ca
     { id: 'recipe', type: 'recipeNode' as const, position: { x: 0, y: 0 }, data: {} },
   )
   const canvas = useCanvasStore.getState()
+  /**
+   * Capture the current document for the undo transaction.
+   * @returns Canvas and domain state before the transaction.
+   */
   const capture = () => captureDocumentSnapshot(useCanvasStore.getState())
+  /**
+   * Restore captured owners and republish the fixture graph.
+   * @param snapshot - Saved document state used to restore the graph.
+   */
   const restore = (snapshot: ReturnType<typeof capture>) => {
     restoreSnapshot(snapshot)
     canvas.setNodes(snapshot.nodes)
     canvas.setEdges(snapshot.edges)
   }
   const history = createHistory({ capture, restore })
+  /**
+   * Compute the calculation identity across a grouping operation.
+   * @returns The calculation document key used to compare grouping states.
+   */
   const key = () => {
     const state = useCanvasStore.getState()
     return calculationDocumentKey(
@@ -175,6 +188,10 @@ it('preserves the complete starter recipe model through a layout undo', () => {
   canvas.setEdges(graph.edges)
   canvas.setNetworkConfiguration(initialConfiguration)
   const snapshot = captureDocumentSnapshot(useCanvasStore.getState())
+  /**
+   * Compute the calculation identity across a grouping operation.
+   * @returns The current calculation document key.
+   */
   const key = () => {
     const state = useCanvasStore.getState()
     return calculationDocumentKey(
@@ -247,6 +264,10 @@ it.each(['horizontal', 'vertical'] as const)(
       before = captureDocumentSnapshot(original)
     const groups = structuredClone(original.groups),
       outside = original.nodes.find(node => node.id === 'd')!
+    /**
+     * Compute the calculation identity across a grouping operation.
+     * @returns The calculation key for the current group and selection state.
+     */
     const key = () => {
       const state = useCanvasStore.getState()
       return calculationDocumentKey(
@@ -262,7 +283,15 @@ it.each(['horizontal', 'vertical'] as const)(
     useCanvasStore.setState({ calculationStatus: 'success' })
     const revision = useCanvasStore.getState().documentRevision
     const history = createHistory({
+      /**
+       * Capture the current document for the undo transaction.
+       * @returns A snapshot of canvas and domain state before the edit.
+       */
       capture: () => captureDocumentSnapshot(useCanvasStore.getState()),
+      /**
+       * Restore the snapshot with selection reconciled by identity.
+       * @param snapshot - Saved document state onto which current selection is reconciled.
+       */
       restore: snapshot => {
         const selected = new Set(
           useCanvasStore

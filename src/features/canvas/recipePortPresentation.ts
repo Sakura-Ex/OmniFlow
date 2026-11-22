@@ -28,6 +28,11 @@ export function recipePortPresentation(
   semantics: NetworkPortConfiguration['semantics'] = { kind: 'flow' },
 ) {
   const expression = port.displayUnit ?? port.unit ?? defaultResourceUnit(port.category, port.id)
+  /**
+   * Format an internal quantity using the port's display expression.
+   * @param value - Quantity in canonical resource units.
+   * @returns Formatted quantity with the unit expression.
+   */
   const formatQuantity = (value: number) =>
     `${formatOpExRate(value / units.registry.normalize(expression).scale)} ${units.expression(expression).toString()}`
   const occupancy = payload.bom_occupancy.find(

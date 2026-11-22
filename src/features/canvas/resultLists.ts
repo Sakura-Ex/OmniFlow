@@ -165,6 +165,11 @@ export function machineResultList(
         (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
     )
   if (options.sort === 'planned') {
+    /**
+     * Read the planned installation count only when it is representable.
+     * @param row - Machine result row carrying installation evidence.
+     * @returns Nonnegative safe integer count, or null if unavailable or invalid.
+     */
     const planned = (row: ResultMachineListRow) =>
       Number.isSafeInteger(row.node.planned_installed) && row.node.planned_installed! >= 0
         ? row.node.planned_installed!

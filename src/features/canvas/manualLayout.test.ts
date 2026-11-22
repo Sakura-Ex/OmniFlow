@@ -2,6 +2,16 @@ import { describe, expect, it } from 'vitest'
 import type { Node } from 'reactflow'
 import { arrangeNodes, type ManualLayoutAction } from './manualLayout'
 
+/**
+ * Create a measured layout node with explicit selection.
+ * @param id - Stable canvas node identity.
+ * @param x - Horizontal canvas position.
+ * @param y - Vertical canvas position.
+ * @param width - Measured node width in canvas units.
+ * @param height - Measured node height in canvas units.
+ * @param selected - Whether manual layout includes the node.
+ * @returns A measured node fixture.
+ */
 const node = (
   id: string,
   x: number,
