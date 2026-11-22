@@ -1,21 +1,18 @@
-import { assertResourceCategory, buildResourceId } from '@/common/utils/resourceId'
 import { useTranslation } from '@/common/i18n'
 import { useDocumentEdit } from '@/common/components/DocumentEditContext'
 import { useDraftState } from '@/common/components/DraftStateContext'
 import { documentKey } from '@/common/utils/saveBaseline'
 import { translateDiagnostic } from '@/common/i18n/translateDiagnostic'
 import { classNames } from '@/common/components/classNames'
-import { useState, useMemo } from 'react'
-import type { ValueOf } from '@/common/types/common'
+import { useState } from 'react'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
-import type { UnitOverride } from '@/common/types/registry'
 import type { ResourceRegistrySnapshot } from '../resourceDependencies'
 import { useRegistryCategories } from './useRegistryCategories'
-import { generateId } from '@/common/utils/id'
+import { useRegistryOverrides } from './useRegistryOverrides'
 import modalStyles from '@/common/components/Modal.module.css'
 import { RegistryCategories } from './RegistryCategories'
 import { RegistryEntries } from './RegistryEntries'
-import { RegistryOverrides, type OverrideKeyDraft } from './RegistryOverrides'
+import { RegistryOverrides } from './RegistryOverrides'
 import { buttonClass, primaryButtonClass } from './registryTableClasses'
 import styles from './ResourceRegistryPanel.module.css'
 
@@ -28,17 +25,11 @@ type ResourceRegistryPanelProps = {
   embedded?: boolean
 }
 
-/** Available tabs in the resource registry panel. */
-const ResourceRegistryTab = {
-  Categories: 'categories',
-  Overrides: 'overrides',
-  Entries: 'entries',
-} as const satisfies Record<string, string>
-
-/**
- *
- */
-type ResourceRegistryTab = ValueOf<typeof ResourceRegistryTab>
+const tabs = [
+  ['categories', 'editor.categories'],
+  ['overrides', 'editor.overrides'],
+  ['entries', 'editor.usedResources'],
+] as const
 
 /**
  * Full-screen modal panel for managing the global resource registry.
@@ -64,94 +55,19 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
   const apply = useGlobalResourceTable(state => state.apply)
   const [error, setError] = useState('')
 
-  const [tab, setTab] = useState<ResourceRegistryTab>('categories')
+  const [tab, setTab] = useState<(typeof tabs)[number][0]>('categories')
 
   const [draft, setDraft] = useState<ResourceRegistrySnapshot>(() =>
     structuredClone({ categories, overrides, entries }),
   )
 
   const categoryDraft = useRegistryCategories(draft.categories, setDraft, setError)
-  const [ovEdits, setOvEdits] = useState<Record<string, OverrideKeyDraft>>({})
+  const overrideDraft = useRegistryOverrides(draft, setDraft, setError)
   useDraftState(
     documentKey(draft) !== documentKey({ categories, overrides, entries }) ||
       categoryDraft.hasPendingIds ||
-      Object.keys(ovEdits).length > 0,
+      overrideDraft.hasPendingKeys,
   )
-
-  const overrideEntries = useMemo(() => Object.entries(draft.overrides), [draft.overrides])
-  const categoryIds = useMemo(() => Object.keys(draft.categories), [draft.categories])
-  /**
-   * Merge field edits into a draft resource override.
-   * @param key - Override key in the draft.
-   * @param patch - Fields to replace.
-   */
-  const updateOvDraft = (key: string, patch: Partial<UnitOverride>) => {
-    setDraft(prev => ({
-      ...prev,
-      overrides: { ...prev.overrides, [key]: { ...prev.overrides[key], ...patch } },
-    }))
-  }
-
-  /**
-   * Delete a resource override from the draft registry.
-   * @param key - Override key to remove.
-   */
-  const removeOvDraft = (key: string) => {
-    setDraft(prev => {
-      const next = { ...prev.overrides }
-      Reflect.deleteProperty(next, key)
-      return { ...prev, overrides: next }
-    })
-    setOvEdits(prev => {
-      const next = { ...prev }
-      Reflect.deleteProperty(next, key)
-      return next
-    })
-  }
-
-  /**
-   * Store an override definition under a draft key.
-   * @param key - Temporary or complete resource key.
-   * @param def - Initial override fields.
-   */
-  const addOvDraft = (key: string, def: UnitOverride) => {
-    setDraft(prev => ({
-      ...prev,
-      overrides: { ...prev.overrides, [key]: def },
-    }))
-  }
-
-  /** Start a blank override with a temporary key while the user enters its resource identity. */
-  const handleAddOverride = () => {
-    const key = `__new_ov_${generateId()}`
-    addOvDraft(key, {})
-  }
-
-  /**
-   * Validate and combine the edited category and asset IDs into the draft override's resource key.
-   * @param tempKey - Current draft key to replace.
-   */
-  const commitOverrideKey = (tempKey: string) => {
-    const edit = ovEdits[tempKey]
-    if (!edit || !edit.cat.trim() || !edit.asset.trim()) return
-    try {
-      assertResourceCategory(edit.cat.trim())
-    } catch (error) {
-      setError(String(error))
-      return
-    }
-    const newKey = buildResourceId(edit.cat.trim(), edit.asset.trim())
-    if (newKey === tempKey) return
-    if (Object.hasOwn(draft.overrides, newKey)) {
-      setError(t('editor.overrideExists'))
-      return
-    }
-    setError('')
-    const def = draft.overrides[tempKey]
-    if (!def) return
-    removeOvDraft(tempKey)
-    addOvDraft(newKey, { ...def })
-  }
 
   /**
    * Replace or clear the alias while retaining the resource identity.
@@ -177,6 +93,15 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
     })
   }
 
+  /** Reload the authoritative registry and clear pending identifiers after Apply or Reset. */
+  const reloadDraft = () => {
+    const { categories, overrides, entries } = useGlobalResourceTable.getState()
+    setDraft(structuredClone({ categories, overrides, entries }))
+    categoryDraft.resetIds()
+    overrideDraft.resetKeys()
+    setError('')
+  }
+
   /**
    * Commit registry edits as one history entry and reload the validated draft.
    * @returns Whether the registry accepted the draft.
@@ -184,11 +109,7 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
   const handleApply = () => {
     try {
       commitEdit(() => apply(draft))
-      const { categories, overrides, entries } = useGlobalResourceTable.getState()
-      setDraft(structuredClone({ categories, overrides, entries }))
-      categoryDraft.resetIds()
-      setOvEdits({})
-      setError('')
+      reloadDraft()
       return true
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause))
@@ -203,13 +124,8 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
 
   /** Restore the saved registry in embedded mode or close the standalone editor. */
   const handleCancel = () => {
-    if (embedded) {
-      const { categories, overrides, entries } = useGlobalResourceTable.getState()
-      setDraft(structuredClone({ categories, overrides, entries }))
-      categoryDraft.resetIds()
-      setOvEdits({})
-      setError('')
-    } else onClose()
+    if (embedded) reloadDraft()
+    else onClose()
   }
 
   return (
@@ -233,41 +149,21 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
         )}
 
         <div className={styles['resource-registry__tabs']}>
-          <button
-            className={classNames(tabClass, tab === 'categories' && activeTabClass)}
-            onClick={() => setTab('categories')}
-          >
-            {t('editor.categories')}
-          </button>
-          <button
-            className={classNames(tabClass, tab === 'overrides' && activeTabClass)}
-            onClick={() => setTab('overrides')}
-          >
-            {t('editor.overrides')}
-          </button>
-          <button
-            className={classNames(tabClass, tab === 'entries' && activeTabClass)}
-            onClick={() => setTab('entries')}
-          >
-            {t('editor.usedResources')}
-          </button>
+          {tabs.map(([id, label]) => (
+            <button
+              key={id}
+              className={classNames(tabClass, tab === id && activeTabClass)}
+              onClick={() => setTab(id)}
+            >
+              {t(label)}
+            </button>
+          ))}
         </div>
 
         <div className={styles['resource-registry__body']}>
           {tab === 'categories' && <RegistryCategories {...categoryDraft.fields} />}
 
-          {tab === 'overrides' && (
-            <RegistryOverrides
-              overrideEntries={overrideEntries}
-              categoryIds={categoryIds}
-              keyDrafts={ovEdits}
-              onKeyChange={(id, edit) => setOvEdits(previous => ({ ...previous, [id]: edit }))}
-              onCommitKey={commitOverrideKey}
-              onUpdate={updateOvDraft}
-              onRemove={removeOvDraft}
-              onAdd={handleAddOverride}
-            />
-          )}
+          {tab === 'overrides' && <RegistryOverrides {...overrideDraft.fields} />}
 
           {tab === 'entries' && (
             <RegistryEntries
