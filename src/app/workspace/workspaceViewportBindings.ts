@@ -4,6 +4,7 @@ import type { GraphNode } from '@/common/types/graphNode'
 import type { ProblemLocation } from '@/features/calculation/problemLocation'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { groupFrames } from '@/features/canvas/groupFrames'
+import { hasMeasuredDimensions } from '@/features/canvas/measuredGeometry'
 import { inspectionViewport } from './inspectionViewport'
 
 /** 在插入请求执行时读取画布中心，保持调用方持有的回调身份。
@@ -73,14 +74,7 @@ export function useWorkspaceViewportBindings({
     const canvas = document.querySelector('.react-flow')?.getBoundingClientRect()
     const complete =
       members.length === selectedIds.size &&
-      members.every(
-        node =>
-          !node.hidden &&
-          Number.isFinite(node.width) &&
-          node.width! > 0 &&
-          Number.isFinite(node.height) &&
-          node.height! > 0,
-      )
+      members.every(node => !node.hidden && hasMeasuredDimensions(node))
     const groups = useCanvasStore
       .getState()
       .groups.filter(
