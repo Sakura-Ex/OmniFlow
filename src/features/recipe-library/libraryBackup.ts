@@ -66,6 +66,20 @@ export type LibraryRestoreDecision = 'accept' | 'keep'
  * @returns A serialized source and recipe ID pair.
  */
 const keyOf = (entry: RecipeLibraryEntry) => JSON.stringify([entry.sourceId, entry.recipeId])
+
+/** Resolve a head against the original or remapped records for its source recipe.
+ * @param head - Source key and backup record identity.
+ * @param entries - Records indexed by their identity in the backup.
+ * @returns The matching record for this source recipe.
+ */
+function referencedEntry(
+  head: RecipeLibrarySnapshot['heads'][number],
+  entries: ReadonlyMap<string, RecipeLibraryEntry>,
+): RecipeLibraryEntry {
+  const entry = entries.get(head.entryId)
+  if (!entry || head.key !== keyOf(entry)) throw new Error(`库引用无效：${head.key}`)
+  return entry
+}
 /** Verify every head points to exactly one record of its stated source recipe.
  * @param snapshot - Complete backup or local catalog.
  */
@@ -74,8 +88,7 @@ function validateReferences(snapshot: RecipeLibrarySnapshot): void {
   if (entries.size !== snapshot.entries.length) throw new Error('备份包含重复库记录身份。')
   const keys = new Set<string>()
   for (const head of snapshot.heads) {
-    const entry = entries.get(head.entryId)
-    if (!entry || head.key !== keyOf(entry)) throw new Error(`库引用无效：${head.key}`)
+    referencedEntry(head, entries)
     if (keys.has(head.key)) throw new Error(`库来源键重复：${head.key}`)
     keys.add(head.key)
   }
@@ -176,7 +189,7 @@ export function previewLibraryRestore(
     additions,
     entryIds: [...new Set([...mapping.values()].map(entry => entry.id))],
     rows: incoming.heads.map(head => {
-      const incoming = mapping.get(head.entryId)!
+      const incoming = referencedEntry(head, mapping)
       const existing = current.entries.find(entry => entry.id === heads.get(head.key))
       return {
         key: head.key,
@@ -208,12 +221,13 @@ export async function commitLibraryRestore(
   const preview = restorePlans.get(inputPreview)
   if (!preview) throw new Error('恢复预览已失效，请重新预览。')
   const decisions = { ...inputDecisions }
-  for (const row of preview.rows) {
-    if (decisions[row.key] !== 'accept' && decisions[row.key] !== 'keep')
-      throw new Error(`请决定如何恢复配方 ${row.incoming.name}。`)
-    if (decisions[row.key] === 'keep' && !row.existing)
-      throw new Error(`配方 ${row.incoming.name} 没有本机内容可保留。`)
-  }
+  const heads = preview.rows.map(row => {
+    const decision = decisions[row.key]
+    if (decision === 'accept') return { key: row.key, entryId: row.incoming.id }
+    if (decision !== 'keep') throw new Error(`请决定如何恢复配方 ${row.incoming.name}。`)
+    if (!row.existing) throw new Error(`配方 ${row.incoming.name} 没有本机内容可保留。`)
+    return { key: row.key, entryId: row.existing.id }
+  })
   const planKey = canonicalLibraryContent({ kind: 'library-restore', preview, decisions })
   return db.transaction(
     'rw',
@@ -228,11 +242,7 @@ export async function commitLibraryRestore(
       }
       await assertLibraryBaseline(preview.baseline)
       await db.recipeLibraryEntries.bulkAdd(preview.additions)
-      for (const row of preview.rows)
-        await db.recipeLibraryHeads.put({
-          key: row.key,
-          entryId: decisions[row.key] === 'keep' ? row.existing!.id : row.incoming.id,
-        })
+      await db.recipeLibraryHeads.bulkPut(heads)
       await db.recipeLibraryImports.add({
         id: preview.id,
         planKey,

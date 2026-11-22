@@ -380,12 +380,15 @@ export async function commitRecipeImport(
   if (preview.issues.length && !excludeInvalid) throw new Error('请明确排除无效条目后保存。')
   const chosen = preview.rows.filter(row => decisions[row.recipeId] !== 'exclude')
   if (!chosen.length) throw new Error('请至少选择一条有效配方。')
-  for (const row of chosen) {
-    if (decisions[row.recipeId] !== 'accept' && decisions[row.recipeId] !== 'keep')
-      throw new Error(`请决定如何保存配方 ${row.recipeId}。`)
-    if (decisions[row.recipeId] === 'keep' && !row.existing)
-      throw new Error(`配方 ${row.recipeId} 没有可保留的库内容。`)
-  }
+  const writes = chosen.map(row => {
+    const decision = decisions[row.recipeId]
+    if (decision === 'keep') {
+      if (!row.existing) throw new Error(`配方 ${row.recipeId} 没有可保留的库内容。`)
+      return { entry: row.existing, add: false }
+    }
+    if (decision !== 'accept') throw new Error(`请决定如何保存配方 ${row.recipeId}。`)
+    return { entry: row.reusable ?? row.candidate, add: !row.reusable }
+  })
   const planKey = canonicalLibraryContent({
     baseline: preview.baseline,
     rows: preview.rows,
@@ -406,11 +409,8 @@ export async function commitRecipeImport(
       }
       await assertLibraryBaseline(preview.baseline)
       const ids: string[] = []
-      for (const row of chosen) {
-        const entry =
-          decisions[row.recipeId] === 'keep' ? row.existing! : (row.reusable ?? row.candidate)
-        if (decisions[row.recipeId] !== 'keep' && !row.reusable)
-          await db.recipeLibraryEntries.add(entry)
+      for (const { entry, add } of writes) {
+        if (add) await db.recipeLibraryEntries.add(entry)
         await db.recipeLibraryHeads.put({
           key: sourceKey(entry.sourceId, entry.recipeId),
           entryId: entry.id,
