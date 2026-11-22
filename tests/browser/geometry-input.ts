@@ -69,6 +69,7 @@ export function geometrySource(name: string, sha256: string, document: ParsedCan
   }
 }
 
+/** Read and validate the document’s recorded display mode. */
 function actualMode(document: PersistedCanvasDocument) {
   const mode = document.ui.nodeDisplayMode
   if (!mode || !NODE_DISPLAY_MODES.includes(mode))
@@ -103,6 +104,7 @@ export function geometryBaseline(
   }
 }
 
+/** Input identity and topology captured from the fixture before observations begin. */
 export type GeometryBaseline = ReturnType<typeof geometryBaseline>
 
 /** Validate one current capture and preserve its complete input identity and topology. */
@@ -120,6 +122,7 @@ export function geometryInputSnapshot(document: PersistedCanvasDocument) {
   }
 }
 
+/** Validated input identity and topology sampled from the active document. */
 export type GeometryInputSnapshot = ReturnType<typeof geometryInputSnapshot>
 
 /** Compare both validated samples with the same applied baseline. */

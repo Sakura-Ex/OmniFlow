@@ -18,20 +18,26 @@ const declaration = z.strictObject({
   browserZoomPercent: z.number().finite().positive(),
 })
 
+/** Uploaded report identified by filename, with either its text or a read error. */
 export type GeometryReportFile = { name: string } & ({ text: string } | { readError: string })
 
+/** Reports captured under the same declared build and display conditions. */
 export interface GeometryReportGroup {
   declared: z.input<typeof declaration>
   files: readonly GeometryReportFile[]
 }
 
+/** Request for either one group of repeated observations or paired before-and-after groups. */
 export type GeometryComparisonRequest =
   | { kind: 'same-version'; group: GeometryReportGroup }
   | { kind: 'before-after'; before: GeometryReportGroup; after: GeometryReportGroup }
 
+/** Validated observation payload available after a report parses successfully. */
 type Observation = NonNullable<ReturnType<typeof parseGeometryReport>['observation']>
+/** Role of a report group within its comparison. */
 type GroupRole = 'same-version' | 'before' | 'after'
 
+/** First-class report of a mismatched node or port metric and its compared values. */
 interface GeometryDifference {
   nodeId: string
   portId?: string
@@ -42,6 +48,7 @@ interface GeometryDifference {
   toleranceCssPx: number
 }
 
+/** Parse one uploaded report and retain its file identity on failure. */
 function importFile(input: GeometryReportFile, index: number) {
   const file = { index, name: input.name }
   try {
@@ -54,10 +61,12 @@ function importFile(input: GeometryReportFile, index: number) {
   }
 }
 
+/** Normalize the fixture digest for comparison. */
 function fixtureDigest(report: Observation) {
   return report.sha256.toLowerCase()
 }
 
+/** Describe mismatches between declared capture conditions. */
 function conditionDifferences(expected: Observation, actual: Observation) {
   const issues: { field: string; expected?: unknown; actual?: unknown; detail?: string }[] = []
   for (const [field, left, right] of [
@@ -74,6 +83,7 @@ function conditionDifferences(expected: Observation, actual: Observation) {
   return issues
 }
 
+/** Validate a group declaration and index reports by display mode. */
 function importGroup(role: GroupRole, { declared, files }: GeometryReportGroup) {
   const validated = declaration.safeParse(declared)
   const issues: string[] = []
@@ -118,6 +128,7 @@ function importGroup(role: GroupRole, { declared, files }: GeometryReportGroup) 
   }
 }
 
+/** Check the two groups’ revision and capture declarations. */
 function compareDeclarations(
   before: z.output<typeof declaration>,
   after: z.output<typeof declaration>,
@@ -132,6 +143,7 @@ function compareDeclarations(
   return issues
 }
 
+/** Build a stable identity for one capture. */
 function captureIdentity(report: Observation) {
   return documentKey([
     report.startedAt,
@@ -142,8 +154,10 @@ function captureIdentity(report: Observation) {
   ])
 }
 
+/** Collect differences between corresponding measured nodes and anchors. */
 function geometryDifferences(expected: Observation, actual: Observation) {
   const differences: GeometryDifference[] = []
+  /** Compare individual numeric fields of two geometry records. */
   const compare = (
     nodeId: string,
     metric: string,
@@ -178,6 +192,7 @@ function geometryDifferences(expected: Observation, actual: Observation) {
   return differences
 }
 
+/** Match the requested modes and compare their captures. */
 function comparePair(
   left: ReturnType<typeof importGroup>,
   right: ReturnType<typeof importGroup>,

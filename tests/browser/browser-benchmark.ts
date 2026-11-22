@@ -21,7 +21,9 @@ export const recordDisplayCommit: ProfilerOnRenderCallback = (_id, _phase, durat
  */
 export async function benchmarkDisplayModes() {
   const original = useNodeDisplayStore.getState().mode
+  /** Wait for the next animation frame. */
   const frame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+  /** Allow four frames for the display change to settle. */
   const settle = async () => {
     for (let i = 0; i < 4; i++) await frame()
   }
@@ -112,6 +114,7 @@ export function chainFixture(size: number): NetworkCompileInput {
 /** Browser CPU measurements use one warmup and twenty independent compilations. */
 export async function benchmarkBrowser(apply: (input: NetworkCompileInput) => void) {
   const results = []
+  /** Wait through two animation frames before sampling the rendered graph. */
   const frame = () =>
     new Promise<void>(resolve =>
       requestAnimationFrame(() => requestAnimationFrame(() => resolve())),

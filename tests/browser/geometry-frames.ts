@@ -1,12 +1,14 @@
 import type { GeometryInputSnapshot } from './geometry-input'
 import { GeometryModeMismatch, readNodeGeometry } from './node-geometry-observation'
 
+/** Node bounds and port anchors measured in one browser frame. */
 export type NodeGeometryFrame = ReturnType<typeof readNodeGeometry>
 
 const stabilityCssPx = 0.05
 const frameLimit = 120
 const timeLimitMs = 5000
 
+/** Flatten comparable coordinates from nodes, frames and anchors. */
 function coordinates({ nodes }: NodeGeometryFrame) {
   return nodes.flatMap(({ position, outer, frame, anchors }) => [
     ...Object.values(position),
@@ -16,6 +18,7 @@ function coordinates({ nodes }: NodeGeometryFrame) {
   ])
 }
 
+/** Evidence of when a valid frame appeared and whether geometry settled. */
 interface FrameObservation {
   framesObserved: number
   firstValidFrame?: number
@@ -32,6 +35,7 @@ export function stableNodeGeometry(document: Document, input: GeometryInputSnaps
     let pendingFrame: number | undefined
     let done = false
     let lastIssue = 'Waiting for document fonts or animation frames'
+    /** Complete sampling and release pending frame and listener resources. */
     const finish = (issue?: string) => {
       done = true
       if (pendingFrame !== undefined) cancelAnimationFrame(pendingFrame)
@@ -39,13 +43,16 @@ export function stableNodeGeometry(document: Document, input: GeometryInputSnaps
       document.removeEventListener('visibilitychange', checkVisibility)
       resolve({ ...result, issue })
     }
+    /** End sampling if the measurement tab is hidden. */
     const checkVisibility = () => {
       if (document.visibilityState !== 'visible') finish('Keep the browser tab visible')
       return !done
     }
+    /** Report the most recent reason geometry failed to settle. */
     const noStableGeometry = () => finish(`No stable geometry: ${lastIssue}`)
     const deadline = performance.now() + timeLimitMs
     const timeout = setTimeout(noStableGeometry, timeLimitMs)
+    /** Capture the next visible frame and check for stability. */
     const sample = () => {
       pendingFrame = undefined
       if (!checkVisibility()) return

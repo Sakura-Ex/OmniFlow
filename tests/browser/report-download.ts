@@ -1,7 +1,9 @@
 import { useCallback, useLayoutEffect, useRef } from 'react'
 
+/** Own the object URL for the current downloadable report. */
 export function useReportDownload(resetKey?: unknown) {
   const url = useRef<string | null>(null)
+  /** Revoke the previous report's object URL and clear the retained reference. */
   const clearDownload = useCallback(() => {
     if (url.current !== null) {
       URL.revokeObjectURL(url.current)
@@ -10,6 +12,7 @@ export function useReportDownload(resetKey?: unknown) {
   }, [])
   useLayoutEffect(() => clearDownload, [clearDownload, resetKey])
 
+  /** Replace the previous URL and trigger a download of the supplied JSON. */
   const downloadReport = (json: string, filename: string) => {
     clearDownload()
     let phase = '创建下载地址'

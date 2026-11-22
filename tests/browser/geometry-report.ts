@@ -77,6 +77,7 @@ const report = z.strictObject({
   frame: frame.optional(),
 })
 
+/** Compare canonical document values and locate mismatches by path. */
 function expectEqual(path: string, expected: unknown, actual: unknown) {
   if (documentKey(actual) !== documentKey(expected))
     throw new Error(
@@ -84,6 +85,7 @@ function expectEqual(path: string, expected: unknown, actual: unknown) {
     )
 }
 
+/** Verify that the capture endpoints and measured members agree. */
 function checkInventory(
   start: z.infer<typeof snapshot>,
   end: z.infer<typeof snapshot>,

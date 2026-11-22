@@ -29,6 +29,7 @@ export default function ValidationHarness() {
   const [busy, setBusy] = useState(false)
   const locked = useRef(false)
   const [baseline, setBaseline] = useState<GeometryBaseline | null>(null)
+  /** Serialize harness operations and release the busy flag on completion. */
   const run = async (action: () => void | Promise<void>) => {
     if (locked.current) return
     locked.current = true
@@ -42,12 +43,14 @@ export default function ValidationHarness() {
       setBusy(false)
     }
   }
+  /** Run the display-mode benchmark and publish its report. */
   const runDisplayBenchmark = () =>
     run(async () => {
       setStatus('Display benchmark running')
       setDisplayBenchmark(JSON.stringify(await benchmarkDisplayModes()))
       setStatus('Display benchmark complete')
     })
+  /** Run the graph benchmark and publish its report. */
   const runBenchmark = () =>
     run(async () => {
       setStatus('Benchmark running')
@@ -61,6 +64,7 @@ export default function ValidationHarness() {
       setBenchmark(JSON.stringify(result))
       setStatus('Benchmark complete')
     })
+  /** Fetch and apply a named fixture, replacing the input baseline. */
   const load = () =>
     run(async () => {
       setBaseline(null)
@@ -73,7 +77,9 @@ export default function ValidationHarness() {
       const source = geometrySource(name, sha256, document)
       const store = useCanvasStore.getState()
       const transaction = createHistory({
+        /** Capture the editable canvas before the harness operation. */
         capture: () => captureDocumentSnapshot(useCanvasStore.getState()),
+        /** Restore the captured document and republish its graph. */
         restore: snapshot => {
           restoreSnapshot(snapshot, store)
           store.setNodes(snapshot.nodes)
@@ -84,6 +90,7 @@ export default function ValidationHarness() {
         replaceDocument(document, {
           setNodes: store.setNodes,
           setEdges: store.setEdges,
+          /** Pass through the already-normalized harness node. */
           normalizeCanvasNode: node => node,
           resetSystemStats: store.resetCalculationState,
         }),

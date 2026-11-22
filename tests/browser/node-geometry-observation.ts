@@ -5,12 +5,14 @@ import { checkGeometryPosition } from './geometry-position'
 const nodeSelector = '.react-flow__node'
 const anchorSelector = '.react-flow__handle, svg[data-port-id], svg[data-port-direction]'
 
+/** Require exactly one DOM match within the supplied scope. */
 function only<T extends Element>(scope: ParentNode, selector: string, label: string) {
   const matches = scope.querySelectorAll<T>(selector)
   if (matches.length !== 1) throw new Error(`${label}: expected one, found ${matches.length}`)
   return matches[0]!
 }
 
+/** Read the visible screen rectangle and reject unusable geometry. */
 function box(element: Element, label: string) {
   const { visibility, opacity } = getComputedStyle(element)
   const { left: x, top: y, width, height } = element.getBoundingClientRect()
@@ -27,6 +29,7 @@ function box(element: Element, label: string) {
   return { x, y, width, height }
 }
 
+/** Read the React Flow viewport transform from the measured canvas. */
 function readViewport(canvas: HTMLElement) {
   const element = only<HTMLElement>(canvas, '.react-flow__viewport', 'React Flow viewport')
   for (let parent: HTMLElement | null = element; parent; parent = parent.parentElement) {
@@ -61,6 +64,7 @@ function readViewport(canvas: HTMLElement) {
   return { element, canvasRect, viewport: { x: e, y: f, zoom: a } }
 }
 
+/** Index observations by unique identity. */
 function indexBy<T>(items: Iterable<T>, identity: (item: T) => string | null, label: string) {
   const indexed = new Map<string, T>()
   for (const item of items) {
@@ -72,12 +76,14 @@ function indexBy<T>(items: Iterable<T>, identity: (item: T) => string | null, la
   return indexed
 }
 
+/** Resolve a required identity or throw a labeled error. */
 function requireIdentity<T>(items: Map<string, T>, id: string, label: string) {
   const item = items.get(id)
   if (!item) throw new Error(`${label}: missing ${id}`)
   return item
 }
 
+/** Read the routing identity and geometry of a rendered anchor. */
 function readAnchor(element: Element, nodeId: string) {
   const wired = element.classList.contains('react-flow__handle')
   const routing = wired ? 'wired' : 'global'
@@ -116,6 +122,7 @@ function readAnchor(element: Element, nodeId: string) {
   return { portId, routing, direction, side, marker }
 }
 
+/** Identify a mismatch between the requested and rendered display mode. */
 export class GeometryModeMismatch extends Error {}
 
 /** Read one mounted React Flow frame against a validated current document inventory. */
@@ -183,10 +190,12 @@ export function readNodeGeometry(document: Document, input: GeometryInputSnapsho
         `${label}: DOM mode ${article.getAttribute('data-display-mode')}; expected ${mode}`,
       )
     const frame = box(article, `${label} frame`)
+    /** Convert a screen point to coordinates relative to the measured rectangle. */
     const relative = (screenX: number, screenY: number) => ({
       x: (screenX - rect.x) / zoom,
       y: (screenY - rect.y) / zoom,
     })
+    /** Remove viewport zoom from measured dimensions. */
     const size = ({ width, height }: typeof rect) => ({
       width: width / zoom,
       height: height / zoom,

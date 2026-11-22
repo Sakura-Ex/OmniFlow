@@ -1,5 +1,6 @@
 import type { GeometryInputSnapshot } from './geometry-input'
 
+/** Node record from the validated input manifest, including persisted positioning data. */
 type Node = GeometryInputSnapshot['inputManifest']['nodes'][number]
 
 export const geometryTolerance = 0.5

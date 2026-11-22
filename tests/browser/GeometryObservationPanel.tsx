@@ -9,6 +9,7 @@ import {
 import { stableNodeGeometry } from './geometry-frames'
 import { useReportDownload } from './report-download'
 
+/** Input identity and stability evidence captured around an observation run. */
 interface InputObservation {
   capturedAt: string
   inputStable: boolean
@@ -17,6 +18,7 @@ interface InputObservation {
   end?: GeometryInputSnapshot
 }
 
+/** Capture the current document and attribute any failure to its capture phase. */
 function inputSample(
   capture: () => PersistedCanvasDocument,
   name: 'start' | 'end',
@@ -60,6 +62,7 @@ export default function GeometryObservationPanel({
   const measured = measurement?.baseline === baseline ? measurement : null
   const { clearDownload, downloadReport } = useReportDownload(baseline)
 
+  /** Compare the applied document with the loaded fixture baseline. */
   const inspect = (download: boolean) => {
     if (!baseline) return
     void run(() => {
@@ -91,6 +94,7 @@ export default function GeometryObservationPanel({
     })
   }
 
+  /** Sample stable rendered geometry for the applied input. */
   const collect = () => {
     if (!baseline) return
     void run(async () => {
@@ -143,6 +147,7 @@ export default function GeometryObservationPanel({
     })
   }
 
+  /** Download the most recent completed measurement. */
   const downloadMeasurement = () => {
     if (!measured?.json) return
     void run(() => {

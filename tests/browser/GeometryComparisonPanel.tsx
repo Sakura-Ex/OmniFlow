@@ -9,11 +9,15 @@ import { reportSha256 } from './report-sha256'
 import { useReportDownload } from './report-download'
 
 const groupLabels = { 'same-version': '同版本', before: '抽取前', after: '抽取后' }
+/** Report group that receives a labeled upload control. */
 type Role = keyof typeof groupLabels
+/** Comparison mode selected in the report import panel. */
 type Kind = GeometryComparisonRequest['kind']
+/** Uploaded report and the SHA-256 of its bytes when reading and hashing succeed. */
 type ImportedFile = GeometryReportFile & { reportFileSha256: string | null }
 const beforeAfterRoles = ['before', 'after'] as const
 
+/** Read and hash an uploaded report, retaining the failed phase on error. */
 async function readFile(file: File): Promise<ImportedFile> {
   let phase = '读取文件'
   let reportFileSha256 = null
@@ -29,6 +33,7 @@ async function readFile(file: File): Promise<ImportedFile> {
   }
 }
 
+/** Render file and capture-condition controls for one comparison side. */
 function groupInputs(role: Role) {
   return (
     <fieldset key={role}>
@@ -57,10 +62,14 @@ function groupInputs(role: Role) {
   )
 }
 
+/** Read both groups from the submitted form and compare their reports. */
 async function compareSelection(form: HTMLFormElement, kind: Kind) {
   const values = new FormData(form)
+  /** Collect the files and declared conditions for one group. */
   const readGroup = async (role: Role) => {
+    /** Read a role-prefixed field from the submitted form. */
     const read = (field: string) => String(values.get(`${role}-${field}`) ?? '')
+    /** Parse a declared percentage, preserving missing input as NaN. */
     const percent = (field: string) => Number(read(field) || Number.NaN)
     const input = form.querySelector<HTMLInputElement>(`input[name="${role}-files"]`)
     return {
@@ -93,8 +102,10 @@ async function compareSelection(form: HTMLFormElement, kind: Kind) {
   }
 }
 
+/** Comparison outcome and evidence assembled from the panel's selection. */
 type Comparison = Awaited<ReturnType<typeof compareSelection>>
 
+/** Render the comparison outcome and its evidence. */
 function ComparisonDetails({ result }: { result: Comparison }) {
   return (
     <>
@@ -151,6 +162,7 @@ function ComparisonDetails({ result }: { result: Comparison }) {
   )
 }
 
+/** Label a report pair by group, display mode and source file indices. */
 function pairFileLabel({ role, mode, fileIndices }: Comparison['pairs'][number]['expected']) {
   const files = fileIndices.map(index => `#${index + 1}`).join(', ')
   return `${groupLabels[role]} ${mode}${files ? ` (${files})` : ''}`
@@ -170,12 +182,14 @@ export default function GeometryComparisonPanel({
   const [error, setError] = useState('')
   const revision = useRef(0)
   const { clearDownload, downloadReport } = useReportDownload()
+  /** Discard the previous comparison and invalidate pending reads. */
   const invalidate = () => {
     revision.current++
     clearDownload()
     setReport(null)
     setError('')
   }
+  /** Submit the current selection and publish only the current revision’s result. */
   const compare = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const form = event.currentTarget
@@ -193,6 +207,7 @@ export default function GeometryComparisonPanel({
       }
     })
   }
+  /** Download the serialized comparison when a report is available. */
   const download = () => {
     if (!report) return
     void run(() => setError(downloadReport(report.json, 'node-geometry-comparison.json') ?? ''))
