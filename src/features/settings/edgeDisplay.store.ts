@@ -7,7 +7,7 @@ const key = 'omniflow.ui.edgeLabels'
  */
 function readPreference(): boolean {
   try {
-    return globalThis.localStorage?.getItem(key) !== 'false'
+    return globalThis.localStorage.getItem(key) !== 'false'
   } catch {
     return true
   }
@@ -21,7 +21,7 @@ export const useEdgeDisplayStore = create<{ showLabels: boolean; toggle: () => v
     toggle: () => {
       const showLabels = !get().showLabels
       try {
-        globalThis.localStorage?.setItem(key, String(showLabels))
+        globalThis.localStorage.setItem(key, String(showLabels))
       } catch {
         /* Visibility remains usable with blocked storage. */
       }

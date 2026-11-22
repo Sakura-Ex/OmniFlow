@@ -8,7 +8,7 @@ const storageKey = 'omniflow.ui.nodeDisplayMode'
  */
 function readPreference(): NodeDisplayMode {
   try {
-    const saved = globalThis.localStorage?.getItem(storageKey)
+    const saved = globalThis.localStorage.getItem(storageKey)
     return NODE_DISPLAY_MODES.find(mode => mode === saved) ?? 'compact'
   } catch {
     return 'compact'
@@ -30,7 +30,7 @@ export const useNodeDisplayStore = create<NodeDisplayState>(set => ({
    */
   selectMode: mode => {
     try {
-      globalThis.localStorage?.setItem(storageKey, mode)
+      globalThis.localStorage.setItem(storageKey, mode)
     } catch {
       /* Blocked storage must not prevent a view change. */
     }
