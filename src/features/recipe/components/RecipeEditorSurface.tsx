@@ -1,3 +1,4 @@
+import { classNames } from '@/common/components/classNames'
 import { useId, type ComponentProps } from 'react'
 import { Icon } from '@/common/components/Icon'
 import { useModalDialog } from '@/common/components/useModalDialog'
@@ -26,6 +27,10 @@ export function RecipeEditorSurface({
   const { ref, onCancel } = useModalDialog({
     modal: floating,
     onRequestClose: onDock,
+    /**
+     * Leave focus restoration to the recipe editor's caller.
+     * @returns Null, so the dialog hook skips focusing an element.
+     */
     restoreFocus: () => null,
   })
   const headingId = useId()
@@ -33,7 +38,7 @@ export function RecipeEditorSurface({
   return (
     <dialog
       ref={ref}
-      className={`${styles.surface} ${floating ? styles.floating : styles.docked}`}
+      className={classNames(styles.surface, floating ? styles.floating : styles.docked)}
       role={floating ? 'dialog' : 'region'}
       aria-modal={floating ? true : undefined}
       aria-labelledby={floating ? headingId : undefined}

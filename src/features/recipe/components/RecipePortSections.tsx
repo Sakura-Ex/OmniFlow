@@ -1,3 +1,4 @@
+import { classNames } from '@/common/components/classNames'
 import { t } from '@/common/i18n'
 import type { Resource } from '@/common/types/resource'
 import { ResourceDefinitionList } from '@/features/resource-registry/components/ResourceDefinitionList'
@@ -51,7 +52,10 @@ export function RecipePortSections(props: RecipePortSectionsProps) {
   return (
     <div className={layoutStyles.settingsStack}>
       <section
-        className={`${editorStyles['recipe-settings__column']} ${layoutStyles.settingsSection}`}
+        className={classNames(
+          editorStyles['recipe-settings__column'],
+          layoutStyles.settingsSection,
+        )}
         aria-label={t('canvas.inputs')}
       >
         <h4>{t('canvas.inputs')}</h4>
@@ -72,7 +76,10 @@ export function RecipePortSections(props: RecipePortSectionsProps) {
       </section>
 
       <section
-        className={`${editorStyles['recipe-settings__column']} ${layoutStyles.settingsSection}`}
+        className={classNames(
+          editorStyles['recipe-settings__column'],
+          layoutStyles.settingsSection,
+        )}
         aria-label={t('canvas.outputs')}
       >
         <h4>{t('canvas.outputs')}</h4>

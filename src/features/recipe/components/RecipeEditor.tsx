@@ -1,3 +1,4 @@
+import { classNames } from '@/common/components/classNames'
 import { captureRecipeTypeUtilityOverrides } from '@/features/modifier/recipeTypeUtilities'
 import { useTranslation } from '@/common/i18n'
 import { translateDiagnostic } from '@/common/i18n/translateDiagnostic'
@@ -125,6 +126,10 @@ export function RecipeEditor({
     [normalized],
   )
 
+  /**
+   * Apply recipe-type defaults while preserving draft utility overrides.
+   * @param nextRecipeTypeId - ID of the recipe type to activate.
+   */
   const handleRecipeTypeChange = (nextRecipeTypeId: string) => {
     if (!node || !normalized) return
     const changed = changeRecipeType(
@@ -210,6 +215,11 @@ export function RecipeEditor({
     [livePayload],
   )
 
+  /**
+   * Assemble and validate the recipe before saving it through the editor.
+   * @param formData - Current recipe form values.
+   * @returns Whether the recipe was saved.
+   */
   const onSubmit = (formData: RecipeFormData) => {
     if (!node) return false
 
@@ -242,6 +252,10 @@ export function RecipeEditor({
     return true
   }
 
+  /**
+   * Run form validation before attempting to save the current recipe.
+   * @returns Whether validation and save both succeeded.
+   */
   const save = async () => {
     let saved = false
     await handleSubmit(values => {
@@ -252,6 +266,7 @@ export function RecipeEditor({
   useEditorDraft({
     dirty: documentKey(formValues) !== documentKey(baseline),
     save,
+    /** Reset the recipe form to its saved baseline and clear its error. */
     discard: () => {
       reset(baseline)
       setError(null)
@@ -263,7 +278,7 @@ export function RecipeEditor({
   return (
     <section
       data-recipe-layout={presentation}
-      className={`${styles.editor} ${presentation === 'window' ? styles.window : ''}`}
+      className={classNames(styles.editor, presentation === 'window' && styles.window)}
       aria-label={t('editor.editRecipe')}
     >
       <div className={styles['recipe-editor__body']}>
@@ -292,7 +307,10 @@ export function RecipeEditor({
         </button>
         <button
           type="button"
-          className={`${styles['recipe-editor__btn']} ${styles['recipe-editor__btn--primary']}`}
+          className={classNames(
+            styles['recipe-editor__btn'],
+            styles['recipe-editor__btn--primary'],
+          )}
           onClick={() => {
             void save()
           }}

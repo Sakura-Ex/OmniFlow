@@ -1,3 +1,4 @@
+import { classNames } from '@/common/components/classNames'
 import { getRecipeTypeTraitEditor } from '../recipeTypes/recipeType.ui.registry'
 import { recipeTypeDisplayName } from '@/common/i18n/resourceLabels'
 import { t } from '@/common/i18n'
@@ -96,6 +97,7 @@ export function RecipeCoreSettings(props: RecipeCoreSettingsProps) {
     onPortScalingChange,
   } = props
   const [utilityEditorOpen, setUtilityEditorOpen] = useState(false)
+  /** Open the utility editor and append a utility port. */
   const addUtility = () => {
     setUtilityEditorOpen(true)
     onAddUtility()
@@ -103,7 +105,11 @@ export function RecipeCoreSettings(props: RecipeCoreSettingsProps) {
 
   return (
     <section
-      className={`${editorStyles['recipe-settings__column']} ${editorStyles['recipe-settings__column--core']} ${layoutStyles.settingsSection}`}
+      className={classNames(
+        editorStyles['recipe-settings__column'],
+        editorStyles['recipe-settings__column--core'],
+        layoutStyles.settingsSection,
+      )}
     >
       <h4>{t('canvas.machine_properties')}</h4>
 
@@ -132,7 +138,10 @@ export function RecipeCoreSettings(props: RecipeCoreSettingsProps) {
       <label className={editorStyles['recipe-editor__field']}>
         <span>{t('canvas.base_duration_s')}</span>
         <div
-          className={`${editorStyles['recipe-editor__row']} ${editorStyles['recipe-editor__row--utility-no-buttons']}`}
+          className={classNames(
+            editorStyles['recipe-editor__row'],
+            editorStyles['recipe-editor__row--utility-no-buttons'],
+          )}
         >
           <span className={editorStyles['recipe-editor__row-label']}>{t('canvas.duration')}</span>
           <div className={editorStyles['recipe-editor__input-wrap']}>
@@ -184,7 +193,10 @@ export function RecipeCoreSettings(props: RecipeCoreSettingsProps) {
           <>
             <p className={editorStyles['recipe-editor__empty']}>{t('canvas.no_utilities')}</p>
             <button
-              className={`${editorStyles['recipe-editor__btn']} ${editorStyles['recipe-editor__btn--ghost']}`}
+              className={classNames(
+                editorStyles['recipe-editor__btn'],
+                editorStyles['recipe-editor__btn--ghost'],
+              )}
               type="button"
               onClick={addUtility}
             >

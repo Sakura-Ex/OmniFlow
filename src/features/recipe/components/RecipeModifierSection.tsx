@@ -1,3 +1,4 @@
+import { classNames } from '@/common/components/classNames'
 import { modifierNameKeys } from '@/common/i18n/editorMessages'
 import { t, useTranslation } from '@/common/i18n'
 import { Icon } from '@/common/components/Icon'
@@ -115,11 +116,20 @@ export function RecipeModifierSection(props: RecipeModifierSectionProps) {
   useClickOutside(popoverRef, () => setPopoverOpen(false), popoverOpen)
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }))
 
+  /**
+   * Resolve the display label for the current language.
+   * @param modifier - Modifier definition whose label is shown.
+   * @returns The localized label or the definition's name.
+   */
   const modifierLabel = (modifier: RecipeModifierDefinition) => {
     const key = modifierNameKeys[modifier.id]
     return key ? t(key) : modifier.name
   }
 
+  /**
+   * Append a default modifier instance when the recipe's placement rules allow it.
+   * @param modifierId - Modifier definition ID selected by the user.
+   */
   const addModifier = (modifierId: string) => {
     const count = activeModifiers.filter(item => item.definition_id === modifierId).length
     if (modifierPlacementIssue(recipeTypeId, modifierId, count)) return
@@ -134,14 +144,27 @@ export function RecipeModifierSection(props: RecipeModifierSectionProps) {
     setPopoverOpen(false)
   }
 
+  /**
+   * Reorder instances because modifier order affects recipe evaluation.
+   * @param fromIndex - Current zero-based position.
+   * @param toIndex - Destination zero-based position.
+   */
   const moveModifier = (fromIndex: number, toIndex: number) => {
     onChange(current => arrayMove(current, fromIndex, toIndex))
   }
 
+  /**
+   * Record the dragged modifier so its preview can be rendered.
+   * @param event - Drag event containing the active instance.
+   */
   const handleDragStart = (event: DragStartEvent) => {
     setActiveDragId(String(event.active.id))
   }
 
+  /**
+   * Clear the drag preview and move the modifier on a valid drop target.
+   * @param event - Drag event identifying the source and target instances.
+   */
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event
     setActiveDragId(null)
@@ -151,6 +174,12 @@ export function RecipeModifierSection(props: RecipeModifierSectionProps) {
     if (oldIndex !== -1 && newIndex !== -1) moveModifier(oldIndex, newIndex)
   }
 
+  /**
+   * Update one setting on one modifier instance.
+   * @param instanceId - ID of the modifier instance to edit.
+   * @param key - Field in that instance's UI state.
+   * @param value - New field value.
+   */
   const setModifierValue = (instanceId: string, key: string, value: unknown) => {
     onChange(current =>
       current.map(item =>
@@ -161,20 +190,28 @@ export function RecipeModifierSection(props: RecipeModifierSectionProps) {
     )
   }
 
+  /**
+   * Delete the selected instance from the recipe's ordered modifier list.
+   * @param instanceId - ID of the instance to remove.
+   */
   const removeModifier = (instanceId: string) => {
     onChange(current => current.filter(item => item.instance_id !== instanceId))
   }
 
   return (
     <section
-      className={`${editorStyles['recipe-settings__column']} ${layoutStyles.settingsSection}`}
+      className={classNames(editorStyles['recipe-settings__column'], layoutStyles.settingsSection)}
       aria-label={t('canvas.modifiers')}
     >
       <h4>{t('canvas.modifiers')}</h4>
       <div className={editorStyles.modifierControls}>
         <div className={editorStyles['recipe-settings__modifier-adder']}>
           <button
-            className={`${editorStyles['recipe-editor__btn']} ${editorStyles['recipe-editor__btn--ghost']} ${editorStyles['recipe-editor__btn--full']}`}
+            className={classNames(
+              editorStyles['recipe-editor__btn'],
+              editorStyles['recipe-editor__btn--ghost'],
+              editorStyles['recipe-editor__btn--full'],
+            )}
             type="button"
             disabled={availableModifiers.length === 0}
             onClick={() => setPopoverOpen(open => !open)}

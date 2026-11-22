@@ -1,3 +1,4 @@
+import { classNames } from '@/common/components/classNames'
 import { useTranslation } from '@/common/i18n'
 import { Icon } from '@/common/components/Icon'
 import { Combobox } from '@/common/components/Combobox'
@@ -18,6 +19,10 @@ export function EnergyHatchesEditor({ value, onChange }: RecipeTypeTraitEditorPr
   const hatchRows = value as GtEnergyHatch[]
   const { totalEuPerTick, highestTier } = computePowerPool(hatchRows)
 
+  /**
+   * Publish the edited hatch list to the parent recipe form.
+   * @param nextRows - Complete ordered list after the edit.
+   */
   const updateHatchRows = (nextRows: GtEnergyHatch[]) => {
     onChange(nextRows)
   }
@@ -58,7 +63,10 @@ export function EnergyHatchesEditor({ value, onChange }: RecipeTypeTraitEditorPr
               <span className={es['recipe-editor__input-suffix']}>A</span>
             </div>
             <button
-              className={`${es['recipe-editor__icon-action']} ${es['recipe-editor__icon-action--danger']}`}
+              className={classNames(
+                es['recipe-editor__icon-action'],
+                es['recipe-editor__icon-action--danger'],
+              )}
               type="button"
               onClick={() => {
                 const nextRows = hatchRows.filter((_, idx) => idx !== rowIndex)
@@ -72,7 +80,7 @@ export function EnergyHatchesEditor({ value, onChange }: RecipeTypeTraitEditorPr
           </div>
         ))}
         <button
-          className={`${es['recipe-editor__btn']} ${es['recipe-editor__btn--ghost']}`}
+          className={classNames(es['recipe-editor__btn'], es['recipe-editor__btn--ghost'])}
           type="button"
           onClick={() => updateHatchRows(hatchRows.concat({ tier: 'LV', amps: 1 }))}
         >

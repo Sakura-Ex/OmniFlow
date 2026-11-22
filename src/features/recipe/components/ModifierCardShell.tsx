@@ -1,3 +1,4 @@
+import { classNames } from '@/common/components/classNames'
 import { modifierNameKeys, modifierControlKeys } from '@/common/i18n/editorMessages'
 import { useTranslation } from '@/common/i18n'
 import { Icon } from '@/common/components/Icon'
@@ -37,13 +38,33 @@ const Field: FC<{ label: string; children: ReactNode }> = ({ label, children }) 
   </label>
 )
 
+/**
+ * Render a checkbox that reports the next boolean value.
+ * @param props - Label, current check state, and change handler.
+ * @param props.label - Text shown next to the checkbox.
+ * @param props.checked - Whether the checkbox is selected.
+ * @param props.onChange - Receives the next checked value.
+ * @returns The labeled checkbox.
+ */
 const Toggle: ModifierCardRenderProps['Toggle'] = ({ label, checked, onChange }) => (
-  <label className={`${styles.control} ${styles.controlInline}`}>
+  <label className={classNames(styles.control, styles.controlInline)}>
     <span>{label}</span>
     <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} />
   </label>
 )
 
+/**
+ * Render modifier options with support for an invalid saved selection.
+ * @param props - Selection state, labels, options, and change handler.
+ * @param props.label - Visible and accessible name for the combobox.
+ * @param props.value - Currently selected option.
+ * @param props.options - Values offered by the modifier.
+ * @param props.onChange - Receives a valid selected value.
+ * @param props.emptyLabel - Display label for an empty option.
+ * @param props.invalidLabel - Display label for the invalid saved option.
+ * @param props.'aria-invalid' - Whether assistive technology should announce an invalid selection.
+ * @returns The labeled combobox.
+ */
 const Select: FC<ComponentProps<ModifierCardRenderProps['Select']> & { emptyLabel?: string }> = ({
   label,
   value,
@@ -69,6 +90,16 @@ const Select: FC<ComponentProps<ModifierCardRenderProps['Select']> & { emptyLabe
   </label>
 )
 
+/**
+ * Render a modifier control with integer steps within the supplied bounds.
+ * @param props - Label, current value, bounds, and change handler.
+ * @param props.label - Text shown next to the slider.
+ * @param props.value - Current slider value.
+ * @param props.min - Lower bound of the selectable range.
+ * @param props.max - Upper bound of the selectable range.
+ * @param props.onChange - Receives the numeric value after a change.
+ * @returns The labeled range input.
+ */
 const Slider: ModifierCardRenderProps['Slider'] = ({ label, value, min, max, onChange }) => (
   <label className={styles.control}>
     <span>{label}</span>
@@ -83,6 +114,17 @@ const Slider: ModifierCardRenderProps['Slider'] = ({ label, value, min, max, onC
   </label>
 )
 
+/**
+ * Render a numeric modifier field and report edits as numbers.
+ * @param props - Label, value, optional bounds and step, and change handler.
+ * @param props.label - Text shown next to the number input.
+ * @param props.value - Current input value.
+ * @param props.onChange - Receives the new numeric value.
+ * @param props.min - Optional lower bound for the input.
+ * @param props.max - Optional upper bound for the input.
+ * @param props.step - Optional increment for the control.
+ * @returns The labeled numeric input.
+ */
 const Input: ModifierCardRenderProps['Input'] = ({ label, value, onChange, min, max, step }) => (
   <label className={styles.control}>
     <span>{label}</span>
@@ -145,7 +187,7 @@ export function ModifierCardShell({
 
   const removeButton = !readOnly && (
     <button
-      className={`${styles.iconAction}${isFixedModifier ? '' : ` ${styles.iconActionDanger}`}`}
+      className={classNames(styles.iconAction, !isFixedModifier && styles.iconActionDanger)}
       type="button"
       onClick={onRemove}
       title={removeTitle}
