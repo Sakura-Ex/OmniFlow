@@ -2,9 +2,6 @@ import { InspectNetworkButton } from '@/features/calculation/components/InspectN
 import { translateDiagnostic } from '@/common/i18n/translateDiagnostic'
 import { categoryDisplayName } from '@/common/i18n/resourceLabels'
 import { t, useTranslation } from '@/common/i18n'
-import { Icon } from '@/common/components/Icon'
-import { useDocumentEdit } from '@/common/components/DocumentEditContext'
-import { usePlanningEditor } from '@/features/calculation/contexts/PlanningEditorContext'
 import { portKey } from '@/common/utils/portAddress'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { buildResourceId } from '@/common/utils/resourceId'
@@ -15,7 +12,6 @@ import { Fragment, useLayoutEffect, useMemo, type CSSProperties } from 'react'
 import { Handle, Position, useUpdateNodeInternals, type NodeProps } from 'reactflow'
 import type { RecipeNodeData } from '@/common/types/recipe'
 import type { GraphNodeOf } from '@/common/types/graphNode'
-import { useRecipeEditor } from '@/features/recipe/contexts/RecipeEditorContext'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { previewModifierPipeline } from '@/features/modifier/modifier.pipeline'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
@@ -28,8 +24,8 @@ import styles from './RecipeNode.module.css'
 import { groupPortsByCategory } from '../groupPortsByCategory'
 import { resourceGeometrySignature } from '../nodeGeometry'
 import { GlobalPortIcon } from './nodes/GlobalPortIcon'
-import { useNodeDisplayStore } from '@/features/settings/nodeDisplay.store'
 import { NodeDetails } from './nodes/NodePresentation'
+import { useNodeDisplayStore } from '@/features/settings/nodeDisplay.store'
 import { NodeFrame, NodeHeader, NodeResourceLayout } from './nodes/NodeFrame'
 import {
   NodeCategoryHeading,
@@ -41,7 +37,8 @@ import { PortPolicyBadge } from './PortPolicyBadge'
 import { PortSupplyStatus } from './nodes/PortSupplyStatus'
 import { RecipeEquipmentDetails } from './RecipeEquipmentDetails'
 import { RecipeMachineSummary } from './RecipeMachineSummary'
-import { ModifierBadges, ModifierDetails } from './ModifierBadges'
+import { RecipeHeader } from './RecipeHeader'
+import { ModifierDetails } from './ModifierBadges'
 
 /**
  * Present one recipe with readable resource flows and a compact installation summary.
@@ -77,10 +74,7 @@ function AvailableRecipeNode({
   recipe,
 }: NodeProps<GraphNodeOf<'recipeNode'>['data']> & { recipe: RecipeNodeData }) {
   const mode = useNodeDisplayStore(state => state.mode)
-  const commitEdit = useDocumentEdit()
   useTranslation()
-  const { onEdit, onAutoFill } = useRecipeEditor()
-  const openPlanning = usePlanningEditor()
   const portPolicies = useCanvasStore(state => state.networkConfiguration.ports)
   const categories = useGlobalResourceTable(state => state.categories)
   const resourceEntries = useGlobalResourceTable(state => state.entries)
@@ -103,8 +97,6 @@ function AvailableRecipeNode({
   useLayoutEffect(() => {
     updateNodeInternals(id)
   }, [id, handleSignature, blocked, updateNodeInternals])
-  const machineName = recipe.machine_name
-  const implemented = recipe.is_implemented ?? false
   const modifiers = recipe.active_modifiers ?? []
   const allPorts = [
     ...payload.recipe_inputs,
@@ -238,107 +230,67 @@ function AvailableRecipeNode({
 
   return (
     <NodeFrame className={classNames(styles.card, blocked && styles.blocked)} mode={mode}>
-      <NodeHeader
-        title={machineName || t('canvas.unnamed_machine')}
-        titleAccessory={<ModifierBadges modifiers={modifiers} />}
-        actions={
-          <>
-            <button
-              className={styles.editButton}
-              onClick={() =>
-                commitEdit(() =>
-                  useRecipeStore.getState().updateRecipe(id, { is_implemented: !implemented }),
-                )
-              }
-              aria-label={t('canvas.toggle_built_status')}
-              aria-pressed={implemented}
-              title={implemented ? t('canvas.remove_built_mark') : t('canvas.mark_built')}
-            >
-              <Icon name="check" size={15} />
-            </button>
-            <button
-              className={styles.editButton}
-              onClick={() => onAutoFill(id)}
-              aria-label={t('canvas.fill_ports')}
-              title={t('canvas.fill_unconnected_ports')}
-            >
-              <Icon name="wand" size={15} />
-            </button>
-            <button
-              className={styles.editButton}
-              onClick={() => openPlanning(id)}
-              aria-label={t('canvas.supplyAndBoundaries')}
-              title={t('canvas.supplyAndBoundaries')}
-            >
-              <Icon name="boundary" size={15} />
-            </button>
-            <button
-              className={styles.editButton}
-              onClick={() => onEdit(id)}
-              aria-label={t('canvas.edit_recipe')}
-              title={t('canvas.edit_recipe')}
-            >
-              <Icon name="settings" />
-            </button>
-            <NodeDetails title={machineName || t('canvas.unnamed_machine')}>
-              <RecipeEquipmentDetails durationSeconds={payload.duration_seconds} result={data} />
-              <ul className={styles.coefficients}>
-                {allPorts.map(port => {
-                  const category = resolveCategoryDef(
-                    port.utility_type ?? port.category,
-                    categories,
-                    overrides,
-                  )
-                  const policy = portPolicies[portKey(id, portIdentity(port))]
-                  const presentation = recipePortPresentation(
-                    port,
-                    payload,
-                    data.port_throughputs?.[portIdentity(port)],
-                    units,
-                    category,
-                    policy?.semantics,
-                  )
-                  return (
-                    <li key={portIdentity(port)}>
-                      <span>
-                        {port.id}
-                        <InspectNetworkButton nodeId={id} portId={portIdentity(port)} />
-                        <small>
-                          {port.routing_mode === 'global'
-                            ? `${t('canvas.global_bus')}: ${policy?.scopeId ?? 'document'} / ${policy?.busId ?? 'default'}`
-                            : portIdentity(port)}
-                        </small>
-                      </span>
-                      <span>
-                        {presentation.amount}
-                        <small>
-                          {data.port_throughputs?.[portIdentity(port)] === undefined
-                            ? t('shell.idle')
-                            : presentation.rate}
-                        </small>
-                        <small>
-                          {t('recipeDisplay.probability', {
-                            value: formatProbability(port.probability ?? 1),
-                          })}
-                        </small>
-                        <PortPolicyBadge
-                          policy={policy}
-                          formatQuantity={presentation.formatQuantity}
-                          formatAmount={amount =>
-                            recipePortPresentation(port, payload, amount, units, category).rateValue
-                          }
-                        />
-                      </span>
-                    </li>
-                  )
-                })}
-              </ul>
-              <p>{t('recipeDisplay.modifiers', { count: modifiers.length })}</p>
-              <ModifierDetails modifiers={modifiers} />
-            </NodeDetails>
-          </>
-        }
-      />
+      <RecipeHeader
+        id={id}
+        title={recipe.machine_name || t('canvas.unnamed_machine')}
+        implemented={recipe.is_implemented ?? false}
+        modifiers={modifiers}
+      >
+        <RecipeEquipmentDetails durationSeconds={payload.duration_seconds} result={data} />
+        <ul className={styles.coefficients}>
+          {allPorts.map(port => {
+            const category = resolveCategoryDef(
+              port.utility_type ?? port.category,
+              categories,
+              overrides,
+            )
+            const policy = portPolicies[portKey(id, portIdentity(port))]
+            const presentation = recipePortPresentation(
+              port,
+              payload,
+              data.port_throughputs?.[portIdentity(port)],
+              units,
+              category,
+              policy?.semantics,
+            )
+            return (
+              <li key={portIdentity(port)}>
+                <span>
+                  {port.id}
+                  <InspectNetworkButton nodeId={id} portId={portIdentity(port)} />
+                  <small>
+                    {port.routing_mode === 'global'
+                      ? `${t('canvas.global_bus')}: ${policy?.scopeId ?? 'document'} / ${policy?.busId ?? 'default'}`
+                      : portIdentity(port)}
+                  </small>
+                </span>
+                <span>
+                  {presentation.amount}
+                  <small>
+                    {data.port_throughputs?.[portIdentity(port)] === undefined
+                      ? t('shell.idle')
+                      : presentation.rate}
+                  </small>
+                  <small>
+                    {t('recipeDisplay.probability', {
+                      value: formatProbability(port.probability ?? 1),
+                    })}
+                  </small>
+                  <PortPolicyBadge
+                    policy={policy}
+                    formatQuantity={presentation.formatQuantity}
+                    formatAmount={amount =>
+                      recipePortPresentation(port, payload, amount, units, category).rateValue
+                    }
+                  />
+                </span>
+              </li>
+            )
+          })}
+        </ul>
+        <p>{t('recipeDisplay.modifiers', { count: modifiers.length })}</p>
+        <ModifierDetails modifiers={modifiers} />
+      </RecipeHeader>
       <RecipeMachineSummary
         id={id}
         mode={mode}
