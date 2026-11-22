@@ -90,10 +90,17 @@ it('rejects reserved node references in groups, parents, edges and port policies
   const [edge] = document.ui.edges
   assert.isDefined(node)
   assert.isDefined(edge)
-  node.parentNode = '__proto__'
-  expect(() => validateCanvasDocument(document)).toThrow(reservedError)
-  expect(() => readCanvasDocument(encodeCanvasDocument(document))).toThrow(reservedError)
-  delete node.parentNode
+  const withLegacyParent = {
+    ...document,
+    ui: {
+      ...document.ui,
+      nodes: document.ui.nodes.map(item =>
+        item === node ? { ...item, parentNode: '__proto__' } : item,
+      ),
+    },
+  }
+  expect(() => validateCanvasDocument(withLegacyParent)).toThrow(reservedError)
+  expect(() => readCanvasDocument(encodeCanvasDocument(withLegacyParent))).toThrow(reservedError)
   edge.target = '__proto__'
   expect(() => validateCanvasDocument(document)).toThrow(reservedError)
   expect(() => readCanvasDocument(encodeCanvasDocument(document))).toThrow(reservedError)

@@ -78,8 +78,8 @@ it('creates independent named copies and captures detached input before the firs
   expect(first.id).not.toBe(second.id)
   expect(first.openedAt).toBe(first.updatedAt)
   first.document.environment.ticksPerSecond = 40
-  expect((await readLocalDocument(first.id))!.document).toEqual(original)
-  expect((await readLocalDocument(second.id))!.document).toEqual(original)
+  expect((await readLocalDocument(first.id))?.document).toEqual(original)
+  expect((await readLocalDocument(second.id))?.document).toEqual(original)
 })
 
 it('rejects invalid user-provided names without creating records', async () => {
@@ -177,9 +177,8 @@ it('serializes competing saves so only one can replace the same old baseline', a
   ])
   expect(outcomes.filter(result => result.status === 'fulfilled')).toHaveLength(1)
   expect(outcomes.filter(result => result.status === 'rejected')).toHaveLength(1)
-  const winner = outcomes.find(result => result.status === 'fulfilled')!
-  if (winner.status === 'fulfilled')
-    expect(await readLocalDocument(original.id)).toEqual(winner.value)
+  const winner = fixtureValue(outcomes.find(result => result.status === 'fulfilled'))
+  expect(await readLocalDocument(original.id)).toEqual(winner.value)
 })
 
 it('retains a previous copy when a storage write fails and reports missing identities', async () => {
