@@ -16,7 +16,7 @@ it.each(['sourceNode', 'targetNode'] as const)(
     if (copiedNode.type !== 'sourceNode' && copiedNode.type !== 'targetNode')
       throw new Error('Expected endpoint')
     expect(copiedNode.data.ports).toHaveLength(1)
-    const copiedPort = fixtureValue(copiedNode.data.ports?.[0])
+    const copiedPort = fixtureValue(copiedNode.data.ports[0])
     expect(copiedPort).toMatchObject({ id: '', amount: 0 })
     expect(copiedPort.portId).toBeTypeOf('string')
     expect(copy.portAddresses).toEqual({})
@@ -47,14 +47,15 @@ it('retains fixed utility identity while allocating independent port and recipe 
     originalRecipe.base_utility_inputs.find(port => port._uid === 'utility-gt_energy'),
   )
   const copy = cloneSubgraph(original.nodes, [])
-  const recipe = fixtureValue(copy.recipes[fixtureValue(copy.nodeIds.machine)])
+  const copiedId = fixtureValue(copy.nodeIds.machine)
+  const recipe = fixtureValue(copy.recipes[copiedId])
   const utility = fixtureValue(
-    recipe.base_utility_inputs?.find(port => port._uid === 'utility-gt_energy'),
+    recipe.base_utility_inputs.find(port => port._uid === 'utility-gt_energy'),
   )
   expect(utility._uid).toBe(originalUtility._uid)
   expect(utility.portId).toEqual(expect.any(String))
   expect(utility.portId).not.toBe(originalUtility.portId)
-  expect(recipe.recipe_id).toBe(`electric:${copy.nodeIds.machine}`)
+  expect(recipe.recipe_id).toBe(`electric:${copiedId}`)
   expect(recipe.inputs).toEqual([])
   expect(node.data).not.toHaveProperty('base_utility_inputs')
 })

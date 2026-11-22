@@ -19,14 +19,24 @@ export function cloneSubgraph(nodes: Node[], edges: Edge[], offset = 30) {
     structuredClone(edges),
   )
   const nodeIds = new Map(nodes.map(node => [node.id, generateId()]))
+  const mappedNodes = graph.nodes.map(node => {
+    const id = nodeIds.get(node.id)
+    if (id === undefined) throw new Error(`Missing clone identity for node ${node.id}`)
+    return { node, id }
+  })
   const handleMaps = new Map<string, Map<string, string>>()
   const instanceMaps = new Map<string, Map<string, string>>()
-  const nextNodes = graph.nodes.map(node => {
+  const nextNodes = mappedNodes.map(({ node, id }) => {
     const handles = new Map<string, string>()
     const instances = new Map<string, string>()
     handleMaps.set(node.id, handles)
     instanceMaps.set(node.id, instances)
     const copy = structuredClone(node)
+    /**
+     * Clone a port and record the identity needed to reconnect its edges.
+     * @param port - Original port definition whose IDs will be remapped.
+     * @returns Independent port copy with clone-specific identities.
+     */
     const clonePort = <T extends { portId?: string; _uid?: string }>(port: T): T => {
       let portId = port.portId ? handles.get(port.portId) : undefined
       if (!portId) {
@@ -51,19 +61,25 @@ export function cloneSubgraph(nodes: Node[], edges: Edge[], offset = 30) {
         instances.set(inst.instance_id, instance_id)
         return { ...inst, instance_id }
       })
-      data.recipe_id = `${data.recipe_id}:${nodeIds.get(node.id)}`
+      data.recipe_id = `${data.recipe_id}:${id}`
       copy.data = data
     } else {
       copy.data.ports = copy.data.ports.map(clonePort)
     }
     return {
       ...copy,
-      id: nodeIds.get(node.id)!,
+      id,
       position: { x: node.position.x + offset, y: node.position.y + offset },
       selected: true,
     }
   })
-  const remap = (nodeId: string, handle: string | null | undefined) => {
+  /**
+   * Resolve a cloned node's original handle to its new identity.
+   * @param nodeId - Original endpoint node ID.
+   * @param handle - Original handle address, if present.
+   * @returns The remapped static or dynamic handle, or the original value if unmapped.
+   */
+  const remap = <T extends string | null | undefined>(nodeId: string, handle: T): string | T => {
     if (!handle) return handle
     const base = handleMaps.get(nodeId)?.get(handle)
     if (base) return base
@@ -73,19 +89,23 @@ export function cloneSubgraph(nodes: Node[], edges: Edge[], offset = 30) {
     }
     return handle
   }
-  const nextEdges = graph.edges
-    .filter(edge => nodeIds.has(edge.source) && nodeIds.has(edge.target))
-    .map(edge => ({
+  const nextEdges: Edge[] = []
+  for (const edge of graph.edges) {
+    const source = nodeIds.get(edge.source)
+    const target = nodeIds.get(edge.target)
+    if (source === undefined || target === undefined) continue
+    nextEdges.push({
       ...edge,
       id: generateId(),
-      source: nodeIds.get(edge.source)!,
-      target: nodeIds.get(edge.target)!,
+      source,
+      target,
       sourceHandle: remap(edge.source, edge.sourceHandle),
       targetHandle: remap(edge.target, edge.targetHandle),
       selected: true,
-    }))
+    })
+  }
   const portAddresses: Record<string, string> = {}
-  for (const node of graph.nodes) {
+  for (const { node, id } of mappedNodes) {
     for (const port of node.type === 'recipeNode'
       ? [
           ...node.data.base_inputs,
@@ -97,10 +117,7 @@ export function cloneSubgraph(nodes: Node[], edges: Edge[], offset = 30) {
         ? [node.data.input, ...node.data.outputs]
         : node.data.ports) {
       if (port.portId)
-        portAddresses[portKey(node.id, port.portId)] = portKey(
-          nodeIds.get(node.id)!,
-          remap(node.id, port.portId)!,
-        )
+        portAddresses[portKey(node.id, port.portId)] = portKey(id, remap(node.id, port.portId))
     }
   }
   return {
