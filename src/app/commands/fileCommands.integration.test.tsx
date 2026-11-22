@@ -72,6 +72,10 @@ const initialEdgeDisplay = useEdgeDisplayStore.getState()
 const viewFlow = {
   fitView: vi.fn<(options?: FitViewOptions) => void>(),
   zoomTo: vi.fn<(zoom: number) => void>(),
+  /**
+   * Use a panned and zoomed viewport for file-command assertions.
+   * @returns Viewport with translation and zoom.
+   */
   getViewport: vi.fn(() => ({ x: 37, y: -12, zoom: 0.65 })),
   setViewport: vi.fn(),
 }
@@ -83,14 +87,31 @@ let shell: ReturnType<typeof useApplicationCommands>['shell']
 let commandRegistry: CommandRegistry
 let arrange: ReturnType<typeof useApplicationCommands>['arrange']
 let canvasOperations: ReturnType<typeof useCanvasOperations>
+/**
+ * Return the origin as the mocked viewport center.
+ * @returns Origin in canvas coordinates.
+ */
 const getViewportCenter = () => ({ x: 0, y: 0 })
+/**
+ * Simulate missing measured nodes.
+ * @returns Undefined to exercise the unmeasured layout path.
+ */
 const getMeasuredNodes = vi.fn<() => Node[] | undefined>(() => undefined)
 const groupRejected = vi.fn()
 const closeNetworkInspection = vi.fn(),
   clearProblemLocation = vi.fn()
 const snapshotApplied = vi.fn<(nodes: Node[], edges: Edge[]) => void>()
 let pendingIO: Promise<void> | Promise<boolean> | undefined
+/**
+ * Use a predictable viewport for trace navigation.
+ * @returns Viewport reported to the trace command.
+ */
 const getTraceViewport = vi.fn(() => ({ x: 10, y: 20, zoom: 1 }))
+/**
+ * Record clipboard completions without wrapping their promises.
+ * @param operation - Clipboard completion value being tracked.
+ * @returns The original completion value.
+ */
 const clipboardCompletions = vi.fn<(operation: Promise<void>) => Promise<void>>(
   operation => operation,
 )
@@ -132,7 +153,9 @@ beforeEach(async () => {
   vi.stubGlobal('navigator', { clipboard: { readText, writeText } })
   vi.stubGlobal('matchMedia', () => ({
     matches: false,
+    /** Stub event registration for the mock browser capability. */
     addEventListener: () => {},
+    /** Stub event unregistration for the mock browser capability. */
     removeEventListener: () => {},
   }))
   vi.spyOn(window, 'confirm').mockReturnValue(true)
@@ -158,7 +181,15 @@ afterEach(() => {
  * @param root0.calculate - Production calculation owner or a controlled executor.
  * @returns The menu and the real File dialogs.
  */
-function Harness({ calculate = async () => {} }: { calculate?: () => Promise<void> }) {
+function Harness({
+  calculate = async () => {},
+}: {
+  /**
+   * Provide the calculation callback required by the test harness.
+   * @returns Promise for the mocked calculation.
+   */
+  calculate?: () => Promise<void>
+}) {
   const canvas = useCanvasStore()
   const { theme, toggleTheme } = useTheme()
   const currentGuard = useEditorGuard()
@@ -172,6 +203,7 @@ function Harness({ calculate = async () => {} }: { calculate?: () => Promise<voi
     edges: canvas.edges,
     flow,
     request: currentGuard.request,
+    /** Provide the editor activation callback required by the test harness. */
     activate: () => {},
   })
   useLayoutEffect(() => {
@@ -179,6 +211,10 @@ function Harness({ calculate = async () => {} }: { calculate?: () => Promise<voi
     workspace = currentWorkspace
     guard = currentGuard
     history = currentHistory
+    /**
+     * Read the nodes and edges from refs at the time of an assertion.
+     * @returns The test harness's current node and edge arrays.
+     */
     readGraphRefs = () => ({ nodes: nodesRef.current, edges: edgesRef.current })
     nodesRef.current = canvas.nodes
     edgesRef.current = canvas.edges
@@ -205,6 +241,11 @@ function Harness({ calculate = async () => {} }: { calculate?: () => Promise<voi
     onDeleteSelected: operations.handleDeleteSelected,
     getDocumentIdentity: currentSession.getDocumentIdentity,
     requestDocumentEdit: currentGuard.request,
+    /**
+     * Run the operation through the test document guard.
+     * @param operation - Operation submitted by the fixture.
+     * @returns Promise for the committed or cancelled outcome.
+     */
     runDocumentOperation: operation =>
       runAuthorizedDocumentOperation(currentGuard.request, {
         ...operation,
@@ -229,10 +270,20 @@ function Harness({ calculate = async () => {} }: { calculate?: () => Promise<voi
     resetWorkspace: currentWorkspace.reset,
     closeNetworkInspection,
     clearProblemLocation,
+    /**
+     * Dismiss the local document picker from the fixture.
+     * @returns {void}
+     */
     closeLocalDocuments: () => fileMenu.closeLocalDocuments(),
+    /** Reset the mocked viewport to its origin and actual size. */
     resetViewport: () => {
       viewFlow.setViewport({ x: 0, y: 0, zoom: 1 })
     },
+    /**
+     * Pass fixture nodes through local file loading without normalization.
+     * @param node - Graph node being loaded.
+     * @returns The supplied node.
+     */
     normalizeCanvasNode: node => node,
     resetSystemStats: canvas.resetCalculationState,
   })
@@ -248,12 +299,24 @@ function Harness({ calculate = async () => {} }: { calculate?: () => Promise<voi
     history: currentHistory,
     clipboard: {
       ...clipboard,
+      /**
+       * Track the pending clipboard cut operation.
+       * @returns Promise recorded by the clipboard completion tracker.
+       */
       handleCut: () => clipboardCompletions(clipboard.handleCut()),
+      /**
+       * Track the pending clipboard paste operation.
+       * @returns Promise recorded by the clipboard completion tracker.
+       */
       handlePaste: () => clipboardCompletions(clipboard.handlePaste()),
     },
     document: currentSession,
     file: {
       newDocument: file.handleNewDocument,
+      /**
+       * Start the fixture document save and track the pending operation.
+       * @returns The pending save operation, when started.
+       */
       save: () => (pendingIO = file.handleSaveCanvas() ?? undefined),
       importJson: file.handleImportClick,
       exportJson: file.handleExportJson,
@@ -262,13 +325,26 @@ function Harness({ calculate = async () => {} }: { calculate?: () => Promise<voi
     flow: {
       getViewport: getTraceViewport,
       getMeasuredNodes,
+      /**
+       * Send the viewport fit options to the mocked renderer.
+       * @param options - Fit options supplied by the action.
+       */
       fitView: options => {
         void flow.current.fitView(options)
       },
+      /**
+       * Send the requested zoom to the mocked renderer.
+       * @param zoom - Zoom multiplier supplied by the action.
+       */
       zoomTo: zoom => {
         flow.current.zoomTo(zoom)
       },
     },
+    /**
+     * Open the group name prompt using the fixture translation.
+     * @param initialName - Name prefilled in the prompt.
+     * @returns Entered name, or null if cancelled.
+     */
     promptGroupName: initialName => window.prompt(t('workspace.groupName'), initialName),
     onGroupRejected: groupRejected,
     calculate,
@@ -297,6 +373,10 @@ function Harness({ calculate = async () => {} }: { calculate?: () => Promise<voi
       select.traceMode !== null ||
       menus.openMenu !== null,
   })
+  /**
+   * Apply a snapshot and expose its state before the next layout effect changes the harness.
+   * @param snapshot - Captured document to apply.
+   */
   const apply: typeof file.applySavedDocument = snapshot => {
     file.applySavedDocument(snapshot)
     // Observe before a later React layout effect can repair missing synchronous refs.
@@ -343,7 +423,18 @@ function Harness({ calculate = async () => {} }: { calculate?: () => Promise<voi
         fileInputRef={fileInputRef}
         onImportSelection={file.handleImportSelection}
         document={{
+          /**
+           * Track the promise for saving the named local document.
+           * @param name - Name chosen for the local record.
+           * @returns Promise recorded for the fixture's pending operation.
+           */
           handleSaveAs: name => (pendingIO = file.handleSaveAs(name)),
+          /**
+           * Track the promise for opening the chosen local record.
+           * @param id - Identifier of the targeted fixture record or node.
+           * @param signal - Signal controlling the request lifetime.
+           * @returns Promise recorded for the fixture's pending operation.
+           */
           handleOpenLocalDocument: (id, signal) =>
             (pendingIO = file.handleOpenLocalDocument(id, signal)),
           handleLoadCanvas: file.handleLoadCanvas,
@@ -376,6 +467,10 @@ it('dismisses only outside the menu and resumes real canvas keyboard commands af
   ])
   view = mount(<Harness />)
   const before = captureDocument()
+  /**
+   * Dispatch a cancelable Delete keystroke to the document.
+   * @returns Dispatched event, including its default-prevention state.
+   */
   const pressDelete = () => {
     const event = new KeyboardEvent('keydown', { key: 'Delete', bubbles: true, cancelable: true })
     void act(() => document.body.dispatchEvent(event))
@@ -437,7 +532,15 @@ it.each(addCases)(
     view = mount(<Harness />)
     const before = captureDocument()
     const recipesBefore = structuredClone(useRecipeStore.getState().recipes)
-    const draft = { dirty: true, save: vi.fn(() => false), discard: vi.fn() }
+    const draft = {
+      dirty: true,
+      /**
+       * Reject the draft save so the guarded operation cannot proceed.
+       * @returns False to report the failed save.
+       */
+      save: vi.fn(() => false),
+      discard: vi.fn(),
+    }
     act(() => guard.register(draft))
     click(required('#canvas-menu-trigger-add'))
     click(button(t(label)))
@@ -530,12 +633,17 @@ it.each(['save', 'discard', 'cancel', 'failed'] as const)(
     act(() => history.commitEdit(() => useSettingsStore.getState().setTps(originalTps + 1)))
     const draft = {
       dirty: true,
+      /**
+       * Exercise the configured draft-save outcome in the guard.
+       * @returns Whether the fixture accepts the draft save.
+       */
       save: () => {
         if (decision === 'failed') return false
         history.commitEdit(() => useSettingsStore.getState().setTps(originalTps + 2))
         draft.dirty = false
         return true
       },
+      /** Clear the fixture draft before the guard runs the pending action. */
       discard: () => {
         draft.dirty = false
       },
@@ -817,6 +925,11 @@ it('commits one concurrent local open through the same facade and cleans up only
     await Dexie.waitFor(gate)
   })
   await started
+  /**
+   * Return stored document records from the injected reader.
+   * @param record - Persisted record the test supplies to the reader.
+   * @returns The same record for subsequent validation.
+   */
   const read = vi.fn((record: unknown) => record)
   db.localDocuments.hook('reading', read)
   await Dexie.ignoreTransaction(async () => {
@@ -852,6 +965,7 @@ it('commits one concurrent local open through the same facade and cleans up only
         expect(outcomes).toContain(false)
         const winner = fixtureValue(records[outcomes.findIndex(Boolean)])
         const openedIdentity = session.getDocumentIdentity()
+        /** Assert that a concurrent replacement remains the active document. */
         const checkReplacement = () => {
           expect(captureDocument()).toEqual(winner.document)
           expect(session.getDocumentIdentity()).toBe(openedIdentity)
@@ -1042,11 +1156,22 @@ it('rereads the real recovery source after backup and delayed draft authorizatio
   const action = await selectSnapshot('recovery', incoming)
   const draft = {
     dirty: true,
+    /**
+     * Report a failed save to the guard.
+     * @returns False to keep the draft open.
+     */
     save: () => false,
+    /** Clear the fixture draft before the guard runs the pending action. */
     discard: () => {
       draft.dirty = false
     },
   }
+  /**
+   * Register a draft when a pre-restore backup is recorded.
+   * @param _key - Storage key passed by the backup writer.
+   * @param record - Recovery record passed to persistence.
+   * @param record.reason - Why the recovery record was written.
+   */
   const afterBackup = (_key: unknown, record: { reason: string }) => {
     if (record.reason === 'before_restore') act(() => guard.register(draft))
   }
@@ -1096,7 +1221,12 @@ it.each(['discard', 'cancel'] as const)(
     })
     const draft = {
       dirty: true,
+      /**
+       * Report a failed save to the guard.
+       * @returns False to keep the draft open.
+       */
       save: () => false,
+      /** Clear the fixture draft before the guard runs the pending action. */
       discard: () => {
         draft.dirty = false
       },
@@ -1166,7 +1296,15 @@ it.each(['local-open', 'import'] as const)(
       )
       const draft = {
         dirty: true,
+        /**
+         * Reject the draft save so the guarded operation cannot proceed.
+         * @returns False to report the failed save.
+         */
         save: vi.fn(() => false),
+        /**
+         * Inject a failure when the draft is discarded.
+         * @returns {never}
+         */
         discard: vi.fn(() => {
           throw new Error('Discard failed')
         }),
@@ -1236,10 +1374,16 @@ it.each(['initial', 'after-backup'] as const)(
     panel.setAttribute('data-workspace-properties', '')
     const field = panel.appendChild(document.createElement('input'))
     field.value = 'Retained recovery draft'
+    /** Register a dirty draft that refuses to save. */
     const startDraft = () => {
       guard.register({
         dirty: true,
+        /**
+         * Report a failed save to the guard.
+         * @returns False to keep the draft open.
+         */
         save: () => false,
+        /** Simulate failure while discarding the draft. */
         discard: () => {
           throw new Error('discard failed')
         },
@@ -1256,6 +1400,12 @@ it.each(['initial', 'after-backup'] as const)(
       )
       const dialog = required<HTMLDialogElement>('dialog[aria-labelledby="recovery-title"]')
       change(required('dialog select'), 'modal-reviewed')
+      /**
+       * Start a pending draft when the pre-restore backup is recorded.
+       * @param _key - Storage key passed by the backup writer.
+       * @param record - Recovery record passed to persistence.
+       * @param record.reason - Why the recovery record was written.
+       */
       const afterBackup = (_key: unknown, record: { reason: string }) => {
         if (record.reason === 'before_restore') act(startDraft)
       }
@@ -1568,7 +1718,12 @@ it.each(['action.alignLeft', 'action.arrangeGroupsTopToBottom'] as const)(
     const before = captureDocument()
     const draft = {
       dirty: true,
+      /**
+       * Report a failed save to the guard.
+       * @returns False to keep the draft open.
+       */
       save: () => false,
+      /** Clear the fixture draft before the guard runs the pending action. */
       discard: () => {
         draft.dirty = false
         const canvas = useCanvasStore.getState()
@@ -1617,7 +1772,12 @@ it.each(['create', 'rename', 'ungroup'] as const)(
     } as const
     const draft = {
       dirty: true,
+      /**
+       * Report a failed save to the guard.
+       * @returns False to keep the draft open.
+       */
       save: () => false,
+      /** Clear the fixture draft before the guard runs the pending action. */
       discard: () => {
         draft.dirty = false
       },
@@ -1665,7 +1825,16 @@ it('rechecks complete group membership when dispatching a formerly enabled bindi
   act(() => {
     const canvas = useCanvasStore.getState()
     canvas.setNodes(canvas.nodes.map(node => ({ ...node, selected: node.id === 'a' })))
-    guard.register({ dirty: true, save: () => false, discard: () => {} })
+    guard.register({
+      dirty: true,
+      /**
+       * Report a failed save to the guard.
+       * @returns False to keep the draft open.
+       */
+      save: () => false,
+      /** Provide a discard callback for a draft with no cleanup effects. */
+      discard: () => {},
+    })
   })
   expect(
     fixtureValue(
@@ -1697,7 +1866,12 @@ it('retains the shared sidebar group request without a menu prompt or second gua
   const before = captureDocument()
   const draft = {
     dirty: true,
+    /**
+     * Report a failed save to the guard.
+     * @returns False to keep the draft open.
+     */
     save: () => false,
+    /** Clear the fixture draft before the guard runs the pending action. */
     discard: () => {
       draft.dirty = false
     },
@@ -1758,10 +1932,29 @@ it.each(['scenario.title', 'recovery.title', 'action.export'] as const)(
   'does not arbitrate a draft on entry to %s',
   async label => {
     view = mount(<Harness />)
-    act(() => guard.register({ dirty: true, save: () => false, discard: () => {} }))
+    act(() =>
+      guard.register({
+        dirty: true,
+        /**
+         * Report a failed save to the guard.
+         * @returns False to keep the draft open.
+         */
+        save: () => false,
+        /** Provide a discard callback for a draft with no cleanup effects. */
+        discard: () => {},
+      }),
+    )
     const before = captureDocument()
+    /**
+     * Supply a stable URL for the generated document download.
+     * @returns Fixture blob URL.
+     */
     const download = vi.fn(() => 'blob:document')
-    vi.stubGlobal('URL', { createObjectURL: download, revokeObjectURL: () => {} })
+    vi.stubGlobal('URL', {
+      createObjectURL: download,
+      /** Stub browser URL cleanup for generated downloads. */
+      revokeObjectURL: () => {},
+    })
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
     choose(label)
     await eventually(() => expect(document.querySelector('#canvas-menu-file')).toBeNull())
@@ -1875,6 +2068,10 @@ it.each(['menu', 'keyboard'] as const)(
     const before = captureDocument()
     const draft = {
       dirty: true,
+      /**
+       * Reject the draft save so the guarded operation cannot proceed.
+       * @returns False to report the failed save.
+       */
       save: vi.fn((): boolean | Promise<boolean> => false),
       discard: vi.fn(),
     }
@@ -1889,6 +2086,7 @@ it.each(['menu', 'keyboard'] as const)(
     click(button(t('workspace.saveContinue')))
     await eventually(() => expect(guard.getSnapshot().failed).toBe(true))
     expect(captureDocument()).toEqual(before)
+    /** Fail if the test tries to finish saving before the asynchronous save starts. */
     let finishSave: (saved: boolean) => void = () => {
       throw new Error('Save not started')
     }
@@ -1924,7 +2122,16 @@ it.each(['menu', 'keyboard'] as const)('guards Redo cancellation and discard via
   act(() => {
     history.commitEdit(() => useSettingsStore.getState().setTps(37))
     history.undo()
-    guard.register({ dirty: true, save: () => false, discard: () => {} })
+    guard.register({
+      dirty: true,
+      /**
+       * Report a failed save to the guard.
+       * @returns False to keep the draft open.
+       */
+      save: () => false,
+      /** Provide a discard callback for a draft with no cleanup effects. */
+      discard: () => {},
+    })
   })
   const before = captureDocument()
   invokeHistory('redo', entry)
@@ -2003,7 +2210,18 @@ it.each(['menu', 'keyboard'] as const)(
   async entry => {
     seedMutations()
     view = mount(<Harness />)
-    act(() => guard.register({ dirty: true, save: () => false, discard: () => {} }))
+    act(() =>
+      guard.register({
+        dirty: true,
+        /**
+         * Report a failed save to the guard.
+         * @returns False to keep the draft open.
+         */
+        save: () => false,
+        /** Provide a discard callback for a draft with no cleanup effects. */
+        discard: () => {},
+      }),
+    )
     const before = captureDocument()
     invokeClipboard('copy', entry)
     await eventually(() => expect(writeText).toHaveBeenCalledOnce())
@@ -2038,7 +2256,12 @@ it.each([
     const before = captureDocument()
     const draft = {
       dirty: true,
+      /**
+       * Report a failed save to the guard.
+       * @returns False to keep the draft open.
+       */
       save: () => false,
+      /** Clear the fixture draft before the guard runs the pending action. */
       discard: () => {
         draft.dirty = false
       },
@@ -2083,7 +2306,18 @@ it.each(['cut', 'paste'] as const)(
     const before = captureDocument()
     invokeClipboard(action, 'keyboard')
     await eventually(() => expect(action === 'paste' ? readText : writeText).toHaveBeenCalledOnce())
-    act(() => guard.register({ dirty: true, save: () => false, discard: () => {} }))
+    act(() =>
+      guard.register({
+        dirty: true,
+        /**
+         * Report a failed save to the guard.
+         * @returns False to keep the draft open.
+         */
+        save: () => false,
+        /** Provide a discard callback for a draft with no cleanup effects. */
+        discard: () => {},
+      }),
+    )
     act(() => fixtureValue(finish)())
     await eventually(() => expect(guard.getSnapshot().asking).toBe(true))
     expect(captureDocument()).toEqual(before)
@@ -2180,6 +2414,10 @@ it.each([
     guard.register({
       dirty: true,
       discard: vi.fn(),
+      /**
+       * Exercise the configured draft-save outcome in the guard.
+       * @returns Whether the fixture accepts the draft save.
+       */
       save: () => {
         if (decision === 'throw') throw new Error('Invalid draft')
         return false
@@ -2214,9 +2452,14 @@ it.each([
     const { before, identity, completion } = await openCommandPasteReview(entry)
     const draft = {
       dirty: true,
+      /** Clear the fixture draft before the guard runs the pending action. */
       discard: () => {
         draft.dirty = false
       },
+      /**
+       * Exercise the configured draft-save outcome in the guard.
+       * @returns Whether the fixture accepts the draft save.
+       */
       save: () => {
         history.commitEdit(() =>
           useSettingsStore.getState().setTps(before.environment.ticksPerSecond + 3),
@@ -2357,7 +2600,12 @@ it.each([
     const before = captureDocument()
     const draft = {
       dirty: true,
+      /**
+       * Report a failed save to the guard.
+       * @returns False to keep the draft open.
+       */
       save: () => false,
+      /** Clear the fixture draft before the guard runs the pending action. */
       discard: () => {
         draft.dirty = false
       },
@@ -2444,11 +2692,16 @@ it('dispatches the selected action after an action-only store update and rerende
 it('deletes the event-time selection after deferred draft saving with one undo/redo', async () => {
   seedMutations()
   view = mount(<Harness />)
+  /** Fail if the test tries to finish saving before the asynchronous save starts. */
   let finishSave: (saved: boolean) => void = () => {
     throw new Error('Save not started')
   }
   const draft = {
     dirty: true,
+    /**
+     * Keep the save pending until the test resolves it.
+     * @returns Promise that resolves when the test supplies a save outcome.
+     */
     save: () =>
       new Promise<boolean>(resolve => {
         finishSave = resolve
@@ -2495,6 +2748,10 @@ it('consumes disabled Delete keys without admitting an edit and retains edge-onl
     'action.autofill',
     'action.clear',
   ] as const
+  /**
+   * Read the disabled states of the named selection menu actions.
+   * @returns Disabled state of each requested command in label order.
+   */
   const disabled = () =>
     labels.map(
       label =>
@@ -2541,7 +2798,12 @@ it('keeps Clear undoable and dirty after draft and document confirmation, resett
   const before = captureDocument()
   const draft = {
     dirty: true,
+    /**
+     * Report a failed save to the guard.
+     * @returns False to keep the draft open.
+     */
     save: () => false,
+    /** Clear the fixture draft before the guard runs the pending action. */
     discard: () => {
       draft.dirty = false
     },
@@ -2599,7 +2861,18 @@ it('fills only selected recipes after authorization and does not add history for
   )
   view = mount(<Harness />)
   const before = captureDocument()
-  act(() => guard.register({ dirty: true, save: () => false, discard: () => {} }))
+  act(() =>
+    guard.register({
+      dirty: true,
+      /**
+       * Report a failed save to the guard.
+       * @returns False to keep the draft open.
+       */
+      save: () => false,
+      /** Provide a discard callback for a draft with no cleanup effects. */
+      discard: () => {},
+    }),
+  )
   invokeMutation('action.autofill')
   expect(captureDocument()).toEqual(before)
   expect(history.canUndo).toBe(false)
@@ -2661,7 +2934,18 @@ it.each([
   seedMutations()
   view = mount(<Harness />)
   const before = useCanvasStore.getState()
-  act(() => guard.register({ dirty: true, save: () => false, discard: () => {} }))
+  act(() =>
+    guard.register({
+      dirty: true,
+      /**
+       * Report a failed save to the guard.
+       * @returns False to keep the draft open.
+       */
+      save: () => false,
+      /** Provide a discard callback for a draft with no cleanup effects. */
+      discard: () => {},
+    }),
+  )
   const event = invokeSelect(action, entry)
   expect(event?.defaultPrevented).toBe(entry === 'menu' ? undefined : action === 'selectAll')
   expect(guard.getSnapshot().asking).toBe(true)
@@ -2680,8 +2964,23 @@ it.each([
 
 it('shares empty and edge-only selection availability with keyboard dispatch', () => {
   view = mount(<Harness />)
-  act(() => guard.register({ dirty: true, save: () => false, discard: () => {} }))
+  act(() =>
+    guard.register({
+      dirty: true,
+      /**
+       * Report a failed save to the guard.
+       * @returns False to keep the draft open.
+       */
+      save: () => false,
+      /** Provide a discard callback for a draft with no cleanup effects. */
+      discard: () => {},
+    }),
+  )
   click(required('#canvas-menu-trigger-select'))
+  /**
+   * Read the currently rendered Select menu buttons.
+   * @returns The rendered action labels and disabled states.
+   */
   const rows = () =>
     Array.from(document.querySelectorAll<HTMLButtonElement>('#canvas-menu-select button'))
   expect(rows()).toHaveLength(10)
@@ -2742,7 +3041,18 @@ it('inverts nodes and edges and toggles the bus without requesting draft authori
   seedMutations()
   view = mount(<Harness />)
   const before = useCanvasStore.getState()
-  act(() => guard.register({ dirty: true, save: () => false, discard: () => {} }))
+  act(() =>
+    guard.register({
+      dirty: true,
+      /**
+       * Report a failed save to the guard.
+       * @returns False to keep the draft open.
+       */
+      save: () => false,
+      /** Provide a discard callback for a draft with no cleanup effects. */
+      discard: () => {},
+    }),
+  )
   click(required('#canvas-menu-trigger-select'))
   click(button(t('action.invertSelection')))
   const after = useCanvasStore.getState()
@@ -2765,7 +3075,19 @@ it('authorizes trace entry and final application separately, capturing the viewp
   seedMutations()
   view = mount(<Harness />)
   const before = useCanvasStore.getState()
-  act(() => guard.register({ dirty: true, save: () => false, discard: () => {} }))
+  act(() =>
+    guard.register({
+      dirty: true,
+      /**
+       * Report a failed save to the guard.
+       * @returns False to keep the draft open.
+       */
+      save: () => false,
+      /** Provide a discard callback for a draft with no cleanup effects. */
+      discard: () => {},
+    }),
+  )
+  /** Open the Select menu and invoke the trace command under test. */
   const enter = () => {
     click(required('#canvas-menu-trigger-select'))
     click(button(t('action.selectUpstream')))
@@ -2892,7 +3214,15 @@ it.each([0, 1])(
     useCanvasStore.getState().setEdges([{ id: 'ab', source: 'a', target: 'b', selected: true }])
     view = mount(<Harness />)
     const before = captureDocument()
-    const draft = { dirty: true, save: vi.fn(() => false), discard: vi.fn() }
+    const draft = {
+      dirty: true,
+      /**
+       * Reject the draft save so the guarded operation cannot proceed.
+       * @returns False to report the failed save.
+       */
+      save: vi.fn(() => false),
+      discard: vi.fn(),
+    }
     act(() => guard.register(draft))
     chooseView('action.fitView')
     expect(viewFlow.fitView).toHaveBeenLastCalledWith({ padding: 0.2 })
@@ -2958,7 +3288,18 @@ it('toggles presentation directly and reversibly, preserving domain identity and
     canvas.networkConfiguration,
     useSettingsStore.getState().units,
   )
-  act(() => guard.register({ dirty: true, save: () => false, discard: () => {} }))
+  act(() =>
+    guard.register({
+      dirty: true,
+      /**
+       * Report a failed save to the guard.
+       * @returns False to keep the draft open.
+       */
+      save: () => false,
+      /** Provide a discard callback for a draft with no cleanup effects. */
+      discard: () => {},
+    }),
+  )
   for (const expected of [false, true]) {
     chooseView('action.results')
     expect(required('[data-view-results]').textContent).toBe(String(expected))
@@ -3017,7 +3358,12 @@ it.each(['build.title', 'scan.title'] as const)(
     const before = captureDocument()
     const draft = {
       dirty: true,
+      /**
+       * Reject the draft save so the guarded operation cannot proceed.
+       * @returns False to report the failed save.
+       */
       save: vi.fn(() => false),
+      /** Clear the registered draft's dirty flag on discard. */
       discard: vi.fn(() => {
         draft.dirty = false
       }),
@@ -3038,13 +3384,28 @@ it.each(['build.title', 'scan.title'] as const)(
     expect(
       document.querySelector('#construction-report-title, #parameter-scan-title'),
     ).not.toBeNull()
-    act(() => guard.register({ dirty: true, save: () => false, discard: () => {} }))
+    act(() =>
+      guard.register({
+        dirty: true,
+        /**
+         * Report a failed save to the guard.
+         * @returns False to keep the draft open.
+         */
+        save: () => false,
+        /** Provide a discard callback for a draft with no cleanup effects. */
+        discard: () => {},
+      }),
+    )
     click(button(t('common.close')))
     expect(document.querySelector('dialog')).toBeNull()
     expect(guard.getSnapshot().asking).toBe(false)
     expect(guard.hasDraft()).toBe(true)
     const savedDraft = {
       dirty: true,
+      /**
+       * Complete a successful save and clear the draft's dirty flag.
+       * @returns True to confirm the save.
+       */
       save: vi.fn(() => {
         savedDraft.dirty = false
         return true
@@ -3068,7 +3429,18 @@ it.each(['build.title', 'scan.title'] as const)(
 
 it('restores results from the existing summary control while retaining reversible menu visibility', () => {
   view = mount(<Harness />)
-  act(() => guard.register({ dirty: true, save: () => false, discard: () => {} }))
+  act(() =>
+    guard.register({
+      dirty: true,
+      /**
+       * Report a failed save to the guard.
+       * @returns False to keep the draft open.
+       */
+      save: () => false,
+      /** Provide a discard callback for a draft with no cleanup effects. */
+      discard: () => {},
+    }),
+  )
   const details = required<HTMLButtonElement>('button[aria-label="' + t('summary.details') + '"]')
   chooseView('action.results')
   expect(required('[data-view-results]').textContent).toBe('false')
@@ -3136,8 +3508,20 @@ it.each(['menu', 'planning'] as const)(
     const dispatch = vi.spyOn(commandDispatch, 'dispatchCommand')
     view = mount(<Harness />)
     const before = captureDocument()
-    const draft = { dirty: true, save: vi.fn(() => false), discard: vi.fn() }
+    const draft = {
+      dirty: true,
+      /**
+       * Reject the draft save so the guarded operation cannot proceed.
+       * @returns False to report the failed save.
+       */
+      save: vi.fn(() => false),
+      discard: vi.fn(),
+    }
     act(() => guard.register(draft))
+    /**
+     * Open the settings entry point selected by the test case.
+     * @returns {void}
+     */
     const open = () =>
       click(
         entry === 'menu' ? required('#canvas-menu-trigger-settings') : button('Planning settings'),
@@ -3173,6 +3557,10 @@ it('opens Settings after a real draft save and keeps that edit as exactly one un
   seedArrange(1)
   view = mount(<Harness />)
   const before = captureDocument()
+  /**
+   * Move the nodes during the save to exercise fresh document capture.
+   * @returns True to confirm the save after committing the move.
+   */
   const save = vi.fn(() => {
     history.commitEdit(() => {
       const canvas = useCanvasStore.getState()
@@ -3185,7 +3573,14 @@ it('opens Settings after a real draft save and keeps that edit as exactly one un
     })
     return true
   })
-  act(() => guard.register({ dirty: true, save, discard: () => {} }))
+  act(() =>
+    guard.register({
+      dirty: true,
+      save,
+      /** Provide a discard callback for a draft with no cleanup effects. */
+      discard: () => {},
+    }),
+  )
   click(required('#canvas-menu-trigger-settings'))
   expect(shell.showSettings).toBe(false)
   click(button(t('workspace.saveContinue')))
@@ -3290,7 +3685,15 @@ it.each([
   seedArrange(0)
   view = mount(<Harness />)
   const before = captureDocument()
-  const draft = { dirty: true, save: vi.fn(() => false), discard: vi.fn() }
+  const draft = {
+    dirty: true,
+    /**
+     * Reject the draft save so the guarded operation cannot proceed.
+     * @returns False to report the failed save.
+     */
+    save: vi.fn(() => false),
+    discard: vi.fn(),
+  }
   act(() => guard.register(draft))
   chooseShell('help', label)
   expect(shell.showShortcuts).toBe(page === 'shortcuts')
@@ -3324,13 +3727,23 @@ it.each([
 it.each([false, true])('retains workspace Layout authorization on narrow=%s', narrow => {
   vi.stubGlobal('matchMedia', () => ({
     matches: narrow,
+    /** Stub event registration for the mock browser capability. */
     addEventListener: () => {},
+    /** Stub event unregistration for the mock browser capability. */
     removeEventListener: () => {},
   }))
   seedArrange(1)
   view = mount(<Harness />)
   const before = captureDocument()
-  const draft = { dirty: true, save: vi.fn(() => false), discard: vi.fn() }
+  const draft = {
+    dirty: true,
+    /**
+     * Reject the draft save so the guarded operation cannot proceed.
+     * @returns False to report the failed save.
+     */
+    save: vi.fn(() => false),
+    discard: vi.fn(),
+  }
   act(() => guard.register(draft))
   chooseShell('layout', 'action.leftSidebar')
   expect(workspace.objects).toBe(false)
@@ -3379,7 +3792,18 @@ it.each([
     chooseShell('layout', 'action.rightSidebar')
     expect(workspace.target.id).toBe(count === 1 && !selectedEdge ? 'a' : null)
     const before = captureDocument()
-    act(() => guard.register({ dirty: true, save: () => false, discard: () => {} }))
+    act(() =>
+      guard.register({
+        dirty: true,
+        /**
+         * Report a failed save to the guard.
+         * @returns False to keep the draft open.
+         */
+        save: () => false,
+        /** Provide a discard callback for a draft with no cleanup effects. */
+        discard: () => {},
+      }),
+    )
     chooseShell('layout', 'action.rightSidebar')
     expect(workspace.properties).toBe(true)
     click(button(t('workspace.keepEditing')))
@@ -3401,10 +3825,22 @@ function CalculationHarness() {
 }
 
 it('dispatches Calculate directly on empty canvas with a dirty draft', () => {
+  /**
+   * Record calculation command dispatch in this fixture.
+   * @returns A fulfilled promise with no value.
+   */
   const calculate = vi.fn(async () => {})
   view = mount(<Harness calculate={calculate} />)
   const before = captureDocument()
-  const draft = { dirty: true, save: vi.fn(() => false), discard: vi.fn() }
+  const draft = {
+    dirty: true,
+    /**
+     * Reject the draft save so the guarded operation cannot proceed.
+     * @returns False to report the failed save.
+     */
+    save: vi.fn(() => false),
+    discard: vi.fn(),
+  }
   act(() => guard.register(draft))
   click(button(t('calculation.calculate')))
   expect(calculate).toHaveBeenCalledOnce()
@@ -3424,6 +3860,7 @@ it('keeps Calculate running-only availability, label and status with the real ca
     edges: input.edges,
     networkConfiguration: input.configuration!,
   })
+  /** Fail if the test tries to reject a calculation before it is submitted. */
   let rejectRun: (error: Error) => void = () => {
     throw new Error('Run has not started')
   }
@@ -3435,7 +3872,15 @@ it('keeps Calculate running-only availability, label and status with the real ca
   )
   view = mount(<CalculationHarness />)
   const before = captureDocument()
-  const draft = { dirty: true, save: vi.fn(() => false), discard: vi.fn() }
+  const draft = {
+    dirty: true,
+    /**
+     * Reject the draft save so the guarded operation cannot proceed.
+     * @returns False to report the failed save.
+     */
+    save: vi.fn(() => false),
+    discard: vi.fn(),
+  }
   act(() => guard.register(draft))
   click(button(t('calculation.calculate')))
   expect(requestCalculation).toHaveBeenCalledOnce()
