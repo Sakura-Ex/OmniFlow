@@ -9,6 +9,15 @@ from importlib.metadata import version
 
 
 def locations(request):
+    """Map changed Python tokens to their smallest executable statement owners.
+
+    Args:
+        request: Source text and one-based changed and executable line numbers.
+
+    Returns:
+        Sorted affected executable lines and an optional fallback reason. An
+        unmapped significant token causes attribution to the entire file.
+    """
     source = request["source"]
     tree = ast.parse(source)
     significant = set()
@@ -19,7 +28,7 @@ def locations(request):
             significant.update(range(token.start[0], token.end[0] + 1))
     statements = [node for node in ast.walk(tree) if isinstance(node, ast.stmt)]
     def start(node):
-        # Decorators belong to the definition even though AST lineno starts at def/class.
+        """Include decorators in a statement's first source line."""
         return min([node.lineno] + [item.lineno for item in getattr(node, "decorator_list", [])])
 
     executable = set(request["executable"])
@@ -41,6 +50,14 @@ def locations(request):
 
 
 def evidence(request):
+    """Summarize pytest's JUnit report for the coverage gate.
+
+    Args:
+        request: Mapping with the path to the JUnit XML report.
+
+    Returns:
+        Counts of cases, failures, errors, and skips, plus runtime versions.
+    """
     root = ET.parse(request["junit"]).getroot()
     cases = list(root.iter("testcase"))
     return {"tests": len(cases), "failures": sum(case.find("failure") is not None for case in cases),
