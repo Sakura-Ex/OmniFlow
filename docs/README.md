@@ -59,3 +59,9 @@ Keep documentation focused on usage, contracts, decisions and unresolved limits.
 
 - [工作区布局、菜单与键盘操作](workspace/layout-and-controls.md)
 - [工作区组件与状态归属](workspace/state-and-components.md)
+
+- [实施风险与验收](architecture/implementation-risks.md)
+- [能力路线图](architecture/capability-roadmap.md)
+- [当前实现与限制](architecture/implementation-status.md)
+- [工作区入口状态](architecture/workspace-entry-points.md)
+- [计算与文档架构](architecture/README.md)
