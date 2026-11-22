@@ -1,3 +1,5 @@
+"""Provide shared HTTP clients and versioned LP request fixtures."""
+
 import json
 from pathlib import Path
 

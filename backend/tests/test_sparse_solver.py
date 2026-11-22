@@ -216,6 +216,7 @@ def test_optimizer_status_is_not_conflated(monkeypatch, status, expected):
     actual = service.linprog
 
     def optimize(*args, **kwargs):
+        """Return the selected native status for response mapping checks."""
         if status == 0:
             result = actual(*args, **kwargs)
             assert result.status == 0 and result.success
@@ -259,6 +260,7 @@ def test_t21_second_layer_terminal_preserves_verified_evidence(monkeypatch, stat
     request["objectives"][0]["coefficients"][0]["value"] = -1
 
     def optimize(*args, **kwargs):
+        """Vary the second-stage response while retaining a verified first-stage result."""
         calls.append(1)
         return actual(*args, **kwargs) if len(calls) == 1 else SimpleNamespace(status=status, success=False, x=values)
 
@@ -318,6 +320,7 @@ def test_later_timeout_keeps_better_new_incumbent_without_running_next_layer(mon
     calls = []
 
     def optimize(*args, **kwargs):
+        """Return a better interrupted-stage incumbent and fail if a later layer runs."""
         calls.append(1)
         if len(calls) == 1:
             return actual(*args, **kwargs)
@@ -400,6 +403,7 @@ def test_expiry_during_evidence_stops_next_stage_with_truthful_completion(monkey
     actual = service.verify_optimality if phase == "optimality" else service._candidate
 
     def expire(*args, **kwargs):
+        """Run the selected evidence calculation and expire the budget afterward."""
         value = actual(*args, **kwargs)
         if phase == "optimality":
             now[0] = 111.0
@@ -433,6 +437,7 @@ def test_budget_includes_public_input_validation(monkeypatch):
     validate = LPRequest.model_validate
 
     def delayed(cls, payload, **kwargs):
+        """Delay schema validation to consume the public entry point's time budget."""
         request = validate(payload, **kwargs)
         now[0] += 11
         return request
@@ -474,6 +479,7 @@ def test_later_optimum_cannot_violate_preceding_lock(monkeypatch):
     calls = []
 
     def optimize(*args, **kwargs):
+        """Return a later-stage candidate that breaches an earlier objective lock."""
         calls.append(1)
         return actual(*args, **kwargs) if len(calls) == 1 else SimpleNamespace(status=0, success=True, x=[0, 0])
 

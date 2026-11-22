@@ -25,7 +25,9 @@ def benchmark_server():
     redirect = []
 
     class Handler(BaseHTTPRequestHandler):
+        """Serve deterministic measurement and redirect responses for benchmark tests."""
         def do_POST(self):
+            """Capture the submitted JSON and return the selected fixture response."""
             payload = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
             requests.append((self.path, self.headers['Content-Type'], payload))
             self.send_response(302 if redirect else 200)

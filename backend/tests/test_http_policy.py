@@ -18,6 +18,7 @@ def test_stream_receiving_consumes_request_budget(monkeypatch, production_graph,
     from backend.solver import runtime as runtime_module, solve_lp
 
     async def scenario():
+        """Submit a streamed calculation with a controlled clock."""
         now = 100.0
         calls, messages = [], []
         response_finished = asyncio.Event()
@@ -25,6 +26,7 @@ def test_stream_receiving_consumes_request_budget(monkeypatch, production_graph,
         monkeypatch.setattr(runtime_module, "perf_counter", lambda: now)
 
         def solve(request, *, limits):
+            """Record native dispatch by request ID and delegate to the solver."""
             calls.append(request.request_id)
             return solve_lp(request, limits=limits)
 
@@ -36,6 +38,7 @@ def test_stream_receiving_consumes_request_budget(monkeypatch, production_graph,
         received = 0
 
         async def receive():
+            """Advance the clock while receiving request body chunks."""
             nonlocal now, received
             if received == 2:
                 await response_finished.wait()
@@ -46,6 +49,7 @@ def test_stream_receiving_consumes_request_budget(monkeypatch, production_graph,
             return next(chunks)
 
         async def send(message):
+            """Collect the ASGI messages emitted by the response."""
             messages.append(message)
             if message["type"] == "http.response.body" and not message.get("more_body", False):
                 response_finished.set()
@@ -110,9 +114,11 @@ def test_configured_origins_are_exact(monkeypatch):
 def test_streamed_body_limit_counts_actual_bytes(length):
     """Reject cumulative chunks regardless of a missing or false content length."""
     async def scenario():
+        """Drive the byte limiter directly with a streamed body."""
         called, messages = [], []
 
         async def application(scope, receive, send):
+            """Record the body delivered to the downstream application."""
             called.append(True)
 
         chunks = iter([
@@ -122,9 +128,11 @@ def test_streamed_body_limit_counts_actual_bytes(length):
         ])
 
         async def receive():
+            """Yield the next request chunk from the controlled stream."""
             return next(chunks)
 
         async def send(message):
+            """Collect response messages from the middleware or application."""
             messages.append(message)
 
         headers = [] if length is None else [(b"content-length", length)]
@@ -155,6 +163,7 @@ def test_oversized_http_response_keeps_cors_and_health(client, monkeypatch):
 def test_unexpected_request_failure_is_private_and_logged(client, production_graph, caplog, monkeypatch):
     """Keep traceback and identity in server logs, excluding details from the client."""
     async def fail(*args, **kwargs):
+        """Inject an unexpected request-side failure with private details."""
         raise RuntimeError("sentinel-private-path")
 
     monkeypatch.setattr(client.app.state.solver_runtime, "submit", fail)
@@ -170,6 +179,7 @@ def test_optimizer_exception_is_private_and_logged(production_graph, caplog, mon
     from backend.solver import service
 
     def fail(*args, **kwargs):
+        """Inject an unexpected optimizer failure with private details."""
         raise RuntimeError("private-optimizer-detail")
 
     monkeypatch.setattr(service, "linprog", fail)

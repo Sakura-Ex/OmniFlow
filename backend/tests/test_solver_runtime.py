@@ -32,16 +32,19 @@ def test_default_runtime_validates_once_without_request_serialization(monkeypatc
     calls = []
 
     def counted(cls, data, **kwargs):
+        """Count schema validations and delegate to the original validator."""
         calls.append(data)
         return validate(data, **kwargs)
 
     def forbidden_dump(*args, **kwargs):
+        """Fail if the worker serializes a request for repeat validation."""
         raise AssertionError("The runtime must not serialize its validated request")
 
     monkeypatch.setattr(LPRequest, "model_validate", classmethod(counted))
     monkeypatch.setattr(LPRequest, "model_dump", forbidden_dump)
 
     async def scenario():
+        """Run the default worker with the request instrumentation installed."""
         runtime = SolverRuntime(workers=1)
         await runtime.start()
         try:
@@ -76,10 +79,12 @@ def test_default_runtime_validates_once_without_request_serialization(monkeypatc
 def test_queue_overload_cancellation_and_slot_retention(production_graph):
     """A timed-out native call retains its slot; queued cancellation frees admission."""
     async def scenario():
+        """Exercise overload, queued cancellation, and native slot retention on one event loop."""
         entered, release = Event(), Event()
         calls = []
 
         def blocked(request, *, limits):
+            """Hold the active worker until the test releases it."""
             calls.append(request.request_id)
             entered.set()
             release.wait(2)
@@ -120,10 +125,12 @@ def test_queue_overload_cancellation_and_slot_retention(production_graph):
 def test_caller_cancellation_preserves_native_capacity(production_graph, cancel_queued):
     """Cancelling a submit task frees queued admission, but never a native slot."""
     async def scenario():
+        """Cancel the caller while checking that native execution retains capacity."""
         entered, release = Event(), Event()
         calls = []
 
         def blocked(request, *, limits):
+            """Hold the running request independently of its caller task."""
             calls.append(request.request_id)
             entered.set()
             release.wait(5)
@@ -183,10 +190,12 @@ def test_caller_cancellation_preserves_native_capacity(production_graph, cancel_
 def test_queue_wait_reduces_solver_budget(production_graph):
     """Queue time is charged once, and the native service receives only the remainder."""
     async def scenario():
+        """Compare elapsed queue time against the remaining solver budget."""
         entered, release = Event(), Event()
         budgets = []
 
         def solver(request, *, limits):
+            """Record each dispatched request's remaining budget."""
             budgets.append(request.solver_options.time_limit_ms)
             if request.request_id == "production":
                 entered.set()
@@ -219,10 +228,12 @@ def test_queue_wait_reduces_solver_budget(production_graph):
 def test_expired_queued_job_never_reaches_native_solver(production_graph):
     """Repeated expired work cannot build an unbounded native backlog."""
     async def scenario():
+        """Expire a queued request while another request occupies the only worker."""
         entered, release = Event(), Event()
         calls = []
 
         def solver(request, *, limits):
+            """Record solver invocations while controlling when the worker finishes."""
             calls.append(request.request_id)
             entered.set()
             release.wait(2)
@@ -252,7 +263,9 @@ def test_expired_queued_job_never_reaches_native_solver(production_graph):
 def test_size_caps_before_admission(production_graph):
     """Oversized requests fail without invoking the worker or consuming queue slots."""
     async def scenario():
+        """Submit an oversized model before it can acquire a worker slot."""
         def forbidden(*args, **kwargs):
+            """Fail if a model rejected at admission reaches the solver."""
             raise AssertionError("Native solver must not run")
         runtime = SolverRuntime(workers=1, queue_size=0,
                                 limits=SolverLimits(max_variables=1), solver=forbidden)
@@ -269,8 +282,10 @@ def test_size_caps_before_admission(production_graph):
 def test_event_loop_remains_responsive(production_graph):
     """A native call runs off-loop while an independent lightweight coroutine completes."""
     async def scenario():
+        """Run a responsiveness probe while a solver worker is busy."""
         entered, release = Event(), Event()
         def solver(request, *, limits):
+            """Hold the worker temporarily to expose accidental event-loop blocking."""
             entered.set()
             release.wait(2)
             return solve_lp(request, limits=limits)
@@ -280,6 +295,7 @@ def test_event_loop_remains_responsive(production_graph):
         try:
             assert await asyncio.to_thread(entered.wait, 2)
             async def probe():
+                """Check whether the application loop runs before the worker finishes."""
                 await asyncio.sleep(0)
                 return "responsive"
             assert await asyncio.wait_for(probe(), 0.1) == "responsive"
@@ -296,6 +312,7 @@ def test_native_thread_limit_is_forwarded(monkeypatch, production_graph):
     original = service.linprog
     seen = []
     def capture(*args, **kwargs):
+        """Record native options before delegating to the optimizer."""
         seen.append(kwargs["options"]["threads"])
         return original(*args, **kwargs)
     monkeypatch.setattr(service, "linprog", capture)
@@ -310,6 +327,7 @@ def test_validation_uses_bounded_worker_and_retains_expired_slot(monkeypatch, pr
     entered, release = Event(), Event()
 
     def blocked(cls, payload, **kwargs):
+        """Pause schema validation inside a worker to test slot retention."""
         entered.set()
         release.wait(2)
         return original(payload, **kwargs)
@@ -317,6 +335,7 @@ def test_validation_uses_bounded_worker_and_retains_expired_slot(monkeypatch, pr
     monkeypatch.setattr(LPRequest, "model_validate", classmethod(blocked))
 
     async def scenario():
+        """Let the request expire during validation and measure remaining capacity."""
         payload = copy.deepcopy(production_graph)
         payload["solver_options"]["time_limit_ms"] = 20
         runtime = SolverRuntime(workers=1, queue_size=0)
@@ -341,9 +360,11 @@ def test_validation_uses_bounded_worker_and_retains_expired_slot(monkeypatch, pr
 def test_worker_exception_is_logged_without_client_details(production_graph, caplog):
     """Preserve request correlation and traceback when a worker unexpectedly fails."""
     def fail(*args, **kwargs):
+        """Raise an unexpected worker error with private details."""
         raise RuntimeError("private-worker-detail")
 
     async def scenario():
+        """Capture the runtime response and logs for an unexpected failure."""
         runtime = SolverRuntime(solver=fail)
         await runtime.start()
         try:
@@ -363,6 +384,7 @@ def test_http_health_and_explicit_queued_cancel(client, production_graph):
     runtime = client.app.state.solver_runtime
     runtime.workers = 2
     def solver(request, *, limits):
+        """Block the first request so the second can be cancelled through HTTP."""
         entered.set()
         release.wait(2)
         return solve_lp(request, limits=limits)
