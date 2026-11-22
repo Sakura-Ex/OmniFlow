@@ -46,3 +46,9 @@ Keep documentation focused on usage, contracts, decisions and unresolved limits.
 - [编辑配方、供应与机器约束](workspace/editing.md)
 - [查看结果、定位问题与比较方案](workspace/results.md)
 - [工作区开发入口](workspace/README.md)
+
+- [文档状态与事务](architecture/document-lifecycle.md)
+- [守恒约束与优化目标](architecture/optimization-model.md)
+- [网络建模与编译](architecture/network-compilation.md)
+- [结果投影与分析](architecture/results-and-diagnostics.md)
+- [配方、机器与修饰器](architecture/recipes-and-modifiers.md)
