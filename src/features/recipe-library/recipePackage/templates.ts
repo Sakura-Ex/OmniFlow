@@ -64,7 +64,10 @@ function resolveRecipePorts(
     }
     keys.add(key)
     const { category, id } = parseResourceId(port.resource)
-    if (!Object.hasOwn(registry.categories, category)) {
+    const definition = Object.hasOwn(registry.categories, category)
+      ? registry.categories[category]
+      : undefined
+    if (!definition) {
       issues.push(
         importIssue(
           'UNKNOWN_CATEGORY',
@@ -77,8 +80,7 @@ function resolveRecipePorts(
     }
     try {
       const expected = resolveUnit(
-        registry.overrides[port.resource]?.unit_override ??
-          registry.categories[category]!.base_unit,
+        registry.overrides[port.resource]?.unit_override ?? definition.base_unit,
       )
       const unit = port.unit ?? expected
       if (port.time_base && unitSystem.isNativeRate(unit))

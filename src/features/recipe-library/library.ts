@@ -58,7 +58,7 @@ const importPlans = new WeakMap<RecipeImportPreview, RecipeImportPreview>()
  * @param preview - Plan constructed from parsed input and an inspected catalog.
  * @returns The original view, associated with its private write plan until collected.
  */
-function captureImportPreview(preview: RecipeImportPreview): RecipeImportPreview {
+function captureImportPreview<T extends RecipeImportPreview>(preview: T): T {
   importPlans.set(preview, structuredClone(preview))
   return preview
 }
@@ -78,7 +78,9 @@ export function canonicalLibraryContent(value: unknown): string {
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([key, item]) => `${JSON.stringify(key)}:${canonicalLibraryContent(item)}`)
       .join(',')}}`
-  return JSON.stringify(value) ?? 'null'
+  // JSON.stringify returns undefined for a top-level undefined, symbol or ordinary function.
+  const stringify: (input: unknown) => string | undefined = JSON.stringify
+  return stringify(value) ?? 'null'
 }
 
 /**
@@ -276,7 +278,7 @@ export function libraryEntryHistory(
 export function previewLibraryHistoryRestore(
   entryId: string,
   library: InspectedRecipeLibrarySnapshot,
-): RecipeImportPreview {
+): RecipeImportPreview & { rows: [RecipeImportRow] } {
   const entry = library.entries.find(candidate => candidate.id === entryId)
   if (!entry) throw new Error('所选历史记录已不存在，请重新读取配方库。')
   const head = library.heads.find(item => item.key === sourceKey(entry.sourceId, entry.recipeId))
@@ -298,7 +300,7 @@ export function previewLibraryHistoryRestore(
             ? 'reuse'
             : 'conflict',
       },
-    ],
+    ] satisfies [RecipeImportRow],
   })
 }
 
@@ -321,7 +323,7 @@ export function previewRecipeImport(
     issues: structuredClone(issues),
     rows: incoming.recipes.map(item => {
       const content = {
-        name: item.name ?? item.recipe.machine_name ?? item.id,
+        name: item.name ?? item.recipe.machine_name,
         tags: item.tags,
         recipe: item.recipe,
         environment: incoming.environment,
@@ -408,15 +410,14 @@ export async function commitRecipeImport(
         return committed.entryIds
       }
       await assertLibraryBaseline(preview.baseline)
-      const ids: string[] = []
       for (const { entry, add } of writes) {
         if (add) await db.recipeLibraryEntries.add(entry)
         await db.recipeLibraryHeads.put({
           key: sourceKey(entry.sourceId, entry.recipeId),
           entryId: entry.id,
         })
-        ids.push(entry.id)
       }
+      const ids = writes.map(({ entry }) => entry.id)
       await db.recipeLibraryImports.add({
         id: preview.id,
         planKey,

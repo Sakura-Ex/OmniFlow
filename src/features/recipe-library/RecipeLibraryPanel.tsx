@@ -7,7 +7,7 @@ import {
   currentLibraryEntries,
   libraryEntryHistory,
   orphanedLibraryEntries,
-  previewLibraryHistoryRestore,
+  previewLibraryHistoryRestore as previewHistory,
   previewRecipeImport,
   readRecipeLibrary,
   type RecipeImportDecision,
@@ -42,7 +42,7 @@ export function RecipeLibraryPanel({ onInstantiate, getPosition }: RecipeLibrary
   })
   const [text, setText] = useState('')
   const [preview, setPreview] = useState<RecipeImportPreview>()
-  const [historyPreview, setHistoryPreview] = useState<RecipeImportPreview>()
+  const [historyPreview, setHistoryPreview] = useState<ReturnType<typeof previewHistory>>()
   const [issues, setIssues] = useState<RecipeImportIssue[]>([])
   const [decisions, setDecisions] = useState<Record<string, RecipeImportDecision>>({})
   const [excludeInvalid, setExcludeInvalid] = useState(false)
@@ -397,7 +397,7 @@ export function RecipeLibraryPanel({ onInstantiate, getPosition }: RecipeLibrary
                     void run(async current => {
                       const snapshot = await readRecipeLibrary()
                       if (!current()) return
-                      setHistoryPreview(previewLibraryHistoryRestore(entry.id, snapshot))
+                      setHistoryPreview(previewHistory(entry.id, snapshot))
                       setLibrary(snapshot)
                     })
                   }
@@ -452,7 +452,7 @@ export function RecipeLibraryPanel({ onInstantiate, getPosition }: RecipeLibrary
                         void run(async current => {
                           const snapshot = await readRecipeLibrary()
                           if (!current()) return
-                          setHistoryPreview(previewLibraryHistoryRestore(previous.id, snapshot))
+                          setHistoryPreview(previewHistory(previous.id, snapshot))
                           setLibrary(snapshot)
                         })
                       }
@@ -468,10 +468,10 @@ export function RecipeLibraryPanel({ onInstantiate, getPosition }: RecipeLibrary
         {historyPreview && (
           <div className={styles.preview}>
             <p>{t('library.historyHint')}</p>
-            {historyPreview.rows[0]!.status === 'repair' && <p>{t('library.repairHint')}</p>}
+            {historyPreview.rows[0].status === 'repair' && <p>{t('library.repairHint')}</p>}
             <LibraryRecipeComparison
-              current={historyPreview.rows[0]!.existing}
-              incoming={historyPreview.rows[0]!.candidate}
+              current={historyPreview.rows[0].existing}
+              incoming={historyPreview.rows[0].candidate}
             />
             <button
               type="button"

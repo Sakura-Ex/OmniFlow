@@ -28,6 +28,7 @@ export function LibraryRecipeComparison({
         { entry: incoming, label: 'library.incomingContent' as const },
       ].map(({ entry, label }) => {
         const recipe = entry.recipe
+        const recipeType = getRecipeTypeDefinition(recipe.recipe_type_id)
         const units = new UnitSystem(entry.environment)
         return (
           <details key={label}>
@@ -37,12 +38,7 @@ export function LibraryRecipeComparison({
                 seconds: recipe.base_duration_seconds ?? recipe.duration_seconds,
               })}
             </summary>
-            <p>
-              {recipeTypeDisplayName(
-                recipe.recipe_type_id!,
-                getRecipeTypeDefinition(recipe.recipe_type_id).name,
-              )}
-            </p>
+            <p>{recipeTypeDisplayName(recipeType.id, recipeType.name)}</p>
             {(['base_inputs', 'base_outputs'] as const).map((group, direction) => (
               <div key={group}>
                 <strong>{t(direction === 0 ? 'library.inputs' : 'library.outputs')}</strong>

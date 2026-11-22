@@ -61,8 +61,10 @@ export function decodeLibraryRecipeContent(content: z.infer<typeof libraryRecipe
       groups: [],
     },
   }).document
+  const recipe = document.domain.recipes.template
+  if (!recipe) throw new Error('Missing recipe: template')
   return {
-    recipe: document.domain.recipes.template!,
+    recipe,
     environment: document.environment,
     registry: document.registry,
   }

@@ -43,6 +43,19 @@ const parse = (text = examplePackage) => {
 const accept = { 'crush-ore': 'accept', 'electric-smelting': 'accept' } as const
 
 describe('local library import transactions', () => {
+  it('keeps the source recipe ID as the library name for an unnamed package recipe', async () => {
+    const fixture = {
+      ...exampleFixture,
+      recipes: exampleFixture.recipes.map(recipe => ({ ...recipe, name: undefined })),
+    }
+    const incoming = parse(JSON.stringify(fixture))
+    const preview = previewRecipeImport(incoming, [], await readRecipeLibrary())
+    await commitRecipeImport(preview, accept, false)
+    const { entries } = await readRecipeLibrary()
+    expect(entries).toHaveLength(fixture.recipes.length)
+    for (const entry of entries) expect(entry.name).toBe(entry.recipeId)
+  })
+
   it('uses the previewed source content after the parsed package is changed', async () => {
     const incoming = parse()
     const snapshot = await readRecipeLibrary()
@@ -350,7 +363,7 @@ it('makes healthy orphan history explicitly recoverable without selecting a curr
   )
   expect(await db.recipeLibraryHeads.get(key)).toEqual({ key, entryId: 'missing' })
   const restore = previewLibraryHistoryRestore(original.id, before)
-  expect(restore.rows[0]!.status).toBe('repair')
+  expect(restore.rows[0].status).toBe('repair')
   await expect(commitRecipeImport(restore, { [original.recipeId]: 'keep' }, false)).rejects.toThrow(
     '没有可保留',
   )
