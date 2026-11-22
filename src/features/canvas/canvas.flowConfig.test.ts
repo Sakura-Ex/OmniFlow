@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest'
 import { nodeTypes, edgeTypes } from './canvas.flowConfig'
 import { RecipeNode } from './components/RecipeNode'
-import { SourceNode } from './components/SourceNode'
-import { TargetNode } from './components/TargetNode'
+import { SourceNode } from './components/nodes/SourceNode'
+import { TargetNode } from './components/nodes/TargetNode'
 import { SplitterNode } from './components/SplitterNode'
 import { CustomEdge } from './components/CustomEdge'
 

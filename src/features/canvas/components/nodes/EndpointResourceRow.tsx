@@ -10,7 +10,7 @@ import { changeEndpointBoundaryAmount } from '@/features/calculation/endpointBou
 import type { Boundary } from '@/features/calculation/networkConfig'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { EndpointConditionField } from './EndpointConditionField'
-import { NodeQuantity, NodeResourceRow } from './nodes/NodeResource'
+import { NodeQuantity, NodeResourceRow } from './NodeResource'
 import styles from './EndpointNode.module.css'
 
 /** One port retains its own numeric draft and actual-throughput evidence. */
