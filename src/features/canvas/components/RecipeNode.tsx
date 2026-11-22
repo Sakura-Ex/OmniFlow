@@ -3,8 +3,8 @@ import { categoryDisplayName } from '@/common/i18n/resourceLabels'
 import { t, useTranslation } from '@/common/i18n'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { UnitSystem } from '@/common/units/UnitSystem'
-import { Fragment, useLayoutEffect, useMemo, type CSSProperties } from 'react'
-import { Handle, Position, useUpdateNodeInternals, type NodeProps } from 'reactflow'
+import { Fragment, useLayoutEffect, useMemo } from 'react'
+import { useUpdateNodeInternals, type NodeProps } from 'reactflow'
 import type { RecipeNodeData } from '@/common/types/recipe'
 import type { GraphNodeOf } from '@/common/types/graphNode'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
@@ -14,18 +14,10 @@ import { classNames } from '@/common/components/classNames'
 import styles from './RecipeNode.module.css'
 import { groupPortsByCategory } from '../groupPortsByCategory'
 import { resourceGeometrySignature } from '../nodeGeometry'
-import { GlobalPortIcon } from './nodes/GlobalPortIcon'
-import { NodeDetails } from './nodes/NodePresentation'
 import { useNodeDisplayStore } from '@/features/settings/nodeDisplay.store'
 import { NodeFrame, NodeHeader, NodeResourceLayout } from './nodes/NodeFrame'
-import {
-  NodeCategoryHeading,
-  NodeQuantity,
-  NodeResourceIdentity,
-  NodeResourceRow,
-} from './NodeResource'
-import { PortPolicyBadge } from './PortPolicyBadge'
-import { PortSupplyStatus } from './nodes/PortSupplyStatus'
+import { NodeCategoryHeading } from './NodeResource'
+import { RecipePortRow } from './RecipePortRow'
 import { useRecipeCardPorts, type RecipeCardPort } from './useRecipeCardPorts'
 import { RecipeCoefficients } from './RecipeCoefficients'
 import { RecipeEquipmentDetails } from './RecipeEquipmentDetails'
@@ -105,22 +97,9 @@ function AvailableRecipeNode({
   const renderPorts = (resources: RecipeCardPort[], direction: ResourceIo) => (
     <ul className={styles.ports}>
       {groupPortsByCategory(resources).map((entry, index, grouped) => {
-        const {
-          port,
-          portId,
-          definition: category,
-          resourceName,
-          actual,
-          policy,
-          presentation,
-          formatRate,
-          probabilityLabel,
-        } = entry
-        const inventory = port.consumable === false || port.probability === 0
-        const input = direction === 'input'
+        const { portId, definition: category } = entry
         const previous = grouped[index - 1]
         const startsCategory = previous && previous.category !== entry.category
-        const details = `${presentation.amount} · ${probabilityLabel}`
         return (
           <Fragment key={portId}>
             {(!previous || startsCategory) && (
@@ -130,72 +109,7 @@ function AvailableRecipeNode({
                 separated={Boolean(startsCategory)}
               />
             )}
-            <NodeResourceRow
-              mode={mode}
-              className={styles.port}
-              style={{ '--port-color': category.themeColor } as CSSProperties}
-              identity={
-                <NodeResourceIdentity
-                  name={resourceName || t('canvas.unnamed_resource')}
-                  title={`${resourceName} (${port.id})`}
-                >
-                  {inventory && (
-                    <span className={styles.inventoryTag}>{t('canvas.inventory')}</span>
-                  )}
-                  <PortSupplyStatus
-                    name={resourceName || t('canvas.this_input')}
-                    policy={input && !inventory ? policy : undefined}
-                    formatAmount={formatRate}
-                  />
-                </NodeResourceIdentity>
-              }
-              actual={
-                <NodeQuantity
-                  value={presentation.rateNumber}
-                  unit={presentation.rateUnit}
-                  title={actual === undefined ? t('shell.idle') : presentation.rate}
-                />
-              }
-              policy={
-                <PortPolicyBadge
-                  presentation={mode === 'detailed' ? 'detailed' : 'summary'}
-                  policy={policy}
-                  formatQuantity={presentation.formatQuantity}
-                  formatAmount={formatRate}
-                />
-              }
-              details={details}
-              detailsTitle={details}
-              auxiliaryAction={
-                mode === 'detailed' && (
-                  <NodeDetails
-                    inline
-                    title={resourceName || port.id}
-                    label={`${resourceName || port.id} · ${t('canvas.nodeDetails')}`}
-                  >
-                    <p>{details}</p>
-                    <p>{actual === undefined ? t('shell.idle') : presentation.rate}</p>
-                    <PortPolicyBadge
-                      policy={policy}
-                      formatQuantity={presentation.formatQuantity}
-                      formatAmount={formatRate}
-                    />
-                  </NodeDetails>
-                )
-              }
-              port={
-                port.routing_mode === 'global' ? (
-                  <GlobalPortIcon portId={portId} direction={input ? 'input' : 'output'} />
-                ) : (
-                  <Handle
-                    id={portId}
-                    type={input ? 'target' : 'source'}
-                    position={input ? Position.Left : Position.Right}
-                    className={classNames(styles.handle, input ? styles.left : styles.right)}
-                  />
-                )
-              }
-            />
+            <RecipePortRow entry={entry} mode={mode} direction={direction} />
           </Fragment>
         )
       })}
