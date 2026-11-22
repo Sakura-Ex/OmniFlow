@@ -6,6 +6,21 @@ import type { LPResponse } from '@/common/types/lp'
 import { createMachineInstallationProjector } from './installation'
 import { createSolutionValueReader } from './results/solutionValues'
 
+/** Locate the provenance written alongside an LP variable during compilation.
+ * @param model - Compiled request and its variable origins.
+ * @param column - Column in that request.
+ * @returns The original domain identity for the column.
+ */
+function variableOriginAt(model: CompiledNetwork, column: number) {
+  const origins = model.provenance.variables
+  const origin =
+    origins.length === model.request.variables.length && Object.hasOwn(origins, column)
+      ? origins[column]
+      : undefined
+  if (!origin) throw new Error(`Missing variable provenance at column ${column}`)
+  return origin
+}
+
 /** Project each trial's installation evidence without writing normal calculation results.
  * @param model - Exact model for this response, including fixed and existing installation.
  * @param response - Validated solver response, possibly without a feasible solution.
@@ -60,7 +75,7 @@ export function costAnalysisTargets(model: CompiledNetwork) {
         objective.coefficients.length > 0 &&
         objective.coefficients.every(term => term.value > 0) &&
         objective.coefficients.some(term =>
-          ['source', 'spill'].includes(model.provenance.variables[term.col]!.kind),
+          ['source', 'spill'].includes(variableOriginAt(model, term.col).kind),
         ),
     )
     .map(objective => ({
@@ -69,7 +84,7 @@ export function costAnalysisTargets(model: CompiledNetwork) {
       resources: [
         ...new Set(
           objective.coefficients.flatMap(term => {
-            const origin = model.provenance.variables[term.col]!
+            const origin = variableOriginAt(model, term.col)
             return model.ports
               .filter(port => origin.portKeys.includes(port.key))
               .map(port => port.resourceId)
@@ -124,8 +139,8 @@ export function constraintTrialChoices(input: NetworkCompileInput): {
   const choices: ConstraintTrialChoice[] = []
   for (const [index, variable] of model.request.variables.entries()) {
     // assembleModel creates each variable and its provenance together, in column order.
-    const origin = model.provenance.variables[index]!
     if (variable.upper === null) continue
+    const origin = variableOriginAt(model, index)
     const port = model.ports.find(item => origin.portKeys.includes(item.key))
     const unit = port ? units.expression(port.unit).toString() : ''
     if (origin.kind === 'operation' && origin.nodeId) {
@@ -147,11 +162,9 @@ export function constraintTrialChoices(input: NetworkCompileInput): {
         resourceId: port?.resourceId,
         unit,
       })
-    } else {
-      // Supported graph entry points ensure nonempty node IDs, retained by collectPorts.
-      // assembleModel adds only source/delivery/spill variables beyond operations and splitters.
-      // Each boundary origin carries port.nodeId and exactly [port.key] from assembleModel.
-      const address = origin.portKeys[0]!,
+    } else if (port) {
+      // Boundary variables carry exactly one compiled port and its owning node.
+      const address = port.key,
         boundary = model.configuration.ports[address]?.boundary
       if (
         !boundary ||
@@ -164,8 +177,8 @@ export function constraintTrialChoices(input: NetworkCompileInput): {
         id: variable.id,
         kind: boundary.kind,
         change: { kind: 'boundary', portKey: address, upper: boundary.capacity },
-        nodeIds: [origin.nodeId!],
-        resourceId: port?.resourceId,
+        nodeIds: [port.nodeId],
+        resourceId: port.resourceId,
         unit,
       })
     }

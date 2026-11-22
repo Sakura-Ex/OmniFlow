@@ -65,12 +65,13 @@ export function prepareCapacityAnalysis(
   const port = original.ports.find(item => item.key === address)
   const input = structuredClone(baseline)
   input.configuration = structuredClone(original.configuration)
-  const boundary = input.configuration.ports[address]?.boundary
+  const policy = input.configuration.ports[address]
   if (
     !port ||
     port.semantics !== 'flow' ||
-    boundary?.kind !== 'delivery' ||
-    boundary.mode === 'maximize'
+    !policy ||
+    policy.boundary?.kind !== 'delivery' ||
+    policy.boundary.mode === 'maximize'
   )
     throw new Error('Choose a non-maximized flow delivery for capacity analysis')
   const priorities = [...new Set(original.request.objectives.map(item => item.priority))].sort(
@@ -90,11 +91,11 @@ export function prepareCapacityAnalysis(
   }
   shift(input.configuration.minimizeMachines)
   // Retain explicit capacity; only this delivery's demand is released for exploration.
-  input.configuration.ports[address].boundary = {
+  policy.boundary = {
     kind: 'delivery',
     mode: 'maximize',
     amount: 0,
-    capacity: boundary.capacity,
+    capacity: policy.boundary.capacity,
     objective: { priority: 0, weight: 1, scale: 1 },
   }
   compileNetwork(input)
@@ -217,10 +218,11 @@ export function compareTrialObjectives(
      * @returns The normalized objective value, or null if unavailable or nonfinite.
      */
     const value = (response: LPResponse) => {
-      if (!response.solution) return null
+      const solution = response.solution
+      if (!solution) return null
       const sum =
         objective.coefficients.reduce(
-          (total, entry) => total + entry.value * response.solution!.values[entry.col],
+          (total, entry) => total + entry.value * (solution.values[entry.col] ?? Number.NaN),
           0,
         ) / objective.normalization_scale
       return Number.isFinite(sum) ? sum : null
@@ -341,17 +343,13 @@ export async function runConstraintTrials(options: {
     plannedTrials: groups.length,
     trials: [],
   })
-  for (let index = 0; index <= groups.length; index++) {
+  for (const [index, changes] of [null, ...groups].entries()) {
     if (!options.isCurrent()) return cancelled()
     if (now() >= deadline) return { ...result, status: 'budget_exhausted' }
     const plan =
-      index === 0
+      changes === null
         ? null
-        : prepareConstraintTrialGroup(
-            input,
-            groups[index - 1],
-            `${options.requestPrefix}:${index - 1}`,
-          )
+        : prepareConstraintTrialGroup(input, changes, `${options.requestPrefix}:${index - 1}`)
     const request = plan?.model.request ?? model.request
     const remaining = Math.floor(deadline - now())
     if (remaining <= 0) return { ...result, status: 'budget_exhausted' }
@@ -369,13 +367,15 @@ export async function runConstraintTrials(options: {
     }
     if (!options.isCurrent()) return cancelled()
     if (now() > deadline) return { ...result, status: 'budget_exhausted' }
-    if (index === 0) result.baseline = response
-    else
+    if (!plan) result.baseline = response
+    else {
+      if (!result.baseline) throw new Error('Constraint trial has no baseline response')
       result.trials.push({
-        trial: plan!,
+        trial: plan,
         response,
-        objectives: compareTrialObjectives(model.request, result.baseline!, response),
+        objectives: compareTrialObjectives(model.request, result.baseline, response),
       })
+    }
   }
   return result
 }

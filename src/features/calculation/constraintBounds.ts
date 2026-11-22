@@ -4,6 +4,7 @@ import { SplitterNodeDataSchema } from '@/common/schemas/splitter.schema'
 import { stripCalculationResults } from '@/common/utils/calculationState'
 import { machinePolicyWithOperatingUpper, resolveMachineLimits } from './machineLimits'
 import type { CompiledNetwork, NetworkCompileInput } from './networkCompiler'
+import type { NetworkPortConfiguration } from './networkConfig'
 
 /** A domain bound address, independent of exploration direction. */
 export type ConstraintParameter =
@@ -11,6 +12,44 @@ export type ConstraintParameter =
   | { kind: 'splitter'; nodeId: string }
   | { kind: 'boundary'; portKey: string }
   | { kind: 'capacity'; portKey: string }
+
+/** Find a splitter in either the captured graph or its detached candidate.
+ * @param input - Domain input containing the selected node.
+ * @param nodeId - Splitter identity.
+ * @returns The editable splitter.
+ */
+function constraintSplitter(input: NetworkCompileInput, nodeId: string) {
+  const node = input.nodes.find(
+    (item): item is GraphNodeOf<'splitterNode'> =>
+      item.id === nodeId && item.type === 'splitterNode',
+  )
+  if (!node) throw new Error('Constraint splitter no longer exists')
+  return node
+}
+
+/** Locate a selected port in the captured compiled model.
+ * @param model - Original compiled model.
+ * @param address - Persistent port address.
+ * @returns Compiled port and its network identity.
+ */
+function constraintPort(model: CompiledNetwork, address: string) {
+  const port = model.ports.find(item => item.key === address)
+  if (!port) throw new Error('Constraint port no longer exists')
+  return port
+}
+
+/** Resolve the boundary whose capacity a trial may change.
+ * @param policy - Captured per-port configuration.
+ * @returns Boundary with an adjustable capacity.
+ */
+function adjustableBoundary(policy: NetworkPortConfiguration | undefined) {
+  const boundary = policy?.boundary
+  if (!boundary || boundary.kind === 'forbid_spill')
+    throw new Error('Constraint port has no adjustable boundary')
+  if (boundary.kind === 'delivery' && boundary.mode === 'exact')
+    throw new Error('Exact delivery is a target, not an adjustable capacity')
+  return boundary
+}
 
 /** Resolve a finite adjustable bound and the canonical units describing its value.
  * @param input - Original immutable inputs matching the compiled model.
@@ -24,7 +63,7 @@ export function describeConstraintBound(
   parameter: ConstraintParameter,
 ) {
   let before: number | null
-  let address: string | undefined
+  let port: CompiledNetwork['ports'][number] | undefined
   if (parameter.kind === 'operation') {
     const recipe = input.recipes[parameter.nodeId]
     if (
@@ -40,25 +79,16 @@ export function describeConstraintBound(
       model.configuration.machines[parameter.nodeId],
     ).operatingUpper
   } else if (parameter.kind === 'splitter') {
-    const node = input.nodes.find(
-      item => item.id === parameter.nodeId && item.type === 'splitterNode',
-    )
-    if (!node) throw new Error('Constraint splitter no longer exists')
+    const node = constraintSplitter(input, parameter.nodeId)
     before = SplitterNodeDataSchema.parse(stripCalculationResults(node.data)).capacity
-    address = model.ports.find(port => port.nodeId === node.id && port.direction === 'input')?.key
-    if (!address) throw new Error('Constraint splitter input no longer exists')
+    port = model.ports.find(port => port.nodeId === node.id && port.direction === 'input')
+    if (!port) throw new Error('Constraint splitter input no longer exists')
   } else {
-    address = parameter.portKey
-    const policy = model.configuration.ports[address]
-    if (!policy || !model.ports.some(port => port.key === address))
-      throw new Error('Constraint port no longer exists')
+    const policy = model.configuration.ports[parameter.portKey]
+    if (!policy) throw new Error('Constraint port no longer exists')
+    port = constraintPort(model, parameter.portKey)
     if (parameter.kind === 'boundary') {
-      const boundary = policy.boundary
-      if (!boundary || boundary.kind === 'forbid_spill')
-        throw new Error('Constraint port has no adjustable boundary')
-      if (boundary.kind === 'delivery' && boundary.mode === 'exact')
-        throw new Error('Exact delivery is a target, not an adjustable capacity')
-      before = boundary.capacity
+      before = adjustableBoundary(policy).capacity
     } else {
       if (policy.semantics.kind !== 'capacity')
         throw new Error('Constraint port is not a capacity pool')
@@ -67,7 +97,6 @@ export function describeConstraintBound(
   }
   if (before === null || !Number.isFinite(before))
     throw new Error('Constraint requires an existing finite bound')
-  const port = address ? model.ports.find(item => item.key === address) : undefined
   return {
     before,
     unit: port
@@ -99,24 +128,22 @@ export function replaceConstraintBound(
   input.requestId = requestId
   input.configuration = structuredClone(original.configuration)
   if (parameter.kind === 'operation') {
+    const recipe = input.recipes[parameter.nodeId]
+    if (!recipe) throw new Error('Constraint machine no longer exists')
     input.configuration.machines[parameter.nodeId] = machinePolicyWithOperatingUpper(
       parameter.nodeId,
-      input.recipes[parameter.nodeId],
+      recipe,
       input.configuration.machines[parameter.nodeId],
       value,
     )
   } else if (parameter.kind === 'splitter') {
-    // describeConstraintBound validated this splitter before the synchronous clone.
-    const node = input.nodes.find(
-      (item): item is GraphNodeOf<'splitterNode'> =>
-        item.id === parameter.nodeId && item.type === 'splitterNode',
-    )!
+    const node = constraintSplitter(input, parameter.nodeId)
     node.data = { ...node.data, capacity: value }
   } else if (parameter.kind === 'boundary') {
-    const boundary = input.configuration.ports[parameter.portKey].boundary!
-    if (boundary.kind !== 'forbid_spill') boundary.capacity = value
+    const boundary = adjustableBoundary(input.configuration.ports[parameter.portKey])
+    boundary.capacity = value
   } else {
-    const net = original.ports.find(port => port.key === parameter.portKey)!.netId
+    const net = constraintPort(original, parameter.portKey).netId
     for (const port of original.ports.filter(port => port.netId === net)) {
       const semantics = input.configuration.ports[port.key]?.semantics
       if (semantics?.kind === 'capacity') semantics.available = value

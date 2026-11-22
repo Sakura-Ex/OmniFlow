@@ -70,10 +70,11 @@ export function compareScenarioObjectives(
    */
   const value = (calculation: ScenarioCalculation, id: string) => {
     const objective = calculation.model.request.objectives.find(item => item.id === id)
-    if (!objective || !calculation.response.solution) return null
+    const solution = calculation.response.solution
+    if (!objective || !solution) return null
     const result =
       objective.coefficients.reduce(
-        (sum, term) => sum + term.value * calculation.response.solution!.values[term.col],
+        (sum, term) => sum + term.value * (solution.values[term.col] ?? Number.NaN),
         0,
       ) / objective.normalization_scale
     return Number.isFinite(result) ? result : null
@@ -163,7 +164,7 @@ export async function runScenarioComparison(options: {
    * @returns Cancelled result with no comparable objectives.
    */
   const cancelled = (): ScenarioComparisonRun => ({ status: 'cancelled', objectives: [] })
-  for (const [index, model] of models.entries()) {
+  for (const model of models) {
     if (!options.isCurrent()) return cancelled()
     const remaining = Math.floor(deadline - now())
     if (remaining <= 0) return { ...result, status: 'budget_exhausted' }
@@ -181,9 +182,12 @@ export async function runScenarioComparison(options: {
     }
     if (!options.isCurrent()) return cancelled()
     if (now() > deadline) return { ...result, status: 'budget_exhausted' }
-    result[index === 0 ? 'baseline' : 'candidate'] = { model, response }
+    const calculation = { model, response }
+    if (result.baseline) {
+      result.candidate = calculation
+      result.objectives = compareScenarioObjectives(result.baseline, calculation)
+    } else result.baseline = calculation
   }
-  result.objectives = compareScenarioObjectives(result.baseline!, result.candidate!)
   return result
 }
 
@@ -260,7 +264,8 @@ export function compareScenarioQuantities(
     return new Map(
       calculation.model.request.variables.map((variable, column) => {
         // The compiler creates one provenance record per variable; labels preserve that order.
-        const label = labels[column]!
+        const label = labels[column]
+        if (!label) throw new Error(`Missing variable provenance at column ${column}`)
         return [
           variable.id,
           {
