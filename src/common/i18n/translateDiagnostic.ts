@@ -6,6 +6,11 @@ type MessagePattern = { key: DomainMessageKey; pattern: RegExp; names: string[] 
 /** A file warning retains the edge identity independently of any display delimiters it contains. */
 type EdgeRepairWarning = { key: 'domain.migrationEdge'; value: string; detail: string }
 
+/**
+ * Escape regular expression metacharacters in a diagnostic string fragment.
+ * @param value - Literal fragment to match.
+ * @returns Escaped fragment safe to include in a regular expression.
+ */
 const escapePattern = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const keys = Object.keys(domainZhCN) as DomainMessageKey[]
 const exact = new Map<string, DomainMessageKey>()
@@ -102,11 +107,12 @@ function translate(message: string, language: Locale, depth: number): string {
         )
       ) {
         let changed = false
-        const localized = issues.map(issue => {
+        const localized = []
+        for (const issue of issues) {
           const translated = translate(issue.message, language, depth + 1)
           if (translated !== issue.message) changed = true
-          return { ...issue, message: translated }
-        })
+          localized.push({ ...issue, message: translated })
+        }
         return changed ? JSON.stringify(localized, null, 2) : message
       }
     } catch {
@@ -129,8 +135,9 @@ function translate(message: string, language: Locale, depth: number): string {
     const prefix = translate(located[1], language, depth + 1)
     if (detail !== located[3] || prefix !== located[1]) return `${prefix}: ${detail}`
   }
-  const locatedDetail = /^(.*?) — (.+)$/.exec(message)
-  if (locatedDetail)
-    return `${locatedDetail[1]} — ${translate(locatedDetail[2], language, depth + 1)}`
-  return message
+  return message.replace(
+    /^(.*?) — (.+)$/,
+    (_, location: string, detail: string) =>
+      `${location} — ${translate(detail, language, depth + 1)}`,
+  )
 }

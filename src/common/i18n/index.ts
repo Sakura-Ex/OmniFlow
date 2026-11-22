@@ -5,7 +5,8 @@ import type { UiTranslationKey } from './messages'
 export type { UiTranslationKey } from './messages'
 
 /** Supported application UI locales. */
-export type Locale = 'zh-CN' | 'en'
+const locales = ['zh-CN', 'en'] as const
+export type Locale = (typeof locales)[number]
 
 /** Named values substituted into UI message placeholders. */
 export type TranslationParams = Record<string, string | number>
@@ -18,7 +19,7 @@ const listeners = new Set<() => void>()
  */
 function readLocale(): Locale {
   try {
-    return globalThis.localStorage?.getItem(storageKey) === 'en' ? 'en' : 'zh-CN'
+    return globalThis.localStorage.getItem(storageKey) === 'en' ? 'en' : 'zh-CN'
   } catch {
     return 'zh-CN'
   }
@@ -43,12 +44,12 @@ export function getLocale(): Locale {
  * @param next Supported UI language.
  */
 export function setLocale(next: Locale): void {
-  if (next !== 'en' && next !== 'zh-CN') return
+  if (!locales.includes(next)) return
   if (next === locale) return
   locale = next
   syncDocumentLanguage()
   try {
-    globalThis.localStorage?.setItem(storageKey, next)
+    globalThis.localStorage.setItem(storageKey, next)
   } catch {
     // Private browsing or blocked storage must not prevent language changes.
   }
@@ -75,6 +76,11 @@ export function t(
   )
 }
 
+/**
+ * Subscribe to locale changes.
+ * @param listener - Callback notified after changing the language.
+ * @returns Callback that unsubscribes the listener.
+ */
 const subscribe = (listener: () => void) => {
   listeners.add(listener)
   return () => {
@@ -90,6 +96,12 @@ export function useTranslation() {
   return {
     locale: language,
     setLocale,
+    /**
+     * Translate a message using the selected locale.
+     * @param key - Translation key.
+     * @param params - Optional interpolation values.
+     * @returns Localized message with any provided replacements.
+     */
     t: (key: UiTranslationKey, params?: TranslationParams) => t(key, params, language),
   }
 }
