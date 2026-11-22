@@ -3,8 +3,19 @@ import { useEffect, useLayoutEffect, useRef, type SyntheticEvent } from 'react'
 /** Keep presentation lifecycle separate from the owner's permission to leave. */
 export type ModalDialogOptions = {
   modal?: boolean
+  /** Run the owner’s dismissal handler for the native dialog. */
   onRequestClose: () => void
+  /**
+   * Choose where focus moves when the dialog opens.
+   * @param dialog - Mounted dialog element.
+   * @returns Initial element to focus, or null to use the dialog fallback.
+   */
   initialFocus?: (dialog: HTMLDialogElement) => HTMLElement | null
+  /**
+   * Choose where focus returns after closing the dialog.
+   * @param previous - Element focused before opening.
+   * @returns Element to focus, or null when no replacement is available.
+   */
   restoreFocus?: (previous: HTMLElement | null) => HTMLElement | null
 }
 
@@ -45,6 +56,10 @@ export function useModalDialog({
 
   return {
     ref,
+    /**
+     * Route native dialog cancellation through the owner’s close handler.
+     * @param event - Browser cancel event.
+     */
     onCancel: (event: SyntheticEvent<HTMLDialogElement>) => {
       event.preventDefault()
       onRequestClose()

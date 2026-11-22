@@ -9,7 +9,15 @@ import { Icon } from './Icon'
 /** Controlled searchable selection; custom identifiers are opt-in. */
 export interface ComboboxProps {
   value: string
+  /**
+   * Report the updated text when the user edits the field.
+   * @param value - Text currently in the input.
+   */
   onChange: (value: string) => void
+  /**
+   * Report the value selected from the options.
+   * @param value - Value of the selected combobox option.
+   */
   onSelect?: (value: string) => void
   options: readonly ComboboxOption[]
   disabled?: boolean
@@ -19,6 +27,7 @@ export interface ComboboxProps {
   id?: string
   placeholder?: string
   allowCustom?: boolean
+  /** Notify the caller when focus leaves the combobox input. */
   onBlur?: () => void
 }
 
@@ -70,6 +79,7 @@ export function Combobox(props: ComboboxProps) {
 
   useLayoutEffect(() => {
     if (!expanded) return
+    /** Align the options popup to the current input position. */
     const reposition = () => {
       const rect = inputRef.current?.getBoundingClientRect()
       if (!rect) return
@@ -112,6 +122,10 @@ export function Combobox(props: ComboboxProps) {
 
   useEffect(() => {
     if (!expanded) return
+    /**
+     * Dismiss the popup after a pointer event outside the input and popup.
+     * @param event - Pointer event from the document.
+     */
     const outside = (event: PointerEvent) => {
       const target = event.target as Node
       if (inputRef.current?.contains(target) || popupRef.current?.contains(target)) return
@@ -127,11 +141,16 @@ export function Combobox(props: ComboboxProps) {
     if (activeId) document.getElementById(activeId)?.scrollIntoView({ block: 'nearest' })
   }, [activeId])
 
+  /** Close the options popup and clear the active option. */
   const close = () => {
     setOpen(false)
     setQuery(null)
     setActive(-1)
   }
+  /**
+   * Choose an option and update the input or selection owner.
+   * @param option - Option selected with pointer or keyboard.
+   */
   const choose = (option: ComboboxOption) => {
     if (option.disabled) return
     selectionCommitted.current = true

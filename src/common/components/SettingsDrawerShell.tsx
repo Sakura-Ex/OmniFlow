@@ -11,6 +11,8 @@ import styles from './SettingsDrawerShell.module.css'
 type SettingsDrawerShellProps = {
   title: string
   eyebrow?: string
+  /** Request dismissal of the settings drawer. */
+  /** Request dismissal of the settings drawer. */
   onClose: () => void
   children: ReactNode
   footer?: ReactNode

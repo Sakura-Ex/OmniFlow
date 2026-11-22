@@ -29,6 +29,10 @@ function cancel() {
 
 it('keeps the same form and registration across controlled modal transitions', () => {
   const unregister = vi.fn()
+  /**
+   * Register the modal and give the test its teardown callback.
+   * @returns Callback used during unregistration.
+   */
   const register = vi.fn(() => unregister)
   /** Register a form lifetime independently of modal presentation.
    * @returns An uncontrolled draft field.
@@ -38,6 +42,11 @@ it('keeps the same form and registration across controlled modal transitions', (
     return <input defaultValue="retained draft" />
   }
   const request = vi.fn()
+  /**
+   * Build the test modal alongside the draft used to verify focus restoration.
+   * @param active - Whether the modal is open.
+   * @returns Modal fixture with an adjacent draft.
+   */
   const render = (active: boolean) => (
     <Fixture modal={active} onRequestClose={request}>
       <Draft />
@@ -98,7 +107,16 @@ it('uses current close and cleanup policies without reopening on callback change
   origin.focus()
   const oldRequest = vi.fn()
   const newRequest = vi.fn()
+  /**
+   * Return the previous focus target from the original render.
+   * @param previous - Element focused before the dialog opened.
+   * @returns The same focus target.
+   */
   const oldRestore = vi.fn((previous: HTMLElement | null) => previous)
+  /**
+   * Suppress automatic focus restoration for the current render.
+   * @returns Null to leave focus unchanged.
+   */
   const restore = vi.fn(() => null)
   const view = mount(<Fixture onRequestClose={oldRequest} restoreFocus={oldRestore} />)
   cancel()
@@ -122,6 +140,10 @@ it('uses current close and cleanup policies without reopening on callback change
 
 it('uses a replacement focus destination supplied in the closing render', () => {
   const destination = document.body.appendChild(document.createElement('button'))
+  /**
+   * Suppress focus restoration in the original dialog configuration.
+   * @returns Null to leave focus unchanged.
+   */
   const oldRestore = vi.fn(() => null)
   const request = vi.fn()
   const view = mount(<Fixture onRequestClose={request} restoreFocus={oldRestore} />)
@@ -150,10 +172,19 @@ it.each([false, true])('restores the origin only while connected (removed: %s)',
 })
 
 it('applies initial focus after opening and uses the latest policy on the next opening', () => {
+  /**
+   * Resolve the initial focus target after the dialog is open.
+   * @param dialog - Native dialog containing the test input.
+   * @returns The input element if present.
+   */
   const first = vi.fn((dialog: HTMLDialogElement) => {
     expect(dialog.open).toBe(true)
     return dialog.querySelector('input')
   })
+  /**
+   * Leave focus unchanged after replacing the resolver.
+   * @returns Null to skip initial focus.
+   */
   const next = vi.fn(() => null)
   const request = vi.fn()
   const view = mount(<Fixture modal={false} onRequestClose={request} initialFocus={first} />)

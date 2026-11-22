@@ -3,7 +3,9 @@ import { createContext, useContext, useLayoutEffect } from 'react'
 /** A mounted editor owns its draft; containers only coordinate leaving it. */
 export type EditorDraft = {
   dirty: boolean
+  /** Persist the current editor draft. */
   save: () => boolean | Promise<boolean>
+  /** Discard pending editor changes. */
   discard: () => void
 }
 
