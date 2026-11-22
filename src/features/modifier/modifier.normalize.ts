@@ -72,6 +72,10 @@ export function toResource(port: Partial<Resource>): Resource {
   }
 }
 
+/** Older and incomplete recipe drafts can omit their editable material ports. */
+type RecipeNormalizationInput = Omit<RecipeNodeData, 'inputs' | 'outputs'> &
+  Partial<Pick<RecipeNodeData, 'inputs' | 'outputs'>>
+
 /**
  * Normalize raw recipe node data into a complete, well-shaped {@link RecipeNodeData}.
  *
@@ -85,14 +89,16 @@ export function toResource(port: Partial<Resource>): Resource {
  * @param input - The raw recipe node data, using the current recipe contract.
  * @returns A fully-normalized {@link RecipeNodeData} ready for the modifier pipeline.
  */
-export function ensureRecipeDataShape(input: RecipeNodeData) {
+export function ensureRecipeDataShape(input: RecipeNormalizationInput) {
   const definition = getRecipeTypeDefinition(input.recipe_type_id)
   const data = {
     ...input,
+    inputs: input.inputs ?? [],
+    outputs: input.outputs ?? [],
     recipe_type_parameters: definition.parseParameters(input.recipe_type_parameters ?? {}),
   }
-  const baseInputsRaw = data.base_inputs ?? data.inputs ?? []
-  const baseOutputsRaw = data.base_outputs ?? data.outputs ?? []
+  const baseInputsRaw = data.base_inputs ?? data.inputs
+  const baseOutputsRaw = data.base_outputs ?? data.outputs
   const recipe_type_id = definition.id
 
   const utilities = resolveRecipeTypeUtilities({
@@ -109,7 +115,7 @@ export function ensureRecipeDataShape(input: RecipeNodeData) {
   const userModifiers: ActiveModifier[] = data.active_modifiers ?? []
 
   const userDefIds = new Set(userModifiers.map(m => m.definition_id))
-  const missingDefaults = (recipeType.default_modifiers ?? [])
+  const missingDefaults = recipeType.default_modifiers
     .filter(d => !userDefIds.has(d))
     .map(d => ({
       instance_id: `default:${d}`,

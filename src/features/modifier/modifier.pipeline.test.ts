@@ -1138,7 +1138,7 @@ describe('recipeType parameter and utility ownership', () => {
     expect(changed.recipe_type_parameters).toEqual({})
     expect(changed.recipe_type_utility_overrides).toEqual({})
     expect(changed.base_inputs).toEqual(source.base_inputs)
-    expect(changed.base_utility_inputs?.map(port => port.id)).toEqual(['water', 'steam'])
+    expect(changed.base_utility_inputs.map(port => port.id)).toEqual(['water', 'steam'])
     expect(changed.active_modifiers).toEqual([])
     expect(changeRecipeType(source, 'gt_electric')).toEqual(source)
   })
@@ -1380,7 +1380,7 @@ describe('deterministic Context → Effect compilation', () => {
         { category: 'energy', id: 'gt_eu', amount: 7, portId: 'separate' },
       ],
     })
-    expect(data.base_utility_inputs?.map(p => p.portId)).toEqual(['power', 'separate'])
+    expect(data.base_utility_inputs.map(p => p.portId)).toEqual(['power', 'separate'])
   })
   it('invalidates cache identity for environment, recipe and built-in version changes', () => {
     const base = computationKey(recipe, DEFAULT_UNIT_SNAPSHOT)
