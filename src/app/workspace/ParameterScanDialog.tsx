@@ -3,9 +3,7 @@ import { useModalDialog } from '@/common/components/useModalDialog'
 import { useTranslation } from '@/common/i18n'
 import { generateId } from '@/common/utils/id'
 import { requestCalculation } from '@/features/calculation/calculationTransport'
-import { useCanvasStore } from '@/features/canvas/canvas.store'
-import { useRecipeStore } from '@/features/recipe/recipe.store'
-import { useSettingsStore } from '@/features/settings/settings.store'
+import { subscribeNetworkInput } from '@/features/canvas/networkInput'
 import { constraintTrialChoices } from '@/features/calculation/constraintTrialChoices'
 import {
   parameterScanValues,
@@ -16,20 +14,6 @@ import {
 import { captureTrialInput, isTrialInputCurrent } from './trialDocument'
 import { ParameterScanResults } from './ParameterScanResults'
 import styles from './ConstraintTrialDialog.module.css'
-
-/**
- * Subscribe to document input changes that can invalidate scan results.
- * @param listener - Listener fired when inputs change.
- * @returns Unsubscribe callback for all observed stores.
- */
-const subscribeInputs = (listener: () => void) => {
-  const dispose = [
-    useCanvasStore.subscribe(listener),
-    useRecipeStore.subscribe(listener),
-    useSettingsStore.subscribe(listener),
-  ]
-  return () => dispose.forEach(stop => stop())
-}
 
 /** Scan one captured finite bound while preserving normal canvas state and objectives.
  * @param props - Application-owned dismissal.
@@ -64,14 +48,14 @@ export function ParameterScanDialog({
     controller: null as AbortController | null,
   })
   const current = useSyncExternalStore(
-    subscribeInputs,
+    subscribeNetworkInput,
     () => isTrialInputCurrent(input),
     () => false,
   )
   useEffect(() => {
     const state = lifecycle.current
     state.active = true
-    const stop = subscribeInputs(() => {
+    const stop = subscribeNetworkInput(() => {
       if (isTrialInputCurrent(input)) return
       ++state.generation
       state.controller?.abort()

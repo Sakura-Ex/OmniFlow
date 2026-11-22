@@ -11,7 +11,7 @@ import { createSolutionValueReader } from './results/solutionValues'
  * @param column - Column in that request.
  * @returns The original domain identity for the column.
  */
-function variableOriginAt(model: CompiledNetwork, column: number) {
+export function variableOriginAt(model: CompiledNetwork, column: number) {
   const origins = model.provenance.variables
   const origin =
     origins.length === model.request.variables.length && Object.hasOwn(origins, column)

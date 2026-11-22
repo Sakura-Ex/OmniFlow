@@ -15,6 +15,19 @@ export interface NetworkInputCapture {
   documentRevision: number
 }
 
+/** Observe the stores read by captureNetworkInput, including document revision changes.
+ * @param listener - Recheck the retained network input when any owner changes.
+ * @returns Unsubscribe from all input owners.
+ */
+export function subscribeNetworkInput(listener: () => void) {
+  const dispose = [
+    useCanvasStore.subscribe(listener),
+    useRecipeStore.subscribe(listener),
+    useSettingsStore.subscribe(listener),
+  ]
+  return () => dispose.forEach(stop => stop())
+}
+
 /** Capture the complete network input and its revision for one synchronous workflow stage.
  * @param canvas - Supplied Canvas snapshot; omitted means one fresh Canvas read.
  * @returns Authoritative input references; callers detach them when retaining a calculation baseline.

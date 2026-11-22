@@ -2,15 +2,14 @@ import type { RequestDocumentEdit } from '@/common/types/documentOperation'
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useModalDialog } from '@/common/components/useModalDialog'
 import { useTranslation } from '@/common/i18n'
-import { useCanvasStore } from '@/features/canvas/canvas.store'
-import { useRecipeStore } from '@/features/recipe/recipe.store'
-import { useSettingsStore } from '@/features/settings/settings.store'
+import { subscribeNetworkInput } from '@/features/canvas/networkInput'
 import {
   constraintTrialChoices,
   constraintTrialQuantities,
   constraintTrialInstallation,
   capacityAnalysisTargets,
   costAnalysisTargets,
+  variableOriginAt,
 } from '@/features/calculation/constraintTrialChoices'
 import {
   prepareCapacityAnalysis,
@@ -24,20 +23,6 @@ import { createQuantityFormatter } from '@/common/utils/format'
 import { useDocumentEdit } from '@/common/components/DocumentEditContext'
 import { applyConstraintTrial, captureTrialInput, isTrialInputCurrent } from './trialDocument'
 import styles from './ConstraintTrialDialog.module.css'
-
-/**
- * Subscribe to document input changes relevant to a constraint trial.
- * @param listener - Listener to notify when inputs change.
- * @returns Unsubscribe callback for all observed stores.
- */
-const subscribeInputs = (listener: () => void) => {
-  const dispose = [
-    useCanvasStore.subscribe(listener),
-    useRecipeStore.subscribe(listener),
-    useSettingsStore.subscribe(listener),
-  ]
-  return () => dispose.forEach(stop => stop())
-}
 
 /** Run and review one isolated expansion without replacing current calculation results.
  * @param props - Initial evidence identity, draft guard and close action.
@@ -101,7 +86,7 @@ export function ConstraintTrialDialog({
     [prepared.model],
   )
   const current = useSyncExternalStore(
-    subscribeInputs,
+    subscribeNetworkInput,
     () => isTrialInputCurrent(input),
     () => false,
   )
@@ -148,11 +133,13 @@ export function ConstraintTrialDialog({
    * @returns Label for the objective or boundary target, with the identifier as fallback.
    */
   const targetName = (id: string) => {
-    const objective = prepared.model?.request.objectives.find(item => item.id === id)
+    const model = prepared.model
+    if (!model) return id
+    const objective = model.request.objectives.find(item => item.id === id)
     const terms =
       objective?.coefficients.map(term => {
-        const origin = prepared.model!.provenance.variables[term.col]
-        const port = prepared.model!.ports.find(port => origin.portKeys.includes(port.key))
+        const origin = variableOriginAt(model, term.col)
+        const port = model.ports.find(port => origin.portKeys.includes(port.key))
         return `${t(term.value < 0 ? 'trial.maximize' : 'trial.minimize')} ${origin.kind === 'operation' ? t('trial.machineUse') : `${t(origin.kind === 'source' || origin.kind === 'spill' ? `trial.costKind.${origin.kind}` : `trial.quantityKind.${origin.kind}`)} ${port?.resourceId ?? ''}`}`
       }) ?? []
     return `${[...new Set(terms)].join(' + ')} · ${t('trial.priority', { value: objective?.priority ?? 0 })}`
@@ -493,7 +480,7 @@ export function ConstraintTrialDialog({
           </table>
         </section>
       )}
-      {candidate && (
+      {candidate && result.baseline && (
         <section aria-label={t('trial.comparison')}>
           {searchCombinations && (
             <h3>
@@ -505,7 +492,7 @@ export function ConstraintTrialDialog({
           )}
           <p>
             {t('trial.status', {
-              before: t(`trial.status.${result.baseline!.status}`),
+              before: t(`trial.status.${result.baseline.status}`),
               after: t(`trial.status.${candidate.response.status}`),
             })}
           </p>
@@ -649,7 +636,7 @@ export function ConstraintTrialDialog({
         )}
         {candidate && (
           <button disabled={!current || !candidate.response.solution || running} onClick={apply}>
-            {t(candidate?.trial.changes.length === 1 ? 'trial.apply' : 'trial.applyJoint')}
+            {t(candidate.trial.changes.length === 1 ? 'trial.apply' : 'trial.applyJoint')}
           </button>
         )}
       </footer>
