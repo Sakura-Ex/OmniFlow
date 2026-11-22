@@ -1,6 +1,6 @@
 import { t, useTranslation } from '@/common/i18n'
 import { classNames } from '@/common/components/classNames'
-import styles from '../shared-port.module.css'
+import styles from './shared-port.module.css'
 
 /** Render the original wireless port symbol on the corresponding node edge.
  * @param props - Persistent identity and direction; colour is inherited from the resource row.

@@ -20,7 +20,7 @@ import { usePlanningEditor } from '@/features/calculation/contexts/PlanningEdito
 import type { NetworkPortConfiguration } from '@/features/calculation/networkConfig'
 import { buildUnitSuffix } from '@/features/resource-registry/registry.units'
 import { NodeDetails } from './nodes/NodePresentation'
-import { PortPolicyBadge } from './PortPolicyBadge'
+import { PortPolicyBadge } from './nodes/PortPolicyBadge'
 import styles from './EndpointNode.module.css'
 
 /** Header entry points and the temporary per-port detail dialog owned by one endpoint.

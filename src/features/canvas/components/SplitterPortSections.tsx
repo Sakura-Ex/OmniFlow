@@ -7,7 +7,7 @@ import type { ResourceCategoryDef } from '@/common/types/registry'
 import type { NodeDisplayMode } from '@/common/types/nodeDisplay'
 import { classNames } from '@/common/components/classNames'
 import { NodeResourceLayout } from './nodes/NodeFrame'
-import { NodeCategoryHeading, NodeResourceIdentity, NodeResourceRow } from './NodeResource'
+import { NodeCategoryHeading, NodeResourceIdentity, NodeResourceRow } from './nodes/NodeResource'
 import { type SplitterDraft, type SplitterNodeDataWithThroughputs } from './useSplitterDraft'
 import styles from './SplitterNode.module.css'
 

@@ -8,7 +8,7 @@ import type { ResourceIo } from '@/common/types/resource'
 import { classNames } from '@/common/components/classNames'
 import styles from './RecipeNode.module.css'
 import { groupPortsByCategory } from '../groupPortsByCategory'
-import { NodeCategoryHeading } from './NodeResource'
+import { NodeCategoryHeading } from './nodes/NodeResource'
 import { RecipePortRow } from './RecipePortRow'
 
 /** Group one direction's ports by their displayed category.

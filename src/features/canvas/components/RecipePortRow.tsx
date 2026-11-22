@@ -5,11 +5,11 @@ import type { NodeDisplayMode } from '@/common/types/nodeDisplay'
 import type { ResourceIo } from '@/common/types/resource'
 import { classNames } from '@/common/components/classNames'
 import type { RecipeCardPort } from './useRecipeCardPorts'
-import { NodeQuantity, NodeResourceIdentity, NodeResourceRow } from './NodeResource'
+import { NodeQuantity, NodeResourceIdentity, NodeResourceRow } from './nodes/NodeResource'
 import { NodeDetails } from './nodes/NodePresentation'
 import { GlobalPortIcon } from './nodes/GlobalPortIcon'
 import { PortSupplyStatus } from './nodes/PortSupplyStatus'
-import { PortPolicyBadge } from './PortPolicyBadge'
+import { PortPolicyBadge } from './nodes/PortPolicyBadge'
 import styles from './RecipeNode.module.css'
 
 /** Display a resolved port with its policy, quantities and persistent connection anchor.

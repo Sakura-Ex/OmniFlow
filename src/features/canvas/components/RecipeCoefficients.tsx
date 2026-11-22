@@ -1,7 +1,7 @@
 import { t } from '@/common/i18n'
 import { InspectNetworkButton } from '@/features/calculation/components/InspectNetworkButton'
 import type { RecipeCardPort } from './useRecipeCardPorts'
-import { PortPolicyBadge } from './PortPolicyBadge'
+import { PortPolicyBadge } from './nodes/PortPolicyBadge'
 import styles from './RecipeNode.module.css'
 
 /** List per-machine coefficients, verified throughput and policies in the node details dialog.
