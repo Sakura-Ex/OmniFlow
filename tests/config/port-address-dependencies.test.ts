@@ -118,6 +118,6 @@ it('keeps the persistent address primitive dependency-free and graph ports indep
     runtimeDependencies(file).filter(isAbsolute).forEach(visit)
   }
   visit(resolve(root, 'src/features/calculation/graphPorts.ts'))
-  expect(visited.has(resolve(root, 'src/features/calculation/topology.ts'))).toBe(false)
+  expect(visited.has(resolve(root, 'fixtures/compiler/legacyTopology.ts'))).toBe(false)
   expect(visited.has(primitive)).toBe(true)
 })

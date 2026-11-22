@@ -1,4 +1,4 @@
-import { createPortComponents } from './portComponents'
+import { createPortComponents } from '@/features/calculation/portComponents'
 import { portKey } from '@/common/utils/portAddress'
 import type { Edge } from 'reactflow'
 import type { GraphNode as Node } from '@/common/types/graphNode'
@@ -6,7 +6,7 @@ import type { RecipeNodeData } from '@/common/types/recipe'
 import type { UnitSnapshot } from '@/common/types/units'
 import { buildNetName, buildGlobalName, buildVoidName } from '@/common/utils/resourceId'
 import { DEFAULT_UNIT_SNAPSHOT } from '@/common/units/defaults'
-import { graphPorts, resolveConnection, type GraphPort } from './graphPorts'
+import { graphPorts, resolveConnection, type GraphPort } from '@/features/calculation/graphPorts'
 
 /** Net lookup is keyed by port identity, never resource identity. */
 type NetLookupTable = Map<string, string>
@@ -34,7 +34,7 @@ function suffix(key: string): string {
 
 /**
  * Resolve each independent final port, then form deterministic shared nets.
- * @deprecated Legacy naming model retained for regression comparison only. Use compileNetwork for v2 network identity, including scope and bus isolation.
+ * Reproduce the legacy naming model for regression comparisons with the v2 compiler.
  * @returns Deterministic net lookup and port provenance.
  * @param nodes - Canvas nodes.
  * @param edges - Canvas edges with persistent port handles.

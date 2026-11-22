@@ -7,7 +7,7 @@ import type { RecipeNodeData } from '@/common/types/recipe'
 import type { UnitExpression } from '@/common/types/units'
 import { normalizeGraph } from '@/features/canvas/graphDocument'
 import { cloneSubgraph } from '@/features/canvas/cloneSubgraph'
-import { buildTopologicalNets } from './topology'
+import { buildTopologicalNets } from '../../../fixtures/compiler/legacyTopology'
 import { portKey } from '@/common/utils/portAddress'
 import { compileNetwork } from './networkCompiler'
 import { resolvePortNetworks } from './networkTopology'
@@ -296,8 +296,8 @@ describe('independent persistent port identities (T07/T08/T22)', () => {
     const before = structuredClone({ legacy, wiring })
     const copied = cloneSubgraph(legacy, wiring)
     const copiedRecipe = fixtureValue(copied.recipes[fixtureValue(copied.nodeIds.legacy)])
-    const copiedInstance = fixtureValue(copiedRecipe.active_modifiers?.[0])
-    const copiedInput = fixtureValue(copiedRecipe.base_inputs?.[0])
+    const copiedInstance = fixtureValue(copiedRecipe.active_modifiers[0])
+    const copiedInput = fixtureValue(copiedRecipe.base_inputs[0])
     expect(copiedInput.portId).not.toBe('in')
     expect(copiedRecipe.base_outputs).toEqual([])
     expect(endpointNode(copied.nodes[1]).data.ports).toHaveLength(1)
@@ -353,7 +353,7 @@ describe('independent persistent port identities (T07/T08/T22)', () => {
     ).toThrow('Missing output')
     const copied = cloneSubgraph(graph.nodes, [...edges, ...wiring])
     const copiedRecipe = fixtureValue(copied.recipes[fixtureValue(copied.nodeIds.r)])
-    const instance = fixtureValue(copiedRecipe.active_modifiers?.[0])
+    const instance = fixtureValue(copiedRecipe.active_modifiers[0])
     expect(instance.instance_id).not.toBe('dyn')
     expect(instance).toMatchObject({ definition_id: 'dynamic', uiState: {} })
     const copiedModel = compile(copied.nodes, copied.edges, copied.recipes)
@@ -427,7 +427,7 @@ describe('independent persistent port identities (T07/T08/T22)', () => {
       )
     }
     expect(endpoints).toEqual(before)
-    const target = fixtureValue(endpointNode(endpoints[1]).data.ports?.[0])
+    const target = fixtureValue(endpointNode(endpoints[1]).data.ports[0])
     target.unit = [{ baseUnitId: '2', exponent: 2 }, ...expression.slice(1)]
     expect(() => graphPorts(endpoints, {}, environment)).toThrow(
       'Incompatible units at target/in for item:compound',
