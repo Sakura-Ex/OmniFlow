@@ -118,29 +118,28 @@ export function sameCalculationInputs(
    */
   const equalProjection = (a: unknown, b: unknown) =>
     JSON.stringify(a, calculationField) === JSON.stringify(b, calculationField)
-  if (
-    nodes !== previous[0] &&
-    (nodes.length !== previous[0].length ||
-      !nodes.every((node, index) => {
-        // Equal-length store arrays are dense, so each position has an old node.
-        const old = previous[0][index]!
-        if (node === old) return true
-        const a = calculationNode(node),
-          b = calculationNode(old)
-        return shallow(a, b) || equalProjection(a, b)
-      }))
-  )
-    return false
-  if (
-    edges !== previous[1] &&
-    (edges.length !== previous[1].length ||
-      !edges.every((edge, index) => {
-        // Equal-length store arrays are dense, so each position has an old edge.
-        const old = previous[1][index]!
-        return edge === old || equalProjection(calculationEdge(edge), calculationEdge(old))
-      }))
-  )
-    return false
+  if (nodes !== previous[0]) {
+    if (nodes.length !== previous[0].length) return false
+    for (let index = 0; index < nodes.length; index++) {
+      const node = nodes[index],
+        old = previous[0][index]
+      if (node === old) continue
+      if (!node || !old) return false
+      const a = calculationNode(node),
+        b = calculationNode(old)
+      if (!shallow(a, b) && !equalProjection(a, b)) return false
+    }
+  }
+  if (edges !== previous[1]) {
+    if (edges.length !== previous[1].length) return false
+    for (let index = 0; index < edges.length; index++) {
+      const edge = edges[index],
+        old = previous[1][index]
+      if (edge === old) continue
+      if (!edge || !old || !equalProjection(calculationEdge(edge), calculationEdge(old)))
+        return false
+    }
+  }
   if (
     recipes !== previous[2] &&
     (Object.keys(recipes).length !== Object.keys(previous[2]).length ||

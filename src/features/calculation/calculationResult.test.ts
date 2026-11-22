@@ -598,6 +598,8 @@ it.each([
   'add edge',
   'remove edge',
   'reorder edges',
+  'missing node slot',
+  'missing edge slot',
   'runtime only',
 ] as const)('compares calculation inputs after %s', change => {
   const otherEdge = { ...fixtureValue(edges[0]), id: 'other', source: 't', target: 's' }
@@ -615,6 +617,14 @@ it.each([
   if (change === 'add edge') next[1] = [...previous[1], { ...otherEdge, id: 'third' }]
   if (change === 'remove edge') next[1] = previous[1].slice(0, 1)
   if (change === 'reorder edges') next[1] = [...previous[1]].reverse()
+  if (change === 'missing node slot') {
+    next[0] = nodes.slice(0, -1)
+    next[0].length = nodes.length
+  }
+  if (change === 'missing edge slot') {
+    next[1] = previous[1].slice(0, -1)
+    next[1].length = previous[1].length
+  }
   if (change === 'runtime only') {
     next[0] = nodes.map(node => {
       const changed: GraphNode = structuredClone(node)
@@ -625,6 +635,7 @@ it.each([
     next[1] = previous[1].map(edge => ({ ...edge, selected: true }))
   }
   expect(sameCalculationInputs(previous, next)).toBe(change === 'runtime only')
+  expect(sameCalculationInputs(next, previous)).toBe(change === 'runtime only')
   expect(calculationDocumentKey(...next) === calculationDocumentKey(...previous)).toBe(
     change === 'runtime only',
   )
