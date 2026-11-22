@@ -243,6 +243,18 @@ const titleBadges = (count: number) =>
 const badgeLabel = (position: number) =>
   t('canvas.modifierPosition', { position, name: t('editor.timeMultiplier') })
 
+it.each([
+  [{}, ['—', t('canvas.unconfirmed'), t('canvas.unconfirmed')]],
+  [{ recommended_installed: 4, existing_installed: 0, additional_installed: 4 }, ['4', '0', '4']],
+] as const)('shows verified and unconfirmed equipment in node details', (result, expected) => {
+  mountRecipe('compact', [], result)
+  click(required<HTMLButtonElement>(buttonLabel(t('canvas.nodeDetails'))))
+  const dialog = required<HTMLDialogElement>('dialog[open]')
+  expect(Array.from(dialog.querySelectorAll('dl > div > dd'), el => el.textContent)).toEqual(
+    expected,
+  )
+})
+
 it('shows four ordered modifier badges directly beside the recipe title', () => {
   mountRecipe('compact', timeModifiers(4))
   expect(titleBadges(4).map(button => button.getAttribute('aria-label'))).toEqual(

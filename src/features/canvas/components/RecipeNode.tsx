@@ -21,7 +21,7 @@ import { previewModifierPipeline } from '@/features/modifier/modifier.pipeline'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
 import { resolveCategoryDef } from '@/features/recipe/recipe.endpointNorm'
 import { recipePortPresentation } from '@/features/canvas/recipePortPresentation'
-import { formatProbability, formatMachineExact, formatCapEx } from '@/common/utils/format'
+import { formatProbability } from '@/common/utils/format'
 import type { ResourceIo, NormalizedResource } from '@/common/types/resource'
 import { classNames } from '@/common/components/classNames'
 import styles from './RecipeNode.module.css'
@@ -39,6 +39,7 @@ import {
 } from './NodeResource'
 import { PortPolicyBadge } from './PortPolicyBadge'
 import { PortSupplyStatus } from './nodes/PortSupplyStatus'
+import { RecipeEquipmentDetails } from './RecipeEquipmentDetails'
 import { RecipeMachineSummary } from './RecipeMachineSummary'
 import { ModifierBadges, ModifierDetails } from './ModifierBadges'
 
@@ -280,36 +281,7 @@ function AvailableRecipeNode({
               <Icon name="settings" />
             </button>
             <NodeDetails title={machineName || t('canvas.unnamed_machine')}>
-              <p>
-                {t('recipeDisplay.cycle', { value: formatMachineExact(payload.duration_seconds) })}
-              </p>
-              <p>
-                {t('canvas.running_machines_installed_machines_utilization', {
-                  p0:
-                    data.operating_equivalent === undefined
-                      ? '—'
-                      : formatMachineExact(data.operating_equivalent),
-                  p1:
-                    data.planned_installed === undefined
-                      ? '—'
-                      : formatCapEx(data.planned_installed),
-                  p2: data.utilization == null ? '—' : formatProbability(data.utilization),
-                })}
-              </p>
-              <dl className={styles.equipment}>
-                <div>
-                  <dt>{t('canvas.recommended_installation')}</dt>
-                  <dd>{data.recommended_installed ?? '—'}</dd>
-                </div>
-                <div>
-                  <dt>{t('canvas.existing_equipment')}</dt>
-                  <dd>{data.existing_installed ?? t('canvas.unconfirmed')}</dd>
-                </div>
-                <div>
-                  <dt>{t('canvas.additional_equipment')}</dt>
-                  <dd>{data.additional_installed ?? t('canvas.unconfirmed')}</dd>
-                </div>
-              </dl>
+              <RecipeEquipmentDetails durationSeconds={payload.duration_seconds} result={data} />
               <ul className={styles.coefficients}>
                 {allPorts.map(port => {
                   const category = resolveCategoryDef(
