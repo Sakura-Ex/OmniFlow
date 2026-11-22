@@ -24,6 +24,10 @@ interface NodeDisplayState {
 
 export const useNodeDisplayStore = create<NodeDisplayState>(set => ({
   mode: readPreference(),
+  /**
+   * Activate a node display mode and persist it when storage is available.
+   * @param mode - Node display mode selected by the user.
+   */
   selectMode: mode => {
     try {
       globalThis.localStorage?.setItem(storageKey, mode)
@@ -32,5 +36,10 @@ export const useNodeDisplayStore = create<NodeDisplayState>(set => ({
     }
     set({ mode })
   },
+  /**
+   * Restore a document's node display mode with the saved preference as the fallback.
+   * @param mode - Document mode, if present.
+   * @returns {void} Updates the view state.
+   */
   restoreMode: mode => set({ mode: mode ?? readPreference() }),
 }))

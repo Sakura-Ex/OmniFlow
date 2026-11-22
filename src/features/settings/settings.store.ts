@@ -15,7 +15,16 @@ interface SettingsState {
 export const useSettingsStore = create<SettingsState>((set, get) => ({
   tps: 20,
   units: new UnitSystem(DEFAULT_UNIT_SNAPSHOT).snapshot,
+  /**
+   * Replace the tick rate while retaining the rest of the unit environment.
+   * @param tps - Ticks per second used to convert per-tick rates.
+   * @returns {void} Installs the updated unit environment.
+   */
   setTps: tps => get().setEnvironment({ ...get().units, ticksPerSecond: tps }),
+  /**
+   * Install a validated unit environment and keep its tick rate in sync with the settings store.
+   * @param snapshot - Unit definitions, prefixes, and tick rate to restore.
+   */
   setEnvironment: snapshot => {
     const units = new UnitSystem(snapshot).snapshot
     set({ tps: units.ticksPerSecond, units })
