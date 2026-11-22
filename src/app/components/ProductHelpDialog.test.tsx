@@ -8,7 +8,18 @@ import { ShortcutHelp } from './ShortcutHelp'
 import { click, modal, mount, required } from '../../../tests/helpers/reactDom'
 
 vi.mock('@/common/i18n', () => ({
+  /**
+   * Supply a deterministic translator for the rendered fixture.
+   * @returns Translation fixture with a stable translation function.
+   */
   useTranslation: () => ({
+    /**
+     * Expose translation keys and fixture substitutions for assertions.
+     * @param key - Translation key used by the component.
+     * @param params - Interpolation parameters from the label under test.
+     * @returns Deterministic text derived from the translation key.
+     * @param params.version - Version value substituted into the product help message.
+     */
     t: (key: string, params?: { version: string }) =>
       params
         ? `${key}: ${params.version}`
@@ -35,6 +46,12 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks())
 
 const helpPages = ['guide', 'about', 'shortcuts'] as const
+/**
+ * Build the requested product help dialog with a shared close handler.
+ * @param page - Product help destination.
+ * @param onClose - Dialog dismissal callback.
+ * @returns Dialog element for the selected help destination.
+ */
 const helpDialog = (page: (typeof helpPages)[number], onClose: () => void) =>
   page === 'shortcuts' ? (
     <ShortcutHelp commands={[]} onClose={onClose} />
@@ -104,6 +121,7 @@ it.each(helpPages)('%s uses updated owner callbacks and allows a declined close 
   const next = vi.fn()
   const view = mount(helpDialog(page, first))
   const dialog = required<HTMLDialogElement>('dialog')
+  /** Dispatch the native cancel event on the mounted dialog. */
   const cancel = () => {
     const event = new Event('cancel', { cancelable: true })
     void act(() => dialog.dispatchEvent(event))

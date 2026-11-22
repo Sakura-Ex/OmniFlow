@@ -16,6 +16,7 @@ export function ShortcutHelp({
   onClose,
 }: {
   commands: readonly Command[]
+  /** Close the keyboard shortcut reference. */
   onClose: () => void
 }) {
   const { t } = useTranslation()

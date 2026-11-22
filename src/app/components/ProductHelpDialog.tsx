@@ -25,6 +25,7 @@ export function ProductHelpDialog({
   onClose,
 }: {
   page: 'guide' | 'about'
+  /** Close the product information or guide dialog. */
   onClose: () => void
 }) {
   const { t } = useTranslation()

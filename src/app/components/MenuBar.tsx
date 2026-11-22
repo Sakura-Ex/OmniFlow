@@ -15,7 +15,15 @@ export type MenuBarProps = {
   documentName?: string | null
   menuRef: RefObject<HTMLDivElement | null>
   openMenu: string | null
+  /**
+   * Set the visible menu in the menu bar.
+   * @param menu - Menu identifier, or null to close the menus.
+   */
   setOpenMenu: (menu: string | null) => void
+  /**
+   * Dispatch a menu item action through the menu controller.
+   * @param action - Action bound to the chosen item.
+   */
   handleMenuAction: (action: () => void) => void
   status?: {
     kind: 'idle' | 'running' | 'success' | 'feasible' | 'stale' | 'error' | 'retained'
@@ -27,6 +35,7 @@ export type MenuBarProps = {
 type MenuAction = {
   label: string
   icon: ComponentProps<typeof Icon>['name']
+  /** Execute the selected menu item. */
   action?: () => void | Promise<void>
   shortcut?: string
   disabled?: boolean
@@ -48,6 +57,11 @@ export function MenuBar(props: MenuBarProps) {
   const { t } = useTranslation()
   const triggers = useRef<Record<string, HTMLButtonElement | null>>({})
   const { openMenu, setOpenMenu, menuRef, handleMenuAction } = props
+  /**
+   * Convert a visible command to a menu action.
+   * @param command - Command to expose as a menu item.
+   * @returns Menu action or null for a hidden command.
+   */
   const commandItem = (command: Command | null): MenuAction | null =>
     command === null
       ? null
@@ -62,6 +76,11 @@ export function MenuBar(props: MenuBarProps) {
           disabled: !isCommandAvailable(command),
           shortcut: command.keys ? shortcut(command.keys) : undefined,
         }
+  /**
+   * Focus an enabled item at the chosen end of a menu.
+   * @param id - Menu identifier.
+   * @param last - Whether to focus the last item instead of the first.
+   */
   const focusItems = (id: string, last = false) => {
     requestAnimationFrame(() => {
       const items = menuRef.current?.querySelectorAll<HTMLButtonElement>(
@@ -70,14 +89,26 @@ export function MenuBar(props: MenuBarProps) {
       items?.[last ? items.length - 1 : 0]?.focus()
     })
   }
+  /**
+   * Switch the visible menu and position focus.
+   * @param id - Menu identifier.
+   * @param focus - Whether to focus an item.
+   * @param last - Whether initial focus should target the last item.
+   */
   const switchMenu = (id: string, focus = false, last = false) => {
     setOpenMenu(id === 'settings' ? null : id)
     if (focus && id !== 'settings') focusItems(id, last)
   }
+  /** Close the active menu and focus its trigger. */
   const closeMenu = () => {
     if (openMenu) triggers.current[openMenu]?.focus()
     setOpenMenu(null)
   }
+  /**
+   * Handle keyboard interaction on a menu trigger.
+   * @param event - Trigger keydown event.
+   * @param id - Menu identifier.
+   */
   const onTriggerKeyDown = (
     event: KeyboardEvent<HTMLButtonElement>,
     id: (typeof menuIds)[number],
@@ -107,6 +138,11 @@ export function MenuBar(props: MenuBarProps) {
       }
     }
   }
+  /**
+   * Navigate menu items or switch menus from within an open menu.
+   * @param event - Menu keydown event.
+   * @param id - Open menu identifier.
+   */
   const onMenuKeyDown = (event: KeyboardEvent<HTMLDivElement>, id: (typeof menuIds)[number]) => {
     if (event.key === 'Tab') {
       setOpenMenu(null)
@@ -143,6 +179,11 @@ export function MenuBar(props: MenuBarProps) {
       items[next]?.focus()
     }
   }
+  /**
+   * Render the menu items for a menu bar section.
+   * @param id - Menu identifier.
+   * @returns Menu group containing the trigger and any open menu items.
+   */
   const renderMenu = (id: (typeof menuIds)[number]) => (
     <div className={styles.group} key={id}>
       <button

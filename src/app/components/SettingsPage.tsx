@@ -24,7 +24,9 @@ const sections = [
 /** Application settings share existing staged document editors and immediate UI preferences. */
 type SettingsPageProps = {
   theme: ThemeMode
+  /** Toggle the application’s color theme. */
   toggleTheme: () => void
+  /** Close the settings page. */
   onClose: () => void
 }
 
@@ -38,15 +40,25 @@ type SettingsPageProps = {
 export function SettingsPage({ theme, toggleTheme, onClose }: SettingsPageProps) {
   const { t, locale, setLocale } = useTranslation()
   const [drafts, setDrafts] = useState<Record<string, boolean>>({})
+  /**
+   * Update the unsaved status of a settings editor.
+   * @param id - Editor identifier used to distinguish independently saved sections.
+   * @param dirty - Whether that editor has an unsaved draft.
+   */
   const reportDraft = useCallback((id: string, dirty: boolean) => {
     setDrafts(previous => (previous[id] === dirty ? previous : { ...previous, [id]: dirty }))
   }, [])
   const hasDrafts = Object.values(drafts).some(Boolean)
+  /** Close settings after processing any active draft. */
   const close = () => {
     if (!hasDrafts || window.confirm(t('shell.discardDraft'))) onClose()
   }
   useEffect(() => {
     if (!hasDrafts) return
+    /**
+     * Warn the browser before leaving with an unsaved settings draft.
+     * @param event - Browser beforeunload event.
+     */
     const leave = (event: BeforeUnloadEvent) => {
       event.preventDefault()
       event.returnValue = ''
