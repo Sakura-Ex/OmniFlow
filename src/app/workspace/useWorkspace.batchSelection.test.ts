@@ -20,9 +20,20 @@ const isUpdater = vi.hoisted(
       typeof value === 'function',
 )
 vi.mock('react', async original => {
+  /**
+   * Record a mock effect and its dependencies in the current hook slot.
+   * @param callback - Effect callback registered by the hook.
+   * @param dependencies - Dependencies used to decide whether the effect runs.
+   */
   const effect = (callback: EffectCallback, dependencies: unknown[]) => {
     const index = hooks.cursor++,
-      previous = hooks.slots[index] as { dependencies: unknown[]; cleanup?: () => void } | undefined
+      previous = hooks.slots[index] as
+        | {
+            dependencies: unknown[]
+            /** Retain cleanup for the fixture's mocked effect lifecycle. */
+            cleanup?: () => void
+          }
+        | undefined
     if (previous && dependencies.every((value, key) => value === previous.dependencies[key])) return
     previous?.cleanup?.()
     const slot = { dependencies, cleanup: undefined as (() => void) | undefined }
@@ -33,7 +44,17 @@ vi.mock('react', async original => {
   }
   return {
     ...(await original<typeof import('react')>()),
+    /**
+     * Pass through the callback without React memoization.
+     * @param callback - Function passed to the mocked hook.
+     * @returns Original callback supplied by the fixture.
+     */
     useCallback: (callback: unknown) => callback,
+    /**
+     * Model React state in the controlled hook fixture.
+     * @param initial - Initial value or factory for mocked state.
+     * @returns Current state and a setter for the fixture.
+     */
     useState: (initial: unknown) => {
       const index = hooks.cursor++
       if (!(index in hooks.slots)) hooks.slots[index] = isUpdater(initial) ? initial() : initial
@@ -46,6 +67,11 @@ vi.mock('react', async original => {
         },
       ]
     },
+    /**
+     * Model a React ref in the hook fixture.
+     * @param current - Initial value for the ref.
+     * @returns Ref containing the fixture's current value.
+     */
     useRef: (current: unknown) => {
       const index = hooks.cursor++
       if (!(index in hooks.slots)) hooks.slots[index] = { current }
@@ -118,6 +144,10 @@ beforeEach(() => {
   guard.reset()
   activate.mockReset()
   vi.stubGlobal('window', {
+    /**
+     * Return a media query result using the fixture's viewport state.
+     * @returns Media query list with the configured match and mocked listeners.
+     */
     matchMedia: () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }),
   })
   useCanvasStore.getState().resetCanvas()
@@ -158,13 +188,26 @@ it.each(['save', 'discard', 'cancel'] as const)(
   async decision => {
     const accepted = render().target.selection
     const preview = captureMachineLimitBatch(readMachineLimitBatchInput())
+    /**
+     * Run the supplied mutation immediately in the test.
+     * @param action - Action issued by the component through the injected callback.
+     * @returns {void}
+     */
     const commit = vi.fn((action: () => void) => action()),
       discard = vi.fn()
     guard.register({
       dirty: true,
+      /**
+       * Exercise the configured draft-save outcome in the guard.
+       * @returns Whether the fixture accepts the draft save.
+       */
       save: () =>
         commitMachineLimitBatch(preview, 4, {
           identity,
+          /**
+           * Expose the current mocked document identity.
+           * @returns Current identity token.
+           */
           getDocumentIdentity: () => identity,
           commit,
         }).ok,
@@ -192,12 +235,28 @@ it.each(['save', 'discard', 'cancel'] as const)(
 it('keeps the first pending selection when later single and empty events arrive', async () => {
   const accepted = render().target.selection,
     preview = captureMachineLimitBatch(readMachineLimitBatchInput())
+  /**
+   * Run the supplied mutation immediately in the test.
+   * @param action - Action issued by the component through the injected callback.
+   * @returns {void}
+   */
   const commit = vi.fn((action: () => void) => action())
   guard.register({
     dirty: true,
+    /**
+     * Exercise the configured draft-save outcome in the guard.
+     * @returns Whether the fixture accepts the draft save.
+     */
     save: () =>
-      commitMachineLimitBatch(preview, 0, { identity, getDocumentIdentity: () => identity, commit })
-        .ok,
+      commitMachineLimitBatch(preview, 0, {
+        identity,
+        /**
+         * Expose the current mocked document identity.
+         * @returns Current identity token.
+         */
+        getDocumentIdentity: () => identity,
+        commit,
+      }).ok,
     discard: vi.fn(),
   })
   useCanvasStore
@@ -216,6 +275,10 @@ it('keeps the first pending selection when later single and empty events arrive'
 
 it('does not navigate to an empty selection when saving the old batch fails', async () => {
   const accepted = render().target.selection
+  /**
+   * Reject the draft save so the guarded operation cannot proceed.
+   * @returns False to report the failed save.
+   */
   const save = vi.fn(() => false)
   guard.register({ dirty: true, save, discard: vi.fn() })
   useCanvasStore
@@ -233,7 +296,15 @@ it.each(['save', 'discard', 'cancel', 'failed-save'] as const)(
   async decision => {
     useCanvasStore.getState().setEdges([{ id: 'ab', source: 'a', target: 'b', selected: true }])
     const accepted = render().target.selection
-    guard.register({ dirty: true, save: () => decision !== 'failed-save', discard: vi.fn() })
+    guard.register({
+      dirty: true,
+      /**
+       * Exercise the configured draft-save outcome in the guard.
+       * @returns Whether the fixture accepts the draft save.
+       */
+      save: () => decision !== 'failed-save',
+      discard: vi.fn(),
+    })
     useCanvasStore.getState().setSelection({ type: 'explicit', nodeIds: ['c'], edgeIds: [] })
     const requested = workspaceSelection(useCanvasStore.getState().nodes, [])
     const snapshots: string[] = []

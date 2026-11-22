@@ -30,6 +30,10 @@ const locale = getLocale(),
   prior = { x: 37, y: -12, zoom: 0.65 }
 const setViewport = vi.fn(),
   closeNetwork = vi.fn()
+/**
+ * Build fresh spies for problem navigation and trial actions.
+ * @returns Fresh spies for locate and trial actions.
+ */
 const actions = () => ({
   locate: vi.fn<Props['onLocate']>(),
   trial: vi.fn<NonNullable<Props['onTrial']>>(),
@@ -60,6 +64,10 @@ function Harness({
   const nodes = useCanvasStore(s => s.nodes),
     edges = useCanvasStore(s => s.edges)
   const flow = useRef({
+    /**
+     * Read the viewport captured for the navigation test.
+     * @returns Saved viewport coordinates and zoom.
+     */
     getViewport: () => prior,
     setViewport,
     fitView: vi.fn(),
@@ -69,7 +77,13 @@ function Harness({
     nodes,
     edges,
     flow,
+    /**
+     * Invoke the proposed document action in the test guard.
+     * @param action - Synchronous edit or selection action.
+     * @returns {void}
+     */
     request: action => action(),
+    /** Provide the editor activation callback required by the test harness. */
     activate: () => {},
   })
   const bindings = useWorkspaceViewportBindings({
@@ -111,15 +125,35 @@ function Harness({
     </div>
   )
 }
+/**
+ * Find the canvas notice region.
+ * @returns Canvas notice container.
+ */
 const notices = () => required<HTMLDivElement>('.canvas-notices')
+/**
+ * Find the problem browser in the canvas notice region.
+ * @returns Problem browser details element.
+ */
 const browser = () => required<HTMLDetailsElement>('.canvas-notices > details')
+/**
+ * Find the diagnostic filter in the problem browser.
+ * @returns Select element for filtering diagnostics.
+ */
 const filter = () => required<HTMLSelectElement>('.canvas-notices > details > label > select')
+/**
+ * Find a navigation button for locating a problem on the canvas.
+ * @returns Button for locating the selected problem.
+ */
 const locate = () =>
   fixtureValue(
     Array.from(document.querySelectorAll('button')).find(b =>
       b.textContent?.includes('invalid boundary'),
     ),
   )
+/**
+ * Find the buttons opening a constraint trial.
+ * @returns Constraint trial buttons in document order.
+ */
 const trials = () =>
   Array.from(document.querySelectorAll('button')).filter(b => b.textContent === t('trial.open'))
 
@@ -157,7 +191,9 @@ beforeEach(() => {
   )
   vi.stubGlobal('matchMedia', () => ({
     matches: false,
+    /** Stub event registration for the mock browser capability. */
     addEventListener: () => {},
+    /** Stub event unregistration for the mock browser capability. */
     removeEventListener: () => {},
   }))
 })

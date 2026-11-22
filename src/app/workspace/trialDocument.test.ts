@@ -28,8 +28,16 @@ afterEach(() => {
   useRecipeStore.setState(recipes, true)
   useSettingsStore.setState(settings, true)
 })
+/**
+ * Create history that captures and restores document inputs used by trial edits.
+ * @returns History instance storing document inputs.
+ */
 const history = () =>
   createHistory({
+    /**
+     * Capture document inputs from the test store.
+     * @returns Snapshot for later restoration.
+     */
     capture: () => {
       const state = useCanvasStore.getState()
       return structuredClone({
@@ -38,6 +46,11 @@ const history = () =>
         isDirty: state.isDirty,
       })
     },
+    /**
+     * Restore the captured test state.
+     * @param snapshot - Fixture state to load or restore.
+     * @returns {void}
+     */
     restore: snapshot => useCanvasStore.setState(snapshot),
   })
 

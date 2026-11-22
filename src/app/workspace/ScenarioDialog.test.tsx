@@ -19,7 +19,20 @@ import {
 } from '@/features/file-io/scenarioSnapshots'
 import { createEditorGuard } from './editorGuard'
 import { ScenarioDialog } from './ScenarioDialog'
-vi.mock('@/common/i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
+vi.mock('@/common/i18n', () => ({
+  /**
+   * Supply a deterministic translator for the rendered fixture.
+   * @returns Translation fixture with a stable translation function.
+   */
+  useTranslation: () => ({
+    /**
+     * Expose translation keys and fixture substitutions for assertions.
+     * @param key - Translation key used by the component.
+     * @returns Deterministic text derived from the translation key.
+     */
+    t: (key: string) => key,
+  }),
+}))
 vi.mock('@/features/calculation/calculationTransport', () => ({ requestCalculation: vi.fn() }))
 vi.mock('@/features/file-io/scenarioSnapshots', async original => ({
   ...(await original<typeof import('@/features/file-io/scenarioSnapshots')>()),
@@ -29,8 +42,17 @@ vi.mock('@/features/file-io/scenarioSnapshots', async original => ({
 const guard = createEditorGuard(),
   onClose = vi.fn(),
   onApply = vi.fn()
+/**
+ * Mount the scenario comparison dialog with the shared draft guard.
+ * @returns Mounted scenario dialog.
+ */
 const render = () =>
   mount(<ScenarioDialog request={guard.request} onClose={onClose} onApply={onApply} />)
+/**
+ * Set the scenario name field.
+ * @param value - Value chosen for this test case.
+ * @returns {void}
+ */
 const name = (value: string) => change(required<HTMLInputElement>('input'), value)
 beforeEach(() => {
   guard.reset()
@@ -122,7 +144,15 @@ it.each(['cancel', 'invalid'] as const)(
   async outcome => {
     render()
     name('Draft')
-    guard.register({ dirty: true, save: () => false, discard: vi.fn() })
+    guard.register({
+      dirty: true,
+      /**
+       * Report a failed save to the guard.
+       * @returns False to keep the draft open.
+       */
+      save: () => false,
+      discard: vi.fn(),
+    })
     click(button('scenario.saveCurrent'))
     await act(async () => {
       if (outcome === 'cancel') guard.cancel()
@@ -138,7 +168,15 @@ it('arbitrates applying a selected snapshot through the same draft guard', async
   render()
   await eventually(() => expect(document.querySelectorAll('option')).toHaveLength(4))
   change(document.querySelectorAll('select')[1]!, snapshot.id)
-  guard.register({ dirty: true, save: () => false, discard: vi.fn() })
+  guard.register({
+    dirty: true,
+    /**
+     * Report a failed save to the guard.
+     * @returns False to keep the draft open.
+     */
+    save: () => false,
+    discard: vi.fn(),
+  })
   click(button('scenario.apply'))
   await act(async () => {
     await guard.save()

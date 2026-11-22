@@ -43,7 +43,12 @@ function Harness({
   const current = useEditorGuard()
   useLayoutEffect(() => {
     guard = current
-    current.register({ dirty: true, save, discard: () => {} })
+    current.register({
+      dirty: true,
+      save,
+      /** Provide a discard callback for a draft with no cleanup effects. */
+      discard: () => {},
+    })
   })
   return (
     <>
@@ -109,6 +114,10 @@ it('restores the remembered available field after cancellation', async () => {
 it.each(['invalid', 'throw'] as const)(
   'prioritizes the invalid field after an editor save returns %s and permits retry',
   async outcome => {
+    /**
+     * Simulate the selected draft-save failure.
+     * @returns False for a failed save that does not throw.
+     */
     const save = vi.fn(() => {
       if (outcome === 'throw') throw new Error('Editor save failed')
       return false
@@ -174,6 +183,10 @@ it.each([false, true])(
     const pending = new Promise<boolean>(resolve => {
       complete = resolve
     })
+    /**
+     * Keep the draft save pending while the test triggers a competing action.
+     * @returns The controlled save promise.
+     */
     const save = vi.fn(() => pending)
     mount(<Harness invalid={!saved} save={save} />)
     click(required('[data-apply]'))

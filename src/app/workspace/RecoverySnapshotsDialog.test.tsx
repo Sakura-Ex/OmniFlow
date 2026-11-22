@@ -23,7 +23,19 @@ import { RecoverySnapshotsDialog } from './RecoverySnapshotsDialog'
 import { createEditorGuard } from './editorGuard'
 import type { DocumentEditCancellation } from '@/common/types/documentOperation'
 vi.mock('@/common/i18n', () => ({
-  useTranslation: () => ({ locale: 'en', t: (key: string) => key }),
+  /**
+   * Supply a deterministic translator for the rendered fixture.
+   * @returns Translation fixture with a stable translation function.
+   */
+  useTranslation: () => ({
+    locale: 'en',
+    /**
+     * Expose translation keys and fixture substitutions for assertions.
+     * @param key - Translation key used by the component.
+     * @returns Deterministic text derived from the translation key.
+     */
+    t: (key: string) => key,
+  }),
 }))
 vi.mock('@/features/file-io/documentRecovery', () => ({
   getDocumentRecovery: vi.fn(),
@@ -36,9 +48,18 @@ const onClose = vi.fn(),
 let identity: symbol, source: DocumentRecoveryRecord
 let pending: (() => void) | undefined,
   cancelled: ((reason?: DocumentEditCancellation) => void) | undefined
+/**
+ * Run the supplied mutation immediately in the test.
+ * @param action - Action issued by the component through the injected callback.
+ * @returns {void}
+ */
 const request = vi.fn<
   (action: () => void, cancel?: (reason?: DocumentEditCancellation) => void) => void
 >(action => action())
+/**
+ * Mount a recovery picker wired to the fixture guard and callbacks.
+ * @returns Mounted recovery picker fixture.
+ */
 const render = () =>
   mount(
     <RecoverySnapshotsDialog
@@ -58,6 +79,10 @@ const render = () =>
       onClose={onClose}
     />,
   )
+/**
+ * Mount the recovery picker and wait until its record list is populated.
+ * @returns Promise for the mounted fixture after the record list loads.
+ */
 const ready = async () => {
   const root = render()
   await eventually(() => expect(document.querySelector('option[value=source]')).not.toBeNull())
@@ -199,10 +224,15 @@ it.each(['cancel', 'invalid', 'throw', 'discard'] as const)(
       discard = vi.fn()
     guard.register({
       dirty: true,
+      /** Simulate failure while discarding the draft. */
       discard: () => {
         discard()
         throw new Error('discard failed')
       },
+      /**
+       * Exercise the configured draft-save outcome in the guard.
+       * @returns Whether the fixture accepts the draft save.
+       */
       save: () => {
         if (outcome === 'throw') throw new Error('invalid')
         return false

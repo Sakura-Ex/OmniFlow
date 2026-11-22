@@ -61,7 +61,17 @@ export function useWorkspace({
   nodes: Node[]
   edges: Edge[]
   flow: React.RefObject<ReactFlowInstance | null>
+  /**
+   * Request authority to edit while an editor draft may be active.
+   * @param action - Action to execute after authorization.
+   * @param cancel - Optional cancellation handler.
+   */
   request: (action: () => void, cancel?: () => void) => void
+  /**
+   * Activate the editor for a canvas node.
+   * @param id - Node identifier.
+   * @param section - Requested editor panel section.
+   */
   activate: (id: string | null, section: PropertySection) => void
 }) {
   const setSelection = useCanvasStore(state => state.setSelection)
@@ -110,10 +120,22 @@ export function useWorkspace({
     return () => cancelAnimationFrame(frame)
   }, [focusToken])
   const selection = workspaceSelection(nodes, edges)
+  /**
+   * Check whether the browser uses the narrow viewport layout.
+   * @returns Whether the viewport is at most 1100 pixels wide.
+   */
   const narrow = () => window.matchMedia('(max-width: 1100px)').matches
+  /**
+   * Select the given node in the workspace.
+   * @param id - Canvas node identifier.
+   */
   const select = (id: string) => {
     setSelection({ type: 'explicit', nodeIds: [id], edgeIds: [] })
   }
+  /**
+   * Restore the complete graph selection recorded before a guarded transition.
+   * @param encoded - JSON tuple of selected node identifiers and selected edge identifiers.
+   */
   const restoreSelection = useCallback(
     (encoded: string) => {
       const [nodeIds, edgeIds] = JSON.parse(encoded || '[[],[]]') as [string[], string[]]
@@ -146,6 +168,7 @@ export function useWorkspace({
 
   useEffect(() => {
     const media = window.matchMedia('(max-width: 1100px)')
+    /** Adapt the workspace panel presentation when the screen width changes. */
     const adapt = () => {
       const current = useWorkspacePreferences.getState()
       if (media.matches && current.objects && current.properties)
@@ -156,6 +179,12 @@ export function useWorkspace({
     return () => media.removeEventListener('change', adapt)
   }, [])
 
+  /**
+   * Show a node’s properties with the requested section and presentation.
+   * @param id - Canvas node identifier.
+   * @param requestedSection - Editor section to show on opening.
+   * @param presentation - Requested panel presentation.
+   */
   const openProperties = (
     id: string | null,
     requestedSection?: PropertySection,
@@ -186,6 +215,10 @@ export function useWorkspace({
       setFocusToken(value => value + 1)
     })
   }
+  /**
+   * Close the Properties panel through the draft guard.
+   * @returns {void}
+   */
   const closeProperties = () =>
     request(() => {
       setRecipeWindow(false)
@@ -194,8 +227,10 @@ export function useWorkspace({
       pendingFocus.current = 'trigger'
       setFocusToken(value => value + 1)
     })
+  /** Toggle the Objects panel through the workspace selection flow. */
   const toggleObjects = () => {
     const opening = !panels.objects
+    /** Update Objects panel visibility from the latest state. */
     const apply = () => {
       if (opening && narrow()) activateRef.current(null, 'boundaries')
       panels.setPanels({ objects: opening, ...(opening && narrow() ? { properties: false } : {}) })
@@ -203,6 +238,12 @@ export function useWorkspace({
     if (opening && narrow() && panels.properties) request(apply)
     else apply()
   }
+  /**
+   * Navigate to canvas nodes while retaining the original viewport.
+   * @param target - One node identifier or several node identifiers.
+   * @param padding - Padding around the framed nodes.
+   * @param viewport - Viewport to use instead of fitting around the located nodes.
+   */
   const locateNodes = (target: string | string[], padding: number, viewport?: Viewport) => {
     const instance = flow.current
     const currentNodes = useCanvasStore.getState().nodes
@@ -217,17 +258,35 @@ export function useWorkspace({
     if (viewport) instance.setViewport(viewport)
     else void instance.fitView({ nodes: members, padding, maxZoom: 1 })
   }
+  /**
+   * Locate one canvas node.
+   * @param id - Canvas node identifier.
+   * @returns {void}
+   */
   const locate = (id: string) => locateNodes(id, 0.6)
+  /**
+   * Select the given set of nodes on the canvas.
+   * @param ids - Identifiers of nodes to select.
+   * @returns {void}
+   */
   const selectMany = (ids: string[]) =>
     request(() => {
       setSelection({ type: 'explicit', nodeIds: ids, edgeIds: [] })
     })
+  /**
+   * Locate multiple nodes and retain the previous viewport.
+   * @param ids - Identifiers of nodes to frame.
+   * @param viewport - Viewport to use instead of fitting around the located nodes.
+   * @returns {void}
+   */
   const locateMany = (ids: string[], viewport?: Viewport) => locateNodes(ids, 0.3, viewport)
+  /** Restore the viewport recorded before locating nodes. */
   const returnView = () => {
     if (previousView.current) flow.current?.setViewport(previousView.current)
     previousView.current = null
     setCanReturn(false)
   }
+  /** Reset selection, editors, focus, and the saved inspection viewport for a new document. */
   const reset = useCallback(() => {
     preferredSection.current = 'boundaries'
     pendingFocus.current = null
@@ -252,6 +311,11 @@ export function useWorkspace({
     openProperties,
     closeProperties,
     toggleObjects,
+    /**
+     * Update selection from a workspace browser entry.
+     * @param id - Canvas node identifier.
+     * @returns {void}
+     */
     select: (id: string) => request(() => select(id)),
     selectMany,
     locateMany,

@@ -7,9 +7,26 @@ import { useCanvasStore } from '@/features/canvas/canvas.store'
 
 vi.mock('react', async original => ({
   ...(await original<typeof import('react')>()),
+  /**
+   * Supply a stable ID for properties control assertions.
+   * @returns Fixed properties control identifier.
+   */
   useId: () => 'properties',
 }))
-vi.mock('@/common/i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
+vi.mock('@/common/i18n', () => ({
+  /**
+   * Supply a deterministic translator for the rendered fixture.
+   * @returns Translation fixture with a stable translation function.
+   */
+  useTranslation: () => ({
+    /**
+     * Expose translation keys and fixture substitutions for assertions.
+     * @param key - Translation key used by the component.
+     * @returns Deterministic text derived from the translation key.
+     */
+    t: (key: string) => key,
+  }),
+}))
 vi.mock('@/features/recipe/recipe.store', async original => {
   const module = await original<typeof import('@/features/recipe/recipe.store')>()
   return {
@@ -77,6 +94,10 @@ it.each(['c', ''] as const)(
       onSaveEndpoint: noop,
       registerDraft: noop,
       error: null,
+      /**
+       * Expose the current mocked document identity.
+       * @returns Current identity token.
+       */
       getDocumentIdentity: () => 'document',
       requestEdit: noop,
     })

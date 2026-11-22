@@ -21,14 +21,37 @@ const isUpdater = vi.hoisted(
 )
 vi.mock('react', async original => ({
   ...(await original<typeof import('react')>()),
+  /**
+   * Pass through the callback without React memoization.
+   * @param callback - Function passed to the mocked hook.
+   * @returns Original callback supplied by the fixture.
+   */
   useCallback: (callback: unknown) => callback,
+  /**
+   * Model a React ref in the hook fixture.
+   * @param current - Initial value for the ref.
+   * @returns Ref containing the fixture's current value.
+   */
   useRef: (current: unknown) => ({ current }),
+  /**
+   * Model React state in the controlled hook fixture.
+   * @param initial - Initial value or factory for mocked state.
+   * @returns Current state and a setter for the fixture.
+   */
   useState: (initial: unknown) => [isUpdater(initial) ? initial() : initial, vi.fn()],
+  /**
+   * Record and run layout effects in the fixture lifecycle.
+   * @param effect - React effect registered by the component.
+   */
   useLayoutEffect: (effect: EffectCallback) => {
     lifecycle.layouts.push(effect)
     const cleanup = effect()
     if (cleanup) lifecycle.cleanups.push(cleanup)
   },
+  /**
+   * Provide effect registration in the mocked hooks.
+   * @param effect - React effect registered by the component.
+   */
   useEffect: (effect: EffectCallback) => {
     lifecycle.effects.push(effect)
     const cleanup = effect()
@@ -71,6 +94,10 @@ beforeEach(() => {
   useCanvasStore.setState({ calculationStatus: 'success', isDirty: false })
   useWorkspacePreferences.setState({ objects: true, properties: false })
   vi.stubGlobal('window', {
+    /**
+     * Return a media query result using the fixture's viewport state.
+     * @returns Media query list with the configured match and mocked listeners.
+     */
     matchMedia: () => ({
       matches: narrow,
       addEventListener: vi.fn(),
@@ -84,6 +111,10 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+/**
+ * Compute the calculation document key from current fixture state.
+ * @returns Key for the current calculation document.
+ */
 const modelKey = () => {
   const canvas = useCanvasStore.getState()
   return calculationDocumentKey(
@@ -97,6 +128,10 @@ const modelKey = () => {
 
 it('locates several objects and returns to the original actual view without changing the graph or selection', () => {
   const original: Viewport = { x: 46, y: -17, zoom: 0.65 }
+  /**
+   * Supply the viewport captured before navigation.
+   * @returns Original viewport recorded by the fixture.
+   */
   const getViewport = vi.fn(() => original)
   const fitView = vi.fn<(options: { nodes: Array<{ id: string }> }) => void>()
   const setViewport = vi.fn()
@@ -108,6 +143,11 @@ it('locates several objects and returns to the original actual view without chan
     nodes: canvas.nodes,
     edges: canvas.edges,
     flow,
+    /**
+     * Invoke the proposed document action in the test guard.
+     * @param action - Synchronous edit or selection action.
+     * @returns {void}
+     */
     request: action => action(),
     activate: vi.fn(),
   })
@@ -133,6 +173,11 @@ it('selects independently of navigation and does not count selection order as a 
     nodes: canvas.nodes,
     edges: canvas.edges,
     flow: { current: null },
+    /**
+     * Invoke the proposed document action in the test guard.
+     * @param action - Synchronous edit or selection action.
+     * @returns {void}
+     */
     request: action => action(),
     activate,
   })
@@ -161,6 +206,11 @@ it('locates fresh nodes with the current flow, preserving single and multi-node 
     nodes: canvas.nodes,
     edges: canvas.edges,
     flow,
+    /**
+     * Invoke the proposed document action in the test guard.
+     * @param action - Synchronous edit or selection action.
+     * @returns {void}
+     */
     request: action => action(),
     activate: vi.fn(),
   })
@@ -171,6 +221,10 @@ it('locates fresh nodes with the current flow, preserving single and multi-node 
   const repeatedA = { ...firstA, position: { x: 999, y: 999 } }
   useCanvasStore.setState({ nodes: [...freshNodes, repeatedA] })
   const fitView = vi.fn()
+  /**
+   * Supply a panned and zoomed viewport for the adapter.
+   * @returns Fixture viewport before the command.
+   */
   const getViewport = vi.fn(() => ({ x: 5, y: 6, zoom: 0.5 }))
   flow.current = { fitView, getViewport } as unknown as ReactFlowInstance
 
@@ -192,6 +246,10 @@ it('retains the first view across single, explicit and fitted navigation, then c
   const original = { x: 30, y: -20, zoom: 0.6 }
   const later = { x: 200, y: 80, zoom: 0.9 }
   const override = { x: 70, y: 40, zoom: 0.8 }
+  /**
+   * Supply the original viewport for a restoration check.
+   * @returns Original viewport recorded by the fixture.
+   */
   const getViewport = vi.fn(() => original)
   const fitView = vi.fn()
   const setViewport = vi.fn()
@@ -200,6 +258,11 @@ it('retains the first view across single, explicit and fitted navigation, then c
     nodes: canvas.nodes,
     edges: canvas.edges,
     flow,
+    /**
+     * Invoke the proposed document action in the test guard.
+     * @param action - Synchronous edit or selection action.
+     * @returns {void}
+     */
     request: action => action(),
     activate: vi.fn(),
   })
@@ -223,6 +286,10 @@ it('retains the first view across single, explicit and fitted navigation, then c
 
 it('skips navigation without a flow or matching nodes and clears a return record even when flow disappears', () => {
   const canvas = useCanvasStore.getState()
+  /**
+   * Supply the current viewport without moving the canvas.
+   * @returns Fixture viewport to capture.
+   */
   const getViewport = vi.fn(() => ({ x: 10, y: 15, zoom: 0.7 }))
   const fitView = vi.fn()
   const setViewport = vi.fn()
@@ -232,6 +299,11 @@ it('skips navigation without a flow or matching nodes and clears a return record
     nodes: canvas.nodes,
     edges: canvas.edges,
     flow,
+    /**
+     * Invoke the proposed document action in the test guard.
+     * @param action - Synchronous edit or selection action.
+     * @returns {void}
+     */
     request: action => action(),
     activate: vi.fn(),
   })
@@ -264,6 +336,11 @@ it('shows one narrow-screen panel without dropping the property editor and guard
     nodes: canvas.nodes,
     edges: canvas.edges,
     flow: { current: null },
+    /**
+     * Queue the action so the test can authorize it later.
+     * @param action - Synchronous edit or selection action.
+     * @returns Number of actions queued in the fixture.
+     */
     request: action => requests.push(action),
     activate,
   })
@@ -273,6 +350,11 @@ it('shows one narrow-screen panel without dropping the property editor and guard
     nodes: canvas.nodes,
     edges: canvas.edges,
     flow: { current: null },
+    /**
+     * Queue the action so the test can authorize it later.
+     * @param action - Synchronous edit or selection action.
+     * @returns Number of actions queued in the fixture.
+     */
     request: action => requests.push(action),
     activate,
   })
@@ -319,11 +401,21 @@ it('focuses only an explicitly accepted editor and restores its original externa
   const tab = new Element(true)
   const fallback = new Element()
   const panel = {
+    /**
+     * Resolve the field within the workspace properties panel.
+     * @param selector - Selector issued by the focus action.
+     * @returns Fixture field for a nonempty selector, or null.
+     */
     querySelector: vi.fn((selector: string) => (selector ? field : null)),
     focus: vi.fn(),
   }
   const documentStub = {
     activeElement: trigger,
+    /**
+     * Resolve the workspace panel or its fallback focus target.
+     * @param selector - Selector issued against the document.
+     * @returns Toggle for the fallback selector, otherwise the panel.
+     */
     querySelector: vi.fn((selector: string) =>
       selector === '[data-workspace-properties-toggle]' ? fallback : panel,
     ),
@@ -342,9 +434,15 @@ it('focuses only an explicitly accepted editor and restores its original externa
     nodes: canvas.nodes,
     edges: canvas.edges,
     flow: { current: null },
+    /**
+     * Queue the action so the test can authorize it later.
+     * @param action - Synchronous edit or selection action.
+     * @returns Number of actions queued in the fixture.
+     */
     request: action => requests.push(action),
     activate: vi.fn(),
   })
+  /** Replay workspace layouts after accepting a pending navigation. */
   const renderAcceptedNavigation = () => {
     lifecycle.layouts.forEach(effect => {
       const cleanup = effect()
@@ -402,7 +500,11 @@ it('focuses only an explicitly accepted editor and restores its original externa
 })
 
 it('preserves the explicit tab when selection follows another machine, behind the draft guard', () => {
-  vi.stubGlobal('HTMLElement', function MockHTMLElement() {})
+  vi.stubGlobal(
+    'HTMLElement',
+    /** Model the browser element constructor for workspace focus checks. */
+    function MockHTMLElement() {},
+  )
   vi.stubGlobal('document', { activeElement: null })
   useCanvasStore.getState().setNodes([
     { id: 'a', type: 'recipeNode', position: { x: 0, y: 0 }, data: {} },
@@ -415,6 +517,11 @@ it('preserves the explicit tab when selection follows another machine, behind th
     nodes: useCanvasStore.getState().nodes,
     edges: [],
     flow: { current: null },
+    /**
+     * Queue the action so the test can authorize it later.
+     * @param action - Synchronous edit or selection action.
+     * @returns Number of actions queued in the fixture.
+     */
     request: action => requests.push(action),
     activate,
   })
@@ -459,12 +566,25 @@ it('guards whole-group selection and locates every member without mutating the d
     setViewport = vi.fn()
   const original = { x: 25, y: 30, zoom: 0.5 }
   const flow = {
-    current: { fitView, setViewport, getViewport: () => original } as unknown as ReactFlowInstance,
+    current: {
+      fitView,
+      setViewport,
+      /**
+       * Read the viewport captured for the navigation test.
+       * @returns Saved viewport coordinates and zoom.
+       */
+      getViewport: () => original,
+    } as unknown as ReactFlowInstance,
   }
   const workspace = useWorkspace({
     nodes: canvas.nodes,
     edges: canvas.edges,
     flow,
+    /**
+     * Queue the action so the test can authorize it later.
+     * @param action - Synchronous edit or selection action.
+     * @returns Number of actions queued in the fixture.
+     */
     request: action => requests.push(action),
     activate: vi.fn(),
   })

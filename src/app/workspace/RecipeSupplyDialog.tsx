@@ -42,8 +42,15 @@ export function RecipeSupplyDialog({
   onClose,
 }: {
   address: RecipeSupplyAddress
+  /** Read the canvas position for inserting a recipe library plan. */
   getPosition: () => { x: number; y: number }
+  /**
+   * Insert the chosen recipe supply plan into the current document.
+   * @param plan - Plan selected in the supply dialog.
+   * @returns Promise that settles after the insertion request.
+   */
   onInstantiate: (plan: RecipeInstantiationPlan) => Promise<void>
+  /** Close the recipe supply dialog. */
   onClose: () => void
 }) {
   const { t } = useTranslation()
@@ -94,7 +101,13 @@ export function RecipeSupplyDialog({
     }
   }, [])
   // Reads and insertion remain owner-managed; loading alone does not block dismissal.
-  const { ref: dialog, onCancel } = useModalDialog({ onRequestClose: () => close() })
+  const { ref: dialog, onCancel } = useModalDialog({
+    /**
+     * Close the supply dialog through its current cancellation rules.
+     * @returns {void}
+     */
+    onRequestClose: () => close(),
+  })
   const targetResource = target.port?.resourceId
   const catalog = useMemo(() => {
     try {
@@ -122,6 +135,11 @@ export function RecipeSupplyDialog({
       preview.plan.environment,
     )
   }, [preview])
+  /**
+   * Run an asynchronous supply dialog action and report its status.
+   * @param action - Planning or insertion action.
+   * @returns Promise that settles after running the action and updating dialog status.
+   */
   const run = async (action: () => Promise<void>) => {
     const state = lifetime.current
     if (state.busy) return
@@ -137,6 +155,10 @@ export function RecipeSupplyDialog({
       if (state.active) setBusy(false)
     }
   }
+  /**
+   * Build a recipe supply plan from the current selections.
+   * @returns {void}
+   */
   const generate = () =>
     void run(async () => {
       setPreview(null)
@@ -150,6 +172,10 @@ export function RecipeSupplyDialog({
       setPreview(result)
       setOutput(result.outputs.length === 1 ? result.outputs[0].portId : '')
     })
+  /**
+   * Connect the chosen plan output to the target port and insert the plan.
+   * @returns {void}
+   */
   const apply = () =>
     void run(async () => {
       if (!preview || !output || !preview.outputs.some(port => port.portId === output))
@@ -158,6 +184,7 @@ export function RecipeSupplyDialog({
       await onInstantiate(plan)
       if (lifetime.current.active) onClose()
     })
+  /** Dismiss the recipe supply dialog. */
   const close = () => {
     if (!lifetime.current.busy) onClose()
   }
