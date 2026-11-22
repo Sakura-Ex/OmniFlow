@@ -3,7 +3,7 @@ import { useDocumentEdit } from '@/common/components/DocumentEditContext'
 import { useTranslation } from '@/common/i18n'
 import { useCanvasStore } from '../canvas.store'
 import { classNames } from '@/common/components/classNames'
-import styles from './RecipeNode.module.css'
+import styles from './nodes/RecipeNode.module.css'
 
 /** Edit the operating bound independently of installation results, through the document transaction.
  * @param props - Machine identity.

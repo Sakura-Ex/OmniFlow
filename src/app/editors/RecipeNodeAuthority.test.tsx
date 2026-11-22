@@ -13,7 +13,7 @@ import { DocumentEditProvider } from '@/common/components/DocumentEditContext'
 import { PlanningEditorProvider } from '@/features/calculation/contexts/PlanningEditorContext'
 import { captureNodeEditor, commitRecipeEditor } from '@/app/editors/editorCommit'
 import { t } from '@/common/i18n'
-import { RecipeNode } from '@/features/canvas/components/RecipeNode'
+import { RecipeNode } from '@/features/canvas/components/nodes/RecipeNode'
 
 const recipes = useRecipeStore.getState(),
   canvas = useCanvasStore.getState()

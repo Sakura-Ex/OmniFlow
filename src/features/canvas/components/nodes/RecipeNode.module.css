@@ -7,7 +7,7 @@
 }
 
 .editButton {
-  composes: iconButton from './nodes/node-chrome.module.css';
+  composes: iconButton from './node-chrome.module.css';
 }
 
 .editButton:hover {

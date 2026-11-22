@@ -1,7 +1,7 @@
 import { t } from '@/common/i18n'
 import type { NodeDisplayMode } from '@/common/types/nodeDisplay'
 import { formatCapEx, formatMachineExact, formatProbability } from '@/common/utils/format'
-import { MachineLimit } from './MachineLimit'
+import { MachineLimit } from '../MachineLimit'
 import styles from './RecipeNode.module.css'
 
 /** Display installation, operation and utilization beside the editable machine limit.

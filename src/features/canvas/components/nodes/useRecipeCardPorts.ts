@@ -8,8 +8,8 @@ import { portIdentity } from '@/common/utils/ports'
 import { buildResourceId } from '@/common/utils/resourceId'
 import { resolveCategoryDef } from '@/features/recipe/recipe.endpointNorm'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
-import { useCanvasStore } from '../canvas.store'
-import { recipePortPresentation } from '../recipePortPresentation'
+import { useCanvasStore } from '../../canvas.store'
+import { recipePortPresentation } from '../../recipePortPresentation'
 
 /** Resolve each final port once for its card row and equipment coefficient.
  * @param nodeId - Address of the recipe in the network configuration.

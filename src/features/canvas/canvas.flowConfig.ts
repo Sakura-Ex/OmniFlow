@@ -1,7 +1,7 @@
 import { memo, type ComponentType } from 'react'
 import type { NodeProps } from 'reactflow'
 import type { GraphNodeOf, NodeType } from '@/common/types/graphNode'
-import { RecipeNode } from '@/features/canvas/components/RecipeNode'
+import { RecipeNode } from '@/features/canvas/components/nodes/RecipeNode'
 import { SourceNode } from '@/features/canvas/components/nodes/SourceNode'
 import { TargetNode } from '@/features/canvas/components/nodes/TargetNode'
 import { CustomEdge } from '@/features/canvas/components/CustomEdge'

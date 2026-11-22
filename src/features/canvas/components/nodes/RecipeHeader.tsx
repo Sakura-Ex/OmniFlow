@@ -6,9 +6,9 @@ import type { ActiveModifier } from '@/common/types/recipe'
 import { usePlanningEditor } from '@/features/calculation/contexts/PlanningEditorContext'
 import { useRecipeEditor } from '@/features/recipe/contexts/RecipeEditorContext'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
-import { ModifierBadges } from './ModifierBadges'
-import { NodeHeader } from './nodes/NodeFrame'
-import { NodeDetails } from './nodes/NodePresentation'
+import { ModifierBadges } from '../ModifierBadges'
+import { NodeHeader } from './NodeFrame'
+import { NodeDetails } from './NodePresentation'
 import styles from './RecipeNode.module.css'
 
 /** Display the recipe title, configured modifiers and actions for its node.
