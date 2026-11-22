@@ -1,14 +1,18 @@
-# Docstring Examples
+# Docstring conventions
 
-Repository policy is maintained in [AGENTS.md](../AGENTS.md). This document supplies examples, not a separate completion checklist.
+Use English for code documentation. Keep the contract beside the declaration so editors show it on hover and callers can find it before reading the implementation.
 
 ## Write Useful Contracts
 
-Write English summaries using imperative verbs such as “Calculate” or “Convert.” Explain units, parameter meaning, returned values, side effects, and errors where relevant. Keep comments proportional to complexity; avoid empty templates and restating obvious types. Add examples for non-trivial behavior and link to applicable design sections without presenting proposals as implemented guarantees.
+Document named functions, methods and classes, including local helpers, named callbacks, fixture builders and test doubles. For Python, also describe the purpose of each module. For TypeScript, document the contracts carried by interfaces and type aliases. Put the comment on the declaration for a function bound through a wrapper such as `useCallback`.
+
+Start a function summary with a concrete verb. A short summary can express the whole contract of a small helper. For a calculation, state which units the caller supplies and which units it gets back. For a mutation, identify the state it updates. For an asynchronous action, explain what happens if it is cancelled or superseded. For a test double, describe what the test controls or observes.
+
+The coverage gate verifies the bytes of `scripts/validation/coverage-policy.mjs`. Maintain the four policy helper descriptions in the [coverage guide](testing/coverage.md) so documentation edits preserve that trust check.
 
 ## Python
 
-Use Google-style docstrings with type hints:
+Place the Google-style docstring first in the body. Describe arguments under `Args:`, the result under `Returns:` (or yielded items under `Yields:`), and caller-relevant exceptions under `Raises:`. Include the sections that apply. Put types in annotations and units or constraints in prose.
 
 ```python
 def ticks_to_seconds(ticks: float, ticks_per_second: float) -> float:
@@ -31,7 +35,7 @@ def ticks_to_seconds(ticks: float, ticks_per_second: float) -> float:
 
 ## TypeScript
 
-Use JSDoc to explain the contract rather than repeat the signature:
+Express the same contract in JSDoc for TypeScript and JavaScript. Use `@param` for an argument, `@returns` for a meaningful result and `@throws` for an exception the caller needs to handle. Keep TypeScript types in the signature. A callback that changes state can describe that effect in its summary.
 
 ```typescript
 /**
@@ -47,10 +51,10 @@ function ticksToSeconds(ticks: number, ticksPerSecond: number): number {
 }
 ```
 
-These examples illustrate documentation style, not production validation or the proposed UnitSystem implementation.
+Project examples include the [network compiler](../src/features/calculation/networkCompiler.ts) for document inputs and provenance, and the [solver service](../backend/solver/service.py) for numerical behavior.
 
 ## Validation
 
 - `npm run lint` includes the JSDoc rules in `eslint.config.js`.
 - If installed, `pydocstyle backend/` uses `pyproject.toml`; install with `python -m pip install pydocstyle`.
-- Report actual output; historical coverage claims do not establish current lint success.
+- Check changed descriptions against the implementation and the tests that exercise the boundary. A lint pass checks syntax and configured tags; it cannot verify units, ownership or failure behavior.
