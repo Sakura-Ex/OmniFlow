@@ -99,16 +99,12 @@ export function useRecipeSettingsController(props: RecipeSettingsProps) {
   const recipeType = getRecipeTypeDefinition(recipeTypeId)
   const machineName = watch('machine_name')
   const baseDurationSeconds = watch('base_duration_seconds')
-  const baseInputs = watch('base_inputs') ?? []
-  const baseOutputs = watch('base_outputs') ?? []
-  const watchedUtilityInputs = watch('base_utility_inputs')
-  const watchedUtilityOutputs = watch('base_utility_outputs')
-  const watchedActiveModifiers = watch('active_modifiers')
-  const baseUtilityInputs = useMemo(() => watchedUtilityInputs ?? [], [watchedUtilityInputs])
-  const baseUtilityOutputs = useMemo(() => watchedUtilityOutputs ?? [], [watchedUtilityOutputs])
-  const activeModifiers = useMemo(() => watchedActiveModifiers ?? [], [watchedActiveModifiers])
-  const typeConfiguration = watch('recipe_type_configuration') as
-    Record<string, unknown> | undefined
+  const baseInputs = watch('base_inputs')
+  const baseOutputs = watch('base_outputs')
+  const baseUtilityInputs = watch('base_utility_inputs')
+  const baseUtilityOutputs = watch('base_utility_outputs')
+  const activeModifiers = watch('active_modifiers')
+  const typeConfiguration = watch('recipe_type_configuration')
   const modifiers = useMemo(() => listModifiers(), [])
 
   /** Create a wired draft port with one unit per cycle and an empty resource ID. */
@@ -318,10 +314,10 @@ export function useRecipeSettingsController(props: RecipeSettingsProps) {
     [recipeTypeId],
   )
 
-  /** Apply an update to the draft’s current modifier list, starting from an empty list when absent. */
+  /** Apply an update to the current modifier list in the edit session. */
   const updateActiveModifiers = useCallback(
     (update: (current: ActiveModifier[]) => ActiveModifier[]) => {
-      const current = getValues('active_modifiers') ?? []
+      const current = getValues('active_modifiers')
       setValue('active_modifiers', update(current))
     },
     [getValues, setValue],
@@ -329,7 +325,7 @@ export function useRecipeSettingsController(props: RecipeSettingsProps) {
   /** Replace one type-specific option while preserving the other configuration fields. */
   const setTypeConfigurationValue = useCallback(
     (key: string, value: unknown) => {
-      const current = getValues('recipe_type_configuration') ?? {}
+      const current = getValues('recipe_type_configuration')
       setValue('recipe_type_configuration', { ...current, [key]: value })
     },
     [getValues, setValue],

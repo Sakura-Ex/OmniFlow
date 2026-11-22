@@ -178,6 +178,14 @@ async function openEditor() {
   return { ...view, trigger }
 }
 
+it('opens the captured edit session even when the live recipe has advanced', async () => {
+  useRecipeStore.setState({ recipes: { [recipe.id]: { ...data, machine_name: 'Later revision' } } })
+  const view = await openEditor()
+  expect(field('canvas.machine_name').value).toBe(data.machine_name)
+  expect(guard.hasDraft()).toBe(false)
+  view.unmount()
+})
+
 it('accepts only synchronous save statuses or undefined from node editors', () => {
   expectTypeOf<ComponentProps<typeof WorkspaceProperties>['onSaveRecipe']>().returns.toEqualTypeOf<
     { ok: boolean } | undefined

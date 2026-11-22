@@ -8,7 +8,7 @@ import { ensureRecipeDataShape } from './modifier.normalize'
  * @param recipeTypeId - Explicit target definition.
  * @returns Validated recipe with target defaults and compatible user additions.
  */
-export function changeRecipeType(input: RecipeNodeData, recipeTypeId: string): RecipeNodeData {
+export function changeRecipeType(input: RecipeNodeData, recipeTypeId: string) {
   const current = ensureRecipeDataShape(input)
   if (current.recipe_type_id === recipeTypeId) return current
   const target = getRecipeTypeDefinition(recipeTypeId)
@@ -27,9 +27,9 @@ export function changeRecipeType(input: RecipeNodeData, recipeTypeId: string): R
     recipe_type_parameters: {},
     recipe_type_configuration: {},
     recipe_type_utility_overrides: {},
-    base_utility_inputs: current.base_utility_inputs?.filter(retainUtility),
-    base_utility_outputs: current.base_utility_outputs?.filter(retainUtility),
-    active_modifiers: current.active_modifiers?.filter(instance => {
+    base_utility_inputs: current.base_utility_inputs.filter(retainUtility),
+    base_utility_outputs: current.base_utility_outputs.filter(retainUtility),
+    active_modifiers: current.active_modifiers.filter(instance => {
       const definition = getModifierById(instance.definition_id)
       const compatible = definition?.compatible_recipe_types
       return (

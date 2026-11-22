@@ -9,7 +9,6 @@ import { useMemo, useState } from 'react'
 import { useForm, useFieldArray, FormProvider, useWatch } from 'react-hook-form'
 import type { RecipeNodeData, ActiveModifier } from '@/common/types/recipe'
 import type { Resource } from '@/common/types/resource'
-import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { RecipeSettings } from '@/features/recipe/components/RecipeSettings'
 import { previewModifierPipeline } from '@/features/modifier/modifier.pipeline'
 import { ensureRecipeDataShape } from '@/features/modifier/modifier.normalize'
@@ -45,13 +44,12 @@ type RecipeEditorProps = {
 }
 
 /**
- * Build default form values from a node target and optional stored recipe data.
- * @param node - The editor target, or null.
- * @param stored - Optional stored recipe data to merge defaults from.
+ * Project a normalized edit-session snapshot into complete form values.
+ * @param source - Normalized recipe captured for this session, if open.
  * @returns A complete `RecipeFormData` with sensible defaults.
  */
-function buildFormDefaults(node: EditorTarget | null, stored?: RecipeNodeData): RecipeFormData {
-  if (!node && !stored) {
+function buildFormDefaults(source?: ReturnType<typeof ensureRecipeDataShape>): RecipeFormData {
+  if (!source) {
     return {
       machine_name: '',
       base_duration_seconds: 0,
@@ -66,9 +64,8 @@ function buildFormDefaults(node: EditorTarget | null, stored?: RecipeNodeData): 
     }
   }
 
-  const source = ensureRecipeDataShape(stored ?? node!.data)
   return {
-    machine_name: source.machine_name ?? '',
+    machine_name: source.machine_name,
     base_duration_seconds: source.base_duration_seconds,
     base_inputs: source.base_inputs.map(item => ({ ...item })),
     base_outputs: source.base_outputs.map(item => ({ ...item })),
@@ -99,13 +96,12 @@ export function RecipeEditor({
   presentation = 'sidebar',
 }: RecipeEditorProps) {
   const { t } = useTranslation()
-  const storedRecipe = useRecipeStore(state => state.recipes[node?.id ?? ''])
-
-  const methods = useForm<RecipeFormData>({
-    defaultValues: buildFormDefaults(node, storedRecipe),
-  })
+  const source = node?.data
+  const normalized = useMemo(() => source && ensureRecipeDataShape(source), [source])
+  const defaults = useMemo(() => buildFormDefaults(normalized), [normalized])
+  const methods = useForm<RecipeFormData>({ defaultValues: defaults })
   const { reset, handleSubmit, getValues } = methods
-  const [baseline, setBaseline] = useState(() => buildFormDefaults(node, storedRecipe))
+  const [baseline, setBaseline] = useState(defaults)
   const [error, setError] = useState<string | null>(null)
   const formValues = useWatch({ control: methods.control })
 
@@ -120,7 +116,6 @@ export function RecipeEditor({
     name: 'base_utility_outputs',
   })
 
-  const normalized = node ? ensureRecipeDataShape(node.data) : undefined
   const metadata = useMemo(
     () => (normalized?.metadata ? { ...normalized.metadata } : {}),
     [normalized],
@@ -136,7 +131,7 @@ export function RecipeEditor({
       captureRecipeTypeUtilityOverrides({ ...normalized, ...getValues() }),
       nextRecipeTypeId,
     )
-    reset(buildFormDefaults({ id: node.id, data: changed }))
+    reset(buildFormDefaults(changed))
   }
 
   const watchedRecipeTypeParameters = useWatch({
@@ -294,7 +289,7 @@ export function RecipeEditor({
             utilityInputFields={utilityInputFields}
             utilityOutputFields={utilityOutputFields}
             onRecipeTypeChange={handleRecipeTypeChange}
-            previewDurationSeconds={livePayload?.duration_seconds ?? watchedBaseDuration ?? 0}
+            previewDurationSeconds={livePayload?.duration_seconds ?? watchedBaseDuration}
             previewInputRates={allInputRates}
             previewOutputRates={allOutputRates}
           />
