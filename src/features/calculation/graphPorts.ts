@@ -88,16 +88,16 @@ export function graphPorts(
 
 /**
  * Resolve handles by identity, then compare resource identity and routing.
- * @returns A located issue message, or null for a valid connection.
+ * @returns The resolved port pair or a located issue message.
  * @param connection - Proposed or existing edge endpoints.
  * @param ports - Independent ports to inspect.
  * @param index - Optional prevalidated node/port index for large graph compilation.
  */
-export function connectionIssue(
+export function resolveConnection(
   connection: Connection | Edge,
   ports: GraphPort[],
   index?: ReadonlyMap<string, GraphPort>,
-): string | null {
+): { source: GraphPort; target: GraphPort } | string {
   const source = index
     ? connection.source != null && connection.sourceHandle != null
       ? index.get(portKey(connection.source, connection.sourceHandle))
@@ -119,12 +119,27 @@ export function connectionIssue(
           p.direction === 'input',
       )
   if (!source || source.direction !== 'output')
-    return `Missing output port: ${connection.source}/${connection.sourceHandle}`
+    return `Missing output port: ${String(connection.source)}/${String(connection.sourceHandle)}`
   if (!target || target.direction !== 'input')
-    return `Missing input port: ${connection.target}/${connection.targetHandle}`
+    return `Missing input port: ${String(connection.target)}/${String(connection.targetHandle)}`
   if (source.resourceId !== target.resourceId)
     return `Incompatible resources: ${source.resourceId} / ${target.resourceId}`
   if (source.port.routing_mode === 'global' || target.port.routing_mode === 'global')
     return 'Global ports cannot have physical edges'
-  return null
+  return { source, target }
+}
+
+/** Report why a proposed or existing edge cannot be connected.
+ * @param connection - Edge endpoints to validate.
+ * @param ports - Independent ports to inspect.
+ * @param index - Optional prevalidated port index.
+ * @returns A located issue message, or null for a valid connection.
+ */
+export function connectionIssue(
+  connection: Connection | Edge,
+  ports: GraphPort[],
+  index?: ReadonlyMap<string, GraphPort>,
+): string | null {
+  const result = resolveConnection(connection, ports, index)
+  return typeof result === 'string' ? result : null
 }

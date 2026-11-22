@@ -10,6 +10,7 @@ import { cloneSubgraph } from '@/features/canvas/cloneSubgraph'
 import { buildTopologicalNets } from './topology'
 import { portKey } from '@/common/utils/portAddress'
 import { compileNetwork } from './networkCompiler'
+import { resolvePortNetworks } from './networkTopology'
 import { emptyNetworkConfiguration } from './networkConfig'
 import { configureEndpointPorts } from './endpointConfiguration'
 import { connectionIssue, graphPorts } from './graphPorts'
@@ -53,6 +54,14 @@ const edges: Edge[] = [
   processEdge,
   { id: 'b-r', source: 'b', sourceHandle: 'source-b', target: 'r', targetHandle: 'cooling' },
 ]
+/**
+ * Apply endpoint policies before compiling the fixture graph.
+ * @param nodes - Canvas nodes to compile.
+ * @param edges - Explicit edges between the supplied nodes and handles.
+ * @param recipes - Recipe definitions keyed by node instance ID.
+ * @param environment - Unit definitions used to configure and compile the graph.
+ * @returns Compiled graph with endpoint policies in effect.
+ */
 const compile = (
   nodes: Node[],
   edges: Edge[],
@@ -158,6 +167,39 @@ describe('independent persistent port identities (T07/T08/T22)', () => {
     )
     expect(Object.fromEntries(after.lookup)).toEqual(Object.fromEntries(before.lookup))
   })
+  it('keeps the canonical Unicode network name across a chain of merging port groups', () => {
+    const ids = ['\uE004', '\uE003', '\uE002', '\uE001', '\uE000', '\u{10000}']
+    const endpoints: Node[] = ids.map((id, index) => ({
+      id,
+      type: index % 2 === 0 ? 'sourceNode' : 'targetNode',
+      position: { x: 0, y: 0 },
+      data: { ports: [{ category: 'fluid', id: 'water', amount: 1, portId: 'p' }] },
+    }))
+    const chain: Edge[] = ids.slice(1).map((id, index) => {
+      const previous = fixtureValue(ids[index])
+      return {
+        id: String(index),
+        source: index % 2 === 0 ? previous : id,
+        target: index % 2 === 0 ? id : previous,
+        sourceHandle: 'p',
+        targetHandle: 'p',
+      }
+    })
+    // UTF-16 orders U+10000 before the BMP private-use characters. Legacy names encode
+    // each Unicode code point of ["𐀀","p"] as six hexadecimal digits.
+    const legacyName = 'Net_fluid:water_00005b00002201000000002200002c00002200007000002200005d'
+    const representative = portKey('\u{10000}', 'p')
+    const addresses = ids.map(id => portKey(id, 'p'))
+    const networkId = JSON.stringify(['wired', 'fluid:water', representative])
+    const ports = graphPorts(endpoints, {})
+    for (const wiring of [chain, [...chain].reverse()]) {
+      const legacy = buildTopologicalNets(endpoints, wiring, new Map())
+      expect(legacy.nets).toEqual(new Map([[legacyName, new Set(addresses)]]))
+      const current = resolvePortNetworks(ports, wiring, emptyNetworkConfiguration())
+      expect(current.issues).toEqual([])
+      expect(current.netByPort).toEqual(new Map(addresses.map(key => [key, networkId])))
+    }
+  })
   it('checks resource identity after handle resolution, including deleted ports', () => {
     const graph = normalizeGraph(nodes, edges)
     const ports = graphPorts(graph.nodes, graph.recipes)
@@ -245,6 +287,10 @@ describe('independent persistent port identities (T07/T08/T22)', () => {
       apiVersion: 2,
       version: 1,
       ui_schema: [],
+      /**
+       * Return no modifier changes for this case.
+       * @returns An empty modifier contribution.
+       */
       evaluate: () => ({}),
     }
     const before = structuredClone({ legacy, wiring })
@@ -272,6 +318,11 @@ describe('independent persistent port identities (T07/T08/T22)', () => {
       apiVersion: 2,
       version: 1,
       ui_schema: [],
+      /**
+       * Generate a dynamic water output for the current modifier instance.
+       * @param ctx - Modifier context carrying the instance ID for the generated handle.
+       * @returns A modifier result with one instance-addressed water output.
+       */
       evaluate: ctx => ({
         recipeOutputs: [
           { category: 'fluid', id: 'water', portId: `dynamic:${ctx.instanceId}:water`, amount: 7 },

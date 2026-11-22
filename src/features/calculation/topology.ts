@@ -1,3 +1,4 @@
+import { createPortComponents } from './portComponents'
 import { portKey } from '@/common/utils/portAddress'
 import type { Edge } from 'reactflow'
 import type { GraphNode as Node } from '@/common/types/graphNode'
@@ -5,7 +6,7 @@ import type { RecipeNodeData } from '@/common/types/recipe'
 import type { UnitSnapshot } from '@/common/types/units'
 import { buildNetName, buildGlobalName, buildVoidName } from '@/common/utils/resourceId'
 import { DEFAULT_UNIT_SNAPSHOT } from '@/common/units/defaults'
-import { graphPorts, connectionIssue, type GraphPort } from './graphPorts'
+import { graphPorts, resolveConnection, type GraphPort } from './graphPorts'
 
 /** Net lookup is keyed by port identity, never resource identity. */
 type NetLookupTable = Map<string, string>
@@ -21,10 +22,15 @@ export interface TopologicalNets {
  * @returns Deterministic net lookup and port provenance.
  * @param key - Stable port address.
  */
-const suffix = (key: string) =>
-  Array.from(key)
-    .map(c => c.codePointAt(0)!.toString(16).padStart(6, '0'))
-    .join('')
+function suffix(key: string): string {
+  let encoded = ''
+  let offset = 0
+  for (let point = key.codePointAt(offset); point !== undefined; point = key.codePointAt(offset)) {
+    encoded += point.toString(16).padStart(6, '0')
+    offset += point > 0xffff ? 2 : 1
+  }
+  return encoded
+}
 
 /**
  * Resolve each independent final port, then form deterministic shared nets.
@@ -42,21 +48,14 @@ export function buildTopologicalNets(
   environment: UnitSnapshot = DEFAULT_UNIT_SNAPSHOT,
 ): TopologicalNets {
   const ports = graphPorts(nodes, Object.fromEntries(recipes), environment)
-  const parent = new Map<string, string>()
+  const components = createPortComponents()
   const connected = new Set<string>()
-  const find = (key: string): string => {
-    let root = key
-    while (parent.has(root)) root = parent.get(root)!
-    return root
-  }
   for (const edge of edges) {
-    const issue = connectionIssue(edge, ports)
-    if (issue) throw new Error(`Edge ${edge.id}: ${issue}`)
-    const a = portKey(edge.source, edge.sourceHandle!)
-    const b = portKey(edge.target, edge.targetHandle!)
-    const ra = find(a),
-      rb = find(b)
-    if (ra !== rb) parent.set(ra < rb ? rb : ra, ra < rb ? ra : rb)
+    const connection = resolveConnection(edge, ports)
+    if (typeof connection === 'string') throw new Error(`Edge ${edge.id}: ${connection}`)
+    const a = portKey(connection.source.nodeId, connection.source.portId)
+    const b = portKey(connection.target.nodeId, connection.target.portId)
+    components.join(a, b)
     connected.add(a)
     connected.add(b)
   }
@@ -68,11 +67,12 @@ export function buildTopologicalNets(
       p.port.routing_mode === 'global'
         ? buildGlobalName(p.resourceId)
         : connected.has(key)
-          ? buildNetName(p.resourceId, suffix(find(key)))
+          ? buildNetName(p.resourceId, suffix(components.find(key)))
           : buildVoidName(suffix(key), p.resourceId)
     lookup.set(key, name)
-    if (!nets.has(name)) nets.set(name, new Set())
-    nets.get(name)!.add(key)
+    const members = nets.get(name)
+    if (members) members.add(key)
+    else nets.set(name, new Set([key]))
   }
   return { lookup, nets, ports }
 }

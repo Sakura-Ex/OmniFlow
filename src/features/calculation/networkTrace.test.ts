@@ -75,6 +75,13 @@ describe('network selection queries', () => {
     )
   })
   it('traces a shared bus from two producers and follows its relay only in recursive mode', () => {
+    /**
+     * Create an ore port with explicit direction and routing.
+     * @param nodeId - Canvas node ID owning the ore port.
+     * @param direction - Whether the port supplies or consumes ore.
+     * @param routing - Routing mode that determines its network membership.
+     * @returns An ore port using the requested identity, direction, and routing.
+     */
     const orePort = (
       nodeId: string,
       direction: GraphPort['direction'],
@@ -135,6 +142,8 @@ describe('network selection queries', () => {
         id: 'bus1',
         resourceId: 'item:ore',
         global: true,
+        scopeId: 'document',
+        busId: 'bus1',
         ports: [
           {
             nodeId: 'producer',
@@ -156,6 +165,8 @@ describe('network selection queries', () => {
         id: 'bus2',
         resourceId: 'item:ore',
         global: true,
+        scopeId: 'document',
+        busId: 'bus2',
         ports: [
           {
             nodeId: 'other',

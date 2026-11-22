@@ -1,3 +1,4 @@
+import { createPortComponents } from './portComponents'
 import type { Edge } from 'reactflow'
 import type { GraphNode as Node } from '@/common/types/graphNode'
 import type { RecipeNodeData } from '@/common/types/recipe'
@@ -8,7 +9,7 @@ import {
 } from '@/common/schemas/network.schema'
 import { UnitSystem } from '@/common/units/UnitSystem'
 import { defaultResourceUnit } from '@/common/units/defaults'
-import { connectionIssue, graphPorts, type GraphPort } from './graphPorts'
+import { resolveConnection, graphPorts, type GraphPort } from './graphPorts'
 import { portKey } from '@/common/utils/portAddress'
 
 /** Located structural/configuration evidence, independent of solver feasibility. */
@@ -20,10 +21,9 @@ export interface TopologyIssue {
   portKey?: string
 }
 /** Confirmed resource-network membership, including independent unconnected ports. */
-interface PortNetwork {
+type PortNetwork = ({ global: true; scopeId: string; busId: string } | { global: false }) & {
   id: string
   resourceId: string
-  global: boolean
   ports: GraphPort[]
 }
 /** Shared physical/global resolution consumed by both compilation and inspection. */
@@ -47,34 +47,19 @@ export function resolvePortNetworks(
 ): PortNetworkTopology {
   const index = new Map(ports.map(port => [portKey(port.nodeId, port.portId), port]))
   if (index.size !== ports.length) throw new Error('Duplicate port identity')
-  const parent = new Map(
-    ports.map(port => {
-      const key = portKey(port.nodeId, port.portId)
-      return [key, key]
-    }),
-  )
-  const find = (key: string): string => {
-    let root = key
-    while (parent.get(root) !== root) root = parent.get(root)!
-    let current = key
-    while (parent.get(current) !== root) {
-      const next = parent.get(current)!
-      parent.set(current, root)
-      current = next
-    }
-    return root
-  }
+  const components = createPortComponents()
   const validEdges: Edge[] = [],
     issues: TopologyIssue[] = []
   for (const edge of [...edges].sort((a, b) => a.id.localeCompare(b.id))) {
-    const problem = connectionIssue(edge, ports, index)
-    if (problem) {
-      issues.push({ kind: 'edge', edgeId: edge.id, message: `Edge ${edge.id}: ${problem}` })
+    const connection = resolveConnection(edge, ports, index)
+    if (typeof connection === 'string') {
+      issues.push({ kind: 'edge', edgeId: edge.id, message: `Edge ${edge.id}: ${connection}` })
       continue
     }
-    const a = find(portKey(edge.source, edge.sourceHandle!)),
-      b = find(portKey(edge.target, edge.targetHandle!))
-    if (a !== b) parent.set(a < b ? b : a, a < b ? a : b)
+    components.join(
+      portKey(connection.source.nodeId, connection.source.portId),
+      portKey(connection.target.nodeId, connection.target.portId),
+    )
     validEdges.push(edge)
   }
   const netByPort = new Map<string, string>(),
@@ -82,14 +67,26 @@ export function resolvePortNetworks(
   for (const port of ports) {
     const key = portKey(port.nodeId, port.portId),
       policy = configuration.ports[key]
-    const global = port.port.routing_mode === 'global'
+    const route =
+      port.port.routing_mode === 'global'
+        ? {
+            global: true as const,
+            scopeId: policy?.scopeId ?? 'document',
+            busId: policy?.busId ?? 'default',
+          }
+        : { global: false as const }
     const id = JSON.stringify(
-      global
-        ? ['global', policy?.scopeId ?? 'document', port.resourceId, policy?.busId ?? 'default']
-        : ['wired', port.resourceId, find(key)],
+      route.global
+        ? ['global', route.scopeId, port.resourceId, route.busId]
+        : ['wired', port.resourceId, components.find(key)],
     )
     netByPort.set(key, id)
-    const net = networks.get(id) ?? { id, resourceId: port.resourceId, global, ports: [] }
+    const net: PortNetwork = networks.get(id) ?? {
+      id,
+      resourceId: port.resourceId,
+      ...route,
+      ports: [],
+    }
     net.ports.push(port)
     networks.set(id, net)
   }
@@ -129,8 +126,8 @@ export function inspectNetworkTopology(input: TopologyInspectionInput): PortNetw
   for (const node of input.nodes) counts.set(node.id, (counts.get(node.id) ?? 0) + 1)
   for (const node of input.nodes) {
     try {
-      if (counts.get(node.id)! > 1) throw new Error('Duplicate node identity')
-      if (!['recipeNode', 'sourceNode', 'targetNode', 'splitterNode'].includes(node.type ?? ''))
+      if (counts.get(node.id) !== 1) throw new Error('Duplicate node identity')
+      if (!['recipeNode', 'sourceNode', 'targetNode', 'splitterNode'].includes(node.type))
         throw new Error('Unsupported node type')
       const resolved = graphPorts([node], input.recipes, input.environment, input.configuration)
       if (new Set(resolved.map(port => port.portId)).size !== resolved.length)
