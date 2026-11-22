@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import prettier from 'prettier'
 import {
   baselinePath,
   collectStructure,
@@ -90,6 +91,85 @@ it('allows healthy growth to 300/120 and reports all new or increased debt metri
     { file: 'src/lines.tsx', metric: 'lines', actual: 301, allowed: 300 },
     { file: 'src/width.ts', metric: 'maxLineLength', actual: 121, allowed: 120 },
     { file: 'src/width.ts', metric: 'longLines', actual: 1, allowed: 0 },
+  ])
+})
+
+it('ignores comments and blank lines while enforcing syntax width, indentation and JSX text', async () => {
+  const p = sourceTree()
+  const prose = 'store.getState() '.repeat(15)
+  const commented = [
+    `/** ${prose}`,
+    ` * ${prose}`,
+    ' */',
+    '',
+    `/* ${prose} */ ${'x'.repeat(120)} // ${prose}`,
+    ...Array(299).fill(`// ${prose}\n${'x'.repeat(120)}`),
+    '',
+  ].join('\r\n')
+  p.write('src/a.ts', commented)
+  p.write('src/inline.ts', `const /* ${prose} */ value = "${'x'.repeat(104)}"\n`)
+  p.write('src/view.tsx', `const view = <div>{/* ${prose} */}</div>\n`)
+  const baseline = await p.scan()
+  expect(baseline).toMatchObject({ files: {}, getStateCalls: 0 })
+
+  p.write('src/a.ts', commented + 'x')
+  p.write('src/inline.ts', `  /* ${prose} */ ${'x'.repeat(119)} // ${prose}\n`)
+  p.write('src/view.tsx', `const view = <div>\n    // ${'x'.repeat(116)}\n</div>\n`)
+  p.write(
+    'src/literals.ts',
+    [
+      `const string = "/* ${'x'.repeat(120)} */"`,
+      `const regex = /\\/\\/${'x'.repeat(120)}/`,
+      'const template = `a',
+      `// ${'x'.repeat(120)}`,
+      '`',
+    ].join('\n'),
+  )
+  expect(compareStructure(baseline, await p.scan())).toEqual(
+    expect.arrayContaining([
+      { file: 'src/a.ts', metric: 'lines', actual: 301, allowed: 300 },
+      { file: 'src/inline.ts', metric: 'maxLineLength', actual: 121, allowed: 120 },
+      { file: 'src/view.tsx', metric: 'longLines', actual: 1, allowed: 0 },
+      { file: 'src/literals.ts', metric: 'longLines', actual: 3, allowed: 0 },
+    ]),
+  )
+})
+
+it('keeps line debt stable when comments or formatter directives reflow the same code', async () => {
+  const p = sourceTree()
+  const prose = 'explanation '.repeat(30)
+  const reflowed = [
+    '// prettier-ignore',
+    'const options = {',
+    `  /** ${prose} */`,
+    '  close: () => close(),',
+    '}',
+  ].join('\n')
+  const config = JSON.parse(
+    fs.readFileSync(new URL('../../.prettierrc.json', import.meta.url), 'utf8'),
+  )
+  p.write(
+    'src/a.ts',
+    source(299) + (await prettier.format(reflowed, { ...config, parser: 'typescript' })),
+  )
+  p.write('src/view.tsx', source(299) + `const view = <span>literal{/* ${prose} */} text</span>\n`)
+  p.write(
+    'src/attrs.tsx',
+    source(299) + 'const view = <div a={thing} /*\n comment\n */ b={arg} />\n',
+  )
+  const object =
+    'const a = { x: 1, /*\n comment\n */ y: 2 }\nconst b = {\n  // comment\n  x: 1,\n}\n'
+  p.write(
+    'src/object.ts',
+    source(298) + (await prettier.format(object, { ...config, parser: 'typescript' })),
+  )
+  const baseline = await p.scan()
+  expect(baseline.files).toEqual({})
+  p.write('src/view.tsx', source(300) + `const view = <span>literal{/* ${prose} */} text</span>\n`)
+  p.write('src/asi.ts', source(297) + 'function f() { return /*\n comment\n */ value }\n')
+  expect(compareStructure(baseline, await p.scan())).toEqual([
+    { file: 'src/asi.ts', metric: 'lines', actual: 301, allowed: 300 },
+    { file: 'src/view.tsx', metric: 'lines', actual: 301, allowed: 300 },
   ])
 })
 

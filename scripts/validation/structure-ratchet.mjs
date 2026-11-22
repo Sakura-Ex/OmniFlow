@@ -182,12 +182,58 @@ function trustedBaseline(root, base) {
 const approvedV1Sha256 = '6d2abbf191d596bd72520e6a2ef49c6342eb86d13bcd7a640b729a3aab2b7857'
 const approvedV1GetStateCap = 174
 
-/** Read the tracked legacy sources from the trusted commit. */
+/** Read a batch of immutable blobs, using byte sizes to delimit their original contents. */
+function readBlobs(root, entries) {
+  const input = Buffer.from(entries.map(({ oid }) => oid + '\n').join(''))
+  const bytes = git(root, ['cat-file', '--batch'], { input, encoding: 'buffer', stdio: 'pipe' })
+  let next = 0
+  const contents = entries.map(({ file, oid, size }) => {
+    const headerEnd = bytes.indexOf(10, next)
+    const end = headerEnd + 1 + size
+    if (
+      headerEnd < 0 ||
+      bytes.toString('ascii', next, headerEnd) !== `${oid} blob ${size}` ||
+      bytes[end] !== 10
+    )
+      fail(`Could not read trusted source blob: ${file}`)
+    const text = bytes.toString('utf8', headerEnd + 1, end)
+    next = end + 1
+    return { file, text }
+  })
+  if (next !== bytes.length) fail('Unexpected trailing data in trusted source blobs')
+  return contents
+}
+
+/** Read the legacy source paths from Git without passing filenames through the batch protocol. */
 function* trustedSources(root, commit, files) {
-  for (const file of Object.keys(files).sort()) {
-    if (git(root, ['ls-tree', '--name-only', '-z', commit, '--', file]) !== file + '\0') continue
-    yield { file, text: git(root, ['show', commit + ':' + file]) }
+  const paths = Object.keys(files).sort()
+  if (!paths.length) return
+  const tree = git(root, ['ls-tree', '-l', '-z', commit, '--', ...paths])
+  let entries = []
+  let size = 0
+  for (const record of tree.split('\0').filter(Boolean)) {
+    const separator = record.indexOf('\t')
+    const file = record.slice(separator + 1)
+    if (!Object.hasOwn(files, file)) continue
+    const [, type, oid, length] =
+      /^\d+ (blob|tree|commit) ([a-f0-9]+)\s+(-|\d+)$/.exec(record.slice(0, separator)) ?? []
+    const blobSize = Number(length)
+    const responseSize =
+      type === 'blob' ? `${oid} blob ${blobSize}\n`.length + blobSize + 1 : Infinity
+    if (size + responseSize > maxGitBuffer && entries.length) {
+      yield* readBlobs(root, entries)
+      entries = []
+      size = 0
+    }
+    if (responseSize > maxGitBuffer) {
+      // Keep the same per-object limit and support Git's non-blob output.
+      yield { file, text: git(root, ['show', commit + ':' + file]) }
+      continue
+    }
+    entries.push({ file, oid, size: blobSize })
+    size += responseSize
   }
+  if (entries.length) yield* readBlobs(root, entries)
 }
 
 /** Recalculate legacy allowances from the same trusted commit that supplied them. */
