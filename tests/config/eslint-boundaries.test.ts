@@ -70,8 +70,17 @@ describe('ESLint architecture boundaries', () => {
   let eslint: ESLint
   const unknownModule = 'boundary-probe/module.ts'
   const unclassifiedFiles: Record<string, string> = {}
+  // CI exports CI=true, which makes typescript-estree infer single-run mode.
+  // The single-run AOT program then serves the disk SourceFile on the first
+  // lintText parse per file path, so the probes would silently lint the
+  // repository copy instead of the probe content. Watch programs patch
+  // readFile to return the linted code instead, which is the semantics these
+  // probes require, so pin it for this suite and restore it before the
+  // CLI-based contract tests spawn real single-run processes.
+  const previousSingleRun = process.env.TSESTREE_SINGLE_RUN
 
   beforeAll(async () => {
+    process.env.TSESTREE_SINGLE_RUN = 'false'
     const project = await createLintProject()
     fixture = project
     // Real paths are required for typed parsing and for the dependency resolver.
@@ -92,6 +101,8 @@ describe('ESLint architecture boundaries', () => {
   })
 
   afterAll(async () => {
+    if (previousSingleRun === undefined) delete process.env.TSESTREE_SINGLE_RUN
+    else process.env.TSESTREE_SINGLE_RUN = previousSingleRun
     if (fixture) await rm(fixture, { recursive: true, force: true })
   })
 
