@@ -27,11 +27,17 @@ type DocumentFacadeOptions = Omit<
     | 'invalidateDocumentIdentity'
   >
   guard: Pick<ReturnType<typeof useEditorGuard>, 'request' | 'reset' | 'getSignal'>
+  /** Clear the undo and redo stacks. */
   clearHistory: () => void
+  /** Reset workspace state tied to the outgoing document. */
   resetWorkspace: () => void
+  /** Close active network inspection. */
   closeNetworkInspection: () => void
+  /** Clear the current problem marker or location. */
   clearProblemLocation: () => void
+  /** Close the local document picker. */
   closeLocalDocuments: () => void
+  /** Reset the canvas viewport. */
   resetViewport: () => void
 }
 
@@ -61,6 +67,10 @@ export function useDocumentFacade({
 }: DocumentFacadeOptions) {
   const { markOpened, markSaved } = session
   const { request, reset, getSignal } = guard
+  /**
+   * Start a document session, mark its baseline saved, and reset state from the prior document.
+   * @param snapshot - Persisted snapshot applied by the load action.
+   */
   const onLoaded = useCallback(
     (snapshot: Parameters<typeof markSaved>[0]) => {
       markOpened()
@@ -81,6 +91,13 @@ export function useDocumentFacade({
       clearProblemLocation,
     ],
   )
+  /**
+   * Request draft authorization and dismiss the local document picker after specific guard cancellations.
+   * @param action - Document action to authorize.
+   * @param cancel - Optional callback for a cancelled request.
+   * @param signal - Optional lifetime signal for the requesting owner.
+   * @returns Immediate, deferred, or rejected admission status.
+   */
   const requestFileEdit = useCallback<RequestDocumentEdit>(
     (action, cancel, signal) =>
       request(
@@ -101,12 +118,21 @@ export function useDocumentFacade({
     onLoaded,
     onSaved: markSaved,
     requestDocumentEdit: requestFileEdit,
+    /**
+     * Submit a document operation under the active editor guard.
+     * @param operation - Operation with preparation and validation callbacks.
+     * @returns Promise for the committed or cancelled result.
+     */
     runDocumentOperation: operation =>
       runAuthorizedDocumentOperation(requestFileEdit, {
         ...operation,
         signal: operation.signal ? AbortSignal.any([operation.signal, getSignal()]) : getSignal(),
       }),
   })
+  /**
+   * Apply a saved document and reset state tied to the previous document.
+   * @param document - Document selected for loading.
+   */
   const applySavedDocument = (document: PersistedCanvasDocument) => {
     adapters.nodesRef.current = applyDocumentSnapshot(document, adapters.commitEdit, adapters)
     session.invalidateDocumentIdentity()
@@ -116,9 +142,14 @@ export function useDocumentFacade({
     clearProblemLocation()
   }
   const { handleNewCanvas, handleImportJson } = io
+  /** Create a blank document and reset the viewport after successful replacement. */
   const handleNewDocument = useCallback(() => {
     if (handleNewCanvas()) resetViewport()
   }, [handleNewCanvas, resetViewport])
+  /**
+   * Import the file input selection after draft authorization.
+   * @param event - Change event whose current target is the file input.
+   */
   const handleImportSelection = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
       const input = event.currentTarget

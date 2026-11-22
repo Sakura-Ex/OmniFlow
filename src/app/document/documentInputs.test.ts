@@ -23,6 +23,10 @@ import { useSettingsStore } from '@/features/settings/settings.store'
 import { saveDocumentRecovery } from '@/features/file-io/documentRecovery'
 vi.mock('@/features/calculation/calculationTransport', () => ({ requestCalculation: vi.fn() }))
 vi.mock('@/features/file-io/documentRecovery', () => ({
+  /**
+   * Resolve recovery persistence successfully.
+   * @returns A promise resolving to the saved status.
+   */
   saveDocumentRecovery: vi.fn(() => Promise.resolve('saved')),
 }))
 const initial = {
@@ -64,6 +68,7 @@ function Harness() {
   return createElement(
     'button',
     {
+      /** Expose the click handler on the test control. */
       onClick: () => {
         void handleCalculate()
       },
@@ -171,7 +176,15 @@ it('cancels recovery after a real cross-owner transaction fails and rolls back',
     candidate = structuredClone(before)
   candidate.environment.ticksPerSecond += 1
   const history = createHistory({
+    /**
+     * Capture document inputs from the test store.
+     * @returns Snapshot for later restoration.
+     */
     capture: () => captureDocumentSnapshot(useCanvasStore.getState()),
+    /**
+     * Restore the captured test state.
+     * @param snapshot - Fixture state to load or restore.
+     */
     restore: snapshot => {
       restoreSnapshot(snapshot)
       useCanvasStore.getState().setNodes(snapshot.nodes)
@@ -183,7 +196,13 @@ it('cancels recovery after a real cross-owner transaction fails and rolls back',
       applyDocumentSnapshot(candidate, history.commit, {
         setNodes: useCanvasStore.getState().setNodes,
         setEdges: useCanvasStore.getState().setEdges,
+        /**
+         * Pass fixture nodes through local file loading without normalization.
+         * @param node - Graph node being loaded.
+         * @returns The supplied node.
+         */
         normalizeCanvasNode: node => node,
+        /** Simulate a failure during document application. */
         resetSystemStats: () => {
           throw new Error('transaction interrupted')
         },
