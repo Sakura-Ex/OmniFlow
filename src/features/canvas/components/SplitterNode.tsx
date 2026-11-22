@@ -1,25 +1,21 @@
-import { translateDiagnostic } from '@/common/i18n/translateDiagnostic'
-import { categoryDisplayName } from '@/common/i18n/resourceLabels'
 import { t, useTranslation } from '@/common/i18n'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
 import { resolveCategoryDef } from '@/features/recipe/recipe.endpointNorm'
-import { Icon } from '@/common/components/Icon'
 import { useEffect, useMemo } from 'react'
-import { Handle, Position, useUpdateNodeInternals, type NodeProps } from 'reactflow'
-import { generateId } from '@/common/utils/id'
+import { useUpdateNodeInternals, type NodeProps } from 'reactflow'
 import { useNodeData } from '@/features/canvas/contexts/NodeDataContext'
-import { classNames } from '@/common/components/classNames'
 import styles from './SplitterNode.module.css'
 import { useNodeDisplayStore } from '@/features/settings/nodeDisplay.store'
 import { splitterGeometrySignature } from '../nodeGeometry'
-import { NodeFrame, NodeHeader, NodeResourceLayout } from './nodes/NodeFrame'
-import { NodeCategoryHeading, NodeResourceIdentity, NodeResourceRow } from './NodeResource'
+import { NodeFrame, NodeHeader } from './nodes/NodeFrame'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { UnitSystem } from '@/common/units/UnitSystem'
 import { defaultResourceUnit } from '@/common/units/defaults'
 import { buildUnitSuffix } from '@/features/resource-registry/registry.units'
 import { buildResourceId } from '@/common/utils/resourceId'
 import { formatOpExRate } from '@/common/utils/format'
+import { SplitterAdvancedEditor } from './SplitterAdvancedEditor'
+import { SplitterPortSections } from './SplitterPortSections'
 import { SplitterNodeDetails } from './SplitterNodeDetails'
 import { useSplitterDraft, type SplitterNodeDataWithThroughputs } from './useSplitterDraft'
 
@@ -40,28 +36,15 @@ export function SplitterNode({ id, data }: NodeProps<SplitterNodeDataWithThrough
   const entries = useGlobalResourceTable(state => state.entries)
   const environment = useSettingsStore(state => state.units)
   const units = useMemo(() => new UnitSystem(environment), [environment])
-  const {
-    advanced,
-    dirty,
-    error,
-    shown,
-    shownWeights,
-    normalized,
-    weightError,
-    change,
-    changeWeight,
-    setResource,
-    toggleAdvanced,
-    cancel,
-    save,
-  } = useSplitterDraft({ id, data, updateNodeData })
-  const category = resolveCategoryDef(shown.input.category, categories, overrides)
+  const draft = useSplitterDraft({ id, data, updateNodeData })
+  const category = resolveCategoryDef(draft.shown.input.category, categories, overrides)
   const handleSignature = splitterGeometrySignature(
-    shown.input.portId,
-    shown.outputs.map(output => output.portId),
+    draft.shown.input.portId,
+    draft.shown.outputs.map(output => output.portId),
     data.outputs.map(output => output.portId),
   )
   useEffect(() => updateNodeInternals(id), [id, handleSignature, updateNodeInternals])
+  const shown = draft.shown
   const resourceName =
     entries[buildResourceId(shown.input.category, shown.input.id)]?.displayName || shown.input.id
   const expression =
@@ -88,189 +71,28 @@ export function SplitterNode({ id, data }: NodeProps<SplitterNodeDataWithThrough
             resourceName={resourceName}
             suffix={suffix}
             rate={rate}
-            advanced={advanced}
-            onToggleAdvanced={toggleAdvanced}
+            advanced={draft.advanced}
+            onToggleAdvanced={draft.toggleAdvanced}
           />
         }
       />
-      <NodeResourceLayout className={styles.flow}>
-        <section className={styles.input}>
-          <h3>{t('canvas.inputs')}</h3>
-          <NodeCategoryHeading
-            as="div"
-            label={categoryDisplayName(category.id, category.displayName)}
-            color={category.themeColor}
+      <SplitterPortSections
+        data={data}
+        draft={draft}
+        category={category}
+        displayMode={displayMode}
+        resourceName={resourceName}
+        suffix={suffix}
+        rate={rate}
+      >
+        {draft.advanced && (
+          <SplitterAdvancedEditor
+            shown={shown}
+            change={draft.change}
+            setResource={draft.setResource}
           />
-          <NodeResourceRow
-            as="div"
-            mode={displayMode}
-            className={styles.inputPort}
-            title={t('canvas.throughput_limit_standard_unitss', {
-              p0: shown.input.category,
-              p1: shown.input.id,
-              p2: shown.capacity ?? t('canvas.unlimited'),
-            })}
-            identity={
-              <NodeResourceIdentity
-                name={resourceName || t('canvas.select_resource')}
-                title={`${resourceName} (${shown.input.id})`}
-              />
-            }
-            policy={
-              (displayMode === 'detailed' || shown.capacity !== null) && (
-                <span
-                  className={styles.capacity}
-                  title={`${t('canvas.throughput_limit')} ${shown.capacity === null ? t('canvas.unlimited') : `${rate(shown.capacity)} ${suffix}`}`}
-                >
-                  {t('canvas.throughput_limit')}{' '}
-                  {shown.capacity === null
-                    ? t('canvas.unlimited')
-                    : `${rate(shown.capacity)} ${suffix}`}
-                </span>
-              )
-            }
-            port={
-              <Handle
-                type="target"
-                position={Position.Left}
-                id={shown.input.portId}
-                className={styles.handle}
-              />
-            }
-          />
-        </section>
-        <section className={styles.output}>
-          <h3>{t('canvas.output_ratios')}</h3>
-          <div className={styles.branches}>
-            {shown.outputs.map((output, index) => (
-              <div className={styles.outputPort} key={output.portId}>
-                <label className={styles.ratioLabel}>
-                  <span>
-                    {t('canvas.branch')} {index + 1}
-                  </span>
-                  <input
-                    className="nodrag nopan"
-                    aria-label={t('canvas.branch_weight', { p0: index + 1 })}
-                    type="text"
-                    inputMode="decimal"
-                    aria-invalid={
-                      !(shownWeights[output.portId] ?? '0').trim() ||
-                      !Number.isFinite(Number(shownWeights[output.portId] ?? '0')) ||
-                      Number(shownWeights[output.portId] ?? '0') < 0 ||
-                      undefined
-                    }
-                    value={shownWeights[output.portId] ?? '0'}
-                    onChange={event => changeWeight(output.portId, event.target.value)}
-                    onKeyDown={event => {
-                      if (event.key === 'Escape') {
-                        event.preventDefault()
-                        event.stopPropagation()
-                        cancel()
-                      } else if (event.key === 'Enter') {
-                        event.preventDefault()
-                        event.stopPropagation()
-                        save()
-                      }
-                    }}
-                  />
-                </label>
-                {data.outputs.some(port => port.portId === output.portId) && (
-                  <Handle
-                    type="source"
-                    position={Position.Right}
-                    id={output.portId}
-                    className={styles.handle}
-                  />
-                )}
-              </div>
-            ))}
-          </div>
-        </section>
-      </NodeResourceLayout>
-      {advanced && (
-        <section
-          className={classNames(styles.editor, 'nodrag nowheel')}
-          aria-label={t('canvas.advanced_splitter_settings')}
-        >
-          <label>
-            {t('canvas.resource_category')}
-            <input
-              value={shown.input.category}
-              onChange={event => setResource('category', event.target.value)}
-            />
-          </label>
-          <label>
-            {t('canvas.resource_id')}
-            <input
-              value={shown.input.id}
-              onChange={event => setResource('id', event.target.value)}
-            />
-          </label>
-          <label>
-            {t('canvas.throughput_limit')}
-            <input
-              type="number"
-              min="0"
-              step="any"
-              placeholder={t('canvas.noLimit')}
-              value={shown.capacity ?? ''}
-              onChange={event =>
-                change({
-                  ...shown,
-                  capacity: event.target.value === '' ? null : Number(event.target.value),
-                })
-              }
-            />
-          </label>
-          <div className={styles.branchControls}>
-            {shown.outputs.map((output, index) => (
-              <button
-                type="button"
-                key={output.portId}
-                onClick={() =>
-                  change({
-                    ...shown,
-                    outputs: shown.outputs.filter(item => item.portId !== output.portId),
-                  })
-                }
-                aria-label={t('canvas.delete_branch', { p0: index + 1 })}
-              >
-                <Icon name="minus" size={13} /> {t('canvas.branch')} {index + 1}
-              </button>
-            ))}
-            <button
-              type="button"
-              onClick={() =>
-                change({
-                  ...shown,
-                  outputs: [...shown.outputs, { ...shown.input, portId: generateId(), ratio: 0 }],
-                })
-              }
-            >
-              <Icon name="plus" size={13} /> {t('canvas.branch')}
-            </button>
-          </div>
-          <p>{t('canvas.splitter_weight_help')}</p>
-        </section>
-      )}
-      {(dirty || advanced) && (
-        <footer className={classNames(styles.actions, 'nodrag nopan')}>
-          <span className={normalized.ok ? styles.total : styles.invalid}>
-            {normalized.ok ? t('canvas.weights_valid') : weightError}
-          </span>
-          <button type="button" onClick={cancel}>
-            {t('canvas.cancel')}
-          </button>
-          <button type="button" onClick={save}>
-            {t('canvas.save')}
-          </button>
-        </footer>
-      )}
-      {error && (
-        <p role="alert" className={styles.error}>
-          {translateDiagnostic(error)}
-        </p>
-      )}
+        )}
+      </SplitterPortSections>
     </NodeFrame>
   )
 }
