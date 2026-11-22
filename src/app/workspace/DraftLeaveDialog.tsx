@@ -17,12 +17,16 @@ export function DraftLeaveDialog({
   onCancel,
 }: {
   saving: boolean
+  /** Save the editor draft before proceeding with the queued action. */
   onSave: () => Promise<void>
+  /** Discard the editor draft and proceed with the queued action. */
   onDiscard: () => void
+  /** Keep editing and cancel the queued action. */
   onCancel: () => void
 }) {
   const { t } = useTranslation()
   const { ref, onCancel: cancel } = useModalDialog({
+    /** Treat dismissing the leave dialog like cancelling the queued action. */
     onRequestClose: () => {
       if (!saving) onCancel()
     },

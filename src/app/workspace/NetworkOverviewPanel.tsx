@@ -31,9 +31,18 @@ export function NetworkOverviewPanel({
   onFindProducer,
 }: {
   inspection: ReturnType<typeof useNetworkInspection>
+  /**
+   * Locate the canvas nodes represented by a network result.
+   * @param ids - Identifiers of network members to show.
+   */
   onLocate: (ids: string[]) => void
+  /** Restore the viewport from before network inspection. */
   onReturn: () => void
   canReturn: boolean
+  /**
+   * Find eligible recipe producers for a material port.
+   * @param address - Address of the port that needs a producer.
+   */
   onFindProducer: (address: RecipeSupplyAddress) => void
 }) {
   const { t } = useTranslation()
@@ -50,6 +59,11 @@ export function NetworkOverviewPanel({
         previous.focus({ preventScroll: true })
     }
   }, [])
+  /**
+   * Resolve the display name of a network member.
+   * @param id - Canvas node identifier.
+   * @returns Recipe machine name, node label, or node identifier in fallback order.
+   */
   const name = (id: string) =>
     recipes[id]?.machine_name || nodes.find(node => node.id === id)?.data.label || id
   return (

@@ -41,6 +41,7 @@ export function BatchEndpointModesEditor({
   getDocumentIdentity,
 }: {
   selection: string
+  /** Read the active document session token. */
   getDocumentIdentity: () => unknown
 }) {
   const { t } = useTranslation(),
@@ -101,6 +102,11 @@ export function BatchEndpointModesEditor({
   const session = edit && (dirty || matches) ? edit : null
   const preview = session?.preview
   const conflict = dirty && !matches
+  /**
+   * Resolve the display name for a skipped endpoint.
+   * @param nodeId - Skipped node identifier.
+   * @returns Recipe or node label, with the node identifier as fallback.
+   */
   const skippedName = (nodeId: string) => {
     const node = session?.input.nodes.find(item => item.id === nodeId)
     const label =
@@ -133,11 +139,16 @@ export function BatchEndpointModesEditor({
               : 'workspace.otherNode',
     )
   }
+  /** Discard the current draft and reload eligible endpoints from the canvas. */
   const reload = () => {
     setEdit(null)
     setError(null)
     setApplied(null)
   }
+  /**
+   * Change the mode in the batch editor draft.
+   * @param value - Mode chosen for the selected endpoints.
+   */
   const changeMode = (value: string) => {
     if (!value) {
       reload()
@@ -157,6 +168,10 @@ export function BatchEndpointModesEditor({
     setError(null)
     setApplied(null)
   }
+  /**
+   * Apply the prepared endpoint updates after validating the original selection.
+   * @returns Whether the endpoint mode changes were accepted.
+   */
   const save = () => {
     if (!preview?.targets.length) {
       setError('invalid')

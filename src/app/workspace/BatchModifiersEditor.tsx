@@ -46,6 +46,7 @@ export function BatchModifiersEditor({
   getDocumentIdentity,
 }: {
   selection: string
+  /** Read the active document session token. */
   getDocumentIdentity: () => unknown
 }) {
   const { t } = useTranslation(),
@@ -116,11 +117,16 @@ export function BatchModifiersEditor({
         ? [...new Map(outputResources.map(port => [port.id, port])).values()]
         : outputResources,
     )
+  /** Refresh the batch modifier draft from the active selection. */
   const reload = () => {
     setEdit(null)
     setFailure(null)
     setApplied(null)
   }
+  /**
+   * Apply an edit to the local modifier draft.
+   * @param action - Requested modifier edit.
+   */
   const change = (action: ModifierAdditionAction) => {
     const captured = session?.input ?? structuredClone(input),
       owner = session?.identity ?? identity
@@ -135,6 +141,10 @@ export function BatchModifiersEditor({
     setFailure(null)
     setApplied(null)
   }
+  /**
+   * Commit the modifier changes after revalidating the batch.
+   * @returns Whether the modifier changes were accepted.
+   */
   const save = () => {
     if (!preview?.targets.length || session?.error) {
       setFailure({ reason: 'invalid' })
@@ -155,6 +165,11 @@ export function BatchModifiersEditor({
     return true
   }
   useEditorDraft({ dirty, save, discard: reload })
+  /**
+   * Resolve the display name shown beside a skipped modifier update.
+   * @param id - Skipped node identifier.
+   * @returns Recipe machine name, node label, or node identifier in fallback order.
+   */
   const skippedName = (id: string) =>
     session?.input.recipes[id]?.machine_name ||
     session?.input.nodes.find(node => node.id === id)?.data.label ||

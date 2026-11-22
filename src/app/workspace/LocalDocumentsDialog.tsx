@@ -26,9 +26,22 @@ export function LocalDocumentsDialog({
   onClose,
 }: {
   mode: LocalDocumentsMode
+  /**
+   * Save the current document under a local name.
+   * @param name - Name to display in the local document picker.
+   * @returns Promise that settles after saving.
+   */
   onSaveAs: (name: string) => Promise<void>
+  /**
+   * Load the chosen local document.
+   * @param id - Local persistence record identifier.
+   * @param signal - Signal that is aborted when the request stops being current.
+   * @returns Promise that resolves to whether the document was opened.
+   */
   onOpen: (id: string, signal?: AbortSignal) => Promise<boolean>
+  /** Load the standalone saved document slot. */
   onOpenSavedSlot?: () => boolean
+  /** Close the local document picker. */
   onClose: () => void
 }) {
   const { t, locale } = useTranslation()
@@ -41,6 +54,10 @@ export function LocalDocumentsDialog({
   const [loading, setLoading] = useState(mode !== 'saveAs')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  /**
+   * Read local document records for display in the picker.
+   * @returns Promise that settles after the current list request has published its result.
+   */
   const readRecords = () => {
     const state = lifetime.current,
       read = ++state.read
@@ -74,16 +91,26 @@ export function LocalDocumentsDialog({
   }, [mode])
   // Invalidate the task and abort opening before modal cleanup restores the trigger.
   const { ref: dialog, onCancel } = useModalDialog({
+    /** Close the dialog through the current operation’s dismissal rules. */
     onRequestClose: () => {
       if (!lifetime.current.busy) onClose()
     },
   })
+  /**
+   * Run a dialog action while preventing concurrent requests.
+   * @param action - Operation on the selected local document.
+   * @returns Promise that settles after the action and the dialog status update.
+   */
   const run = async (action: (current: () => boolean) => void | Promise<void>) => {
     const state = lifetime.current
     if (!state.active || state.busy) return
     state.busy = true
     const operation = ++state.operation
     ++state.read
+    /**
+     * Check whether an asynchronous dialog operation is still current.
+     * @returns Whether the dialog is active and the operation token still matches.
+     */
     const current = () => state.active && operation === state.operation
     setBusy(true)
     setError('')
@@ -107,6 +134,11 @@ export function LocalDocumentsDialog({
       : records
   const selected = visible.find(record => record.id === selectedId)
   const validName = name.trim().length > 0 && name.trim().length <= 200
+  /**
+   * Format a persisted document timestamp for the current locale.
+   * @param value - Persisted timestamp.
+   * @returns Localized date and time.
+   */
   const date = (value: string) => new Date(value).toLocaleString(locale)
   return (
     <dialog

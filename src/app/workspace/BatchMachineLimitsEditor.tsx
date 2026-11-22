@@ -42,6 +42,7 @@ export function BatchMachineLimitsEditor({
   getDocumentIdentity,
 }: {
   selection: string
+  /** Read the active document session token. */
   getDocumentIdentity: () => unknown
 }) {
   const { t } = useTranslation()
@@ -99,11 +100,16 @@ export function BatchMachineLimitsEditor({
     (!draft.amount.trim() || !Number.isFinite(Number(draft.amount)) || Number(draft.amount) < 0)
   const value = draft.mode === 'unlimited' ? null : Number(draft.amount)
   const conflict = dirty && !matches
+  /** Refresh selected machine constraints and discard pending edits. */
   const reload = () => {
     setEdit(null)
     setError(null)
     setApplied(null)
   }
+  /**
+   * Attempt to commit the draft machine limits.
+   * @returns Whether the draft was accepted.
+   */
   const save = (): boolean => {
     if (!preview || invalid || !draft.mode) {
       setError('invalid')
@@ -127,6 +133,10 @@ export function BatchMachineLimitsEditor({
     return true
   }
   useEditorDraft({ dirty, save, discard: reload })
+  /**
+   * Update the draft machine limits.
+   * @param next - Next batch machine limit draft.
+   */
   const set = (next: LimitDraft) => {
     setEdit({ identity: session.identity, preview, draft: next })
     setApplied(null)

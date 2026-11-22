@@ -106,6 +106,10 @@ function props() {
     onEdgesChange: vi.fn(),
     onNodeDragStart: vi.fn(),
     onConnect: vi.fn(),
+    /**
+     * Accept the fixture connection so the test can exercise canvas interaction.
+     * @returns True to permit the connection.
+     */
     isValidConnection: vi.fn(() => true),
     onEdgeDoubleClick: vi.fn<SceneProps['onEdgeDoubleClick']>(),
     onCanvasClick: vi.fn(),

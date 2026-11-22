@@ -33,6 +33,7 @@ type CanvasSceneProps = Required<
   nodes: GraphNode[]
   edges: Edge[]
   groups: NodeGroup[]
+  /** Handle a click on empty canvas space. */
   onCanvasClick: () => void
   networkInspector: ComponentProps<typeof NetworkInspectorProvider>['value']
   planning: ComponentProps<typeof PlanningEditorProvider>['value']
@@ -42,6 +43,7 @@ type CanvasSceneProps = Required<
   endpointEditor: ComponentProps<typeof EndpointEditorProvider>['value']
   nodeData: ComponentProps<typeof NodeDataProvider>['value']
   loadedGraphToFit: GraphNode[] | null
+  /** Acknowledge completion of viewport fitting for a loaded graph. */
   onLoadedGraphFitted: () => void
   onUpdateNodeInternalsReady: ComponentProps<typeof UpdateInternalsBridge>['onReady']
 }

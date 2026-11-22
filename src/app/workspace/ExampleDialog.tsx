@@ -14,7 +14,13 @@ export function ExampleDialog({
   onClose,
   onLoad,
 }: {
+  /** Close the example picker. */
   onClose: () => void
+  /**
+   * Load the requested example document.
+   * @param id - Identifier of an example document.
+   * @returns Whether the example loaded successfully.
+   */
   onLoad: (id: string) => boolean
 }) {
   const { t } = useTranslation()
@@ -22,6 +28,7 @@ export function ExampleDialog({
   const [selectedId, setSelectedId] = useState<string>(EXAMPLE_DOCUMENTS[0]?.id ?? '')
   const [error, setError] = useState('')
   const selected = EXAMPLE_DOCUMENTS.find(example => example.id === selectedId)
+  /** Load the selected example and close the dialog after a successful load. */
   const load = () => {
     if (!selected) return
     setError('')

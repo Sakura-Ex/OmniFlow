@@ -19,7 +19,12 @@ export function BatchSelectionEditor({
   request,
 }: {
   selection: string
+  /** Read the active document session token. */
   getDocumentIdentity: () => unknown
+  /**
+   * Request draft authorization before applying a selection edit.
+   * @param action - Action awaiting draft authorization.
+   */
   request: (action: () => void) => void
 }) {
   const { t } = useTranslation()

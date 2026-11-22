@@ -25,6 +25,11 @@ import { useDocumentEdit } from '@/common/components/DocumentEditContext'
 import { applyConstraintTrial, captureTrialInput, isTrialInputCurrent } from './trialDocument'
 import styles from './ConstraintTrialDialog.module.css'
 
+/**
+ * Subscribe to document input changes relevant to a constraint trial.
+ * @param listener - Listener to notify when inputs change.
+ * @returns Unsubscribe callback for all observed stores.
+ */
 const subscribeInputs = (listener: () => void) => {
   const dispose = [
     useCanvasStore.subscribe(listener),
@@ -48,6 +53,7 @@ export function ConstraintTrialDialog({
 }: {
   limitId?: string
   request: RequestDocumentEdit
+  /** Close the constraint trial dialog. */
   onClose: () => void
 }) {
   const { t, locale } = useTranslation()
@@ -118,14 +124,29 @@ export function ConstraintTrialDialog({
   const choice = prepared.choices.find(item => item.id === choiceId)
   const unit =
     choice?.unit === 'operating_equivalent' ? t('problem.equivalentMachines') : choice?.unit
+  /**
+   * Resolve the display name of a node in the trial results.
+   * @param id - Canvas node identifier.
+   * @returns Recipe machine name, node label, or node identifier in fallback order.
+   */
   const name = (id: string) =>
     input.recipes[id]?.machine_name || input.nodes.find(node => node.id === id)?.data.label || id
+  /**
+   * Determine the objective sign used when displaying a node's result.
+   * @param id - Node identifier in the trial objectives.
+   * @returns Minus one for objectives whose coefficients are all non-positive, otherwise one.
+   */
   const objectiveSign = (id: string) =>
     prepared.model?.request.objectives
       .find(item => item.id === id)
       ?.coefficients.every(term => term.value <= 0)
       ? -1
       : 1
+  /**
+   * Resolve the trial target’s display label.
+   * @param id - Trial target identifier.
+   * @returns Label for the objective or boundary target, with the identifier as fallback.
+   */
   const targetName = (id: string) => {
     const objective = prepared.model?.request.objectives.find(item => item.id === id)
     const terms =
@@ -150,8 +171,14 @@ export function ConstraintTrialDialog({
   // Invalidate both owner requests before releasing the modal and restoring focus.
   const { ref: dialog, onCancel } = useModalDialog({
     onRequestClose: onClose,
+    /**
+     * Restore focus after closing the trial dialog.
+     * @param previous - Element focused before the dialog opened.
+     * @returns Previous focus target if focus restoration is enabled, otherwise null.
+     */
     restoreFocus: previous => (restoreFocus.current ? previous : null),
   })
+  /** Cancel the current trial and discard its pending result. */
   const cancel = () => {
     lifecycle.current.generation++
     lifecycle.current.controller?.abort()
@@ -175,6 +202,10 @@ export function ConstraintTrialDialog({
     completeQueue &&
     (!choiceId || pendingValid),
   )
+  /**
+   * Submit a trial against the captured document inputs.
+   * @returns Promise that settles after the trial completes or is cancelled.
+   */
   const run = async () => {
     if (!valid || !current) return
     const token = ++lifecycle.current.generation
@@ -192,7 +223,16 @@ export function ConstraintTrialDialog({
         mode: searchCombinations ? 'combinations' : 'joint',
         requestPrefix: generateId(),
         budgetMs: 10000,
+        /**
+         * Check whether the trial still owns the pending calculation.
+         * @returns Whether the request generation and captured document inputs still match.
+         */
         isCurrent: () => token === lifecycle.current.generation && isTrialInputCurrent(input),
+        /**
+         * Calculate the submitted trial using its captured conditions.
+         * @param submitted - Trial calculation input.
+         * @returns Promise for the solver response under the trial's abort signal.
+         */
         solve: submitted => requestCalculation(submitted, { signal: abort.signal }),
       })
       if (token === lifecycle.current.generation) setResult(outcome)
@@ -212,6 +252,7 @@ export function ConstraintTrialDialog({
       candidate: after.find(next => next.nodeId === item.nodeId)?.quantities ?? null,
     }))
   }, [prepared.model, result, candidate])
+  /** Commit the proposed change when the trial result is current. */
   const apply = () => {
     const generation = lifecycle.current.generation
     request(
@@ -244,6 +285,11 @@ export function ConstraintTrialDialog({
     )
   }
   const formatter = createQuantityFormatter(locale)
+  /**
+   * Format a numeric value for the trial dialog’s locale.
+   * @param value - Trial value to render.
+   * @returns Localized number or a dash for a missing value.
+   */
   const number = (value: number | null | undefined) => (value == null ? '—' : formatter(value))
   return (
     <dialog
@@ -417,6 +463,11 @@ export function ConstraintTrialDialog({
             <tbody>
               {result.trials.map((entry, index) => {
                 const comparison = entry.objectives.find(item => item.id === result.objectiveId)
+                /**
+                 * Format the available trial score for display.
+                 * @param value - Score value, which may be unavailable.
+                 * @returns Localized score with its sign adjusted to the displayed objective direction.
+                 */
                 const score = (value: number | null | undefined) =>
                   number(value == null ? null : value * objectiveSign(result.objectiveId))
                 return (
@@ -530,6 +581,11 @@ export function ConstraintTrialDialog({
                         'utilization',
                       ] as const
                     ).map(metric => {
+                      /**
+                       * Format an optional comparison value for display.
+                       * @param value - Numeric value, when available.
+                       * @returns Formatted metric, with a dash for a missing value.
+                       */
                       const display = (value: number | null | undefined) =>
                         value == null
                           ? '—'

@@ -36,9 +36,21 @@ export function ClipboardPasteDialog(props: ClipboardPasteReview) {
   const { t } = useTranslation()
   const { ref, onCancel: handleCancel } = useModalDialog({
     onRequestClose: props.onCancel,
+    /**
+     * Choose the initial focus target in the paste review dialog.
+     * @param dialog - Mounted dialog element.
+     * @returns First footer button, or null when there is no footer button.
+     */
     initialFocus: dialog => dialog.querySelector<HTMLButtonElement>('footer button'),
   })
   const { plan, choices, resolved, error, changed, onChange, onConfirm, onCancel } = props
+  /**
+   * Render the fields used to compare conflicting clipboard definitions.
+   * @param value - Definition value from the clipboard or current document.
+   * @param environment - Unit snapshot providing symbols for derived expressions.
+   * @param kind - Kind of definition being compared.
+   * @returns A definition list with the shared fields and any unit-specific settings.
+   */
   const definition = (
     value: UnitDefinition | PrefixDefinition,
     environment: UnitSnapshot,
