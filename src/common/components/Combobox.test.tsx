@@ -4,7 +4,20 @@ import { act, useState } from 'react'
 import { button, change, click, key, mount, required } from '../../../tests/helpers/reactDom'
 import { Combobox } from './Combobox'
 import styles from './Combobox.module.css'
-vi.mock('@/common/i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
+vi.mock('@/common/i18n', () => ({
+  /**
+   * Supply a deterministic translator for the rendered fixture.
+   * @returns Translation fixture with a stable translation function.
+   */
+  useTranslation: () => ({
+    /**
+     * Expose translation keys and fixture substitutions for assertions.
+     * @param key - Translation key used by the component.
+     * @returns Deterministic text derived from the translation key.
+     */
+    t: (key: string) => key,
+  }),
+}))
 const options = [
   { value: 'disabled', label: 'Disabled', disabled: true },
   { value: 'supplier', label: 'Supplier' },
