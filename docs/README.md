@@ -36,3 +36,7 @@ Keep documentation focused on usage, contracts, decisions and unresolved limits.
 - [文件、剪贴板、恢复与配方库的回归测试](testing/documents.md)
 - [工作区命令、编辑和视图的回归测试](testing/workspace.md)
 - [按功能选择回归测试](testing/README.md)
+
+- [1.0.0 文档保存与重建](architecture/document-format.md)
+- [配方包与本机库](architecture/recipe-library.md)
+- [系统分层与数据流](architecture/system-overview.md)
