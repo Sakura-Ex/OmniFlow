@@ -89,8 +89,10 @@ export function BatchModifiersEditor({
     conflict = dirty && !matches
   const definition = session ? getModifierById(session.action.modifierId) : null
   const outputResources = useMemo(() => {
-    const outputs = (preview?.targets ?? []).flatMap(target => {
-      const recipe = session!.input.recipes[target.nodeId]
+    if (!session?.preview) return []
+    const outputs = session.preview.targets.flatMap(target => {
+      const recipe = session.input.recipes[target.nodeId]
+      if (!recipe) throw new Error(`Missing previewed recipe: ${target.nodeId}`)
       return [
         ...(recipe.base_outputs ?? recipe.outputs),
         ...(recipe.base_utility_outputs ?? []),
@@ -108,7 +110,7 @@ export function BatchModifiersEditor({
     return [
       ...new Map(relevant.map(port => [buildResourceId(port.category, port.id), port])).values(),
     ]
-  }, [preview, session, definition])
+  }, [session, definition])
   const card =
     definition &&
     patchModifierSchemaWithNodeResources(
@@ -146,12 +148,12 @@ export function BatchModifiersEditor({
    * @returns Whether the modifier changes were accepted.
    */
   const save = () => {
-    if (!preview?.targets.length || session?.error) {
+    if (!session?.preview?.targets.length || session.error) {
       setFailure({ reason: 'invalid' })
       return false
     }
-    const result = commitModifierAddition(preview, {
-      identity: session!.identity,
+    const result = commitModifierAddition(session.preview, {
+      identity: session.identity,
       getDocumentIdentity,
       commit,
     })
@@ -206,12 +208,10 @@ export function BatchModifiersEditor({
               }}
               options={[
                 { value: '', label: t('batchModifier.choose') },
-                ...listModifiers().map(modifier => ({
-                  value: modifier.id,
-                  label: modifierNameKeys[modifier.id]
-                    ? t(modifierNameKeys[modifier.id]!)
-                    : modifier.name,
-                })),
+                ...listModifiers().map(modifier => {
+                  const key = modifierNameKeys[modifier.id]
+                  return { value: modifier.id, label: key ? t(key) : modifier.name }
+                }),
               ]}
             />
           </label>

@@ -173,12 +173,12 @@ export function BatchEndpointModesEditor({
    * @returns Whether the endpoint mode changes were accepted.
    */
   const save = () => {
-    if (!preview?.targets.length) {
+    if (!session?.preview?.targets.length) {
       setError('invalid')
       return false
     }
-    const result = commitEndpointModeBatch(preview, {
-      identity: session!.identity,
+    const result = commitEndpointModeBatch(session.preview, {
+      identity: session.identity,
       getDocumentIdentity,
       commit,
     })
