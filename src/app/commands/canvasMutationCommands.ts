@@ -9,14 +9,23 @@ interface CanvasMutationBindings {
   nodes: readonly GraphNode[]
   edges: readonly Edge[]
   request: RequestDocumentEdit
+  /** Delete selected nodes and edges from the canvas. */
   handleDeleteSelected: () => void
+  /** Delete the selected nodes and their incident edges. */
   handleDeleteSelectedNodes: () => void
+  /** Delete only the selected edges. */
   handleDeleteSelectedEdges: () => void
+  /** Fill in eligible connections among selected nodes. */
   handleAutoFillSelected: () => void
+  /** Clear the current canvas. */
   handleClear: () => void
+  /** Ask for confirmation before replacing the document. */
   confirmReplace: () => boolean
+  /** Advance the session identity so stale operations are rejected. */
   invalidateDocumentIdentity: () => void
+  /** Cancel pending draft leave requests. */
   resetGuard: () => void
+  /** Clear workspace state tied to the document being replaced. */
   resetWorkspace: () => void
 }
 
@@ -25,6 +34,11 @@ interface CanvasMutationBindings {
  * @returns Five bound commands; Clear remains an undoable edit of the current document.
  */
 export function createCanvasMutationCommands(bindings: CanvasMutationBindings) {
+  /**
+   * Wrap a canvas mutation in the draft leave guard.
+   * @param action - Mutation to invoke after authorization.
+   * @returns Command callback that requests draft authorization.
+   */
   const guarded = (action: () => void) => () => {
     bindings.request(action)
   }

@@ -20,6 +20,10 @@ interface ViewBindings {
   onParameterScan?: Command['run']
   onToggleResults?: Command['run']
   onToggleEdgeLabels?: Command['run']
+  /**
+   * Set the node information shown on the canvas.
+   * @param mode - Node display detail mode.
+   */
   onSelectNodeDisplay?: (mode: NodeDisplayMode) => void
 }
 

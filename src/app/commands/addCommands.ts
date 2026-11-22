@@ -2,10 +2,15 @@ import type { Command } from './command'
 
 /** Existing creation owners retain node, recipe and snapshot responsibilities. */
 interface AddBindings {
+  /** Add a furnace recipe node. */
   handleAddFurnace: () => void
+  /** Add a source endpoint. */
   handleAddSource: () => void
+  /** Add a target endpoint. */
   handleAddTarget: () => void
+  /** Add a splitter node. */
   handleAddSplitter: () => void
+  /** Add a custom recipe node. */
   handleAddCustomRecipe: () => void
 }
 

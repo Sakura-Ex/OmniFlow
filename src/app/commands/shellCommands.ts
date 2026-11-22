@@ -4,12 +4,19 @@ import type { Command } from './command'
 interface ShellBindings {
   objects: boolean
   properties: boolean
+  /** Toggle the Objects panel. */
   toggleObjects?: () => void
+  /** Toggle the Properties panel. */
   toggleProperties?: () => void
+  /** Display the keyboard shortcut reference. */
   openShortcuts?: () => void
+  /** Display the product guide. */
   openGuide?: () => void
+  /** Display product information. */
   openAbout?: () => void
+  /** Open the application settings. */
   openSettings: () => void
+  /** Calculate the current graph. */
   calculate: () => Promise<void>
   isCalculating: boolean
 }

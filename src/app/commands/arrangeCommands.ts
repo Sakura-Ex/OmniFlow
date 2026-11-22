@@ -26,8 +26,21 @@ export function selectedArrangeGroup(nodes: readonly GraphNode[], groups: readon
 interface ArrangeBindings {
   nodes: readonly GraphNode[]
   groups: readonly NodeGroup[]
+  /**
+   * Apply an alignment or distribution action.
+   * @param action - Requested manual arrangement.
+   */
   onManualLayout?: (action: ManualLayoutAction) => void
+  /**
+   * Lay out the production graph along the specified axis.
+   * @param direction - Flow direction.
+   * @param byGroup - Whether to use the document groups in layout.
+   */
   onProductionLayout?: (direction: ProductionLayoutDirection, byGroup?: boolean) => void
+  /**
+   * Run a group command against the current selection.
+   * @param action - Requested group action.
+   */
   onGroup?: (action: MenuGroupAction) => void
 }
 
@@ -38,6 +51,13 @@ interface ArrangeBindings {
 export function createArrangeCommands(bindings: ArrangeBindings) {
   const count = bindings.nodes.filter(node => node.selected).length
   const hasGroup = Boolean(selectedArrangeGroup(bindings.nodes, bindings.groups))
+  /**
+   * Build a production layout command with graph availability checks.
+   * @param direction - Flow direction.
+   * @param labelKey - Translation key for the menu item.
+   * @param byGroup - Whether to use the document groups in layout.
+   * @returns Menu command for the selected layout mode.
+   */
   const production = (
     direction: ProductionLayoutDirection,
     labelKey: Command['labelKey'],
@@ -54,6 +74,12 @@ export function createArrangeCommands(bindings: ArrangeBindings) {
             : bindings.onProductionLayout?.(direction)
       : undefined,
   })
+  /**
+   * Build a manual layout command with a selection availability check.
+   * @param action - Requested alignment or distribution.
+   * @param labelKey - Translation key for the menu item.
+   * @returns Menu command for the selected arrangement.
+   */
   const manual = (action: ManualLayoutAction, labelKey: Command['labelKey']): Command => ({
     id: `arrange.${action}`,
     labelKey,
@@ -61,6 +87,12 @@ export function createArrangeCommands(bindings: ArrangeBindings) {
     enabled: count >= (action === 'horizontal' || action === 'vertical' ? 3 : 2),
     run: bindings.onManualLayout ? () => bindings.onManualLayout?.(action) : undefined,
   })
+  /**
+   * Build a group command with a selection availability check.
+   * @param action - Requested group action.
+   * @param labelKey - Translation key for the menu item.
+   * @returns Menu command for the selected group action.
+   */
   const group = (action: MenuGroupAction, labelKey: Command['labelKey']): Command => ({
     id: `arrange.${action}`,
     labelKey,

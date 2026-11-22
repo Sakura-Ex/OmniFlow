@@ -5,7 +5,9 @@ import { canvasShortcuts } from './shortcutMetadata'
 /** History remains owned by useUndoRedo; bindings share its availability and draft entry. */
 interface HistoryBindings {
   request: RequestDocumentEdit
+  /** Restore the previous committed document state. */
   undo: () => void
+  /** Restore the next document state after an undo. */
   redo: () => void
   canUndo: boolean
   canRedo: boolean
@@ -16,6 +18,11 @@ interface HistoryBindings {
  * @returns Commands shared by menu presentation and keyboard dispatch.
  */
 export function createHistoryCommands(bindings: HistoryBindings) {
+  /**
+   * Wrap a history action in the draft leave guard.
+   * @param action - Undo or redo action.
+   * @returns Command callback that requests authorization before running the history action.
+   */
   const guarded = (action: () => void) => () => {
     bindings.request(action)
   }

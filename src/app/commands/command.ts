@@ -16,6 +16,10 @@ export interface Command {
   checked?: boolean
   radio?: boolean
   groupLabelKey?: UiTranslationKey
+  /**
+   * Execute the command.
+   * @returns A completion promise for asynchronous commands.
+   */
   run?: () => void | Promise<void>
 }
 

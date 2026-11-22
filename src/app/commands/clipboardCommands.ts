@@ -7,9 +7,13 @@ import { canvasShortcuts } from './shortcutMetadata'
 interface ClipboardBindings {
   nodes: readonly GraphNode[]
   request: RequestDocumentEdit
+  /** Copy the selection to the clipboard. */
   handleCopy: () => Promise<unknown>
+  /** Cut the selection after copying it to the clipboard. */
   handleCut: () => Promise<void>
+  /** Read clipboard content and begin pasting it into the canvas. */
   handlePaste: () => Promise<void>
+  /** Duplicate the current selection on the canvas. */
   handleDuplicate: () => void
 }
 
@@ -18,6 +22,11 @@ interface ClipboardBindings {
  * @returns Four commands shared by menu presentation and keyboard dispatch.
  */
 export function createClipboardCommands(bindings: ClipboardBindings) {
+  /**
+   * Wrap a clipboard mutation in the draft leave guard.
+   * @param action - Clipboard action to invoke after authorization.
+   * @returns Command callback that requests authorization and starts the clipboard action.
+   */
   const guarded = (action: () => void | Promise<void>) => () => {
     bindings.request(() => {
       void action()
@@ -30,6 +39,7 @@ export function createClipboardCommands(bindings: ClipboardBindings) {
       id: 'edit.copy',
       icon: 'copy',
       enabled: hasSelectedNodes,
+      /** Start copying the selection to the clipboard. */
       run: async () => {
         await bindings.handleCopy()
       },

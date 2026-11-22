@@ -18,6 +18,10 @@ type UseKeyboardShortcutsParams = {
  */
 export function useKeyboardShortcuts({ commands, isEditing }: UseKeyboardShortcutsParams) {
   useEffect(() => {
+    /**
+     * Dispatch the command bound to a matching keyboard shortcut.
+     * @param e - Document keydown event.
+     */
     const onKeyDown = (e: KeyboardEvent) => {
       // Native dialogs block pointer/focus access, but key events still reach window.
       if (

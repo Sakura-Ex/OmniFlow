@@ -6,6 +6,10 @@ import type { Command } from './command'
 export interface FileCommandBindings {
   request: RequestDocumentEdit
   newDocument?: Command['run']
+  /**
+   * Open the local documents dialog for the requested task.
+   * @param mode - Dialog mode for opening or saving a document.
+   */
   openLocalDocuments?: (mode: LocalDocumentsMode) => void
   save?: Command['run']
   importJson?: Command['run']
@@ -20,6 +24,11 @@ export interface FileCommandBindings {
  * @returns Ordered File entries, including separators and the unavailable extraction action.
  */
 export function createFileCommands(bindings: FileCommandBindings): readonly (Command | null)[] {
+  /**
+   * Defer a file action until the editor authorizes leaving its draft.
+   * @param action - File action to authorize.
+   * @returns Command callback that submits the action to the guard.
+   */
   const guarded = (action: Command['run']): Command['run'] =>
     action
       ? () => {
@@ -28,6 +37,11 @@ export function createFileCommands(bindings: FileCommandBindings): readonly (Com
           })
         }
       : undefined
+  /**
+   * Build a guarded command callback for opening the local documents dialog.
+   * @param mode - Dialog mode for opening or saving a document.
+   * @returns Guarded command callback, if local document handling is available.
+   */
   const openLocal = (mode: LocalDocumentsMode) =>
     bindings.openLocalDocuments ? guarded(() => bindings.openLocalDocuments?.(mode)) : undefined
   return [
