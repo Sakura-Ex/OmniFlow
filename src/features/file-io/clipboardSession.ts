@@ -210,6 +210,13 @@ export class ClipboardSession<TIdentity, TSnapshot> {
   }
 }
 
+/** Read the text clipboard methods available in the current browser context.
+ * @returns Browser-owned clipboard, with independently optional read and write capabilities.
+ */
+export function systemClipboard(): Partial<Pick<Clipboard, 'readText' | 'writeText'>> | undefined {
+  return navigator.clipboard
+}
+
 /** Serialises system clipboard writes even when the command hook remounts. */
 export class ClipboardWriter {
   private pending: Promise<boolean> | null = null
@@ -219,10 +226,15 @@ export class ClipboardWriter {
    * @returns Whether the system clipboard accepted the write.
    */
   write(payload: PersistedCanvasDocument): Promise<boolean> {
+    /**
+     * Serialize the payload to the browser clipboard when the browser allows writing.
+     * @returns Whether the system clipboard write succeeded.
+     */
     const write = async () => {
       try {
-        if (!navigator.clipboard?.writeText) return false
-        await navigator.clipboard.writeText(JSON.stringify(payload))
+        const clipboard = systemClipboard()
+        if (!clipboard?.writeText) return false
+        await clipboard.writeText(JSON.stringify(payload))
         return true
       } catch (error) {
         console.warn('clipboard write failed', error)

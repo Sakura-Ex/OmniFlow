@@ -95,7 +95,15 @@ function Harness({
     setNodes: canvas.setNodes,
     setEdges: canvas.setEdges,
     commitEdit: history.commitEdit,
+    /**
+     * Delete the selected graph in one undoable history edit.
+     * @returns {void} Applies the edit through the fixture history.
+     */
     onDeleteSelected: () => history.commitEdit(() => useCanvasStore.getState().deleteSelected()),
+    /**
+     * Read the active fixture document identity at the time of the clipboard operation.
+     * @returns The current fixture document identity.
+     */
     getDocumentIdentity: () => currentIdentity.current,
     requestDocumentEdit,
     runDocumentOperation,
@@ -128,6 +136,10 @@ it.each(['rejected', 'unavailable'] as const)(
     vi.stubGlobal('navigator', {
       clipboard: {
         writeText: failure === 'rejected' ? writeText : undefined,
+        /**
+         * Return clipboard text captured before the latest internal copy.
+         * @returns A promise resolving to the older clipboard text.
+         */
         readText: () => Promise.resolve(oldText),
       },
     })
@@ -266,6 +278,10 @@ it.each([false, true])(
     view.render(<Harness documentIdentity={{}} />)
     vi.stubGlobal('navigator', {
       clipboard: {
+        /**
+         * Supply fixture clipboard text or simulate a denied browser read.
+         * @returns A promise that resolves to fixture text or rejects when read access is denied.
+         */
         readText: () => (readFails ? Promise.reject(new Error('denied')) : Promise.resolve(text)),
       },
     })
@@ -322,7 +338,15 @@ it('serializes an earlier copy before a later cut so neither system nor fallback
   expect(
     fixtureValue(readCanvasDocument(JSON.parse(systemText)).document.domain.recipes.r).machine_name,
   ).toBe('Newer cut')
-  vi.stubGlobal('navigator', { clipboard: { readText: () => Promise.reject(new Error('denied')) } })
+  vi.stubGlobal('navigator', {
+    clipboard: {
+      /**
+       * Simulate a browser read denial to exercise clipboard fallback.
+       * @returns A rejected promise that represents denied access.
+       */
+      readText: () => Promise.reject(new Error('denied')),
+    },
+  })
   click(button('Paste'))
   await act(async () => {
     await fixtureValue(commands.mock.lastCall)[0]
@@ -343,6 +367,10 @@ it('invalidates a pending paste on unmount before it can write the shared stores
   let finish!: (value: string) => void
   vi.stubGlobal('navigator', {
     clipboard: {
+      /**
+       * Pause the clipboard read until the test explicitly releases it.
+       * @returns A promise that resolves when the test supplies clipboard text.
+       */
       readText: () =>
         new Promise<string>(resolve => {
           finish = resolve
@@ -482,7 +510,6 @@ it('duplicates authoritative recipes, edges and boundary addresses as one revers
   )
   expect(recipe.position).toEqual({ x: 20, y: 20 })
   expect(source.type).toBe('sourceNode')
-  if (source.type !== 'sourceNode') throw new Error('Expected cloned source')
   const sourcePort = fixtureValue(source.data.ports?.[0])
   expect(sourcePort.portId).not.toBe('s')
   expect(
@@ -585,7 +612,13 @@ it('supersedes pending reads across rerenders and rejects a read after document 
   const text = fixtureValue(writeText.mock.calls[0])[0]
   const reads: Array<(value: string) => void> = []
   vi.stubGlobal('navigator', {
-    clipboard: { readText: () => new Promise<string>(resolve => reads.push(resolve)) },
+    clipboard: {
+      /**
+       * Queue a clipboard read so the test controls when it resolves.
+       * @returns A pending clipboard read whose resolver is queued by the fixture.
+       */
+      readText: () => new Promise<string>(resolve => reads.push(resolve)),
+    },
   })
   click(button('Paste'))
   const olderPaste = fixtureValue(commands.mock.lastCall)[0]
@@ -660,6 +693,10 @@ it('ignores an older read that returns first without consuming the newer paste o
   const reads: Array<(value: string) => void> = []
   vi.stubGlobal('navigator', {
     clipboard: {
+      /**
+       * Queue individual browser reads so the test can resolve them in a chosen order.
+       * @returns A promise tied to this invocation's queued resolver.
+       */
       readText: () =>
         new Promise<string>(resolve => {
           reads.push(resolve)

@@ -30,7 +30,12 @@ import type { Edge } from 'reactflow'
 import type { GraphNode as Node } from '@/common/types/graphNode'
 import { deepClone, stripState } from '@/features/canvas/canvas.utils'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
-import { ClipboardSession, clipboardWriter, type ClipboardWriteTicket } from '../clipboardSession'
+import {
+  ClipboardSession,
+  clipboardWriter,
+  systemClipboard,
+  type ClipboardWriteTicket,
+} from '../clipboardSession'
 import {
   captureCutSnapshot,
   sameCutSnapshot,
@@ -143,6 +148,7 @@ export function useClipboard({
   } | null>(null)
   useEffect(() => {
     session.attach()
+    /** Abort an obsolete paste or ask its active review to refresh bounds and conflicts. */
     const refresh = () => {
       const operation = pending.current
       if (operation && !operation.isCurrent()) operation.controller.abort()
@@ -159,6 +165,7 @@ export function useClipboard({
     if (pending.current && !pending.current.isCurrent()) pending.current.controller.abort()
   })
 
+  /** Collect selected nodes and both selected and internally connecting edges. */
   const collectSelection = useCallback(() => {
     const selectedNodes = nodesRef.current.filter(node => node.selected)
     const selectedNodeIds = new Set(selectedNodes.map(node => node.id))
@@ -169,6 +176,7 @@ export function useClipboard({
     return { selectedNodes, selectedEdges }
   }, [edgesRef, nodesRef])
 
+  /** Capture selected nodes with their authoritative recipes and required document dependencies. */
   const buildCopyPayload = useCallback((): ClipboardPayload | null => {
     try {
       const { selectedNodes, selectedEdges } = collectSelection()
@@ -225,6 +233,12 @@ export function useClipboard({
     }
   }, [collectSelection, dumpAll])
 
+  /**
+   * Write to the system clipboard and record a successful write against its session ticket.
+   * @param ticket - Identity of the pending clipboard operation.
+   * @param payload - Captured document fragment.
+   * @returns Whether the clipboard write succeeded.
+   */
   const writePayload = useCallback(
     async (ticket: ClipboardWriteTicket, payload: ClipboardPayload): Promise<boolean> => {
       const written = await clipboardWriter.write(payload)
@@ -234,6 +248,7 @@ export function useClipboard({
     [session],
   )
 
+  /** Retain the selected fragment in the tab before attempting the system clipboard write. */
   const handleCopy = useCallback(async () => {
     const copy = session.beginCopy()
     const payload = buildCopyPayload()
@@ -244,6 +259,11 @@ export function useClipboard({
     return writePayload(copy, payload)
   }, [buildCopyPayload, session, writePayload])
 
+  /**
+   * Clone and remap the incoming graph and commit it together with its resolved policies and dependencies.
+   * @param payload - Parsed document with resolved dependency choices.
+   * @param offset - Displacement applied to cloned node positions.
+   */
   const pastePayload = useCallback(
     (payload: ParsedCanvasDocument, offset: number) => {
       if (!payload.ui.nodes.length) return
@@ -251,11 +271,9 @@ export function useClipboard({
       const { nodes: nextNodes, edges: nextEdges } = cloned
       for (const address of Object.keys(payload.networkConfiguration.ports)) {
         const [nodeId, portId] = parsePortKey(address)
-        if (cloned.nodeIds[nodeId])
-          cloned.portAddresses[address] = portKey(
-            cloned.nodeIds[nodeId],
-            cloned.remapPort(nodeId, portId)!,
-          )
+        const clonedId = cloned.nodeIds[nodeId]
+        if (clonedId)
+          cloned.portAddresses[address] = portKey(clonedId, cloned.remapPort(nodeId, portId))
       }
       const copied = remapNetworkConfiguration(
         payload.networkConfiguration,
@@ -278,7 +296,7 @@ export function useClipboard({
           machines: { ...current.machines, ...copied.machines },
         })
         nextNodes.forEach(node => {
-          if (node.type === 'recipeNode' && node.data) {
+          if (node.type === 'recipeNode') {
             const recipe = cloned.recipes[node.id]
             if (!recipe) throw new Error(`Missing cloned recipe: ${node.id}`)
             setRecipe(node.id, recipe)
@@ -288,7 +306,7 @@ export function useClipboard({
         setEdges(mergedEdges)
         setGroups([
           ...useCanvasStore.getState().groups,
-          ...cloneNodeGroups(payload.ui.groups ?? [], cloned.nodeIds),
+          ...cloneNodeGroups(payload.ui.groups, cloned.nodeIds),
         ])
       })
       nodesRef.current = mergedNodes
@@ -308,10 +326,15 @@ export function useClipboard({
     ],
   )
 
+  /** Read the clipboard, review dependency conflicts and recheck the destination before committing. */
   const handlePaste = useCallback(async () => {
     pending.current?.controller.abort()
     const paste = session.beginPaste(getDocumentIdentity())
     const controller = new AbortController()
+    /**
+     * Check whether the paste can update the active document and panel.
+     * @returns Whether this paste is active and its abort signal remains clear.
+     */
     const isCurrent = () =>
       !controller.signal.aborted && session.isPasteCurrent(paste, getDocumentIdentity())
     const operation: NonNullable<typeof pending.current> = { controller, isCurrent }
@@ -319,9 +342,20 @@ export function useClipboard({
     let choices: ClipboardPasteChoices = {},
       accepted: string | undefined
     let previous: ClipboardPastePlan | undefined
+    /**
+     * Rebuild the paste plan from current document state and retain choices for unchanged conflicts.
+     * @param input - Clipboard payload being prepared.
+     * @returns The refreshed paste plan.
+     */
     const updatePlan = (input: unknown) => {
       const plan = planClipboardPaste(input, pasteTarget())
       if (previous) {
+        /**
+         * Keep resolutions for unit conflicts whose definitions have stayed the same.
+         * @param kind - Kind of definition to filter.
+         * @param values - Previous resolutions keyed by definition ID.
+         * @returns The surviving resolutions.
+         */
         const retain = (
           kind: 'unit' | 'prefix',
           values: Readonly<Record<string, 'current' | 'source' | 'rename'>> | undefined,
@@ -357,7 +391,8 @@ export function useClipboard({
     try {
       let payload: unknown, text: string | undefined
       try {
-        if (navigator.clipboard?.readText) text = await navigator.clipboard.readText()
+        const clipboard = systemClipboard()
+        if (clipboard?.readText) text = await clipboard.readText()
       } catch {
         /* Only unavailable/denied system reads may use the explicit tab-local copy. */
       }
@@ -375,12 +410,20 @@ export function useClipboard({
       const result = await runDocumentOperation({
         signal: controller.signal,
         authorizeFirst: true,
+        /**
+         * Abort the paste if the document or operation changed while awaiting user action.
+         * @throws DOMException with the AbortError name when the paste is obsolete.
+         */
         verify: () => {
           if (!isCurrent()) {
             controller.abort()
             throw new DOMException('Paste cancelled', 'AbortError')
           }
         },
+        /**
+         * Resolve conflicts in the current destination and wait for review before staging a paste.
+         * @param ready - Callback that registers the final document mutation.
+         */
         prepare: async ready => {
           while (isCurrent()) {
             const plan = updatePlan(input)
@@ -417,12 +460,17 @@ export function useClipboard({
             await new Promise<void>(resume => {
               let displayedKey: string | undefined,
                 changed = false
+              /** Clean up the review and resume the pending paste when it is confirmed or aborted. */
               const finish = () => {
                 controller.signal.removeEventListener('abort', finish)
                 operation.refresh = undefined
                 if (pending.current === operation) setPasteReview(null)
                 resume()
               }
+              /**
+               * Refresh the conflicts and preview against the latest document state.
+               * @param targetChanged - Whether the destination changed since the previous review.
+               */
               const refresh = (targetChanged = false) => {
                 if (!isCurrent()) {
                   controller.abort()
@@ -463,10 +511,15 @@ export function useClipboard({
                     resolved: preview,
                     error,
                     changed,
+                    /**
+                     * Store updated conflict choices and recompute the preview.
+                     * @param next - Next set of paste conflict choices.
+                     */
                     onChange: next => {
                       choices = next
                       refresh()
                     },
+                    /** Compare the reviewed plan with current state before accepting the preview. */
                     onConfirm: () => {
                       // Re-read synchronously; a click may precede React's next rendering of store changes.
                       const fresh = updatePlan(input)
@@ -486,6 +539,10 @@ export function useClipboard({
                       accepted = reviewKey(fresh, final)
                       finish()
                     },
+                    /**
+                     * Abort the paste without changing the destination.
+                     * @returns {void} Sends the abort signal to the pending review.
+                     */
                     onCancel: () => controller.abort(),
                   })
                 } catch (failure) {
@@ -494,6 +551,14 @@ export function useClipboard({
                   controller.abort()
                 }
               }
+              /**
+               * Refresh the paste review after a change to the destination.
+               * @returns {void}
+               */
+              /**
+               * Refresh the paste review after a change to the destination.
+               * @returns {void}
+               */
               operation.refresh = () => refresh(true)
               controller.signal.addEventListener('abort', finish, { once: true })
               refresh()
@@ -513,22 +578,19 @@ export function useClipboard({
     }
   }, [getDocumentIdentity, pastePayload, runDocumentOperation, session])
 
+  /** Remove the captured selection only after the clipboard write and cut validation succeed. */
   const handleCut = useCallback(async () => {
     const identity = getDocumentIdentity()
     const cut = session.beginCut(identity, captureCutSnapshot(nodesRef, edgesRef))
     // A pending cut owns these exact objects, never a later selection or draft.
+    /**
+     * Check whether the original cut still matches the current document and graph selection.
+     * @returns Whether it is safe to delete the cut selection.
+     */
     const isCurrent = () =>
       session.isCutCurrent(cut, getDocumentIdentity(), captureCutSnapshot(nodesRef, edgesRef))
     const payload = buildCopyPayload()
-    if (!payload) {
-      session.cancelCut(cut)
-      return
-    }
-    if (!(await writePayload(cut, payload))) {
-      session.cancelCut(cut)
-      return
-    }
-    if (!isCurrent()) {
+    if (!payload || !(await writePayload(cut, payload)) || !isCurrent()) {
       session.cancelCut(cut)
       return
     }
@@ -551,6 +613,7 @@ export function useClipboard({
     session,
   ])
 
+  /** Duplicate the selected fragment within the canvas. */
   const handleDuplicate = useCallback(() => {
     const duplicate = session.beginCopy()
     const payload = buildCopyPayload()
@@ -570,6 +633,10 @@ export function useClipboard({
   return {
     pasteReview,
     pasteNotice,
+    /**
+     * Clear the status notice from the last paste.
+     * @returns {void} Clears the pending notice in component state.
+     */
     dismissPasteNotice: () => setPasteNotice(null),
     handleCopy,
     handlePaste,
