@@ -1,6 +1,14 @@
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from 'vitest'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
@@ -12,15 +20,19 @@ import {
 const repository = fileURLToPath(new URL('../../', import.meta.url))
 const artifacts = path.join(repository, 'artifacts')
 let root: string
+let seed: string
+/** Run Git in the temporary selection fixture. */
 const git = (...args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8' })
+/** Write a candidate file under the fixture root. */
 const write = (file: string, content = '') => {
   mkdirSync(path.dirname(path.join(root, file)), { recursive: true })
   writeFileSync(path.join(root, file), content)
 }
 
-beforeEach(() => {
+beforeAll(() => {
   mkdirSync(artifacts, { recursive: true })
-  root = mkdtempSync(path.join(artifacts, 'changed-file-check-'))
+  seed = mkdtempSync(path.join(artifacts, 'changed-file-seed-'))
+  root = seed
   git('init', '--quiet')
   git('config', 'core.autocrlf', 'false')
   write('.gitignore', 'node_modules/\n')
@@ -40,6 +52,15 @@ beforeEach(() => {
     '-m',
     'Initial fixture',
   )
+})
+
+beforeEach(() => {
+  root = mkdtempSync(path.join(artifacts, 'changed-file-check-'))
+  cpSync(seed, root, { recursive: true })
+})
+
+afterAll(() => {
+  if (seed) rmSync(seed, { recursive: true, force: true })
 })
 
 afterEach(() => {
@@ -151,6 +172,7 @@ it('uses isolated Python and limits imported diagnostics only for changed-file c
 
 it('honors CLI base defaults and rejects invalid arguments or references before skipping', () => {
   const script = path.join(repository, 'scripts/validation/changed-file-check.mjs')
+  /** Capture the scoped check’s CLI output and status. */
   const run = (args: string[], base = 'HEAD') =>
     spawnSync(process.execPath, [script, ...args], {
       cwd: root,
