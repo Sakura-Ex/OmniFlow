@@ -2,7 +2,9 @@ import { spawnSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
+/** Identify CLI usage failures separately from budget failures. */
 class UsageError extends Error {}
+/** Run Git and validate its exit code against the caller’s allowed codes. */
 function git(args, input, allowed = [0]) {
   const result = spawnSync('git', args, {
     cwd: process.cwd(),
@@ -19,6 +21,7 @@ function git(args, input, allowed = [0]) {
   }
   return result
 }
+/** Resolve an argument to a verified commit identity. */
 function resolveCommit(ref) {
   const result = git(
     ['rev-parse', '--verify', '--quiet', '--end-of-options', `${ref}^{commit}`],
@@ -28,6 +31,7 @@ function resolveCommit(ref) {
   if (result.status === 1) throw new UsageError(`Commit does not exist: ${ref}`)
   return result.stdout.trim()
 }
+/** Parse supported command-line option pairs. */
 function options(args) {
   const result = {}
   for (let i = 0; i < args.length; i++) {
@@ -55,35 +59,41 @@ function options(args) {
   }
   return result
 }
+/** Identify generated or fixture paths excluded from size accounting. */
 const excluded = file =>
   /^(?:package-lock\.json$|fixtures\/|artifacts\/|dist\/|docs\/validation\/)/.test(file) ||
   file.split('/').slice(0, -1).includes('__snapshots__')
+/** Recognize documentation paths eligible for the documentation budget. */
 const documentation = file => /^(?:docs\/|README[^/]*$|AGENTS\.md$)/.test(file)
 
-function numstat(args) {
-  const fields = git([
-    ...args,
-    '--numstat',
-    '-z',
-    '--find-renames',
-    '--no-ext-diff',
-    '--no-textconv',
-  ]).stdout.split('\0')
+const diffOptions = ['--numstat', '-z', '--find-renames', '--no-ext-diff', '--no-textconv']
+const trailerFormat = '%(trailers:only,unfold)'
+
+/** Parse NUL-separated change counts up to the next empty field or end of output. */
+function readNumstat(fields, start) {
   const files = []
-  for (let i = 0; i < fields.length - 1; i++) {
-    const match = /^(\d+|-)\t(\d+|-)\t([\s\S]*)$/.exec(fields[i])
+  let next = start
+  while (fields[next]) {
+    const record = fields[next++].replace(/^\n/, '')
+    const match = /^(\d+|-)\t(\d+|-)\t([\s\S]*)$/.exec(record)
     if (!match) throw new Error('Malformed Git numstat record')
     const [, added, deleted, file] = match
     // With -z a rename has an empty path followed by two separate NUL fields.
-    const paths = file ? [file] : [fields[++i], fields[++i]]
+    const paths = file ? [file] : [fields[next++], fields[next++]]
     if (paths.some(value => !value)) throw new Error('Incomplete Git rename record')
     if (added === '-' || deleted === '-' || paths.every(excluded)) continue
     files.push({ paths, added: Number(added), deleted: Number(deleted) })
   }
-  return files
+  return { files, next }
 }
-function approval(message) {
-  const trailers = git(['interpret-trailers', '--parse', '--unfold'], message).stdout
+
+/** Read the net diff of two trees or the staged diff. */
+function numstat(args) {
+  return readNumstat(git(['diff', ...diffOptions, ...args]).stdout.split('\0'), 0).files
+}
+
+/** Extract budget approval from trailers parsed by Git. */
+function approval(trailers) {
   const values = {}
   for (const line of trailers.split('\n')) {
     const match = /^(Large-Commit-Reason|Large-Commit-Approved-By):\s*(.*)$/i.exec(line)
@@ -94,12 +104,13 @@ function approval(message) {
     approvedBy: values['large-commit-approved-by'] || '',
   }
 }
-function check(kind, ref, files, message) {
+/** Compare the selected change statistics against the applicable budget. */
+function check(kind, ref, files, parsedTrailers) {
   const docsOnly = files.length > 0 && files.every(file => file.paths.every(documentation))
   const limit = kind === 'range' ? (docsOnly ? 1200 : 1500) : 500
   const lines = files.reduce((total, file) => total + file.added + file.deleted, 0)
   const over = lines > limit || (kind !== 'range' && files.length > 12)
-  const trailers = approval(message)
+  const trailers = approval(parsedTrailers)
   const waived = over && Boolean(trailers.reason && trailers.approvedBy)
   const status = over ? (waived ? 'warning' : 'fail') : 'pass'
   console.log(
@@ -121,14 +132,50 @@ function check(kind, ref, files, message) {
   }
   return { kind, ref, status, lines, limit, fileCount: files.length, docsOnly, trailers, files }
 }
-function commitCheck(sha) {
-  const [, parent] = git(['rev-list', '--parents', '-n', '1', sha]).stdout.trim().split(' ')
-  const files = numstat(
-    parent ? ['diff', parent, sha] : ['diff-tree', '--root', '--no-commit-id', '-r', sha],
-  )
-  return check('commit', sha, files, git(['show', '-s', '--format=%B', sha]).stdout)
+/** Read commit identities, parsed trailers and first-parent change counts in one Git walk. */
+function commitChanges(revision, walkOption) {
+  const fields = git([
+    'log',
+    walkOption,
+    `--format=%x00%H%x00${trailerFormat}`,
+    '--no-notes',
+    '--no-show-signature',
+    '--root',
+    '--diff-merges=first-parent',
+    ...diffOptions,
+    revision,
+  ]).stdout.split('\0')
+  const commits = []
+  // The leading empty field marks each commit header. Rename paths stay inside their numstat record.
+  let next = 0
+  while (next < fields.length - 1) {
+    if (fields[next] !== '') throw new Error('Malformed Git log record')
+    const ref = fields[next + 1]
+    const trailers = fields[next + 2]
+    const changes = readNumstat(fields, next + 3)
+    commits.push({ ref, trailers, files: changes.files })
+    next = changes.next
+  }
+  return commits
+}
+
+/** Fall back to bounded per-commit reads when the whole range exceeds the Git buffer. */
+function rangeChanges(revision) {
+  try {
+    return commitChanges(revision, '--reverse')
+  } catch (error) {
+    if (error.code !== 'ENOBUFS') throw error
+    const refs = git(['rev-list', '--reverse', revision]).stdout.trim().split('\n').filter(Boolean)
+    return refs.flatMap(ref => commitChanges(ref, '--no-walk'))
+  }
+}
+
+/** Evaluate the per-commit budget for a commit in the walk. */
+function commitCheck({ ref, files, trailers }) {
+  return check('commit', ref, files, trailers)
 }
 let output
+/** Write the budget report when an output path was supplied. */
 function save(report) {
   if (!output) return
   mkdirSync(path.dirname(output), { recursive: true })
@@ -148,35 +195,32 @@ try {
   const head = resolveCommit('HEAD')
   let checks
   if (opts['--staged']) {
-    checks = [
-      check(
-        'staged',
-        head,
-        numstat(['diff', '--cached', head]),
-        opts['--message-file'] ? readFileSync(opts['--message-file'], 'utf8') : '',
-      ),
-    ]
-  } else if (opts['--commit']) checks = [commitCheck(resolveCommit(opts['--commit']))]
-  else {
+    const files = numstat(['--cached', head])
+    const trailers = opts['--message-file']
+      ? git(
+          ['interpret-trailers', '--parse', '--unfold'],
+          readFileSync(opts['--message-file'], 'utf8'),
+        ).stdout
+      : ''
+    checks = [check('staged', head, files, trailers)]
+  } else if (opts['--commit']) {
+    const ref = opts['--commit'] === 'HEAD' ? head : resolveCommit(opts['--commit'])
+    checks = commitChanges(ref, '--no-walk').map(commitCheck)
+  } else {
     const range = /^([^.].*?)\.\.([^.].*)$/.exec(opts['--range'])
     if (!range || range[1].includes('..') || range[2].includes('..'))
       throw new UsageError('Expected base..head with both endpoints')
-    const base = resolveCommit(range[1]),
-      end = resolveCommit(range[2])
-    const commits = git(['rev-list', '--reverse', `${base}..${end}`])
-      .stdout.trim()
-      .split('\n')
-      .filter(Boolean)
+    const base = range[1] === 'HEAD' ? head : resolveCommit(range[1])
+    const end = range[2] === 'HEAD' ? head : resolveCommit(range[2])
+    const ref = `${base}..${end}`
+    const commits = rangeChanges(ref)
     checks = commits.map(commitCheck)
     // Only the range endpoint can justify the net range budget, never an intermediate commit.
-    checks.push(
-      check(
-        'range',
-        `${base}..${end}`,
-        numstat(['diff', base, end]),
-        git(['show', '-s', '--format=%B', end]).stdout,
-      ),
-    )
+    const trailers =
+      commits.find(commit => commit.ref === end)?.trailers ??
+      git(['show', '-s', '--no-notes', '--no-show-signature', `--format=${trailerFormat}`, end])
+        .stdout
+    checks.push(check('range', ref, numstat([base, end]), trailers))
   }
   const status = checks.some(item => item.status === 'fail') ? 'fail' : 'pass'
   save({ status, head, checks })

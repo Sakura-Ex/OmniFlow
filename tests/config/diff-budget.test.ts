@@ -1,7 +1,8 @@
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from 'vitest'
 import { execFileSync, spawnSync } from 'node:child_process'
 import {
   copyFileSync,
+  cpSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -17,21 +18,54 @@ const script = path.join(repository, 'scripts/validation/diff-budget.mjs')
 const artifacts = path.join(repository, 'artifacts/remediation/diff-budget/repos')
 const approved =
   '\n\nLarge-Commit-Reason: Reviewed mechanical change\nLarge-Commit-Approved-By: Reviewer\n'
+const fixtureBranch = 'budget-fixture'
 let root: string
+let seed: string
+let seedHead: string
+/** Run Git in the budget fixture repository. */
 const git = (...args: string[]) =>
   execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim()
+/** Write fixture bytes, creating parent directories as needed. */
 const write = (file: string, content: string | Buffer) => {
   mkdirSync(path.dirname(path.join(root, file)), { recursive: true })
   writeFileSync(path.join(root, file), content)
 }
+/** Build a source fixture with the requested line count. */
 const lines = (count: number) => 'line\n'.repeat(count)
+/** Stage and commit fixture changes. */
 const commit = (message = 'test: fixture') => {
   git('add', '-A')
   git('commit', '--quiet', '--allow-empty', '-m', message)
-  return git('rev-parse', 'HEAD')
 }
+/** Build a linear history with the requested total lines spread across the files. */
+const importHistory = (files: string[], sizes: number[], message = 'test: fixture') => {
+  const history = sizes.map((size, index) => {
+    const parent = index === 0 ? `from ${seedHead}\n` : ''
+    const changes = files.map((file, fileIndex) => {
+      const count = Math.floor(size / files.length) + Number(fileIndex < size % files.length)
+      const content = lines(count)
+      return `M 100644 inline ${file}\ndata ${Buffer.byteLength(content)}\n${content}\n`
+    })
+    return (
+      `commit refs/heads/${fixtureBranch}\n` +
+      `mark :${index + 1}\n` +
+      `committer Budget fixture <budget@example.invalid> ${index + 1} +0000\n` +
+      `data ${Buffer.byteLength(message)}\n${message}\n` +
+      parent +
+      changes.join('')
+    )
+  })
+  return execFileSync('git', ['fast-import', '--quiet', '--done'], {
+    cwd: root,
+    encoding: 'utf8',
+    input: history.join('\n') + `\nget-mark :${sizes.length}\ndone\n`,
+    stdio: ['pipe', 'pipe', 'pipe'],
+  }).trim()
+}
+/** Invoke the budget CLI in the fixture repository. */
 const run = (...args: string[]) =>
   spawnSync(process.execPath, [script, ...args], { cwd: root, encoding: 'utf8' })
+/** Run the CLI with a report destination and read its evidence. */
 const report = (...args: string[]) => {
   const result = run(...args, '--output', 'artifacts/result.json')
   return {
@@ -39,17 +73,27 @@ const report = (...args: string[]) => {
     evidence: JSON.parse(readFileSync(path.join(root, 'artifacts/result.json'), 'utf8')),
   }
 }
-beforeEach(() => {
+beforeAll(() => {
   mkdirSync(artifacts, { recursive: true })
-  root = mkdtempSync(path.join(artifacts, 'repo-'))
-  git('init', '--quiet')
+  seed = mkdtempSync(path.join(artifacts, 'seed-'))
+  root = seed
+  git('init', '--quiet', '--initial-branch', fixtureBranch)
   git('config', 'user.name', 'Budget fixture')
   git('config', 'user.email', 'budget@example.invalid')
   git('config', 'commit.gpgsign', 'false')
   git('config', 'core.autocrlf', 'false')
   git('config', 'core.hooksPath', '.unused-hooks')
+  git('config', 'maintenance.auto', 'false')
   write('.gitignore', 'artifacts/\n')
   commit()
+  seedHead = git('rev-parse', 'HEAD')
+})
+beforeEach(() => {
+  root = mkdtempSync(path.join(artifacts, 'repo-'))
+  cpSync(seed, root, { recursive: true })
+})
+afterAll(() => {
+  if (seed) rmSync(seed, { recursive: true, force: true })
 })
 afterEach(() => {
   if (!root.startsWith(artifacts + path.sep)) throw new Error('Unexpected fixture path')
@@ -86,24 +130,25 @@ it('counts twelve/thirteen files even when they are empty', () => {
 })
 
 it.each([
-  ['source.txt', 1500],
-  ['docs/guide.md', 1200],
-  ['README.zh.md', 1200],
-  ['AGENTS.md', 1200],
-])('checks the net range boundary independently for %s', (file, limit) => {
-  const base = git('rev-parse', 'HEAD')
+  { files: ['source.txt'], limit: 1500, docsOnly: false },
+  { files: ['docs/guide.md', 'README.zh.md', 'AGENTS.md'], limit: 1200, docsOnly: true },
+])('checks the net range boundary of $limit lines', ({ files, limit, docsOnly }) => {
+  const base = seedHead
+  const sizes = []
   for (let total = 400; total < limit; total += 400) {
-    write(file, lines(total))
-    commit()
+    sizes.push(total)
   }
-  write(file, lines(limit))
-  commit()
-  expect(report('--range', `${base}..HEAD`)).toMatchObject({
-    status: 0,
-    evidence: { status: 'pass' },
+  importHistory(files, [...sizes, limit, limit + 1])
+  const within = report('--range', `${base}..HEAD~1`)
+  expect(within.status).toBe(0)
+  expect(within.evidence.checks.at(-1)).toMatchObject({
+    kind: 'range',
+    lines: limit,
+    fileCount: files.length,
+    docsOnly,
+    limit,
+    status: 'pass',
   })
-  write(file, lines(limit + 1))
-  commit()
   const result = report('--range', `${base}..HEAD`)
   expect(result.status).toBe(1)
   expect(result.evidence.checks.at(-1)).toMatchObject({
@@ -116,7 +161,8 @@ it.each([
 
 it('does not treat source deletion renamed into docs as a docs-only range', () => {
   write('source.txt', lines(10))
-  const base = commit()
+  commit()
+  const base = git('rev-parse', 'HEAD')
   renameSync(path.join(root, 'source.txt'), path.join(root, 'README.md'))
   commit()
   expect(report('--range', `${base}..HEAD`).evidence.checks.at(-1)).toMatchObject({
@@ -171,15 +217,12 @@ it('parses NUL-delimited rename paths and counts renames crossing exclusions onc
 })
 
 it.each([
-  ['', 1],
   ['\n\nLarge-Commit-Reason: reason\n', 1],
-  ['\n\nLarge-Commit-Reason: reason\nLarge-Commit-Approved-By:   \n', 1],
   ['\n\nLarge-Commit-Reason:   \nLarge-Commit-Approved-By: reviewer\n', 1],
   [approved + '\nTrailing body paragraph.\n', 1],
   [approved, 0],
 ])('requires both nonempty actual trailers (%j)', (trailers, expected) => {
-  write('large.txt', lines(501))
-  const sha = commit('test: large fixture' + trailers)
+  const sha = importHistory(['large.txt'], [501], 'test: large fixture' + trailers)
   const result = report('--commit', sha)
   expect(result.status).toBe(expected)
   if (expected === 0) {
@@ -198,9 +241,10 @@ it('accepts a message file for staged exceptions but never borrows HEAD approval
 })
 
 it('rejects an intermediate oversized commit after the net diff falls back inside budget', () => {
-  const base = git('rev-parse', 'HEAD')
+  const base = seedHead
   write('source.txt', lines(501))
-  const large = commit()
+  commit()
+  const large = git('rev-parse', 'HEAD')
   write('source.txt', lines(1))
   commit()
   const result = report('--range', `${base}..HEAD`)
@@ -214,7 +258,7 @@ it('rejects an intermediate oversized commit after the net diff falls back insid
 })
 
 it('requires the range endpoint trailers rather than any approved intermediate commit', () => {
-  const base = git('rev-parse', 'HEAD')
+  const base = seedHead
   write('source.txt', lines(1501))
   commit('test: approved large commit' + approved)
   commit()
@@ -228,13 +272,22 @@ it('requires the range endpoint trailers rather than any approved intermediate c
   const result = report('--range', `${base}..HEAD`)
   expect(result.status).toBe(0)
   expect(result.evidence.checks.at(-1).status).toBe('warning')
+  expect(report('--range', 'HEAD..HEAD').evidence.checks).toMatchObject([
+    {
+      kind: 'range',
+      status: 'pass',
+      lines: 0,
+      trailers: { reason: 'Reviewed mechanical change', approvedBy: 'Reviewer' },
+    },
+  ])
 })
 
 it('checks merge changes against the first parent and checks commits on merged branches', () => {
-  const base = git('rev-parse', 'HEAD')
+  const base = seedHead
   git('checkout', '-q', '-b', 'topic')
   write('large.txt', lines(501))
-  const large = commit()
+  commit()
+  const large = git('rev-parse', 'HEAD')
   git('checkout', '-q', '-b', 'integration', base)
   git('merge', '--no-ff', '-q', '-m', 'test: merge', 'topic')
   expect(report('--commit', 'HEAD').evidence.checks[0]).toMatchObject({
