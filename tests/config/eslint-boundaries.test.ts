@@ -328,9 +328,9 @@ describe('ESLint architecture boundaries', () => {
 
   it.each([
     ['recipeSupply.ts', 'graphPorts', false],
-    ['recipeSupply.ts', 'topology', true],
+    ['recipeSupply.ts', 'networkTopology', true],
     ['instantiation.ts', 'graphPorts', false],
-    ['instantiation.ts', 'topology', true],
+    ['instantiation.ts', 'networkTopology', true],
     ['instantiation.ts', 'networkCompiler', true],
     ['recipeProducers.ts', 'graphPorts', true],
   ])('limits library connection dependencies for %s → %s', async (source, target, forbidden) => {
