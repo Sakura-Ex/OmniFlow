@@ -12,10 +12,10 @@ import { useState, useMemo } from 'react'
 import type { ValueOf } from '@/common/types/common'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
 import type { ResourceCategoryDef, UnitOverride, ResourceEntry } from '@/common/types/registry'
-import type { TimeBase } from '@/common/types/resource'
 import { parseResourceId } from '@/common/utils/resourceId'
 import { generateId } from '@/common/utils/id'
 import modalStyles from '@/common/components/Modal.module.css'
+import { RegistryCategories } from './RegistryCategories'
 import { RegistryEntries } from './RegistryEntries'
 import {
   buttonClass,
@@ -367,87 +367,15 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
 
         <div className={styles['resource-registry__body']}>
           {tab === 'categories' && (
-            <>
-              <p className={styles['resource-registry__hint']}>{t('editor.categoryHint')}</p>
-
-              <div className={styles['resource-registry__list-section']}>
-                <div className={classNames(tableClass, styles['resource-registry__table--cats'])}>
-                  <div className={tableHeaderClass}>
-                    <span>{t('editor.categoryId')}</span>
-                    <span>{t('editor.displayName')}</span>
-                    <span>{t('editor.defaultUnit')}</span>
-                    <span>{t('editor.preferredBasis')}</span>
-                    <span>{t('editor.color')}</span>
-                    <span></span>
-                  </div>
-                  {categoryEntries.map(([id, def]) => {
-                    const isNew = id.startsWith('__new_')
-                    const draftId = newCatIds[id] ?? ''
-                    return (
-                      <div className={tableRowClass} key={id}>
-                        {isNew ? (
-                          <input
-                            type="text"
-                            placeholder="ID"
-                            value={draftId}
-                            onChange={e =>
-                              setNewCatIds(prev => ({ ...prev, [id]: e.target.value }))
-                            }
-                            onBlur={() => commitCategoryId(id)}
-                            onKeyDown={e => {
-                              if (e.key === 'Enter') commitCategoryId(id)
-                            }}
-                            className={styles['resource-registry__mono']}
-                          />
-                        ) : (
-                          <span className={styles['resource-registry__mono']}>{id}</span>
-                        )}
-                        <input
-                          type="text"
-                          value={def.displayName}
-                          onChange={e => updateCatDraft(id, { displayName: e.target.value })}
-                        />
-                        <input
-                          type="text"
-                          value={def.base_unit}
-                          onChange={e => updateCatDraft(id, { base_unit: e.target.value })}
-                          className={styles['resource-registry__mono']}
-                        />
-                        <Combobox
-                          aria-label={t('editor.preferredMeasure')}
-                          value={def.preferred_time_base}
-                          onChange={value =>
-                            updateCatDraft(id, { preferred_time_base: value as TimeBase })
-                          }
-                          options={[
-                            { value: 'rate_per_sec', label: t('editor.perSecond') },
-                            { value: 'rate_per_tick', label: t('editor.perTick') },
-                            { value: 'per_cycle', label: t('editor.perCycle') },
-                          ]}
-                        />
-                        <input
-                          type="color"
-                          value={def.themeColor}
-                          onChange={e => updateCatDraft(id, { themeColor: e.target.value })}
-                          className={styles['resource-registry__color-input']}
-                        />
-                        <button className={dangerButtonClass} onClick={() => removeCatDraft(id)}>
-                          {t('editor.delete')}
-                        </button>
-                      </div>
-                    )
-                  })}
-
-                  <button
-                    className={primaryButtonClass}
-                    onClick={handleAddCategory}
-                    style={{ justifySelf: 'start' }}
-                  >
-                    <Icon name="plus" size={14} /> {t('editor.addCategory')}
-                  </button>
-                </div>
-              </div>
-            </>
+            <RegistryCategories
+              categoryEntries={categoryEntries}
+              newCatIds={newCatIds}
+              onIdChange={(id, text) => setNewCatIds(previous => ({ ...previous, [id]: text }))}
+              onCommitId={commitCategoryId}
+              onUpdate={updateCatDraft}
+              onRemove={removeCatDraft}
+              onAdd={handleAddCategory}
+            />
           )}
 
           {tab === 'overrides' && (
