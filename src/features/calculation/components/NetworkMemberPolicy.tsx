@@ -25,6 +25,11 @@ export function NetworkMemberPolicy({
   }
   const semantics = member.policy.semantics,
     boundary = member.policy.boundary
+  /**
+   * Format a finite flow or label an unbounded amount.
+   * @param value - Internal flow rate, or null for an unbounded amount.
+   * @returns Localized numeric display or the unlimited label.
+   */
   const amount = (value: number | null) =>
     value === null ? t('canvas.unlimited') : format.flow(value)
   const objective =

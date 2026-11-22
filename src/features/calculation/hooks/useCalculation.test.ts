@@ -32,6 +32,7 @@ function Controls() {
     createElement(
       'button',
       {
+        /** Start the calculation through the hook’s public action. */
         onClick: () => {
           void handleCalculate()
         },
@@ -466,6 +467,10 @@ it.each(
 )('presents $id through the real response reader as input failure', async fixture => {
   const transport =
     await vi.importActual<typeof import('../calculationTransport')>('../calculationTransport')
+  /**
+   * Serve the recorded HTTP status and response body.
+   * @returns A promise resolving to the recorded status and body as a Response.
+   */
   const send: typeof fetch = () =>
     Promise.resolve(Response.json(fixture.response, { status: fixture.http_status }))
   vi.mocked(requestCalculation).mockImplementation((request, options) =>

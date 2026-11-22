@@ -49,6 +49,10 @@ it('uses verified fractional and fixed installation evidence and leaves absent s
 })
 
 describe('invalid direct trial installation inputs', () => {
+  /**
+   * Compile an installation fixture for trial quantity choices.
+   * @returns Compiled installation model and matching accepted solver result.
+   */
   const trialFixture = () => {
     const { id, input } = fixtureValue(installationInputs(compilerFixture)[0])
     const model = compileNetwork(input)

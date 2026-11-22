@@ -81,6 +81,10 @@ describe('bounded structured infeasibility diagnostics', () => {
         deadline: performance.now() + 1000,
         requestId: diagnostic.request_id!,
         solve: vi.fn<DiagnosticSolve>().mockResolvedValue(diagnostic),
+        /**
+         * Keep this fixture generation current throughout the operation.
+         * @returns True for the entire simulated run.
+         */
         isCurrent: () => true,
       })
       expect(report.status).toBe('explained')
@@ -131,6 +135,10 @@ describe('bounded structured infeasibility diagnostics', () => {
       deadline: performance.now() + 1000,
       requestId: diagnostic.request_id!,
       solve: vi.fn<DiagnosticSolve>().mockResolvedValue(diagnostic),
+      /**
+       * Keep this fixture generation current throughout the operation.
+       * @returns True for the entire simulated run.
+       */
       isCurrent: () => true,
     })
     expect(report.issues[0].unitLabel).toBe('piece/s')
@@ -152,6 +160,10 @@ describe('bounded structured infeasibility diagnostics', () => {
       deadline: performance.now() + 1000,
       requestId: diagnostic.request_id!,
       solve: vi.fn<DiagnosticSolve>().mockResolvedValue(diagnostic),
+      /**
+       * Keep this fixture generation current throughout the operation.
+       * @returns True for the entire simulated run.
+       */
       isCurrent: () => true,
     })
     expect(report.issues[0].unitLabel).toBe('piece/s')
@@ -182,6 +194,10 @@ describe('bounded structured infeasibility diagnostics', () => {
           deadline: performance.now() - 1,
           requestId: 'x',
           solve,
+          /**
+           * Keep this fixture generation current throughout the operation.
+           * @returns True for the entire simulated run.
+           */
           isCurrent: () => true,
         })
       ).status,
@@ -192,6 +208,10 @@ describe('bounded structured infeasibility diagnostics', () => {
           deadline: performance.now() + 100,
           requestId: 'x',
           solve,
+          /**
+           * Simulate an already expired generation.
+           * @returns False to model a stale generation.
+           */
           isCurrent: () => false,
         })
       ).status,
@@ -204,6 +224,10 @@ describe('bounded structured infeasibility diagnostics', () => {
     const base = {
       deadline: performance.now() + 1000,
       requestId: 'diagnostic-T03',
+      /**
+       * Keep this fixture generation current throughout the operation.
+       * @returns True for the entire simulated run.
+       */
       isCurrent: () => true,
     }
     expect(
@@ -230,7 +254,15 @@ describe('bounded structured infeasibility diagnostics', () => {
       (
         await runNetworkDiagnostics(model, original, {
           ...base,
+          /**
+           * Read the fixture's mutable generation flag.
+           * @returns Whether the simulated generation is still current.
+           */
           isCurrent: () => current,
+          /**
+           * Expire the diagnostic generation while returning solver evidence.
+           * @returns A promise resolving to recorded evidence after marking the generation stale.
+           */
           solve: () => {
             current = false
             return new Promise<LPResponse>(resolve =>

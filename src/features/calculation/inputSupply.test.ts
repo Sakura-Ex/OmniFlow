@@ -8,6 +8,12 @@ const nodes = [
   { id: 'r', type: 'recipeNode' as const, position: { x: 0, y: 0 }, data: {} },
   { id: 's', type: 'sourceNode' as const, position: { x: 0, y: 0 }, data: {} },
 ]
+/**
+ * Create an addressed ore input for the supply check.
+ * @param id - Port ID within the fixture recipe node.
+ * @param overrides - Overrides for the default port and resource context.
+ * @returns An input port addressed to the recipe node.
+ */
 const port = (id: string, overrides: Partial<GraphPort> = {}): GraphPort => ({
   nodeId: 'r',
   portId: id,

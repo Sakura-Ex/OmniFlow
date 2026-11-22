@@ -23,6 +23,11 @@ export function NetworkNodeLimitDetails({
   const { t } = useTranslation()
   if (limit.kind === 'machine') {
     const { installed, operatingUpper, effectiveUpper, existing } = limit.values
+    /**
+     * Format an exact machine bound or label it unlimited.
+     * @param value - Machine count bound, or null for unlimited operation.
+     * @returns Formatted bound or the localized unlimited label.
+     */
     const bound = (value: number | null) =>
       value === null ? t('canvas.unlimited') : formatMachineExact(value)
     return (

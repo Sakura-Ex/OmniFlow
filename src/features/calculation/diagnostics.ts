@@ -137,6 +137,11 @@ export function buildDiagnosticModel(
       )
         return
       const scale = scales[row] || 1
+      /**
+       * Append a diagnostic slack variable and coefficient to the relaxed model.
+       * @param kind - Kind identifying the direction of the diagnostic relaxation.
+       * @param sign - Signed coefficient of the nonnegative slack variable in the row.
+       */
       const append = (kind: Relaxation['kind'], sign: number) => {
         const col = request.variables.length
         request.variables.push({ id: `diagnostic:${rowId}:${kind}`, lower: 0, upper: 1e6 })
@@ -188,6 +193,13 @@ export async function runNetworkDiagnostics(
   original: LPResponse,
   options: DiagnosticOptions,
 ): Promise<DiagnosticReport> {
+  /**
+   * Assemble a diagnostic outcome with its issues and assumptions.
+   * @param status - Diagnostic run status.
+   * @param message - Explanation shown in the diagnostic report.
+   * @param issues - Located issues, if any.
+   * @returns Diagnostic report for the original solve.
+   */
   const report = (
     status: DiagnosticReport['status'],
     message: string,

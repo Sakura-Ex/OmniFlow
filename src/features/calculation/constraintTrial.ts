@@ -34,6 +34,10 @@ export function prepareCostAnalysis(
   ]
   const input = structuredClone(baseline)
   input.configuration = structuredClone(original.configuration)
+  /**
+   * Map an objective priority to its place in the selected ordering.
+   * @param objective - Objective to update in place if its priority occurs in the new order.
+   */
   const move = (objective: { priority: number } | undefined) => {
     if (objective && order.includes(objective.priority))
       objective.priority = order.indexOf(objective.priority)
@@ -72,6 +76,10 @@ export function prepareCapacityAnalysis(
   const priorities = [...new Set(original.request.objectives.map(item => item.priority))].sort(
     (a, b) => a - b,
   )
+  /**
+   * Reserve the leading priority and renumber an existing objective.
+   * @param objective - Existing objective whose trial priority is shifted after the leading objective.
+   */
   const shift = (objective: { priority: number } | undefined) => {
     if (objective) objective.priority = priorities.indexOf(objective.priority) + 1
   }
@@ -203,6 +211,11 @@ export function compareTrialObjectives(
   candidate: LPResponse,
 ): TrialObjectiveComparison[] {
   return request.objectives.map(objective => {
+    /**
+     * Evaluate the objective from solution columns.
+     * @param response - Response carrying the candidate solution vector.
+     * @returns The normalized objective value, or null if unavailable or nonfinite.
+     */
     const value = (response: LPResponse) => {
       if (!response.solution) return null
       const sum =
@@ -318,6 +331,10 @@ export async function runConstraintTrials(options: {
     plannedTrials: groups.length,
     trials: [],
   }
+  /**
+   * Construct a cancelled trial result tied to the requested objective.
+   * @returns Cancelled trial with the selected objective ID.
+   */
   const cancelled = (): ConstraintTrialRun => ({
     status: 'cancelled',
     objectiveId: options.objectiveId,

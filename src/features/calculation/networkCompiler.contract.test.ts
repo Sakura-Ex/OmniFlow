@@ -189,6 +189,10 @@ describe('compileNetwork frozen contracts from 4b15231', () => {
   it.each([
     {
       id: 'duplicate node identity',
+      /**
+       * Duplicate a node identity.
+       * @param input - Mutable compiler input to corrupt for this validation case.
+       */
       mutate: (input: NetworkCompileInput) => {
         input.nodes.push(structuredClone(fixtureValue(input.nodes[0])))
       },
@@ -196,6 +200,10 @@ describe('compileNetwork frozen contracts from 4b15231', () => {
     },
     {
       id: 'missing recipe',
+      /**
+       * Remove the recipe for an existing machine.
+       * @param input - Mutable compiler input to corrupt for this validation case.
+       */
       mutate: (input: NetworkCompileInput) => {
         delete input.recipes.r
       },
@@ -203,6 +211,10 @@ describe('compileNetwork frozen contracts from 4b15231', () => {
     },
     {
       id: 'invalid recipe duration',
+      /**
+       * Set the machine cycle duration to zero.
+       * @param input - Mutable compiler input to corrupt for this validation case.
+       */
       mutate: (input: NetworkCompileInput) => {
         fixtureValue(input.recipes.r).duration_seconds = 0
       },
@@ -210,6 +222,10 @@ describe('compileNetwork frozen contracts from 4b15231', () => {
     },
     {
       id: 'stale port configuration',
+      /**
+       * Attach a port policy to a deleted port.
+       * @param input - Mutable compiler input to corrupt for this validation case.
+       */
       mutate: (input: NetworkCompileInput) => {
         input.configuration!.ports[portKey('r', 'deleted')] = {
           scopeId: 'document',
@@ -221,6 +237,10 @@ describe('compileNetwork frozen contracts from 4b15231', () => {
     },
     {
       id: 'stale machine configuration',
+      /**
+       * Attach a machine policy to a deleted machine.
+       * @param input - Mutable compiler input to corrupt for this validation case.
+       */
       mutate: (input: NetworkCompileInput) => {
         input.configuration!.machines.deleted = { installed: 1, operatingUpper: null }
       },
@@ -228,6 +248,10 @@ describe('compileNetwork frozen contracts from 4b15231', () => {
     },
     {
       id: 'deleted wire handle',
+      /**
+       * Point the edge at a missing handle.
+       * @param input - Mutable compiler input to corrupt for this validation case.
+       */
       mutate: (input: NetworkCompileInput) => {
         fixtureValue(input.edges[0]).targetHandle = 'deleted'
       },
@@ -235,6 +259,10 @@ describe('compileNetwork frozen contracts from 4b15231', () => {
     },
     {
       id: 'missing boundary',
+      /**
+       * Remove the source port policy.
+       * @param input - Mutable compiler input to corrupt for this validation case.
+       */
       mutate: (input: NetworkCompileInput) => {
         Reflect.deleteProperty(input.configuration!.ports, portKey('s', 's'))
       },
@@ -242,6 +270,10 @@ describe('compileNetwork frozen contracts from 4b15231', () => {
     },
     {
       id: 'fixed load without installation',
+      /**
+       * Switch an input to installed-machine scaling.
+       * @param input - Mutable compiler input to corrupt for this validation case.
+       */
       mutate: (input: NetworkCompileInput) => {
         fixtureValue(fixtureValue(input.recipes.r).inputs[0]).scaling = 'per_installed_machine'
       },
@@ -249,6 +281,10 @@ describe('compileNetwork frozen contracts from 4b15231', () => {
     },
     {
       id: 'exact demand above capacity',
+      /**
+       * Set exact demand above the delivery capacity.
+       * @param input - Mutable compiler input to corrupt for this validation case.
+       */
       mutate: (input: NetworkCompileInput) => {
         fixtureValue(input.configuration!.ports[portKey('t', 't')]).boundary = {
           kind: 'delivery',
@@ -261,6 +297,10 @@ describe('compileNetwork frozen contracts from 4b15231', () => {
     },
     {
       id: 'source endpoint with spill policy',
+      /**
+       * Give a source port a spill policy.
+       * @param input - Mutable compiler input to corrupt for this validation case.
+       */
       mutate: (input: NetworkCompileInput) => {
         fixtureValue(input.configuration!.ports[portKey('s', 's')]).boundary = {
           kind: 'spill',
@@ -271,6 +311,10 @@ describe('compileNetwork frozen contracts from 4b15231', () => {
     },
     {
       id: 'delivery on output port',
+      /**
+       * Assign a delivery boundary directly to a machine output.
+       * @param input - Mutable compiler input to corrupt for this validation case.
+       */
       mutate: (input: NetworkCompileInput) => {
         input.configuration!.ports[portKey('r', 'out')] = {
           scopeId: 'document',
@@ -283,6 +327,10 @@ describe('compileNetwork frozen contracts from 4b15231', () => {
     },
     {
       id: 'maximize without objective',
+      /**
+       * Request maximum delivery without supplying an objective.
+       * @param input - Mutable compiler input to corrupt for this validation case.
+       */
       mutate: (input: NetworkCompileInput) => {
         fixtureValue(input.configuration!.ports[portKey('t', 't')]).boundary = {
           kind: 'delivery',
@@ -295,6 +343,10 @@ describe('compileNetwork frozen contracts from 4b15231', () => {
     },
     {
       id: 'negative endpoint amount',
+      /**
+       * Give the source endpoint a negative quantity.
+       * @param input - Mutable compiler input to corrupt for this validation case.
+       */
       mutate: (input: NetworkCompileInput) => {
         fixtureValue(
           endpointNode(fixtureValue(input.nodes.find(node => node.id === 's'))).data.ports[0],

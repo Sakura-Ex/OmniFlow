@@ -62,10 +62,22 @@ function response(model: CompiledNetwork, values: number[]): LPResponse {
 
 describe('installation, operation and startup', () => {
   const projections = {
+    /**
+     * Extract machine rows from the normal result projection.
+     * @param model - Compiled model supplying node IDs and origin data.
+     * @param solved - Matching solver evidence with installation quantities.
+     * @returns Node results carrying a recommended installation count.
+     */
     normal: (model: CompiledNetwork, solved: LPResponse) =>
       Object.values(mapCalculationResult(model, solved).node_results!).filter(
         row => row.recommended_installed !== undefined,
       ),
+    /**
+     * Extract machine quantities from the trial projection.
+     * @param model - Compiled model supplying machine and variable origins.
+     * @param solved - Matching solver evidence with installation quantities.
+     * @returns Installation quantities from the trial projection.
+     */
     trial: (model: CompiledNetwork, solved: LPResponse) =>
       constraintTrialInstallation(model, solved).map(row => row.quantities!),
   }
@@ -219,6 +231,10 @@ describe('installation, operation and startup', () => {
           for (const entry of model.request[kind].entries) {
             const col = entry.col
             Object.defineProperty(entry, 'col', {
+              /**
+               * Count reads of the fixture's solver column.
+               * @returns The fixture column index after incrementing the access count.
+               */
               get() {
                 columns++
                 return col
@@ -228,6 +244,10 @@ describe('installation, operation and startup', () => {
         for (const row of solved.solution!.feasibility.row_residuals) {
           const id = row.row_id
           Object.defineProperty(row, 'row_id', {
+            /**
+             * Count reads of the fixture identity.
+             * @returns The fixture identity after incrementing the access count.
+             */
             get() {
               identities++
               return id
@@ -250,6 +270,7 @@ describe('installation, operation and startup', () => {
   it('does not inspect installation indexes when either mapping has no solution', () => {
     const model = compileNetwork(compilerFixture())
     Object.defineProperty(model.request.equalities, 'entries', {
+      /** Fail if the result path prepares an unnecessary index. */
       get() {
         throw new Error('Unexpected index preparation')
       },
@@ -295,6 +316,11 @@ describe('installation, operation and startup', () => {
               { nodeId: target, netId: String(i), coefficient: 1, direction: 'input' },
             ]),
           } as unknown as CompiledNetwork
+          /**
+           * Sort component members and components for order-independent comparison.
+           * @param components - Sets of node IDs grouped by component.
+           * @returns Copies sorted within and across components for comparison.
+           */
           const canonical = (components: string[][]) =>
             components
               .map(members => [...members].sort())
@@ -311,6 +337,12 @@ describe('installation, operation and startup', () => {
           ).toEqual(canonical(expected))
           // With the third node idle, only direct self-loops or the two opposite
           // edges can form a cycle; paths through that idle node are excluded.
+          /**
+           * Check for the directed edge in the fixture.
+           * @param source - Source node ID of the queried edge.
+           * @param target - Target node ID of the queried edge.
+           * @returns Whether a fixture link has that direction.
+           */
           const has = (source: string, target: string) =>
             links.some(([s, t]) => s === source && t === target)
           const activePair =

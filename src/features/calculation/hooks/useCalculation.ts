@@ -40,6 +40,11 @@ export function useCalculation() {
   const beginCalculation = useCanvasStore(s => s.beginCalculation)
   const captureResultEvidence = useCanvasStore(s => s.captureResultEvidence)
   const observed = useRef<{ inputs: CalculationInputs; key: string } | null>(null)
+  /**
+   * Share the calculation key across subscriptions and requests when input references are stable.
+   * @param input - Snapshot of nodes, edges, recipes, policies, and units.
+   * @returns Key for the calculation-relevant document state.
+   */
   const memoKey = useCallback((input: NetworkInputCapture['input']) => {
     const inputs = [
       input.nodes,
@@ -59,6 +64,10 @@ export function useCalculation() {
   useEffect(() => {
     const activeSession = session.current
     let key = memoKey(captureNetworkInput().input)
+    /**
+     * Invalidate the calculation when settled inputs change.
+     * @param canvas - Canvas state from the triggering update, or the current store state.
+     */
     const changed = (canvas = useCanvasStore.getState()) => {
       if (hasDraggingNode(canvas.nodes)) return
       const next = memoKey(captureNetworkInput(canvas).input)
@@ -77,10 +86,15 @@ export function useCalculation() {
       activeSession.invalidate()
     }
   }, [memoKey, invalidateCalculation])
+  /** Cancel the pending calculation and clear retained system statistics. */
   const resetSystemStats = useCallback(() => {
     session.current.invalidate()
     resetCalculationState()
   }, [resetCalculationState])
+  /**
+   * Calculate one captured document and publish evidence while its request remains current.
+   * @returns A promise that settles after calculation, diagnostics, or cancellation handling.
+   */
   const handleCalculate = useCallback(async () => {
     const started = performance.now()
     const deadline = started + 10000
@@ -90,6 +104,10 @@ export function useCalculation() {
     // Running-state subscribers may synchronously update the owners before compilation.
     const { input, documentRevision } = captureNetworkInput()
     const key = memoKey(input)
+    /**
+     * Verify the pending generation and recaptured calculation input before publishing.
+     * @returns Whether generation, calculation key and document revision still match.
+     */
     const isCurrent = () => {
       if (!pending.isCurrent()) return false
       const current = captureNetworkInput()
@@ -102,6 +120,11 @@ export function useCalculation() {
         documentRevision,
       })
       const evidence = captureResultEvidence(model)
+      /**
+       * Submit a calculation or diagnostic solve within the shared deadline.
+       * @param request - LP request whose submitted budget is capped at the remaining milliseconds.
+       * @returns Validated solver outcome for the submitted request.
+       */
       const solve = async (request: LPRequest) => {
         const remaining = deadline - performance.now()
         if (remaining <= 0) throw new Error('请求总预算已用尽，尚未取得已验证方案。')
