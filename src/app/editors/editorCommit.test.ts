@@ -25,6 +25,11 @@ function expectInvalidCause(result: EditorSaveResult): void {
  * @returns A valid recipe fixture.
  */
 function recipe(): RecipeNodeData {
+  /**
+   * Create an endpoint resource with the given port identifier.
+   * @param portId - Identifier of the fixture port.
+   * @returns Endpoint resource fixture with the supplied identity.
+   */
   const port = (portId: string) => ({
     portId,
     category: 'item',
@@ -49,10 +54,27 @@ function recipe(): RecipeNodeData {
 const edges = [{ id: 'in', source: 'source', sourceHandle: 's', target: 'r', targetHandle: 'in' }]
 describe('node editor document transactions', () => {
   let original: ReturnType<typeof captureDocumentSnapshot>
+  /**
+   * Replace canvas nodes through the test store.
+   * @param nodes - Replacement fixture nodes.
+   * @returns {void}
+   */
   const setNodes = (nodes: Node[]) => useCanvasStore.getState().setNodes(nodes)
+  /**
+   * Create history backed by the test canvas.
+   * @returns History backed by the current canvas state.
+   */
   const history = () =>
     createHistory({
+      /**
+       * Capture document inputs from the test store.
+       * @returns Snapshot for later restoration.
+       */
       capture: () => captureDocumentSnapshot(useCanvasStore.getState()),
+      /**
+       * Restore the captured test state.
+       * @param snapshot - Fixture state to load or restore.
+       */
       restore: (snapshot: ReturnType<typeof captureDocumentSnapshot>) => {
         restoreSnapshot(snapshot)
         useCanvasStore.getState().setNodes(snapshot.nodes)

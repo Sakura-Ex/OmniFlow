@@ -86,6 +86,11 @@ it('routes card actions through their owners and toggles construction without ch
   const view = { label: 'View only', is_implemented: true }
   // A restored authoritative recipe can precede its computed cache.
   useRecipeStore.setState({ recipes: { r: { ...recipe, _computed: undefined } } })
+  /**
+   * Run the supplied mutation immediately in the test.
+   * @param action - Action issued by the component through the injected callback.
+   * @returns {void}
+   */
   const commit = vi.fn((action: () => void) => action())
   const onEdit = vi.fn(),
     onAutoFill = vi.fn(),
@@ -134,6 +139,11 @@ it('routes card actions through their owners and toggles construction without ch
 })
 
 it('keeps distinct persistent identities for same-resource global ports in both recipe directions', () => {
+  /**
+   * Build labeled recipe ports with distinct identities and a wired port.
+   * @param prefix - Text prefix for fixture matching or label generation.
+   * @returns Recipe input ports with generated identities.
+   */
   const ports = (prefix: string) =>
     ['a', 'b', 'wired'].map(suffix => ({
       portId: `${prefix}-${suffix}`,
