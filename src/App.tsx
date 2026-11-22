@@ -75,7 +75,15 @@ export default function App() {
     nodesRef,
     edgesRef,
   } = useCanvasState(initialNodes, initialEdges, initialConfiguration, initialEnvironment)
+  /**
+   * Replace the nodes through the canvas store.
+   * @param value - Complete node list to publish.
+   */
   const setNodes = useCallback((value: RFNode[]) => _setNodes(value), [_setNodes])
+  /**
+   * Replace the edges through the canvas store.
+   * @param value - Complete edge list to publish.
+   */
   const setEdges = useCallback((value: RFEdge[]) => _setEdges(value), [_setEdges])
   const calculationStatus = useCanvasStore(state => state.calculationStatus)
   const isDirty = useCanvasStore(state => state.isDirty)
@@ -92,6 +100,10 @@ export default function App() {
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const reactFlowRef = useRef<ReactFlowInstance | null>(null)
   const updateNodeInternalsRef = useRef<((nodeId: string) => void) | null>(null)
+  /**
+   * Refresh React Flow's handle measurements for a node.
+   * @param nodeId - Identifier of the updated node.
+   */
   const updateNodeInternals = useCallback((nodeId: string) => {
     updateNodeInternalsRef.current?.(nodeId)
   }, [])
@@ -141,6 +153,11 @@ export default function App() {
     onDeleteSelected: handleDeleteSelected,
     getDocumentIdentity,
     requestDocumentEdit: guard.request,
+    /**
+     * Submit an operation through the current document session.
+     * @param operation - Operation to prepare and commit after authorization.
+     * @returns Promise for the operation's committed or cancelled outcome.
+     */
     runDocumentOperation: operation =>
       runAuthorizedDocumentOperation(guard.request, {
         ...operation,
@@ -162,6 +179,11 @@ export default function App() {
     commitBoundary,
     commitBoundaries,
   } = useNodeEditor({ setNodes, commitEdit, updateNodeInternals, onError: setEditorError })
+  /**
+   * Insert a recipe library plan through the document history.
+   * @param plan - Library insertion plan.
+   * @returns Promise that settles after insertion and dispatching the canvas fit.
+   */
   const instantiateLibrarySelection = async (plan: RecipeInstantiationPlan): Promise<void> => {
     await applyLibrarySelection(plan, { guard, getDocumentIdentity, commit: commitEdit })
     void reactFlowRef.current?.fitView({ nodes: plan.nodes, padding: 0.3, maxZoom: 1 })
@@ -171,6 +193,11 @@ export default function App() {
     edges,
     flow: reactFlowRef,
     request: guard.request,
+    /**
+     * Close the current editor and activate the editor for the requested node and section.
+     * @param id - Canvas node identifier.
+     * @param section - Requested editor section.
+     */
     activate: (id, section) => {
       setEditorError(null)
       handleCloseEditor()
@@ -212,7 +239,12 @@ export default function App() {
     resetWorkspace,
     closeNetworkInspection,
     clearProblemLocation,
+    /**
+     * Hide the local documents dialog.
+     * @returns {void}
+     */
     closeLocalDocuments: () => file.closeLocalDocuments(),
+    /** Restore the viewport to its initial position and zoom. */
     resetViewport: () => {
       reactFlowRef.current?.setViewport({ x: 0, y: 0, zoom: 1 })
     },
@@ -253,22 +285,51 @@ export default function App() {
     },
     workspace,
     flow: {
+      /**
+       * Read the current React Flow viewport.
+       * @returns Current viewport, or the origin at actual size if the canvas is unmounted.
+       */
       getViewport: () => reactFlowRef.current?.getViewport() ?? { x: 0, y: 0, zoom: 1 },
+      /**
+       * Read the canvas nodes and their measured dimensions from React Flow.
+       * @returns Rendered nodes if React Flow is mounted.
+       */
       getMeasuredNodes: () => reactFlowRef.current?.getNodes(),
+      /**
+       * Fit the viewport around the requested canvas nodes.
+       * @param options - React Flow viewport fit options.
+       */
       fitView: options => {
         void reactFlowRef.current?.fitView(options)
       },
+      /**
+       * Set the viewport zoom.
+       * @param zoom - Zoom multiplier, where 1 is actual size.
+       */
       zoomTo: zoom => {
         reactFlowRef.current?.zoomTo(zoom)
       },
     },
+    /**
+     * Ask for a group name, using the provided value in the prompt.
+     * @param initialName - Current name or an empty string for a new group.
+     * @returns Entered name, or null on cancellation.
+     */
     promptGroupName: initialName => window.prompt(t('workspace.groupName'), initialName),
+    /**
+     * Display the translated group edit error.
+     * @param reason - Group operation rejection code.
+     */
     onGroupRejected: reason => {
       if (reason === 'conflict' || reason === 'missing') window.alert(t(`workspace.${reason}`))
     },
     calculate: handleCalculate,
     isCalculating: calculationStatus === 'running',
   })
+  /**
+   * Open boundary planning for a node or open settings when no node is supplied.
+   * @param id - Canvas node identifier.
+   */
   const openPlanning = (id?: string) => {
     if (id) workspace.openProperties(id, 'boundaries')
     else void dispatchCommand(registry.settings)
@@ -318,6 +379,10 @@ export default function App() {
                     address: supplyTarget,
                     getPosition: getViewportCenter,
                     onInstantiate: instantiateLibrarySelection,
+                    /**
+                     * Clear the recipe supply target to dismiss the dialog.
+                     * @returns {void}
+                     */
                     onClose: () => setSupplyTarget(null),
                   }
                 : null
@@ -327,6 +392,10 @@ export default function App() {
                 ? {
                     limitId: trialLimit || undefined,
                     request: guard.request,
+                    /**
+                     * Clear the trial target to dismiss the constraint trial.
+                     * @returns {void}
+                     */
                     onClose: () => setTrialLimit(null),
                   }
                 : null
@@ -417,10 +486,22 @@ export default function App() {
                 boundaryCommit={commitBoundary}
                 boundaryBatchCommit={commitBoundaries}
                 recipeEditor={{
+                  /**
+                   * Activate the requested editor from the canvas.
+                   * @param id - Canvas node identifier.
+                   * @returns {void}
+                   */
                   onEdit: id => workspace.openProperties(id, 'recipe', 'window'),
                   onAutoFill: autoFillEndpoints,
                 }}
-                endpointEditor={{ onEdit: id => workspace.openProperties(id, 'resources') }}
+                endpointEditor={{
+                  /**
+                   * Open endpoint resource properties from the canvas.
+                   * @param id - Endpoint node identifier.
+                   * @returns {void}
+                   */
+                  onEdit: id => workspace.openProperties(id, 'resources'),
+                }}
                 nodeData={{ updateNodeData }}
               />
             </div>
