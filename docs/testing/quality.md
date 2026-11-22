@@ -34,7 +34,7 @@ npm run test:source -- src/common/units/UnitSystem.test.ts src/features/canvas/s
 | 布尔比较 | 直接使用布尔值表达条件。可空布尔值与字面量比较可以区分具体值和缺值（`no-unnecessary-boolean-literal-compare`）。 |
 | 类与返回类型 | 移除多余的类（`no-extraneous-class`）。用 `undefined` 表达缺值，回调返回 `void`、泛型 `Promise<void>` 和回调 `() => void \| Promise<void>` 仍有效（`no-invalid-void-type`）。 |
 
-`npm run lint:strict` 叠加 `strictTypeChecked`，沿用上表规则选项，`restrict-template-expressions` 允许数字和布尔值。CI 把它作为独立提示性审计，命令仍返回 ESLint 的原始退出码。
+`npm run lint:strict` 对 `src/` 叠加 `strictTypeChecked`，沿用上表规则选项，`restrict-template-expressions` 允许数字和布尔值。质量门禁的 `source-lint` 用同一配置扫描全仓一次。源码出现超出已登记额度的违规时，门禁和 CI 前端作业都会失败。
 
 严格审计读取 `eslint.strict-suppressions.json`。现有测试例外是 `src/app/`、`src/common/`、`src/features/` 同目录测试中的 `@typescript-eslint/no-non-null-assertion`。ESLint 按文件和规则计数，超过额度时报告该文件内此规则的所有命中。同文件同规则替换命中可能维持原计数，评审基线与测试修改时需要同时查看。新文件和新规则的初始额度为零。
 
@@ -63,7 +63,7 @@ node node_modules/vitest/vitest.mjs run tests/config/eslint-boundaries.test.ts
 
 在至少有 12 个可用逻辑处理器、16 GiB 总内存的机器上，默认门禁同时启动这两组测试。ESLint 使用 3 个工作线程，第一组测试最多使用 6 个工作进程。较小的机器分两批运行，采用默认的 ESLint 和测试并发度。用 `--test <path>` 显式加入测试时，门禁等源码扫描结束再运行第二组；这个选项可重复使用。
 
-全量默认 lint 运行一次并关闭按文件缓存，以覆盖依赖和 tsconfig 变动引起的类型问题。单独做增量检查可运行 `node scripts/validation/changed-file-check.mjs --scope frontend`，可传 `--base <ref>`。包或相关配置变化时，这个入口会检查完整源码范围。
+门禁的严格 lint 关闭按文件缓存，以覆盖依赖和 tsconfig 变动引起的类型问题。单独做增量检查可运行 `node scripts/validation/changed-file-check.mjs --scope frontend`，可传 `--base <ref>`。包或相关配置变化时，这个入口会检查完整源码范围。
 
 ## TypeScript 诊断基线
 

@@ -4,6 +4,7 @@ import {
   globSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
   mkdirSync,
   writeFileSync,
@@ -106,6 +107,12 @@ it.each([false, true])(
   },
 )
 
+it('runs the blocking quality gate once without another full ESLint job', () => {
+  const workflow = readFileSync(path.join(root, '.github/workflows/ci.yml'), 'utf8')
+  expect(workflow.match(/^\s*run: npm run quality:check\s*$/gm)).toHaveLength(1)
+  expect(workflow).not.toMatch(/^\s*(?:run:\s*)?(?:npm run (?:lint|audit:lint)|npx eslint)\b/m)
+})
+
 it.each([false, true])(
   'binds six gate steps, bootstrap trust and required evidence (tamper=%s)',
   tamper => {
@@ -150,6 +157,8 @@ it.each([false, true])(
         'vitest.config.ts',
         'eslint.config.js',
         'eslint.audit.config.js',
+        'eslint.strict.config.js',
+        'eslint.strict-suppressions.json',
         'tsconfig.audit.json',
         'tests/config/eslint-boundaries.test.ts',
         'tests/config/type-diagnostic-ratchet.test.ts',
@@ -171,7 +180,7 @@ it.each([false, true])(
         path.join(fixture, 'node_modules/typescript'),
         'junction',
       )
-      write('src/healthy.ts', 'export const value = 1\n')
+      write('src/common/utils/healthy.ts', 'export const value = 1\n')
       const baseline =
         JSON.stringify(
           {
@@ -259,6 +268,17 @@ it.each([false, true])(
         'guardrail-tests',
       ])
       const structure = result.report.steps.find(step => step.id === 'structure-ratchet')
+      const lint = result.report.steps.filter(step =>
+        step.command.includes('node_modules/eslint/bin/eslint.js'),
+      )
+      expect(lint).toHaveLength(1)
+      expect(lint[0].command.slice(2, 7)).toEqual([
+        '.',
+        '--config',
+        'eslint.strict.config.js',
+        '--suppressions-location',
+        'eslint.strict-suppressions.json',
+      ])
       expect(structure.status).toBe('pass')
       expect(structure.command).toContain(hash)
       for (const id of ['structure-ratchet', 'type-ratchet']) {
@@ -309,6 +329,32 @@ it.each([false, true])(
         expect(budget.report.steps.at(-1).requiredSuites).toEqual([
           { file: 'tests/config/diff-budget.test.ts', executedAssertions: 1 },
         ])
+
+        // Exercise the exact gate command with installed tools and a tiny typed project.
+        renameSync(path.join(fixture, 'node_modules'), path.join(fixture, 'artifacts/mock-tools'))
+        symlinkSync(path.join(root, 'node_modules'), path.join(fixture, 'node_modules'), 'junction')
+        write('tsconfig.app.json', readFileSync(path.join(root, 'tsconfig.app.json'), 'utf8'))
+        const probe = 'src/common/utils/healthy.ts'
+        write('eslint.strict-suppressions.json', '{}\n')
+        write(probe, 'export const read = (value: string | null) => value!\n')
+        git('add', '.')
+        git('commit', '--quiet', '-m', 'new strict violation')
+        const red = run(undefined, 'HEAD')
+        expect(red.code).toBe(1)
+        expect(
+          red.report.steps.filter(step => step.status === 'fail').map(step => step.id),
+        ).toEqual(['source-lint'])
+        expect(
+          readFileSync(path.join(fixture, 'artifacts/result/source-lint.log'), 'utf8'),
+        ).toContain('@typescript-eslint/no-non-null-assertion')
+        write(probe, "export const read = (value: string | null) => value ?? ''\n")
+        git('add', probe)
+        git('commit', '--quiet', '-m', 'handle absent value')
+        const green = run(undefined, 'HEAD')
+        expect(
+          green.code,
+          readFileSync(path.join(fixture, 'artifacts/result/source-lint.log'), 'utf8'),
+        ).toBe(0)
       }
     } finally {
       rmSync(fixture, { recursive: true, force: true })

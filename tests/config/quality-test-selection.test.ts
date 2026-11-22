@@ -26,6 +26,20 @@ describe('quality test selection', () => {
     expect(selected.configTests.filter(file => file === contract)).toHaveLength(1)
   })
 
+  it.each(['eslint.strict.config.js', 'eslint.strict-suppressions.json'])(
+    'checks lint behavior and blocking gate wiring for %s',
+    file => {
+      expect(selectQualityTests([file])).toEqual({
+        full: false,
+        configTests: [
+          'tests/config/eslint-boundaries.test.ts',
+          'tests/config/quality-gate.test.ts',
+        ],
+        sourceFiles: [],
+      })
+    },
+  )
+
   it('selects transitive review-metrics and coverage contracts for their tools', () => {
     expect(selectQualityTests(['scripts/validation/bundle-size.mjs']).configTests).toEqual([
       'tests/config/bundle-size.test.ts',

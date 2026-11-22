@@ -19,7 +19,7 @@ Chromium 步骤用 `npx playwright install --with-deps chromium` 安装浏览器
 
 ## 提示性检查
 
-前端的 `npm run lint:strict`、`npm run audit:types`，以及后端的 `python -m mypy` 均配置 `continue-on-error`。评审测量在构建和覆盖率步骤之后尝试读取现有产物，即使前序步骤失败也会执行。输入缺失时报告不可用项，测量步骤本身为提示性。[评审报告](testing/review.md#生成评审数据) · [严格 ESLint](testing/quality.md#默认和严格-eslint)
+前端的 `npm run audit:types` 和后端的全量 `python -m mypy` 配置了 `continue-on-error`。评审测量在构建和覆盖率步骤之后尝试读取现有产物，即使前序步骤失败也会执行。输入缺失时报告不可用项，测量步骤本身为提示性。[评审报告](testing/review.md#生成评审数据)
 
 国际化扫描、变异测试和后端性能比较可在本地独立执行。维护中的基础设施契约校验扫描和性能比较工具。[国际化清单](testing/i18n.md) · [变异测试](testing/mutation.md) · [性能比较](testing/browser.md#比较求解耗时)
 

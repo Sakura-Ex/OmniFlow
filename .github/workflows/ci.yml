@@ -31,7 +31,7 @@ jobs:
         env:
           QUALITY_BASE_REF: ${{ github.event.pull_request.base.sha || (github.event.before != '0000000000000000000000000000000000000000' && github.event.before) || 'HEAD^' }}
         run: npm run diff:budget -- --range "$QUALITY_BASE_REF..HEAD" --output artifacts/diff-budget/latest.json
-      - name: Diagnostic ratchet, one full L1 lint and guardrail contracts
+      - name: Diagnostic ratchet, strict ESLint and guardrail contracts
         env:
           QUALITY_BASE_REF: ${{ github.event.pull_request.base.sha || (github.event.before != '0000000000000000000000000000000000000000' && github.event.before) || 'HEAD^' }}
         run: npm run quality:check
@@ -71,9 +71,6 @@ jobs:
           name: playwright-traces
           path: artifacts/playwright/test-results/**/trace.zip
           if-no-files-found: ignore
-      - name: Strict ESLint audit
-        continue-on-error: true
-        run: npm run lint:strict
       - name: Strict type audit
         continue-on-error: true
         run: npm run audit:types

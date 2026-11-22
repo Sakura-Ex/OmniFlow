@@ -37,6 +37,11 @@ export function selectQualityTests(paths) {
   const sourceFiles = new Set()
   for (const file of paths) {
     if (/^(?:README[^/]*|AGENTS|docs\/.+)\.md$/.test(file)) continue
+    if (['eslint.strict.config.js', 'eslint.strict-suppressions.json'].includes(file)) {
+      configTests.add('tests/config/eslint-boundaries.test.ts')
+      configTests.add('tests/config/quality-gate.test.ts')
+      continue
+    }
     if (/^tests\/(?:config|coverage-contracts)\/.+\.test\.ts$/.test(file)) {
       configTests.add(file)
       continue
