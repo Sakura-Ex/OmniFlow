@@ -15,3 +15,10 @@ Application shell code belongs in `src/app/`, domain code in `src/features/`, an
 The technical handbook owns architecture and domain semantics; the solver contract owns wire formats and execution policy. Interaction behavior, implementation gaps and verification methods remain in their respective references. Historical designs are available in Git.
 
 Keep documentation focused on usage, contracts, decisions and unresolved limits. Update the owning document instead of adding a report per change. Store disposable screenshots, benchmark output and local reports under ignored `artifacts/`; retain a fixture only when a maintained test or reproduction tool uses it.
+
+## 专题文档
+
+- [验证工作区交互与新增入口](workspace/verification.md)
+- [工作区的设计判断与研究依据](workspace/design-evidence.md)
+- [查找对象、追踪网络与整理产线](workspace/navigation.md)
+- [节点显示、端口与容量](workspace/node-presentation.md)
