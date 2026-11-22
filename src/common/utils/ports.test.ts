@@ -13,7 +13,7 @@ describe('persistent port identification', () => {
     expectTypeOf(input.portId).toEqualTypeOf<string>()
     expectTypeOf(input.portId).not.toEqualTypeOf<undefined>()
     expectTypeOf(input.amount).toEqualTypeOf<number>()
-    expectTypeOf(outputs).items.toMatchTypeOf<{ amount: number; portId: string; ratio: number }>()
+    expectTypeOf(outputs).items.toExtend<{ amount: number; portId: string; ratio: number }>()
     expectTypeOf<'ratio'>().not.toExtend<keyof typeof input>()
     expect(input).toEqual({ amount: 1, portId: 'splitter:0' })
     expect(outputs.map(port => [port.portId, port.ratio])).toEqual([
@@ -38,7 +38,7 @@ describe('persistent port identification', () => {
 
   it('retains ordinary arrays and rejects repeated explicit identities', () => {
     const ports: EndpointPort[] = []
-    expectTypeOf(identifyPorts(ports, 'endpoint')).items.toMatchTypeOf<{
+    expectTypeOf(identifyPorts(ports, 'endpoint')).items.toExtend<{
       portId: string
       id: string
       category: string

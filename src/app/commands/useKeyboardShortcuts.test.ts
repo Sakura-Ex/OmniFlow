@@ -29,8 +29,20 @@ function callbacks() {
     redo: vi.fn(),
     handleSelectAll: vi.fn(),
     handleClearSelection: vi.fn(),
+    /**
+     * Record dispatch of the asynchronous copy command.
+     * @returns A fulfilled promise with no value.
+     */
     handleCopy: vi.fn(async () => {}),
+    /**
+     * Record dispatch of the asynchronous cut command.
+     * @returns A fulfilled promise with no value.
+     */
     handleCut: vi.fn(async () => {}),
+    /**
+     * Record dispatch of the asynchronous paste command.
+     * @returns A fulfilled promise with no value.
+     */
     handlePaste: vi.fn(async () => {}),
     handleDuplicate: vi.fn(),
     onDelete: vi.fn(),
@@ -68,9 +80,12 @@ function Harness(
         edges: [],
         request: createEditorGuard().request,
         ...props,
+        /** Stub the fixture's invert-selection action. */
         handleInvertSelection: () => {},
+        /** Stub the fixture's network trace action. */
         onTraceSelection: () => {},
         includeGlobalBus: false,
+        /** Stub the fixture's global bus trace setting. */
         onToggleGlobalBus: () => {},
       }),
     clipboardCommands:
@@ -170,10 +185,10 @@ it('blocks canvas actions while a modal is open even when the event target is ou
   dialog.showModal()
   // jsdom has no browser top layer. Substitute only the :modal lookup;
   // event propagation, element identity and hook lifecycle remain real.
-  const query = document.querySelector.bind(document)
-  vi.spyOn(document, 'querySelector').mockImplementation(selector =>
-    selector === 'dialog:modal' ? (dialog.open ? dialog : null) : query(selector),
-  )
+  vi.spyOn(document, 'querySelector').mockImplementation(selector => {
+    if (selector === 'dialog:modal') return dialog.open ? dialog : null
+    return document.querySelectorAll(selector).item(0)
+  })
   expect(press('Delete').defaultPrevented).toBe(false)
   expect(press('z', window, { ctrlKey: true }).defaultPrevented).toBe(false)
   expect(actions.onDelete).not.toHaveBeenCalled()
@@ -366,9 +381,12 @@ it('takes selection keys and availability from the current bindings while leavin
     edges: [],
     request: createEditorGuard().request,
     ...actions,
+    /** Stub the fixture's invert-selection action. */
     handleInvertSelection: () => {},
+    /** Stub the fixture's network trace action. */
     onTraceSelection: () => {},
     includeGlobalBus: false,
+    /** Stub the fixture's global bus trace setting. */
     onToggleGlobalBus: () => {},
   })
   const selectCommands: Params['selectCommands'] = {
