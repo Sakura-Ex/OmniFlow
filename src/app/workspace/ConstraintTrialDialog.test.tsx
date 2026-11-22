@@ -26,7 +26,19 @@ import { ConstraintTrialDialog } from './ConstraintTrialDialog'
 import { createEditorGuard } from './editorGuard'
 
 vi.mock('@/common/i18n', () => ({
-  useTranslation: () => ({ locale: 'en', t: (key: string) => key }),
+  /**
+   * Supply a deterministic translator for the rendered fixture.
+   * @returns Translation fixture with a stable translation function.
+   */
+  useTranslation: () => ({
+    locale: 'en',
+    /**
+     * Expose translation keys and fixture substitutions for assertions.
+     * @param key - Translation key used by the component.
+     * @returns Deterministic text derived from the translation key.
+     */
+    t: (key: string) => key,
+  }),
 }))
 // Only the external solver adapter is replaced: stores, capture, compiler, runner and application stay real.
 vi.mock('@/features/calculation/calculationTransport', () => ({ requestCalculation: vi.fn() }))
@@ -36,11 +48,26 @@ const canvas = useCanvasStore.getState(),
   settings = useSettingsStore.getState()
 const source = portKey('s', 's')
 const onClose = vi.fn(),
+  /**
+   * Run the supplied mutation immediately in the test.
+   * @param action - Action issued by the component through the injected callback.
+   * @returns {void}
+   */
   commit = vi.fn((action: () => void) => action())
+/**
+ * Run a trial edit immediately in the test authorization fixture.
+ * @param action - Mutation supplied by the test.
+ * @returns Immediate accepted admission status.
+ */
 const immediate: RequestDocumentEdit = action => {
   action()
   return 'accepted'
 }
+/**
+ * Mount a constraint trial dialog under the supplied edit authorization behavior.
+ * @param request - Authorization behavior to inject.
+ * @returns Mounted trial dialog fixture.
+ */
 const render = (request: RequestDocumentEdit = immediate) =>
   mount(
     <DocumentEditProvider value={commit}>
@@ -159,10 +186,15 @@ it.each(['cancel', 'invalid', 'throw', 'discard'] as const)(
     const guard = createEditorGuard()
     guard.register({
       dirty: true,
+      /**
+       * Exercise the configured draft-save outcome in the guard.
+       * @returns Whether the fixture accepts the draft save.
+       */
       save: () => {
         if (outcome === 'throw') throw new Error('save failed')
         return false
       },
+      /** Simulate failure while discarding the draft. */
       discard: () => {
         throw new Error('discard failed')
       },
@@ -337,8 +369,20 @@ it.each(['resolve', 'reject'] as const)(
 )
 
 const edits = {
+  /**
+   * Invalidate the current calculation revision in the fixture store.
+   * @returns {void}
+   */
   revision: () => useCanvasStore.getState().invalidateCalculation(),
+  /**
+   * Change the duration of the fixture recipe.
+   * @returns {void}
+   */
   recipe: () => useRecipeStore.getState().updateRecipe('r', { duration_seconds: 2 }),
+  /**
+   * Change the fixture's ticks per second.
+   * @returns {void}
+   */
   settings: () => useSettingsStore.getState().setTps(40),
 }
 it.each(Object.entries(edits))(
@@ -368,6 +412,13 @@ it.each(['document', 'unmount', 'new-run'] as const)(
   'rejects a draft-delayed application after %s invalidates its authorization',
   async reason => {
     let apply!: () => void, applicationSignal: AbortSignal | undefined
+    /**
+     * Capture the proposed apply action and signal without authorizing immediately.
+     * @param action - Mutation supplied by the test.
+     * @param _cancel - Cancellation callback supplied to the guard.
+     * @param signal - Lifetime signal supplied by the dialog.
+     * @returns Pending admission status while the test owns the action.
+     */
     const request: RequestDocumentEdit = (action, _cancel, signal) => {
       apply = action
       applicationSignal = signal

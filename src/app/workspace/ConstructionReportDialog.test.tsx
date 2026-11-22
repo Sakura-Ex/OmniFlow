@@ -6,8 +6,18 @@ import { useSettingsStore } from '@/features/settings/settings.store'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { ConstructionReportDialog } from './ConstructionReportDialog'
 vi.mock('@/common/i18n', () => ({
+  /**
+   * Supply a deterministic translator for the rendered fixture.
+   * @returns Translation fixture with a stable translation function.
+   */
   useTranslation: () => ({
     locale: 'en',
+    /**
+     * Expose translation keys and fixture substitutions for assertions.
+     * @param key - Translation key used by the component.
+     * @param values - Translation substitutions supplied by the component.
+     * @returns Deterministic text derived from the translation key.
+     */
     t: (key: string, values?: Record<string, unknown>) =>
       key + (values ? JSON.stringify(values) : ''),
   }),
@@ -16,7 +26,16 @@ const initial = useCanvasStore.getState(),
   blobs: Blob[] = [],
   download = vi.fn(),
   revoke = vi.fn()
+/**
+ * Mount the construction report with a close spy.
+ * @returns Mounted report dialog fixture.
+ */
 const render = () => mount(<ConstructionReportDialog onClose={vi.fn()} />)
+/**
+ * Change the group filter using the encoded option value.
+ * @param value - Value chosen for this test case.
+ * @returns {void}
+ */
 const selectGroup = (value: string | null) =>
   change(required<HTMLSelectElement>('[aria-label="build.groupFilter"]'), JSON.stringify(value))
 beforeEach(() => {
@@ -246,10 +265,12 @@ it('distinguishes ungrouped objects from a literal null group ID and combines fi
 function readBlob(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
+    /** Resolve the exported report text or reject an unexpected reader result. */
     reader.onload = () => {
       if (typeof reader.result === 'string') resolve(reader.result)
       else reject(new Error('Expected text from FileReader.readAsText'))
     }
+    /** Reject the report read with the reader's error or a fallback diagnostic. */
     reader.onerror = () => {
       reject(reader.error ?? new Error('Failed to read the exported document'))
     }

@@ -16,7 +16,12 @@ import styles from './ConstraintTrialDialog.module.css'
  * @param props.onClose - Close the report without modifying the canvas.
  * @returns A searchable machine report with separate document-wide installation occupancy.
  */
-export function ConstructionReportDialog({ onClose }: { onClose: () => void }) {
+export function ConstructionReportDialog({
+  onClose,
+}: {
+  /** Close the construction report dialog. */
+  onClose: () => void
+}) {
   const { t, locale } = useTranslation()
   const dialog = useModalDialog({ onRequestClose: onClose })
   const result = useCanvasStore(state => state.lastCalculationResult)
@@ -48,10 +53,20 @@ export function ConstructionReportDialog({ onClose }: { onClose: () => void }) {
   const hasExportEvidence =
     current && result?.has_verified_solution === true && filtered?.hasVerifiedSolution === true
   const canExport = hasExportEvidence && !groupMissing
+  /**
+   * Format a numeric quantity for the report’s active locale.
+   * @param value - Report quantity to render.
+   * @returns Localized quantity or the translated unknown-quantity label.
+   */
   const number = (value: number | null) =>
     value === null
       ? t('build.quantityUnknown')
       : new Intl.NumberFormat(locale, { maximumSignificantDigits: 8 }).format(value)
+  /**
+   * Resolve the report label for a node group.
+   * @param id - Document group identifier.
+   * @returns Group label, the ungrouped label for null, or the identifier when the group is missing.
+   */
   const groupName = (id: string | null) => {
     if (id === null) return t('build.ungrouped')
     const group = report?.groups.find(item => item.id === id)
@@ -60,6 +75,10 @@ export function ConstructionReportDialog({ onClose }: { onClose: () => void }) {
       ? `${group.name} · ${id}`
       : group.name
   }
+  /**
+   * Export the construction report in the selected format.
+   * @param format - Output file format.
+   */
   const download = (format: 'json' | 'csv') => {
     const state = useCanvasStore.getState()
     if (

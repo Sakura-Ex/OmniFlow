@@ -13,10 +13,20 @@ const hooks = vi.hoisted(() => ({
   draft: null as EditorDraft | null,
   commit: null as ((action: () => void) => void) | null,
 }))
+/**
+ * Detect functional state updates in the render stub.
+ * @param value - Value chosen for this test case.
+ * @returns Whether the supplied value is a function.
+ */
 const isUpdater = (value: unknown): value is (...args: unknown[]) => unknown =>
   typeof value === 'function'
 vi.mock('react', async original => ({
   ...(await original<typeof import('react')>()),
+  /**
+   * Model React state in the controlled hook fixture.
+   * @param initial - Initial value or factory for mocked state.
+   * @returns Current state and a setter for the fixture.
+   */
   useState: (initial: unknown) => {
     const index = hooks.cursor++
     if (!(index in hooks.slots)) hooks.slots[index] = isUpdater(initial) ? initial() : initial
@@ -27,16 +37,41 @@ vi.mock('react', async original => ({
       },
     ]
   },
+  /**
+   * Evaluate the memo factory during the fixture render.
+   * @param calculate - Memoized value factory supplied by the component.
+   * @returns Computed fixture value.
+   */
   useMemo: (calculate: () => unknown) => calculate(),
 }))
-vi.mock('@/common/components/DocumentEditContext', () => ({ useDocumentEdit: () => hooks.commit }))
+vi.mock('@/common/components/DocumentEditContext', () => ({
+  /**
+   * Expose the test document commit binding.
+   * @returns Commit callback installed by the test.
+   */
+  useDocumentEdit: () => hooks.commit,
+}))
 vi.mock('@/common/components/EditorDraftContext', () => ({
+  /**
+   * Capture the editor draft registered by the rendered fixture.
+   * @param draft - Draft controls registered by the editor.
+   */
   useEditorDraft: (draft: EditorDraft) => {
     hooks.draft = draft
   },
 }))
 vi.mock('@/common/i18n', () => ({
+  /**
+   * Supply a deterministic translator for the rendered fixture.
+   * @returns Translation fixture with a stable translation function.
+   */
   useTranslation: () => ({
+    /**
+     * Expose translation keys and fixture substitutions for assertions.
+     * @param key - Translation key used by the component.
+     * @param values - Translation substitutions supplied by the component.
+     * @returns Deterministic text derived from the translation key.
+     */
     t: (key: string, values?: Record<string, unknown>) =>
       key + (values ? JSON.stringify(values) : ''),
   }),
@@ -67,8 +102,21 @@ vi.mock('@/features/recipe/recipe.store', async original => {
 /** Visible values and events used by the existing form contract. */
 type ControlProps = {
   children?: ReactNode
+  /**
+   * Expose the change handler on the test control.
+   * @param value - Value passed by the owner under test.
+   */
   onChange?: (value: unknown) => void
-  onSubmit?: (event: { preventDefault: () => void }) => void
+  /**
+   * Expose the submit handler on the test form.
+   * @param event - Synthetic event used by the fixture.
+   * @param event.preventDefault - Synthetic cancellation callback.
+   */
+  onSubmit?: (event: {
+    /** Expose cancellation on the synthetic event fixture. */
+    preventDefault: () => void
+  }) => void
+  /** Expose the click handler on the test control. */
   onClick?: () => void
   value?: string
   role?: string
@@ -88,27 +136,59 @@ const initial = { canvas: useCanvasStore.getState(), recipes: useRecipeStore.get
 let identity: unknown,
   history: ReturnType<typeof createHistory<ReturnType<typeof captureDocumentSnapshot>>>
 const selection = JSON.stringify([['a', 'b', 's'], ['edge']])
+/**
+ * Read the mocked document identity.
+ * @returns Identity token used by the editor fixture.
+ */
 const getDocumentIdentity = () => identity
+/**
+ * Render the machine limits editor with the test hook state.
+ * @returns Rendered machine limit editor tree.
+ */
 const render = () => {
   hooks.cursor = 0
   return elements(BatchMachineLimitsEditor({ selection, getDocumentIdentity }))
 }
+/**
+ * Set the batch machine upper-limit mode.
+ * @param value - Value chosen for this test case.
+ * @returns {void}
+ */
 const mode = (value: string) =>
   render().find(control => control.props['aria-label'] === 'batchMachine.upper')!.props.onChange!(
     value,
   )
+/**
+ * Set the draft machine limit quantity.
+ * @param value - Value chosen for this test case.
+ * @returns {void}
+ */
 const amount = (value: string) =>
   render().find(control => control.props['aria-label'] === 'batchMachine.amount')!.props.onChange!({
     target: { value },
   })
+/**
+ * Submit the machine limits editor form.
+ * @returns {void}
+ */
 const apply = () =>
   render().find(control => control.type === 'form')!.props.onSubmit!({ preventDefault: vi.fn() })
+/**
+ * Check whether this node or any child starts with the specified text.
+ * @param node - Current test render node.
+ * @param prefix - Text prefix for fixture matching or label generation.
+ * @returns Whether the rendered node contains text starting with the prefix.
+ */
 const startsWithText = (node: ReactNode, prefix: string): boolean =>
   typeof node === 'string'
     ? node.startsWith(prefix)
     : Array.isArray(node)
       ? node.some((child: ReactNode) => startsWithText(child, prefix))
       : false
+/**
+ * Find the batch machine limits Apply button.
+ * @returns Apply button in the rendered editor tree, when present.
+ */
 const applyButton = () =>
   render().find(
     control =>
@@ -153,7 +233,15 @@ beforeEach(() => {
     machines: { a: { installed: 4, operatingUpper: 2 }, b: { installed: null, operatingUpper: 2 } },
   })
   history = createHistory({
+    /**
+     * Capture document inputs from the test store.
+     * @returns Snapshot for later restoration.
+     */
     capture: () => captureDocumentSnapshot(useCanvasStore.getState()),
+    /**
+     * Restore the captured test state.
+     * @param snapshot - Fixture state to load or restore.
+     */
     restore: snapshot => {
       const selectedNodes = new Set(
           useCanvasStore

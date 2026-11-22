@@ -93,14 +93,32 @@ function Harness() {
     edgesRef,
     setNodes: canvas.setNodes,
     setEdges: canvas.setEdges,
+    /**
+     * Run a synchronous edit through the test commit binding.
+     * @param action - Synchronous edit or selection action.
+     * @returns {void}
+     */
     commitEdit: action =>
       history.commitEdit(() => {
         action()
         if (failWrite) throw new Error('insertion failed')
       }),
+    /**
+     * Delete the current graph selection through fixture history.
+     * @returns {void}
+     */
     onDeleteSelected: () => history.commitEdit(() => useCanvasStore.getState().deleteSelected()),
+    /**
+     * Expose the current mocked document identity.
+     * @returns Current identity token.
+     */
     getDocumentIdentity: () => identity,
     requestDocumentEdit: currentGuard.request,
+    /**
+     * Run the operation through the test document guard.
+     * @param operation - Operation submitted by the fixture.
+     * @returns Promise for the committed or cancelled outcome.
+     */
     runDocumentOperation: operation =>
       runAuthorizedDocumentOperation(currentGuard.request, {
         ...operation,
@@ -220,6 +238,11 @@ it('focuses the first footer button with preventScroll after opening', () => {
 
 it('retains the current choice control and another editor caret across review prop updates', () => {
   const review = reviewProps()
+  /**
+   * Build a paste dialog beside a draft input used in focus assertions.
+   * @param props - Paste review properties supplied by the test.
+   * @returns Fixture fragment with the paste dialog and draft input.
+   */
   const render = (props: ClipboardPasteReview) => (
     <>
       <input aria-label="Current draft" defaultValue="retained draft" />
@@ -533,9 +556,14 @@ it('reenters draft authorization after confirmation and refreshes meaning after 
   choose('cargo', 'current')
   const draft = {
     dirty: true,
+    /** Clear the fixture draft before the guard runs the pending action. */
     discard: () => {
       draft.dirty = false
     },
+    /**
+     * Exercise the configured draft-save outcome in the guard.
+     * @returns Whether the fixture accepts the draft save.
+     */
     save: () => {
       draft.dirty = false
       commitDraft(() => useSettingsStore.getState().setTps(40))
@@ -574,7 +602,12 @@ it.each(['cancel', 'invalid', 'throw', 'busy'] as const)(
     act(() => {
       guard.register({
         dirty: true,
+        /** Provide a discard callback for a draft with no cleanup effects. */
         discard: () => {},
+        /**
+         * Exercise the configured draft-save outcome in the guard.
+         * @returns Whether the fixture accepts the draft save.
+         */
         save: () => {
           if (mode === 'throw') throw new Error('invalid save')
           return false
@@ -704,9 +737,14 @@ it('reuses confirmed choices after an unrelated draft save and commits without r
   choose('cargo', 'current')
   const draft = {
     dirty: true,
+    /** Clear the fixture draft before the guard runs the pending action. */
     discard: () => {
       draft.dirty = false
     },
+    /**
+     * Exercise the configured draft-save outcome in the guard.
+     * @returns Whether the fixture accepts the draft save.
+     */
     save: () => {
       draft.dirty = false
       commitDraft(() =>
