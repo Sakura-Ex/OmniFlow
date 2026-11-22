@@ -58,12 +58,23 @@ export const LPRequestSchema = z
   })
   .strict()
   .superRefine((request, context) => {
+    /**
+     * Attach a validation issue to an LP input path.
+     * @param message - Diagnostic message.
+     * @param path - Field path for the invalid input.
+     * @returns {void}
+     */
     const issue = (message: string, path: Array<string | number>) =>
       context.addIssue({
         code: 'custom',
         message,
         path,
       })
+    /**
+     * Reject duplicate values within an LP input collection.
+     * @param values - Collection of values whose entries must be unique.
+     * @param path - Path to the collection.
+     */
     const unique = (values: Array<string | number>, path: Array<string | number>) => {
       const seen = new Set<string | number>()
       values.forEach((value, i) => {
@@ -72,6 +83,12 @@ export const LPRequestSchema = z
         seen.add(value)
       })
     }
+    /**
+     * Check that grouped coefficients can be summed without overflow.
+     * @param terms - Terms to accumulate.
+     * @param path - Path to the coefficient list.
+     * @returns Grouped sums, with invalid sums recorded as issues and represented as zero.
+     */
     const sums = (terms: Array<{ key: string; value: number }>, path: Array<string | number>) => {
       const groups = new Map<string, number[]>()
       terms.forEach(({ key, value }) => {
@@ -283,6 +300,12 @@ export const LPResponseSchema = z
   })
   .strict()
   .superRefine((response, context) => {
+    /**
+     * Attach a validation issue to an LP result path.
+     * @param message - Diagnostic message.
+     * @param path - Field path for the invalid result.
+     * @returns {void}
+     */
     const issue = (message: string, path: Array<string | number>) =>
       context.addIssue({ code: 'custom', message, path })
     if (response.solution) {
