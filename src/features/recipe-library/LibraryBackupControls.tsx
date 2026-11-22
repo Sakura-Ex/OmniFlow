@@ -54,6 +54,11 @@ export function LibraryBackupControls({
       }
     }
   }, [])
+  /**
+   * Run a backup operation while preventing concurrent actions in this panel.
+   * @param action - Action to run while the panel is active.
+   * @returns A promise that settles after busy state is released.
+   */
   const run = async (action: () => void | Promise<void>) => {
     const state = lifetime.current
     if (!state.active || state.busy) return
@@ -74,12 +79,20 @@ export function LibraryBackupControls({
       }
     }
   }
+  /**
+   * Replace the backup text and clear the preview and feedback tied to its previous contents.
+   * @param value - New backup text.
+   */
   const changeText = (value: string) => {
     setText(value)
     setPreview(undefined)
     setStatus('')
     setError('')
   }
+  /**
+   * Download the backup JSON under a timestamped filename using a temporary object URL.
+   * @param content - Serialized library backup.
+   */
   const download = (content: string) => {
     const url = URL.createObjectURL(new Blob([content], { type: 'application/json' }))
     const link = document.createElement('a')

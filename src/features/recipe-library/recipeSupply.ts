@@ -75,6 +75,11 @@ function supplyOutputs(
   if (!payload.eligibility.eligible)
     throw new Error(`候选配方在当前工况下不可运行：${payload.eligibility.reasons.join('；')}`)
   const units = new UnitSystem(plan.environment)
+  /**
+   * Resolve a port's rate dimension using an explicit unit or its resource default.
+   * @param port - Graph port whose quantity unit is needed.
+   * @returns A unit-rate quantity for compatibility checks.
+   */
   const quantityUnit = (port: GraphPort) =>
     units.rateQuantity(
       1,

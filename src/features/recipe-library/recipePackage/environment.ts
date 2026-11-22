@@ -33,6 +33,14 @@ export function validatePackageDependencies(
   available: Record<string, string> = {},
 ): RecipeImportIssue[] {
   const issues: RecipeImportIssue[] = []
+  /**
+   * Record a problem found while checking declared dependencies.
+   * @param code - Stable issue code.
+   * @param path - Location of the dependency in the package.
+   * @param detail - Human-readable explanation.
+   * @param recipeKey - ID of the affected recipe, when known.
+   * @returns The updated number of issues.
+   */
   const issue = (code: string, path: string, detail: string, recipeKey?: string) =>
     issues.push(importIssue(code, path, detail, recipeKey))
   const seenDependencies = new Set<string>()
@@ -64,6 +72,14 @@ export function resolvePackageEnvironment(
   context: Pick<RecipePackageContext, 'registry' | 'environment'>,
 ): { environment?: PackageEnvironment; issues: RecipeImportIssue[] } {
   const issues: RecipeImportIssue[] = []
+  /**
+   * Record a problem discovered while resolving the package environment.
+   * @param code - Stable issue code.
+   * @param path - Location in the package.
+   * @param detail - Human-readable explanation.
+   * @param recipeKey - ID of the affected recipe, when known.
+   * @returns The updated number of issues.
+   */
   const issue = (code: string, path: string, detail: string, recipeKey?: string) =>
     issues.push(importIssue(code, path, detail, recipeKey))
   const registry: RecipeLibraryRegistry = structuredClone(
@@ -76,6 +92,13 @@ export function resolvePackageEnvironment(
     },
   )
   const baseEnvironment = structuredClone(context.environment ?? DEFAULT_UNIT_SNAPSHOT)
+  /**
+   * Combine unit definitions by ID and record conflicting definitions.
+   * @param base - Existing environment definitions.
+   * @param additions - Definitions supplied by the package.
+   * @param path - Package path used in conflict reports.
+   * @returns The merged definitions.
+   */
   const mergeDefinitions = <T extends { id: string }>(
     base: readonly T[],
     additions: T[],
@@ -125,6 +148,12 @@ export function resolvePackageEnvironment(
     issue('INVALID_UNIT_ENVIRONMENT', '/definitions', errorMessage(error))
     return { issues }
   }
+  /**
+   * Resolve a legacy unit label, giving an exact ID precedence over symbols.
+   * @param label - Legacy unit ID or symbol.
+   * @returns A single-factor expression for the resolved unit.
+   * @throws Error if the label is unknown or ambiguous.
+   */
   const resolveUnit = (label: string): UnitExpression => {
     const matches = units.filter(unit => unit.id === label || unit.symbol === label)
     const exact = units.find(unit => unit.id === label)

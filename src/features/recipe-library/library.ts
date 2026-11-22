@@ -81,6 +81,12 @@ export function canonicalLibraryContent(value: unknown): string {
   return JSON.stringify(value) ?? 'null'
 }
 
+/**
+ * Build an unambiguous key for a recipe within its source.
+ * @param sourceId - Catalog source ID.
+ * @param recipeId - Recipe ID within the source.
+ * @returns A serialized source and recipe ID pair.
+ */
 const sourceKey = (sourceId: string, recipeId: string) => JSON.stringify([sourceId, recipeId])
 
 /** Capture every validated record and reference used by a write, plus occupied identities.

@@ -31,18 +31,36 @@ type PortableLibraryBackup = {
 
 // exportRecipeLibrary validates the complete wire document before returning JSON.
 // Keep its portable shape: parseLibraryBackup reconstructs entries and drops content.
+/**
+ * Round-trip a catalog through the portable backup exporter into a mutable fixture.
+ * @param snapshot - Library catalog to export.
+ * @returns The parsed portable backup.
+ */
 const exportedBackup = (
   snapshot: Parameters<typeof exportRecipeLibrary>[0],
 ): PortableLibraryBackup => JSON.parse(exportRecipeLibrary(snapshot)) as PortableLibraryBackup
 // The maintained JSON fixture is also imported as a type, so edits retain its shape.
+/**
+ * Create a mutable copy of the sample recipe package.
+ * @returns Parsed sample package data.
+ */
 const samplePackage = () => JSON.parse(sample) as typeof sampleFixture
 
 const accept = { 'crush-ore': 'accept', 'electric-smelting': 'accept' } as const
+/**
+ * Empty entries, heads, and import logs before exercising backup behavior.
+ * @returns A promise that settles after the three tables are cleared.
+ */
 const clear = async () => {
   await db.recipeLibraryEntries.clear()
   await db.recipeLibraryHeads.clear()
   await db.recipeLibraryImports.clear()
 }
+/**
+ * Import valid fixture recipes into the current test catalog.
+ * @param text - Serialized recipe package, defaulting to the sample.
+ * @returns The committed recipe import result.
+ */
 const importSample = async (text = sample) => {
   const parsed = parseRecipePackage(text)
   expect(parsed.issues).toEqual([])
@@ -264,6 +282,10 @@ describe('library backup and recovery', () => {
   it('rejects malformed identities, unknown fields, invalid units and missing fixed identities', async () => {
     await importSample()
     const backup = exportedBackup(await readRecipeLibrary())
+    /**
+     * Require backup parsing to reject a mutated entry, reference, or root record.
+     * @param edit - Mutation applied to a clone of the valid backup.
+     */
     const bad = (
       edit: (
         value: typeof backup,
@@ -554,6 +576,11 @@ it.each(['date', 'cycle', 'array-extra', 'map', 'set', 'typed-array', 'blob'] as
   async type => {
     await importSample()
     const backup = parseLibraryBackup(exportRecipeLibrary(await readRecipeLibrary()))
+    /**
+     * Build unportable metadata to test that backup validation rejects it.
+     * @param version - Value used to initialize the selected metadata case.
+     * @returns An invalid metadata fixture for the selected case.
+     */
     const extra = (version: number): unknown => {
       if (type === 'date') return new Date(version)
       if (type === 'cycle') {

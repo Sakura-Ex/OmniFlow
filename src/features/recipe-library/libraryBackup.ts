@@ -60,6 +60,11 @@ const restorePlans = new WeakMap<LibraryRestorePreview, LibraryRestorePreview>()
 /** Select the active content without deleting either immutable record. */
 export type LibraryRestoreDecision = 'accept' | 'keep'
 
+/**
+ * Identify the source recipe independently of its library revision.
+ * @param entry - Library revision record.
+ * @returns A serialized source and recipe ID pair.
+ */
 const keyOf = (entry: RecipeLibraryEntry) => JSON.stringify([entry.sourceId, entry.recipeId])
 /** Verify every head points to exactly one record of its stated source recipe.
  * @param snapshot - Complete backup or local catalog.

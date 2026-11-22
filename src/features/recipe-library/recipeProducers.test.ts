@@ -4,6 +4,10 @@ import { parseRecipePackage } from './recipePackage'
 import { previewRecipeImport } from './library'
 import { buildRecipeProducerCatalog, filterRecipeProducers } from './recipeProducers'
 
+/**
+ * Prepare producer candidates from a valid package and an empty catalog.
+ * @returns Library candidates for the producer lookup tests.
+ */
 const entries = () => {
   const parsed = parseRecipePackage(packageText)
   if (!parsed.package) throw new Error('Invalid test package')

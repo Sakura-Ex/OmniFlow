@@ -33,6 +33,10 @@ const initial = {
   settings: useSettingsStore.getState(),
   registry: useGlobalResourceTable.getState(),
 }
+/**
+ * Extract the first candidate from an import preview of the supply fixture.
+ * @returns The example library entry used to instantiate a producer.
+ */
 const entry = () =>
   fixtureValue(
     previewRecipeImport(parseRecipePackage(exampleJson).package!, [], {
@@ -312,7 +316,15 @@ it('commits one node and one wire atomically, clears old selection, and supports
     },
   ])
   const history = createHistory({
+    /**
+     * Capture the document before adding a supply recipe.
+     * @returns The current document snapshot.
+     */
     capture: () => captureDocumentSnapshot(useCanvasStore.getState()),
+    /**
+     * Restore the document and canvas graph during supply history tests.
+     * @param snapshot - Snapshot to restore.
+     */
     restore: snapshot => {
       restoreSnapshot(snapshot)
       useCanvasStore.getState().setNodes(snapshot.nodes)

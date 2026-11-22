@@ -24,6 +24,10 @@ export function recipeLibraryDependencies(
   ]
   const units = new Set<string>(['s']),
     prefixes = new Set<string>()
+  /**
+   * Collect the base units and prefixes referenced by a library unit expression.
+   * @param expression - Unit factors to inspect, if present.
+   */
   const addExpression = (expression?: UnitExpression) => {
     for (const factor of expression ?? []) {
       units.add(factor.baseUnitId)

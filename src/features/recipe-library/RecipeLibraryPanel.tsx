@@ -76,12 +76,21 @@ export function RecipeLibraryPanel({ onInstantiate, getPosition }: RecipeLibrary
     }
   }, [])
 
+  /**
+   * Run a library action while serializing writes and suppressing stale updates.
+   * @param action - Action that receives a predicate for checking whether its result is still current.
+   * @returns A promise that settles after the action and panel cleanup.
+   */
   const run = async (action: (current: () => boolean) => Promise<void>) => {
     const state = lifetime.current
     if (!state.active || state.busy || state.backupBusy) return
     state.busy = true
     const operation = ++state.operation
     ++state.read
+    /**
+     * Check whether this action still owns updates to the mounted panel.
+     * @returns Whether the panel is active and the operation ID still matches.
+     */
     const current = () => state.active && operation === state.operation
     setBusy(true)
     setError('')
@@ -97,6 +106,10 @@ export function RecipeLibraryPanel({ onInstantiate, getPosition }: RecipeLibrary
       }
     }
   }
+  /**
+   * Read the catalog and display it only if this is still the latest read.
+   * @returns The catalog snapshot read by this call.
+   */
   const reload = async () => {
     const state = lifetime.current,
       read = ++state.read
@@ -104,6 +117,11 @@ export function RecipeLibraryPanel({ onInstantiate, getPosition }: RecipeLibrary
     if (state.active && read === state.read) setLibrary(snapshot)
     return snapshot
   }
+  /**
+   * Reload the visible catalog and report refresh failures for the active operation.
+   * @param current - Predicate that tests whether the committed operation still owns updates.
+   * @returns A promise that settles after the reload attempt.
+   */
   const refreshAfterCommit = async (current: () => boolean) => {
     try {
       await reload()
@@ -116,6 +134,10 @@ export function RecipeLibraryPanel({ onInstantiate, getPosition }: RecipeLibrary
         )
     }
   }
+  /**
+   * Replace import text and clear the preview, validation issues, and status from the previous text.
+   * @param value - New recipe package text.
+   */
   const changeText = (value: string) => {
     setText(value)
     setPreview(undefined)
