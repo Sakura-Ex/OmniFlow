@@ -56,3 +56,6 @@ Keep documentation focused on usage, contracts, decisions and unresolved limits.
 - [资源、单位与运行环境](architecture/resources-and-units.md)
 - [性能、扩展与验证](architecture/performance-and-validation.md)
 - [架构决策记录](architecture/design-decisions.md)
+
+- [工作区布局、菜单与键盘操作](workspace/layout-and-controls.md)
+- [工作区组件与状态归属](workspace/state-and-components.md)
