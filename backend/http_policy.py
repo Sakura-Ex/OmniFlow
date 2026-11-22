@@ -22,6 +22,15 @@ class BodyLimitMiddleware:
     """Count received bytes before forwarding a bounded body to route parsing."""
 
     def __init__(self, app: ASGIApp, max_bytes: int | None = None):
+        """Set the maximum buffered request body size.
+
+        Args:
+            app: Downstream ASGI application.
+            max_bytes: Positive byte limit. Defaults to OMNIFLOW_MAX_BODY_BYTES.
+
+        Raises:
+            ValueError: If the configured limit is invalid or nonpositive.
+        """
         self.app = app
         self.max_bytes = int(os.getenv("OMNIFLOW_MAX_BODY_BYTES", "16777216")) if max_bytes is None else max_bytes
         if self.max_bytes < 1:
