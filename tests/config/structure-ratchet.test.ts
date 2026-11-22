@@ -13,16 +13,6 @@ import {
   validateBaseline,
 } from '../../scripts/validation/structure-ratchet.mjs'
 
-import { measureCodeLines, parseTypeScript } from '../../scripts/validation/structure-metrics.mjs'
-
-it('measures canonical syntax without charging documentation comments', async () => {
-  const source = parseTypeScript(
-    'sample.ts',
-    '/** ' + 'details '.repeat(40) + '*/\nexport const answer = 42\n',
-  )
-  expect(await measureCodeLines(source, 120)).toEqual({ lines: 1, maxLineLength: 24, longLines: 0 })
-})
-
 const temporary: string[] = []
 afterEach(() => {
   for (const root of temporary.splice(0)) fs.rmSync(root, { recursive: true, force: true })
@@ -236,46 +226,88 @@ it('reports malformed TypeScript and a missing production source tree', async ()
   await expect(p.scan()).rejects.toThrow('Invalid TypeScript')
 })
 
-it('migrates only the reviewed legacy identity and preserves its file allowances across old bases', async () => {
+it('migrates schema 2 from trusted source, bounds allowances and checks committed v3 against old refs', async () => {
+  const unicodeSource = (source(300) + 'const message = "生产"\n').replaceAll('\n', '\r\n')
+  const newlinePaths = process.platform === 'win32' ? [] : ['src/legacy\nsource.ts']
+  const p = project({
+    'src/first file.ts': unicodeSource,
+    'src/large.ts': source(305, 125),
+    ...Object.fromEntries(newlinePaths.map(file => [file, unicodeSource])),
+    'src/small.ts': 'x\n',
+  })
+  const baseline = {
+    schemaVersion: 2,
+    metadata: { tool: 'structure', version: 2 },
+    getStateCalls: 1,
+    files: {
+      'src/first file.ts': { lines: 305 },
+      'src/large.ts': { lines: 307, maxLineLength: 124, longLines: 303 },
+      ...Object.fromEntries(newlinePaths.map(file => [file, { lines: 305 }])),
+      'src/small.ts': { lines: 310 },
+    },
+  }
+  p.write(baselinePath, JSON.stringify(baseline))
+  const old = p.commit()
+  // Working-tree code cannot influence the migrated allowance.
+  p.write('src/large.ts', source(306, 126))
+  const candidate = await p.run({ command: 'migration-candidate' })
+  expect(candidate.candidate).toMatchObject({
+    schemaVersion: 3,
+    getStateCalls: 1,
+    files: {
+      'src/first file.ts': { lines: 301 },
+      'src/large.ts': { lines: 305, maxLineLength: 124, longLines: 303 },
+      ...Object.fromEntries(newlinePaths.map(file => [file, { lines: 301 }])),
+    },
+  })
+  expect(Object.keys(candidate.candidate.files)).toEqual([
+    'src/first file.ts',
+    'src/large.ts',
+    ...newlinePaths,
+  ])
+  const hash = candidate.baselineSha256
+  expect(await p.run({ command: 'migrate', expectedHash: hash })).toMatchObject({
+    trust: 'schema-migration',
+    status: 'migrated',
+  })
+  expect((await p.run({ base: old })).status).toBe('regression')
+  p.write('src/large.ts', source(303, 124) + source(2, 1))
+  await expect(p.run({ command: 'prune' })).rejects.toThrow('trusted by Git')
+  const migrated = p.read()
+  p.commit()
+  expect(await p.run({ base: old })).toMatchObject({
+    status: 'pass',
+    baselineChange: 'schema-migration',
+  })
+  const raised = JSON.parse(migrated)
+  raised.files['src/large.ts'].lines++
+  p.write(baselinePath, JSON.stringify(raised))
+  p.commit()
+  await expect(p.run({ base: old, expectedHash: sha256(p.read()) })).rejects.toThrow(
+    'Baseline changed',
+  )
+})
+
+it('recognizes only the reviewed schema 1 identity and preserves its getState cap', async () => {
   const legacy = fs.readFileSync(
     new URL('../../fixtures/validation/structure-baseline-v1.json', import.meta.url),
     'utf8',
   )
-  const p = project({ [baselinePath]: legacy, 'src/a.ts': 'store.getState()\n'.repeat(174) })
-  const old = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: p.root, encoding: 'utf8' }).trim()
+  const p = project({
+    [baselinePath]: legacy,
+    'src/a.ts': 'store.getState()\n'.repeat(174),
+    'src/App.tsx': source(301),
+  })
   const candidate = await p.run({ command: 'migration-candidate' })
-  expect(candidate.candidate.files).toEqual(JSON.parse(legacy).files)
-  await expect(p.run({ command: 'migrate' })).rejects.toThrow('reviewed candidate hash')
+  expect(candidate.candidate.files).toEqual({ 'src/App.tsx': { lines: 301 } })
+  expect(candidate.candidate.getStateCalls).toBe(174)
   await expect(p.run({ command: 'migrate', expectedHash: 'fake' })).rejects.toThrow(
     'reviewed candidate hash',
   )
   expect(p.read()).toBe(legacy)
-  const hash = candidate.baselineSha256
-  expect((await p.run({ command: 'migrate', expectedHash: hash })).status).toBe('migrated')
-  expect((await p.run()).status).toBe('pass')
-  expect((await p.run({ expectedHash: hash })).status).toBe('pass')
-  await expect(p.run({ command: 'migrate', expectedHash: hash })).rejects.toThrow('schema 1')
-  await expect(p.run({ command: 'prune', expectedHash: hash })).rejects.toThrow('trusted by Git')
-  p.commit()
-  expect((await p.run({ base: old })).status).toBe('pass')
-  const migrated = p.read()
-  p.write(baselinePath, JSON.stringify({ ...JSON.parse(migrated), getStateCalls: 175 }))
-  const raised = p.read()
-  await expect(p.run({ base: old, expectedHash: sha256(raised) })).rejects.toThrow(
-    'Baseline changed',
-  )
-  p.commit()
-  await expect(p.run({ base: old, expectedHash: sha256(raised) })).rejects.toThrow(
-    'Baseline changed',
-  )
-  p.write(baselinePath, legacy)
-  await expect(p.run({ base: old, expectedHash: sha256(legacy) })).rejects.toThrow('Malformed')
   const altered = JSON.parse(legacy)
   altered.files['src/App.tsx'].lines++
   p.write(baselinePath, JSON.stringify(altered))
   p.commit()
-  const unapproved = await p.run({ command: 'migration-candidate' })
-  await expect(
-    p.run({ command: 'migrate', expectedHash: unapproved.baselineSha256 }),
-  ).rejects.toThrow('Unapproved')
+  await expect(p.run({ command: 'migration-candidate' })).rejects.toThrow('Unapproved')
 })

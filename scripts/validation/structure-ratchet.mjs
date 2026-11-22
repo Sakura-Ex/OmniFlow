@@ -5,77 +5,112 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { countGetStateCalls } from './get-state-calls.mjs'
 import { excludedPath, isSource } from './production-source-paths.mjs'
-
-import { parseTypeScript } from './structure-metrics.mjs'
+import { measureCodeLines, parseTypeScript } from './structure-metrics.mjs'
 
 export { isSource } from './production-source-paths.mjs'
 
 export const baselinePath = 'scripts/validation/structure-baseline.json'
 const limits = { lines: 300, maxLineLength: 120, longLines: 0 }
+const schemaVersion = 3
+const maxGitBuffer = 16 * 1024 * 1024
+/** Serialize the structure baseline with stable indentation and a final newline. */
 const json = value => JSON.stringify(value, null, 2) + '\n'
+/** Hash the exact baseline bytes. */
 export const sha256 = value => createHash('sha256').update(value).digest('hex')
+/** Stop the structure check with its failure reason. */
 const fail = message => {
   throw new Error(message)
 }
+/** Reject records containing fields outside the allowed schema. */
 const onlyKeys = (value, keys) => Object.keys(value).every(key => keys.includes(key))
 
+/** Store measurements above the regular limits. */
+const excess = metrics =>
+  Object.fromEntries(Object.entries(metrics).filter(([key, value]) => value > limits[key]))
+
+/** Wrap file allowances and the production store-read cap in the current schema. */
+const structure = (files, getStateCalls) => ({
+  schemaVersion,
+  metadata: { tool: 'structure', version: schemaVersion },
+  getStateCalls,
+  files,
+})
+
+/** Measure per-file structural debt and store reads in production sources. */
 export async function collectStructure(root) {
+  return scanStructure(root, measureSource)
+}
+
+/** Measure both structural limits from one parsed source. */
+async function measureSource(file, text) {
+  const source = parseTypeScript(file, text)
+  return {
+    metrics: await measureCodeLines(source, limits.maxLineLength),
+    getStateCalls: countGetStateCalls(source),
+  }
+}
+
+/** Reuse a measurement only for the same path and identical normalized source. */
+function memoizedMeasurer() {
+  const measurements = new Map()
+  return async (file, text) => {
+    const previous = measurements.get(file)
+    if (previous?.text === text) return previous.measurement
+    const measurement = await measureSource(file, text)
+    measurements.set(file, { text, measurement })
+    return measurement
+  }
+}
+
+/** Walk the entire production tree using the selected source measurer. */
+async function scanStructure(root, measure) {
   const files = {}
   let getStateCalls = 0
-  function visit(directory) {
+  /** Walk the source tree and accumulate file measurements. */
+  async function visit(directory) {
     for (const entry of fs.readdirSync(path.join(root, directory), { withFileTypes: true })) {
       const file = directory + '/' + entry.name
       if (entry.isDirectory()) {
-        if (!excludedPath(file)) visit(file)
+        if (!excludedPath(file)) await visit(file)
       } else if (entry.isFile() && isSource(file)) {
         const text = fs.readFileSync(path.join(root, file), 'utf8').replace(/\r\n?/g, '\n')
-        getStateCalls += countGetStateCalls(parseTypeScript(file, text))
-        // A terminal newline ends the last physical line; it does not add one.
-        const lines = text ? text.split('\n') : []
-        if (lines.at(-1) === '') lines.pop()
-        const metrics = {
-          lines: lines.length,
-          maxLineLength: lines.reduce((max, line) => Math.max(max, line.length), 0),
-          longLines: lines.filter(line => line.length > limits.maxLineLength).length,
-        }
-        // Omitted metrics keep the normal threshold, including on indebted files.
-        const debt = Object.fromEntries(
-          Object.entries(metrics).filter(([key, value]) => value > limits[key]),
-        )
+        const measured = await measure(file, text)
+        getStateCalls += measured.getStateCalls
+        const debt = excess(measured.metrics)
         if (Object.keys(debt).length) files[file] = debt
       }
     }
   }
-  visit('src')
-  return {
-    schemaVersion: 2,
-    metadata: { tool: 'structure', version: 2 },
-    getStateCalls,
-    files: Object.fromEntries(
+  await visit('src')
+  return structure(
+    Object.fromEntries(
       Object.keys(files)
         .sort()
         .map(file => [file, files[file]]),
     ),
-  }
+    getStateCalls,
+  )
 }
 
+/** Validate the versioned baseline and its per-file counters. */
 export function validateBaseline(value, legacy = false) {
+  /** Recognize a non-array baseline record. */
   const object = item => item !== null && typeof item === 'object' && !Array.isArray(item)
   if (
     !object(value) ||
-    !(value.schemaVersion === 2 || (legacy && value.schemaVersion === 1)) ||
+    !(value.schemaVersion === schemaVersion || (legacy && [1, 2].includes(value.schemaVersion))) ||
     !onlyKeys(value, [
       'schemaVersion',
       'metadata',
       'files',
-      ...(value.schemaVersion === 2 ? ['getStateCalls'] : []),
+      ...(value.schemaVersion > 1 ? ['getStateCalls'] : []),
     ]) ||
     !object(value.metadata) ||
     value.metadata.tool !== 'structure' ||
     value.metadata.version !== value.schemaVersion ||
     !onlyKeys(value.metadata, ['tool', 'version']) ||
     !object(value.files) ||
-    (value.schemaVersion === 2 &&
+    (value.schemaVersion > 1 &&
       (!Number.isSafeInteger(value.getStateCalls) || value.getStateCalls < 0))
   )
     fail('Malformed structure baseline')
@@ -89,13 +124,14 @@ export function validateBaseline(value, legacy = false) {
         ([key, count]) => !Number.isSafeInteger(count) || count <= limits[key],
       ) ||
       'maxLineLength' in debt !== 'longLines' in debt ||
-      debt.longLines > (debt.lines ?? limits.lines)
+      (value.schemaVersion < schemaVersion && debt.longLines > (debt.lines ?? limits.lines))
     )
       fail('Malformed structure debt')
   }
   return value
 }
 
+/** Identify structural metrics that grew relative to baseline. */
 export function compareStructure(baseline, current) {
   validateBaseline(baseline)
   validateBaseline(current)
@@ -116,6 +152,7 @@ export function compareStructure(baseline, current) {
 }
 
 // Compare every metric first; this sum only proves that a prune is strict.
+/** Sum the tracked debt across files and store reads. */
 const debtSize = value =>
   value.getStateCalls +
   Object.values(value.files).reduce(
@@ -124,61 +161,99 @@ const debtSize = value =>
     0,
   )
 
+/** Run a Git query rooted in the checkout. */
+const git = (root, args, options = {}) =>
+  execFileSync('git', ['--literal-pathspecs', ...args], {
+    cwd: root,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    maxBuffer: maxGitBuffer,
+    ...options,
+  })
+
+/** Read the baseline from the trusted Git revision. */
 function trustedBaseline(root, base) {
-  const git = args =>
-    execFileSync('git', args, {
-      cwd: root,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-    })
-  const commit = git(['rev-parse', '--verify', base + '^{commit}']).trim()
+  const commit = git(root, ['rev-parse', '--verify', '--end-of-options', base + '^{commit}']).trim()
   const present =
-    git(['ls-tree', '--name-only', commit, '--', baselinePath]).trim() === baselinePath
-  return { commit, bytes: present ? git(['show', commit + ':' + baselinePath]) : null }
+    git(root, ['ls-tree', '--name-only', commit, '--', baselinePath]).trim() === baselinePath
+  return { commit, bytes: present ? git(root, ['show', commit + ':' + baselinePath]) : null }
 }
 
-// One reviewed schema transition; remove when supported trusted refs all contain schema 2.
-const migrationOldSha256 = '6d2abbf191d596bd72520e6a2ef49c6342eb86d13bcd7a640b729a3aab2b7857'
-const migrationNewSha256 = 'cbe787731866494f435147aab11b97b11fec7fd7c7af23a1dfff5c804079169a'
-const migrationCap = 174
-const upgrade = (previous, getStateCalls) => ({
-  schemaVersion: 2,
-  metadata: { tool: 'structure', version: 2 },
-  getStateCalls,
-  files: previous.files,
-})
+const approvedV1Sha256 = '6d2abbf191d596bd72520e6a2ef49c6342eb86d13bcd7a640b729a3aab2b7857'
+const approvedV1GetStateCap = 174
+
+/** Read the tracked legacy sources from the trusted commit. */
+function* trustedSources(root, commit, files) {
+  for (const file of Object.keys(files).sort()) {
+    if (git(root, ['ls-tree', '--name-only', '-z', commit, '--', file]) !== file + '\0') continue
+    yield { file, text: git(root, ['show', commit + ':' + file]) }
+  }
+}
+
+/** Recalculate legacy allowances from the same trusted commit that supplied them. */
+async function migrateBaseline(root, anchor, previous, measure) {
+  if (previous.schemaVersion === 1 && sha256(json(previous)) !== approvedV1Sha256)
+    fail('Unapproved structure schema migration')
+  const files = {}
+  for (const { file, text } of trustedSources(root, anchor.commit, previous.files)) {
+    const { metrics } = await measure(file, text.replace(/\r\n?/g, '\n'))
+    // A migration must honor even an older baseline that had already pruned a metric.
+    const bounded = Object.fromEntries(
+      Object.entries(metrics).map(([metric, count]) => [
+        metric,
+        Math.min(count, previous.files[file][metric] ?? limits[metric]),
+      ]),
+    )
+    const debt = excess(bounded)
+    if (Object.keys(debt).length) files[file] = debt
+  }
+  return validateBaseline(structure(files, previous.getStateCalls ?? approvedV1GetStateCap))
+}
+/** Require a strict reduction without introducing a regression. */
 const monotonic = (previous, submitted) => {
   if (compareStructure(previous, submitted).length || debtSize(submitted) >= debtSize(previous))
     fail('Baseline changed: only strict monotonic pruning is allowed')
 }
 
-export function verifyTrust(root, base, bytes, expectedHash) {
+/** Check the submitted baseline against its trusted predecessor. */
+export async function verifyTrust(root, base, bytes, expectedHash) {
   const submitted = validateBaseline(JSON.parse(bytes))
+  return verifyTrustedBaseline(root, base, bytes, submitted, expectedHash)
+}
+
+/** Compare validated allowances against the selected trust anchors. */
+async function verifyTrustedBaseline(
+  root,
+  base,
+  bytes,
+  submitted,
+  expectedHash,
+  { measure = measureSource, migration } = {},
+) {
   const trusted = trustedBaseline(root, base)
   const head = base === 'HEAD' ? trusted : trustedBaseline(root, 'HEAD')
   const baselineSha256 = sha256(bytes)
   let change = 'unchanged'
-  for (const anchor of [trusted, head]) {
+  const anchors = trusted.commit === head.commit ? [trusted] : [trusted, head]
+  const canonicalSubmitted = bytes.replaceAll('\r\n', '\n')
+  let submittedJson
+  for (const anchor of anchors) {
     if (anchor.bytes === null) continue
+    if (anchor.bytes.replaceAll('\r\n', '\n') === canonicalSubmitted) continue
     let previous = validateBaseline(JSON.parse(anchor.bytes), true)
-    if (previous.schemaVersion === 1) {
-      const migrated = upgrade(previous, migrationCap)
-      if (
-        sha256(json(previous)) !== migrationOldSha256 ||
-        sha256(json(migrated)) !== migrationNewSha256
-      )
-        fail('Unapproved structure schema migration')
-      previous = migrated
+    const migrating = previous.schemaVersion !== schemaVersion
+    if (migrating) {
+      previous =
+        anchor.commit === migration?.commit
+          ? migration.candidate
+          : await migrateBaseline(root, anchor, previous, measure)
       change = 'schema-migration'
     }
-    if (json(submitted) !== json(previous)) {
+    submittedJson ??= json(submitted)
+    if (submittedJson !== json(previous)) {
       monotonic(previous, submitted)
       if (change === 'unchanged') change = 'monotonic-prune'
-    } else if (
-      anchor.bytes.replaceAll('\r\n', '\n') !== bytes.replaceAll('\r\n', '\n') &&
-      change !== 'schema-migration'
-    )
-      fail('Baseline changed: only strict monotonic pruning is allowed')
+    } else if (!migrating) fail('Baseline changed: only strict monotonic pruning is allowed')
   }
   if (trusted.bytes === null) {
     if (!expectedHash || expectedHash !== baselineSha256)
@@ -197,6 +272,16 @@ export function verifyTrust(root, base, bytes, expectedHash) {
   }
 }
 
+/**
+ * Check current source metrics against accepted limits or run a baseline operation.
+ * @param options - Repository and operation settings.
+ * @param options.root - Repository root containing the source tree and baseline.
+ * @param options.command - Check, bootstrap, prune, or candidate/migration operation.
+ * @param options.base - Git reference for the trusted baseline.
+ * @param options.expectedHash - Expected baseline or candidate hash for the selected operation.
+ * @returns The operation status and its baseline or regression evidence.
+ * @throws Error if the baseline cannot be validated or the requested operation is invalid.
+ */
 export async function runRatchet({
   root = process.cwd(),
   command = 'check',
@@ -210,19 +295,26 @@ export async function runRatchet({
     return { status: 'candidate', baselineSha256: sha256(json(candidate)), candidate }
   }
   if (['migration-candidate', 'migrate'].includes(command)) {
-    const previous = validateBaseline(JSON.parse(fs.readFileSync(filename, 'utf8')), true)
-    if (previous.schemaVersion !== 1) fail('Migration requires a schema 1 baseline')
-    const candidate = upgrade(previous, (await collectStructure(root)).getStateCalls)
+    const anchor = trustedBaseline(root, 'HEAD')
+    if (anchor.bytes === null) fail('Migration requires a legacy baseline trusted by HEAD')
+    const previous = validateBaseline(JSON.parse(anchor.bytes), true)
+    if (previous.schemaVersion === schemaVersion) fail('Migration requires a legacy baseline')
+    const candidate = await migrateBaseline(root, anchor, previous, measureSource)
     const bytes = json(candidate)
     const hash = sha256(bytes)
     if (command === 'migration-candidate')
       return { status: 'candidate', baselineSha256: hash, candidate }
+    if (
+      fs.readFileSync(filename, 'utf8').replaceAll('\r\n', '\n') !==
+      anchor.bytes.replaceAll('\r\n', '\n')
+    )
+      fail('Migration requires the unchanged legacy baseline from HEAD')
     if (!expectedHash || expectedHash !== hash)
       fail('Migration requires the reviewed candidate hash')
-    const trust = verifyTrust(root, base, bytes, expectedHash)
+    const trust = await verifyTrustedBaseline(root, base, bytes, candidate, expectedHash, {
+      migration: { commit: anchor.commit, candidate },
+    })
     if (trust.trust !== 'schema-migration') fail('Migration requires a Git-trusted legacy baseline')
-    if (json(candidate.files) !== json(JSON.parse(trustedBaseline(root, base).bytes).files))
-      fail('Migration must preserve every structure allowance')
     fs.writeFileSync(filename, bytes)
     return { ...trust, status: 'migrated' }
   }
@@ -244,8 +336,9 @@ export async function runRatchet({
   if (!['check', 'prune'].includes(command)) fail('Unknown command: ' + command)
   const bytes = fs.readFileSync(filename, 'utf8')
   const baseline = validateBaseline(JSON.parse(bytes))
-  const trust = verifyTrust(root, base, bytes, expectedHash)
-  const current = await collectStructure(root)
+  const measure = memoizedMeasurer()
+  const trust = await verifyTrustedBaseline(root, base, bytes, baseline, expectedHash, { measure })
+  const current = await scanStructure(root, measure)
   const regressions = compareStructure(baseline, current)
   if (command === 'prune') {
     if (trust.trust !== 'git') fail('Prune requires a baseline already trusted by Git')

@@ -172,8 +172,8 @@ it.each([false, true])(
       const baseline =
         JSON.stringify(
           {
-            schemaVersion: 2,
-            metadata: { tool: 'structure', version: 2 },
+            schemaVersion: 3,
+            metadata: { tool: 'structure', version: 3 },
             getStateCalls: 0,
             files: {},
           },

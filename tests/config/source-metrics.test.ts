@@ -18,7 +18,7 @@ it('reuses production classification/line debt and counts only real named AST ca
   expect(initial).toMatchObject({
     files: { total: 5, over300: 1 },
     types: { getStateCalls: 5 },
-    source: { structureSchemaVersion: 2 },
+    source: { structureSchemaVersion: 3 },
   })
   p.write(
     'src/optional.tsx',
@@ -30,6 +30,8 @@ it('reuses production classification/line debt and counts only real named AST ca
   })
   p.write('src/empty.ts', '\n')
   expect((await productionMetrics(p.root)).source.sha256).not.toBe(initial.source.sha256)
+  p.write('src/healthy.ts', '/** getState() */\n\n'.repeat(301) + 'x\n'.repeat(300))
+  expect((await productionMetrics(p.root)).files.over300).toBe(1)
   p.write('src/calls.ts', 'const broken = {')
   await expect(productionMetrics(p.root)).rejects.toThrow('Invalid TypeScript')
 })

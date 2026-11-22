@@ -1,31 +1,31 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "metadata": {
     "tool": "structure",
-    "version": 2
+    "version": 3
   },
   "getStateCalls": 123,
   "files": {
     "src/App.tsx": {
-      "lines": 446
+      "lines": 419
     },
     "src/app/workspace/ClipboardPasteDialog.tsx": {
       "maxLineLength": 129,
       "longLines": 1
     },
     "src/app/workspace/ConstraintTrialDialog.tsx": {
-      "lines": 602,
+      "lines": 592,
       "maxLineLength": 290,
       "longLines": 1
     },
     "src/app/workspace/RecipeSupplyDialog.tsx": {
-      "lines": 355
+      "lines": 340
     },
     "src/app/workspace/ScenarioDialog.tsx": {
-      "lines": 337
+      "lines": 327
     },
     "src/app/workspace/WorkspaceProperties.tsx": {
-      "lines": 324
+      "lines": 311
     },
     "src/app/workspace/useWorkspace.ts": {
       "maxLineLength": 158,
@@ -35,149 +35,78 @@
       "maxLineLength": 127,
       "longLines": 1
     },
-    "src/common/types/api.ts": {
-      "maxLineLength": 124,
-      "longLines": 1
-    },
     "src/common/types/lp.ts": {
-      "lines": 343
+      "lines": 318
     },
     "src/common/units/UnitSystem.ts": {
-      "lines": 464
-    },
-    "src/data/recipeTypes/gtPower.ts": {
-      "maxLineLength": 128,
-      "longLines": 1
+      "lines": 302
     },
     "src/features/calculation/components/DiagnosticsPanel.tsx": {
       "maxLineLength": 172,
       "longLines": 1
     },
     "src/features/calculation/components/NetworkConfigurationEditor.tsx": {
-      "lines": 679
-    },
-    "src/features/calculation/constraintTrial.ts": {
-      "lines": 364
-    },
-    "src/features/calculation/scenarioComparison.ts": {
-      "lines": 342
-    },
-    "src/features/calculation/topology.ts": {
-      "maxLineLength": 154,
-      "longLines": 1
+      "lines": 667
     },
     "src/features/canvas/components/CustomEdge.tsx": {
       "maxLineLength": 128,
       "longLines": 2
     },
     "src/features/canvas/components/EndpointNode.tsx": {
-      "lines": 536,
+      "lines": 507,
       "maxLineLength": 253,
       "longLines": 3
     },
-    "src/features/canvas/components/GroupFrames.tsx": {
-      "maxLineLength": 138,
-      "longLines": 1
-    },
-    "src/features/canvas/components/NodeResource.tsx": {
-      "maxLineLength": 123,
-      "longLines": 1
-    },
     "src/features/canvas/components/ObjectBrowser.tsx": {
-      "lines": 477
+      "lines": 461
     },
     "src/features/canvas/components/RecipeNode.tsx": {
-      "lines": 436,
+      "lines": 412,
       "maxLineLength": 137,
       "longLines": 2
     },
     "src/features/canvas/components/SplitterNode.tsx": {
-      "lines": 411,
+      "lines": 401,
       "maxLineLength": 148,
       "longLines": 1
     },
     "src/features/canvas/components/SystemHUD.tsx": {
-      "lines": 345
+      "lines": 334
     },
     "src/features/canvas/flowPresentation.ts": {
       "maxLineLength": 127,
       "longLines": 2
     },
-    "src/features/canvas/hooks/useCanvasOperations.ts": {
-      "maxLineLength": 122,
-      "longLines": 1
-    },
     "src/features/canvas/recipePortPresentation.ts": {
       "maxLineLength": 239,
       "longLines": 2
     },
-    "src/features/file-io/clipboardPastePlan.ts": {
-      "lines": 334,
-      "maxLineLength": 124,
-      "longLines": 1
-    },
     "src/features/file-io/compactDocument.ts": {
-      "lines": 623
+      "lines": 570
     },
     "src/features/file-io/hooks/useClipboard.ts": {
-      "lines": 579
+      "lines": 522
     },
     "src/features/file-io/hooks/useFileIO.ts": {
-      "lines": 349,
-      "maxLineLength": 130,
-      "longLines": 1
-    },
-    "src/features/file-io/scenarioSnapshots.ts": {
-      "lines": 307
-    },
-    "src/features/modifier/modifier.pipeline.ts": {
-      "lines": 345
-    },
-    "src/features/modifier/modifiers/gregtech/gtOverclocker.ts": {
-      "maxLineLength": 124,
-      "longLines": 1
-    },
-    "src/features/modifier/modifiers/gregtech/gtParallel.ts": {
-      "maxLineLength": 132,
-      "longLines": 1
+      "lines": 305
     },
     "src/features/recipe-library/RecipeLibraryPanel.tsx": {
-      "lines": 571
+      "lines": 558
     },
     "src/features/recipe-library/library.ts": {
-      "lines": 423
-    },
-    "src/features/recipe/components/ModifierCardShell.tsx": {
-      "lines": 302
-    },
-    "src/features/recipe/components/RecipeCoreSettings.tsx": {
-      "maxLineLength": 143,
-      "longLines": 1
-    },
-    "src/features/recipe/components/RecipeEditor.tsx": {
-      "lines": 307
-    },
-    "src/features/recipe/components/RecipeModifierSection.tsx": {
-      "maxLineLength": 152,
-      "longLines": 1
+      "lines": 330
     },
     "src/features/recipe/components/useRecipeSettingsController.ts": {
-      "lines": 379
+      "lines": 342
     },
     "src/features/resource-registry/components/ResourceDefinitionRow.tsx": {
-      "lines": 368
+      "lines": 309
     },
     "src/features/resource-registry/components/ResourceRegistryPanel.tsx": {
-      "lines": 554,
-      "maxLineLength": 138,
-      "longLines": 6
+      "lines": 472
     },
     "src/features/resource-registry/registry.units.ts": {
       "maxLineLength": 134,
-      "longLines": 1
-    },
-    "src/features/settings/nodeDisplay.store.ts": {
-      "maxLineLength": 131,
       "longLines": 1
     }
   }
