@@ -256,18 +256,6 @@ const portFields = [
   'amount_mutable',
 ] as const
 
-/** Resolve omitted units against the captured document, never the receiving workspace.
- * @param port - Editable port.
- * @param document - Owning environment and registry.
- * @returns Its authoritative amount unit.
- */
-function portUnit(port: Resource, document: ParsedCanvasDocument) {
-  const label =
-    document.registry.overrides[buildResourceId(port.category, port.id)]?.unit_override ??
-    document.registry.categories[port.category]?.base_unit
-  return port.unit ?? (label ? legacyUnit(label) : defaultResourceUnit(port.category, port.id))
-}
-
 /** Persist only declared port inputs; identity belongs to each node instance.
  * @param port - Editable port.
  * @param document - Captured document.
@@ -275,13 +263,16 @@ function portUnit(port: Resource, document: ParsedCanvasDocument) {
  */
 function encodePort(
   port: Resource,
-  document: ParsedCanvasDocument,
+  document: Pick<ParsedCanvasDocument, 'registry'>,
 ): z.infer<typeof definitionPort> {
+  const label =
+    document.registry.overrides[buildResourceId(port.category, port.id)]?.unit_override ??
+    document.registry.categories[port.category]?.base_unit
   return {
     ...Object.fromEntries(
       portFields.filter(key => port[key] !== undefined).map(key => [key, port[key]]),
     ),
-    unit: portUnit(port, document),
+    unit: port.unit ?? (label ? legacyUnit(label) : defaultResourceUnit(port.category, port.id)),
   } as z.infer<typeof definitionPort>
 }
 
@@ -324,13 +315,20 @@ function decodeBuiltins<T extends { id: string }>(
   })
 }
 
+/** An expanded snapshot can omit groups when passed directly to the encoder. */
+type EncodableDocument = Omit<ParsedCanvasDocument, 'ui'> & {
+  ui: Omit<ParsedCanvasDocument['ui'], 'groups'> & {
+    groups?: ParsedCanvasDocument['ui']['groups'] | null
+  }
+}
+
 /** Convert an expanded snapshot to the shared save/export/clipboard representation.
  * Capture is also used during synchronous store transactions, so only recipes belonging
  * to existing nodes are visited. Full reference validation occurs at the save boundary.
  * @param document - Expanded authoritative inputs.
  * @returns Independent compact snapshot, without solver or UI runtime fields.
  */
-export function encodeCanvasDocument(document: ParsedCanvasDocument): PersistedCanvasDocument {
+export function encodeCanvasDocument(document: EncodableDocument): PersistedCanvasDocument {
   validateResourceRegistryIdentity(document.registry)
   for (const [id, recipe] of Object.entries(document.domain.recipes)) {
     validateRecipeResourceCategories(recipe, `domain.recipes[${JSON.stringify(id)}]`)
@@ -356,14 +354,12 @@ export function encodeCanvasDocument(document: ParsedCanvasDocument): PersistedC
     const isCustomUtility = (port: Resource) => port._uid === undefined || !fixedKeys.has(port._uid)
     const utilityInputs = recipe.base_utility_inputs.filter(isCustomUtility)
     const utilityOutputs = recipe.base_utility_outputs.filter(isCustomUtility)
-    const inputs = recipe.base_inputs,
-      outputs = recipe.base_outputs
     const definition: Definition = {
       recipe_type_id: recipe.recipe_type_id,
       recipe_type_parameters: recipe.recipe_type_parameters,
       duration_seconds: recipe.base_duration_seconds,
-      inputs: inputs.map(port => encodePort(port, document)),
-      outputs: outputs.map(port => encodePort(port, document)),
+      inputs: recipe.base_inputs.map(port => encodePort(port, document)),
+      outputs: recipe.base_outputs.map(port => encodePort(port, document)),
       utility_inputs: utilityInputs.map(port => encodePort(port, document)),
       utility_outputs: utilityOutputs.map(port => encodePort(port, document)),
     }
@@ -383,8 +379,8 @@ export function encodeCanvasDocument(document: ParsedCanvasDocument): PersistedC
       system: recipe.system,
       metadata,
       portIds: {
-        inputs: inputs.map(port => port.portId),
-        outputs: outputs.map(port => port.portId),
+        inputs: recipe.base_inputs.map(port => port.portId),
+        outputs: recipe.base_outputs.map(port => port.portId),
         utility_inputs: utilityInputs.map(port => port.portId),
         utility_outputs: utilityOutputs.map(port => port.portId),
         fixed: Object.fromEntries(

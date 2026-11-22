@@ -26,6 +26,13 @@ import { captureRecipeTypeUtilityOverrides } from '@/features/modifier/recipeTyp
 import { runModifierPipeline } from '@/features/modifier/modifier.pipeline'
 
 describe('minimal document reconstruction', () => {
+  it.each([undefined, null])('encodes absent group declarations as an empty group list', groups => {
+    const document = createExampleDocument('simple')
+    const saved = encodeCanvasDocument({ ...document, ui: { ...document.ui, groups } })
+    expect(saved.ui.groups).toEqual([])
+    expect(readCanvasDocument(saved).document.ui.groups).toEqual([])
+  })
+
   it('preserves splitter identities and branch ratios while rejecting missing or repeated persisted identities', () => {
     const document = createExampleDocument('starter')
     const data = {

@@ -22,16 +22,23 @@ function clipboardResources(nodes: Node[], environment: UnitSnapshot): Partial<R
     if (node.type === 'recipeNode') {
       const recipe = requireRecipeNodeData(node.data)
       const payload = previewModifierPipeline(recipe, environment)
+      const overrides = recipe.recipe_type_utility_overrides
+      if (overrides === undefined)
+        throw new Error(`Missing normalized utility overrides: ${node.id}`)
       resources.push(
         ...recipe.inputs,
         ...recipe.outputs,
         ...flattenRecipeResources(recipe),
-        ...Object.values(recipe.recipe_type_utility_overrides!),
+        ...Object.values(overrides),
         ...payload.final_ports.map(item => item.port),
         ...payload.bom_occupancy.map(item => item.resource),
       )
     } else if (node.type === 'splitterNode') resources.push(node.data.input, ...node.data.outputs)
-    else resources.push(...node.data.ports!)
+    else {
+      const ports = node.data.ports
+      if (ports === undefined) throw new Error(`Missing endpoint ports: ${node.id}`)
+      resources.push(...ports)
+    }
   }
   return resources
 }
