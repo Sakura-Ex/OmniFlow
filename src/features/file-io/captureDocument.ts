@@ -62,53 +62,63 @@ function readDocumentInputs() {
   }
 }
 
+/** Compare owner references and the persisted fields of transient canvas updates.
+ * @param prior - Inputs of the previous successful snapshot.
+ * @param next - Newly read document inputs.
+ * @returns Whether the previous snapshot can represent the new inputs.
+ */
+function sameDocumentInputs(
+  prior: ReturnType<typeof readDocumentInputs>,
+  next: ReturnType<typeof readDocumentInputs>,
+) {
+  return Object.entries(next).every(([key, value]) => {
+    if (key === 'nodes')
+      return (
+        next.nodes === prior.nodes ||
+        (next.nodes.length === prior.nodes.length &&
+          next.nodes.every((node, index) => {
+            const old = prior.nodes.at(index)
+            if (!old) return false
+            if (node === old) return true
+            const a = editableNode(node),
+              b = editableNode(old)
+            return (
+              shallow(a.data, b.data) &&
+              shallow({ ...a, data: undefined }, { ...b, data: undefined })
+            )
+          }))
+      )
+    if (key === 'edges')
+      return (
+        next.edges === prior.edges ||
+        (next.edges.length === prior.edges.length &&
+          next.edges.every((edge, index) => {
+            const old = prior.edges.at(index)
+            return (
+              edge === old || (old !== undefined && shallow(editableEdge(edge), editableEdge(old)))
+            )
+          }))
+      )
+    return value === prior[key as keyof typeof prior]
+  })
+}
+
 /** Memoize captures by persisted owner inputs, without encoding runtime notifications.
  * @returns Synchronous reader, including a forced final snapshot for external effects.
  */
 export function createDocumentCapture() {
-  let previous: ReturnType<typeof readDocumentInputs> | undefined
-  let captured: DocumentCapture
+  let cache:
+    { inputs: ReturnType<typeof readDocumentInputs>; snapshot: DocumentCapture } | undefined
   return (force = false): DocumentCapture => {
     const next = readDocumentInputs()
-    const prior = previous
-    const same =
-      prior &&
-      Object.entries(next).every(([key, value]) => {
-        if (key === 'nodes')
-          return (
-            next.nodes === prior.nodes ||
-            (next.nodes.length === prior.nodes.length &&
-              next.nodes.every((node, index) => {
-                // Equal-length store arrays are dense, so each position has an old node.
-                const old = prior.nodes[index]!
-                if (node === old) return true
-                const a = editableNode(node),
-                  b = editableNode(old)
-                return (
-                  shallow(a.data, b.data) &&
-                  shallow({ ...a, data: undefined }, { ...b, data: undefined })
-                )
-              }))
-          )
-        if (key === 'edges')
-          return (
-            next.edges === prior.edges ||
-            (next.edges.length === prior.edges.length &&
-              next.edges.every((edge, index) => {
-                // Equal-length store arrays are dense, so each position has an old edge.
-                const old = prior.edges[index]!
-                return edge === old || shallow(editableEdge(edge), editableEdge(old))
-              }))
-          )
-        return value === prior[key as keyof typeof prior]
-      })
-    if (force || !same) {
-      const document = encodeDocumentInputs(next)
-      captured = { document, key: documentKey(document) }
+    if (!force && cache && sameDocumentInputs(cache.inputs, next)) {
+      cache.inputs = next
+      return cache.snapshot
     }
-    // Publish before callers update dirty state and synchronously notify again.
-    previous = next
-    return captured
+    const document = encodeDocumentInputs(next)
+    const snapshot = { document, key: documentKey(document) }
+    cache = { inputs: next, snapshot }
+    return snapshot
   }
 }
 
