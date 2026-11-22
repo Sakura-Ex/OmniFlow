@@ -133,14 +133,18 @@ export function useApplicationCommands(capabilities: ApplicationCommandCapabilit
      * Close the Properties panel if open or show properties for the current graph selection.
      * @returns {void}
      */
-    toggleProperties: () =>
-      workspace.properties
-        ? workspace.closeProperties()
-        : workspace.openProperties(
-            nodes.filter(node => node.selected).length === 1 && !edges.some(edge => edge.selected)
-              ? nodes.find(node => node.selected)!.id
-              : null,
-          ),
+    toggleProperties: () => {
+      if (workspace.properties) {
+        workspace.closeProperties()
+        return
+      }
+      const selected = nodes.filter(node => node.selected)
+      workspace.openProperties(
+        selected.length === 1 && !edges.some(edge => edge.selected)
+          ? (selected.at(0)?.id ?? null)
+          : null,
+      )
+    },
     calculate: capabilities.calculate,
     isCalculating: capabilities.isCalculating,
   })

@@ -131,8 +131,7 @@ export function MenuBar(props: MenuBarProps) {
             : event.key === 'End'
               ? menuIds.length - 1
               : (index + (event.key === 'ArrowRight' ? 1 : -1) + menuIds.length) % menuIds.length
-        // The fixed nonempty menu tuple and member ID keep this index in bounds.
-        const nextId = menuIds[next]!
+        const nextId = menuIds.at(next) ?? id
         triggers.current[nextId]?.focus()
         if (openMenu) switchMenu(nextId)
       }
@@ -161,8 +160,7 @@ export function MenuBar(props: MenuBarProps) {
       const index =
         (menuIds.indexOf(id) + (event.key === 'ArrowRight' ? 1 : -1) + menuIds.length) %
         menuIds.length
-      // Wrapping a member index stays within the fixed nonempty menu tuple.
-      const nextId = menuIds[index]!
+      const nextId = menuIds.at(index) ?? id
       triggers.current[nextId]?.focus()
       switchMenu(nextId, true)
     } else {
