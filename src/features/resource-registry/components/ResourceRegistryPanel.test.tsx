@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act } from 'react'
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { DocumentEditProvider } from '@/common/components/DocumentEditContext'
 import { getLocale, setLocale, t } from '@/common/i18n'
 import { createHistory } from '@/common/utils/history'
@@ -42,14 +42,15 @@ afterEach(() => {
   setLocale(locale)
 })
 
-/** Mount the embedded panel with the document transaction used by Apply.
+/** Mount the panel with the document transaction used by Apply.
+ * @param onClose - Close callback for the standalone panel; omit to use the embedded settings view.
  * @returns The history controller for verifying undoable registry edits.
  */
-function open() {
+function open(onClose?: () => void) {
   const history = createHistory({ capture: snapshot, restore })
   editor = mount(
     <DocumentEditProvider value={history.commit}>
-      <ResourceRegistryPanel embedded onClose={() => {}} />
+      <ResourceRegistryPanel embedded={!onClose} onClose={onClose ?? (() => {})} />
     </DocumentEditProvider>,
   )
   return history
@@ -309,4 +310,32 @@ it('shows the empty registry draft and removes its last resource only on Apply',
   expect(registry().entries[ore]).toEqual({ fullId: ore })
   apply()
   expect(registry().entries).toEqual({})
+})
+
+it.each(['apply', 'cancel'] as const)('retains a cleared alias across tabs before %s', outcome => {
+  registry().setEntry(ore, { displayName: 'Raw ore' })
+  const close = vi.fn()
+  const history = open(close)
+  entries()
+  change(alias(), '')
+  overrides()
+  expect(document.querySelector(placeholder(t('editor.noAlias')))).toBeNull()
+  entries()
+  expect(alias().value).toBe('')
+  expect(registry().entries[ore]?.displayName).toBe('Raw ore')
+  expect(history.canUndo()).toBe(false)
+
+  if (outcome === 'cancel') {
+    click(button(t('editor.cancel')))
+    expect(close).toHaveBeenCalledOnce()
+    expect(registry().entries[ore]?.displayName).toBe('Raw ore')
+    expect(history.canUndo()).toBe(false)
+  } else {
+    apply()
+    expect(registry().entries[ore]).toMatchObject({ fullId: ore })
+    expect(registry().entries[ore]?.displayName).toBeUndefined()
+    expect(close).not.toHaveBeenCalled()
+    act(() => history.undo())
+    expect(registry().entries[ore]?.displayName).toBe('Raw ore')
+  }
 })

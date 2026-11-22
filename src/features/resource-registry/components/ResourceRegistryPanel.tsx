@@ -3,7 +3,6 @@ import { useTranslation } from '@/common/i18n'
 import { useDocumentEdit } from '@/common/components/DocumentEditContext'
 import { useDraftState } from '@/common/components/DraftStateContext'
 import { documentKey } from '@/common/utils/saveBaseline'
-import { categoryDisplayName } from '@/common/i18n/resourceLabels'
 import { translateDiagnostic } from '@/common/i18n/translateDiagnostic'
 import { Icon } from '@/common/components/Icon'
 import { classNames } from '@/common/components/classNames'
@@ -17,16 +16,19 @@ import type { TimeBase } from '@/common/types/resource'
 import { parseResourceId } from '@/common/utils/resourceId'
 import { generateId } from '@/common/utils/id'
 import modalStyles from '@/common/components/Modal.module.css'
+import { RegistryEntries } from './RegistryEntries'
+import {
+  buttonClass,
+  dangerButtonClass,
+  primaryButtonClass,
+  tableClass,
+  tableHeaderClass,
+  tableRowClass,
+} from './registryTableClasses'
 import styles from './ResourceRegistryPanel.module.css'
 
 const tabClass = styles['resource-registry__tab']
 const activeTabClass = styles['resource-registry__tab--active']
-const tableClass = styles['resource-registry__table']
-const tableRowClass = styles['resource-registry__table-row']
-const tableHeaderClass = classNames(tableRowClass, styles['resource-registry__table-row--header'])
-const buttonClass = styles['resource-registry__btn']
-const primaryButtonClass = classNames(buttonClass, styles['resource-registry__btn--primary'])
-const dangerButtonClass = classNames(buttonClass, styles['resource-registry__btn--danger'])
 
 /** Props for the `ResourceRegistryPanel` component. */
 type ResourceRegistryPanelProps = {
@@ -108,7 +110,6 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
 
   const categoryEntries = useMemo(() => Object.entries(draft.categories), [draft.categories])
   const overrideEntries = useMemo(() => Object.entries(draft.overrides), [draft.overrides])
-  const entryList = useMemo(() => Object.entries(draft.entries), [draft.entries])
   const categoryIds = useMemo(() => Object.keys(draft.categories), [draft.categories])
   const usedColors = useMemo(
     () => new Set(categoryEntries.map(([, d]) => d.themeColor)),
@@ -265,14 +266,14 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
   }
 
   /**
-   * Apply field edits while retaining an entry's resource identity.
+   * Replace or clear the alias while retaining the resource identity.
    * @param fullId - Full resource ID of the entry.
-   * @param patch - Fields to replace.
+   * @param displayName - New alias, or undefined to clear it.
    */
-  const updateEntryDraft = (fullId: string, patch: Partial<ResourceEntry>) => {
+  const setEntryAlias = (fullId: string, displayName: string | undefined) => {
     setDraft(prev => ({
       ...prev,
-      entries: { ...prev.entries, [fullId]: { ...prev.entries[fullId], ...patch, fullId } },
+      entries: { ...prev.entries, [fullId]: { ...prev.entries[fullId], displayName, fullId } },
     }))
   }
 
@@ -538,56 +539,12 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
           )}
 
           {tab === 'entries' && (
-            <>
-              <p className={styles['resource-registry__hint']}>{t('editor.entriesHint')}</p>
-
-              <div className={styles['resource-registry__list-section']}>
-                <h4>{t('editor.entryCount', { count: entryList.length })}</h4>
-
-                <div className={tableClass}>
-                  <div className={tableHeaderClass}>
-                    <span>{t('editor.identifier')}</span>
-                    <span>{t('editor.alias')}</span>
-                    <span>{t('editor.category')}</span>
-                    <span>{t('editor.actions')}</span>
-                  </div>
-                  {entryList.map(([fullId, def]) => {
-                    const parsed = parseResourceId(fullId)
-                    const catId = parsed.category
-                    const catDef = categories[catId]
-
-                    return (
-                      <div className={tableRowClass} key={fullId}>
-                        <span className={styles['resource-registry__mono']}>{fullId}</span>
-                        <input
-                          type="text"
-                          placeholder={t('editor.noAlias')}
-                          value={def.displayName ?? ''}
-                          onChange={e =>
-                            updateEntryDraft(fullId, { displayName: e.target.value || undefined })
-                          }
-                        />
-                        <span style={{ fontSize: 12, opacity: 0.7 }}>
-                          {categoryDisplayName(catId, catDef?.displayName ?? catId)}
-                          {catDef ? ` (${catDef.base_unit})` : ''}
-                        </span>
-                        <button
-                          className={dangerButtonClass}
-                          onClick={() => removeEntryDraft(fullId)}
-                        >
-                          {t('editor.delete')}
-                        </button>
-                      </div>
-                    )
-                  })}
-                  {entryList.length === 0 && (
-                    <p style={{ padding: 12, fontSize: 12, opacity: 0.5 }}>
-                      {t('editor.registryEmpty')}
-                    </p>
-                  )}
-                </div>
-              </div>
-            </>
+            <RegistryEntries
+              entries={draft.entries}
+              categories={categories}
+              onAliasChange={setEntryAlias}
+              onRemove={removeEntryDraft}
+            />
           )}
         </div>
 
