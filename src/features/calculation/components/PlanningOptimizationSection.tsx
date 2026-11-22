@@ -4,7 +4,7 @@ import type { NetworkConfiguration } from '../networkConfig'
 import styles from './BoundaryEditor.module.css'
 
 /** Document-level machine objective parameters. */
-type MachineObjective = NonNullable<NetworkConfiguration['minimizeMachines']>
+export type MachineObjective = NonNullable<NetworkConfiguration['minimizeMachines']>
 
 /** Display machine minimization and the objectives on eligible ports.
  * @param props - Optimization controls in the current planning scope.

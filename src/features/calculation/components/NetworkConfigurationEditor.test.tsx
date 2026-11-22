@@ -290,6 +290,50 @@ it('distinguishes equal resources by owner and document order in the full planni
   expect(required('section[aria-label="ore · s"] small[title="s"]').textContent).toBe('s · 2')
 })
 
+it('drives the whole-document sections from the toolbar search and status', () => {
+  open('embedded', 'document')
+  const status = () => required('span[role="status"]')
+  expect(required('nav [aria-current="page"]').textContent).toBe(t('settings.boundaries'))
+  expect(status().textContent).toBe(t('settings.matching', { count: 4 }))
+  const search = required<HTMLInputElement>('input[type="search"]')
+  change(search, 'zzz')
+  expect(status().textContent).toBe(t('settings.matching', { count: 0 }))
+  expect(required('p').textContent).toBe(t('settings.noMatches'))
+  click(button(t('settings.network')))
+  expect(required('nav [aria-current="page"]').textContent).toBe(t('settings.network'))
+  click(required(`button[aria-label="${t('settings.clearSearch')}"]`))
+  expect(search.value).toBe('')
+  expect(status().textContent).toBe(t('settings.matching', { count: 4 }))
+  root!.unmount()
+  open('embedded', 'recipe')
+  expect(document.querySelector('nav')).toBeNull()
+  expect(document.querySelector('input[type="search"]')).toBeNull()
+})
+
+it('removes an obsolete port policy from the network view', () => {
+  const stale = portKey('old', 'port')
+  const original = useCanvasStore.getState().networkConfiguration
+  useCanvasStore.getState().setNetworkConfiguration({
+    ...original,
+    ports: {
+      ...original.ports,
+      [stale]: { scopeId: 'document', busId: 'default', semantics: { kind: 'flow' } },
+    },
+  })
+  open('embedded', 'document')
+  click(button(t('settings.network')))
+  const obsolete = fixtureValue(
+    Array.from(document.querySelectorAll('p')).find(paragraph =>
+      paragraph.textContent?.includes(t('canvas.obsolete_configuration')),
+    ),
+  )
+  expect(obsolete.textContent).toContain(stale)
+  click(fixtureValue(obsolete.querySelector('button') ?? undefined))
+  expect(useCanvasStore.getState().networkConfiguration.ports[stale]).toBeDefined()
+  click(button(t('settings.apply')))
+  expect(useCanvasStore.getState().networkConfiguration.ports).toEqual(original.ports)
+})
+
 it('applies and restores the addressed port policy through the network fields', () => {
   const address = portKey('r', 'in')
   const original = useCanvasStore.getState().networkConfiguration
@@ -463,7 +507,7 @@ it('rejects a registered save when the focused machine has just been removed', a
 
 it('closes the modal host through Escape, the header button and the cancel button', () => {
   open('modal')
-  const dialog = required('[role="dialog"]')
+  const dialog = required<HTMLElement>('[role="dialog"]')
   expect(dialog.getAttribute('aria-modal')).toBe('true')
   expect(dialog.getAttribute('aria-labelledby')).toBe('planning-title')
   key(dialog, 'Escape')
