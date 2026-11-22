@@ -10,6 +10,15 @@ import { fileURLToPath } from 'node:url'
 
 const projectRoot = fileURLToPath(new URL('.', import.meta.url))
 
+export const templateExpressionOptions = {
+  allowAny: false,
+  allowBoolean: true,
+  allowNever: false,
+  allowNullish: false,
+  allowNumber: true,
+  allowRegExp: false,
+}
+
 export default defineConfig([
   globalIgnores(['dist', 'artifacts/**', 'coverage/**', '.pytest_cache/**', '.venv/**']),
   {
@@ -36,6 +45,7 @@ export default defineConfig([
     },
     languageOptions: {
       globals: globals.browser,
+      parserOptions: { tsconfigRootDir: projectRoot },
     },
   },
   {
@@ -45,7 +55,6 @@ export default defineConfig([
       parserOptions: {
         // Match the diagnostic ratchet's nullability and indexed-access assumptions.
         project: './tsconfig.audit.json',
-        tsconfigRootDir: projectRoot,
       },
     },
     linterOptions: { noInlineConfig: true },
@@ -113,6 +122,8 @@ export default defineConfig([
       '@typescript-eslint/no-unnecessary-boolean-literal-compare': 'error',
       '@typescript-eslint/no-unnecessary-type-arguments': 'error',
       '@typescript-eslint/no-unnecessary-type-conversion': 'error',
+      '@typescript-eslint/restrict-template-expressions': ['error', templateExpressionOptions],
+      '@typescript-eslint/restrict-template-expressions': ['error', templateExpressionOptions],
       '@typescript-eslint/restrict-plus-operands': ['error', {
         allowAny: false,
         allowBoolean: false,

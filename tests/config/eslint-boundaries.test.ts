@@ -1,7 +1,7 @@
 import { ESLint } from 'eslint'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { copyFile, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
-import { dirname, join, relative, sep } from 'node:path'
+import { copyFile, cp, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { dirname, join, sep } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import config from '../../eslint.config.js'
@@ -15,7 +15,8 @@ const strictCommand = `eslint src --config eslint.strict.config.js --suppression
 // starting a second, dynamic config-loader graph inside the first sentinel.
 const eslint = new ESLint({ cwd: root, overrideConfigFile: true, overrideConfig: config })
 
-async function withLintProject(check: (fixture: string) => Promise<void>) {
+/** Create an isolated on-disk project with the production lint configuration. */
+async function createLintProject() {
   const artifacts = join(root, 'artifacts')
   await mkdir(artifacts, { recursive: true })
   const fixture = await mkdtemp(join(artifacts, 'eslint-cli-contract-'))
@@ -32,12 +33,24 @@ async function withLintProject(check: (fixture: string) => Promise<void>) {
     ]) {
       await copyFile(join(root, file), join(fixture, file))
     }
+    return fixture
+  } catch (error) {
+    await rm(fixture, { recursive: true, force: true })
+    throw error
+  }
+}
+
+/** Run the callback against an isolated on-disk lint project. */
+async function withLintProject(check: (fixture: string) => Promise<void>) {
+  const fixture = await createLintProject()
+  try {
     await check(fixture)
   } finally {
     await rm(fixture, { recursive: true, force: true })
   }
 }
 
+/** Run the selected ESLint script against real fixture files. */
 function runLintScript(fixture: string, script: string) {
   // Real disk files are required: the CLI's single-run typed program can ignore stdin edits.
   return spawnSync(
@@ -53,6 +66,35 @@ function runLintScript(fixture: string, script: string) {
 }
 
 describe('ESLint architecture boundaries', () => {
+  let fixture: string | undefined
+  let eslint: ESLint
+  const unknownModule = 'boundary-probe/module.ts'
+  const unclassifiedFiles: Record<string, string> = {}
+
+  beforeAll(async () => {
+    const project = await createLintProject()
+    fixture = project
+    // Real paths are required for typed parsing and for the dependency resolver.
+    // Copy the source and test dependencies so probes never enter repository scans.
+    await Promise.all(
+      ['src', 'fixtures', 'tests/helpers'].map(directory =>
+        cp(join(root, directory), join(project, directory), { recursive: true }),
+      ),
+    )
+    for (const location of ['', 'features', 'common', 'assets']) {
+      const file = join('src', location, unknownModule)
+      const target = join(project, file)
+      await mkdir(dirname(target), { recursive: false })
+      await writeFile(target, 'export const value = 1\n', { flag: 'wx' })
+      unclassifiedFiles[location] = file
+    }
+    eslint = new ESLint({ cwd: project })
+  })
+
+  afterAll(async () => {
+    if (fixture) await rm(fixture, { recursive: true, force: true })
+  })
+
   it.each([
     ['src/common/types/lp.ts', '@/common/utils/errorMessage', false],
     ['src/common/types/lp.ts', '@/common/utils/id', true],
@@ -109,36 +151,6 @@ describe('ESLint architecture boundaries', () => {
       )
     },
   )
-  let unknownDirectory: string
-  let unknownModule: string
-  const probeDirectories: string[] = []
-  const unclassifiedFiles: Record<string, string> = {}
-
-  beforeAll(async () => {
-    // Resolution must see a real local file: an unresolved import can be treated as external.
-    // Typed parsing needs physical files in the audit project, including unclassified paths.
-    for (const location of ['', 'features', 'common', 'assets']) {
-      const directory = await mkdtemp(join(root, 'src', location, 'boundary-probe-'))
-      probeDirectories.push(directory)
-      const file = join(directory, 'module.ts')
-      await writeFile(file, 'export const value = 1\n')
-      unclassifiedFiles[location] = relative(root, file).replaceAll('\\', '/')
-    }
-    unknownDirectory = probeDirectories[0]!
-    unknownModule = relative(join(root, 'src'), join(unknownDirectory, 'module.ts')).replaceAll(
-      '\\',
-      '/',
-    )
-  })
-
-  afterAll(async () => {
-    for (const directory of probeDirectories) {
-      if (!directory.startsWith(join(root, 'src') + sep))
-        throw new Error('Unexpected boundary fixture path')
-      await rm(directory, { recursive: true, force: true })
-    }
-  })
-
   it.each([
     "import 'TARGET'",
     "void import('TARGET')",
@@ -395,6 +407,7 @@ describe('ESLint architecture boundaries', () => {
   })
 })
 
+/** Generate a generic field-array typing probe with the requested key. */
 const typingProbe = (fieldType: string, rejectionParameter: string) => [
   '/** Fields use id unless a different key is requested. */',
   "type Field<T, Key extends string = 'id'> = Record<Key, T>",
@@ -434,6 +447,15 @@ describe('Default type-aware lint', () => {
       const unsafeDelete =
         'export const removeDynamic = (value: Record<string, string>, key: string) => delete value[key]'
       const unsafeRuleCases = [
+        [
+          'restrict-template-expressions',
+          'export const missingLabel = (value: string | null) => `${value}`',
+        ],
+        [
+          'restrict-template-expressions',
+          'export const patternLabel = (value: RegExp) => `${value}`',
+        ],
+        ['restrict-template-expressions', 'export const untypedLabel = () => `${JSON.parse("1")}`'],
         [
           'no-confusing-void-expression',
           'export const nested = () => Promise.resolve(console.log("nested"))',
@@ -475,6 +497,7 @@ describe('Default type-aware lint', () => {
           'export const textAdd = (left: string, right: string) => left + right',
           'export const appendText = (left: string, right: string) => { left += right; return left }',
           'export const countLabel = (value: number) => `count-${value}`',
+          'export const flagLabel = (value: boolean) => `ready-${value}`',
           'export const removeDynamic = (value: Record<string, string>, key: string) => Reflect.deleteProperty(value, key)',
           'export const removeFixed = (value: { fixed?: string }) => delete value["fixed"]',
           'export const print = () => console.log("shorthand")',
@@ -502,6 +525,7 @@ describe('Default type-aware lint', () => {
         outside,
         [...unsafeAdditions, unsafeDelete, ...unsafeRuleSource].join('\n') + '\n',
       )
+      /** Execute the selected lint check for the active fixture. */
       const lint = (script: string) => runLintScript(fixture, script)
       const mixed = lint(scripts.lint)
       expect(mixed.error).toBeUndefined()
