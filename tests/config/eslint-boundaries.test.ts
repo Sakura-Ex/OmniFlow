@@ -669,7 +669,7 @@ describe('Default type-aware lint', () => {
     })
   })
 
-  it('stores strict suppressions only for the non-null assertion rule in source tests', async () => {
+  it('limits strict suppressions to source test assertions and one unload compatibility write', async () => {
     await expect(stat(join(root, 'eslint-suppressions.json'))).rejects.toMatchObject({
       code: 'ENOENT',
     })
@@ -677,11 +677,14 @@ describe('Default type-aware lint', () => {
       string,
       Record<string, { count: number }>
     >
+    const unload = 'src/app/document/requestUnloadConfirmation.ts'
+    expect(baseline[unload]).toEqual({ '@typescript-eslint/no-deprecated': { count: 1 } })
     for (const [file, rules] of Object.entries(baseline)) {
+      expect((await stat(join(root, file))).isFile(), file).toBe(true)
+      if (file === unload) continue
       expect(file).toMatch(/^src\/(?:[^/\\]+\/)*[^/\\]+\.test\.tsx?$/)
       expect(file.split('/')).not.toContain('.')
       expect(file.split('/')).not.toContain('..')
-      expect((await stat(join(root, file))).isFile(), file).toBe(true)
       expect(Object.keys(rules), file).toEqual([nonNullRule])
       expect(Object.keys(rules[nonNullRule]), file).toEqual(['count'])
       const { count } = rules[nonNullRule]

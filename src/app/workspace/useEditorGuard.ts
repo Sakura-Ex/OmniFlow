@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { requestUnloadConfirmation } from '../document/requestUnloadConfirmation'
 import { createEditorGuard } from './editorGuard'
 
 /** Coordinate navigation around the active editor without owning its form data.
@@ -69,8 +70,7 @@ export function useEditorGuard() {
      */
     const leave = (event: BeforeUnloadEvent) => {
       if (!controller.hasDraft()) return
-      event.preventDefault()
-      event.returnValue = ''
+      requestUnloadConfirmation(event)
     }
     window.addEventListener('beforeunload', leave)
     return () => {

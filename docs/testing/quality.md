@@ -36,7 +36,9 @@ npm run test:source -- src/common/units/UnitSystem.test.ts src/features/canvas/s
 
 `npm run lint:strict` 叠加 `strictTypeChecked`，沿用上表规则选项，`restrict-template-expressions` 允许数字和布尔值。CI 把它作为独立提示性审计，命令仍返回 ESLint 的原始退出码。
 
-严格审计读取 `eslint.strict-suppressions.json`。现有例外是 `src/app/`、`src/common/`、`src/features/` 同目录测试中的 `@typescript-eslint/no-non-null-assertion`。ESLint 按文件和规则计数，超过额度时报告该文件内此规则的所有命中。同文件同规则替换命中可能维持原计数，评审基线与测试修改时需要同时查看。新文件和新规则的初始额度为零。
+严格审计读取 `eslint.strict-suppressions.json`。现有测试例外是 `src/app/`、`src/common/`、`src/features/` 同目录测试中的 `@typescript-eslint/no-non-null-assertion`。ESLint 按文件和规则计数，超过额度时报告该文件内此规则的所有命中。同文件同规则替换命中可能维持原计数，评审基线与测试修改时需要同时查看。新文件和新规则的初始额度为零。
+
+生产代码保留一处 `@typescript-eslint/no-deprecated` 例外。文档、编辑器和设置草稿统一调用 `src/app/document/requestUnloadConfirmation.ts`，在 `preventDefault()` 后写入 `BeforeUnloadEvent.returnValue`，用于仍依赖该属性触发离开确认的浏览器。确认所有受支持浏览器仅调用 `preventDefault()` 即可保护未保存内容后，删除兼容写入、该文件的单次额度及对应范围断言。
 
 修复已有例外后，在仓库根目录运行 `npm run lint:prune` 并检查基线收缩。其余问题仍存在时，写入可能成功但命令返回 1。普通严格审计发现未用例外时返回 2。默认 lint 和 `audit:lint` 使用自己的配置。
 

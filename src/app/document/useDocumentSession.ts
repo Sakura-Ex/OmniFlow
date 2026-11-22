@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { requestUnloadConfirmation } from './requestUnloadConfirmation'
 import { t } from '@/common/i18n'
 import { documentKey } from '@/common/utils/saveBaseline'
 import { createDocumentCapture } from '@/features/file-io/captureDocument'
@@ -69,8 +70,7 @@ export function useDocumentSession() {
      */
     const leave = (event: BeforeUnloadEvent) => {
       if (baseline.current === capture(true).key) return
-      event.preventDefault()
-      event.returnValue = ''
+      requestUnloadConfirmation(event)
     }
     window.addEventListener('beforeunload', leave)
     return () => {

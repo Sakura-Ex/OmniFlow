@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { requestUnloadConfirmation } from '../document/requestUnloadConfirmation'
 import { DraftStateContext } from '@/common/components/DraftStateContext'
 import { useModalDialog } from '@/common/components/useModalDialog'
 import { Icon } from '@/common/components/Icon'
@@ -60,8 +61,7 @@ export function SettingsPage({ theme, toggleTheme, onClose }: SettingsPageProps)
      * @param event - Browser beforeunload event.
      */
     const leave = (event: BeforeUnloadEvent) => {
-      event.preventDefault()
-      event.returnValue = ''
+      requestUnloadConfirmation(event)
     }
     window.addEventListener('beforeunload', leave)
     return () => window.removeEventListener('beforeunload', leave)
