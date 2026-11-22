@@ -32,16 +32,19 @@ const baseline = {
     ]),
   ),
 }
+/** Run Git inside the temporary coverage repository. */
 const git = (root: string, ...args: string[]) =>
   execFileSync('git', args, {
     cwd: root,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
   }).trim()
+/** Write a file under the coverage fixture root. */
 const write = (root: string, name: string, contents: string) => {
   fs.mkdirSync(path.dirname(path.join(root, name)), { recursive: true })
   fs.writeFileSync(path.join(root, name), contents)
 }
+/** Create an isolated repository and its gate inputs. */
 function project() {
   const parent = path.join(repository, 'artifacts')
   fs.mkdirSync(parent, { recursive: true })
@@ -61,8 +64,10 @@ function project() {
 // Config-less legacy fixtures deliberately exercise the conservative raw path.
 // Formatting fixtures use the actual repository options and installed formatter.
 const formatOptions = JSON.parse(fs.readFileSync(path.join(repository, '.prettierrc.json'), 'utf8'))
+/** Format the fixture source with the reference Prettier settings. */
 const formatted = (source: string, file = 'example.ts') =>
   prettier.format(source, { ...formatOptions, filepath: file })
+/** Install the reference formatting configuration in the fixture. */
 function enableFormatting(root: string) {
   write(
     root,
@@ -70,15 +75,18 @@ function enableFormatting(root: string) {
     fs.readFileSync(path.join(repository, '.prettierrc.json'), 'utf8'),
   )
 }
+/** Write, stage and commit a fixture source revision. */
 function commitSource(root: string, source: string, file = 'src/common/utils/example.ts') {
   write(root, file, source)
   git(root, 'add', '.')
   git(root, 'commit', '-qm', 'unformatted trusted source')
 }
+/** Construct a measured Istanbul source span. */
 const loc = (line: number, end = line) => ({
   start: { line, column: 0 },
   end: { line: end, column: 20 },
 })
+/** Build a two-statement coverage record with controllable hit counts. */
 function coverage(hits = [1, 1]) {
   return {
     statementMap: { 0: loc(1), 1: loc(2) },
