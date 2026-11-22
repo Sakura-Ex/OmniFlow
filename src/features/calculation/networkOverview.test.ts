@@ -53,8 +53,10 @@ describe('resource network overview', () => {
     splitterNode(input.nodes[0]).data.capacity = 8
     const overview = inspectResourceNetworks(input)
     for (const port of ['in', 'a', 'b']) {
-      expect(overview.networkByPort.get(portKey('f', port))!.limits).toEqual([
+      const network = fixtureValue(overview.networkByPort.get(portKey('f', port)))
+      expect(network.limits).toEqual([
         {
+          member: network.members.find(member => member.nodeId === 'f'),
           nodeId: 'f',
           kind: 'splitter',
           capacity: 8,

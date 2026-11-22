@@ -18,9 +18,9 @@ const member: NetworkMember = {
 it('distinguishes fixed zero from unbounded operation and preserves known zero existing machines', () => {
   const markup = renderToStaticMarkup(
     <NetworkNodeLimitDetails
-      member={member}
       environment={DEFAULT_UNIT_SNAPSHOT}
       limit={{
+        member,
         kind: 'machine',
         nodeId: 'n',
         values: { installed: 0, operatingUpper: null, effectiveUpper: 0, existing: 0 },
@@ -36,9 +36,9 @@ it('distinguishes fixed zero from unbounded operation and preserves known zero e
 it('shows splitter capacity with rate units and keeps ratios separate from throughput', () => {
   const markup = renderToStaticMarkup(
     <NetworkNodeLimitDetails
-      member={member}
       environment={DEFAULT_UNIT_SNAPSHOT}
       limit={{
+        member,
         kind: 'splitter',
         nodeId: 'n',
         capacity: 8,

@@ -30,6 +30,9 @@ export interface NetworkMember extends GraphPort {
   policy: NetworkPortConfiguration
 }
 
+/** A node's limits paired with its first port in this network for unit presentation. */
+export type NetworkMemberLimits = NetworkNodeLimits & { member: NetworkMember }
+
 /** Organization affects presentation, never network identity. */
 export interface NetworkGroupInput {
   id: string
@@ -57,7 +60,7 @@ type ResourceNetworkOverview = (
   nodeIds: string[]
   edgeIds: string[]
   groups: NetworkGroupMembership[]
-  limits: NetworkNodeLimits[]
+  limits: NetworkMemberLimits[]
   issues: TopologyIssue[]
 }
 
@@ -151,7 +154,9 @@ export function inspectResourceNetworks(
         })
         .sort((a, b) => a.key.localeCompare(b.key))
       const membership = new Map<string | null, NetworkGroupMembership>()
+      const firstMemberByNode = new Map<string, NetworkMember>()
       for (const member of members) {
+        if (!firstMemberByNode.has(member.nodeId)) firstMemberByNode.set(member.nodeId, member)
         const group = groupByNode.get(member.nodeId)
         const id = group?.id ?? null
         const summary = membership.get(id) ?? {
@@ -168,7 +173,7 @@ export function inspectResourceNetworks(
       }
       for (const summary of membership.values())
         summary.hasOutsideMembers = summary.portKeys.length < members.length
-      const nodeIds = [...new Set(members.map(member => member.nodeId))].sort()
+      const nodeIds = [...firstMemberByNode.keys()].sort()
       const memberKeys = new Set(members.map(member => member.key))
       const edgeIds = (edgesByNetwork.get(net.id) ?? []).sort()
       const issues = topology.issues.filter(issue => {
@@ -196,7 +201,8 @@ export function inspectResourceNetworks(
         groups: [...membership.values()],
         limits: nodeIds.flatMap(id => {
           const limit = limitsByNode.get(id)
-          return limit ? [limit] : []
+          const member = firstMemberByNode.get(id)
+          return limit && member ? [{ ...limit, member }] : []
         }),
         issues,
       }

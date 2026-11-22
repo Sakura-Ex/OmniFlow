@@ -155,11 +155,7 @@ export function NetworkOverviewPanel({
               {network.limits.map(limit => (
                 <section key={limit.nodeId}>
                   <h3>{name(limit.nodeId)}</h3>
-                  <NetworkNodeLimitDetails
-                    limit={limit}
-                    member={network.members.find(member => member.nodeId === limit.nodeId)!}
-                    environment={environment}
-                  />
+                  <NetworkNodeLimitDetails limit={limit} environment={environment} />
                 </section>
               ))}
             </details>
@@ -183,12 +179,12 @@ export function NetworkOverviewPanel({
           </details>
         </>
       )}
-      {Boolean(overview?.issues.length) && (
+      {overview && overview.issues.length > 0 && (
         <details>
-          <summary>{t('trace.issues', { count: overview!.issues.length })}</summary>
+          <summary>{t('trace.issues', { count: overview.issues.length })}</summary>
           <p>{t('trace.incomplete')}</p>
           <ul>
-            {overview!.issues.map((issue, index) => (
+            {overview.issues.map((issue, index) => (
               <li key={index}>
                 {issue.nodeId || issue.edgeId || issue.portKey}:{' '}
                 {translateDiagnostic(issue.message)}

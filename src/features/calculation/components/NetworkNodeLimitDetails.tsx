@@ -1,23 +1,20 @@
 import { useTranslation } from '@/common/i18n'
 import { formatMachineExact, formatProbability } from '@/common/utils/format'
 import type { UnitSnapshot } from '@/common/types/units'
-import type { NetworkMember, NetworkNodeLimits } from '../networkOverview'
+import type { NetworkMemberLimits } from '../networkOverview'
 import { networkMemberFormatters } from '../networkMemberPresentation'
 
 /** Present configured node limits without claiming they bind the current solution.
  * @param props - One node's constraints and the inspected network's unit context.
- * @param props.limit - Validated configured limits.
- * @param props.member - A member port of this node in the current network.
+ * @param props.limit - Validated limits and their member port in this network.
  * @param props.environment - Document unit definitions.
  * @returns Machine bounds or shared splitter throughput and ratios.
  */
 export function NetworkNodeLimitDetails({
   limit,
-  member,
   environment,
 }: {
-  limit: NetworkNodeLimits
-  member: NetworkMember
+  limit: NetworkMemberLimits
   environment: UnitSnapshot
 }) {
   const { t } = useTranslation()
@@ -52,7 +49,7 @@ export function NetworkNodeLimitDetails({
     capacity =
       limit.capacity === null
         ? t('canvas.unlimited')
-        : networkMemberFormatters(member, environment).flow(limit.capacity)
+        : networkMemberFormatters(limit.member, environment).flow(limit.capacity)
   } catch {
     capacity = t('network.invalidUnits')
   }
