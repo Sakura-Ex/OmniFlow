@@ -37,7 +37,10 @@ import { parseGeometryReport } from '../browser/geometry-report'
 import { NODE_DISPLAY_MODES } from '../../src/common/types/nodeDisplay'
 
 // Only the unrelated App view is isolated; loader, history, stores and domain owners are real.
-vi.mock('../../src/App', () => ({ default: () => null }))
+vi.mock('../../src/App', () => ({
+  /** Stand in for a component whose DOM is outside this harness test. */
+  default: () => null,
+}))
 const stores = [
   useCanvasStore,
   useRecipeStore,
@@ -49,11 +52,16 @@ const restore = stores.map(store => {
   const state = store.getState()
   return () => store.setState(state as never, true)
 })
+/** Read the visible input report as serialized JSON. */
 const visibleJson = () => required('[data-testid=geometry-input-results]').textContent!
+/** Parse the current report as a geometry baseline. */
 const raw = () => JSON.parse(visibleJson()) as GeometryBaseline
 const originalCapture = captureDocument
+/** Locate the control that checks applied input. */
 const checkButton = () => button('校验当前已应用输入')
+/** Locate the control that checks and downloads the input. */
 const downloadButton = () => button('校验并下载当前输入')
+/** Read capture metadata alongside the applied baseline. */
 const observation = () =>
   raw() as GeometryBaseline & {
     capturedAt?: string
@@ -63,6 +71,7 @@ const observation = () =>
     end?: GeometryInputSnapshot
   }
 
+/** Run the input check and wait for its control to unlock. */
 async function inspect() {
   await act(async () => checkButton().click())
   expect(checkButton().disabled).toBe(false)
@@ -78,16 +87,20 @@ afterEach(() => {
   vi.restoreAllMocks()
   restore.forEach(action => action())
 })
+/** Encode a fixture document and load it through the fetch stub. */
 async function load(payload: unknown = baseline) {
   const bytes = new TextEncoder().encode(JSON.stringify(payload))
   await loadBytes(bytes)
   return bytes
 }
 
+/** Serve the supplied fixture bytes to the harness. */
 async function loadBytes(bytes: Uint8Array<ArrayBuffer>) {
+  /** Return the selected fixture bytes and record which URL the harness requested. */
   const fetchFixture = vi.fn<(url: URL) => Promise<Pick<Response, 'ok' | 'arrayBuffer'>>>(
     async () => ({
       ok: true,
+      /** Return the supplied binary response body. */
       arrayBuffer: async () => bytes.buffer,
     }),
   )
@@ -292,6 +305,7 @@ it('reports load stages, prevents reentry and distinguishes postcommit capture f
   mount(createElement(Harness))
   await load()
   let release!: (value: unknown) => void
+  /** Hold the response open until the test releases it. */
   const fetch = vi.fn(
     () =>
       new Promise(resolve => {
@@ -400,30 +414,45 @@ it('rejects every persisted owner and ordered array change at either sample', as
   const current = originalCapture()
   const initial = geometryInputSnapshot(current)
   const mutations: Record<string, (document: PersistedCanvasDocument) => unknown> = {
+    /** Move a fixture node along the x axis. */
     'node position': d => d.ui.nodes[0]!.position.x++,
+    /** Assign a parent to an existing node. */
     'node parent': d => (d.ui.nodes[1]!.parentNode = 'r'),
+    /** Change node interaction and appearance options. */
     'node options': d =>
       Object.assign(d.ui.nodes[0]!, { draggable: false, style: { opacity: 0.9 } }),
+    /** Reverse the persisted node order. */
     'node order': d => d.ui.nodes.reverse(),
+    /** Change an edge label and style. */
     'edge options': d =>
       Object.assign(d.ui.edges[0]!, { label: 'changed', style: { stroke: 'red' } }),
+    /** Reverse the persisted edge order. */
     'edge order': d => d.ui.edges.reverse(),
+    /** Append a group to the persisted graph. */
     groups: d => d.ui.groups.push({ id: 'g', name: 'Group', nodeIds: ['s'] }),
+    /** Increase the first input quantity in the recipe definition. */
     'recipe quantity': d =>
       d.domain.definitions[d.domain.recipes.r!.definition]!.inputs[0]!.amount++,
+    /** Append a modifier instance to the recipe. */
     'recipe modifier': d =>
       d.domain.recipes.r!.active_modifiers.push({
         instance_id: 'fast',
         definition_id: 'time_multiplier',
         uiState: { multiplier: 0.8 },
       }),
+    /** Set the fixture’s installed machine count. */
     'machine policy': d =>
       (d.networkConfiguration.machines.r = { installed: 2, operatingUpper: null }),
+    /** Change the source port’s bus identity. */
     'port policy': d => (d.networkConfiguration.ports['["s","s"]']!.busId = 'changed'),
+    /** Increment the environment clock frequency. */
     'environment TPS': d => d.environment.ticksPerSecond++,
+    /** Append a unit definition to the fixture. */
     'unit definitions': d => d.environment.definitions.push({ id: 'check-unit', symbol: 'cu' }),
+    /** Append a unit prefix to the fixture. */
     'unit prefixes': d =>
       d.environment.prefixes.push({ id: 'check-prefix', symbol: 'cp', scale: 2 }),
+    /** Add a resource category to the registry snapshot. */
     'registry categories': d =>
       d.registry.categories.push({
         id: 'check',
@@ -432,7 +461,9 @@ it('rejects every persisted owner and ordered array change at either sample', as
         themeColor: 'blue',
         preferred_time_base: 'rate_per_sec',
       }),
+    /** Override the unit of the ore entry. */
     'registry overrides': d => (d.registry.overrides['item:ore'] = { unit_override: 'item' }),
+    /** Rename the persisted ore entry. */
     'registry entries': d => (d.registry.entries['item:ore'] = { displayName: 'Changed' }),
   }
   for (const [owner, mutate] of Object.entries(mutations)) {
@@ -466,14 +497,20 @@ it('detects live edits from each persisted store and accepts exact restoration',
   const settings = useSettingsStore.getState()
   const registry = useGlobalResourceTable.getState()
   const edits = {
+    /** Edit node styling through the live canvas store. */
     nodes: () => canvas.setNodes(canvas.nodes.map(node => ({ ...node, className: 'edited' }))),
+    /** Edit an edge label through the live canvas store. */
     edges: () => canvas.setEdges(canvas.edges.map(edge => ({ ...edge, label: 'edited' }))),
+    /** Replace live canvas group membership. */
     groups: () => canvas.setGroups([{ id: 'g', name: 'Group', nodeIds: ['s'] }]),
+    /** Change the recipe’s operating upper limit. */
     policies: () => canvas.setMachineOperatingUpper('r', 2),
+    /** Change the live recipe’s input quantity. */
     recipes: () =>
       recipes.updateRecipe('r', {
         base_inputs: recipes.recipes.r!.base_inputs!.map(port => ({ ...port, amount: 2 })),
       }),
+    /** Replace the live unit environment. */
     units: () =>
       settings.setEnvironment({
         ...settings.units,
@@ -481,8 +518,11 @@ it('detects live edits from each persisted store and accepts exact restoration',
         definitions: [...settings.units.definitions, { id: 'check-unit', symbol: 'cu' }],
         prefixes: [...settings.units.prefixes, { id: 'check-prefix', symbol: 'cp', scale: 2 }],
       }),
+    /** Rename the live item category. */
     categories: () => registry.updateCategory('item', { displayName: 'Changed' }),
+    /** Set the live ore unit override. */
     overrides: () => registry.setOverride('item:ore', { unit_override: 'item' }),
+    /** Rename the live ore registry entry. */
     entries: () => registry.setEntry('item:ore', { displayName: 'Changed' }),
   }
   for (const [owner, edit] of Object.entries(edits)) {
@@ -592,6 +632,7 @@ it('shows staged failures with evidence from this attempt and releases the lock 
 it('shares the harness lock and clears observations when another load starts', async () => {
   const capture = vi.spyOn(captureOwner, 'captureDocument')
   mount(createElement(Harness))
+  /** Read the output region before a report is available. */
   const empty = () => required('[data-testid=geometry-input-results]').textContent
   expect(checkButton().disabled).toBe(true)
   expect(document.body.textContent).toContain('请先成功加载验证样例')
@@ -647,8 +688,10 @@ it('shares the harness lock and clears observations when another load starts', a
   expect(observation()).toEqual(fixed)
 })
 
+/** Capture report blobs and object URL lifecycle events. */
 function watchReportDownloads(filename = 'geometry-input.json') {
   let next = 0
+  /** Assign each downloaded blob a distinct URL so revocation can be checked. */
   const create = vi.fn<(blob: Blob) => string>(() => `blob:geometry-${++next}`)
   const revoke = vi.fn<(url: string) => void>()
   vi.stubGlobal(
@@ -668,17 +711,27 @@ function watchReportDownloads(filename = 'geometry-input.json') {
   return { create, revoke, launch }
 }
 
+/** Verify the downloaded JSON matches the visible report. */
 async function expectDownloaded(blob: Blob, json = visibleJson()) {
   expect(blob.type).toBe('application/json')
   const text = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader()
+    /**
+     * Resolve the downloaded geometry report as text.
+     * @returns {void}
+     */
     reader.onload = () => resolve(String(reader.result))
+    /**
+     * Reject the pending report read with the FileReader error.
+     * @returns {void}
+     */
     reader.onerror = () => reject(reader.error)
     reader.readAsText(blob)
   })
   expect(text).toBe(json)
 }
 
+/** Trigger the input report download and await completion. */
 async function downloadReport() {
   await act(async () => downloadButton().click())
   expect(downloadButton().disabled).toBe(false)
@@ -778,6 +831,7 @@ it.each(['序列化', '创建下载地址', '触发下载'] as const)(
     await load()
     const fixed = raw()
     const error = new Error('injected download failure')
+    /** Inject the selected error into the download path. */
     const fail = () => {
       throw error
     }
@@ -811,24 +865,32 @@ it.each(['序列化', '创建下载地址', '触发下载'] as const)(
   },
 )
 
+/** Locate the geometry sampling control. */
 const collectGeometry = () => button('采集当前模式几何')
+/** Locate the geometry download control. */
 const downloadGeometry = () => button('下载几何报告')
+/** Read the serialized geometry measurement. */
 const geometryJson = () => required('[data-testid=node-geometry-results]').textContent!
+/** Parse the visible measurement report. */
 const geometryReport = () => JSON.parse(geometryJson())
 
+/** Install a manually advanced animation-frame scheduler. */
 function animationFrames() {
   let pending: FrameRequestCallback | undefined
+  /** Retain one pending frame callback and return its request number. */
   const request = vi.fn((callback: FrameRequestCallback) => {
     expect(pending).toBeUndefined()
     pending = callback
     return request.mock.calls.length
   })
+  /** Clear the pending animation callback before the next simulated tick. */
   const cancel = vi.fn(() => (pending = undefined))
   vi.stubGlobal('requestAnimationFrame', request)
   vi.stubGlobal('cancelAnimationFrame', cancel)
   return {
     request,
     cancel,
+    /** Advance the requested number of queued animation frames. */
     async tick(count = 1) {
       await act(async () => {
         for (let i = 0; i < count; i++) {
@@ -842,6 +904,7 @@ function animationFrames() {
   }
 }
 
+/** Prepare repeatable geometry observations for the applied mode. */
 function frameSampler() {
   const { appliedMode, appliedManifest } = raw()
   const frame: ReturnType<typeof sampler.readNodeGeometry> = {
@@ -880,6 +943,7 @@ function frameSampler() {
   return { frame, read }
 }
 
+/** Populate the file input for one comparison group. */
 function selectReports(role: string, files: File[]) {
   const input = required<HTMLInputElement>(`input[name="${role}-files"]`)
   expect(input.type).toBe('file')
@@ -891,6 +955,7 @@ function selectReports(role: string, files: File[]) {
   })
 }
 
+/** Fill in the capture conditions for a comparison group. */
 function declareConditions(role: string, ref: string) {
   for (const [field, value] of Object.entries({
     ref,
@@ -902,8 +967,11 @@ function declareConditions(role: string, ref: string) {
   }
 }
 
+/** Locate the geometry comparison control. */
 const compareButton = () => button('比较几何')
+/** Locate the comparison download control. */
 const compareDownload = () => button('下载比较报告')
+/** Read the visible comparison as serialized JSON. */
 const compareJson = () => required('[data-testid=geometry-comparison-results]').textContent!
 
 it('compares real selected bytes in both modes and downloads the exact evidence', async () => {
@@ -915,6 +983,7 @@ it('compares real selected bytes in both modes and downloads the exact evidence'
   await act(async () => collectGeometry().click())
   await tick(3)
   const captured = geometryReport()
+  /** Build one upload per display mode in reverse order. */
   const makeFiles = (after: boolean, mixed: boolean) =>
     [...NODE_DISPLAY_MODES].reverse().map(mode => {
       const report = structuredClone(captured)
@@ -928,6 +997,7 @@ it('compares real selected bytes in both modes and downloads the exact evidence'
         sha: createHash('sha256').update(text).digest('hex'),
       }
     })
+  /** Set the declaration and files for one side of the comparison. */
   const choose = (role: string, ref: string, after: boolean, mixed: boolean) => {
     declareConditions(role, ref.repeat(40))
     const entries = makeFiles(after, mixed)
