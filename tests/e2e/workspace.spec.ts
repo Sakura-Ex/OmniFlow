@@ -5,13 +5,18 @@ const importedDocument = fileURLToPath(
   new URL('../../fixtures/documents/scenario-applied.json', import.meta.url),
 )
 
+/** Locate the named top-level menu trigger. */
 const menuTrigger = (page: Page, name: string) => page.getByRole('menuitem', { name, exact: true })
+/** Locate a command in the open menu. */
 const menuAction = (page: Page, name: string | RegExp) =>
   page.getByRole('menu').getByRole('menuitem', { name })
+/** Locate the core calculation summary. */
 const summary = (page: Page) => page.getByRole('complementary', { name: 'Core results' })
+/** Locate the starter graph’s minimum delivery input. */
 const demand = (page: Page) =>
   page.getByTestId('rf__node-target-1').getByRole('textbox', { name: /Demand \(minimum\)/ })
 
+/** Open a menu and activate the requested command. */
 async function selectCommand(
   page: Page,
   menu: 'File' | 'Edit' | 'Help' | 'Add',
@@ -21,11 +26,13 @@ async function selectCommand(
   await menuAction(page, name).click()
 }
 
+/** Check the rendered graph’s node and edge counts. */
 async function expectGraph(page: Page, nodes: number, edges: number) {
   await expect(page.getByTestId(/^rf__node-/)).toHaveCount(nodes)
   await expect(page.getByTestId(/^rf__edge-/)).toHaveCount(edges)
 }
 
+/** Verify the optimum status and recommended machine count. */
 async function expectVerifiedMachines(page: Page, count: number) {
   await expect(summary(page).getByRole('status')).toHaveText('Verified optimum')
   await expect(
@@ -33,6 +40,7 @@ async function expectVerifiedMachines(page: Page, count: number) {
   ).toBeVisible()
 }
 
+/** Replace the expected current demand through the editable field. */
 async function changeDemand(page: Page, value: string, previous = '10') {
   const field = demand(page)
   await expect(field).toHaveValue(previous)
@@ -41,8 +49,10 @@ async function changeDemand(page: Page, value: string, previous = '10') {
   await expect(field).toHaveValue(value)
 }
 
+/** Locate the scenario manager dialog. */
 const scenarioDialog = (page: Page) => page.getByRole('dialog', { name: 'Scenarios' })
 
+/** Save the current graph as a named scenario. */
 async function saveScenario(page: Page, name: string) {
   await selectCommand(page, 'File', 'Scenarios')
   const dialog = scenarioDialog(page)
@@ -52,6 +62,7 @@ async function saveScenario(page: Page, name: string) {
   await dialog.getByRole('button', { name: 'Close' }).click()
 }
 
+/** Apply the scenario matching the supplied name. */
 async function applyScenario(page: Page, name: RegExp) {
   await selectCommand(page, 'File', 'Scenarios')
   const dialog = scenarioDialog(page)
