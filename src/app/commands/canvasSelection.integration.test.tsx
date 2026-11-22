@@ -145,6 +145,10 @@ it('retains command authorization, synchronizes graph refs and leaves real histo
     const history = useUndoRedo({ setNodes: graph.setNodes, setEdges: graph.setEdges })
     const operations = useCanvasOperations({
       takeSnapshot: history.takeSnapshot,
+      /**
+       * Return the origin as the mocked viewport center.
+       * @returns Coordinate pair at the origin.
+       */
       getViewportCenter: () => ({ x: 0, y: 0 }),
     })
     useLayoutEffect(() => {
@@ -162,6 +166,10 @@ it('retains command authorization, synchronizes graph refs and leaves real histo
     includeGlobalBus: false,
     onToggleGlobalBus: vi.fn(),
   })
+  /**
+   * Read the selection using the latest graph references exposed by the harness.
+   * @returns Selected node and edge identifiers.
+   */
   const readRefs = () =>
     selected({
       ...useCanvasStore.getState(),
@@ -182,7 +190,15 @@ it('retains command authorization, synchronizes graph refs and leaves real histo
   act(() => current.history.undo())
   expect(current.history.canUndo).toBe(false)
   expect(current.history.canRedo).toBe(true)
-  guard.register({ dirty: true, save: () => true, discard: vi.fn() })
+  guard.register({
+    dirty: true,
+    /**
+     * Report a successful save to the guard.
+     * @returns True to admit the pending action.
+     */
+    save: () => true,
+    discard: vi.fn(),
+  })
   act(() => {
     void dispatchCommand(commands.selectAll)
   })
