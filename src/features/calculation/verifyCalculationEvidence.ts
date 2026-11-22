@@ -1,5 +1,6 @@
 import { divideFinite, multiplyFinite, sumFinite } from '@/common/numeric/finiteArithmetic'
 import type { LPRequest, LPResponse } from '@/common/types/lp'
+import { createSolutionValueReader } from './results/solutionValues'
 
 /** Wire evidence reconstructed against a submitted model. */
 type Evidence = NonNullable<LPResponse['solution']>['feasibility']
@@ -40,12 +41,11 @@ function canonical(entries: Coefficients): Coefficients {
 
 /** Evaluate the specified canonical binary64 expression, failing closed on range loss.
  * @param coefficients - Canonical column-sorted coefficients.
- * @param values - Candidate vector in request order.
+ * @param valueAt - Read a verified value by its submitted column.
  * @returns Accurately rounded sum of checked products.
  */
-function dot(coefficients: Coefficients, values: number[]): number {
-  // Request validation bounds every column; verifyVector preserves that dimension.
-  return sumFinite(coefficients.map(entry => multiplyFinite(entry.value, values[entry.col]!)))
+function dot(coefficients: Coefficients, valueAt: (column: number) => number): number {
+  return sumFinite(coefficients.map(entry => multiplyFinite(entry.value, valueAt(entry.col))))
 }
 
 /** Derive the fixed v2 original-unit threshold.
@@ -73,19 +73,17 @@ function equal(actual: unknown, expected: unknown, context: string): void {
 function originalRows(request: LPRequest): CheckRow[] {
   return (['equalities', 'inequalities'] as const).flatMap(key => {
     const source = request[key]
-    const entries: Coefficients[] = source.row_ids.map(() => [])
-    // LPRequestSchema owns sparse indexes and row/RHS alignment.
-    source.entries.forEach(entry => entries[entry.row]!.push(entry))
-    return source.row_ids.map((id, i) => {
-      const rhs = source.rhs[i]!
-      const coefficients = entries[i]!
-      return {
-        id,
-        rhs,
-        kind: key === 'equalities' ? ('equality' as const) : ('inequality' as const),
-        coefficients: canonical(coefficients),
-      }
+    const rows = source.row_ids.map((id, index): CheckRow => {
+      const rhs = source.rhs[index]
+      if (rhs === undefined) throw new Error(`Calculation row has no right-hand side: ${id}`)
+      return { id, rhs, kind: key === 'equalities' ? 'equality' : 'inequality', coefficients: [] }
     })
+    for (const entry of source.entries) {
+      const row = rows[entry.row]
+      if (!row) throw new Error(`Unknown calculation row: ${entry.row}`)
+      row.coefficients.push(entry)
+    }
+    return rows.map(row => ({ ...row, coefficients: canonical(row.coefficients) }))
   })
 }
 
@@ -94,14 +92,14 @@ function originalRows(request: LPRequest): CheckRow[] {
  * @param evidence - Reported stage or final feasibility.
  * @param rows - Canonical original rows.
  * @param locks - Locks from preceding completed stages.
- * @returns Verified vector in request order.
+ * @returns A reader for the verified vector in request order.
  */
 function verifyVector(
   request: LPRequest,
   evidence: Evidence,
   rows: CheckRow[],
   locks: CheckRow[],
-): number[] {
+): (column: number) => number {
   equal(
     evidence.absolute_tolerance,
     ABSOLUTE,
@@ -119,8 +117,8 @@ function verifyVector(
   )
   let maxViolation = 0
   const values = request.variables.map((variable, i) => {
-    // Shape parsing gives a dense array; its length was matched above.
-    const bound = evidence.bound_slacks[i]!
+    const bound = evidence.bound_slacks[i]
+    if (!bound) throw new Error('Calculation response variable identities do not match')
     const context = `Solution violates bound or evidence: ${variable.id}`
     equal(bound.variable_id, variable.id, 'Calculation response variable identities do not match')
     const value = bound.value
@@ -140,6 +138,7 @@ function verifyVector(
     maxViolation = Math.max(maxViolation, violation)
     return value
   })
+  const valueAt = createSolutionValueReader(values, request.variables.length)
   const rowIndex = new Map<string, Row>()
   const lockIndex = new Map<string, Row>()
   for (const row of evidence.row_residuals) {
@@ -159,7 +158,7 @@ function verifyVector(
         ? `Invalid objective lock row: ${row.id}`
         : `Solution violates or omits row: ${row.id}`
     if (!reported) throw new Error(context)
-    const activity = dot(row.coefficients, values)
+    const activity = dot(row.coefficients, valueAt)
     const residual = finite(activity - row.rhs)
     const threshold = tolerance(activity, row.rhs)
     const violation = row.kind === 'equality' ? Math.abs(residual) : Math.max(0, residual)
@@ -184,7 +183,7 @@ function verifyVector(
     maxViolation,
     'Calculation evidence maximum violation does not match',
   )
-  return values
+  return valueAt
 }
 
 /** Bind every status's stage prefix, historical vectors and final locks to the request.
@@ -235,14 +234,14 @@ export function verifyCalculationEvidence(request: LPRequest, response: LPRespon
         throw new Error('Calculation stage omits vector evidence')
       return
     }
-    const values = verifyVector(request, stage.feasibility, rows, locks)
+    const valueAt = verifyVector(request, stage.feasibility, rows, locks)
     const raw = canonical(spec?.coefficients ?? [])
     const normalized = raw.map(entry => ({
       col: entry.col,
       value: divideFinite(entry.value, normalizationScale),
     }))
-    const value = dot(raw, values)
-    const normalizedValue = dot(normalized, values)
+    const value = dot(raw, valueAt)
+    const normalizedValue = dot(normalized, valueAt)
     equal(stage.value, value, 'Calculation objective value does not match')
     equal(
       stage.normalized_value,
@@ -264,12 +263,12 @@ export function verifyCalculationEvidence(request: LPRequest, response: LPRespon
       locks.push({ id: spec.id, kind: 'objective_lock', coefficients: normalized, rhs: upper })
   })
   if (response.solution) {
-    const values = verifyVector(request, response.solution.feasibility, rows, locks)
+    const valueAt = verifyVector(request, response.solution.feasibility, rows, locks)
     response.solution.variable_ids.forEach((id, i) =>
       equal(id, request.variables[i]?.id, 'Calculation response variable identities do not match'),
     )
     response.solution.values.forEach((value, i) =>
-      equal(value, values[i], 'Calculation response vector does not match'),
+      equal(value, valueAt(i), 'Calculation response vector does not match'),
     )
   }
 }
