@@ -48,7 +48,7 @@ function shapeAndCompute(data: RecipeNodeData): RecipeNodeData {
     'base_utility_inputs',
     'base_utility_outputs',
   ] as const) {
-    shaped[group] = shaped[group]?.map(port => ({
+    shaped[group] = shaped[group].map(port => ({
       ...port,
       unit: port.unit ?? legacyUnit(table.resolve(buildResourceId(port.category, port.id)).unit),
     }))
@@ -145,8 +145,10 @@ export const useRecipeStore = create<RecipeStore>((set, get) => ({
       ensureAllResourceEntries(shaped)
       return { recipes: { ...state.recipes, [nodeId]: shaped } }
     })
-    // The synchronous write installs this key; subscribers do not remove recipes.
-    return get().recipes[nodeId]!
+    const recipes = get().recipes
+    const stored = Object.hasOwn(recipes, nodeId) ? recipes[nodeId] : undefined
+    if (!stored) throw new Error(`Recipe removed during write: ${nodeId}`)
+    return stored
   },
 
   /**

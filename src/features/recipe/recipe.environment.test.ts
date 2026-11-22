@@ -76,6 +76,29 @@ it('serializes captured recipes with public dump rules while preserving the capt
   expect(recipes).toEqual(before)
 })
 
+it.each(['temporary', 'constructor'])('reports a synchronous subscriber removing recipe %s', id => {
+  const store = useRecipeStore.getState()
+  const unsubscribe = useRecipeStore.subscribe(state => {
+    if (Object.hasOwn(state.recipes, id)) store.removeRecipe(id)
+  })
+  try {
+    expect(() =>
+      store.setRecipe(id, {
+        recipe_id: id,
+        machine_name: 'Temporary',
+        system: 'custom',
+        recipe_type_id: 'custom_generic',
+        duration_seconds: 1,
+        inputs: [],
+        outputs: [],
+        metadata: {},
+      }),
+    ).toThrow(`Recipe removed during write: ${id}`)
+  } finally {
+    unsubscribe()
+  }
+})
+
 it('adds a modifier to a real GT store snapshot without changing its authoritative ports', () => {
   const store = useRecipeStore.getState()
   store.setRecipe('gt', {
@@ -257,7 +280,7 @@ it('captures a custom category’s declared unit on endpoint creation', () => {
   const data = normalizeEndpointData<SourceNodeData>({
     ports: [{ category: 'mass', id: 'powder', amount: 0.25 }],
   })
-  expect(data.ports?.[0].unit).toEqual([{ baseUnitId: 'g', exponent: 1 }])
+  expect(fixtureValue(data.ports[0]).unit).toEqual([{ baseUnitId: 'g', exponent: 1 }])
   const ports = graphPorts(
     [{ id: 'source', type: 'sourceNode' as const, position: { x: 0, y: 0 }, data }],
     {},
