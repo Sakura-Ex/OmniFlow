@@ -15,7 +15,9 @@ function unusedColor(used: Set<string>): string {
   for (const c of RESOURCE_COLOR_PALETTE) {
     if (!used.has(c)) return c
   }
-  return RESOURCE_COLOR_PALETTE[used.size % RESOURCE_COLOR_PALETTE.length]
+  return (
+    RESOURCE_COLOR_PALETTE[used.size % RESOURCE_COLOR_PALETTE.length] ?? RESOURCE_COLOR_PALETTE[0]
+  )
 }
 
 /** Manage category edits against the panel's shared registry draft.
@@ -42,10 +44,11 @@ export function useRegistryCategories(
    * @param patch - Fields to replace.
    */
   const updateCatDraft = (id: string, patch: Partial<ResourceCategoryDef>) => {
-    setDraft(prev => ({
-      ...prev,
-      categories: { ...prev.categories, [id]: { ...prev.categories[id], ...patch } },
-    }))
+    setDraft(prev => {
+      const current = prev.categories[id]
+      if (!current) return prev
+      return { ...prev, categories: { ...prev.categories, [id]: { ...current, ...patch } } }
+    })
   }
 
   /**
