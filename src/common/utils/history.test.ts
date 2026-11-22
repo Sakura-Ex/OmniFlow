@@ -1,10 +1,23 @@
 import { expect, it, vi } from 'vitest'
 import { createHistory } from './history'
 
+/**
+ * Create a history and editable test document with the requested undo capacity.
+ * @param limit - Maximum number of retained undo states.
+ * @returns History controls and functions to read and edit the test document.
+ */
 const setup = (limit?: number) => {
   let document = { value: 'A', items: [] as string[] }
   const history = createHistory({
+    /**
+     * Preserve an independent copy of the test document for undo or redo.
+     * @returns Snapshot of the document and its items.
+     */
     capture: () => structuredClone(document),
+    /**
+     * Restore a copy of the requested snapshot.
+     * @param snapshot - Previously captured test document.
+     */
     restore: snapshot => {
       document = structuredClone(snapshot)
     },
@@ -12,7 +25,16 @@ const setup = (limit?: number) => {
   })
   return {
     history,
+    /**
+     * Read the active test state for assertions.
+     * @returns Current test document.
+     */
     read: () => document,
+    /**
+     * Change the value through a history transaction.
+     * @param value - New document value.
+     * @returns {void}
+     */
     edit: (value: string) =>
       history.commit(() => {
         document.value = value

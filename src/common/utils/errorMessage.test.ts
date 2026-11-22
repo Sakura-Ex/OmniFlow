@@ -14,7 +14,16 @@ describe('error message conversion', () => {
     { value: false, expected: 'false' },
     { value: Symbol('failure'), expected: 'Symbol(failure)' },
     { value: { message: 'plain object' }, expected: '[object Object]' },
-    { value: { toString: () => 'external failure' }, expected: 'external failure' },
+    {
+      value: {
+        /**
+         * Simulate conversion of an external error to text.
+         * @returns Error text for the successful conversion case.
+         */
+        toString: () => 'external failure',
+      },
+      expected: 'external failure',
+    },
   ]
 
   it.each(cases)(
@@ -27,6 +36,7 @@ describe('error message conversion', () => {
   it('propagates a failure to convert a non-Error value to a string', () => {
     const failure = new Error('conversion failed')
     const value = {
+      /** Simulate an external error that throws during string conversion. */
       toString() {
         throw failure
       },
