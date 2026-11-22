@@ -38,16 +38,16 @@ export function LibraryBackupControls({
     content: string
     review: ReturnType<typeof previewLibraryExport>
   }>()
-  const lifetime = useRef({ active: false, busy: false })
+  const lifetime = useRef<{ busy: boolean } | null>(null)
   const notifyBusy = useRef(onBusyChange)
   useEffect(() => {
     notifyBusy.current = onBusyChange
   }, [onBusyChange])
   useEffect(() => {
-    const state = lifetime.current
-    state.active = true
+    const state = { busy: false }
+    lifetime.current = state
     return () => {
-      state.active = false
+      lifetime.current = null
       if (state.busy) {
         state.busy = false
         notifyBusy.current?.(false)
@@ -56,23 +56,24 @@ export function LibraryBackupControls({
   }, [])
   /**
    * Run a backup operation while preventing concurrent actions in this panel.
-   * @param action - Action to run while the panel is active.
+   * @param action - Receives a check for the lifetime in which this operation started.
    * @returns A promise that settles after busy state is released.
    */
-  const run = async (action: () => void | Promise<void>) => {
+  const run = async (action: (isCurrent: () => boolean) => void | Promise<void>) => {
     const state = lifetime.current
-    if (!state.active || state.busy) return
+    if (!state || state.busy) return
+    const isCurrent = () => lifetime.current === state
     state.busy = true
     notifyBusy.current?.(true)
     setBusy(true)
     setError('')
     setStatus('')
     try {
-      await action()
+      await action(isCurrent)
     } catch (cause) {
-      if (state.active) setError(cause instanceof Error ? cause.message : String(cause))
+      if (isCurrent()) setError(cause instanceof Error ? cause.message : String(cause))
     } finally {
-      if (state.active) {
+      if (isCurrent()) {
         state.busy = false
         setBusy(false)
         notifyBusy.current?.(false)
@@ -122,11 +123,11 @@ export function LibraryBackupControls({
         <button
           type="button"
           onClick={() =>
-            void run(async () => {
+            void run(async isCurrent => {
               setPartialExport(undefined)
               const review = previewLibraryExport(await readRecipeLibrary())
               const content = exportRecipeLibrary(review.snapshot)
-              if (!lifetime.current.active) return
+              if (!isCurrent()) return
               if (review.excluded.length || review.orphanIds.length)
                 setPartialExport({ content, review })
               else download(content)
@@ -176,11 +177,11 @@ export function LibraryBackupControls({
               const file = event.target.files?.[0]
               event.target.value = ''
               if (file)
-                void run(async () => {
+                void run(async isCurrent => {
                   if (file.size > LIBRARY_BACKUP_LIMITS.bytes)
                     throw new Error(t('library.backupTooLarge'))
                   const content = await file.text()
-                  if (lifetime.current.active) changeText(content)
+                  if (isCurrent()) changeText(content)
                 })
             }}
           />
@@ -193,11 +194,11 @@ export function LibraryBackupControls({
           type="button"
           disabled={!text.trim()}
           onClick={() =>
-            void run(async () => {
+            void run(async isCurrent => {
               setPreview(undefined)
               const incoming = parseLibraryBackup(text)
               const plan = previewLibraryRestore(incoming, await readRecipeLibrary())
-              if (!lifetime.current.active) return
+              if (!isCurrent()) return
               setPreview(plan)
               setDecisions(
                 Object.fromEntries(
@@ -255,15 +256,15 @@ export function LibraryBackupControls({
               type="button"
               disabled={preview.rows.some(row => !decisions[row.key])}
               onClick={() =>
-                void run(async () => {
+                void run(async isCurrent => {
                   const ids = await commitLibraryRestore(preview, decisions)
-                  if (!lifetime.current.active) return
+                  if (!isCurrent()) return
                   setStatus(t('library.restored', { count: ids.length }))
                   setPreview(undefined)
                   try {
                     await onRestored()
                   } catch (cause) {
-                    if (lifetime.current.active)
+                    if (isCurrent())
                       setError(
                         t('library.refreshFailed', {
                           error: cause instanceof Error ? cause.message : String(cause),
