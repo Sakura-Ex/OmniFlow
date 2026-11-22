@@ -16,10 +16,30 @@ import { compilerFixture } from '../../../fixtures/compiler/cases'
 import { ParameterScanDialog } from './ParameterScanDialog'
 const baseline = vi.hoisted(() => ({ current: true }))
 vi.mock('@/common/i18n', () => ({
-  useTranslation: () => ({ locale: 'en', t: (key: string) => key }),
+  /**
+   * Supply a deterministic translator for the rendered fixture.
+   * @returns Translation fixture with a stable translation function.
+   */
+  useTranslation: () => ({
+    locale: 'en',
+    /**
+     * Expose translation keys and fixture substitutions for assertions.
+     * @param key - Translation key used by the component.
+     * @returns Deterministic text derived from the translation key.
+     */
+    t: (key: string) => key,
+  }),
 }))
 vi.mock('./trialDocument', () => ({
+  /**
+   * Build trial input from the compiler fixture.
+   * @returns Current trial input fixture.
+   */
   captureTrialInput: () => compilerFixture(),
+  /**
+   * Read the test flag that controls whether trial inputs are still current.
+   * @returns Whether the captured trial input is current.
+   */
   isTrialInputCurrent: () => baseline.current,
 }))
 vi.mock('@/features/calculation/parameterScan', async original => ({
@@ -36,9 +56,23 @@ const outcome: ParameterScanRun = {
   values: [0, 10],
   points: [],
 }
+/**
+ * Mount a parameter scan dialog with the shared close spy.
+ * @returns Mounted parameter scan dialog.
+ */
 const render = () => mount(<ParameterScanDialog onClose={onClose} />)
+/**
+ * Set a scan field by its zero-based input position.
+ * @param index - Zero-based input index.
+ * @param value - Value chosen for this test case.
+ * @returns {void}
+ */
 const field = (index: number, value: string) =>
   change(document.querySelectorAll('input')[index]!, value)
+/**
+ * Select a bound parameter in the scan dialog.
+ * @returns {void}
+ */
 const selectBound = () =>
   change(
     required<HTMLSelectElement>('select'),
@@ -93,6 +127,12 @@ it.each(['range', 'document', 'cancel', 'close', 'escape', 'unmount'] as const)(
       resolve = done
     })
     vi.mocked(runParameterScan).mockReturnValueOnce(run)
+    /**
+     * Accept cancellation and hold the scan POST until its signal aborts.
+     * @param _url - Destination supplied by the scan controller.
+     * @param init - Request settings carrying the method and abort signal.
+     * @returns A fulfilled cancellation response or a pending POST that rejects on abort.
+     */
     const fetcher = vi.fn<typeof fetch>((_url, init) =>
       init?.method === 'DELETE'
         ? Promise.resolve(Response.json({ cancelled: true }))

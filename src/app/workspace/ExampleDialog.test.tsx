@@ -3,7 +3,20 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { act } from 'react'
 import { mount, change, click, button, required, modal } from '../../../tests/helpers/reactDom'
 import { ExampleDialog } from './ExampleDialog'
-vi.mock('@/common/i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
+vi.mock('@/common/i18n', () => ({
+  /**
+   * Supply a deterministic translator for the rendered fixture.
+   * @returns Translation fixture with a stable translation function.
+   */
+  useTranslation: () => ({
+    /**
+     * Expose translation keys and fixture substitutions for assertions.
+     * @param key - Translation key used by the component.
+     * @returns Deterministic text derived from the translation key.
+     */
+    t: (key: string) => key,
+  }),
+}))
 const onLoad = vi.fn<(id: string) => boolean>(),
   onClose = vi.fn()
 beforeEach(() => {

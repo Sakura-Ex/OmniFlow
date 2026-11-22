@@ -17,6 +17,11 @@ import { captureTrialInput, isTrialInputCurrent } from './trialDocument'
 import { ParameterScanResults } from './ParameterScanResults'
 import styles from './ConstraintTrialDialog.module.css'
 
+/**
+ * Subscribe to document input changes that can invalidate scan results.
+ * @param listener - Listener fired when inputs change.
+ * @returns Unsubscribe callback for all observed stores.
+ */
 const subscribeInputs = (listener: () => void) => {
   const dispose = [
     useCanvasStore.subscribe(listener),
@@ -31,7 +36,12 @@ const subscribeInputs = (listener: () => void) => {
  * @param props.onClose - Close the dialog and return to the workspace.
  * @returns A modal scan editor with isolated, request-bound sample results.
  */
-export function ParameterScanDialog({ onClose }: { onClose: () => void }) {
+export function ParameterScanDialog({
+  onClose,
+}: {
+  /** Close the parameter scan dialog. */
+  onClose: () => void
+}) {
   const { t } = useTranslation()
   const [input] = useState(captureTrialInput)
   const prepared = useMemo(() => {
@@ -77,7 +87,14 @@ export function ParameterScanDialog({ onClose }: { onClose: () => void }) {
     }
   }, [input])
   // Register owner invalidation first so it runs before modal release and focus restoration.
-  const dialog = useModalDialog({ onRequestClose: () => dismiss() })
+  const dialog = useModalDialog({
+    /**
+     * Dismiss the scan and cancel its current request.
+     * @returns {void}
+     */
+    onRequestClose: () => dismiss(),
+  })
+  /** Clear stale scan results and abort the active calculation. */
   const reset = () => {
     ++lifecycle.current.generation
     lifecycle.current.controller?.abort()
@@ -85,6 +102,7 @@ export function ParameterScanDialog({ onClose }: { onClose: () => void }) {
     setResult(null)
     setError('')
   }
+  /** Cancel the active scan and close the dialog. */
   const dismiss = () => {
     reset()
     onClose()
@@ -100,8 +118,17 @@ export function ParameterScanDialog({ onClose }: { onClose: () => void }) {
       valid = false
     }
   }
+  /**
+   * Resolve the label of a node involved in the scan.
+   * @param id - Canvas node identifier.
+   * @returns Recipe machine name, node label, or node identifier in fallback order.
+   */
   const name = (id: string) =>
     input.recipes[id]?.machine_name || input.nodes.find(node => node.id === id)?.data.label || id
+  /**
+   * Submit a scan using the current target and parameter range.
+   * @returns Promise that settles after the scan completes or is cancelled.
+   */
   const run = async () => {
     if (!valid || !choice || !current || !isTrialInputCurrent(input) || running) return
     const token = ++lifecycle.current.generation
@@ -115,6 +142,10 @@ export function ParameterScanDialog({ onClose }: { onClose: () => void }) {
     setRunning(true)
     setResult(null)
     setError('')
+    /**
+     * Check whether the submitted scan still owns the calculation.
+     * @returns Whether the dialog, request generation, and submitted inputs are still current.
+     */
     const active = () =>
       lifecycle.current.active &&
       token === lifecycle.current.generation &&
@@ -129,6 +160,11 @@ export function ParameterScanDialog({ onClose }: { onClose: () => void }) {
         requestPrefix: generateId(),
         budgetMs: 10000,
         isCurrent: active,
+        /**
+         * Calculate one scan sample using the submitted document input.
+         * @param submitted - Document input for the sample.
+         * @returns Promise for the solver response under the scan's abort signal.
+         */
         solve: submitted => requestCalculation(submitted, { signal: controller.signal }),
       })
       if (active()) setResult(outcome)

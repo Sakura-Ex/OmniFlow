@@ -24,7 +24,13 @@ interface Props {
   mode: NetworkTraceMode
   includeGlobalBus: boolean
   viewport: Viewport
+  /**
+   * Request draft authorization for applying the trace selection.
+   * @param action - Selection action to authorize.
+   * @param cancel - Callback for a cancelled request.
+   */
   request: (action: () => void, cancel?: () => void) => void
+  /** Close the network trace dialog. */
   onClose: () => void
 }
 
@@ -56,6 +62,11 @@ export function NetworkTraceDialog({ mode, includeGlobalBus, viewport, request, 
   const members = input.nodes.filter(node => ids.has(node.id))
   const bounds = document.querySelector('.react-flow')?.getBoundingClientRect()
   const scope = traceSelectionScope(members, viewport, bounds ?? { width: 0, height: 0 })
+  /**
+   * Resolve the display name for a node in the trace.
+   * @param id - Canvas node identifier.
+   * @returns Node label with the context provided by its recipe or endpoint resources.
+   */
   const name = (id: string) => {
     const node = input.nodes.find(node => node.id === id)
     const resources =
@@ -67,6 +78,10 @@ export function NetworkTraceDialog({ mode, includeGlobalBus, viewport, request, 
       id
     )
   }
+  /**
+   * Apply the trace result as the current selection after draft authorization.
+   * @returns {void}
+   */
   const apply = () =>
     request(() => {
       if (!result) return

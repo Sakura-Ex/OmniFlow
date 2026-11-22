@@ -44,7 +44,15 @@ function setup() {
   let identity = {}
   const guard = createEditorGuard()
   const history = createHistory({
+    /**
+     * Capture document inputs from the test store.
+     * @returns Snapshot for later restoration.
+     */
     capture: () => captureDocumentSnapshot(useCanvasStore.getState()),
+    /**
+     * Restore the captured test state.
+     * @param snapshot - Fixture state to load or restore.
+     */
     restore: snapshot => {
       restoreSnapshot(snapshot)
       useCanvasStore.getState().setNodes(snapshot.nodes)
@@ -55,6 +63,10 @@ function setup() {
     onRejected = vi.fn()
   const request = createGroupActions({
     request: guard.request,
+    /**
+     * Expose the current mocked document identity.
+     * @returns Current identity token.
+     */
     getDocumentIdentity: () => identity,
     commit,
     onRejected,
@@ -65,6 +77,7 @@ function setup() {
     history,
     commit,
     onRejected,
+    /** Change the identity token to simulate document replacement. */
     switchDocument: () => {
       identity = {}
     },
@@ -85,7 +98,15 @@ it.each(actions)(
     const state = setup(),
       before = structuredClone(useCanvasStore.getState().groups),
       onApplied = vi.fn()
-    state.guard.register({ dirty: true, save: () => true, discard: vi.fn() })
+    state.guard.register({
+      dirty: true,
+      /**
+       * Report a successful save to the guard.
+       * @returns True to admit the pending action.
+       */
+      save: () => true,
+      discard: vi.fn(),
+    })
     state.request(action, { onApplied })
     expect(state.guard.getSnapshot().asking).toBe(true)
     expect(state.commit).not.toHaveBeenCalled()
@@ -108,9 +129,21 @@ it.each(actions)(
 
 it('opens the menu name prompt only after draft resolution and leaves it unopened on cancel', () => {
   const state = setup(),
+    /**
+     * Simulate naming the new group through the menu.
+     * @returns Group name submitted by the fixture.
+     */
     resolveName = vi.fn(() => 'Menu name'),
     onApplied = vi.fn()
-  state.guard.register({ dirty: true, save: () => true, discard: vi.fn() })
+  state.guard.register({
+    dirty: true,
+    /**
+     * Report a successful save to the guard.
+     * @returns True to admit the pending action.
+     */
+    save: () => true,
+    discard: vi.fn(),
+  })
   state.request(
     { kind: 'rename', groupId: 'first', name: '' },
     { resolveName, selectionSensitive: true, onApplied },
@@ -133,7 +166,15 @@ it.each(['selection', 'membership', 'target', 'document'] as const)(
     const state = setup(),
       before = structuredClone(useCanvasStore.getState().groups),
       onApplied = vi.fn()
-    state.guard.register({ dirty: true, save: () => true, discard: vi.fn() })
+    state.guard.register({
+      dirty: true,
+      /**
+       * Report a successful save to the guard.
+       * @returns True to admit the pending action.
+       */
+      save: () => true,
+      discard: vi.fn(),
+    })
     state.request({ kind: 'move', target: 'second' }, { onApplied })
     const canvas = useCanvasStore.getState()
     if (change === 'selection')
@@ -157,8 +198,20 @@ it.each(['selection', 'membership', 'target', 'document'] as const)(
 
 it('rejects a changed selected group before opening its delayed menu prompt', () => {
   const state = setup(),
+    /**
+     * Simulate renaming the existing group through the menu.
+     * @returns New group name submitted by the fixture.
+     */
     resolveName = vi.fn(() => 'Menu name')
-  state.guard.register({ dirty: true, save: () => true, discard: vi.fn() })
+  state.guard.register({
+    dirty: true,
+    /**
+     * Report a successful save to the guard.
+     * @returns True to admit the pending action.
+     */
+    save: () => true,
+    discard: vi.fn(),
+  })
   state.request(
     { kind: 'rename', groupId: 'first', name: '' },
     { selectionSensitive: true, resolveName },
@@ -175,6 +228,10 @@ it.each(['selection', 'membership', 'target', 'document'] as const)(
     const state = setup(),
       onApplied = vi.fn()
     let promptedGroups = useCanvasStore.getState().groups
+    /**
+     * Change the live workspace while the naming prompt is open.
+     * @returns Name entered after the workspace change.
+     */
     const resolveName = vi.fn(() => {
       const canvas = useCanvasStore.getState()
       if (change === 'selection')
@@ -209,6 +266,10 @@ it('applies a prompted name to the latest groups and preserves unrelated graph e
   state.request(
     { kind: 'rename', groupId: 'first', name: '' },
     {
+      /**
+       * Supply a group name when the prompted action is admitted.
+       * @returns Name selected for the fixture group.
+       */
       resolveName: () => {
         const canvas = useCanvasStore.getState()
         canvas.updateNodeData('c', { label: 'Prompt-time endpoint edit' })
@@ -236,7 +297,17 @@ it.each([null, '   '])('leaves document and history intact for prompt value %s',
   const state = setup(),
     before = structuredClone(useCanvasStore.getState().groups),
     onApplied = vi.fn()
-  state.request({ kind: 'create', name: '' }, { resolveName: () => name, onApplied })
+  state.request(
+    { kind: 'create', name: '' },
+    {
+      /**
+       * Supply a group name when the prompted action is admitted.
+       * @returns Name selected for the fixture group.
+       */
+      resolveName: () => name,
+      onApplied,
+    },
+  )
   expect(state.commit).not.toHaveBeenCalled()
   expect(onApplied).not.toHaveBeenCalled()
   expect(useCanvasStore.getState().groups).toEqual(before)
@@ -258,6 +329,10 @@ it('permits draft saves and unrelated group changes while preserving the reviewe
   const state = setup()
   state.guard.register({
     dirty: true,
+    /**
+     * Exercise the configured draft-save outcome in the guard.
+     * @returns Whether the fixture accepts the draft save.
+     */
     save: () => {
       const canvas = useCanvasStore.getState()
       canvas.updateNodeData('a', { label: 'Saved endpoint draft' })
@@ -282,7 +357,15 @@ it('keeps an explicit sidebar group target independent from unrelated selected n
   const state = setup()
   const canvas = useCanvasStore.getState()
   canvas.setNodes(canvas.nodes.map(node => ({ ...node, selected: node.id === 'c' })))
-  state.guard.register({ dirty: true, save: () => true, discard: vi.fn() })
+  state.guard.register({
+    dirty: true,
+    /**
+     * Report a successful save to the guard.
+     * @returns True to admit the pending action.
+     */
+    save: () => true,
+    discard: vi.fn(),
+  })
   state.request({ kind: 'rename', groupId: 'first', name: 'Explicit target' })
   canvas.setNodes(useCanvasStore.getState().nodes.filter(node => node.id !== 'c'))
   state.guard.discard()
@@ -293,6 +376,10 @@ it('keeps an explicit sidebar group target independent from unrelated selected n
 it('keeps grouping and undo out of calculation identity and rolls back a failed group write', () => {
   const state = setup(),
     before = structuredClone(useCanvasStore.getState().groups)
+  /**
+   * Compute the key representing the current graph and calculation input.
+   * @returns Key for the current calculation document.
+   */
   const key = () => {
     const canvas = useCanvasStore.getState()
     return calculationDocumentKey(

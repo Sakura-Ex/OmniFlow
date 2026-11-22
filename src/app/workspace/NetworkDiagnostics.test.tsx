@@ -46,12 +46,18 @@ it('waits for draft authorization, refreshes a stale trace and closes only after
   })
   guard.register({
     dirty: true,
+    /** Provide a discard callback for a draft with no cleanup effects. */
     discard: () => {},
+    /**
+     * Exercise the configured draft-save outcome in the guard.
+     * @returns Promise for the configured draft-save result.
+     */
     save: async () => {
       await pendingSave
       return true
     },
   })
+  /** Assert that the diagnostic node is selected when the panel closes. */
   const onClose = vi.fn(() => {
     expect(useCanvasStore.getState().nodes[0]?.selected).toBe(true)
   })
@@ -122,9 +128,19 @@ it('retains a stale preview for review, keeps its seed and uses the latest close
     edges: [],
     networkConfiguration: { version: 1, ports: {}, machines: {} },
   })
+  /**
+   * Run the supplied mutation immediately in the test.
+   * @param action - Action issued by the component through the injected callback.
+   * @returns {void}
+   */
   const request = vi.fn((action: () => void) => action())
   const oldClose = vi.fn(),
     nextClose = vi.fn()
+  /**
+   * Build a downstream network trace dialog with the given dismissal callback.
+   * @param onClose - Dialog dismissal callback.
+   * @returns Downstream network trace dialog element.
+   */
   const render = (onClose: () => void) => (
     <NetworkTraceDialog
       mode="downstream"
@@ -211,6 +227,10 @@ it('reopens node details after queued native close with a live inspector and aft
   })
   const before = useCanvasStore.getState()
   const opened: string[] = []
+  /**
+   * Render the network inspector alongside controls and observable membership.
+   * @returns Rendered fixture controls and inspection output.
+   */
   const Inspection = () => {
     const inspection = useNetworkInspection()
     return (

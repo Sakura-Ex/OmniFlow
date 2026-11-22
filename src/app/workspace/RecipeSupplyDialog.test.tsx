@@ -26,11 +26,29 @@ import {
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { RecipeSupplyDialog } from './RecipeSupplyDialog'
 vi.mock('@/common/i18n', () => ({
-  useTranslation: () => ({ locale: 'en', t: (key: string) => key }),
+  /**
+   * Supply a deterministic translator for the rendered fixture.
+   * @returns Translation fixture with a stable translation function.
+   */
+  useTranslation: () => ({
+    locale: 'en',
+    /**
+     * Expose translation keys and fixture substitutions for assertions.
+     * @param key - Translation key used by the component.
+     * @returns Deterministic text derived from the translation key.
+     */
+    t: (key: string) => key,
+  }),
 }))
 vi.mock('@/features/recipe-library/library', async original => ({
   ...(await original<typeof import('@/features/recipe-library/library')>()),
   readRecipeLibrary: vi.fn(),
+  /**
+   * Expose the library entries stored in the fixture snapshot.
+   * @param snapshot - Fixture state to load or restore.
+   * @returns Entries belonging to the supplied snapshot.
+   * @param snapshot.entries - Recipe entries returned by the mock library reader.
+   */
   currentLibraryEntries: (snapshot: { entries: RecipeLibraryEntry[] }) => snapshot.entries,
 }))
 vi.mock('@/features/recipe-library/recipeSupply', () => ({
@@ -38,10 +56,18 @@ vi.mock('@/features/recipe-library/recipeSupply', () => ({
   previewRecipeSupply: vi.fn(),
   connectRecipeSupply: vi.fn(),
 }))
+/**
+ * Return the fixed placement used by the recipe supply fixture.
+ * @returns Fixed position in canvas coordinates.
+ */
 const address = { nodeId: 'target', portId: 'in' },
   getPosition = () => ({ x: 100, y: 200 })
 const onClose = vi.fn(),
   onInstantiate = vi.fn<(plan: RecipeInstantiationPlan) => Promise<void>>()
+/**
+ * Mount the recipe supply dialog with the fixture dependencies.
+ * @returns Mounted recipe supply dialog.
+ */
 const render = () =>
   mount(
     <RecipeSupplyDialog
@@ -51,6 +77,7 @@ const render = () =>
       onInstantiate={onInstantiate}
     />,
   )
+/** Wait for the recipe picker and select the fixture recipe. */
 const choose = async () => {
   await eventually(() =>
     expect(required<HTMLInputElement>('[aria-label="supply.candidate"]').disabled).toBe(false),
@@ -61,6 +88,7 @@ const choose = async () => {
   key(input, 'Enter')
   expect(button('library.previewNodes').disabled).toBe(false)
 }
+/** Generate a preview and wait for its insertion control to be available. */
 const generate = async () => {
   click(button('library.previewNodes'))
   await eventually(() => expect(button('library.previewNodes').disabled).toBe(false))
@@ -260,6 +288,7 @@ it.each(['preview', 'apply'] as const)(
   async phase => {
     const root = render()
     await choose()
+    /** Dispatch a native cancellation event on the supply dialog. */
     const cancel = () => {
       const event = new Event('cancel', { cancelable: true })
       required('dialog').dispatchEvent(event)

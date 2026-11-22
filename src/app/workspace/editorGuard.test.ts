@@ -7,7 +7,15 @@ it('keeps the first pending selection and restores its original selection on can
   const restore = vi.fn()
   const laterNavigate = vi.fn()
   const laterRestore = vi.fn()
-  guard.register({ dirty: true, save: () => true, discard: vi.fn() })
+  guard.register({
+    dirty: true,
+    /**
+     * Report a successful save to the guard.
+     * @returns True to admit the pending action.
+     */
+    save: () => true,
+    discard: vi.fn(),
+  })
   guard.request(navigate, restore)
   guard.request(laterNavigate, laterRestore)
   guard.cancel()
@@ -48,6 +56,10 @@ it('retains invalid drafts and cancels navigation when save fails or throws', as
 it('executes a pending action only once across repeated asynchronous save clicks', async () => {
   const guard = createEditorGuard()
   let complete!: (saved: boolean) => void
+  /**
+   * Hold the draft save until the test supplies its result.
+   * @returns A promise controlled by the fixture's completion callback.
+   */
   const save = vi.fn(
     () =>
       new Promise<boolean>(resolve => {
@@ -75,6 +87,10 @@ it('invalidates a pending async save on document replacement', async () => {
   const navigateOldDocument = vi.fn()
   guard.register({
     dirty: true,
+    /**
+     * Exercise the configured draft-save outcome in the guard.
+     * @returns Promise for the configured draft-save result.
+     */
     save: () =>
       new Promise(resolve => {
         complete = resolve
@@ -94,11 +110,31 @@ it('invalidates a pending async save on document replacement', async () => {
 it('discards through the editor before navigation and does not prompt for clean view actions', () => {
   const guard = createEditorGuard()
   const calls: string[] = []
-  guard.register({ dirty: true, save: () => true, discard: () => calls.push('discard') })
+  guard.register({
+    dirty: true,
+    /**
+     * Report a successful save to the guard.
+     * @returns True to admit the pending action.
+     */
+    save: () => true,
+    /**
+     * Record the guard calling discard.
+     * @returns New call count in the fixture log.
+     */
+    discard: () => calls.push('discard'),
+  })
   guard.request(() => calls.push('navigate'))
   guard.discard()
   expect(calls).toEqual(['discard', 'navigate'])
-  guard.register({ dirty: false, save: () => true, discard: vi.fn() })
+  guard.register({
+    dirty: false,
+    /**
+     * Report a successful save to the guard.
+     * @returns True to admit the pending action.
+     */
+    save: () => true,
+    discard: vi.fn(),
+  })
   guard.request(() => calls.push('clean'))
   expect(calls).toEqual(['discard', 'navigate', 'clean'])
   expect(guard.getSnapshot().asking).toBe(false)
@@ -113,7 +149,12 @@ it.each(['reset', 'disposed'] as const)(
     let complete!: (value: boolean) => void
     guard.register({
       dirty: true,
+      /** Provide a discard callback for a draft with no cleanup effects. */
       discard: () => {},
+      /**
+       * Exercise the configured draft-save outcome in the guard.
+       * @returns Promise for the configured draft-save result.
+       */
       save: () =>
         new Promise(resolve => {
           complete = resolve
@@ -136,7 +177,12 @@ it('settles discard failure without accepting and allows a fresh request', () =>
     cancelled = vi.fn()
   guard.register({
     dirty: true,
+    /**
+     * Report a successful save to the guard.
+     * @returns True to admit the pending action.
+     */
     save: () => true,
+    /** Simulate failure while discarding the draft. */
     discard: () => {
       throw new Error('discard failed')
     },
@@ -156,7 +202,16 @@ it('releases only an aborted request while keeping later requests usable', () =>
     owner = new AbortController(),
     accepted = vi.fn(),
     cancelled = vi.fn()
-  guard.register({ dirty: true, save: () => false, discard: () => {} })
+  guard.register({
+    dirty: true,
+    /**
+     * Report a failed save to the guard.
+     * @returns False to keep the draft open.
+     */
+    save: () => false,
+    /** Provide a discard callback for a draft with no cleanup effects. */
+    discard: () => {},
+  })
   expect(guard.request(accepted, cancelled, owner.signal)).toBe('pending')
   owner.abort()
   expect(cancelled).toHaveBeenCalledExactlyOnceWith('disposed')

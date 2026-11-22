@@ -19,7 +19,19 @@ import {
 } from '@/features/file-io/localDocuments'
 import { LocalDocumentsDialog, type LocalDocumentsMode } from './LocalDocumentsDialog'
 vi.mock('@/common/i18n', () => ({
-  useTranslation: () => ({ locale: 'en', t: (key: string) => key }),
+  /**
+   * Supply a deterministic translator for the rendered fixture.
+   * @returns Translation fixture with a stable translation function.
+   */
+  useTranslation: () => ({
+    locale: 'en',
+    /**
+     * Expose translation keys and fixture substitutions for assertions.
+     * @param key - Translation key used by the component.
+     * @returns Deterministic text derived from the translation key.
+     */
+    t: (key: string) => key,
+  }),
 }))
 vi.mock('@/features/file-io/localDocuments', () => ({
   listLocalDocuments: vi.fn(),
@@ -27,9 +39,18 @@ vi.mock('@/features/file-io/localDocuments', () => ({
 }))
 const onSaveAs = vi.fn<(name: string) => Promise<void>>(),
   onOpen = vi.fn<(id: string, signal?: AbortSignal) => Promise<boolean>>(),
+  /**
+   * Simulate a successful open from the saved slot.
+   * @returns True to acknowledge the open.
+   */
   onOpenSavedSlot = vi.fn(() => true),
   onClose = vi.fn()
 let records: LocalDocumentRecord[]
+/**
+ * Mount the local documents dialog in the specified mode.
+ * @param mode - Dialog or boundary mode under test.
+ * @returns Mounted local document picker.
+ */
 const render = (mode: LocalDocumentsMode = 'open') =>
   mount(
     <LocalDocumentsDialog
@@ -40,7 +61,16 @@ const render = (mode: LocalDocumentsMode = 'open') =>
       onClose={onClose}
     />,
   )
+/**
+ * Select the saved document with the given record identifier.
+ * @param id - Identifier to resolve in the test fixture.
+ * @returns {void}
+ */
 const select = (id: string) => change(required<HTMLSelectElement>('select'), id)
+/**
+ * Read the values of the document picker options.
+ * @returns Local document option values in DOM order.
+ */
 const options = () => Array.from(document.querySelectorAll('option')).map(option => option.value)
 beforeEach(() => {
   vi.clearAllMocks()

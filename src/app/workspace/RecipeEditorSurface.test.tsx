@@ -85,6 +85,11 @@ function Harness() {
     edges,
     flow,
     request: current.request,
+    /**
+     * Forward the activation and mark the recipe editor active when selected.
+     * @param id - Identifier of the targeted fixture record or node.
+     * @param section - Workspace editor section requested by the action.
+     */
     activate: (id, section) => {
       activate(id, section)
       setEditing(id === recipe.id && section === 'recipe')
@@ -134,8 +139,20 @@ function field(label: UiTranslationKey): HTMLInputElement {
   if (!found) throw new Error(`Missing field: ${label}`)
   return found
 }
+/**
+ * Find the floating recipe editor dialog.
+ * @returns Active floating editor dialog.
+ */
 const surface = () => required<HTMLDialogElement>('dialog[role]')
+/**
+ * Find the native dialog asking whether to leave a dirty draft.
+ * @returns Draft leave confirmation dialog.
+ */
 const leave = () => required<HTMLDialogElement>('dialog[aria-labelledby="workspace-leave-title"]')
+/**
+ * Open the floating recipe editor through its accessible launcher.
+ * @returns {void}
+ */
 const float = () => click(required(`button[aria-label="${t('workspace.openRecipeWindow')}"]`))
 /** Dispatch native cancel separately from keydown; jsdom has no Escape default action.
  * @param dialog - Dialog receiving the cancellable event.
@@ -242,6 +259,12 @@ it('uses current dock and save callbacks without reopening or replacing inputs',
   const close = vi.fn()
   const nextSave = vi.fn()
   const outerKey = vi.fn()
+  /**
+   * Build the floating editor inside a keyboard-event test wrapper.
+   * @param onDock - Callback used to assert editor docking.
+   * @param onSave - Callback passed to the floating editor.
+   * @returns React fixture for keyboard handling around the floating editor.
+   */
   const render = (onDock: () => void, onSave: typeof nextSave) => (
     <div onKeyDown={outerKey}>
       <RecipeEditorSurface node={recipe} floating onDock={onDock} onClose={close} onSave={onSave} />

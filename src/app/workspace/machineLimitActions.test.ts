@@ -49,7 +49,15 @@ afterEach(() => {
 function setup() {
   let identity = {}
   const history = createHistory({
+    /**
+     * Capture document inputs from the test store.
+     * @returns Snapshot for later restoration.
+     */
     capture: () => captureDocumentSnapshot(useCanvasStore.getState()),
+    /**
+     * Restore the captured test state.
+     * @param snapshot - Fixture state to load or restore.
+     */
     restore: snapshot => {
       const selected = new Set(
         useCanvasStore
@@ -67,9 +75,18 @@ function setup() {
   const commit = vi.fn(history.commit)
   return {
     preview: captureMachineLimitBatch(readMachineLimitBatchInput()),
-    context: { identity, getDocumentIdentity: () => identity, commit },
+    context: {
+      identity,
+      /**
+       * Expose the current mocked document identity.
+       * @returns Current identity token.
+       */
+      getDocumentIdentity: () => identity,
+      commit,
+    },
     history,
     commit,
+    /** Change the identity token to simulate document replacement. */
     switchDocument: () => {
       identity = {}
     },
