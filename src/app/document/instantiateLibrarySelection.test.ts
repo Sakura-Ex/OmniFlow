@@ -14,17 +14,39 @@ let guard: ReturnType<typeof createEditorGuard>
 let commit: ReturnType<typeof vi.fn<(action: () => void) => void>>
 let apply: ReturnType<typeof vi.fn<() => void>>
 const pendingReads: Array<() => void> = []
+/**
+ * Start recipe library insertion through the current test guard.
+ * @returns Promise for the authorized insertion result.
+ */
 const start = () =>
-  instantiateLibrarySelection(plan, { guard, getDocumentIdentity: () => identity, commit })
+  instantiateLibrarySelection(plan, {
+    guard,
+    /**
+     * Expose the current mocked document identity.
+     * @returns Current identity token.
+     */
+    getDocumentIdentity: () => identity,
+    commit,
+  })
+/** Flush microtasks used by the deferred insertion flow. */
 const settle = async () => {
   for (let i = 0; i < 8; i++) await Promise.resolve()
 }
+/**
+ * Register a dirty editor with the test guard and expose its draft controls.
+ * @returns Registered editor draft used by the test.
+ */
 const draft = () => {
   const editor = {
     dirty: true,
+    /** Clear the editor's dirty flag when the draft is discarded. */
     discard: vi.fn(() => {
       editor.dirty = false
     }),
+    /**
+     * Complete the draft save and clear the dirty flag.
+     * @returns True to confirm that the draft was saved.
+     */
     save: vi.fn(() => {
       editor.dirty = false
       return true

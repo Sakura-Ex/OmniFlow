@@ -95,10 +95,16 @@ for (const cycle of [1, 2]) {
   })
 }
 
+/**
+ * Construct file I/O bindings around the supplied document authorization policy.
+ * @param requestDocumentEdit - Mock document authorization policy.
+ * @returns Hook bindings and controls for the mocked document session.
+ */
 const setup = (
   requestDocumentEdit: (action: () => void, cancel?: () => void) => void = action => action(),
 ) => {
   let identity = {}
+  /** Replace the mocked document identity to invalidate pending operations. */
   const switchDocument = () => {
     identity = {}
   }
@@ -113,7 +119,15 @@ const setup = (
     edgesRef = { current: [] as Edge[] }
   const baseline = createSaveBaseline(captureDocument())
   const history = createHistory({
+    /**
+     * Capture document inputs from the test store.
+     * @returns Snapshot for later restoration.
+     */
     capture: () => captureDocumentSnapshot(useCanvasStore.getState()),
+    /**
+     * Restore the captured test state.
+     * @param snapshot - Fixture state to load or restore.
+     */
     restore: snapshot => {
       restoreSnapshot(snapshot)
       nodesRef.current = snapshot.nodes
@@ -127,8 +141,21 @@ const setup = (
     getItem: vi.fn<(key: string) => string | null>(),
   }
   vi.stubGlobal('localStorage', storage)
+  /**
+   * Approve replacing the active test document.
+   * @returns True to allow the replacement.
+   */
   const confirmReplace = vi.fn(() => true)
+  /**
+   * Update the saved baseline after a completed file save.
+   * @param snapshot - Snapshot written to persistent storage.
+   * @returns {void}
+   */
   const onSaved = vi.fn(snapshot => baseline.markSaved(snapshot))
+  /**
+   * Replace the session and establish the loaded document as its saved baseline.
+   * @param snapshot - Loaded snapshot for the new document baseline.
+   */
   const onLoaded = vi.fn(snapshot => {
     switchDocument()
     history.clear()
@@ -136,7 +163,16 @@ const setup = (
     useCanvasStore.setState({ isDirty: baseline.isDirty(captureDocument()) })
   })
   const commitEdit = vi.fn(history.commit)
+  /**
+   * Bypass node normalization in this command fixture.
+   * @param input - Node submitted by the loader.
+   * @returns The original node.
+   */
   const normalizeCanvasNode = vi.fn((input: Node) => input)
+  /**
+   * Delegate system-stat reset to the real canvas store.
+   * @returns {void}
+   */
   const resetSystemStats = vi.fn(() => useCanvasStore.getState().resetCalculationState())
   let operations: ReturnType<typeof useFileIO> | undefined
   /** Mount the real file operations against the test's document owners.
@@ -148,9 +184,17 @@ const setup = (
       fileInputRef: { current: null },
       nodesRef,
       edgesRef,
+      /**
+       * Replace the nodes in the fixture canvas store.
+       * @param nodes - Replacement fixture nodes.
+       */
       setNodes: nodes => {
         useCanvasStore.getState().setNodes(nodes)
       },
+      /**
+       * Replace the edges in the fixture canvas store.
+       * @param edges - Replacement fixture edges.
+       */
       setEdges: edges => {
         useCanvasStore.getState().setEdges(edges)
       },
@@ -160,8 +204,17 @@ const setup = (
       onLoaded,
       normalizeCanvasNode,
       resetSystemStats,
+      /**
+       * Expose the current mocked document identity.
+       * @returns Current identity token.
+       */
       getDocumentIdentity: () => identity,
       requestDocumentEdit,
+      /**
+       * Run the operation through the test document guard.
+       * @param operation - Operation submitted by the fixture.
+       * @returns Promise for the committed or cancelled outcome.
+       */
       runDocumentOperation: operation =>
         runAuthorizedDocumentOperation((action, cancel) => {
           let accepted = false
@@ -202,7 +255,13 @@ const setup = (
  * @returns Deferred readers and file selection events.
  */
 function deferredImports() {
-  const readers: Array<{ finish: (payload: unknown) => void }> = []
+  const readers: Array<{
+    /**
+     * Signal completion on the simulated file reader.
+     * @param payload - Payload returned by the simulated file read.
+     */
+    finish: (payload: unknown) => void
+  }> = []
   vi.stubGlobal(
     'FileReader',
     class {
@@ -211,6 +270,10 @@ function deferredImports() {
       /** Retain this read until the test completes it. */
       readAsText() {
         readers.push({
+          /**
+           * Complete the simulated file read and notify its load handler.
+           * @param payload - Payload returned by the simulated file read.
+           */
           finish: payload => {
             this.result = JSON.stringify(payload)
             this.onload?.()
@@ -219,6 +282,10 @@ function deferredImports() {
       }
     },
   )
+  /**
+   * Create a change event fixture carrying the selected import file.
+   * @returns Synthetic input change event containing a selected file.
+   */
   const event = () =>
     ({
       target: { files: [{}], value: 'selected.json' },
@@ -700,9 +767,17 @@ it('unmounts the old graph before replacing a document-specific unit environment
 function deferredDocumentEdit() {
   let pending: (() => void) | undefined
   return {
+    /**
+     * Hold a document mutation until the test authorizes it.
+     * @param action - Deferred document mutation.
+     */
     request: vi.fn((action: () => void) => {
       pending = action
     }),
+    /**
+     * Run the pending action recorded by the test guard.
+     * @returns {void}
+     */
     accept: () => pending?.(),
   }
 }
@@ -768,6 +843,10 @@ it('saves captured UI inputs and rejects unsupported persisted formats on load',
 it('exports the captured snapshot without acknowledging a save', async () => {
   const action = setup(),
     snapshot = captureDocument()
+  /**
+   * Use a stable URL for the exported file.
+   * @returns Fixture blob URL.
+   */
   const createObjectURL = vi.fn<(blob: Blob) => string>(() => 'blob:export')
   const revokeObjectURL = vi.fn()
   vi.stubGlobal('URL', { createObjectURL, revokeObjectURL })
@@ -778,7 +857,15 @@ it('exports the captured snapshot without acknowledging a save', async () => {
   expect(exported.type).toBe('application/json')
   const text = await new Promise<string | ArrayBuffer | null>((resolve, reject) => {
     const reader = new FileReader()
+    /**
+     * Resolve the fixture with the raw contents returned by the reader.
+     * @returns {void}
+     */
     reader.onload = () => resolve(reader.result)
+    /**
+     * Reject the fixture read and retain the reader's error as its cause.
+     * @returns {void}
+     */
     reader.onerror = () => reject(new Error('Cannot read exported JSON', { cause: reader.error }))
     reader.readAsText(exported)
   })
@@ -1011,6 +1098,10 @@ it('requires leave confirmation when a retained scenario matches the old baselin
   await saving
   expect(action.onSaved).toHaveBeenCalledExactlyOnceWith(written)
   expect(action.baseline.isDirty(captureDocument())).toBe(true)
+  /**
+   * Decline the replacement confirmation.
+   * @returns False to keep the active document.
+   */
   const confirm = vi.fn(() => false)
   action.confirmReplace.mockImplementation(
     () => !action.baseline.isDirty(captureDocument()) || confirm(),

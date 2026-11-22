@@ -83,6 +83,11 @@ function Harness({
     edgesRef = useRef(canvas.edges),
     fileInputRef = useRef<HTMLInputElement>(null)
   const history = useUndoRedo({ setNodes: canvas.setNodes, setEdges: canvas.setEdges })
+  /**
+   * Run the test mutation in history and optionally inject a commit failure.
+   * @param action - Mutation supplied by the test.
+   * @returns {void}
+   */
   const currentCommit = (action: () => void) =>
     history.commitEdit(() => {
       action()
@@ -90,6 +95,10 @@ function Harness({
     })
   const operations = useCanvasOperations({
     takeSnapshot: history.takeSnapshot,
+    /**
+     * Return the origin as the mocked viewport center.
+     * @returns Coordinate pair at the origin.
+     */
     getViewportCenter: () => ({ x: 0, y: 0 }),
   })
   const baseline = useRef(captureNodeEditor('r')?.baseline ?? null)
@@ -101,16 +110,36 @@ function Harness({
     setNodes: canvas.setNodes,
     setEdges: canvas.setEdges,
     commitEdit: currentCommit,
+    /**
+     * Approve replacement in the document fixture.
+     * @returns Confirmation that replacement can proceed.
+     */
     confirmReplace: () => true,
+    /** Advance the fixture identity and reset its edit guard on load. */
     onLoaded: () => {
       identity = {}
       currentGuard.reset()
     },
+    /** Provide a no-op saved-document notification. */
     onSaved: () => {},
+    /**
+     * Pass fixture nodes through local file loading without normalization.
+     * @param node - Graph node being loaded.
+     * @returns The supplied node.
+     */
     normalizeCanvasNode: node => node,
     resetSystemStats: canvas.resetCalculationState,
+    /**
+     * Expose the current mocked document identity.
+     * @returns Current identity token.
+     */
     getDocumentIdentity: () => identity,
     requestDocumentEdit: currentGuard.request,
+    /**
+     * Run the operation through the test document guard.
+     * @param operation - Operation submitted by the fixture.
+     * @returns Promise for the committed or cancelled outcome.
+     */
     runDocumentOperation: operation =>
       runAuthorizedDocumentOperation(currentGuard.request, {
         ...operation,
@@ -148,6 +177,10 @@ function Harness({
           onInstantiate={plan =>
             instantiateLibrarySelection(plan, {
               guard: currentGuard,
+              /**
+               * Expose the current mocked document identity.
+               * @returns Current identity token.
+               */
               getDocumentIdentity: () => identity,
               commit: currentCommit,
             })
@@ -174,6 +207,7 @@ function Harness({
 function draft(save: () => boolean | Promise<boolean> = () => false) {
   const editor = {
     dirty: true,
+    /** Clear the fixture draft before the guard runs the pending action. */
     discard: () => {
       editor.dirty = false
     },
@@ -232,14 +266,29 @@ async function pendingOpen() {
     },
   )
   await eventually(() => expect(guard.getSnapshot().asking).toBe(true))
-  return { view, record, result, outcome: () => outcome }
+  return {
+    view,
+    record,
+    result,
+    /**
+     * Read the trace application outcome recorded by the test.
+     * @returns Latest observed trace application outcome.
+     */
+    outcome: () => outcome,
+  }
 }
 /** Dispatch a file selection and await the real reader without replacing its behavior.
  * @param document - Raw JSON payload, including deliberately malformed import fixtures.
  */
 async function importDocument(document: unknown) {
-  const readerPrototype: { readAsText: (this: FileReader, file: Blob, encoding?: string) => void } =
-    FileReader.prototype
+  const readerPrototype: {
+    /**
+     * Stand in for the browser FileReader method in the import fixture.
+     * @param file - File supplied to the reader.
+     * @param encoding - Text encoding supplied by the import action.
+     */
+    readAsText: (this: FileReader, file: Blob, encoding?: string) => void
+  } = FileReader.prototype
   const read = readerPrototype.readAsText
   let finished!: () => void
   const loaded = new Promise<void>(resolve => {
@@ -374,6 +423,11 @@ it('commits exactly one of two local reads started before either can complete', 
     await Dexie.waitFor(gate)
   })
   await started
+  /**
+   * Supply the original record to the document reader.
+   * @param record - Record supplied by the persistence fixture.
+   * @returns The same record to be validated by the operation.
+   */
   const read = vi.fn((record: unknown) => record)
   db.localDocuments.hook('reading', read)
   await Dexie.ignoreTransaction(async () => {
@@ -472,7 +526,15 @@ it.each(['delete', 'identity', 'reset', 'unmount', 'save-failed'] as const)(
     let rejected = Promise.resolve()
     act(() => {
       rejected = expect(
-        instantiateLibrarySelection(plan, { guard, getDocumentIdentity: () => identity, commit }),
+        instantiateLibrarySelection(plan, {
+          guard,
+          /**
+           * Expose the current mocked document identity.
+           * @returns Current identity token.
+           */
+          getDocumentIdentity: () => identity,
+          commit,
+        }),
       ).rejects.toThrow()
     })
     if (mode === 'delete') await db.recipeLibraryHeads.clear()
@@ -494,13 +556,29 @@ it('rolls back insertion after a write failure and commits a valid retry once', 
   failCommit = true
   await act(async () => {
     await expect(
-      instantiateLibrarySelection(plan, { guard, getDocumentIdentity: () => identity, commit }),
+      instantiateLibrarySelection(plan, {
+        guard,
+        /**
+         * Expose the current mocked document identity.
+         * @returns Current identity token.
+         */
+        getDocumentIdentity: () => identity,
+        commit,
+      }),
     ).rejects.toThrow('write failed')
   })
   expect(captureDocument()).toEqual(before)
   failCommit = false
   await act(async () => {
-    await instantiateLibrarySelection(plan, { guard, getDocumentIdentity: () => identity, commit })
+    await instantiateLibrarySelection(plan, {
+      guard,
+      /**
+       * Expose the current mocked document identity.
+       * @returns Current identity token.
+       */
+      getDocumentIdentity: () => identity,
+      commit,
+    })
   })
   expect(useCanvasStore.getState().nodes).toHaveLength(plan.nodes.length)
 })
@@ -548,6 +626,11 @@ it.each(['reset', 'unmount'] as const)(
       await Dexie.waitFor(gate)
     })
     await started
+    /**
+     * Supply the original record to the document reader.
+     * @param record - Record supplied by the persistence fixture.
+     * @returns The same record to be validated by the operation.
+     */
     const read = vi.fn((record: unknown) => record)
     db.documentRecovery.hook('reading', read)
     await Dexie.ignoreTransaction(async () => {
@@ -599,6 +682,12 @@ it.each(['delete', 'update', 'identity'] as const)(
 it('does not replace recovery inputs when the real database rejects the backup', async () => {
   await recoveryReady()
   const before = captureDocument()
+  /**
+   * Simulate a persistence failure while writing a pre-restore backup.
+   * @param _key - Storage key passed by the backup writer.
+   * @param record - Recovery record passed to persistence.
+   * @param record.reason - Why the recovery record was written.
+   */
   const failBackup = (_key: unknown, record: { reason: string }) => {
     if (record.reason === 'before_restore') throw new Error('backup storage failure')
   }
@@ -625,6 +714,12 @@ it.each(['busy', 'unmount', 'cancel', 'save-failed'] as const)(
     const view = await recoveryReady(),
       before = captureDocument(),
       other = vi.fn()
+    /**
+     * Introduce a draft during the pre-restore backup phase of the test.
+     * @param _key - Storage key passed by the backup writer.
+     * @param record - Recovery record passed to persistence.
+     * @param record.reason - Why the recovery record was written.
+     */
     const startDraft = (_key: unknown, record: { reason: string }) => {
       if (record.reason !== 'before_restore') return
       draft()
@@ -668,6 +763,10 @@ it('rereads a reviewed library source after a new draft appears during the real 
   await act(async () => {
     result = instantiateLibrarySelection(plan, {
       guard,
+      /**
+       * Expose the current mocked document identity.
+       * @returns Current identity token.
+       */
       getDocumentIdentity: () => identity,
       commit,
     })
@@ -783,10 +882,12 @@ it('keeps namespaced resource identity and category units from the recipe editor
   const exportedBlob = fixtureValue(downloaded)
   const exported = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader()
+    /** Resolve the exported document as text or reject an unexpected reader result. */
     reader.onload = () => {
       if (typeof reader.result === 'string') resolve(reader.result)
       else reject(new Error('Expected text from FileReader.readAsText'))
     }
+    /** Reject the export read with the reader's error, falling back to a test diagnostic. */
     reader.onerror = () => {
       reject(reader.error ?? new Error('Failed to read the exported document'))
     }
