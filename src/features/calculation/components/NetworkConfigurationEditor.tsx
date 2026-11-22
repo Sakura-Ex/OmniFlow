@@ -24,6 +24,7 @@ import {
   preparePlanningCommit,
 } from '../planningDraft'
 import { PlanningPortRow, type PlanningPortView } from './PlanningPortRow'
+import { PlanningMachineSection } from './PlanningMachineSection'
 import { supplyUnconnectedInputs } from '../inputSupply'
 import modal from '@/common/components/Modal.module.css'
 import styles from './BoundaryEditor.module.css'
@@ -409,65 +410,33 @@ export function NetworkConfigurationEditor({
               {t('workspace.reload')}
             </button>
           )}
-          {(nodeId || section === 'machines') && (
-            <>
-              {machineNodes.map(node => (
-                <section key={node.id} className={styles.machine}>
-                  <h4 title={node.id}>
-                    {nodeId ? t('settings.machines') : nodeName(node.id)}
-                    {!nodeId && (
-                      <small> · {visibleNodes.findIndex(item => item.id === node.id) + 1}</small>
-                    )}
-                  </h4>
-                  <div className={styles.machineFields}>
-                    {(['installed', 'existing', 'operatingUpper'] as const).map(field => (
-                      <label key={field}>
-                        {field === 'installed'
-                          ? t('canvas.planned_installation')
-                          : field === 'existing'
-                            ? t('canvas.existing_machines')
-                            : t('canvas.operating_limit')}
-                        <input
-                          type="number"
-                          min="0"
-                          step={field === 'operatingUpper' ? 'any' : '1'}
-                          placeholder={
-                            field === 'installed'
-                              ? t('canvas.automatic_recommendation')
-                              : field === 'existing'
-                                ? t('canvas.not_registered')
-                                : t('canvas.noLimit')
-                          }
-                          value={draft.machines[node.id]?.[field] ?? ''}
-                          onChange={event => {
-                            const next = event.target.value
-                            setDraft(previous => ({
-                              ...previous,
-                              machines: {
-                                ...previous.machines,
-                                [node.id]: {
-                                  ...(previous.machines[node.id] ?? {
-                                    installed: null,
-                                    operatingUpper: null,
-                                  }),
-                                  [field]:
-                                    next === ''
-                                      ? field === 'existing'
-                                        ? undefined
-                                        : null
-                                      : Number(next),
-                                },
-                              },
-                            }))
-                          }}
-                        />
-                      </label>
-                    ))}
-                  </div>
-                </section>
-              ))}
-            </>
-          )}
+          {(nodeId || section === 'machines') &&
+            machineNodes.map(node => (
+              <PlanningMachineSection
+                key={node.id}
+                nodeId={node.id}
+                title={nodeId ? t('settings.machines') : nodeName(node.id)}
+                position={
+                  nodeId ? undefined : visibleNodes.findIndex(item => item.id === node.id) + 1
+                }
+                value={draft.machines[node.id]}
+                onChange={changes =>
+                  setDraft(previous => ({
+                    ...previous,
+                    machines: {
+                      ...previous.machines,
+                      [node.id]: {
+                        ...(previous.machines[node.id] ?? {
+                          installed: null,
+                          operatingUpper: null,
+                        }),
+                        ...changes,
+                      },
+                    },
+                  }))
+                }
+              />
+            ))}
           {(nodeId || section === 'boundaries') && (
             <>
               {suppliedInputs.length > 0 && (

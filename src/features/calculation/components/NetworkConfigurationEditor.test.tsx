@@ -177,6 +177,38 @@ it.each([
   },
 )
 
+it('edits machine counts and a fractional operating limit in the whole document', () => {
+  open('embedded', 'document')
+  click(button(t('settings.machines')))
+  expect(required('h4[title="r"]').textContent).toBe('test · 1')
+  const installed = installedInput()
+  const existing = required<HTMLInputElement>(`input[placeholder="${t('canvas.not_registered')}"]`)
+  const upper = required<HTMLInputElement>(`input[placeholder="${t('canvas.noLimit')}"]`)
+  expect([installed.step, existing.step, upper.step]).toEqual(['1', '1', 'any'])
+  const original = useCanvasStore.getState().networkConfiguration
+  change(installed, '1.5')
+  change(existing, '0')
+  change(upper, '0.75')
+  click(button(t('settings.apply')))
+  expect(useCanvasStore.getState().networkConfiguration).toBe(original)
+  expect(commit).not.toHaveBeenCalled()
+  change(installed, '2')
+  click(button(t('settings.apply')))
+  expect(useCanvasStore.getState().networkConfiguration.machines.r).toEqual({
+    installed: 2,
+    existing: 0,
+    operatingUpper: 0.75,
+  })
+  change(installed, '')
+  change(existing, '')
+  change(upper, '')
+  click(button(t('settings.apply')))
+  const policy = useCanvasStore.getState().networkConfiguration.machines.r
+  expect(policy).toEqual({ installed: null, operatingUpper: null })
+  expect(policy?.existing).toBeUndefined()
+  expect(commit).toHaveBeenCalledTimes(2)
+})
+
 it('distinguishes equal resources by owner and document order in the full planning view', () => {
   open('modal', 'document')
   expect(required('section[aria-label="ore · test"] small[title="r"]').textContent).toBe('test · 1')
