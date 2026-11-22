@@ -15,6 +15,10 @@ it('toggles only a local preference without changing document inputs or calculat
   const setItem = vi.fn()
   vi.stubGlobal('localStorage', { setItem })
   const before = captureDocument()
+  /**
+   * Derive the calculation cache key for the current graph and environment.
+   * @returns The key used to verify that edge display settings do not invalidate results.
+   */
   const key = () => {
     const canvas = useCanvasStore.getState()
     return calculationDocumentKey(
@@ -36,6 +40,10 @@ it('toggles only a local preference without changing document inputs or calculat
 
 it('continues toggling when local storage is blocked', () => {
   vi.stubGlobal('localStorage', {
+    /**
+     * Simulate an environment where preference writes are blocked.
+     * @throws Error when the visibility toggle attempts to write.
+     */
     setItem: () => {
       throw new Error('blocked')
     },

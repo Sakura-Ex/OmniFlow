@@ -17,6 +17,7 @@ function readPreference(): boolean {
 export const useEdgeDisplayStore = create<{ showLabels: boolean; toggle: () => void }>(
   (set, get) => ({
     showLabels: readPreference(),
+    /** Flip edge label visibility and persist the new preference when storage is available. */
     toggle: () => {
       const showLabels = !get().showLabels
       try {
