@@ -1,4 +1,5 @@
 import type { Node, Rect, Viewport } from 'reactflow'
+import { hasMeasuredOutline, hasParentPosition } from '@/features/canvas/measuredGeometry'
 
 /** Reject unknown or overflowing CSS/canvas rectangles before composing bounds.
  * @param rect - Rectangle in one coordinate space.
@@ -27,15 +28,14 @@ export function inspectionViewport(
 ): Viewport | undefined {
   if (!validRect(area)) return undefined
   const measured = nodes.flatMap(node => {
-    if (node.hidden || ((node.parentNode || node.parentId) && !node.positionAbsolute)) return []
-    const position = node.positionAbsolute ?? node.position
-    const rect = {
-      x: position?.x ?? NaN,
-      y: position?.y ?? NaN,
-      width: node.width ?? NaN,
-      height: node.height ?? NaN,
+    if (node.hidden || (hasParentPosition(node) && !node.positionAbsolute)) return []
+    const geometry = {
+      position: node.positionAbsolute ?? node.position,
+      width: node.width,
+      height: node.height,
     }
-    return validRect(rect) ? [rect] : []
+    if (!hasMeasuredOutline(geometry)) return []
+    return [{ ...geometry.position, width: geometry.width, height: geometry.height }]
   })
   if (!measured.length || outlines.some(rect => !validRect(rect))) return undefined
   let left = Infinity,

@@ -1,5 +1,5 @@
 import type { Node } from 'reactflow'
-import { hasMeasuredOutline } from './measuredGeometry'
+import { hasMeasuredOutline, hasParentPosition } from './measuredGeometry'
 import type { NodeGroup } from './nodeGroups'
 
 /** Measured node outlines keep this gap from the frame sides and bottom. */
@@ -41,7 +41,7 @@ export function groupFrames(groups: readonly NodeGroup[], nodes: readonly Node[]
       complete = true
     for (const id of group.nodeIds) {
       const node = byId.get(id)
-      if (!node || node.hidden || node.parentNode || node.parentId || !hasMeasuredOutline(node)) {
+      if (!node || node.hidden || hasParentPosition(node) || !hasMeasuredOutline(node)) {
         complete = false
         break
       }

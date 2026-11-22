@@ -1,6 +1,6 @@
 import { internalsSymbol, Position, type Edge, type Node, type XYPosition } from 'reactflow'
 import { validateLayoutSelection, type LayoutResult } from './manualLayout'
-import { hasMeasuredOutline, type MeasuredDimensions } from './measuredGeometry'
+import { hasMeasuredOutline, hasParentPosition, type MeasuredDimensions } from './measuredGeometry'
 import type { NodeGroup } from './nodeGroups'
 import { rankProductionGraph, type ProductionLayoutMember } from './productionLayoutGraph'
 
@@ -41,13 +41,29 @@ export function arrangeProduction<T extends Node>(
   const membership = new Map(
     groups?.flatMap((group, index) => group.nodeIds.map(id => [id, index] as const)),
   )
+  /**
+   * Resolve the group lane for a node.
+   * @param id - Canvas node instance ID.
+   * @returns Group lane index, with ungrouped nodes after the explicit groups.
+   */
   const laneOf = (id: string) => (groups === undefined ? 0 : (membership.get(id) ?? groups.length))
   const axis =
     direction === 'horizontal'
       ? ({ main: 'x', cross: 'y', mainSize: 'width', crossSize: 'height' } as const)
       : ({ main: 'y', cross: 'x', mainSize: 'height', crossSize: 'width' } as const)
+  /**
+   * Map main and cross coordinates into the requested layout orientation.
+   * @param main - Coordinate in the production flow direction, in canvas pixels.
+   * @param cross - Coordinate perpendicular to the flow direction, in canvas pixels.
+   * @returns Canvas position with its coordinates in x/y order.
+   */
   const point = (main: number, cross: number) =>
     direction === 'horizontal' ? { x: main, y: cross } : { x: cross, y: main }
+  /**
+   * Check whether a handle faces along the layout direction.
+   * @param position - React Flow handle side.
+   * @returns Whether the side lies on the layout's main axis.
+   */
   const facingAxis = (position: Position) =>
     direction === 'horizontal'
       ? position === Position.Left || position === Position.Right
@@ -55,10 +71,9 @@ export function arrangeProduction<T extends Node>(
   const obstacles = []
   for (const node of nodes.filter(node => !node.selected && !node.hidden)) {
     const renderer = measured.get(node.id)
-    const position =
-      node.parentNode || node.parentId
-        ? (renderer?.positionAbsolute ?? node.positionAbsolute)
-        : node.position
+    const position = hasParentPosition(node)
+      ? (renderer?.positionAbsolute ?? node.positionAbsolute)
+      : node.position
     if (!position) return { ok: false, reason: 'locked' }
     const obstacle = {
       position,
@@ -101,6 +116,11 @@ export function arrangeProduction<T extends Node>(
   const lastRank = Math.max(...components.map(component => component.rank))
   for (let rank = 0; rank <= lastRank; rank++) {
     const ranked = blocks.filter(block => block.rank === rank)
+    /**
+     * Derive a cross-axis placement from connected members' anchor positions.
+     * @param members - Nodes assigned to the candidate group lane.
+     * @returns Preferred cross-axis coordinate in canvas pixels, falling back to the first member's position.
+     */
     const desiredCross = (members: LaneMembers) => {
       const aligned: number[] = []
       let offset = 0

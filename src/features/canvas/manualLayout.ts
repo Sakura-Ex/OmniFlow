@@ -1,5 +1,9 @@
 import type { Node } from 'reactflow'
-import { hasMeasuredDimensions, type MeasuredDimensions } from './measuredGeometry'
+import {
+  hasMeasuredDimensions,
+  hasParentPosition,
+  type MeasuredDimensions,
+} from './measuredGeometry'
 
 /** Supported outline alignments and equal-gap distributions. */
 export type ManualLayoutAction =
@@ -25,7 +29,7 @@ export function validateLayoutSelection<T extends Node>(
   { ok: true; selected: (T & MeasuredDimensions)[]; start: number; end: number } | LayoutRejection {
   const selected = nodes.filter(node => node.selected)
   if (selected.length < minimum) return { ok: false, reason: 'selection' }
-  if (selected.some(node => node.draggable === false || node.parentNode || node.parentId))
+  if (selected.some(node => node.draggable === false || hasParentPosition(node)))
     return { ok: false, reason: 'locked' }
   if (
     !selected.every(
