@@ -63,6 +63,7 @@ async function main() {
     'scripts/validation/diagnostic-syntax-identity.mjs',
     'scripts/validation/structure-baseline.json',
     'scripts/validation/structure-ratchet.mjs',
+    'scripts/validation/structure-metrics.mjs',
     'scripts/validation/get-state-calls.mjs',
     'scripts/validation/production-source-paths.mjs',
     'scripts/format-source.mjs',

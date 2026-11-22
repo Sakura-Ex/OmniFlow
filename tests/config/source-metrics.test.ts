@@ -18,6 +18,7 @@ it('reuses production classification/line debt and counts only real named AST ca
   expect(initial).toMatchObject({
     files: { total: 5, over300: 1 },
     types: { getStateCalls: 5 },
+    source: { structureSchemaVersion: 2 },
   })
   p.write(
     'src/optional.tsx',
@@ -52,4 +53,18 @@ it('resolves actual alias, imported inheritance and intersections without counti
   expect(() => menuBarProps(p.root)).toThrow()
   p.write('src/app/components/MenuBar.tsx', 'type Other = { a: string }')
   expect(() => menuBarProps(p.root)).toThrow('not found')
+})
+
+it('counts named store reads when the selected checkout still has a schema 1 collector', async () => {
+  const p = fixture({
+    'scripts/validation/structure-ratchet.mjs': [
+      'export const isSource = file => file.endsWith(".ts")',
+      'export const collectStructure = () => ({ schemaVersion: 1, files: {} })',
+    ].join('\n'),
+    'src/calls.ts': '// getState()\nstore.getState();\n',
+  })
+  expect(await productionMetrics(p.root)).toMatchObject({
+    source: { structureSchemaVersion: 1 },
+    types: { getStateCalls: 1 },
+  })
 })

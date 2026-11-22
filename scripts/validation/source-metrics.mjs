@@ -4,7 +4,9 @@ import { pathToFileURL } from 'node:url'
 import ts from 'typescript'
 import { createHash } from 'node:crypto'
 import { countGetStateCalls } from './get-state-calls.mjs'
+import { parseTypeScript } from './structure-metrics.mjs'
 
+/** Load the selected checkout’s structure collector and measure its production sources. */
 export async function productionMetrics(root) {
   const { collectStructure, isSource } = await import(
     pathToFileURL(path.join(root, 'scripts/validation/structure-ratchet.mjs')).href
@@ -16,13 +18,15 @@ export async function productionMetrics(root) {
     .filter(isSource)
     .sort()
   const hashes = []
-  let getStateCalls = 0
+  const structure = await collectStructure(root)
+  const hasStoreMetric = structure.schemaVersion >= 2
+  let getStateCalls = structure.getStateCalls ?? 0
   for (const file of files) {
     const bytes = fs.readFileSync(path.join(root, file))
     hashes.push([file, createHash('sha256').update(bytes).digest('hex')])
-    getStateCalls += countGetStateCalls(file, bytes.toString('utf8'))
+    if (!hasStoreMetric)
+      getStateCalls += countGetStateCalls(parseTypeScript(file, bytes.toString('utf8')))
   }
-  const structure = collectStructure(root)
   return {
     files: {
       total: files.length,
@@ -33,10 +37,12 @@ export async function productionMetrics(root) {
       path: path.join(root, 'src'),
       sha256: createHash('sha256').update(JSON.stringify(hashes)).digest('hex'),
       hashScope: 'JSON of sorted [production path, raw-byte SHA-256] pairs',
+      structureSchemaVersion: structure.schemaVersion,
     },
   }
 }
 
+/** Inspect the resolved TypeScript props of the menu bar component. */
 export function menuBarProps(root) {
   const configPath = path.join(root, 'tsconfig.app.json')
   const config = ts.readConfigFile(configPath, ts.sys.readFile)
@@ -55,6 +61,7 @@ export function menuBarProps(root) {
   if (!declaration) throw new Error('MenuBarProps declaration not found')
   const checker = program.getTypeChecker()
   const seen = new Set()
+  /** Traverse the resolved type once per identity. */
   function validate(type) {
     if (seen.has(type)) return
     seen.add(type)

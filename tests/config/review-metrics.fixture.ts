@@ -9,9 +9,11 @@ afterEach(() => {
   for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true })
 })
 
+/** Create the temporary repository used by review metric tests. */
 export function fixture(files: Record<string, string> = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'omniflow metrics '))
   roots.push(root)
+  /** Write a nested file into the metrics fixture. */
   const write = (name: string, value: string) => {
     const file = path.join(root, name)
     fs.mkdirSync(path.dirname(file), { recursive: true })
@@ -19,6 +21,7 @@ export function fixture(files: Record<string, string> = {}) {
   }
   for (const name of [
     'structure-ratchet.mjs',
+    'structure-metrics.mjs',
     'production-source-paths.mjs',
     'get-state-calls.mjs',
   ]) {
@@ -26,11 +29,13 @@ export function fixture(files: Record<string, string> = {}) {
     write(file, fs.readFileSync(path.join(repository, file), 'utf8'))
   }
   fs.mkdirSync(path.join(root, 'node_modules'), { recursive: true })
-  fs.symlinkSync(
-    path.join(repository, 'node_modules/typescript'),
-    path.join(root, 'node_modules/typescript'),
-    'junction',
-  )
+  for (const dependency of ['typescript', 'prettier']) {
+    fs.symlinkSync(
+      path.join(repository, 'node_modules', dependency),
+      path.join(root, 'node_modules', dependency),
+      'junction',
+    )
+  }
   write(
     'tsconfig.app.json',
     JSON.stringify({

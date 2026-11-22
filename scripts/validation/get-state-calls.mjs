@@ -1,9 +1,9 @@
 import ts from 'typescript'
 
-export function countGetStateCalls(file, text) {
-  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
-  if (source.parseDiagnostics.length) throw new Error(`Invalid TypeScript: ${file}`)
+/** Count store getState calls in the TypeScript syntax tree. */
+export function countGetStateCalls(source) {
   let getStateCalls = 0
+  /** Inspect call expressions and recurse through their children. */
   function visit(node) {
     if (ts.isCallExpression(node)) {
       let callee = node.expression

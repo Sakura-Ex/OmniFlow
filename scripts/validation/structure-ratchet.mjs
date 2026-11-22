@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url'
 import { countGetStateCalls } from './get-state-calls.mjs'
 import { excludedPath, isSource } from './production-source-paths.mjs'
 
+import { parseTypeScript } from './structure-metrics.mjs'
+
 export { isSource } from './production-source-paths.mjs'
 
 export const baselinePath = 'scripts/validation/structure-baseline.json'
@@ -17,7 +19,7 @@ const fail = message => {
 }
 const onlyKeys = (value, keys) => Object.keys(value).every(key => keys.includes(key))
 
-export function collectStructure(root) {
+export async function collectStructure(root) {
   const files = {}
   let getStateCalls = 0
   function visit(directory) {
@@ -27,7 +29,7 @@ export function collectStructure(root) {
         if (!excludedPath(file)) visit(file)
       } else if (entry.isFile() && isSource(file)) {
         const text = fs.readFileSync(path.join(root, file), 'utf8').replace(/\r\n?/g, '\n')
-        getStateCalls += countGetStateCalls(file, text)
+        getStateCalls += countGetStateCalls(parseTypeScript(file, text))
         // A terminal newline ends the last physical line; it does not add one.
         const lines = text ? text.split('\n') : []
         if (lines.at(-1) === '') lines.pop()
@@ -195,7 +197,7 @@ export function verifyTrust(root, base, bytes, expectedHash) {
   }
 }
 
-export function runRatchet({
+export async function runRatchet({
   root = process.cwd(),
   command = 'check',
   base = 'HEAD',
@@ -204,13 +206,13 @@ export function runRatchet({
   root = path.resolve(root)
   const filename = path.join(root, baselinePath)
   if (command === 'candidate') {
-    const candidate = collectStructure(root)
+    const candidate = await collectStructure(root)
     return { status: 'candidate', baselineSha256: sha256(json(candidate)), candidate }
   }
   if (['migration-candidate', 'migrate'].includes(command)) {
     const previous = validateBaseline(JSON.parse(fs.readFileSync(filename, 'utf8')), true)
     if (previous.schemaVersion !== 1) fail('Migration requires a schema 1 baseline')
-    const candidate = upgrade(previous, collectStructure(root).getStateCalls)
+    const candidate = upgrade(previous, (await collectStructure(root)).getStateCalls)
     const bytes = json(candidate)
     const hash = sha256(bytes)
     if (command === 'migration-candidate')
@@ -231,7 +233,7 @@ export function runRatchet({
       (base !== 'HEAD' && trustedBaseline(root, 'HEAD').bytes !== null)
     )
       fail('Bootstrap refuses to reset a trusted baseline')
-    const candidate = collectStructure(root)
+    const candidate = await collectStructure(root)
     const bytes = json(candidate)
     if (!expectedHash || sha256(bytes) !== expectedHash)
       fail('Bootstrap requires the reviewed candidate hash')
@@ -243,7 +245,7 @@ export function runRatchet({
   const bytes = fs.readFileSync(filename, 'utf8')
   const baseline = validateBaseline(JSON.parse(bytes))
   const trust = verifyTrust(root, base, bytes, expectedHash)
-  const current = collectStructure(root)
+  const current = await collectStructure(root)
   const regressions = compareStructure(baseline, current)
   if (command === 'prune') {
     if (trust.trust !== 'git') fail('Prune requires a baseline already trusted by Git')
@@ -283,7 +285,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
         fail('Report path cannot overwrite the baseline')
       }
     }
-    result = runRatchet(options)
+    result = await runRatchet(options)
   } catch (error) {
     result = { status: 'tool-error', error: error.message }
   }

@@ -137,6 +137,7 @@ it.each([false, true])(
         'scripts/validation/diagnostic-syntax-identity.mjs',
         'scripts/validation/structure-baseline.json',
         'scripts/validation/structure-ratchet.mjs',
+        'scripts/validation/structure-metrics.mjs',
         'scripts/validation/production-source-paths.mjs',
         'scripts/validation/get-state-calls.mjs',
         'scripts/quality-gate.mjs',
@@ -182,11 +183,11 @@ it.each([false, true])(
       write('scripts/validation/structure-baseline.json', baseline)
       // Only expensive tools are stand-ins; Git, the gate and structure child remain real.
       write('scripts/validation/type-diagnostic-ratchet.mjs', 'process.exit(0)\n')
-      write(
-        'node_modules/prettier/package.json',
-        readFileSync(path.join(root, 'node_modules/prettier/package.json'), 'utf8'),
+      symlinkSync(
+        path.join(root, 'node_modules/prettier'),
+        path.join(fixture, 'node_modules/prettier'),
+        'junction',
       )
-      write('node_modules/prettier/bin/prettier.cjs', 'process.exit(0)\n')
       write(
         'node_modules/eslint/bin/eslint.js',
         [
