@@ -40,3 +40,9 @@ Keep documentation focused on usage, contracts, decisions and unresolved limits.
 - [1.0.0 文档保存与重建](architecture/document-format.md)
 - [配方包与本机库](architecture/recipe-library.md)
 - [系统分层与数据流](architecture/system-overview.md)
+
+- [导入配方库、生成节点与查找供应](workspace/recipe-library.md)
+- [新建、保存、复制与恢复文档](workspace/documents.md)
+- [编辑配方、供应与机器约束](workspace/editing.md)
+- [查看结果、定位问题与比较方案](workspace/results.md)
+- [工作区开发入口](workspace/README.md)
