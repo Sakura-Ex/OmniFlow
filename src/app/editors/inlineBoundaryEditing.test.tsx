@@ -292,6 +292,7 @@ it('discards a focused valid quantity on Escape and keeps the committed limit', 
   const { documentRevision } = useCanvasStore.getState()
   act(() => input.focus())
   change(input, '4')
+  key(input, 'ArrowLeft')
   expect(input.value).toBe('4')
   expect(document.activeElement).toBe(input)
   expect(boundary()).toMatchObject({ capacity: 2 })

@@ -40,6 +40,7 @@ import { formatOpExRate } from '@/common/utils/format'
 import { buildResourceId } from '@/common/utils/resourceId'
 import { buildUnitSuffix } from '@/features/resource-registry/registry.units'
 import { classNames } from '@/common/components/classNames'
+import { EndpointConditionField } from './EndpointConditionField'
 import styles from './EndpointNode.module.css'
 import { groupPortsByCategory } from '../groupPortsByCategory'
 import { resourceGeometrySignature } from '../nodeGeometry'
@@ -184,36 +185,24 @@ function EndpointResourceRow(props: EndpointResourceRowProps) {
     }
   }
   const condition = editable ? (
-    <label className={classNames(styles.field, invalid && styles.insufficient)} title={fieldLabel}>
-      <span aria-hidden="true">{relation}</span>
-      <input
-        type="text"
-        inputMode="decimal"
-        aria-invalid={invalid || undefined}
-        aria-label={`${name} ${fieldLabel} ${suffix}`}
-        aria-describedby={invalid ? errorId : undefined}
-        value={draft ?? String(units.fromRate(quantity, expression, 'rate_per_sec'))}
-        onChange={event => {
-          cancelBlur.current = false
-          setInvalid(false)
-          setDraft(event.target.value)
-        }}
-        onBlur={confirm}
-        onKeyDown={event => {
-          if (event.key === 'Enter') {
-            event.preventDefault()
-            event.currentTarget.blur()
-          } else if (event.key === 'Escape') {
-            event.preventDefault()
-            event.stopPropagation()
-            cancelBlur.current = true
-            setDraft(null)
-            setInvalid(false)
-            event.currentTarget.blur()
-          }
-        }}
-      />
-    </label>
+    <EndpointConditionField
+      title={fieldLabel}
+      relation={relation}
+      label={`${name} ${fieldLabel} ${suffix}`}
+      errorId={invalid ? errorId : undefined}
+      value={draft ?? String(units.fromRate(quantity, expression, 'rate_per_sec'))}
+      onChange={text => {
+        cancelBlur.current = false
+        setInvalid(false)
+        setDraft(text)
+      }}
+      onConfirm={confirm}
+      onCancel={() => {
+        cancelBlur.current = true
+        setDraft(null)
+        setInvalid(false)
+      }}
+    />
   ) : undefined
   return (
     <NodeResourceRow
