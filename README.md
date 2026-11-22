@@ -101,8 +101,6 @@ The left sidebar's **Recipes** tab imports recipe packages into a local library 
 
 An updated entry exposes **Retained history** for comparing and restoring earlier content. Restoring changes future library insertions; existing canvas nodes keep their saved recipes. If selected library content changes after a node preview, generate a fresh preview before insertion.
 
-An updated entry exposes **Retained history** for comparing and restoring earlier content. Restoring changes future library insertions; existing canvas nodes keep their saved recipes. If selected library content changes after a node preview, generate a fresh preview before insertion.
-
 ## Current status and limits
 
 The v2 calculation path, node editing, settings, Chinese/English interface and document import/export are implemented. Menu items marked unavailable are placeholders, not working commands. Current verification and remaining acceptance boundaries are in the [testing guide](docs/testing.md).
