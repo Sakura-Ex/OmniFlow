@@ -147,7 +147,7 @@ const filter = () => required<HTMLSelectElement>('.canvas-notices > details > la
 const locate = () =>
   fixtureValue(
     Array.from(document.querySelectorAll('button')).find(b =>
-      b.textContent?.includes('invalid boundary'),
+      b.textContent.includes('invalid boundary'),
     ),
   )
 /**

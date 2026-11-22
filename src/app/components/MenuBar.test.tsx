@@ -282,17 +282,18 @@ function productionCommands(
     'action.arrangeTopToBottom',
     'action.arrangeGroupsLeftToRight',
     'action.arrangeGroupsTopToBottom',
-  ].map(key =>
-    controls.find(control => control.type === 'button' && text(control).startsWith(key))!,
-  )
+  ].map(key => controls.find(control => control.type === 'button' && text(control).startsWith(key)))
   return { buttons, handleMenuAction, controls, registry }
 }
 
 it('dispatches ordinary and grouped directions through the same application menu handler', () => {
   const onProductionLayout = vi.fn(),
     menu = productionCommands(2, onProductionLayout)
-  expect(menu.buttons.every(button => button && !button.props.disabled)).toBe(true)
-  menu.buttons.forEach(button => button.props.onClick!())
+  for (const button of menu.buttons) {
+    if (!button) throw new Error('Missing arrangement button')
+    expect(button.props.disabled).toBeFalsy()
+    button.props.onClick!()
+  }
   expect(onProductionLayout.mock.calls).toEqual([
     ['horizontal'],
     ['vertical'],
@@ -305,13 +306,13 @@ it('dispatches ordinary and grouped directions through the same application menu
 it.each([0, 1])('disables all production layout commands with %s selected nodes', count => {
   const onProductionLayout = vi.fn(),
     menu = productionCommands(count, onProductionLayout)
-  expect(menu.buttons.every(button => button.props.disabled && !button.props.onClick)).toBe(true)
+  expect(menu.buttons.every(button => button?.props.disabled && !button.props.onClick)).toBe(true)
   expect(onProductionLayout).not.toHaveBeenCalled()
 })
 
 it('keeps all production layout commands unavailable when no application handler exists', () => {
   const menu = productionCommands(3)
-  expect(menu.buttons.every(button => button.props.disabled && !button.props.onClick)).toBe(true)
+  expect(menu.buttons.every(button => button?.props.disabled && !button.props.onClick)).toBe(true)
 })
 
 it('opens recovery snapshots immediately after scenarios in the File menu', () => {

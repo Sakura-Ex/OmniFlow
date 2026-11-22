@@ -371,7 +371,7 @@ it.each(['zh-CN', 'en'] as const)(
       const expected = language === 'en' ? canonical : chinese
       for (const selector of ['[data-network-inspector]', 'dialog', '[data-graph-issues]']) {
         const entry = Array.from(required(selector).querySelectorAll('li, button')).find(element =>
-          element.textContent?.includes(expected),
+          element.textContent.includes(expected),
         )
         expect.soft(entry, `${selector} in ${language}`).toBeDefined()
         expect.soft(entry?.textContent).toContain(edgeId)

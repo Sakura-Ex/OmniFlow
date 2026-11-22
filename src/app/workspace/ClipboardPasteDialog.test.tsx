@@ -340,7 +340,7 @@ async function openReview() {
  */
 function choose(id: string, value: string) {
   const field = Array.from(document.querySelectorAll('fieldset')).find(item =>
-    item.querySelector('legend')?.textContent?.endsWith(`· ${id}`),
+    item.querySelector('legend')?.textContent.endsWith(`· ${id}`),
   )
   if (!field) throw new Error(`Missing conflict ${id}`)
   const select = field.querySelector('select')

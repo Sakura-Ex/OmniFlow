@@ -35,7 +35,7 @@ it('keeps explicit node evidence locatable without changing selection', () => {
   const before = useCanvasStore.getState()
   const { host } = mount(<ProblemBrowser openRequest={0} onLocate={onLocate} />)
   const location = Array.from(host.querySelectorAll('button')).find(button =>
-    button.textContent?.includes('invalid boundary'),
+    button.textContent.includes('invalid boundary'),
   )
   expect(location).toBeDefined()
   click(location!)

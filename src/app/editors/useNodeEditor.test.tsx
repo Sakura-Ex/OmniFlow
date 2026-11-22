@@ -110,7 +110,7 @@ function Harness({
  * @returns Serialized draft state from the DOM.
  */
 function state(kind: 'recipe' | 'endpoint'): unknown {
-  return JSON.parse(required(`output[data-editor="${kind}"]`).textContent ?? 'null')
+  return JSON.parse(required(`output[data-editor="${kind}"]`).textContent)
 }
 
 it('opens authoritative isolated drafts and refreshes the baseline across saves, close, reopen and undo', () => {

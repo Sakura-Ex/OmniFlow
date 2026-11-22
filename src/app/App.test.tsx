@@ -27,7 +27,7 @@ const originalTheme = document.documentElement.getAttribute('data-theme')
 const originalPreferences = [themeKey, displayKey, panelsKey].map(
   key => [key, localStorage.getItem(key)] as const,
 )
-let app: ReturnType<typeof mount>
+let app: ReturnType<typeof mount> | undefined
 
 beforeEach(() => {
   // Isolate the solver transport while App still seeds its starter graph on mount.
@@ -79,6 +79,7 @@ beforeEach(() => {
 
 afterEach(() => {
   app?.unmount()
+  app = undefined
   useCanvasStore.setState(originalCanvas, true)
   useRecipeStore.setState(originalRecipes, true)
   useGlobalResourceTable.getState().restore(originalRegistry)
@@ -109,7 +110,7 @@ const openMenu = (menu: 'add' | 'edit' | 'file' | 'layout' | 'view') =>
 const menuItem = (label: UiTranslationKey) => {
   const item = Array.from(
     document.querySelectorAll<HTMLButtonElement>('[role="menu"] button[role^="menuitem"]'),
-  ).find(candidate => candidate.textContent?.startsWith(t(label)))
+  ).find(candidate => candidate.textContent.startsWith(t(label)))
   if (!item) throw new Error(`Menu item not found for ${label}`)
   return item
 }
