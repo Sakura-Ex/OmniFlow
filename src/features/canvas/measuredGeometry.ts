@@ -1,7 +1,9 @@
 import type { Node, XYPosition } from 'reactflow'
 
 /** Check whether a node's stored position is relative to a parent.
- * @param node - Renderer parent ID or the parentNode field retained by 1.0.0 documents.
+ * @param node - Node with either supported parent reference.
+ * @param node.parentId - Current renderer parent ID.
+ * @param node.parentNode - Parent ID retained by 1.0.0 documents.
  * @returns Whether document-local coordinates require a parent offset.
  */
 export function hasParentPosition(node: { parentId?: string; parentNode?: string }): boolean {

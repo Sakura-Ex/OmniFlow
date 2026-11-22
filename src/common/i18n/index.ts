@@ -6,6 +6,7 @@ export type { UiTranslationKey } from './messages'
 
 /** Supported application UI locales. */
 const locales = ['zh-CN', 'en'] as const
+/** Language tag accepted by the UI message catalog. */
 export type Locale = (typeof locales)[number]
 
 /** Named values substituted into UI message placeholders. */
