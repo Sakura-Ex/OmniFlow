@@ -14,9 +14,11 @@ afterEach(() => {
   for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true })
 })
 
+/** Create a temporary build tree containing the supplied assets. */
 function fixture(files: Record<string, string>) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'omniflow bundle '))
   roots.push(root)
+  /** Write a nested asset under the temporary build root. */
   const write = (name: string, text: string) => {
     const filename = path.join(root, name)
     fs.mkdirSync(path.dirname(filename), { recursive: true })

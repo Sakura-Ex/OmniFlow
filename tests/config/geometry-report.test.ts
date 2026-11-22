@@ -15,6 +15,7 @@ const name = 'display-global-ports'
 const bytes = readFileSync(new URL(`../../fixtures/canvas/${name}.json`, import.meta.url))
 const sha256 = createHash('sha256').update(bytes).digest('hex')
 
+/** Create a measured observation for the selected display mode and parent layout. */
 function observation(mode: NodeDisplayMode = 'compact', withParent = false) {
   const { document } = readCanvasDocument(JSON.parse(bytes.toString()))
   document.ui.nodeDisplayMode = mode
@@ -186,6 +187,7 @@ it('keeps failed collection evidence even when the imported measurement is malfo
   expect(parseGeometryReport({ ...report, issues: null }).diagnostic.status).toBe('fail')
 })
 
+/** Assemble a declared capture group with per-mode reports. */
 function captureGroup(ref: string, edit?: (report: ReturnType<typeof observation>) => void) {
   return {
     declared: { ref, sourceSha256: 'b'.repeat(64), osScalePercent: 125, browserZoomPercent: 100 },
@@ -327,6 +329,7 @@ it.each<[string, (report: ReturnType<typeof observation>) => void]>([
     },
   ],
 ])('requires exact %s within each group even when mode-matched pairs agree', (field, alter) => {
+  /** Alter the detailed capture while preserving the other modes. */
   const edit = (report: ReturnType<typeof observation>) => {
     if (report.frame.mode === 'detailed') alter(report)
   }

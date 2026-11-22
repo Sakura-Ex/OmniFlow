@@ -30,6 +30,7 @@ const input = {
 } satisfies GeometryInputSnapshot
 
 const nodeTypes = {
+  /** Render the test recipe frame and its handles. */
   recipeNode: () =>
     createElement(NodeFrame, {
       mode: 'compact',
@@ -51,11 +52,15 @@ beforeEach(() => {
   vi.stubGlobal(
     'ResizeObserver',
     class {
+      /** Capture the observer callback for synthetic resize events. */
       constructor(private notify: ResizeObserverCallback) {}
+      /** Notify the harness about the supplied element immediately. */
       observe(target: Element) {
         this.notify([{ target }] as ResizeObserverEntry[], this as unknown as ResizeObserver)
       }
+      /** Accept release of a single synthetic observer target. */
       unobserve() {}
+      /** Accept teardown of the synthetic observer. */
       disconnect() {}
     },
   )
@@ -70,6 +75,7 @@ beforeEach(() => {
       d = 1
       e = 0
       f = 0
+      /** Parse a CSS matrix into the fields read by the harness. */
       constructor(transform: string) {
         const values = /^matrix\((.+)\)$/.exec(transform)?.[1]?.split(',').map(Number)
         if (values) [this.a, this.b, this.c, this.d, this.e, this.f] = values
@@ -80,6 +86,7 @@ beforeEach(() => {
 
 afterEach(() => vi.restoreAllMocks())
 
+/** Mount the measured graph with optional node parenting. */
 function renderFlow(withParent = false) {
   const graph: Node[] = [{ id: nodeId, type: 'recipeNode', position, data: {} }]
   if (withParent) {
@@ -95,6 +102,7 @@ function renderFlow(withParent = false) {
   const icon = node.querySelector<SVGSVGElement>('svg[data-port-id]')!
   const circle = icon.querySelector<SVGCircleElement>('circle')!
   viewport.style.transformOrigin = '0px 0px'
+  /** Install deterministic DOM rectangles and viewport transforms. */
   const applyLayout = (transform: string, rectangles: number[][]) => {
     viewport.style.transform = transform
     ;[canvas, viewport, node, frame, wire, icon, circle].forEach((element, index) => {

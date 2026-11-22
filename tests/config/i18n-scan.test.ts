@@ -14,6 +14,7 @@ const temporaryDirectory = fs.realpathSync(os.tmpdir())
 const fixturePrefix = 'omniflow i18n '
 let root: string | undefined
 
+/** Create a temporary source tree for the text scan. */
 function fixture(files: Record<string, string>) {
   root = fs.realpathSync(fs.mkdtempSync(path.join(temporaryDirectory, fixturePrefix)))
   for (const [name, text] of Object.entries(files)) {
@@ -24,6 +25,7 @@ function fixture(files: Record<string, string>) {
   return root
 }
 
+/** Run the scanner with the fixture root as its working directory. */
 function run(cwd: string, ...options: string[]) {
   return spawnSync(process.execPath, [script, '--root', '.', ...options], { cwd, encoding: 'utf8' })
 }

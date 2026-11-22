@@ -8,13 +8,16 @@ const root = fileURLToPath(new URL('../../', import.meta.url))
 const config = ts.readConfigFile(resolve(root, 'tsconfig.app.json'), ts.sys.readFile)
 const { options } = ts.parseJsonConfigFileContent(config.config, ts.sys, root)
 
+/** Collect module specifiers from runtime imports and exports. */
 function runtimeSpecifiers(source: ts.SourceFile): string[] {
   const specifiers: string[] = []
+  /** Append a literal dependency or reject an unresolved expression. */
   const add = (specifier: ts.Expression | undefined) => {
     if (!specifier || !ts.isStringLiteralLike(specifier))
       throw new Error('Nonliteral runtime dependency')
     specifiers.push(specifier.text)
   }
+  /** Walk syntax and collect value-level module dependencies. */
   const visit = (node: ts.Node) => {
     if (ts.isImportDeclaration(node)) {
       const clause = node.importClause
@@ -56,6 +59,7 @@ function runtimeSpecifiers(source: ts.SourceFile): string[] {
   return specifiers
 }
 
+/** Resolve runtime dependency paths for a source file. */
 function runtimeDependencies(file: string): string[] {
   const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true)
   return runtimeSpecifiers(source).map(specifier => {
@@ -107,6 +111,7 @@ it('keeps the persistent address primitive dependency-free and graph ports indep
   const primitive = resolve(root, 'src/common/utils/portAddress.ts')
   expect(runtimeDependencies(primitive)).toEqual([])
   const visited = new Set<string>()
+  /** Visit each dependency once while following the import graph. */
   const visit = (file: string) => {
     if (visited.has(file)) return
     visited.add(file)

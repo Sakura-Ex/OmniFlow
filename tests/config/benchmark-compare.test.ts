@@ -32,17 +32,20 @@ afterEach(() => {
   }
 })
 
+/** Invoke the comparison CLI in the temporary fixture directory. */
 function run(root: string, ...args: string[]) {
   const result = spawnSync(process.execPath, [script, ...args], { cwd: root, encoding: 'utf8' })
   expect(result.error).toBeUndefined()
   return result
 }
 
+/** Create an isolated directory for the report pair. */
 function fixture() {
   const root = realpathSync(mkdtempSync(path.join(temporaryDirectory, fixturePrefix)))
   roots.push(root)
   return {
     root,
+    /** Write both input reports and invoke their comparison. */
     compare(baseline: unknown, current: unknown) {
       const reports = {
         'baseline report.json': typeof baseline === 'string' ? baseline : JSON.stringify(baseline),
@@ -60,6 +63,7 @@ function fixture() {
   }
 }
 
+/** Create a compatible HTTP benchmark report for mutation. */
 function report() {
   return {
     recorded_at: '2026-11-14T05:34:01+0800',
@@ -141,6 +145,7 @@ it('compares valid in-process and external HTTP pairs with producer-optional met
   }
 })
 
+/** Benchmark report fixture before mutations for compatibility and validation cases. */
 type Report = ReturnType<typeof report>
 
 it.each<[string, (input: Report) => unknown]>([

@@ -17,9 +17,18 @@ const options: ts.CompilerOptions = {
   types: [],
 }
 
+/** Collect compiler diagnostics against the supplied fixture source. */
 function diagnose(source: string, overrides: ReadonlyMap<string, string> = new Map()) {
   const host = ts.createCompilerHost(options)
   const original = host.getSourceFile.bind(host)
+  /**
+   * Overlay fixture sources on the real TypeScript compiler host.
+   * @param name - Requested source path.
+   * @param language - Script target for overlay sources.
+   * @param onError - Callback forwarded by the fallback host.
+   * @param create - Fresh-file flag forwarded to the fallback host.
+   * @returns The overlay source or the original host’s result.
+   */
   host.getSourceFile = (name, language, onError, create) =>
     name === filename
       ? ts.createSourceFile(name, source, language, true)
@@ -50,6 +59,7 @@ import '@/features/calculation/networkCompiler';`
       'features/calculation/graphPorts.ts',
       'features/calculation/networkCompiler/ports.ts',
     ]
+    /** Select missing-return and unassigned-variable findings in affected files. */
     const exhaustiveness = (diagnostics: ReturnType<typeof diagnose>) =>
       diagnostics.filter(
         item =>
