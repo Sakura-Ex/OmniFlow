@@ -7,6 +7,7 @@ import { compilerFixture } from '../../../fixtures/compiler/cases'
 import { change, click, key, mount, required } from '../../../tests/helpers/reactDom'
 import { DocumentEditProvider } from '@/common/components/DocumentEditContext'
 import { t } from '@/common/i18n'
+import { portKey } from '@/common/utils/portAddress'
 import type { GraphNodeOf } from '@/common/types/graphNode'
 import type { NodeDisplayMode } from '@/common/types/nodeDisplay'
 import type { ActiveModifier } from '@/common/types/recipe'
@@ -181,6 +182,46 @@ it('adds utilization and opens the resource coefficient and chance details in de
     details,
     t('shell.idle'),
   ])
+})
+
+it('shows the same port policy and units in card rows and equipment coefficients', () => {
+  useCanvasStore.setState({
+    networkConfiguration: {
+      ...initial.canvas.networkConfiguration,
+      ports: {
+        [portKey('r', 'in')]: {
+          scopeId: 'document',
+          busId: 'default',
+          semantics: { kind: 'flow' },
+          boundary: { kind: 'source', capacity: 3 },
+        },
+        [portKey('r', 'bus')]: {
+          scopeId: 'site',
+          busId: 'steam',
+          semantics: { kind: 'state', actual: 4 },
+        },
+      },
+    },
+  })
+  mountRecipe('detailed', [], { port_throughputs: { in: 2, bus: 0 } })
+  const item = fixtureValue(
+    useSettingsStore.getState().units.definitions.find(unit => unit.id === 'item'),
+  )
+  const supply = t('recipeDisplay.supply', { value: `3 ${item.symbol}/s` })
+  const state = t('recipeDisplay.state', { value: `4 ${item.symbol}` })
+  expect(portRow('in').textContent).toContain(supply)
+  expect(required('svg[data-port-id="bus"]').closest('li')?.textContent).toContain(state)
+  click(required<HTMLButtonElement>(buttonLabel(t('canvas.nodeDetails'))))
+  const rows = Array.from(required('dialog[open]').querySelectorAll('ul > li'))
+  const input = fixtureValue(rows.find(row => row.firstElementChild?.textContent.startsWith('ore')))
+  const global = fixtureValue(
+    rows.find(row => row.firstElementChild?.textContent.startsWith('catalyst')),
+  )
+  expect(input.textContent).toContain(supply)
+  expect(input.textContent).toContain(`${t('canvas.actualPrefix')} 2 ${item.symbol}/s`)
+  expect(global.textContent).toContain(state)
+  expect(global.textContent).toContain(`${t('canvas.global_bus')}: site / steam`)
+  expect(global.textContent).toContain(`${t('canvas.actualPrefix')} 0 ${item.symbol}`)
 })
 
 it('preserves port identities, recipe authority and the inline limit draft across mode switches', () => {

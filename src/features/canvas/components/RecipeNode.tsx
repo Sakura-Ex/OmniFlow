@@ -1,24 +1,15 @@
-import { InspectNetworkButton } from '@/features/calculation/components/InspectNetworkButton'
 import { translateDiagnostic } from '@/common/i18n/translateDiagnostic'
 import { categoryDisplayName } from '@/common/i18n/resourceLabels'
 import { t, useTranslation } from '@/common/i18n'
-import { portKey } from '@/common/utils/portAddress'
-import { useCanvasStore } from '@/features/canvas/canvas.store'
-import { buildResourceId } from '@/common/utils/resourceId'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { UnitSystem } from '@/common/units/UnitSystem'
-import { portIdentity } from '@/common/utils/ports'
 import { Fragment, useLayoutEffect, useMemo, type CSSProperties } from 'react'
 import { Handle, Position, useUpdateNodeInternals, type NodeProps } from 'reactflow'
 import type { RecipeNodeData } from '@/common/types/recipe'
 import type { GraphNodeOf } from '@/common/types/graphNode'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { previewModifierPipeline } from '@/features/modifier/modifier.pipeline'
-import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
-import { resolveCategoryDef } from '@/features/recipe/recipe.endpointNorm'
-import { recipePortPresentation } from '@/features/canvas/recipePortPresentation'
-import { formatProbability } from '@/common/utils/format'
-import type { ResourceIo, NormalizedResource } from '@/common/types/resource'
+import type { ResourceIo } from '@/common/types/resource'
 import { classNames } from '@/common/components/classNames'
 import styles from './RecipeNode.module.css'
 import { groupPortsByCategory } from '../groupPortsByCategory'
@@ -35,6 +26,8 @@ import {
 } from './NodeResource'
 import { PortPolicyBadge } from './PortPolicyBadge'
 import { PortSupplyStatus } from './nodes/PortSupplyStatus'
+import { useRecipeCardPorts, type RecipeCardPort } from './useRecipeCardPorts'
+import { RecipeCoefficients } from './RecipeCoefficients'
 import { RecipeEquipmentDetails } from './RecipeEquipmentDetails'
 import { RecipeMachineSummary } from './RecipeMachineSummary'
 import { RecipeHeader } from './RecipeHeader'
@@ -75,10 +68,6 @@ function AvailableRecipeNode({
 }: NodeProps<GraphNodeOf<'recipeNode'>['data']> & { recipe: RecipeNodeData }) {
   const mode = useNodeDisplayStore(state => state.mode)
   useTranslation()
-  const portPolicies = useCanvasStore(state => state.networkConfiguration.ports)
-  const categories = useGlobalResourceTable(state => state.categories)
-  const resourceEntries = useGlobalResourceTable(state => state.entries)
-  const overrides = useGlobalResourceTable(state => state.overrides)
   const storedPayload = useRecipeStore(state => state.getPayload(id))
   const environment = useSettingsStore(state => state.units)
   const units = useMemo(() => new UnitSystem(environment), [environment])
@@ -98,11 +87,12 @@ function AvailableRecipeNode({
     updateNodeInternals(id)
   }, [id, handleSignature, blocked, updateNodeInternals])
   const modifiers = recipe.active_modifiers ?? []
+  const ports = useRecipeCardPorts(id, payload, data.port_throughputs, units)
   const allPorts = [
-    ...payload.recipe_inputs,
-    ...payload.recipe_outputs,
-    ...payload.utility_inputs,
-    ...payload.utility_outputs,
+    ...ports.inputs,
+    ...ports.outputs,
+    ...ports.utilityInputs,
+    ...ports.utilityOutputs,
   ]
   const hasUtilities = payload.utility_inputs.length > 0 || payload.utility_outputs.length > 0
 
@@ -112,40 +102,25 @@ function AvailableRecipeNode({
    * @param direction - Direction controlling the presentation and connection handles.
    * @returns Grouped port list for that direction.
    */
-  const renderPorts = (resources: NormalizedResource[], direction: ResourceIo) => (
+  const renderPorts = (resources: RecipeCardPort[], direction: ResourceIo) => (
     <ul className={styles.ports}>
-      {groupPortsByCategory(resources).map((port, index, grouped) => {
-        const portId = portIdentity(port)
-        const category = resolveCategoryDef(
-          port.utility_type ?? port.category,
-          categories,
-          overrides,
-        )
-        const resourceName =
-          resourceEntries[buildResourceId(port.category, port.id)]?.displayName || port.id
-        const actual = data.port_throughputs?.[portId]
-        const policy = portPolicies[portKey(id, portId)]
-        const presentation = recipePortPresentation(
+      {groupPortsByCategory(resources).map((entry, index, grouped) => {
+        const {
           port,
-          payload,
+          portId,
+          definition: category,
+          resourceName,
           actual,
-          units,
-          category,
-          policy?.semantics,
-        )
+          policy,
+          presentation,
+          formatRate,
+          probabilityLabel,
+        } = entry
         const inventory = port.consumable === false || port.probability === 0
         const input = direction === 'input'
-        /** Format policy and supply amounts in the port's display unit.
-         * @param amount - Canonical amount for this port.
-         * @returns Formatted rate for the current recipe and unit environment.
-         */
-        const formatRate = (amount: number) =>
-          recipePortPresentation(port, payload, amount, units, category).rateValue
         const previous = grouped[index - 1]
-        const startsCategory =
-          previous &&
-          (previous.utility_type ?? previous.category) !== (port.utility_type ?? port.category)
-        const details = `${presentation.amount} · ${t('recipeDisplay.probability', { value: formatProbability(port.probability ?? 1) })}`
+        const startsCategory = previous && previous.category !== entry.category
+        const details = `${presentation.amount} · ${probabilityLabel}`
         return (
           <Fragment key={portId}>
             {(!previous || startsCategory) && (
@@ -237,57 +212,7 @@ function AvailableRecipeNode({
         modifiers={modifiers}
       >
         <RecipeEquipmentDetails durationSeconds={payload.duration_seconds} result={data} />
-        <ul className={styles.coefficients}>
-          {allPorts.map(port => {
-            const category = resolveCategoryDef(
-              port.utility_type ?? port.category,
-              categories,
-              overrides,
-            )
-            const policy = portPolicies[portKey(id, portIdentity(port))]
-            const presentation = recipePortPresentation(
-              port,
-              payload,
-              data.port_throughputs?.[portIdentity(port)],
-              units,
-              category,
-              policy?.semantics,
-            )
-            return (
-              <li key={portIdentity(port)}>
-                <span>
-                  {port.id}
-                  <InspectNetworkButton nodeId={id} portId={portIdentity(port)} />
-                  <small>
-                    {port.routing_mode === 'global'
-                      ? `${t('canvas.global_bus')}: ${policy?.scopeId ?? 'document'} / ${policy?.busId ?? 'default'}`
-                      : portIdentity(port)}
-                  </small>
-                </span>
-                <span>
-                  {presentation.amount}
-                  <small>
-                    {data.port_throughputs?.[portIdentity(port)] === undefined
-                      ? t('shell.idle')
-                      : presentation.rate}
-                  </small>
-                  <small>
-                    {t('recipeDisplay.probability', {
-                      value: formatProbability(port.probability ?? 1),
-                    })}
-                  </small>
-                  <PortPolicyBadge
-                    policy={policy}
-                    formatQuantity={presentation.formatQuantity}
-                    formatAmount={amount =>
-                      recipePortPresentation(port, payload, amount, units, category).rateValue
-                    }
-                  />
-                </span>
-              </li>
-            )
-          })}
-        </ul>
+        <RecipeCoefficients nodeId={id} ports={allPorts} />
         <p>{t('recipeDisplay.modifiers', { count: modifiers.length })}</p>
         <ModifierDetails modifiers={modifiers} />
       </RecipeHeader>
@@ -310,22 +235,22 @@ function AvailableRecipeNode({
       <NodeResourceLayout className={styles.flowGroup}>
         <section className={styles.inputSection}>
           <h3>{t('canvas.inputs')}</h3>
-          {renderPorts(payload.recipe_inputs, 'input')}
+          {renderPorts(ports.inputs, 'input')}
         </section>
         <section className={styles.outputSection}>
           <h3>{t('canvas.outputs')}</h3>
-          {renderPorts(payload.recipe_outputs, 'output')}
+          {renderPorts(ports.outputs, 'output')}
         </section>
       </NodeResourceLayout>
       {hasUtilities && (
         <NodeResourceLayout className={classNames(styles.flowGroup, styles.utilities)}>
           <section className={styles.inputSection}>
             <h3>{t('canvas.utility_inputs')}</h3>
-            {renderPorts(payload.utility_inputs, 'input')}
+            {renderPorts(ports.utilityInputs, 'input')}
           </section>
           <section className={styles.outputSection}>
             <h3>{t('canvas.utility_outputs')}</h3>
-            {renderPorts(payload.utility_outputs, 'output')}
+            {renderPorts(ports.utilityOutputs, 'output')}
           </section>
         </NodeResourceLayout>
       )}
