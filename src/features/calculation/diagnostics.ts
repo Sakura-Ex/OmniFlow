@@ -232,7 +232,7 @@ export async function runNetworkDiagnostics(
       return report('unavailable', '在允许的假设和预算内未得到诊断；原模型仍为不可行。')
     if (
       solution.variable_ids.length !== diagnostic.request.variables.length ||
-      solution.variable_ids.some((id, index) => id !== diagnostic.request.variables[index].id)
+      solution.variable_ids.some((id, index) => id !== diagnostic.request.variables[index]?.id)
     )
       return report('unavailable', '诊断变量身份不匹配。')
     const issues = diagnostic.relaxations.flatMap(item => {
