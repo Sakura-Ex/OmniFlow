@@ -16,7 +16,20 @@ import { click, key, mount, required } from '../../../tests/helpers/reactDom'
 import { MenuBar, type MenuBarProps } from './MenuBar'
 import { useMenuController } from './useMenuController'
 
-vi.mock('@/common/i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
+vi.mock('@/common/i18n', () => ({
+  /**
+   * Supply a deterministic translator for the rendered fixture.
+   * @returns Translation fixture with a stable translation function.
+   */
+  useTranslation: () => ({
+    /**
+     * Expose translation keys and fixture substitutions for assertions.
+     * @param key - Translation key used by the component.
+     * @returns Deterministic text derived from the translation key.
+     */
+    t: (key: string) => key,
+  }),
+}))
 
 let frames: FrameRequestCallback[]
 beforeEach(() => {
@@ -42,11 +55,16 @@ function flushFrames() {
 function MenuHarness(props: {
   initial?: string | null
   overrides?: Partial<MenuBarProps> & Partial<Parameters<typeof createCommandRegistry>[0]>
+  /**
+   * Expose recovery observation on the writer mock.
+   * @param menus - Menu values supplied to the fixture.
+   */
   observe?: (menus: ReturnType<typeof useMenuController>) => void
 }) {
   const { initial = null, overrides = {} } = props
   const menus = useMenuController(initial)
   useLayoutEffect(() => props.observe?.(menus))
+  /** Provide a command fixture that completes asynchronously without side effects. */
   const noop = vi.fn(),
     asyncNoop = async () => {}
   const bindings = {
@@ -93,6 +111,10 @@ function MenuHarness(props: {
       handleDeleteSelectedEdges: noop,
       handleAutoFillSelected: noop,
       handleClear: noop,
+      /**
+       * Approve replacement in the document fixture.
+       * @returns Confirmation that replacement can proceed.
+       */
       confirmReplace: () => true,
       invalidateDocumentIdentity: noop,
       resetGuard: noop,
@@ -134,7 +156,17 @@ function MenuHarness(props: {
   )
 }
 
+/**
+ * Find the menu trigger by identifier.
+ * @param id - Identifier to resolve in the test fixture.
+ * @returns Button that opens the requested menu.
+ */
 const trigger = (id: string) => required<HTMLButtonElement>(`#canvas-menu-trigger-${id}`)
+/**
+ * Find the menu panel by identifier.
+ * @param id - Identifier to resolve in the test fixture.
+ * @returns Panel for the requested menu.
+ */
 const menu = (id: string) => required<HTMLDivElement>(`#canvas-menu-${id}`)
 
 it.each([
@@ -167,6 +199,10 @@ it.each([
             objects: false,
             properties: false,
             openSettings: vi.fn(),
+            /**
+             * Provide the calculation callback required by the test harness.
+             * @returns Promise for the mocked calculation.
+             */
             calculate: async () => {},
             isCalculating: false,
             openShortcuts: vi.fn(),
@@ -194,6 +230,10 @@ it('keeps Settings a direct destination when moving from an open menu', () => {
           objects: false,
           properties: false,
           openSettings: vi.fn(),
+          /**
+           * Provide the calculation callback required by the test harness.
+           * @returns Promise for the mocked calculation.
+           */
           calculate: async () => {},
           isCalculating: false,
           toggleObjects: vi.fn(),
@@ -247,6 +287,11 @@ it('leaves focus on the trigger with no enabled items and still allows horizonta
 it('runs the current command while its menu and trigger focus remain available, then closes', () => {
   const first = vi.fn(),
     next = vi.fn()
+  /**
+   * Build the file menu fixture with a custom command implementation.
+   * @param run - Command implementation for the menu fixture.
+   * @returns Menu harness element with the supplied file command.
+   */
   const render = (run: () => void) => (
     <MenuHarness
       initial="file"

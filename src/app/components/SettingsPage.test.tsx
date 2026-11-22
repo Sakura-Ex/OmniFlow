@@ -100,6 +100,10 @@ function editorButton(input: HTMLElement, text: string) {
 
 const requests = {
   'native cancel': cancel,
+  /**
+   * Click the settings Back control.
+   * @returns {void}
+   */
   Back: () => click(button(t('settings.back'))),
 }
 

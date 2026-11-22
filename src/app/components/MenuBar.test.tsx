@@ -18,9 +18,27 @@ import { ShortcutHelp } from './ShortcutHelp'
 
 vi.mock('react', async original => ({
   ...(await original<typeof import('react')>()),
+  /**
+   * Model a React ref in the hook fixture.
+   * @param current - Initial value for the ref.
+   * @returns Ref containing the fixture's current value.
+   */
   useRef: (current: unknown) => ({ current }),
 }))
-vi.mock('@/common/i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
+vi.mock('@/common/i18n', () => ({
+  /**
+   * Supply a deterministic translator for the rendered fixture.
+   * @returns Translation fixture with a stable translation function.
+   */
+  useTranslation: () => ({
+    /**
+     * Expose translation keys and fixture substitutions for assertions.
+     * @param key - Translation key used by the component.
+     * @returns Deterministic text derived from the translation key.
+     */
+    t: (key: string) => key,
+  }),
+}))
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -92,6 +110,7 @@ it('renders Help from the current bound command rather than static shortcut meta
 /** Menu interaction state exposed by the actual rendered buttons. */
 type ControlProps = {
   children?: ReactNode
+  /** Expose the click handler on the test control. */
   onClick?: () => void
   disabled?: boolean
   role?: string
@@ -118,11 +137,21 @@ function text(node: ReactNode): string {
 it('closes the menu before dispatching the primary calculation command', () => {
   const calls: string[] = []
   const { controls } = productionCommands(0, undefined, {
+    /**
+     * Record whether the fixture requested menu opening or dismissal.
+     * @param value - Value passed by the owner under test.
+     * @returns Number of menu transitions recorded so far.
+     */
     setOpenMenu: value => calls.push(value === null ? 'close' : 'open'),
     shell: createShellCommands({
       objects: false,
       properties: false,
+      /** Provide the settings action in the test command registry. */
       openSettings: () => {},
+      /**
+       * Provide the calculation callback required by the test harness.
+       * @returns Promise for the mocked calculation.
+       */
       calculate: () => {
         calls.push('calculate')
         return Promise.resolve()
@@ -146,8 +175,14 @@ function productionCommands(
   onProductionLayout?: Parameters<typeof createArrangeCommands>[0]['onProductionLayout'],
   overrides: Partial<MenuBarProps> & Partial<Parameters<typeof createCommandRegistry>[0]> = {},
 ) {
+  /** Provide a command fixture that completes asynchronously without side effects. */
   const noop = vi.fn(),
     asyncNoop = async () => {}
+  /**
+   * Run the supplied mutation immediately in the test.
+   * @param action - Action issued by the component through the injected callback.
+   * @returns {void}
+   */
   const handleMenuAction = vi.fn((action: () => void) => action())
   const props: Parameters<typeof createCommandRegistry>[0] & Omit<MenuBarProps, 'registry'> = {
     menuRef: { current: null },
@@ -196,6 +231,10 @@ function productionCommands(
       handleDeleteSelectedEdges: noop,
       handleAutoFillSelected: noop,
       handleClear: noop,
+      /**
+       * Approve replacement in the document fixture.
+       * @returns Confirmation that replacement can proceed.
+       */
       confirmReplace: () => true,
       invalidateDocumentIdentity: noop,
       resetGuard: noop,
