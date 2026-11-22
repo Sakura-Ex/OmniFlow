@@ -3,7 +3,6 @@ import { categoryDisplayName } from '@/common/i18n/resourceLabels'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
 import { t, useTranslation } from '@/common/i18n'
 import { Icon } from '@/common/components/Icon'
-import { classNames } from '@/common/components/classNames'
 import { useState } from 'react'
 import { UnitSystem } from '@/common/units/UnitSystem'
 import type { GraphPort } from '../graphPorts'
@@ -14,7 +13,7 @@ import { PlanningPortRow, type PlanningPortView } from './PlanningPortRow'
 import { PlanningMachineSection } from './PlanningMachineSection'
 import { PlanningOptimizationSection } from './PlanningOptimizationSection'
 import { PlanningBoundarySections } from './PlanningBoundarySections'
-import modal from '@/common/components/Modal.module.css'
+import { PlanningEditorShell } from './PlanningEditorShell'
 import styles from './BoundaryEditor.module.css'
 
 const sectionLabels = {
@@ -142,133 +141,102 @@ export function NetworkConfigurationEditor({
     </PlanningOptimizationSection>
   )
   return (
-    <div className={contained ? styles.embeddedHost : modal.overlay}>
-      <section
-        role={contained ? undefined : 'dialog'}
-        aria-modal={contained ? undefined : true}
-        aria-labelledby={contained ? undefined : 'planning-title'}
-        className={classNames(
-          contained ? styles.embedded : modal.panel,
-          styles.dialog,
-          sidebar && styles.sidebar,
-        )}
-        onKeyDown={event => {
-          if (event.key === 'Escape' && !contained) onClose()
-        }}
-      >
-        {!contained && (
-          <header className={styles.header}>
-            <div>
-              <h3 id="planning-title">{title}</h3>
-              {nodeId && <p>{nodeName(nodeId)}</p>}
-            </div>
-            <button aria-label={t('canvas.close_settings')} onClick={onClose}>
-              <Icon name="close" />
-            </button>
-          </header>
-        )}
-        {!nodeId && (
-          <div className={styles.toolbar}>
-            <nav className={styles.sections} aria-label={t('settings.production')}>
-              {(['machines', 'boundaries', 'network', 'optimization'] as const).map(item => (
-                <button
-                  key={item}
-                  aria-current={section === item ? 'page' : undefined}
-                  onClick={() => setSection(item)}
-                >
-                  {t(sectionLabels[item])}
-                </button>
-              ))}
-            </nav>
-            <div className={styles.search}>
-              <input
-                type="search"
-                aria-label={t('settings.search')}
-                placeholder={t('settings.search')}
-                value={search}
-                onChange={event => setSearch(event.target.value)}
-              />
-              {search && (
-                <button aria-label={t('settings.clearSearch')} onClick={() => setSearch('')}>
-                  <Icon name="close" />
-                </button>
-              )}
-              <span role="status">{t('settings.matching', { count })}</span>
-            </div>
-          </div>
-        )}
-        <div className={styles.body}>
-          {displayError && (
-            <p role="alert" className={styles.error}>
-              {translateDiagnostic(displayError)}
-            </p>
-          )}
-          {conflict && (
-            <button className={styles.subtle} onClick={session.discard}>
-              {t('workspace.reload')}
-            </button>
-          )}
-          {(nodeId || section === 'machines') &&
-            machineNodes.map(node => (
-              <PlanningMachineSection
-                key={node.id}
-                nodeId={node.id}
-                title={nodeId ? t('settings.machines') : nodeName(node.id)}
-                position={
-                  nodeId ? undefined : visibleNodes.findIndex(item => item.id === node.id) + 1
-                }
-                value={draft.machines[node.id]}
-                onChange={changes => session.patchMachine(node.id, changes)}
-              />
+    <PlanningEditorShell
+      embedded={embedded}
+      sidebar={sidebar}
+      title={title}
+      subtitle={nodeId ? nodeName(nodeId) : undefined}
+      dirty={session.dirty}
+      applied={session.applied}
+      onClose={onClose}
+      onDiscard={session.discard}
+      onSave={session.save}
+    >
+      {!nodeId && (
+        <div className={styles.toolbar}>
+          <nav className={styles.sections} aria-label={t('settings.production')}>
+            {(['machines', 'boundaries', 'network', 'optimization'] as const).map(item => (
+              <button
+                key={item}
+                aria-current={section === item ? 'page' : undefined}
+                onClick={() => setSection(item)}
+              >
+                {t(sectionLabels[item])}
+              </button>
             ))}
-          {(nodeId || section === 'boundaries') && (
-            <PlanningBoundarySections
-              ports={filteredPorts}
-              nodes={visibleNodes}
-              policies={draft.ports}
-              focusedType={focused?.type}
-              renderPorts={renderPorts}
-              onSupply={session.supplyPorts}
+          </nav>
+          <div className={styles.search}>
+            <input
+              type="search"
+              aria-label={t('settings.search')}
+              placeholder={t('settings.search')}
+              value={search}
+              onChange={event => setSearch(event.target.value)}
             />
-          )}
-          {nodeId ? (
-            <>
-              <details className={styles.advanced}>
-                <summary>{t('settings.network')}</summary>
-                {network}
-              </details>
-              {optimizationPorts.length > 0 && (
-                <details className={styles.advanced}>
-                  <summary>{t('settings.optimization')}</summary>
-                  {optimization}
-                </details>
-              )}
-            </>
-          ) : (
-            <>
-              {section === 'network' && network}
-              {section === 'optimization' && optimization}
-              {count === 0 && <p className={styles.hint}>{t('settings.noMatches')}</p>}
-            </>
-          )}
+            {search && (
+              <button aria-label={t('settings.clearSearch')} onClick={() => setSearch('')}>
+                <Icon name="close" />
+              </button>
+            )}
+            <span role="status">{t('settings.matching', { count })}</span>
+          </div>
         </div>
-        <footer className={styles.footer}>
-          <span role="status">
-            {session.dirty ? t('settings.pending') : session.applied ? t('settings.applied') : ''}
-          </span>
-          <button
-            onClick={() => {
-              if (contained) session.discard()
-              else onClose()
-            }}
-          >
-            {t(contained ? 'settings.reset' : 'canvas.cancel')}
+      )}
+      <div className={styles.body}>
+        {displayError && (
+          <p role="alert" className={styles.error}>
+            {translateDiagnostic(displayError)}
+          </p>
+        )}
+        {conflict && (
+          <button className={styles.subtle} onClick={session.discard}>
+            {t('workspace.reload')}
           </button>
-          <button className={styles.primary} onClick={session.save}>
-            {t('settings.apply')}
-          </button>
-        </footer>
-      </section>
-    </div>
+        )}
+        {(nodeId || section === 'machines') &&
+          machineNodes.map(node => (
+            <PlanningMachineSection
+              key={node.id}
+              nodeId={node.id}
+              title={nodeId ? t('settings.machines') : nodeName(node.id)}
+              position={
+                nodeId ? undefined : visibleNodes.findIndex(item => item.id === node.id) + 1
+              }
+              value={draft.machines[node.id]}
+              onChange={changes => session.patchMachine(node.id, changes)}
+            />
+          ))}
+        {(nodeId || section === 'boundaries') && (
+          <PlanningBoundarySections
+            ports={filteredPorts}
+            nodes={visibleNodes}
+            policies={draft.ports}
+            focusedType={focused?.type}
+            renderPorts={renderPorts}
+            onSupply={session.supplyPorts}
+          />
+        )}
+        {nodeId ? (
+          <>
+            <details className={styles.advanced}>
+              <summary>{t('settings.network')}</summary>
+              {network}
+            </details>
+            {optimizationPorts.length > 0 && (
+              <details className={styles.advanced}>
+                <summary>{t('settings.optimization')}</summary>
+                {optimization}
+              </details>
+            )}
+          </>
+        ) : (
+          <>
+            {section === 'network' && network}
+            {section === 'optimization' && optimization}
+            {count === 0 && <p className={styles.hint}>{t('settings.noMatches')}</p>}
+          </>
+        )}
+      </div>
+    </PlanningEditorShell>
   )
 }

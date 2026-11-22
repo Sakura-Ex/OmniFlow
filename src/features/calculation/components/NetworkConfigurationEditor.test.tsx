@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { button, change, click, mount, required } from '../../../../tests/helpers/reactDom'
+import { button, change, click, key, mount, required } from '../../../../tests/helpers/reactDom'
 import { fixtureValue } from '../../../../fixtures/assertions'
 import { compilerFixture } from '../../../../fixtures/compiler/cases'
 import { DocumentEditProvider } from '@/common/components/DocumentEditContext'
@@ -459,6 +459,32 @@ it('rejects a registered save when the focused machine has just been removed', a
   })
   expect(required('[role="alert"]').textContent).toContain(t('workspace.missing'))
   expect(commit).not.toHaveBeenCalled()
+})
+
+it('closes the modal host through Escape, the header button and the cancel button', () => {
+  open('modal')
+  const dialog = required('[role="dialog"]')
+  expect(dialog.getAttribute('aria-modal')).toBe('true')
+  expect(dialog.getAttribute('aria-labelledby')).toBe('planning-title')
+  key(dialog, 'Escape')
+  expect(close).toHaveBeenCalledTimes(1)
+  click(required(`button[aria-label="${t('canvas.close_settings')}"]`))
+  expect(close).toHaveBeenCalledTimes(2)
+  click(button(t('canvas.cancel')))
+  expect(close).toHaveBeenCalledTimes(3)
+})
+
+it('keeps contained hosts open on Escape while announcing the draft status', () => {
+  open('sidebar')
+  const host = fixtureValue(required('footer').closest('section') ?? undefined)
+  key(host, 'Escape')
+  expect(close).not.toHaveBeenCalled()
+  const status = required('footer [role="status"]')
+  expect(status.textContent).toBe('')
+  change(installedInput(), '3')
+  expect(status.textContent).toBe(t('settings.pending'))
+  click(button(t('settings.apply')))
+  expect(status.textContent).toBe(t('settings.applied'))
 })
 
 it('resets without committing and unregisters draft ownership before restoring stores', () => {
