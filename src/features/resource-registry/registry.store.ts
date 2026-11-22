@@ -17,6 +17,10 @@ import {
   validateResourceRegistryIdentity,
 } from '@/common/utils/resourceId'
 
+/**
+ * Register a base unit for a legacy label if its ID is missing.
+ * @param label - Legacy unit label from the resource catalog.
+ */
 const registerLabel = (label: string) => {
   const state = useSettingsStore.getState()
   const id = legacyUnit(label)[0].baseUnitId
@@ -43,6 +47,10 @@ const initialEntries: Record<string, ResourceEntry> = {}
  * categories, per-resource unit overrides, and tracked resource entries.
  */
 export const useGlobalResourceTable = create<GlobalResourceTableState>((set, get) => ({
+  /**
+   * Validate the edited registry and register any required base units before installing it.
+   * @param snapshot - Registry draft to commit.
+   */
   apply: snapshot => {
     const next = structuredClone(snapshot)
     validateResourceRegistryIdentity(next)
@@ -63,6 +71,10 @@ export const useGlobalResourceTable = create<GlobalResourceTableState>((set, get
     cache.clear()
     set(next)
   },
+  /**
+   * Install a validated registry snapshot and clear cached lookups.
+   * @param snapshot - Saved registry state to restore.
+   */
   restore: snapshot => {
     validateResourceRegistryIdentity(snapshot)
     cache.clear()

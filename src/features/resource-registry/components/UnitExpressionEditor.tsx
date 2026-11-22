@@ -31,6 +31,10 @@ interface UnitOption {
  */
 function compatibleOptions(units: UnitSystem, expression: UnitExpression): UnitOption[] {
   const options = new Map<string, UnitOption>()
+  /**
+   * Offer a unit only if it is convertible from the current expression.
+   * @param candidate - Candidate unit expression to validate and display.
+   */
   const add = (candidate: UnitExpression) => {
     try {
       const unit = units.expression(candidate)
@@ -87,6 +91,10 @@ export function UnitExpressionEditor(props: UnitExpressionEditorProps) {
       return t('editor.unknownUnit')
     }
   })()
+  /**
+   * Switch conversion modes and load the associated saved unit into the draft.
+   * @param next - Whether the editor changes the input or display unit.
+   */
   const changeMode = (next: 'input' | 'display') => {
     setMode(next)
     setDraft(next === 'input' ? expression : displayUnit)
@@ -99,6 +107,7 @@ export function UnitExpressionEditor(props: UnitExpressionEditorProps) {
     [optionExpressionKey, units],
   )
   const draftValue = JSON.stringify(draft)
+  /** Validate the unit draft and publish it to the callback for the active mode. */
   const apply = () => {
     try {
       if (mode === 'display') {

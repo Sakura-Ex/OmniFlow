@@ -7,6 +7,10 @@ import { formatPreviewRate } from './registry.units'
 
 const initial = useGlobalResourceTable.getState()
 const environment = useSettingsStore.getState().units
+/**
+ * Clone the baseline registry for tests that change draft state.
+ * @returns A mutable copy of the initial categories, overrides, and entries.
+ */
 const snapshot = () =>
   structuredClone({
     categories: initial.categories,
@@ -95,6 +99,7 @@ it.each(['apply', 'restore', 'addCategory', 'updateCategory'] as const)(
     const draft = snapshot()
     const bad = { ...draft.categories.item!, id: 'item:custom', base_unit: 'never-register' }
     draft.categories[bad.id] = bad
+    /** Submit an invalid category identity through the selected store action. */
     const run = () => {
       if (operation === 'apply' || operation === 'restore') state[operation](draft)
       else if (operation === 'addCategory') state.addCategory(bad)
@@ -120,6 +125,7 @@ it.each(['apply', 'restore', 'setOverride', 'ensureEntry', 'setEntry'] as const)
     const state = useGlobalResourceTable.getState()
     const draft = snapshot()
     draft.overrides[':ore'] = { unit_override: 'never-register' }
+    /** Submit an invalid resource identity through the selected registry operation. */
     const run = () => {
       if (operation === 'apply' || operation === 'restore') state[operation](draft)
       else if (operation === 'setOverride')

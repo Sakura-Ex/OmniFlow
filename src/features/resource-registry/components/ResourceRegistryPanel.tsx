@@ -115,6 +115,11 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
     [categoryEntries],
   )
 
+  /**
+   * Merge field edits into the draft category with the supplied identity.
+   * @param id - Category key in the draft.
+   * @param patch - Fields to replace.
+   */
   const updateCatDraft = (id: string, patch: Partial<ResourceCategoryDef>) => {
     setDraft(prev => ({
       ...prev,
@@ -122,6 +127,10 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
     }))
   }
 
+  /**
+   * Remove a category from the draft registry.
+   * @param id - Category key to remove.
+   */
   const removeCatDraft = (id: string) => {
     setDraft(prev => {
       const next = { ...prev.categories }
@@ -130,6 +139,10 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
     })
   }
 
+  /**
+   * Insert a category under its own ID in the registry draft.
+   * @param def - Complete category definition.
+   */
   const addCatDraft = (def: ResourceCategoryDef) => {
     setDraft(prev => ({
       ...prev,
@@ -137,6 +150,7 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
     }))
   }
 
+  /** Create an unsaved category with a temporary ID and unused color. */
   const handleAddCategory = () => {
     const key = `__new_${generateId()}`
     addCatDraft({
@@ -148,6 +162,10 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
     })
   }
 
+  /**
+   * Validate a new category ID and rekey its draft definition.
+   * @param tempKey - Temporary key of the category being edited.
+   */
   const commitCategoryId = (tempKey: string) => {
     const newId = newCatIds[tempKey]?.trim()
     if (!newId || newId === tempKey) return
@@ -173,6 +191,11 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
     })
   }
 
+  /**
+   * Merge field edits into a draft resource override.
+   * @param key - Override key in the draft.
+   * @param patch - Fields to replace.
+   */
   const updateOvDraft = (key: string, patch: Partial<DraftOverride>) => {
     setDraft(prev => ({
       ...prev,
@@ -180,6 +203,10 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
     }))
   }
 
+  /**
+   * Delete a resource override from the draft registry.
+   * @param key - Override key to remove.
+   */
   const removeOvDraft = (key: string) => {
     setDraft(prev => {
       const next = { ...prev.overrides }
@@ -188,6 +215,11 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
     })
   }
 
+  /**
+   * Store an override definition under a draft key.
+   * @param key - Temporary or complete resource key.
+   * @param def - Initial override fields.
+   */
   const addOvDraft = (key: string, def: DraftOverride) => {
     setDraft(prev => ({
       ...prev,
@@ -195,11 +227,16 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
     }))
   }
 
+  /** Start a blank override with a temporary key while the user enters its resource identity. */
   const handleAddOverride = () => {
     const key = `__new_ov_${generateId()}`
     addOvDraft(key, {})
   }
 
+  /**
+   * Validate and combine the edited category and asset IDs into the draft override's resource key.
+   * @param tempKey - Current draft key to replace.
+   */
   const commitOverrideKey = (tempKey: string) => {
     const edit = ovEdits[tempKey]
     if (!edit || !edit.cat.trim() || !edit.asset.trim()) return
@@ -227,6 +264,11 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
     })
   }
 
+  /**
+   * Apply field edits while retaining an entry's resource identity.
+   * @param fullId - Full resource ID of the entry.
+   * @param patch - Fields to replace.
+   */
   const updateEntryDraft = (fullId: string, patch: Partial<ResourceEntry>) => {
     setDraft(prev => ({
       ...prev,
@@ -234,6 +276,10 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
     }))
   }
 
+  /**
+   * Delete a used resource entry from the registry draft.
+   * @param fullId - Full resource ID of the entry.
+   */
   const removeEntryDraft = (fullId: string) => {
     setDraft(prev => {
       const next = { ...prev.entries }
@@ -242,6 +288,10 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
     })
   }
 
+  /**
+   * Commit registry edits as one history entry and reload the validated draft.
+   * @returns Whether the registry accepted the draft.
+   */
   const handleApply = () => {
     try {
       commitEdit(() => apply(draft))
@@ -257,10 +307,12 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
     }
   }
 
+  /** Accept valid registry edits and close the standalone editor. */
   const handleConfirm = () => {
     if (handleApply() && !embedded) onClose()
   }
 
+  /** Restore the saved registry in embedded mode or close the standalone editor. */
   const handleCancel = () => {
     if (embedded) {
       const { categories, overrides, entries } = useGlobalResourceTable.getState()
@@ -419,9 +471,17 @@ export function ResourceRegistryPanel({ onClose, embedded }: ResourceRegistryPan
                     const displayCat = edit?.cat ?? cat
                     const displayAsset = edit?.asset ?? asset
 
+                    /**
+                     * Update the pending override category while preserving the current asset text.
+                     * @param v - Category text entered by the user.
+                     */
                     const setEditCat = (v: string) => {
                       setOvEdits(prev => ({ ...prev, [fullId]: { cat: v, asset: displayAsset } }))
                     }
+                    /**
+                     * Update the pending override asset while preserving the current category text.
+                     * @param v - Asset text entered by the user.
+                     */
                     const setEditAsset = (v: string) => {
                       setOvEdits(prev => ({ ...prev, [fullId]: { cat: displayCat, asset: v } }))
                     }

@@ -49,6 +49,11 @@ it('renders labels and suffixes from each resource while edits retain current ro
     onRemove = vi.fn(),
     onRouting = vi.fn(),
     onIoToggle = vi.fn()
+  /**
+   * Render keyed resource rows with controls for testing field values and actions.
+   * @param resources - Resource records to render.
+   * @returns A resource list fixture.
+   */
   const list = (resources: typeof items) => (
     <ResourceDefinitionList
       items={resources}
@@ -69,6 +74,10 @@ it('renders labels and suffixes from each resource while edits retain current ro
     />
   )
   const view = mount(list(items))
+  /**
+   * Assert that the displayed row labels and values follow the supplied resource order.
+   * @param resources - Expected resource records in render order.
+   */
   const checkRows = (resources: typeof items) => {
     const rows = Array.from(document.querySelectorAll('[data-column="label"]')).map(
       cell => cell.parentElement,
@@ -86,6 +95,12 @@ it('renders labels and suffixes from each resource while edits retain current ro
   checkRows(reversed)
   const first = required<HTMLElement>('[data-column="label"]').parentElement
   if (!first) throw new Error('Missing resource row')
+  /**
+   * Find the editable control for a column in the first resource row.
+   * @param column - Column ID used in the DOM.
+   * @returns The corresponding input or button.
+   * @throws Error if the control is missing.
+   */
   const control = (column: string) => {
     const element = first.querySelector<HTMLElement>(
       `[data-column="${column}"] input, [data-column="${column}"] button`,
