@@ -64,15 +64,9 @@ const render = () =>
   mount(
     <RecoverySnapshotsDialog
       request={(action, cancel) => {
-        let accepted = false
-        request(
-          () => {
-            accepted = true
-            action()
-          },
-          reason => cancel?.(reason ?? 'cancelled'),
-        )
-        return accepted ? 'accepted' : 'pending'
+        const accept = vi.fn(action)
+        request(accept, reason => cancel?.(reason ?? 'cancelled'))
+        return accept.mock.calls.length ? 'accepted' : 'pending'
       }}
       getDocumentIdentity={() => identity}
       onApply={onApply}

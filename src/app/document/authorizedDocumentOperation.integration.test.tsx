@@ -804,7 +804,7 @@ it('keeps namespaced resource identity and category units from the recipe editor
   seedRecipe.outputs[0] = { portId: 'out', category: 'item_custom', id: 'ore', amount: 2 }
   delete fixtureValue(fixture.configuration).ports['["t","t"]']
   const source = fixture.nodes.find(node => node.type === 'sourceNode')
-  if (!source || source.type !== 'sourceNode') throw new Error('Missing source fixture')
+  if (!source) throw new Error('Missing source fixture')
   fixtureValue(source.data.ports)[0] = {
     portId: 's',
     category: 'item',

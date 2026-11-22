@@ -111,7 +111,7 @@ it.each(['close', 'escape'] as const)(
     click(button('scenario.calculate'))
     expect(requestCalculation).toHaveBeenCalledOnce()
     const signal = vi.mocked(requestCalculation).mock.calls[0]![1].signal
-    if (!signal) throw new Error('Missing comparison abort signal')
+    expect(signal).toBeDefined()
     expect(signal.aborted).toBe(false)
     expect(button('common.close').disabled).toBe(false)
     if (reason === 'close') click(button('common.close'))

@@ -11,7 +11,7 @@ import { commitMachineLimitBatch, readMachineLimitBatchInput } from './machineLi
 const hooks = vi.hoisted(() => ({
   slots: [] as unknown[],
   cursor: 0,
-  changed: false,
+  stateRevision: 0,
   effects: [] as (() => void)[],
 }))
 const isUpdater = vi.hoisted(
@@ -62,7 +62,7 @@ vi.mock('react', async original => {
         hooks.slots[index],
         (value: unknown) => {
           const next = isUpdater(value) ? value(hooks.slots[index]) : value
-          if (next !== hooks.slots[index]) hooks.changed = true
+          if (next !== hooks.slots[index]) hooks.stateRevision++
           hooks.slots[index] = next
         },
       ]
@@ -118,7 +118,7 @@ const flow = { current: null }
 function render() {
   for (let pass = 0; pass < 8; pass++) {
     hooks.cursor = 0
-    hooks.changed = false
+    const revision = hooks.stateRevision
     const canvas = useCanvasStore.getState()
     const workspace = renderWorkspaceHook({
       nodes: canvas.nodes,
@@ -129,7 +129,7 @@ function render() {
     })
     hooks.effects.splice(0).forEach(effect => effect())
     if (
-      !hooks.changed &&
+      revision === hooks.stateRevision &&
       canvas.nodes === useCanvasStore.getState().nodes &&
       canvas.edges === useCanvasStore.getState().edges
     )

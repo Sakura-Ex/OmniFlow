@@ -217,15 +217,9 @@ const setup = (
        */
       runDocumentOperation: operation =>
         runAuthorizedDocumentOperation((action, cancel) => {
-          let accepted = false
-          requestDocumentEdit(
-            () => {
-              accepted = true
-              action()
-            },
-            () => cancel?.('cancelled'),
-          )
-          return accepted ? 'accepted' : 'pending'
+          const accept = vi.fn(action)
+          requestDocumentEdit(accept, () => cancel?.('cancelled'))
+          return accept.mock.calls.length ? 'accepted' : 'pending'
         }, operation),
     })
     return null
