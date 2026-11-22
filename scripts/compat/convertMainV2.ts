@@ -97,6 +97,7 @@ const mainDocument = z
     domain: z.object({ recipes: identityRecord(z.string(), recipe) }).strict(),
   })
   .strict()
+/** Recipe declaration accepted by the main v2 compatibility importer. */
 type MainRecipe = z.infer<typeof recipe>
 /** Exact compatibility input accepted by this removable tool, outside the application contract. */
 export type MainV2Document = z.infer<typeof mainDocument>
@@ -154,6 +155,7 @@ function convertRecipe(input: MainRecipe): RecipeNodeData {
   const defaults = deriveRecipeTypeUtilities(typeId, parsedParameters)
   const used = new Set<string>()
   const overrides: Record<string, UtilityOverrides> = {}
+  /** Match generated utility ports to legacy resource entries. */
   const utilities = (
     generated: Resource[],
     existing: z.infer<typeof resource>[],
@@ -400,6 +402,7 @@ function migrateMainEdgePorts(
 ): Edge[] {
   return edges.map(item => {
     const issues: string[] = []
+    /** Resolve one legacy edge endpoint against the converted port inventory. */
     const resolve = (
       nodeId: string,
       handle: string | null | undefined,

@@ -19,7 +19,9 @@ import {
 
 const execute = promisify(execFile)
 const directories: string[] = []
+/** Clone the legacy document so each test owns its edits. */
 const main = () => structuredClone(fixture) as MainV2Document
+/** Compile the imported graph using its restored environment and routing. */
 const compile = ({ ui, domain, environment, networkConfiguration }: ParsedCanvasDocument) =>
   compileNetwork({
     nodes: ui.nodes,
