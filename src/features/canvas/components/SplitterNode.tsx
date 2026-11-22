@@ -20,8 +20,7 @@ import { defaultResourceUnit } from '@/common/units/defaults'
 import { buildUnitSuffix } from '@/features/resource-registry/registry.units'
 import { buildResourceId } from '@/common/utils/resourceId'
 import { formatOpExRate } from '@/common/utils/format'
-import { InspectNetworkButton } from '@/features/calculation/components/InspectNetworkButton'
-import { NodeDetails } from './nodes/NodePresentation'
+import { SplitterNodeDetails } from './SplitterNodeDetails'
 import { useSplitterDraft, type SplitterNodeDataWithThroughputs } from './useSplitterDraft'
 
 /**
@@ -77,61 +76,21 @@ export function SplitterNode({ id, data }: NodeProps<SplitterNodeDataWithThrough
    */
   const rate = (value: number | undefined) =>
     value === undefined ? '—' : formatOpExRate(units.fromRate(value, expression, 'rate_per_sec'))
-  const inputRate = data.port_throughputs?.[data.input.portId]
   return (
     <NodeFrame className={styles.node} mode={displayMode}>
       <NodeHeader
         title={t('canvas.splitter')}
         actions={
-          <>
-            <NodeDetails title={t('canvas.splitter')}>
-              <dl>
-                <dt>{t('canvas.resource_id')}</dt>
-                <dd>
-                  {resourceName} · {shown.input.category} / {shown.input.id}
-                </dd>
-                <dt>{t('canvas.throughput_limit')}</dt>
-                <dd>
-                  {shown.capacity === null
-                    ? t('canvas.unlimited')
-                    : `${rate(shown.capacity)} ${suffix}`}
-                </dd>
-                <dt>{t('canvas.actual_flow')}</dt>
-                <dd>
-                  {rate(inputRate)} {suffix}
-                </dd>
-                {data.outputs.map((output, index) => (
-                  <div key={output.portId}>
-                    <dt>
-                      {t('canvas.branch')} {index + 1}
-                    </dt>
-                    <dd>
-                      {Number((output.ratio * 100).toPrecision(12))}% ·{' '}
-                      {rate(data.port_throughputs?.[output.portId])} {suffix}
-                      <br />
-                      {output.portId}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-              <InspectNetworkButton nodeId={id} portId={shown.input.portId} />
-              {data.outputs.map(output => (
-                <div key={output.portId}>
-                  {output.portId} <InspectNetworkButton nodeId={id} portId={output.portId} />
-                </div>
-              ))}
-            </NodeDetails>
-            <button
-              type="button"
-              className={classNames(styles.iconButton, 'nodrag nopan')}
-              aria-label={t('canvas.splitter_settings')}
-              aria-expanded={advanced}
-              title={t('canvas.resource_throughput_limit_and_branches')}
-              onClick={toggleAdvanced}
-            >
-              <Icon name="settings" size={15} />
-            </button>
-          </>
+          <SplitterNodeDetails
+            id={id}
+            data={data}
+            shown={shown}
+            resourceName={resourceName}
+            suffix={suffix}
+            rate={rate}
+            advanced={advanced}
+            onToggleAdvanced={toggleAdvanced}
+          />
         }
       />
       <NodeResourceLayout className={styles.flow}>

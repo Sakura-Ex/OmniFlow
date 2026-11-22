@@ -260,6 +260,31 @@ it('exposes the added branch as a connection source only after saving the draft'
   expect(handle.classList.contains('connecting')).toBe(true)
 })
 
+it('lists resource identity, actual flow and branch ports in the details dialog', () => {
+  mount(<Harness />)
+  click(required(`button[aria-label="${t('canvas.nodeDetails')}"]`))
+  const details = required<HTMLDialogElement>('dialog[open]')
+  expect(details.textContent).toContain('ore · item / ore')
+  expect(details.textContent).toContain(t('canvas.actual_flow'))
+  expect(details.textContent).toContain('left')
+  expect(details.textContent).toContain('right')
+  expect(allocation()).toEqual(initialAllocation)
+})
+
+it('retains the dirty draft when toggling advanced editing off and back on', () => {
+  mount(<Harness />)
+  click(settings())
+  change(weight(1), '30')
+  click(settings())
+  expect(settings().getAttribute('aria-expanded')).toBe('false')
+  expect(document.querySelector(advancedSelector())).toBeNull()
+  expect(weight(1).value).toBe('30')
+  click(settings())
+  expect(document.querySelector(advancedSelector())).not.toBeNull()
+  expect(weight(1).value).toBe('30')
+  expect(allocation()).toEqual(initialAllocation)
+})
+
 it('normalizes the surviving branch on save and restores both allocations with one undo', () => {
   mount(<Harness />)
   click(settings())
