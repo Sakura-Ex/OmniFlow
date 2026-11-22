@@ -35,9 +35,19 @@ afterEach(() =>
 /** Mount the card with distinct installation, operation and throughput results.
  * @param mode - Document display mode before mounting.
  * @param modifiers - Configured modifier instances in pipeline order.
+ * @param data - Verified machine and port results shown on the card.
  * @returns The authoritative recipe installed by the store.
  */
-function mountRecipe(mode: NodeDisplayMode, modifiers: ActiveModifier[] = []) {
+function mountRecipe(
+  mode: NodeDisplayMode,
+  modifiers: ActiveModifier[] = [],
+  data: GraphNodeOf<'recipeNode'>['data'] = {
+    planned_installed: 4,
+    operating_equivalent: 2.5,
+    utilization: 0.625,
+    port_throughputs: { in: 6 },
+  },
+) {
   const recipe = fixtureValue(compilerFixture().recipes.r)
   const saved = useRecipeStore.getState().setRecipe('r', {
     ...recipe,
@@ -50,12 +60,6 @@ function mountRecipe(mode: NodeDisplayMode, modifiers: ActiveModifier[] = []) {
     active_modifiers: modifiers,
   })
   useNodeDisplayStore.getState().restoreMode(mode)
-  const data: GraphNodeOf<'recipeNode'>['data'] = {
-    planned_installed: 4,
-    operating_equivalent: 2.5,
-    utilization: 0.625,
-    port_throughputs: { in: 6 },
-  }
   mount(
     <ReactFlowProvider>
       <DocumentEditProvider value={action => action()}>
@@ -119,6 +123,31 @@ it('shows installation and resource identities in compact mode', () => {
     '',
   )
 })
+
+it.each([
+  [
+    { planned_installed: 0, operating_equivalent: 0, utilization: 0 },
+    'recipeDisplay.installed',
+    '0',
+    '0',
+    '0 %',
+  ],
+  [{ planned_installed: 3 }, 'recipeDisplay.installed', '3', '—', '—'],
+  [{ operating_equivalent: 1.25 }, 'canvas.running', '1.25', '1.25', '—'],
+  [{}, 'recipeDisplay.installed', '—', '—', '—'],
+] as const)(
+  'displays available machine results for %j',
+  (data, label, primary, operating, utilization) => {
+    mountRecipe('detailed', [], data)
+    const summary = required('section[data-density="detailed"]')
+    expect(summary.querySelector('span')?.textContent).toBe(t(label))
+    expect(Array.from(summary.querySelectorAll('strong'), item => item.textContent)).toEqual([
+      primary,
+      operating,
+    ])
+    expect(summary.textContent).toContain(`${t('canvas.utilization')} ${utilization}`)
+  },
+)
 
 it('adds operating count and verified throughput in standard mode', () => {
   mountRecipe('standard')

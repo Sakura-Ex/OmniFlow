@@ -39,7 +39,7 @@ import {
 } from './NodeResource'
 import { PortPolicyBadge } from './PortPolicyBadge'
 import { PortSupplyStatus } from './nodes/PortSupplyStatus'
-import { MachineLimit } from './MachineLimit'
+import { RecipeMachineSummary } from './RecipeMachineSummary'
 import { ModifierBadges, ModifierDetails } from './ModifierBadges'
 
 /**
@@ -367,43 +367,13 @@ function AvailableRecipeNode({
           </>
         }
       />
-      <section className={styles.machineOverview} data-density={mode}>
-        <div className={styles.machineSummary}>
-          <div className={styles.primaryCount}>
-            <span>
-              {data.planned_installed === undefined && data.operating_equivalent !== undefined
-                ? t('canvas.running')
-                : t('recipeDisplay.installed')}
-            </span>
-            <strong>
-              {data.planned_installed !== undefined
-                ? formatCapEx(data.planned_installed)
-                : data.operating_equivalent !== undefined
-                  ? formatMachineExact(data.operating_equivalent)
-                  : '—'}
-            </strong>
-            <small>{t('canvas.machines')}</small>
-          </div>
-          {mode !== 'compact' && (
-            <div className={styles.auxiliaryCount}>
-              {t('canvas.running')}{' '}
-              <strong>
-                {data.operating_equivalent === undefined
-                  ? '—'
-                  : formatMachineExact(data.operating_equivalent)}
-              </strong>
-              {mode === 'detailed' && (
-                <span>
-                  {' '}
-                  · {t('canvas.utilization')}{' '}
-                  {data.utilization == null ? '—' : formatProbability(data.utilization)}
-                </span>
-              )}
-            </div>
-          )}
-          <MachineLimit id={id} />
-        </div>
-      </section>
+      <RecipeMachineSummary
+        id={id}
+        mode={mode}
+        plannedInstalled={data.planned_installed}
+        operatingEquivalent={data.operating_equivalent}
+        utilization={data.utilization}
+      />
       {!payload.eligibility.eligible && (
         <div
           className={styles.warning}
