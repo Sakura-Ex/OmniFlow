@@ -23,10 +23,12 @@ def model(kind: str, size: int) -> dict:
     variables, entries, rhs, row_ids = [], [], [], []
     objective, costs = [], []
     def variable(name, upper=None):
+        """Add a nonnegative variable and return its zero-based column index."""
         col = len(variables)
         variables.append(dict(id=name, lower=0, upper=upper))
         return col
     def row(terms):
+        """Append an equality with a zero right-hand side and sparse column terms."""
         index = len(rhs)
         row_ids.append(f'net:{index}')
         rhs.append(0)
@@ -76,6 +78,7 @@ def peak_memory(pid: int | None = None) -> int | None:
     if os.name == 'nt':
         from ctypes import wintypes
         class Counters(ctypes.Structure):
+            """Map the Windows counters returned by GetProcessMemoryInfo."""
             _fields_ = [('cb', wintypes.DWORD), ('PageFaultCount', wintypes.DWORD),
                         ('PeakWorkingSetSize', ctypes.c_size_t), ('WorkingSetSize', ctypes.c_size_t),
                         ('QuotaPeakPagedPoolUsage', ctypes.c_size_t), ('QuotaPagedPoolUsage', ctypes.c_size_t),
@@ -116,6 +119,7 @@ def hardware() -> dict:
         with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r'HARDWARE\DESCRIPTION\System\CentralProcessor\0') as key:
             result['processor'] = winreg.QueryValueEx(key, 'ProcessorNameString')[0].strip()
         class Memory(ctypes.Structure):
+            """Map the Windows memory status returned by GlobalMemoryStatusEx."""
             _fields_ = [('length', ctypes.c_ulong), ('load', ctypes.c_ulong),
                         *[(name, ctypes.c_ulonglong) for name in
                           ('total_physical', 'available_physical', 'total_page', 'available_page',
@@ -162,6 +166,7 @@ def measure(kind: str, size: int, repeats: int, url: str | None, concurrency: in
     generation_ms = (time.perf_counter() - started) * 1000
     sample(payload, url)
     def run(index):
+        """Measure one sample with its own request ID for concurrent admission."""
         current = dict(payload, request_id=f'{payload["request_id"]}:{index}')
         return sample(current, url)
     if concurrency == 1:
