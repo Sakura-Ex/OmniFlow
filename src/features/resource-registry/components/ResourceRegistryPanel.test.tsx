@@ -312,6 +312,14 @@ it('shows the empty registry draft and removes its last resource only on Apply',
   expect(registry().entries).toEqual({})
 })
 
+it('displays the category identifier for an entry without a registered unit', () => {
+  registry().setEntry('legacy:mod:ore', { displayName: 'Legacy ore' })
+  open()
+  entries()
+  expect(label('legacy')).toBeDefined()
+  expect(alias().value).toBe('Legacy ore')
+})
+
 it.each(['apply', 'cancel'] as const)('retains a cleared alias across tabs before %s', outcome => {
   registry().setEntry(ore, { displayName: 'Raw ore' })
   const close = vi.fn()
