@@ -257,7 +257,7 @@ export function RecipeModifierSection(props: RecipeModifierSectionProps) {
             const name = modifierLabel(modifier)
             const state = {
               ...createDefaultModifierState(active.definition_id),
-              ...(active.uiState ?? {}),
+              ...active.uiState,
             }
             return (
               <SortableModifierCard key={active.instance_id} id={active.instance_id} name={name}>
@@ -302,7 +302,7 @@ export function RecipeModifierSection(props: RecipeModifierSectionProps) {
               if (!modifier) return null
               const state = {
                 ...createDefaultModifierState(dragInstance.definition_id),
-                ...(dragInstance.uiState ?? {}),
+                ...dragInstance.uiState,
               }
               return (
                 <div className={editorStyles.dragPreview}>

@@ -312,11 +312,9 @@ export function ModifierCardShell({
               key={control.key}
               label={label}
               value={numeric}
-              min={(control.min as number) ?? 0}
-              max={(control.max as number) ?? 8}
-              onChange={v => {
-                if (!readOnly) onChange(control.key, v)
-              }}
+              min={control.min ?? 0}
+              max={control.max ?? 8}
+              onChange={v => onChange(control.key, v)}
             />
           )
         }
