@@ -1,24 +1,20 @@
 import { translateDiagnostic } from '@/common/i18n/translateDiagnostic'
-import { categoryDisplayName } from '@/common/i18n/resourceLabels'
 import { t, useTranslation } from '@/common/i18n'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { UnitSystem } from '@/common/units/UnitSystem'
-import { Fragment, useLayoutEffect, useMemo } from 'react'
+import { useLayoutEffect, useMemo } from 'react'
 import { useUpdateNodeInternals, type NodeProps } from 'reactflow'
 import type { RecipeNodeData } from '@/common/types/recipe'
 import type { GraphNodeOf } from '@/common/types/graphNode'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { previewModifierPipeline } from '@/features/modifier/modifier.pipeline'
-import type { ResourceIo } from '@/common/types/resource'
 import { classNames } from '@/common/components/classNames'
 import styles from './RecipeNode.module.css'
-import { groupPortsByCategory } from '../groupPortsByCategory'
 import { resourceGeometrySignature } from '../nodeGeometry'
 import { useNodeDisplayStore } from '@/features/settings/nodeDisplay.store'
-import { NodeFrame, NodeHeader, NodeResourceLayout } from './nodes/NodeFrame'
-import { NodeCategoryHeading } from './NodeResource'
-import { RecipePortRow } from './RecipePortRow'
-import { useRecipeCardPorts, type RecipeCardPort } from './useRecipeCardPorts'
+import { NodeFrame, NodeHeader } from './nodes/NodeFrame'
+import { useRecipeCardPorts } from './useRecipeCardPorts'
+import { RecipePortSections } from './RecipePortSections'
 import { RecipeCoefficients } from './RecipeCoefficients'
 import { RecipeEquipmentDetails } from './RecipeEquipmentDetails'
 import { RecipeMachineSummary } from './RecipeMachineSummary'
@@ -86,37 +82,6 @@ function AvailableRecipeNode({
     ...ports.utilityInputs,
     ...ports.utilityOutputs,
   ]
-  const hasUtilities = payload.utility_inputs.length > 0 || payload.utility_outputs.length > 0
-
-  /**
-   * Render resource ports with their category grouping and handles.
-   * @param resources - Normalized inputs or outputs for the recipe.
-   * @param direction - Direction controlling the presentation and connection handles.
-   * @returns Grouped port list for that direction.
-   */
-  const renderPorts = (resources: RecipeCardPort[], direction: ResourceIo) => (
-    <ul className={styles.ports}>
-      {groupPortsByCategory(resources).map((entry, index, grouped) => {
-        const { portId, definition: category } = entry
-        const previous = grouped[index - 1]
-        const startsCategory = previous && previous.category !== entry.category
-        return (
-          <Fragment key={portId}>
-            {(!previous || startsCategory) && (
-              <NodeCategoryHeading
-                label={categoryDisplayName(category.id, category.displayName)}
-                color={category.themeColor}
-                separated={Boolean(startsCategory)}
-              />
-            )}
-            <RecipePortRow entry={entry} mode={mode} direction={direction} />
-          </Fragment>
-        )
-      })}
-      {!resources.length && <li className={styles.empty}>{t('canvas.none')}</li>}
-    </ul>
-  )
-
   return (
     <NodeFrame className={classNames(styles.card, blocked && styles.blocked)} mode={mode}>
       <RecipeHeader
@@ -146,28 +111,7 @@ function AvailableRecipeNode({
           {translateDiagnostic(payload.eligibility.reasons[0] ?? t('canvas.check_recipe_settings'))}
         </div>
       )}
-      <NodeResourceLayout className={styles.flowGroup}>
-        <section className={styles.inputSection}>
-          <h3>{t('canvas.inputs')}</h3>
-          {renderPorts(ports.inputs, 'input')}
-        </section>
-        <section className={styles.outputSection}>
-          <h3>{t('canvas.outputs')}</h3>
-          {renderPorts(ports.outputs, 'output')}
-        </section>
-      </NodeResourceLayout>
-      {hasUtilities && (
-        <NodeResourceLayout className={classNames(styles.flowGroup, styles.utilities)}>
-          <section className={styles.inputSection}>
-            <h3>{t('canvas.utility_inputs')}</h3>
-            {renderPorts(ports.utilityInputs, 'input')}
-          </section>
-          <section className={styles.outputSection}>
-            <h3>{t('canvas.utility_outputs')}</h3>
-            {renderPorts(ports.utilityOutputs, 'output')}
-          </section>
-        </NodeResourceLayout>
-      )}
+      <RecipePortSections ports={ports} mode={mode} />
     </NodeFrame>
   )
 }
