@@ -23,6 +23,12 @@ export const timeMultiplierModifier: RecipeModifierDefinition = {
       max: 1000,
     },
   ],
+  /**
+   * Scale the current recipe duration by the configured multiplier.
+   * @param ctx - Current duration in seconds.
+   * @param uiState - Modifier settings containing the duration multiplier.
+   * @returns The duration override in seconds.
+   */
   evaluate: (ctx: PipelineContext, uiState: Record<string, unknown>) => {
     const m = Number(uiState.multiplier) || 1.0
     return { durationSeconds: multiplyFinite(ctx.durationSeconds, m, 'Time multiplier duration') }

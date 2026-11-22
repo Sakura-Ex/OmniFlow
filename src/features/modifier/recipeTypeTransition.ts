@@ -14,6 +14,11 @@ export function changeRecipeType(input: RecipeNodeData, recipeTypeId: string): R
   const target = getRecipeTypeDefinition(recipeTypeId)
   const previous = getRecipeTypeDefinition(current.recipe_type_id)
   const oldUtilities = new Set(Object.keys(previous.fixed_utilities).map(key => `utility-${key}`))
+  /**
+   * Keep utility ports that were added independently of the previous recipe type.
+   * @param port - Utility port to inspect.
+   * @returns Whether the port key falls outside the old type's generated utilities.
+   */
   const retainUtility = (port: NonNullable<RecipeNodeData['base_utility_inputs']>[number]) =>
     !oldUtilities.has(port._uid ?? '')
   return ensureRecipeDataShape({
