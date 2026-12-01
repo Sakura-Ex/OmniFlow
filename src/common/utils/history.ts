@@ -19,8 +19,10 @@ interface HistoryOptions<T> {
  * @returns A history controller with atomic commits and observable revision.
  */
 export function createHistory<T>({ capture, restore, limit = 20 }: HistoryOptions<T>) {
-  let past: T[] = [],
-    future: T[] = [],
+  /** A history slot that can hold an undefined snapshot. */
+  type Entry = { snapshot: T }
+  let past: Entry[] = [],
+    future: Entry[] = [],
     revision = 0
   const listeners = new Set<() => void>()
   /** Advance the history revision and notify subscribers. */
@@ -41,8 +43,9 @@ export function createHistory<T>({ capture, restore, limit = 20 }: HistoryOption
    */
   const record = (before: T) => {
     future = []
-    if (!past.length || !equal(past[past.length - 1], before))
-      past = [...past, before].slice(-Math.max(1, limit))
+    const last = past.at(-1)
+    if (!last || !equal(last.snapshot, before))
+      past = [...past, { snapshot: before }].slice(-Math.max(1, limit))
     changed()
   }
   return {
@@ -99,22 +102,22 @@ export function createHistory<T>({ capture, restore, limit = 20 }: HistoryOption
     },
     /** Restore the previous snapshot and move the current state to the redo branch. */
     undo: () => {
-      if (!past.length) return
-      const target = past[past.length - 1],
-        current = capture()
-      restore(target)
+      const target = past.at(-1)
+      if (!target) return
+      const current = capture()
+      restore(target.snapshot)
       past = past.slice(0, -1)
-      future = [current, ...future]
+      future = [{ snapshot: current }, ...future]
       changed()
     },
     /** Restore the next snapshot and move the current state to the undo branch. */
     redo: () => {
-      if (!future.length) return
-      const target = future[0],
-        current = capture()
-      restore(target)
+      const [target] = future
+      if (!target) return
+      const current = capture()
+      restore(target.snapshot)
       future = future.slice(1)
-      past = [...past, current].slice(-Math.max(1, limit))
+      past = [...past, { snapshot: current }].slice(-Math.max(1, limit))
       changed()
     },
   }

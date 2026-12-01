@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest'
+import { assert, expect, it } from 'vitest'
 import { createSaveBaseline, documentKey } from './saveBaseline'
 
 it.each([
@@ -58,12 +58,16 @@ it('acknowledges the captured save snapshot while retaining edits made before sa
     complete = resolve
   })
   const saving = persistence.then(() => baseline.markSaved(pendingSnapshot))
-  current.nodes[0].amount = 2
+  const [currentNode] = current.nodes
+  assert(currentNode, 'Expected a node in the current document')
+  currentNode.amount = 2
   complete()
   await saving
   expect(baseline.isDirty(current)).toBe(true)
   expect(baseline.isDirty(pendingSnapshot)).toBe(false)
-  pendingSnapshot.nodes[0].amount = 3
+  const [savedNode] = pendingSnapshot.nodes
+  assert(savedNode, 'Expected a node in the pending snapshot')
+  savedNode.amount = 3
   expect(baseline.isDirty(pendingSnapshot)).toBe(true)
   expect(baseline.isDirty({ nodes: [{ id: 'a', amount: 1 }] })).toBe(false)
 })

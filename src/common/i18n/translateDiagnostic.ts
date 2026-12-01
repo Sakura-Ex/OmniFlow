@@ -34,8 +34,10 @@ for (const key of keys)
     let cursor = 0
     let expression = ''
     for (const match of template.matchAll(/\{([a-zA-Z]+)\}/g)) {
+      const [, name] = match
+      if (name === undefined) continue
       expression += escapePattern(template.slice(cursor, match.index)) + '(.+?)'
-      names.push(match[1])
+      names.push(name)
       cursor = match.index + match[0].length
     }
     if (!names.length) exact.set(template, key)
@@ -78,15 +80,19 @@ function translate(message: string, language: Locale, depth: number): string {
   for (const { key, pattern, names } of patterns) {
     const match = pattern.exec(message)
     if (!match) continue
-    const values = Object.fromEntries(
-      names.map((name, index) => [
+    const values = new Map<string, string>()
+    for (const [index, name] of names.entries()) {
+      const value = match[index + 1]
+      if (value === undefined) return message
+      values.set(
         name,
-        name === 'detail' || name === 'status'
-          ? translate(match[index + 1], language, depth + 1)
-          : match[index + 1],
-      ]),
+        name === 'detail' || name === 'status' ? translate(value, language, depth + 1) : value,
+      )
+    }
+    return catalog[key].replace(
+      /\{([a-zA-Z]+)\}/g,
+      (placeholder, name: string) => values.get(name) ?? placeholder,
     )
-    return catalog[key].replace(/\{([a-zA-Z]+)\}/g, (_, name: string) => values[name])
   }
 
   // Zod errors retain their paths, codes and input values; only messages are display text.
@@ -129,11 +135,11 @@ function translate(message: string, language: Locale, depth: number): string {
       .split('; ')
       .map(part => translate(part, language, depth + 1))
       .join('; ')
-  const located = /^(.*?)(: |：)(.+)$/.exec(message)
-  if (located) {
-    const detail = translate(located[3], language, depth + 1)
-    const prefix = translate(located[1], language, depth + 1)
-    if (detail !== located[3] || prefix !== located[1]) return `${prefix}: ${detail}`
+  const [, rawPrefix, , rawDetail] = /^(.*?)(: |：)(.+)$/.exec(message) ?? []
+  if (rawPrefix !== undefined && rawDetail !== undefined) {
+    const detail = translate(rawDetail, language, depth + 1)
+    const prefix = translate(rawPrefix, language, depth + 1)
+    if (detail !== rawDetail || prefix !== rawPrefix) return `${prefix}: ${detail}`
   }
   return message.replace(
     /^(.*?) — (.+)$/,

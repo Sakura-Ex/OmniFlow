@@ -154,16 +154,6 @@
       "count": 14
     }
   },
-  "src/common/components/Combobox.test.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
-    }
-  },
-  "src/common/types/lp.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 17
-    }
-  },
   "src/features/calculation/batchMachineLimits.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3

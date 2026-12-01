@@ -36,11 +36,11 @@ export function nextComboboxOption(
   current: number,
   direction: 1 | -1,
 ): number {
-  if (!options.some(option => !option.disabled)) return -1
   let index = current < 0 ? (direction === 1 ? -1 : 0) : current
   for (let count = 0; count < options.length; count++) {
     index = (index + direction + options.length) % options.length
-    if (!options[index].disabled) return index
+    const option = options[index]
+    if (option && !option.disabled) return index
   }
   return -1
 }

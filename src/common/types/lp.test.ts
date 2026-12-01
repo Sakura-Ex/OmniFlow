@@ -1,6 +1,7 @@
+import { fixtureValue } from '../../../fixtures/assertions'
 import modelJson from '../../../fixtures/lp/models.json?raw'
 import responseJson from '../../../fixtures/lp/responses.json?raw'
-import { describe, expect, it } from 'vitest'
+import { assert, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { LPRequestSchema, LPResponseSchema } from '@/common/types/lp'
 import type { LPRequest, LPResponse } from '@/common/types/lp'
@@ -25,12 +26,12 @@ const responses = z
  * Clone the solver request fixture for independent mutation.
  * @returns Deep copy of the solver request.
  */
-const requestFixture = () => structuredClone(models[0].request)
+const requestFixture = () => structuredClone(fixtureValue(models[0]).request)
 /**
  * Clone the solver response fixture for independent mutation.
  * @returns Deep copy of the solver response.
  */
-const responseFixture = () => structuredClone(responses[0].response)
+const responseFixture = () => structuredClone(fixtureValue(responses[0]).response)
 
 describe('cross-language sparse LP fixtures', () => {
   it.each(models)('$id is accepted by the versioned TypeScript request schema', ({ request }) => {
@@ -42,14 +43,16 @@ describe('cross-language sparse LP fixtures', () => {
   })
 
   it.each(models)('$id agrees with the mathematical expected solution', ({ id, expected }) => {
-    const result = responses.find(item => item.id === id)!.response
+    const result = fixtureValue(responses.find(item => item.id === id)).response
     expect(result.status).toBe(expected.status)
     expect(result.objective_results.map(item => item.objective_id)).toEqual(expected.objective_ids)
     if (expected.values === null) expect(result.solution).toBeNull()
     else {
-      expect(result.solution!.values).toHaveLength(expected.values.length)
+      const { solution } = result
+      assert(solution !== null, 'Expected a solution for ' + id)
+      expect(solution.values).toHaveLength(expected.values.length)
       expected.values.forEach((value, i) =>
-        expect(result.solution!.values[i]).toBeCloseTo(value, 8),
+        expect(fixtureValue(solution.values[i])).toBeCloseTo(value, 8),
       )
     }
   })
@@ -68,21 +71,26 @@ describe('cross-language sparse LP fixtures', () => {
   })
 
   it('T21 retains a feasible first-layer solution with lock residual evidence', () => {
-    const result = responses.find(item => item.id === 'T21-verified-first-layer-timeout')!.response
+    const result = fixtureValue(
+      responses.find(item => item.id === 'T21-verified-first-layer-timeout'),
+    ).response
     expect(result.status).toBe('limit_reached')
-    expect(result.solution!.values).toEqual([20000, 1])
+    const { solution } = result
+    assert(solution !== null, 'Expected the verified first-layer solution')
+    expect(solution.values).toEqual([20000, 1])
     expect(result.objective_results.map(stage => stage.proven_optimal)).toEqual([true, false])
     expect(
-      result.solution!.feasibility.row_residuals.some(
-        row => row.kind === 'objective_lock' && row.passed,
-      ),
+      solution.feasibility.row_residuals.some(row => row.kind === 'objective_lock' && row.passed),
     ).toBe(true)
   })
 })
 
 describe('LP model validation before transport', () => {
   const invalid: Array<[string, (request: LPRequest) => void]> = [
-    ['duplicate variable identity', request => request.variables.push({ ...request.variables[0] })],
+    [
+      'duplicate variable identity',
+      request => request.variables.push({ ...fixtureValue(request.variables[0]) }),
+    ],
     [
       'duplicate row identity',
       request => {
@@ -92,26 +100,26 @@ describe('LP model validation before transport', () => {
     [
       'duplicate objective identity',
       request => {
-        request.objectives[0].id = 'delivery-first'
+        fixtureValue(request.objectives[0]).id = 'delivery-first'
       },
     ],
     [
       'ambiguous priority',
       request => {
-        request.objectives[0].priority = 10
+        fixtureValue(request.objectives[0]).priority = 10
       },
     ],
     [
       'inverted bounds',
       request => {
-        request.variables[0].lower = 2
-        request.variables[0].upper = 1
+        fixtureValue(request.variables[0]).lower = 2
+        fixtureValue(request.variables[0]).upper = 1
       },
     ],
     [
       'infinite bound',
       request => {
-        request.variables[0].upper = Infinity
+        fixtureValue(request.variables[0]).upper = Infinity
       },
     ],
     [
@@ -123,57 +131,57 @@ describe('LP model validation before transport', () => {
     [
       'negative sparse index',
       request => {
-        request.equalities.entries[0].col = -1
+        fixtureValue(request.equalities.entries[0]).col = -1
       },
     ],
     [
       'fractional sparse index',
       request => {
-        request.equalities.entries[0].col = 0.5
+        fixtureValue(request.equalities.entries[0]).col = 0.5
       },
     ],
     [
       'unknown sparse column',
       request => {
-        request.equalities.entries[0].col = 2
+        fixtureValue(request.equalities.entries[0]).col = 2
       },
     ],
     [
       'unknown sparse row',
       request => {
-        request.equalities.entries[0].row = 1
+        fixtureValue(request.equalities.entries[0]).row = 1
       },
     ],
     [
       'nonfinite coefficient',
       request => {
-        request.equalities.entries[0].value = NaN
+        fixtureValue(request.equalities.entries[0]).value = NaN
       },
     ],
     [
       'unknown objective column',
       request => {
-        request.objectives[0].coefficients[0].col = 2
+        fixtureValue(fixtureValue(request.objectives[0]).coefficients[0]).col = 2
       },
     ],
     [
       'invalid normalization',
       request => {
-        request.objectives[0].normalization_scale = 0
+        fixtureValue(request.objectives[0]).normalization_scale = 0
       },
     ],
     [
       'normalization overflow',
       request => {
-        request.objectives[0].coefficients[0].value = 1e308
-        request.objectives[0].normalization_scale = 1e-308
+        fixtureValue(fixtureValue(request.objectives[0]).coefficients[0]).value = 1e308
+        fixtureValue(request.objectives[0]).normalization_scale = 1e-308
       },
     ],
     [
       'normalization underflow',
       request => {
-        request.objectives[0].coefficients[0].value = 1e-308
-        request.objectives[0].normalization_scale = 1e308
+        fixtureValue(fixtureValue(request.objectives[0]).coefficients[0]).value = 1e-308
+        fixtureValue(request.objectives[0]).normalization_scale = 1e308
       },
     ],
     [
@@ -188,7 +196,7 @@ describe('LP model validation before transport', () => {
     [
       'negative tolerance',
       request => {
-        request.objectives[0].abs_tolerance = -1
+        fixtureValue(request.objectives[0]).abs_tolerance = -1
       },
     ],
     [
@@ -262,8 +270,8 @@ describe('LP model validation before transport', () => {
         },
       ]
       const result = LPRequestSchema.safeParse(request)
-      expect(result.success).toBe(false)
-      expect(result.error?.issues).toEqual([{ code: 'custom', message, path }])
+      assert(!result.success, 'Expected LP request validation to fail')
+      expect(result.error.issues).toEqual([{ code: 'custom', message, path }])
     },
   )
 
@@ -290,37 +298,43 @@ describe('LP response validation before consumption', () => {
     [
       'nonfinite solution',
       response => {
-        response.solution!.values[0] = Infinity
+        const { solution } = response
+        assert(solution !== null, 'Expected a solution in the response fixture')
+        solution.values[0] = Infinity
       },
     ],
     [
       'nonfinite objective',
       response => {
-        response.objective_results[0].value = NaN
+        fixtureValue(response.objective_results[0]).value = NaN
       },
     ],
     [
       'nonfinite normalized objective',
       response => {
-        response.objective_results[0].normalized_value = Infinity
+        fixtureValue(response.objective_results[0]).normalized_value = Infinity
       },
     ],
     [
       'nonfinite lock',
       response => {
-        response.objective_results[0].lock_upper = Infinity
+        fixtureValue(response.objective_results[0]).lock_upper = Infinity
       },
     ],
     [
       'nonfinite residual',
       response => {
-        response.solution!.feasibility.row_residuals[0].residual = NaN
+        const { solution } = response
+        assert(solution !== null, 'Expected a solution in the response fixture')
+        fixtureValue(solution.feasibility.row_residuals[0]).residual = NaN
       },
     ],
     [
       'nonfinite bound slack',
       response => {
-        response.solution!.feasibility.bound_slacks[0].upper_slack = Infinity
+        const { solution } = response
+        assert(solution !== null, 'Expected a solution in the response fixture')
+        fixtureValue(solution.feasibility.bound_slacks[0]).upper_slack = Infinity
       },
     ],
     [
@@ -332,7 +346,9 @@ describe('LP response validation before consumption', () => {
     [
       'unverified solution',
       response => {
-        response.solution!.feasibility.passed = false
+        const { solution } = response
+        assert(solution !== null, 'Expected a solution in the response fixture')
+        solution.feasibility.passed = false
       },
     ],
     [
@@ -344,61 +360,73 @@ describe('LP response validation before consumption', () => {
     [
       'unproven stage',
       response => {
-        response.objective_results[0].proven_optimal = false
+        fixtureValue(response.objective_results[0]).proven_optimal = false
       },
     ],
     [
       'contradictory stage status',
       response => {
-        response.objective_results[0].status = 'solver_error'
+        fixtureValue(response.objective_results[0]).status = 'solver_error'
       },
     ],
     [
       'missing objective value',
       response => {
-        response.objective_results[0].value = null
+        fixtureValue(response.objective_results[0]).value = null
       },
     ],
     [
       'missing stage evidence',
       response => {
-        response.objective_results[0].feasibility = null
+        fixtureValue(response.objective_results[0]).feasibility = null
       },
     ],
     [
       'missing variable value',
       response => {
-        response.solution!.values.pop()
+        const { solution } = response
+        assert(solution !== null, 'Expected a solution in the response fixture')
+        solution.values.pop()
       },
     ],
     [
       'duplicate variable identity',
       response => {
-        response.solution!.variable_ids[1] = response.solution!.variable_ids[0]
+        const { solution } = response
+        assert(solution !== null, 'Expected a solution in the response fixture')
+        solution.variable_ids[1] = fixtureValue(solution.variable_ids[0])
       },
     ],
     [
       'misaligned evidence',
       response => {
-        response.solution!.feasibility.bound_slacks[0].value = -100
+        const { solution } = response
+        assert(solution !== null, 'Expected a solution in the response fixture')
+        fixtureValue(solution.feasibility.bound_slacks[0]).value = -100
       },
     ],
     [
       'contradictory row evidence',
       response => {
-        response.solution!.feasibility.row_residuals[0].passed = false
+        const { solution } = response
+        assert(solution !== null, 'Expected a solution in the response fixture')
+        fixtureValue(solution.feasibility.row_residuals[0]).passed = false
       },
     ],
     [
       'contradictory violation',
       response => {
-        response.solution!.feasibility.row_residuals[0].violation = 100
+        const { solution } = response
+        assert(solution !== null, 'Expected a solution in the response fixture')
+        fixtureValue(solution.feasibility.row_residuals[0]).violation = 100
       },
     ],
     [
       'contradictory maximum violation',
       response => {
-        response.solution!.feasibility.max_violation = 100
+        const { solution } = response
+        assert(solution !== null, 'Expected a solution in the response fixture')
+        solution.feasibility.max_violation = 100
       },
     ],
     [

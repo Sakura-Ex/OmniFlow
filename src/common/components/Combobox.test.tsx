@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { expect, it, vi } from 'vitest'
+import { assert, expect, it, vi } from 'vitest'
 import { act, useState } from 'react'
 import { button, change, click, key, mount, required } from '../../../tests/helpers/reactDom'
 import { Combobox } from './Combobox'
@@ -37,11 +37,11 @@ it.each(['dialog', 'popover', 'outside'])(
     expect(popup.parentElement).toBe(scope === 'outside' ? document.body : host)
     click(required<HTMLElement>('[role=option][aria-disabled=true]'))
     expect(onChange).not.toHaveBeenCalled()
-    click(
-      Array.from(document.querySelectorAll<HTMLElement>('[role=option]')).find(
-        item => item.textContent === 'Supplier',
-      )!,
+    const supplier = Array.from(document.querySelectorAll<HTMLElement>('[role=option]')).find(
+      item => item.textContent === 'Supplier',
     )
+    assert(supplier, 'Expected the supplier option')
+    click(supplier)
     expect(onChange).toHaveBeenCalledExactlyOnceWith('supplier')
     expect(document.querySelector('[role=listbox]')).toBeNull()
   },
@@ -103,9 +103,12 @@ it('restores custom drafts with Escape, closes on outside pointer and removes li
   void act(() => button('Outside').dispatchEvent(new Event('pointerdown', { bubbles: true })))
   expect(input.getAttribute('aria-expanded')).toBe('false')
   click(input)
-  const pointer = add.mock.calls.filter(([name]) => name === 'pointerdown').at(-1)!
-  const resize = windowAdd.mock.calls.filter(([name]) => name === 'resize').at(-1)!
-  const scroll = windowAdd.mock.calls.filter(([name]) => name === 'scroll').at(-1)!
+  const pointer = add.mock.calls.filter(([name]) => name === 'pointerdown').at(-1)
+  const resize = windowAdd.mock.calls.filter(([name]) => name === 'resize').at(-1)
+  const scroll = windowAdd.mock.calls.filter(([name]) => name === 'scroll').at(-1)
+  assert(pointer, 'Expected a pointerdown listener')
+  assert(resize, 'Expected a resize listener')
+  assert(scroll, 'Expected a scroll listener')
   remove.mockClear()
   windowRemove.mockClear()
   root.unmount()

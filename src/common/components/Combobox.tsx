@@ -65,10 +65,9 @@ export function Combobox(props: ComboboxProps) {
   const selected = options.find(option => option.value === value)
   const text = query ?? selected?.label ?? value
   const expanded = open && !disabled
+  const activeOption = visible[active]
   const activeId =
-    expanded && active >= 0 && active < visible.length && !visible[active].disabled
-      ? `${listId}-${active}`
-      : undefined
+    expanded && activeOption && !activeOption.disabled ? `${listId}-${active}` : undefined
 
   useLayoutEffect(() => {
     if (selectionCommitted.current) {

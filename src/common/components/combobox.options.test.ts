@@ -1,19 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { filterComboboxOptions, nextComboboxOption } from './combobox.options'
 
-const options = [
-  { value: 'gt_eu', label: '格雷电力' },
-  { value: 'rf', label: 'RF Energy', disabled: true },
-  { value: 'steam', label: 'Steam' },
-]
+const gregTech = { value: 'gt_eu', label: '格雷电力' }
+const rfEnergy = { value: 'rf', label: 'RF Energy', disabled: true }
+const options = [gregTech, rfEnergy, { value: 'steam', label: 'Steam' }]
 
 describe('combobox candidate selection', () => {
   it('searches both visible labels and identifiers without changing enum values', () => {
-    expect(filterComboboxOptions(options, ' 格雷 ')).toEqual([options[0]])
-    expect(filterComboboxOptions(options, 'GT_EU')).toEqual([options[0]])
-    expect(filterComboboxOptions(options, 'energy')).toEqual([options[1]])
+    expect(filterComboboxOptions(options, ' 格雷 ')).toEqual([gregTech])
+    expect(filterComboboxOptions(options, 'GT_EU')).toEqual([gregTech])
+    expect(filterComboboxOptions(options, 'energy')).toEqual([rfEnergy])
     expect(filterComboboxOptions(options, 'unknown')).toEqual([])
-    expect(options[0].value).toBe('gt_eu')
+    expect(gregTech.value).toBe('gt_eu')
   })
   it('wraps arrow navigation and skips disabled candidates', () => {
     expect(nextComboboxOption(options, -1, 1)).toBe(0)
