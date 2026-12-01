@@ -58,7 +58,8 @@ export function PanelTabs<T extends string>(props: PanelTabsProps<T>) {
               else return
               event.preventDefault()
               event.stopPropagation()
-              document.getElementById(`${id}-tab-${enabled[next].value}`)?.focus()
+              const destination = enabled[next]
+              if (destination) document.getElementById(`${id}-tab-${destination.value}`)?.focus()
             }}
           >
             {item.label}

@@ -74,9 +74,11 @@ export function commitModifierAddition(
     if (!result.ok) return result
     let edges = input.edges
     for (const [id, recipe] of Object.entries(result.recipes)) {
+      const previous = input.recipes[id]
+      if (previous === undefined) return { ok: false, reason: 'stale' }
       edges = disconnectNewGlobalPorts(
         id,
-        editableRoutingPorts('recipeNode', input.recipes[id]),
+        editableRoutingPorts('recipeNode', previous),
         editableRoutingPorts('recipeNode', recipe),
         edges,
       )

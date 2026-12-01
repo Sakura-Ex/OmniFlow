@@ -155,7 +155,7 @@ export function useWorkspace({
   useEffect(() => {
     if (!panels.properties || selection === target.selection) return
     const [ids, edgeIds] = JSON.parse(selection) as [string[], string[]]
-    const id = ids.length === 1 && edgeIds.length === 0 ? ids[0] : null
+    const id = ids.length === 1 && edgeIds.length === 0 ? (ids[0] ?? null) : null
     // ReactFlow has already changed live selection. Keep the accepted editor's
     // targets current while it saves/discards, including repeated pending events.
     restoreSelection(target.selection)

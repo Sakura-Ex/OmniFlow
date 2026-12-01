@@ -108,8 +108,10 @@ export function WorkspaceProperties(props: WorkspacePropertiesProps) {
    * @returns Display label for the selected node.
    */
   const nodeName = (item: Node): string => {
-    if (item.type === 'recipeNode' && recipes[item.id]?.machine_name)
-      return recipes[item.id].machine_name
+    if (item.type === 'recipeNode') {
+      const name = recipes[item.id]?.machine_name
+      if (name) return name
+    }
     if (typeof item.data.label === 'string' && item.data.label.trim()) return item.data.label
     const resources: unknown[] =
       item.type === 'splitterNode'

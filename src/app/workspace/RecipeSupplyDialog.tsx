@@ -161,7 +161,7 @@ export function RecipeSupplyDialog({
       if (!entry) throw new Error(t('library.outdatedSelection'))
       const result = previewRecipeSupply(entry, address, getPosition(), adoptTicks)
       setPreview(result)
-      setOutput(result.outputs.length === 1 ? result.outputs[0].portId : '')
+      setOutput(result.outputs.length === 1 ? (result.outputs[0]?.portId ?? '') : '')
     })
   /**
    * Connect the chosen plan output to the target port and insert the plan.
