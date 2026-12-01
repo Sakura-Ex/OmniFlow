@@ -58,6 +58,24 @@ it('discards the abandoned redo branch when editing after undo', () => {
   expect(read().value).toBe('A')
 })
 
+it('coalesces repeated undefined snapshots while preserving undo and redo', () => {
+  let document: string | undefined
+  const history = createHistory({
+    capture: () => document,
+    restore: snapshot => {
+      document = snapshot
+    },
+  })
+  history.takeSnapshot()
+  history.takeSnapshot()
+  document = 'edited'
+  history.undo()
+  expect(document).toBeUndefined()
+  expect(history.canUndo()).toBe(false)
+  history.redo()
+  expect(document).toBe('edited')
+})
+
 it('preserves redo and emits no change when a commit makes no semantic edit', () => {
   const { history, edit, read } = setup()
   edit('B')

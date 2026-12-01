@@ -102,5 +102,6 @@ export function getUtilityDefForResource(
     ? resource._uid.slice('utility-'.length)
     : undefined
   const definitions = getRecipeTypeDefinition(recipeTypeId).fixed_utilities
-  return key && Object.hasOwn(definitions, key) ? (definitions[key] ?? null) : null
+  const definition = key && Object.hasOwn(definitions, key) ? definitions[key] : undefined
+  return definition ?? null
 }

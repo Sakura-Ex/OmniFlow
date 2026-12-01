@@ -74,7 +74,7 @@ export class Unit {
    */
   withPrefix(prefixId: string): Unit {
     const [factor] = this.expression
-    if (this.expression.length !== 1 || !factor || factor.exponent !== 1)
+    if (!factor || this.expression.length !== 1 || factor.exponent !== 1)
       throw new Error('Prefix requires a single unit')
     return new Unit(this.registry, [{ ...factor, prefixId }])
   }

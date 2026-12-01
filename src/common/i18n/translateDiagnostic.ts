@@ -2,7 +2,7 @@ import { getLocale, type Locale } from './index'
 import { domainEn, domainZhCN, type DomainMessageKey } from './domainMessages'
 
 /** One bidirectional diagnostic template matcher. */
-type MessagePattern = { key: DomainMessageKey; pattern: RegExp; names: string[] }
+type MessagePattern = { key: DomainMessageKey; pattern: RegExp }
 /** A file warning retains the edge identity independently of any display delimiters it contains. */
 type EdgeRepairWarning = { key: 'domain.migrationEdge'; value: string; detail: string }
 
@@ -15,6 +15,7 @@ const escapePattern = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\
 const keys = Object.keys(domainZhCN) as DomainMessageKey[]
 const exact = new Map<string, DomainMessageKey>()
 const patterns: MessagePattern[] = []
+const placeholder = /\{[a-zA-Z]+\}/g
 
 // These are presentation aliases only; response status fields remain unchanged.
 for (const [source, key] of Object.entries({
@@ -30,21 +31,23 @@ for (const [source, key] of Object.entries({
 for (const key of keys)
   for (const catalog of [domainZhCN, domainEn]) {
     const template = catalog[key]
-    const names: string[] = []
     let cursor = 0
     let expression = ''
-    for (const match of template.matchAll(/\{([a-zA-Z]+)\}/g)) {
-      const [, name] = match
-      if (name === undefined) continue
-      expression += escapePattern(template.slice(cursor, match.index)) + '(.+?)'
-      names.push(name)
+    for (const match of template.matchAll(placeholder)) {
+      const name = match[0].slice(1, -1)
+      // The offset distinguishes repeated fields while preserving capture order.
+      expression +=
+        escapePattern(template.slice(cursor, match.index)) +
+        '(?<' +
+        name +
+        cursor.toString() +
+        '>.+?)'
       cursor = match.index + match[0].length
     }
-    if (!names.length) exact.set(template, key)
+    if (cursor === 0) exact.set(template, key)
     else
       patterns.push({
         key,
-        names,
         pattern: new RegExp('^' + expression + escapePattern(template.slice(cursor)) + '$'),
       })
   }
@@ -77,22 +80,21 @@ function translate(message: string, language: Locale, depth: number): string {
   const catalog = language === 'en' ? domainEn : domainZhCN
   const key = exact.get(message)
   if (key) return catalog[key]
-  for (const { key, pattern, names } of patterns) {
-    const match = pattern.exec(message)
-    if (!match) continue
+  for (const { key, pattern } of patterns) {
+    const groups = pattern.exec(message)?.groups
+    if (!groups) continue
     const values = new Map<string, string>()
-    for (const [index, name] of names.entries()) {
-      const value = match[index + 1]
-      if (value === undefined) return message
+    for (const [group, value] of Object.entries(groups)) {
+      const name = group.replace(/\d+$/, '')
       values.set(
-        name,
+        '{' + name + '}',
         name === 'detail' || name === 'status' ? translate(value, language, depth + 1) : value,
       )
     }
-    return catalog[key].replace(
-      /\{([a-zA-Z]+)\}/g,
-      (placeholder, name: string) => values.get(name) ?? placeholder,
-    )
+    return catalog[key]
+      .split(/(\{[a-zA-Z]+\})/g)
+      .map(part => values.get(part) ?? part)
+      .join('')
   }
 
   // Zod errors retain their paths, codes and input values; only messages are display text.

@@ -1,6 +1,6 @@
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { UnitEnvironment, UnitSystem, Quantity } from './UnitSystem'
+import { Unit, UnitEnvironment, UnitSystem, Quantity } from './UnitSystem'
 import { DEFAULT_UNIT_ENVIRONMENT, DEFAULT_UNIT_SNAPSHOT, legacyUnit } from './defaults'
 
 const units = new UnitSystem(DEFAULT_UNIT_SNAPSHOT)
@@ -15,6 +15,13 @@ describe('composable unit algebra', () => {
     expect(Quantity.of(1, kg).add(Quantity.of(500, g)).value).toBe(1.5)
     expect(Quantity.of(1, kg).subtract(Quantity.of(500, g)).value).toBe(0.5)
   })
+  it.each([new Unit(units.registry, []), g.multiply(s), g.pow(2)])(
+    'rejects prefixes on %s',
+    unit => {
+      expect(() => unit.withPrefix('k')).toThrow('Prefix requires a single unit')
+    },
+  )
+
   it('composes quotients, powers and cancellations', () => {
     expect(Quantity.of(10, m.divide(s)).multiply(Quantity.of(3, s)).to(m).value).toBe(30)
     expect(m.divide(s.pow(2)).multiply(s).conversionScale(m.divide(s))).toBe(1)
