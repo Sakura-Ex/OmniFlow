@@ -1,7 +1,8 @@
-import type { UnitExpression, UnitSnapshot } from '@/common/types/units'
+import type { UnitExpression } from '@/common/types/units'
+import { UnitEnvironment } from './UnitSystem'
 
 /** Explicit game mappings; mB is an independent atom unless a game declares a relation. */
-export const DEFAULT_UNIT_SNAPSHOT: UnitSnapshot = {
+export const DEFAULT_UNIT_ENVIRONMENT = new UnitEnvironment({
   ticksPerSecond: 20,
   prefixes: [
     { id: 'k', symbol: 'k', scale: 1000 },
@@ -26,7 +27,10 @@ export const DEFAULT_UNIT_SNAPSHOT: UnitSnapshot = {
       ],
     },
   ],
-}
+})
+
+/** Built-in environment with its original serialized identity. */
+export const DEFAULT_UNIT_SNAPSHOT = DEFAULT_UNIT_ENVIRONMENT.snapshot
 
 /**
  * Migrate exact known labels only, preserving unknown labels as separate atoms.

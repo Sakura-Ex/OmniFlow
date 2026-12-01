@@ -4,142 +4,16 @@ import {
   powIntegerFinite,
   sumFinite,
 } from '@/common/numeric/finiteArithmetic'
-import type {
-  UnitDefinition,
-  UnitExpression,
-  PrefixDefinition,
-  UnitSnapshot,
-} from '@/common/types/units'
+import type { UnitExpression, UnitSnapshot } from '@/common/types/units'
+import { finite, freezeUnitData, positive, UnitRegistry, type NormalizedUnit } from './UnitRegistry'
 
-/**
- * Reject invalid physical values at the unit boundary.
- * @returns The validated finite value.
- * @param value - Numeric value to validate or convert.
- */
-export function finite(value: number): number {
-  if (!Number.isFinite(value)) throw new Error('Quantity must be finite')
-  return value
-}
+export { finite, positive, UnitRegistry } from './UnitRegistry'
 
-/**
- * Reject zero and negative durations, scales and TPS.
- * @returns The validated positive value.
- * @param value - Numeric value to validate or convert.
- */
-export function positive(value: number): number {
-  if (finite(value) <= 0) throw new Error('Value must be positive')
-  return value
-}
-
-/** Immutable canonical multiplier and atomic dimension map. */
-interface NormalizedUnit {
-  scale: number
-  dimensions: Readonly<Record<string, number>>
-}
-
-/** Registry owns expansion and all conversion rules. */
-export class UnitRegistry {
-  readonly definitions: readonly UnitDefinition[]
-  readonly prefixes: readonly PrefixDefinition[]
-
-  /** Build a validated immutable registry.
-   * @param definitions - Atomic and explicitly derived unit definitions.
-   * @param prefixes - Independently registered scale prefixes.
-   */
-  constructor(definitions: readonly UnitDefinition[], prefixes: readonly PrefixDefinition[]) {
-    this.definitions = Object.freeze(
-      structuredClone(definitions).map(d =>
-        Object.freeze({
-          ...d,
-          derived: d.derived && Object.freeze(d.derived.map(f => Object.freeze(f))),
-        }),
-      ),
-    )
-    this.prefixes = Object.freeze(structuredClone(prefixes).map(p => Object.freeze(p)))
-    for (const rows of [this.definitions, this.prefixes]) {
-      if (new Set(rows.map(r => r.id)).size !== rows.length)
-        throw new Error('Duplicate unit/prefix identity')
-      if (rows.some(r => !r.id)) throw new Error('Empty unit/prefix identity')
-    }
-    this.prefixes.forEach(p => positive(p.scale))
-    this.definitions.forEach(d => {
-      positive(d.scale ?? 1)
-      finite(d.offset ?? 0)
-      this.normalize([{ baseUnitId: d.id, exponent: 1 }], [], true)
-    })
-    Object.freeze(this)
-  }
-
-  /** Resolve an expression's base unit in this registry snapshot.
-   * @param id - Unit definition identity.
-   * @returns Registered unit definition.
-   */
-  definition(id: string): UnitDefinition {
-    const definition = this.definitions.find(unit => unit.id === id)
-    if (!definition) throw new Error(`Unknown unit: ${id}`)
-    return definition
-  }
-
-  /** Expand and sort a unit product without losing its multiplier.
-   * @param expression - Structured factors to normalize.
-   * @param ancestors - Definition identities visited during expansion.
-   * @param allowOffset - Allow a definition-only validation of affine units.
-   * @returns Canonical multiplier and atomic exponents.
-   */
-  normalize(
-    expression: UnitExpression,
-    ancestors: string[] = [],
-    allowOffset = false,
-  ): NormalizedUnit {
-    let scale = 1
-    const dimensions: Record<string, number> = {}
-    Object.setPrototypeOf(dimensions, null)
-    for (const factor of expression) {
-      if (!Number.isSafeInteger(factor.exponent)) throw new Error('Unit powers must be integers')
-      const def = this.definition(factor.baseUnitId)
-      if (ancestors.includes(def.id)) throw new Error(`Cyclic unit definition: ${def.id}`)
-      if (def.offset && !allowOffset)
-        throw new Error('Affine absolute units cannot participate in linear algebra')
-      const prefix =
-        factor.prefixId === undefined
-          ? undefined
-          : this.prefixes.find(p => p.id === factor.prefixId)
-      if (factor.prefixId !== undefined && !prefix)
-        throw new Error(`Unknown prefix: ${factor.prefixId}`)
-      const expanded = def.derived
-        ? this.normalize(def.derived, [...ancestors, def.id])
-        : { scale: 1, dimensions: { [def.id]: 1 } }
-      scale = multiplyFinite(
-        scale,
-        powIntegerFinite(
-          multiplyFinite(
-            multiplyFinite(def.scale ?? 1, prefix?.scale ?? 1, `Unit ${def.id} prefix`),
-            expanded.scale,
-            `Unit ${def.id} scale`,
-          ),
-          factor.exponent,
-          `Unit ${def.id} power`,
-        ),
-        `Unit ${def.id} product`,
-      )
-      for (const [id, exponent] of Object.entries(expanded.dimensions)) {
-        dimensions[id] = (dimensions[id] ?? 0) + exponent * factor.exponent
-        if (!Number.isSafeInteger(dimensions[id])) throw new Error('Unit power overflow')
-      }
-    }
-    return {
-      scale,
-      dimensions: Object.fromEntries(
-        Object.entries(dimensions)
-          .filter(([, e]) => e !== 0)
-          .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
-      ),
-    }
-  }
-}
+const validatedSystems = new WeakMap<UnitSnapshot, UnitSystem>()
 
 /** Immutable structured unit expression tied to a registry snapshot. */
 export class Unit {
+  readonly #normalized: NormalizedUnit
   readonly expression: UnitExpression
 
   readonly registry: UnitRegistry
@@ -150,9 +24,19 @@ export class Unit {
    */
   constructor(registry: UnitRegistry, expression: UnitExpression) {
     this.registry = registry
-    registry.normalize(expression)
     this.expression = Object.freeze(expression.map(f => Object.freeze({ ...f })))
+    this.#normalized = registry.normalize(this.expression)
     Object.freeze(this)
+  }
+
+  /** @returns The validated multiplier to canonical units. */
+  get canonicalScale(): number {
+    return this.#normalized.scale
+  }
+
+  /** @returns The immutable dimensions already validated for this expression. */
+  get dimensions(): Readonly<Record<string, number>> {
+    return Object.freeze(this.#normalized.dimensions)
   }
 
   /** Combine two products from the same registry.
@@ -208,8 +92,8 @@ export class Unit {
    */
   conversionScale(other: Unit): number {
     this.assertRegistry(other)
-    const a = this.registry.normalize(this.expression)
-    const b = this.registry.normalize(other.expression)
+    const a = this.#normalized
+    const b = other.#normalized
     if (JSON.stringify(a.dimensions) !== JSON.stringify(b.dimensions))
       throw new Error('Incompatible units')
     return divideFinite(a.scale, b.scale, 'Unit conversion scale')
@@ -328,36 +212,53 @@ export class UnitSystem {
   readonly registry: UnitRegistry
   readonly snapshot: UnitSnapshot
 
+  /** Reuse an owned, validated snapshot or validate an external environment.
+   * @param snapshot - Serializable unit environment.
+   * @returns The unit system for the supplied environment.
+   */
+  static from(snapshot: UnitSnapshot): UnitSystem {
+    return validatedSystems.get(snapshot) ?? new UnitSystem(snapshot)
+  }
+
   /** Capture one reproducible environment and resolve its tick relation.
    * @param snapshot - Serializable definitions, prefixes and positive TPS.
    */
   constructor(snapshot: UnitSnapshot) {
     positive(snapshot.ticksPerSecond)
     // Validate supplied definitions before replacing the environment-dependent tick scale.
-    new UnitRegistry(snapshot.definitions, snapshot.prefixes)
-    const second = snapshot.definitions.find(d => d.id === 's')
+    const registry = new UnitRegistry(snapshot.definitions, snapshot.prefixes)
+    const second = registry.definitions.find(d => d.id === 's')
     if (second?.derived || second?.offset || (second?.scale ?? 1) !== 1)
       throw new Error('Second must be the canonical time atom')
-    const tick = snapshot.definitions.find(d => d.id === 'tick')
+    const tick = registry.definitions.find(d => d.id === 'tick')
     if (tick?.offset) throw new Error('Tick must be a linear environment time unit')
-    this.registry = new UnitRegistry(
-      snapshot.definitions.map(d =>
-        d.id === 'tick'
-          ? {
-              ...d,
-              scale: divideFinite(1, snapshot.ticksPerSecond, 'Tick scale'),
-              derived: [{ baseUnitId: 's', exponent: 1 }],
-            }
-          : d,
-      ),
-      snapshot.prefixes,
-    )
+    this.registry = registry
+    if (tick) {
+      const scale = divideFinite(1, snapshot.ticksPerSecond, 'Tick scale')
+      const factor = tick.derived?.[0]
+      // Reuse only the exact serialized factor shape produced by tick normalization.
+      if (
+        tick.scale !== scale ||
+        tick.derived?.length !== 1 ||
+        factor?.baseUnitId !== 's' ||
+        factor.exponent !== 1 ||
+        Object.keys(factor).join(',') !== 'baseUnitId,exponent'
+      ) {
+        this.registry = new UnitRegistry(
+          registry.definitions.map(d =>
+            d === tick ? { ...d, scale, derived: [{ baseUnitId: 's', exponent: 1 }] } : d,
+          ),
+          registry.prefixes,
+        )
+      }
+    }
     this.snapshot = Object.freeze({
       ticksPerSecond: snapshot.ticksPerSecond,
       definitions: this.registry.definitions,
       prefixes: this.registry.prefixes,
     })
     Object.freeze(this)
+    validatedSystems.set(this.snapshot, this)
   }
 
   /** Resolve a registered unit identity.
@@ -443,11 +344,7 @@ export class UnitSystem {
     durationSeconds: number,
   ): number {
     const amount = this.rateQuantity(value, expression, timeBase, durationSeconds)
-    return multiplyFinite(
-      amount.value,
-      this.registry.normalize(amount.unit.expression).scale,
-      'Rate normalization',
-    )
+    return multiplyFinite(amount.value, amount.unit.canonicalScale, 'Rate normalization')
   }
 
   /**
@@ -469,5 +366,31 @@ export class UnitSystem {
       this.toRate(1, expression, timeBase, durationSeconds),
       'Rate display conversion',
     )
+  }
+}
+
+/** Pair the original snapshot used for identity with its validated unit system for one operation. */
+export class UnitEnvironment {
+  readonly snapshot: UnitSnapshot
+  readonly units: UnitSystem
+
+  /** Prepare an environment without replacing its raw identity inputs.
+   * @param snapshot - Original environment owned by the synchronous operation.
+   */
+  constructor(snapshot: UnitSnapshot) {
+    this.snapshot = validatedSystems.has(snapshot)
+      ? snapshot
+      : freezeUnitData(structuredClone(snapshot))
+    this.units = UnitSystem.from(this.snapshot)
+    validatedSystems.set(this.snapshot, this.units)
+    Object.freeze(this)
+  }
+
+  /** Resolve a standalone snapshot or reuse the enclosing operation's environment.
+   * @param environment - Raw snapshot or already validated operation input.
+   * @returns Environment ready for quantity evaluation.
+   */
+  static from(environment: UnitSnapshot | UnitEnvironment): UnitEnvironment {
+    return environment instanceof UnitEnvironment ? environment : new UnitEnvironment(environment)
   }
 }
