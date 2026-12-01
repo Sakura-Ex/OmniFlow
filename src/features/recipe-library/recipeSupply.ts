@@ -61,16 +61,16 @@ export function getRecipeSupplyTarget(address: RecipeSupplyAddress): GraphPort {
 
 /** Evaluate matching positive output ports under the target document's operating conditions.
  * @param plan - Single-node generation preview.
+ * @param node - The validated single candidate node.
  * @param target - Validated target input.
  * @returns Every valid source port; duplicate-resource outputs require an explicit choice.
  */
 function supplyOutputs(
   plan: RecipeInstantiationPlan,
+  node: RecipeInstantiationPlan['nodes'][number],
   target: GraphPort,
 ): Array<{ portId: string; resourceId: string }> {
-  if (plan.nodes.length !== 1) throw new Error('一次供应预览只能生成一个配方节点。')
-  const node = plan.nodes[0],
-    recipe = node.data
+  const recipe = node.data
   const payload = previewModifierPipeline(recipe, plan.environment)
   if (!payload.eligibility.eligible)
     throw new Error(`候选配方在当前工况下不可运行：${payload.eligibility.reasons.join('；')}`)
@@ -108,6 +108,18 @@ function supplyOutputs(
   return matches.map(({ portId, resourceId }) => ({ portId, resourceId }))
 }
 
+/**
+ * Require exactly one candidate node for a supply plan.
+ * @param plan - Generation preview to validate.
+ * @returns The only candidate node.
+ */
+function supplyNode(plan: RecipeInstantiationPlan) {
+  const [node] = plan.nodes
+  if (node === undefined || plan.nodes.length !== 1)
+    throw new Error('一次供应预览只能生成一个配方节点。')
+  return node
+}
+
 /** Prepare one candidate node without selecting any of its matching output ports automatically.
  * @param entry - Selected immutable library entry.
  * @param address - Current disconnected target input.
@@ -125,7 +137,7 @@ export function previewRecipeSupply(
 ) {
   const target = getRecipeSupplyTarget(address)
   const plan = previewRecipeInstantiation([entry], position, adoptCurrentTicks)
-  return { plan, outputs: supplyOutputs(plan, target) }
+  return { plan, outputs: supplyOutputs(plan, supplyNode(plan), target) }
 }
 
 /** Add exactly one reviewed edge to the node preview, leaving document state untouched.
@@ -141,16 +153,13 @@ export function connectRecipeSupply(
 ): RecipeInstantiationPlan {
   assertRecipeInstantiationCurrent(plan)
   const target = getRecipeSupplyTarget(address)
-  if (!supplyOutputs(plan, target).some(port => port.portId === sourcePortId))
+  const node = supplyNode(plan)
+  if (!supplyOutputs(plan, node, target).some(port => port.portId === sourcePortId))
     throw new Error('请选择预览中的有效输出端口。')
-  const sourcePorts = graphPorts(
-    plan.nodes,
-    { [plan.nodes[0].id]: plan.nodes[0].data },
-    plan.environment,
-  )
+  const sourcePorts = graphPorts(plan.nodes, { [node.id]: node.data }, plan.environment)
   const edge = {
     id: generateId(),
-    source: plan.nodes[0].id,
+    source: node.id,
     sourceHandle: sourcePortId,
     target: address.nodeId,
     targetHandle: address.portId,

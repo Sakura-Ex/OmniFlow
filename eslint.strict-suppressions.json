@@ -53,20 +53,5 @@
     "@typescript-eslint/no-non-null-assertion": {
       "count": 12
     }
-  },
-  "src/features/recipe-library/instantiation.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 8
-    }
-  },
-  "src/features/recipe-library/recipeProducers.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    }
-  },
-  "src/features/recipe-library/recipeSupply.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 14
-    }
   }
 }

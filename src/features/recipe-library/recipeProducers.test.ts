@@ -1,3 +1,4 @@
+import { fixtureValue } from '../../../fixtures/assertions'
 import { expect, it } from 'vitest'
 import packageText from '../../../fixtures/recipes/basic-library.json?raw'
 import { parseRecipePackage } from './recipePackage'
@@ -38,24 +39,28 @@ it('finds producers by complete resource identity rather than matching consumers
 
 it('indexes post-normalization positive outputs, excluding zero probability and nonconsumed quantities', () => {
   const [entry] = entries()
-  const output = entry.recipe.base_outputs![0]
-  entry.recipe.base_outputs = [
-    { ...output, portId: 'positive', amount: 1e-12 },
-    { ...output, portId: 'duplicate', amount: 2 },
-    { ...output, portId: 'zero', id: 'zero', amount: 0 },
-    { ...output, portId: 'chance', id: 'chance', probability: 0 },
-    { ...output, portId: 'reusable', id: 'reusable', consumable: false },
+  const output = fixtureValue(fixtureValue(entry).recipe.base_outputs)[0]
+  fixtureValue(entry).recipe.base_outputs = [
+    { ...fixtureValue(output), portId: 'positive', amount: 1e-12 },
+    { ...fixtureValue(output), portId: 'duplicate', amount: 2 },
+    { ...fixtureValue(output), portId: 'zero', id: 'zero', amount: 0 },
+    { ...fixtureValue(output), portId: 'chance', id: 'chance', probability: 0 },
+    { ...fixtureValue(output), portId: 'reusable', id: 'reusable', consumable: false },
   ]
-  const catalog = buildRecipeProducerCatalog([entry])
-  expect([...catalog.outputs.get(entry.id)!]).toEqual(['item:example:dust'])
+  const catalog = buildRecipeProducerCatalog([fixtureValue(entry)])
+  expect([...fixtureValue(catalog.outputs.get(fixtureValue(entry).id))]).toEqual([
+    'item:example:dust',
+  ])
   expect(catalog.resources.map(resource => resource.id)).toEqual(['item:example:dust'])
-  entry.recipe.base_outputs[0].id = 'later'
-  expect([...catalog.outputs.get(entry.id)!]).toEqual(['item:example:dust'])
+  fixtureValue(fixtureValue(fixtureValue(entry).recipe.base_outputs)[0]).id = 'later'
+  expect([...fixtureValue(catalog.outputs.get(fixtureValue(entry).id))]).toEqual([
+    'item:example:dust',
+  ])
 })
 
 it('includes utility outputs and their registered names without treating utility inputs as products', () => {
   const [entry] = entries()
-  entry.recipe.base_utility_outputs = [
+  fixtureValue(entry).recipe.base_utility_outputs = [
     {
       portId: 'heat-output',
       category: 'energy',
@@ -65,7 +70,7 @@ it('includes utility outputs and their registered names without treating utility
       is_utility: true,
     },
   ]
-  entry.recipe.base_utility_inputs = [
+  fixtureValue(entry).recipe.base_utility_inputs = [
     {
       portId: 'heat-input',
       category: 'energy',
@@ -75,36 +80,42 @@ it('includes utility outputs and their registered names without treating utility
       is_utility: true,
     },
   ]
-  entry.registry.entries['energy:heat'] = { fullId: 'energy:heat', displayName: '余热' }
-  const catalog = buildRecipeProducerCatalog([entry])
-  expect(catalog.outputs.get(entry.id)?.has('energy:heat')).toBe(true)
-  expect(catalog.outputs.get(entry.id)?.has('energy:fuel')).toBe(false)
+  fixtureValue(entry).registry.entries['energy:heat'] = {
+    fullId: 'energy:heat',
+    displayName: '余热',
+  }
+  const catalog = buildRecipeProducerCatalog([fixtureValue(entry)])
+  expect(catalog.outputs.get(fixtureValue(entry).id)?.has('energy:heat')).toBe(true)
+  expect(catalog.outputs.get(fixtureValue(entry).id)?.has('energy:fuel')).toBe(false)
   expect(catalog.resources.find(resource => resource.id === 'energy:heat')?.name).toBe('余热')
 })
 
 it('uses modifier effects instead of merely finding declared output ports', () => {
   const [entry] = entries()
-  entry.recipe.active_modifiers = [
+  fixtureValue(entry).recipe.active_modifiers = [
     { instance_id: 'chance', definition_id: 'chance_output', uiState: { probability: 0 } },
   ]
-  const catalog = buildRecipeProducerCatalog([entry])
+  const catalog = buildRecipeProducerCatalog([fixtureValue(entry)])
   expect(catalog.unavailable).toEqual([])
-  expect(filterRecipeProducers([entry], catalog, '', 'item:example:dust')).toEqual([])
-  entry.recipe.active_modifiers[0].uiState.probability = 0.5
-  const updated = buildRecipeProducerCatalog([entry])
-  expect(filterRecipeProducers([entry], updated, '', 'item:example:dust')).toEqual([entry])
-  expect(catalog.outputs.get(entry.id)?.size).toBe(0)
+  expect(filterRecipeProducers([fixtureValue(entry)], catalog, '', 'item:example:dust')).toEqual([])
+  fixtureValue(fixtureValue(fixtureValue(entry).recipe.active_modifiers)[0]).uiState.probability =
+    0.5
+  const updated = buildRecipeProducerCatalog([fixtureValue(entry)])
+  expect(filterRecipeProducers([fixtureValue(entry)], updated, '', 'item:example:dust')).toEqual([
+    entry,
+  ])
+  expect(catalog.outputs.get(fixtureValue(entry).id)?.size).toBe(0)
 })
 
 it('isolates invalid recipes and preserves access to them in unfiltered library browsing', () => {
   const source = entries()
-  source[1].recipe.active_modifiers = [
+  fixtureValue(source[1]).recipe.active_modifiers = [
     { instance_id: 'invalid', definition_id: 'missing', uiState: {} },
   ]
   const catalog = buildRecipeProducerCatalog(source)
   expect(catalog.unavailable).toHaveLength(1)
-  expect(catalog.unavailable[0].entryId).toBe(source[1].id)
-  expect(catalog.unavailable[0].reasons.join(' ')).toContain('missing')
+  expect(fixtureValue(catalog.unavailable[0]).entryId).toBe(fixtureValue(source[1]).id)
+  expect(fixtureValue(catalog.unavailable[0]).reasons.join(' ')).toContain('missing')
   expect(filterRecipeProducers(source, catalog, '', 'item:example:dust')).toEqual([source[0]])
   expect(filterRecipeProducers(source, catalog, '', 'item:example:ingot')).toEqual([])
   expect(filterRecipeProducers(source, catalog, '', '')).toEqual(source)

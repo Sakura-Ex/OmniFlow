@@ -23,7 +23,11 @@ import {
   previewRecipeImport,
   readRecipeLibrary,
 } from './library'
-import { applyRecipeInstantiation, commitRecipeInstantiation } from './instantiation'
+import {
+  applyRecipeInstantiation,
+  commitRecipeInstantiation,
+  previewRecipeInstantiation,
+} from './instantiation'
 import { connectRecipeSupply, getRecipeSupplyTarget, previewRecipeSupply } from './recipeSupply'
 
 const address = { nodeId: 'target', portId: 'dust-in' }
@@ -39,7 +43,7 @@ const initial = {
  */
 const entry = () =>
   fixtureValue(
-    previewRecipeImport(parseRecipePackage(exampleJson).package!, [], {
+    previewRecipeImport(fixtureValue(parseRecipePackage(exampleJson).package), [], {
       entries: [],
       heads: [],
       issues: [],
@@ -96,10 +100,10 @@ afterEach(() => {
 
 it('previews one detached node and requires an explicit choice among matching output ports', () => {
   const source = entry(),
-    output = source.recipe.base_outputs![0]
+    output = fixtureValue(source.recipe.base_outputs)[0]
   source.recipe.base_outputs = [
-    { ...output, portId: 'first' },
-    { ...output, portId: 'second', amount: 3 },
+    { ...fixtureValue(output), portId: 'first' },
+    { ...fixtureValue(output), portId: 'second', amount: 3 },
   ]
   const before = captureDocument(),
     original = structuredClone(source)
@@ -108,13 +112,17 @@ it('previews one detached node and requires an explicit choice among matching ou
   expect(preview.plan.nodes).toHaveLength(1)
   expect(preview.plan.edges).toEqual([])
   expect(preview.outputs).toHaveLength(2)
-  expect(preview.outputs[0].portId).not.toBe(preview.outputs[1].portId)
+  expect(fixtureValue(preview.outputs[0]).portId).not.toBe(fixtureValue(preview.outputs[1]).portId)
   expect(() => connectRecipeSupply(preview.plan, address, '')).toThrow('输出端口')
-  const connected = connectRecipeSupply(preview.plan, address, preview.outputs[1].portId)
+  const connected = connectRecipeSupply(
+    preview.plan,
+    address,
+    fixtureValue(preview.outputs[1]).portId,
+  )
   expect(connected.edges).toHaveLength(1)
   expect(connected.edges[0]).toMatchObject({
-    source: preview.plan.nodes[0].id,
-    sourceHandle: preview.outputs[1].portId,
+    source: fixtureValue(preview.plan.nodes[0]).id,
+    sourceHandle: fixtureValue(preview.outputs[1]).portId,
     target: 'target',
     targetHandle: 'dust-in',
   })
@@ -123,14 +131,35 @@ it('previews one detached node and requires an explicit choice among matching ou
   expect(source).toEqual(original)
 })
 
+it.each([0, 2])(
+  'rejects a current supply plan with %i nodes without writing to the canvas',
+  count => {
+    const source = entry()
+    const position = { x: 100, y: 200 }
+    const preview = previewRecipeSupply(source, address, position)
+    const plan =
+      count === 0
+        ? { ...preview.plan, nodes: [] }
+        : previewRecipeInstantiation([source, source], position)
+    expect(plan.nodes).toHaveLength(count)
+    const before = captureDocument()
+    const canvas = useCanvasStore.getState()
+    expect(() =>
+      connectRecipeSupply(plan, address, fixtureValue(preview.outputs[0]).portId),
+    ).toThrow('一次供应预览只能生成一个配方节点。')
+    expect(useCanvasStore.getState()).toBe(canvas)
+    expect(captureDocument()).toEqual(before)
+  },
+)
+
 it.each(['global', 'wire', 'source', 'capacity', 'state', 'zero', 'stopped'] as const)(
   'rejects a target that is %s without changing its boundaries',
   kind => {
     const canvas = useCanvasStore.getState(),
-      recipe = structuredClone(useRecipeStore.getState().recipes.target)
-    const input = recipe.base_inputs![0]
-    if (kind === 'global') input.routing_mode = 'global'
-    if (kind === 'zero') input.amount = 0
+      recipe = structuredClone(fixtureValue(useRecipeStore.getState().recipes.target))
+    const input = fixtureValue(recipe.base_inputs)[0]
+    if (kind === 'global') fixtureValue(input).routing_mode = 'global'
+    if (kind === 'zero') fixtureValue(input).amount = 0
     if (kind === 'stopped') {
       recipe.duration_seconds = 0
       recipe.base_duration_seconds = 0
@@ -186,7 +215,10 @@ it('supports a positive disconnected delivery input and rejects missing or wrong
   const destination = { nodeId: 'delivery', portId: 'p' }
   const preview = previewRecipeSupply(entry(), destination, { x: 0, y: 0 })
   expect(
-    connectRecipeSupply(preview.plan, destination, preview.outputs[0].portId).edges[0].target,
+    fixtureValue(
+      connectRecipeSupply(preview.plan, destination, fixtureValue(preview.outputs[0]).portId)
+        .edges[0],
+    ).target,
   ).toBe('delivery')
   expect(() => getRecipeSupplyTarget({ nodeId: 'missing', portId: 'p' })).toThrow()
   expect(() => getRecipeSupplyTarget({ nodeId: 'delivery', portId: 'missing' })).toThrow()
@@ -198,14 +230,14 @@ it('uses final modifier-adjusted outputs and excludes global, zero-probability o
     { instance_id: 'chance', definition_id: 'chance_output', uiState: { probability: 0 } },
   ]
   expect(() => previewRecipeSupply(source, address, { x: 0, y: 0 })).toThrow('正流量')
-  source.recipe.active_modifiers[0].uiState.probability = 0.5
+  fixtureValue(source.recipe.active_modifiers[0]).uiState.probability = 0.5
   expect(previewRecipeSupply(source, address, { x: 0, y: 0 }).outputs).toHaveLength(1)
-  source.recipe.base_outputs![0].routing_mode = 'global'
+  fixtureValue(fixtureValue(source.recipe.base_outputs)[0]).routing_mode = 'global'
   expect(() => previewRecipeSupply(source, address, { x: 0, y: 0 })).toThrow('正流量')
   source.recipe.active_modifiers = [{ instance_id: 'bad', definition_id: 'missing', uiState: {} }]
   expect(() => previewRecipeSupply(source, address, { x: 0, y: 0 })).toThrow()
   const gt = fixtureValue(
-    previewRecipeImport(parseRecipePackage(exampleJson).package!, [], {
+    previewRecipeImport(fixtureValue(parseRecipePackage(exampleJson).package), [], {
       entries: [],
       heads: [],
       issues: [],
@@ -213,13 +245,17 @@ it('uses final modifier-adjusted outputs and excludes global, zero-probability o
     }).rows[1],
   ).candidate
   gt.recipe.recipe_type_parameters = { eu_per_tick: 128 }
-  gt.recipe.base_outputs = [{ ...gt.recipe.base_outputs![0], id: 'example:dust' }]
+  gt.recipe.base_outputs = [
+    { ...fixtureValue(fixtureValue(gt.recipe.base_outputs)[0]), id: 'example:dust' },
+  ]
   expect(() => previewRecipeSupply(gt, address, { x: 0, y: 0 })).toThrow('不可运行')
 })
 
 it('rejects incompatible dimensions/definition conflicts and requires explicit TPS adoption', () => {
   const source = entry()
-  source.recipe.base_outputs![0].unit = [{ baseUnitId: 'g', exponent: 1 }]
+  fixtureValue(fixtureValue(source.recipe.base_outputs)[0]).unit = [
+    { baseUnitId: 'g', exponent: 1 },
+  ]
   expect(() => previewRecipeSupply(source, address, { x: 0, y: 0 })).toThrow('单位匹配')
   const conflict = entry()
   conflict.environment = {
@@ -230,7 +266,7 @@ it('rejects incompatible dimensions/definition conflicts and requires explicit T
   }
   expect(() => previewRecipeSupply(conflict, address, { x: 0, y: 0 })).toThrow('定义不同')
   const ticking = entry()
-  ticking.recipe.base_outputs![0].time_base = 'rate_per_tick'
+  fixtureValue(fixtureValue(ticking.recipe.base_outputs)[0]).time_base = 'rate_per_tick'
   useSettingsStore.getState().setTps(40)
   expect(() => previewRecipeSupply(ticking, address, { x: 0, y: 0 })).toThrow('20 TPS')
   const adopted = previewRecipeSupply(ticking, address, { x: 0, y: 0 }, true)
@@ -239,18 +275,20 @@ it('rejects incompatible dimensions/definition conflicts and requires explicit T
 })
 
 it('permits explicitly convertible units without changing either declared quantity or unit', () => {
-  const target = structuredClone(useRecipeStore.getState().recipes.target)
-  target.base_inputs![0].unit = [{ baseUnitId: 'g', exponent: 1 }]
-  target.inputs = target.base_inputs!
+  const target = structuredClone(fixtureValue(useRecipeStore.getState().recipes.target))
+  fixtureValue(fixtureValue(target.base_inputs)[0]).unit = [{ baseUnitId: 'g', exponent: 1 }]
+  target.inputs = fixtureValue(target.base_inputs)
   useRecipeStore.setState({ recipes: { target } })
   const source = entry()
-  source.recipe.base_outputs![0].unit = [{ baseUnitId: 'g', prefixId: 'k', exponent: 1 }]
+  fixtureValue(fixtureValue(source.recipe.base_outputs)[0]).unit = [
+    { baseUnitId: 'g', prefixId: 'k', exponent: 1 },
+  ]
   const before = captureDocument(),
     original = structuredClone(source)
   const preview = previewRecipeSupply(source, address, { x: 0, y: 0 })
-  expect(connectRecipeSupply(preview.plan, address, preview.outputs[0].portId).edges).toHaveLength(
-    1,
-  )
+  expect(
+    connectRecipeSupply(preview.plan, address, fixtureValue(preview.outputs[0]).portId).edges,
+  ).toHaveLength(1)
   expect(source).toEqual(original)
   expect(captureDocument()).toEqual(before)
 })
@@ -258,11 +296,17 @@ it('permits explicitly convertible units without changing either declared quanti
 it('rejects stale targets, selected outputs or document inputs before creating a wire', () => {
   const preview = previewRecipeSupply(entry(), address, { x: 0, y: 0 })
   const invalid = structuredClone(preview.plan)
-  invalid.nodes[0].data.base_outputs![0].amount = 0
-  expect(() => connectRecipeSupply(invalid, address, preview.outputs[0].portId)).toThrow('正流量')
+  fixtureValue(fixtureValue(fixtureValue(invalid.nodes[0]).data.base_outputs)[0]).amount = 0
+  expect(() =>
+    connectRecipeSupply(invalid, address, fixtureValue(preview.outputs[0]).portId),
+  ).toThrow('正流量')
   const before = captureDocument()
-  const connected = connectRecipeSupply(preview.plan, address, preview.outputs[0].portId)
-  connected.edges[0].targetHandle = 'missing'
+  const connected = connectRecipeSupply(
+    preview.plan,
+    address,
+    fixtureValue(preview.outputs[0]).portId,
+  )
+  fixtureValue(connected.edges[0]).targetHandle = 'missing'
   expect(() => applyRecipeInstantiation(connected)).toThrow('Missing input port')
   expect(captureDocument()).toEqual(before)
   useCanvasStore.getState().setEdges([
@@ -274,20 +318,24 @@ it('rejects stale targets, selected outputs or document inputs before creating a
       targetHandle: 'dust-in',
     },
   ])
-  expect(() => connectRecipeSupply(preview.plan, address, preview.outputs[0].portId)).toThrow(
-    '画布已改变',
-  )
+  expect(() =>
+    connectRecipeSupply(preview.plan, address, fixtureValue(preview.outputs[0]).portId),
+  ).toThrow('画布已改变')
 })
 
 it('commits one node and one wire atomically, clears old selection, and supports undo/redo and rollback', async () => {
   await commitRecipeImport(
-    previewRecipeImport(parseRecipePackage(exampleJson).package!, [], await readRecipeLibrary()),
+    previewRecipeImport(
+      fixtureValue(parseRecipePackage(exampleJson).package),
+      [],
+      await readRecipeLibrary(),
+    ),
     { 'crush-ore': 'accept', 'electric-smelting': 'accept' },
     false,
   )
-  const source = currentLibraryEntries(await readRecipeLibrary()).find(
-    entry => entry.recipeId === 'crush-ore',
-  )!
+  const source = fixtureValue(
+    currentLibraryEntries(await readRecipeLibrary()).find(entry => entry.recipeId === 'crush-ore'),
+  )
   const canvas = useCanvasStore.getState()
   canvas.setNodes([
     ...canvas.nodes,
@@ -333,7 +381,7 @@ it('commits one node and one wire atomically, clears old selection, and supports
   })
   const before = captureDocument(),
     preview = previewRecipeSupply(source, address, { x: 100, y: 100 })
-  const plan = connectRecipeSupply(preview.plan, address, preview.outputs[0].portId)
+  const plan = connectRecipeSupply(preview.plan, address, fixtureValue(preview.outputs[0]).portId)
   const commit = vi.fn(history.commit)
   await commitRecipeInstantiation(plan, commit)
   expect(commit).toHaveBeenCalledOnce()

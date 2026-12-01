@@ -36,7 +36,7 @@ const initial = {
  * @returns The candidates from an import preview against an empty library.
  */
 const entries = () =>
-  previewRecipeImport(parseRecipePackage(exampleJson).package!, [], {
+  previewRecipeImport(fixtureValue(parseRecipePackage(exampleJson).package), [], {
     entries: [],
     heads: [],
     issues: [],
@@ -53,7 +53,11 @@ beforeEach(async () => {
 it('rechecks library sources before insertion but permits unrelated library additions', async () => {
   const accept = { 'crush-ore': 'accept', 'electric-smelting': 'accept' } as const
   await commitRecipeImport(
-    previewRecipeImport(parseRecipePackage(exampleJson).package!, [], await readRecipeLibrary()),
+    previewRecipeImport(
+      fixtureValue(parseRecipePackage(exampleJson).package),
+      [],
+      await readRecipeLibrary(),
+    ),
     accept,
     false,
   )
@@ -67,7 +71,7 @@ it('rechecks library sources before insertion but permits unrelated library addi
   )
   await commitRecipeImport(
     previewRecipeImport(
-      parseRecipePackage(JSON.stringify(changed)).package!,
+      fixtureValue(parseRecipePackage(JSON.stringify(changed)).package),
       [],
       await readRecipeLibrary(),
     ),
@@ -91,7 +95,7 @@ it('rechecks library sources before insertion but permits unrelated library addi
   changed.source.id = 'unrelated:source'
   await commitRecipeImport(
     previewRecipeImport(
-      parseRecipePackage(JSON.stringify(changed)).package!,
+      fixtureValue(parseRecipePackage(JSON.stringify(changed)).package),
       [],
       await readRecipeLibrary(),
     ),
@@ -107,7 +111,11 @@ it('rechecks library sources before insertion but permits unrelated library addi
 it('keeps inserted recipes independent of later library updates and reopens without the library', async () => {
   const accept = { 'crush-ore': 'accept', 'electric-smelting': 'accept' } as const
   await commitRecipeImport(
-    previewRecipeImport(parseRecipePackage(exampleJson).package!, [], await readRecipeLibrary()),
+    previewRecipeImport(
+      fixtureValue(parseRecipePackage(exampleJson).package),
+      [],
+      await readRecipeLibrary(),
+    ),
     accept,
     false,
   )
@@ -123,7 +131,7 @@ it('keeps inserted recipes independent of later library updates and reopens with
   )
   await commitRecipeImport(
     previewRecipeImport(
-      parseRecipePackage(JSON.stringify(changed)).package!,
+      fixtureValue(parseRecipePackage(JSON.stringify(changed)).package),
       [],
       await readRecipeLibrary(),
     ),
@@ -140,9 +148,9 @@ it('keeps inserted recipes independent of later library updates and reopens with
       .map(recipe => recipe.duration_seconds)
       .sort(),
   ).toEqual([2, 4])
-  const gt = Object.values(restored.domain.recipes).find(
-    recipe => recipe.recipe_type_id === 'gt_electric',
-  )!
+  const gt = fixtureValue(
+    Object.values(restored.domain.recipes).find(recipe => recipe.recipe_type_id === 'gt_electric'),
+  )
   const energy = fixtureValue(gt.base_utility_inputs[0])
   expect(energy).toMatchObject({
     category: 'energy',
@@ -150,7 +158,7 @@ it('keeps inserted recipes independent of later library updates and reopens with
     amount: 32,
     routing_mode: 'global',
   })
-  const planned = plan.nodes.find(node => node.data.recipe_type_id === 'gt_electric')!
+  const planned = fixtureValue(plan.nodes.find(node => node.data.recipe_type_id === 'gt_electric'))
   expect(energy.portId).toBe(fixtureValue(planned.data.base_utility_inputs?.[0]).portId)
 })
 afterEach(() => {
