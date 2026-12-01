@@ -37,7 +37,7 @@ export const DEFAULT_UNIT_SNAPSHOT = DEFAULT_UNIT_ENVIRONMENT.snapshot
  * @returns Explicitly mapped factors or a separate legacy atom.
  * @param label - Exact legacy unit label; arbitrary prefix parsing is forbidden.
  */
-export function legacyUnit(label: string): UnitExpression {
+export function legacyUnit(label: string): [UnitExpression[number]] {
   const id = label === '个' ? 'item' : label
   if (id === 'kg') return [{ baseUnitId: 'g', prefixId: 'k', exponent: 1 }]
   if (id === 'mL') return [{ baseUnitId: 'L', prefixId: 'milli', exponent: 1 }]

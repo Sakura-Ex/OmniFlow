@@ -1,3 +1,4 @@
+import { fixtureValue } from '../../../fixtures/assertions'
 import { buildResourceId, parseResourceId } from '@/common/utils/resourceId'
 import { afterEach, expect, it } from 'vitest'
 import { useGlobalResourceTable } from './registry.store'
@@ -44,7 +45,9 @@ it('commits a registry batch once and keeps repeated apply stable', () => {
     useGlobalResourceTable.getState().apply(draft)
     expect(useGlobalResourceTable.getState().categories).toEqual(draft.categories)
     draft.categories.custom.displayName = 'Uncommitted'
-    expect(useGlobalResourceTable.getState().categories.custom.displayName).toBe('Custom')
+    expect(fixtureValue(useGlobalResourceTable.getState().categories.custom).displayName).toBe(
+      'Custom',
+    )
   } finally {
     unsubscribe()
   }
@@ -53,7 +56,7 @@ it('commits a registry batch once and keeps repeated apply stable', () => {
 it('rejects unfinished identities before mutating registry or unit definitions', () => {
   const draft = snapshot()
   draft.categories.__new_draft = {
-    ...draft.categories.item,
+    ...fixtureValue(draft.categories.item),
     id: '__new_draft',
     base_unit: 'uncommitted-unit',
   }
@@ -64,7 +67,7 @@ it('rejects unfinished identities before mutating registry or unit definitions',
 
 it('resolves unit overrides before category defaults and keeps unknown resources explicit', () => {
   const draft = snapshot()
-  draft.categories.item.base_unit = 'g'
+  fixtureValue(draft.categories.item).base_unit = 'g'
   draft.overrides['item:ore'] = { unit_override: 'kg' }
   draft.overrides['unknown:ore'] = { unit_override: 'g' }
   useGlobalResourceTable.getState().apply(draft)
@@ -97,7 +100,11 @@ it.each(['apply', 'restore', 'addCategory', 'updateCategory'] as const)(
   operation => {
     const state = useGlobalResourceTable.getState()
     const draft = snapshot()
-    const bad = { ...draft.categories.item!, id: 'item:custom', base_unit: 'never-register' }
+    const bad = {
+      ...fixtureValue(draft.categories.item),
+      id: 'item:custom',
+      base_unit: 'never-register',
+    }
     draft.categories[bad.id] = bad
     /** Submit an invalid category identity through the selected store action. */
     const run = () => {
@@ -112,7 +119,7 @@ it.each(['apply', 'restore', 'addCategory', 'updateCategory'] as const)(
 )
 it('retains namespace IDs with distinct valid categories', () => {
   const state = useGlobalResourceTable.getState()
-  state.addCategory({ ...initial.categories.item!, id: 'item_custom', base_unit: 'g' })
+  state.addCategory({ ...fixtureValue(initial.categories.item), id: 'item_custom', base_unit: 'g' })
   state.setOverride('item:custom:ore', { unit_override: 'kg' })
   state.ensureEntry('item:custom:ore')
   expect(state.resolve('item:custom:ore').unit).toBe('kg')

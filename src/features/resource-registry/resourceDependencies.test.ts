@@ -1,3 +1,4 @@
+import { fixtureValue } from '../../../fixtures/assertions'
 import { expect, it } from 'vitest'
 import {
   mergeResourceRegistries,
@@ -24,8 +25,8 @@ it('selects only the referenced resource declarations without changing the sourc
   registry.overrides['custom:unused'] = { unit_override: 'EU' }
   const selected = selectResourceRegistry([{ category: 'custom', id: 'ore' }], registry)
   expect(selected).toEqual(source)
-  selected.categories.custom.displayName = 'Changed'
-  expect(registry.categories.custom.displayName).toBe('Source category')
+  fixtureValue(selected.categories.custom).displayName = 'Changed'
+  expect(fixtureValue(registry.categories.custom).displayName).toBe('Source category')
 })
 
 it('keeps target presentation, fills missing names and permits identical declarations repeatedly', () => {
@@ -36,22 +37,22 @@ it('keeps target presentation, fills missing names and permits identical declara
     themeColor: '#abcdef',
     preferred_time_base: 'rate_per_sec',
   }
-  target.entries['custom:ore'].displayName = 'Target ore'
+  fixtureValue(target.entries['custom:ore']).displayName = 'Target ore'
   const merged = mergeResourceRegistries(target, source)
   expect(merged).toEqual(target)
   expect(mergeResourceRegistries(merged, source)).toEqual(merged)
-  delete target.entries['custom:ore'].displayName
-  expect(mergeResourceRegistries(target, source).entries['custom:ore'].displayName).toBe(
-    'Source ore',
-  )
+  delete fixtureValue(target.entries['custom:ore']).displayName
+  expect(
+    fixtureValue(mergeResourceRegistries(target, source).entries['custom:ore']).displayName,
+  ).toBe('Source ore')
 })
 
 it.each(['category', 'override'] as const)(
   'rejects semantic %s conflicts without changing either input',
   kind => {
     const target = structuredClone(source)
-    if (kind === 'category') target.categories.custom.base_unit = 'mB'
-    else target.overrides['custom:ore'].unit_override = 'EU'
+    if (kind === 'category') fixtureValue(target.categories.custom).base_unit = 'mB'
+    else fixtureValue(target.overrides['custom:ore']).unit_override = 'EU'
     const before = structuredClone(target),
       incoming = structuredClone(source)
     expect(() => mergeResourceRegistries(target, source)).toThrow('当前文档不同')

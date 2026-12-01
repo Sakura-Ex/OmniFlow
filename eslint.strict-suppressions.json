@@ -98,10 +98,5 @@
     "@typescript-eslint/no-non-null-assertion": {
       "count": 14
     }
-  },
-  "src/features/resource-registry/registry.store.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    }
   }
 }
