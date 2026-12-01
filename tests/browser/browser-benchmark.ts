@@ -72,7 +72,9 @@ export async function benchmarkDisplayModes() {
 /** Fixed linear chains; setup is excluded from compilation timing. */
 export function chainFixture(size: number): NetworkCompileInput {
   const input = compilerFixture()
-  const recipe = input.recipes.r
+  const recipe = fixtureValue(input.recipes.r)
+  const materialInput = fixtureValue(recipe.inputs[0])
+  const materialOutput = fixtureValue(recipe.outputs[0])
   input.nodes = input.nodes.filter(node => node.id !== 'r')
   input.edges = []
   input.recipes = {}
@@ -89,8 +91,8 @@ export function chainFixture(size: number): NetworkCompileInput {
     input.recipes[id] = {
       ...structuredClone(recipe),
       recipe_id: id,
-      inputs: [{ ...recipe.inputs[0], id: `material-${index}` }],
-      outputs: [{ ...recipe.outputs[0], id: `material-${index + 1}` }],
+      inputs: [{ ...materialInput, id: `material-${index}` }],
+      outputs: [{ ...materialOutput, id: `material-${index + 1}` }],
     }
     input.edges.push({
       id: `e${index}`,
@@ -107,7 +109,8 @@ export function chainFixture(size: number): NetworkCompileInput {
     target: 't',
     targetHandle: 't',
   })
-  input.configuration!.ports[portKey('s', 's')].boundary = { kind: 'source', capacity: 10 }
+  const sourcePort = fixtureValue(fixtureValue(input.configuration).ports[portKey('s', 's')])
+  sourcePort.boundary = { kind: 'source', capacity: 10 }
   return input
 }
 
