@@ -15,6 +15,7 @@ import { useGlobalResourceTable } from '@/features/resource-registry/registry.st
 import type { EditorFailure } from '@/app/editors/editorCommit'
 import type { PropertySection, useWorkspace } from './useWorkspace'
 import { PanelTabs } from './PanelTabs'
+import { PropertyEdgeOverview } from './PropertyEdgeOverview'
 import styles from './Workspace.module.css'
 import { BatchSelectionEditor } from './BatchSelectionEditor'
 
@@ -199,26 +200,7 @@ export function WorkspaceProperties(props: WorkspacePropertiesProps) {
         </div>
       )
     } else if (edge) {
-      content = (
-        <dl className={styles.selectionOverview}>
-          {(['source', 'target'] as const).map(side => {
-            const connected = nodes.find(item => item.id === edge[side])
-            const handle = side === 'source' ? edge.sourceHandle : edge.targetHandle
-            return (
-              <div key={side}>
-                <dt>{t(side === 'source' ? 'workspace.source' : 'workspace.target')}</dt>
-                <dd>
-                  <span>{connected ? nodeName(connected) : edge[side]}</span>
-                  <small>
-                    {edge[side]}
-                    {handle ? ` / ${handle}` : ''}
-                  </small>
-                </dd>
-              </div>
-            )
-          })}
-        </dl>
-      )
+      content = <PropertyEdgeOverview edge={edge} nodes={nodes} nodeName={nodeName} />
     } else if (hasSelection) {
       const counts = new Map<string, number>()
       selectedNodes.forEach(item => {

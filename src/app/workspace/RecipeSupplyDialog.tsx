@@ -23,8 +23,7 @@ import {
   type RecipeSupplyAddress,
 } from '@/features/recipe-library/recipeSupply'
 import type { RecipeInstantiationPlan } from '@/features/recipe-library/instantiation'
-import { graphPorts, type GraphPort } from '@/features/calculation/graphPorts'
-import { resultQuantity } from '@/features/canvas/resultSummary'
+import { RecipeSupplyPreview } from './RecipeSupplyPreview'
 import styles from './ConstraintTrialDialog.module.css'
 
 /** Review exactly one upstream recipe and one explicit wired output before inserting either.
@@ -127,14 +126,6 @@ export function RecipeSupplyDialog({
       ? filterRecipeProducers(catalog.entries, catalog.producers, '', targetResource)
       : []
   const selectedEntry = candidates.find(entry => entry.id === selected)
-  const ports = useMemo(() => {
-    if (!preview?.plan.nodes[0]) return []
-    return graphPorts(
-      preview.plan.nodes,
-      { [preview.plan.nodes[0].id]: preview.plan.nodes[0].data },
-      preview.plan.environment,
-    )
-  }, [preview])
   /**
    * Run an asynchronous supply dialog action and report its status.
    * @param action - Planning or insertion action.
@@ -195,23 +186,6 @@ export function RecipeSupplyDialog({
     recipes[address.nodeId]?.machine_name ||
     nodes.find(node => node.id === address.nodeId)?.data.label ||
     t('supply.targetFallback')
-  /** Format canonical preview flow in its own port units, including native rates.
-   * @param port - A final preview port, never a solved production quantity.
-   * @returns Value and physical rate unit using the preview's environment.
-   */
-  const portQuantity = (port: GraphPort): string => {
-    if (!preview) return ''
-    const quantity = resultQuantity(port.resourceId, port.port.amount, {
-      environment: preview.plan.environment,
-      resources: {
-        [port.resourceId]: {
-          unit: port.port.displayUnit ?? port.port.unit,
-          global: port.port.routing_mode === 'global',
-        },
-      },
-    })
-    return `${quantity.value} ${quantity.unit}`
-  }
   return (
     <dialog
       ref={dialog}
@@ -293,72 +267,7 @@ export function RecipeSupplyDialog({
           {t('library.reload')}
         </button>
         {preview && (
-          <section aria-label={t('supply.preview')}>
-            <h3>{t('supply.preview')}</h3>
-            <p>{preview.plan.nodes[0]?.data.machine_name}</p>
-            <p>{t('supply.rates')}</p>
-            {(['input', 'output'] as const).map(direction => (
-              <section key={direction}>
-                <h4>{t(direction === 'input' ? 'library.inputs' : 'library.outputs')}</h4>
-                <ul>
-                  {ports
-                    .filter(port => port.direction === direction)
-                    .map((port, index) => (
-                      <li key={port.portId}>
-                        {t(direction === 'input' ? 'supply.inputPort' : 'supply.outputPort', {
-                          index: index + 1,
-                          resource:
-                            preview.plan.registry.entries[port.resourceId]?.displayName ||
-                            port.port.id,
-                        })}{' '}
-                        · {portQuantity(port)} ·{' '}
-                        {t(
-                          port.port.routing_mode === 'global'
-                            ? 'canvas.global_bus'
-                            : 'network.wired',
-                        )}
-                      </li>
-                    ))}
-                </ul>
-              </section>
-            ))}
-            <p>
-              {preview.plan.globalResources.length
-                ? t('library.globalBus', { resources: preview.plan.globalResources.join(', ') })
-                : t('supply.noGlobal')}
-            </p>
-            <p>
-              {preview.plan.addedUnits.length
-                ? t('library.addedUnits', { units: preview.plan.addedUnits.join(', ') })
-                : t('supply.noUnits')}
-            </p>
-            {preview.plan.adoptedTicks.map(change => (
-              <p key={change.source}>{t('library.tickChange', change)}</p>
-            ))}
-            <label>
-              {t('supply.output')}
-              <select
-                aria-label={t('supply.output')}
-                value={output}
-                onChange={event => setOutput(event.target.value)}
-              >
-                <option value="">{t('supply.chooseOutput')}</option>
-                {preview.outputs.map(port => (
-                  <option key={port.portId} value={port.portId}>
-                    {t('supply.outputPort', {
-                      index:
-                        ports
-                          .filter(candidate => candidate.direction === 'output')
-                          .findIndex(candidate => candidate.portId === port.portId) + 1,
-                      resource:
-                        preview.plan.registry.entries[port.resourceId]?.displayName ||
-                        parseResourceId(port.resourceId).id,
-                    })}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </section>
+          <RecipeSupplyPreview preview={preview} output={output} onOutputChange={setOutput} />
         )}
       </fieldset>
       <footer>

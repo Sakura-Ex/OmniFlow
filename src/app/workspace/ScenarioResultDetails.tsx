@@ -5,7 +5,68 @@ import {
   compareScenarioInstallations,
   compareScenarioQuantities,
   type ScenarioCalculation,
+  type ScenarioComparisonRun,
 } from '@/features/calculation/scenarioComparison'
+
+/** Present the status, objective comparisons and available physical results for one run.
+ * @param props - Result from the dialog's active comparison.
+ * @param props.result - Request-bound evidence and comparison outcomes.
+ * @returns Numerical results in their original display order.
+ */
+export function ScenarioNumericalResults({ result }: { result: ScenarioComparisonRun }) {
+  const { t } = useTranslation()
+  return (
+    <>
+      <p role="status">{t(`trial.run.${result.status}`)}</p>
+      <p>
+        {t('trial.status', {
+          before: result.baseline ? t(`trial.status.${result.baseline.response.status}`) : '—',
+          after: result.candidate ? t(`trial.status.${result.candidate.response.status}`) : '—',
+        })}
+      </p>
+      {result.objectives.length > 0 && (
+        <table>
+          <thead>
+            <tr>
+              <th>{t('scenario.objective')}</th>
+              <th>{t('trial.baseline')}</th>
+              <th>{t('trial.candidate')}</th>
+              <th>{t('trial.conclusion')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {result.objectives.map(item => (
+              <tr key={item.id}>
+                <th>
+                  {t('scenario.priority', {
+                    value:
+                      result.baseline?.model.request.objectives.find(
+                        objective => objective.id === item.id,
+                      )?.priority ??
+                      result.candidate?.model.request.objectives.find(
+                        objective => objective.id === item.id,
+                      )?.priority ??
+                      '—',
+                  })}
+                </th>
+                <td>{item.baseline ?? '—'}</td>
+                <td>{item.candidate ?? '—'}</td>
+                <td>
+                  {item.conclusion === 'incomparable'
+                    ? t('scenario.incomparable')
+                    : t(`trial.conclusion.${item.conclusion}`)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {result.baseline && result.candidate && (
+        <ScenarioResultDetails baseline={result.baseline} candidate={result.candidate} />
+      )}
+    </>
+  )
+}
 
 /** Show independently projected physical quantities without ranking incomparable conditions.
  * @param props - Exact request-bound results for the selected scenarios.

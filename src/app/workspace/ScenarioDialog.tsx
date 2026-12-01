@@ -18,7 +18,7 @@ import {
   type ScenarioComparisonRun,
 } from '@/features/calculation/scenarioComparison'
 import { ScenarioConditionDetails } from './ScenarioConditionDetails'
-import { ScenarioResultDetails } from './ScenarioResultDetails'
+import { ScenarioNumericalResults } from './ScenarioResultDetails'
 import styles from './ConstraintTrialDialog.module.css'
 
 /** Browse independent named inputs and inspect condition changes before numerical comparison.
@@ -297,61 +297,7 @@ export function ScenarioDialog({
             {t('scenario.calculate')}
           </button>
           {running && <button onClick={cancelCalculation}>{t('trial.cancel')}</button>}
-          {result && (
-            <>
-              <p role="status">{t(`trial.run.${result.status}`)}</p>
-              <p>
-                {t('trial.status', {
-                  before: result.baseline
-                    ? t(`trial.status.${result.baseline.response.status}`)
-                    : '—',
-                  after: result.candidate
-                    ? t(`trial.status.${result.candidate.response.status}`)
-                    : '—',
-                })}
-              </p>
-              {result.objectives.length > 0 && (
-                <table>
-                  <thead>
-                    <tr>
-                      <th>{t('scenario.objective')}</th>
-                      <th>{t('trial.baseline')}</th>
-                      <th>{t('trial.candidate')}</th>
-                      <th>{t('trial.conclusion')}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {result.objectives.map(item => (
-                      <tr key={item.id}>
-                        <th>
-                          {t('scenario.priority', {
-                            value:
-                              result.baseline?.model.request.objectives.find(
-                                objective => objective.id === item.id,
-                              )?.priority ??
-                              result.candidate?.model.request.objectives.find(
-                                objective => objective.id === item.id,
-                              )?.priority ??
-                              '—',
-                          })}
-                        </th>
-                        <td>{item.baseline ?? '—'}</td>
-                        <td>{item.candidate ?? '—'}</td>
-                        <td>
-                          {item.conclusion === 'incomparable'
-                            ? t('scenario.incomparable')
-                            : t(`trial.conclusion.${item.conclusion}`)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-              {result.baseline && result.candidate && (
-                <ScenarioResultDetails baseline={result.baseline} candidate={result.candidate} />
-              )}
-            </>
-          )}
+          {result && <ScenarioNumericalResults result={result} />}
         </section>
       )}
       {candidate && <p>{t('scenario.applyScope', { name: candidate.name })}</p>}
