@@ -1,3 +1,4 @@
+import { fixtureValue } from '../assertions'
 import { endpointNode } from '../graphNodes'
 import { compileNetwork, type NetworkCompileInput } from '@/features/calculation/networkCompiler'
 import { portKey } from '@/common/utils/portAddress'
@@ -9,24 +10,26 @@ import { portKey } from '@/common/utils/portAddress'
  */
 export function installationInputs(base: () => NetworkCompileInput) {
   const fractional = base()
-  fractional.recipes.r.inputs.push({ category: 'item', id: 'catalyst', portId: 'catalyst', amount: 1, consumable: false })
-  fractional.configuration!.ports[portKey('t', 't')].boundary = { kind: 'delivery', mode: 'exact', amount: 1.2, capacity: null }
+  fixtureValue(fractional.recipes.r).inputs.push({ category: 'item', id: 'catalyst', portId: 'catalyst', amount: 1, consumable: false })
+  fixtureValue(fixtureValue(fractional.configuration).ports[portKey('t', 't')]).boundary = { kind: 'delivery', mode: 'exact', amount: 1.2, capacity: null }
   const idle = base()
-  idle.recipes.r.inputs.push({ category: 'item', id: 'catalyst', portId: 'catalyst', amount: 1, probability: 0 })
+  fixtureValue(idle.recipes.r).inputs.push({ category: 'item', id: 'catalyst', portId: 'catalyst', amount: 1, probability: 0 })
   idle.nodes = idle.nodes.filter(node => node.id !== 't')
   idle.edges = idle.edges.filter(edge => edge.target !== 't')
-  delete idle.configuration!.ports[portKey('t', 't')]
+  delete fixtureValue(idle.configuration).ports[portKey('t', 't')]
   const fixedIdle = structuredClone(idle)
-  fixedIdle.configuration!.machines.r = { installed: 3, operatingUpper: null }
+  fixtureValue(fixedIdle.configuration).machines.r = { installed: 3, operatingUpper: null }
   const dispatch = base()
+  const dispatchConfiguration = fixtureValue(dispatch.configuration)
   dispatch.nodes = dispatch.nodes.filter(node => node.id !== 's')
   dispatch.edges = dispatch.edges.filter(edge => edge.source !== 's')
-  delete dispatch.configuration!.ports[portKey('s', 's')]
-  dispatch.recipes.r.inputs = []
-  dispatch.recipes.r.outputs = [{ portId: 'out', category: 'energy', id: 'power', amount: 1, time_base: 'rate_per_sec', unit: [{ baseUnitId: 'EU', exponent: 1 }] }]
-  endpointNode(dispatch.nodes.find(node => node.id === 't')!).data.ports = [{ portId: 't', category: 'energy', id: 'power', amount: 60, unit: [{ baseUnitId: 'EU', exponent: 1 }] }]
-  dispatch.configuration!.machines.r = { installed: 100, operatingUpper: null }
-  dispatch.configuration!.ports[portKey('t', 't')].boundary = { kind: 'delivery', mode: 'exact', amount: 60, capacity: null }
+  delete dispatchConfiguration.ports[portKey('s', 's')]
+  const dispatchRecipe = fixtureValue(dispatch.recipes.r)
+  dispatchRecipe.inputs = []
+  dispatchRecipe.outputs = [{ portId: 'out', category: 'energy', id: 'power', amount: 1, time_base: 'rate_per_sec', unit: [{ baseUnitId: 'EU', exponent: 1 }] }]
+  endpointNode(dispatch.nodes.find(node => node.id === 't')).data.ports = [{ portId: 't', category: 'energy', id: 'power', amount: 60, unit: [{ baseUnitId: 'EU', exponent: 1 }] }]
+  dispatchConfiguration.machines.r = { installed: 100, operatingUpper: null }
+  fixtureValue(dispatchConfiguration.ports[portKey('t', 't')]).boundary = { kind: 'delivery', mode: 'exact', amount: 60, capacity: null }
   return [
     { id: 'T14-fractional-operation-and-catalyst', input: fractional, values: [1.2, 1.2, 1.2] },
     { id: 'T24-idle-automatic-installation', input: idle, values: [0, 0] },

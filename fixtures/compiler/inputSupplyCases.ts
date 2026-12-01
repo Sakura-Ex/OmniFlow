@@ -1,3 +1,4 @@
+import { fixtureValue } from '../assertions'
 import type { NetworkCompileInput } from '@/features/calculation/networkCompiler'
 import { compileNetwork } from '@/features/calculation/networkCompiler'
 import { portKey } from '@/common/utils/portAddress'
@@ -10,10 +11,11 @@ import { portKey } from '@/common/utils/portAddress'
  */
 export function recipeInputSupply(base: () => NetworkCompileInput, capacity: number | null): NetworkCompileInput {
   const input = base()
+  const configuration = fixtureValue(input.configuration)
   input.nodes = input.nodes.filter(node => node.id !== 's')
   input.edges = input.edges.filter(edge => edge.source !== 's')
-  delete input.configuration!.ports[portKey('s', 's')]
-  input.configuration!.ports[portKey('r', 'in')] = { scopeId: 'document', busId: 'default', semantics: { kind: 'flow' }, boundary: { kind: 'source', capacity } }
+  delete configuration.ports[portKey('s', 's')]
+  configuration.ports[portKey('r', 'in')] = { scopeId: 'document', busId: 'default', semantics: { kind: 'flow' }, boundary: { kind: 'source', capacity } }
   return input
 }
 
@@ -24,12 +26,12 @@ export function recipeInputSupply(base: () => NetworkCompileInput, capacity: num
  */
 export function inputSupplyCases(base: () => NetworkCompileInput) {
   const unlimited = recipeInputSupply(base, null)
-  unlimited.configuration!.ports[portKey('t', 't')].boundary = { kind: 'delivery', mode: 'exact', amount: 4, capacity: null }
+  fixtureValue(fixtureValue(unlimited.configuration).ports[portKey('t', 't')]).boundary = { kind: 'delivery', mode: 'exact', amount: 4, capacity: null }
   const limited = recipeInputSupply(base, 2.5)
   const isolated = recipeInputSupply(base, 2)
-  isolated.recipes.r.inputs.push({ portId: 'coolant', category: 'item', id: 'ore', amount: 1 })
-  isolated.configuration!.ports[portKey('r', 'coolant')] = { scopeId: 'document', busId: 'default', semantics: { kind: 'flow' }, boundary: { kind: 'source', capacity: 100 } }
-  isolated.configuration!.ports[portKey('t', 't')].boundary = { kind: 'delivery', mode: 'exact', amount: 3, capacity: null }
+  fixtureValue(isolated.recipes.r).inputs.push({ portId: 'coolant', category: 'item', id: 'ore', amount: 1 })
+  fixtureValue(isolated.configuration).ports[portKey('r', 'coolant')] = { scopeId: 'document', busId: 'default', semantics: { kind: 'flow' }, boundary: { kind: 'source', capacity: 100 } }
+  fixtureValue(fixtureValue(isolated.configuration).ports[portKey('t', 't')]).boundary = { kind: 'delivery', mode: 'exact', amount: 3, capacity: null }
   return [
     { id: 'explicit-recipe-input-sufficient-supply', input: unlimited, expected: { status: 'success', values: [4, 4, 4] } },
     { id: 'explicit-recipe-input-limited-supply', input: limited, expected: { status: 'success', values: [2.5, 2.5, 2.5] } },
