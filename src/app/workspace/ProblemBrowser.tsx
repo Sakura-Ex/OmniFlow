@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from '@/common/i18n'
 import { translateDiagnostic } from '@/common/i18n/translateDiagnostic'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
+import { selectNonGeometryNodes } from '@/features/canvas/flowNodeAdapter'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { inspectNetworkTopology } from '@/features/calculation/networkTopology'
@@ -38,7 +39,7 @@ export function ProblemBrowser({
   onTrial?: (id?: string) => void
 }) {
   const { t } = useTranslation()
-  const nodes = useCanvasStore(s => s.nodes),
+  const nodes = useCanvasStore(selectNonGeometryNodes),
     edges = useCanvasStore(s => s.edges)
   const configuration = useCanvasStore(s => s.networkConfiguration)
   const recipes = useRecipeStore(s => s.recipes),

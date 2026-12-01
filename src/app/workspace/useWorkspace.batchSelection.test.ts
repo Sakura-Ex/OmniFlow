@@ -51,6 +51,12 @@ vi.mock('react', async original => {
      */
     useCallback: (callback: unknown) => callback,
     /**
+     * Evaluate derived data during the current mock render.
+     * @param factory - Function that computes the derived value.
+     * @returns The current derived value.
+     */
+    useMemo: (factory: () => unknown) => factory(),
+    /**
      * Model React state in the controlled hook fixture.
      * @param initial - Initial value or factory for mocked state.
      * @returns Current state and a setter for the fixture.

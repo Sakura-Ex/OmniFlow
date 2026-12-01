@@ -3,10 +3,41 @@ import { act } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { change, click, eventually, key, mount, required } from '../../../tests/helpers/reactDom'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
+import * as topology from '@/features/calculation/networkTopology'
 import { ProblemBrowser } from './ProblemBrowser'
 
 const initial = useCanvasStore.getState()
-afterEach(() => act(() => useCanvasStore.setState(initial, true)))
+afterEach(() => {
+  vi.restoreAllMocks()
+  act(() => useCanvasStore.setState(initial, true))
+})
+
+it('reuses topology while hidden or collapsed during a drag and refreshes it after membership changes', () => {
+  const { setNodes, applyNodeChanges } = useCanvasStore.getState()
+  setNodes([{ id: 'source', type: 'sourceNode', position: { x: 0, y: 0 }, data: { ports: [] } }])
+  const inspect = vi.spyOn(topology, 'inspectNetworkTopology')
+  const onLocate = vi.fn()
+  const view = mount(<ProblemBrowser openRequest={0} onLocate={onLocate} />)
+  expect(view.host.querySelector('details')).toBeNull()
+  expect(inspect).toHaveBeenCalledOnce()
+  act(() =>
+    applyNodeChanges([
+      { type: 'position', id: 'source', position: { x: 20, y: 0 }, dragging: true },
+    ]),
+  )
+  view.render(<ProblemBrowser openRequest={0} onLocate={onLocate} />)
+  expect(inspect).toHaveBeenCalledOnce()
+
+  view.render(<ProblemBrowser openRequest={1} onLocate={onLocate} />)
+  key(required('summary'), 'Escape')
+  expect(required<HTMLDetailsElement>('details').open).toBe(false)
+  act(() => applyNodeChanges([{ type: 'position', id: 'source', dragging: false }]))
+  expect(inspect).toHaveBeenCalledOnce()
+
+  act(() => applyNodeChanges([{ type: 'remove', id: 'source' }]))
+  expect(inspect).toHaveBeenCalledTimes(2)
+  expect(inspect.mock.lastCall?.[0].nodes).toEqual([])
+})
 
 it('allows explicit inspection of an empty document without asserting feasibility', () => {
   const { host } = mount(<ProblemBrowser openRequest={1} onLocate={() => {}} />)

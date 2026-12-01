@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Edge, ReactFlowInstance, Viewport } from 'reactflow'
 import type { GraphNode as Node } from '@/common/types/graphNode'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
+import { selectNonGeometryNodes } from '@/features/canvas/flowNodeAdapter'
 import { useWorkspacePreferences } from './workspacePreferences'
 
 /** Existing object editors presented within the property panel. */
@@ -76,6 +77,7 @@ export function useWorkspace({
 }) {
   const setSelection = useCanvasStore(state => state.setSelection)
   const panels = useWorkspacePreferences()
+  const { setPanels } = panels
   const [target, setTarget] = useState<PropertyTarget>({
     id: null,
     section: 'boundaries',
@@ -119,7 +121,11 @@ export function useWorkspace({
     })
     return () => cancelAnimationFrame(frame)
   }, [focusToken])
-  const selection = workspaceSelection(nodes, edges)
+  const selectionNodes = selectNonGeometryNodes({ nodes })
+  const selection = useMemo(
+    () => workspaceSelection(selectionNodes, edges),
+    [selectionNodes, edges],
+  )
   /**
    * Check whether the browser uses the narrow viewport layout.
    * @returns Whether the viewport is at most 1100 pixels wide.
@@ -129,9 +135,12 @@ export function useWorkspace({
    * Select the given node in the workspace.
    * @param id - Canvas node identifier.
    */
-  const select = (id: string) => {
-    setSelection({ type: 'explicit', nodeIds: [id], edgeIds: [] })
-  }
+  const select = useCallback(
+    (id: string) => {
+      setSelection({ type: 'explicit', nodeIds: [id], edgeIds: [] })
+    },
+    [setSelection],
+  )
   /**
    * Restore the complete graph selection recorded before a guarded transition.
    * @param encoded - JSON tuple of selected node identifiers and selected edge identifiers.
@@ -185,36 +194,39 @@ export function useWorkspace({
    * @param requestedSection - Editor section to show on opening.
    * @param presentation - Requested panel presentation.
    */
-  const openProperties = (
-    id: string | null,
-    requestedSection?: PropertySection,
-    presentation: 'sidebar' | 'window' = 'sidebar',
-  ) => {
-    // Capture before the draft guard opens a modal, and keep the original external
-    // trigger when switching tabs inside an already-open property panel.
-    const active = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    const inPanel = Boolean(active?.closest('[data-workspace-properties]'))
-    const trigger =
-      !inPanel && active?.matches('button, a[href], input, textarea, select, [tabindex]')
-        ? active
-        : null
-    request(() => {
-      if (requestedSection) preferredSection.current = requestedSection
-      const section = compatiblePropertySection(
-        preferredSection.current,
-        useCanvasStore.getState().nodes.find(node => node.id === id)?.type,
-      )
-      const selected = id ? JSON.stringify([[id], []]) : selection
-      if (id) select(id)
-      setRecipeWindow(section === 'recipe' && presentation === 'window')
-      setTarget({ id, section, selection: selected })
-      activateRef.current(id, section)
-      panels.setPanels({ properties: true, ...(narrow() ? { objects: false } : {}) })
-      if (!inPanel) editorTrigger.current = trigger
-      pendingFocus.current = 'editor'
-      setFocusToken(value => value + 1)
-    })
-  }
+  const openProperties = useCallback(
+    (
+      id: string | null,
+      requestedSection?: PropertySection,
+      presentation: 'sidebar' | 'window' = 'sidebar',
+    ) => {
+      // Capture before the draft guard opens a modal, and keep the original external
+      // trigger when switching tabs inside an already-open property panel.
+      const active = document.activeElement instanceof HTMLElement ? document.activeElement : null
+      const inPanel = Boolean(active?.closest('[data-workspace-properties]'))
+      const trigger =
+        !inPanel && active?.matches('button, a[href], input, textarea, select, [tabindex]')
+          ? active
+          : null
+      request(() => {
+        if (requestedSection) preferredSection.current = requestedSection
+        const section = compatiblePropertySection(
+          preferredSection.current,
+          useCanvasStore.getState().nodes.find(node => node.id === id)?.type,
+        )
+        const selected = id ? JSON.stringify([[id], []]) : selection
+        if (id) select(id)
+        setRecipeWindow(section === 'recipe' && presentation === 'window')
+        setTarget({ id, section, selection: selected })
+        activateRef.current(id, section)
+        setPanels({ properties: true, ...(narrow() ? { objects: false } : {}) })
+        if (!inPanel) editorTrigger.current = trigger
+        pendingFocus.current = 'editor'
+        setFocusToken(value => value + 1)
+      })
+    },
+    [request, select, selection, setPanels],
+  )
   /**
    * Close the Properties panel through the draft guard.
    * @returns {void}

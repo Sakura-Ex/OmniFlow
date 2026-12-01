@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
+import { selectNonGeometryNodes } from '@/features/canvas/flowNodeAdapter'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { inspectResourceNetworks } from '@/features/calculation/networkOverview'
@@ -23,7 +24,7 @@ export function useNetworkInspection() {
   )
   /** Clear the active network inspection and its canvas highlights. */
   const close = useCallback(() => setAddress(null), [])
-  const nodes = useCanvasStore(state => state.nodes),
+  const nodes = useCanvasStore(selectNonGeometryNodes),
     edges = useCanvasStore(state => state.edges)
   const configuration = useCanvasStore(state => state.networkConfiguration),
     groups = useCanvasStore(state => state.groups)

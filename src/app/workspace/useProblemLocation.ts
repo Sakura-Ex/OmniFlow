@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
+import { selectNonGeometryNodes } from '@/features/canvas/flowNodeAdapter'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { calculationDocumentKey } from '@/features/calculation/calculationSession'
@@ -14,7 +15,7 @@ const EMPTY_IDS = new Set<string>()
  * @returns Located identities tied to the current calculation inputs and an explicit clear action.
  */
 export function useProblemLocation() {
-  const nodes = useCanvasStore(state => state.nodes),
+  const nodes = useCanvasStore(selectNonGeometryNodes),
     edges = useCanvasStore(state => state.edges)
   const configuration = useCanvasStore(state => state.networkConfiguration)
   const revision = useCanvasStore(state => state.documentRevision)
@@ -25,11 +26,14 @@ export function useProblemLocation() {
     revision: number
     location: ProblemLocation
   } | null>(null)
-  // No navigation is visible while nothing is located, so drag frames must not scan the full model.
-  const key =
-    located === null
-      ? null
-      : calculationDocumentKey(nodes, edges, recipes, configuration, environment)
+  const hasLocation = located !== null
+  const key = useMemo(
+    () =>
+      hasLocation
+        ? calculationDocumentKey(nodes, edges, recipes, configuration, environment)
+        : null,
+    [hasLocation, nodes, edges, recipes, configuration, environment],
+  )
   /** Clear the current problem location and its highlight. */
   const clear = useCallback(() => setLocated(null), [])
   const location = located?.key === key && located.revision === revision ? located.location : null
