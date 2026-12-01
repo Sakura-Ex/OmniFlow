@@ -1,5 +1,7 @@
 /** Application shell and result-inspector messages. */
 export const shellZhCN = {
+  'dialog.loading': '正在加载窗口…',
+  'dialog.loadFailed': '无法加载此窗口。请重新加载 OmniFlow 后再试。',
   'localDocument.saveBusy': '正在保存文档，请等待完成。',
   'localDocument.savedAfterSwitch': '副本已保存，但当前文档已切换。可从“打开”列表找到这份副本。',
   'localDocument.changed': '当前文档已切换，请重新选择要打开的产线。',
@@ -112,6 +114,8 @@ export const shellZhCN = {
 } as const
 
 export const shellEn: Record<keyof typeof shellZhCN, string> = {
+  'dialog.loading': 'Loading window…',
+  'dialog.loadFailed': 'This window could not be loaded. Reload OmniFlow and try again.',
   'localDocument.saveBusy': 'A document save is already in progress.',
   'localDocument.savedAfterSwitch':
     'The copy was saved, but the current document changed. Open the copy from the document list.',

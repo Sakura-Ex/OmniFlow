@@ -1,13 +1,17 @@
-import type { ComponentProps } from 'react'
+import { lazy, type ComponentProps } from 'react'
 import type { useFileCommands } from '../commands/useFileCommands'
 import { ClipboardPasteDialog } from '../workspace/ClipboardPasteDialog'
 import { DraftLeaveDialog } from '../workspace/DraftLeaveDialog'
 import { LocalDocumentsDialog } from '../workspace/LocalDocumentsDialog'
 import { RecoverySnapshotsDialog } from '../workspace/RecoverySnapshotsDialog'
-import { ScenarioDialog } from '../workspace/ScenarioDialog'
+import { LazyDialog } from '../workspace/dialogs/LazyDialog'
 import type { useEditorGuard } from '../workspace/useEditorGuard'
 import type { useDocumentFacade } from './useDocumentFacade'
 import type { useDocumentSession } from './useDocumentSession'
+
+const ScenarioDialog = lazy(() =>
+  import('../workspace/ScenarioDialog').then(module => ({ default: module.ScenarioDialog })),
+)
 
 /** Existing document owners and the pending clipboard review needed by this UI composition. */
 type DocumentDialogsProps = {
@@ -60,11 +64,13 @@ export function DocumentDialogs({
         />
       )}
       {file.showScenarios && (
-        <ScenarioDialog
-          request={guard.request}
-          onClose={file.closeScenarios}
-          onApply={snapshot => document.applySavedDocument(snapshot.document)}
-        />
+        <LazyDialog onClose={file.closeScenarios}>
+          <ScenarioDialog
+            request={guard.request}
+            onClose={file.closeScenarios}
+            onApply={snapshot => document.applySavedDocument(snapshot.document)}
+          />
+        </LazyDialog>
       )}
       {file.showRecovery && (
         <RecoverySnapshotsDialog

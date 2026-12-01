@@ -1,15 +1,29 @@
-import type { ComponentProps, RefObject } from 'react'
+import { lazy, type ComponentProps, type RefObject } from 'react'
 import type { useApplicationCommands } from '../../commands/useApplicationCommands'
 import { DocumentDialogs } from '../../document/DocumentDialogs'
-import { SettingsPage } from '../../components/SettingsPage'
 import { ProductHelpDialog } from '../../components/ProductHelpDialog'
 import { ShortcutHelp } from '../../components/ShortcutHelp'
-import { ConstructionReportDialog } from '../ConstructionReportDialog'
 import { RecipeSupplyDialog } from '../RecipeSupplyDialog'
 import { ExampleDialog } from '../ExampleDialog'
-import { ParameterScanDialog } from '../ParameterScanDialog'
-import { ConstraintTrialDialog } from '../ConstraintTrialDialog'
-import { NetworkTraceDialog } from '../NetworkTraceDialog'
+import { LazyDialog } from './LazyDialog'
+
+const SettingsPage = lazy(() =>
+  import('../../components/SettingsPage').then(module => ({ default: module.SettingsPage })),
+)
+const ConstructionReportDialog = lazy(() =>
+  import('../ConstructionReportDialog').then(module => ({
+    default: module.ConstructionReportDialog,
+  })),
+)
+const ParameterScanDialog = lazy(() =>
+  import('../ParameterScanDialog').then(module => ({ default: module.ParameterScanDialog })),
+)
+const ConstraintTrialDialog = lazy(() =>
+  import('../ConstraintTrialDialog').then(module => ({ default: module.ConstraintTrialDialog })),
+)
+const NetworkTraceDialog = lazy(() =>
+  import('../NetworkTraceDialog').then(module => ({ default: module.NetworkTraceDialog })),
+)
 
 /** Source of the existing application UI owners. */
 type ApplicationCommands = ReturnType<typeof useApplicationCommands>
@@ -85,7 +99,9 @@ export function WorkspaceDialogs({
   return (
     <>
       {shell.showSettings && (
-        <SettingsPage theme={theme} toggleTheme={toggleTheme} onClose={shell.closeSettings} />
+        <LazyDialog onClose={shell.closeSettings}>
+          <SettingsPage theme={theme} toggleTheme={toggleTheme} onClose={shell.closeSettings} />
+        </LazyDialog>
       )}
       <DocumentDialogs
         file={file}
@@ -96,20 +112,32 @@ export function WorkspaceDialogs({
       />
       {shell.helpPage && <ProductHelpDialog page={shell.helpPage} onClose={shell.closeHelp} />}
       {view.showConstructionReport && (
-        <ConstructionReportDialog onClose={view.closeConstructionReport} />
+        <LazyDialog onClose={view.closeConstructionReport}>
+          <ConstructionReportDialog onClose={view.closeConstructionReport} />
+        </LazyDialog>
       )}
       {supply && <RecipeSupplyDialog {...supply} />}
       {file.showExamples && <ExampleDialog onClose={file.closeExamples} onLoad={onLoadExample} />}
-      {view.showParameterScan && <ParameterScanDialog onClose={view.closeParameterScan} />}
-      {trial && <ConstraintTrialDialog {...trial} />}
+      {view.showParameterScan && (
+        <LazyDialog onClose={view.closeParameterScan}>
+          <ParameterScanDialog onClose={view.closeParameterScan} />
+        </LazyDialog>
+      )}
+      {trial && (
+        <LazyDialog onClose={trial.onClose}>
+          <ConstraintTrialDialog {...trial} />
+        </LazyDialog>
+      )}
       {select.traceMode && (
-        <NetworkTraceDialog
-          mode={select.traceMode}
-          includeGlobalBus={select.includeGlobalBus}
-          viewport={select.traceViewport}
-          request={guard.request}
-          onClose={select.closeTrace}
-        />
+        <LazyDialog onClose={select.closeTrace}>
+          <NetworkTraceDialog
+            mode={select.traceMode}
+            includeGlobalBus={select.includeGlobalBus}
+            viewport={select.traceViewport}
+            request={guard.request}
+            onClose={select.closeTrace}
+          />
+        </LazyDialog>
       )}
       {shell.showShortcuts && (
         <ShortcutHelp commands={helpCommands} onClose={shell.closeShortcuts} />
