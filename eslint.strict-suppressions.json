@@ -64,11 +64,6 @@
       "count": 16
     }
   },
-  "src/app/workspace/CanvasScene.test.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 5
-    }
-  },
   "src/app/workspace/ConstraintTrialDialog.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 17

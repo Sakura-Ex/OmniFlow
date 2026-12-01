@@ -3,6 +3,7 @@ import { act, useLayoutEffect, type ComponentProps } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { Handle, Position, useStoreApi } from 'reactflow'
 import { button, click, eventually, key, mount, required } from '../../../tests/helpers/reactDom'
+import { fixtureValue } from '../../../fixtures/assertions'
 import {
   useBoundaryBatchCommit,
   useBoundaryCommit,
@@ -12,6 +13,8 @@ import { useNetworkInspector } from '@/features/calculation/contexts/NetworkInsp
 import { useRecipeEditor } from '@/features/recipe/contexts/RecipeEditorContext'
 import { useEndpointEditor } from '@/features/canvas/contexts/EndpointEditorContext'
 import { useNodeData } from '@/features/canvas/contexts/NodeDataContext'
+import { useCanvasStore } from '@/features/canvas/canvas.store'
+import { useUndoRedo } from '@/features/canvas/hooks/useUndoRedo'
 import { CanvasScene } from './CanvasScene'
 import { useMenuController } from '../components/useMenuController'
 
@@ -104,7 +107,7 @@ function props() {
     groups: [{ id: 'g', name: 'Machines', nodeIds: ['a', 'b'] }],
     onNodesChange: vi.fn(),
     onEdgesChange: vi.fn(),
-    onNodeDragStart: vi.fn(),
+    takeDragSnapshot: vi.fn(),
     onConnect: vi.fn(),
     /**
      * Accept the fixture connection so the test can exercise canvas interaction.
@@ -126,6 +129,109 @@ function props() {
     nodeData: { updateNodeData: vi.fn() },
   } satisfies SceneProps
 }
+
+it.each([
+  { name: 'single node', selector: '[data-id="a"]', multi: false },
+  { name: 'selection rectangle', selector: '.react-flow__nodesselection-rect', multi: true },
+])(
+  'records history on the first move of a $name drag and preserves redo on a click',
+  async ({ selector, multi }) => {
+    const scene = props()
+    const original = useCanvasStore.getState()
+    const result = { status: 'success' as const }
+    useCanvasStore.setState({
+      nodes: scene.nodes.map(node => ({ ...node, selected: multi || node.selected })),
+      lastCalculationResult: result,
+    })
+    let history: ReturnType<typeof useUndoRedo> | undefined
+    /** Connect the renderer's drag events to the actual document and history owners.
+     * @returns The controlled canvas with the current geometry.
+     */
+    function DragScene() {
+      const nodes = useCanvasStore(state => state.nodes)
+      const currentHistory = useUndoRedo({
+        setNodes: original.setNodes,
+        setEdges: original.setEdges,
+      })
+      useLayoutEffect(() => {
+        history = currentHistory
+      })
+      return (
+        <CanvasScene
+          {...scene}
+          nodes={nodes}
+          takeDragSnapshot={currentHistory.takeSnapshot}
+          onNodesChange={original.applyNodeChanges}
+        />
+      )
+    }
+    const view = mount(<DragScene />)
+    try {
+      act(() => {
+        fixtureValue(history).commitEdit(() =>
+          original.applyNodeChanges([{ type: 'position', id: 'a', position: { x: 5, y: 0 } }]),
+        )
+        fixtureValue(history).undo()
+      })
+      const before = useCanvasStore.getState().nodes
+      if (multi) act(() => flow.setState({ nodesSelectionActive: true }))
+      const node = required(selector)
+      /**
+       * Send the DOM events used by the renderer's drag handler.
+       * @param target - Dragged node or the window receiving the captured gesture.
+       * @param type - Mouse event name.
+       * @param x - Horizontal pointer coordinate.
+       * @returns No value.
+       */
+      const mouse = (target: EventTarget, type: string, x: number) =>
+        act(() => {
+          const event = new MouseEvent(type, { bubbles: true, clientX: x })
+          Object.defineProperty(event, 'view', { value: window })
+          target.dispatchEvent(event)
+        })
+      mouse(node, 'mousedown', 10)
+      expect(fixtureValue(history).canUndo).toBe(false)
+      expect(fixtureValue(history).canRedo).toBe(true)
+      mouse(window, 'mouseup', 10)
+      expect(fixtureValue(history).canUndo).toBe(false)
+      expect(fixtureValue(history).canRedo).toBe(true)
+      mouse(node, 'mousedown', 10)
+      mouse(window, 'mousemove', 30)
+      expect(fixtureValue(history).canUndo).toBe(true)
+      expect(fixtureValue(history).canRedo).toBe(false)
+      const moved = useCanvasStore.getState().nodes
+      expect(moved[0]?.dragging).toBe(true)
+      expect(moved[0]?.position.x).not.toBe(before[0]?.position.x)
+      expect(moved[0]?.data).toBe(before[0]?.data)
+      if (multi) {
+        expect(moved[1]?.position.x).not.toBe(before[1]?.position.x)
+        expect(moved[1]?.data).toBe(before[1]?.data)
+      } else {
+        expect(moved[1]).toBe(before[1])
+      }
+      mouse(window, 'mousemove', 60)
+      mouse(window, 'mouseup', 60)
+      // React Flow suppresses the click immediately following a drag for one browser turn.
+      await new Promise(resolve => setTimeout(resolve, 0))
+      const final = useCanvasStore.getState()
+      expect(final.nodes[0]?.dragging).toBe(false)
+      expect(final.nodes[0]?.position.x).not.toBe(moved[0]?.position.x)
+      expect(final.lastCalculationResult).toBe(result)
+      act(() => fixtureValue(history).undo())
+      expect(useCanvasStore.getState().nodes.map(node => node.position)).toEqual(
+        before.map(node => node.position),
+      )
+      expect(fixtureValue(history).canUndo).toBe(false)
+      act(() => fixtureValue(history).redo())
+      expect(useCanvasStore.getState().nodes.map(node => node.position)).toEqual(
+        final.nodes.map(node => node.position),
+      )
+    } finally {
+      view.unmount()
+      useCanvasStore.setState(original, true)
+    }
+  },
+)
 
 it.each(['.react-flow__pane', '[data-id="a"]'])(
   'closes the shared menu controller through a real canvas click on %s without mousedown',
@@ -163,10 +269,10 @@ it('keeps the real renderer and consumers mounted while updating every applicati
   const view = mount(<CanvasScene {...first} loadedGraphToFit={first.nodes} />)
   await eventually(() => expect(first.onLoadedGraphFitted).toHaveBeenCalledOnce())
   await eventually(() => expect(first.onInit).toHaveBeenCalledOnce())
-  const instance = first.onInit.mock.calls[0]![0]
+  const instance = fixtureValue(first.onInit.mock.calls[0])[0]
   const renderer = required('.react-flow')
   const node = required<HTMLElement>('[data-id="a"]')
-  const bridge = first.onUpdateNodeInternalsReady.mock.calls[0]![0]
+  const bridge = fixtureValue(first.onUpdateNodeInternalsReady.mock.calls[0])[0]
   const stableOptions = flow.getState().defaultEdgeOptions
   expect(flow.getState()).toMatchObject({
     minZoom: 0.08,
@@ -182,7 +288,7 @@ it('keeps the real renderer and consumers mounted while updating every applicati
   expect(required('[data-group-id="g"]').textContent).toContain('Machines')
   expect(document.querySelector('.react-flow__attribution')).toBeNull()
   const next = props()
-  next.nodes[0]!.position = { x: 20, y: 30 }
+  fixtureValue(next.nodes[0]).position = { x: 20, y: 30 }
   view.render(<CanvasScene {...next} />)
   await eventually(() => expect(instance.getNode('a')?.position).toEqual({ x: 20, y: 30 }))
   expect(required('.react-flow')).toBe(renderer)
@@ -223,9 +329,7 @@ it('keeps the real renderer and consumers mounted while updating every applicati
   expect(next.endpointEditor.onEdit).toHaveBeenCalledExactlyOnceWith('a', 'source', {})
   expect(next.nodeData.updateNodeData).toHaveBeenCalledExactlyOnceWith('a', { label: 'Updated' })
   const state = flow.getState()
-  expect(state.onNodesChange).toBe(next.onNodesChange)
   expect(state.onEdgesChange).toBe(next.onEdgesChange)
-  expect(state.onNodeDragStart).toBe(next.onNodeDragStart)
   expect(state.onConnect).toBe(next.onConnect)
   expect(state.isValidConnection).toBe(next.isValidConnection)
   const connection = { source: 'a', target: 'b', sourceHandle: null, targetHandle: null }
@@ -249,12 +353,7 @@ it('keeps the real renderer and consumers mounted while updating every applicati
     source: 'a',
     target: 'b',
   })
-  state.onNodeDragStart?.(
-    next.onEdgeDoubleClick.mock.calls[0]![0],
-    state.getNodes()[0]!,
-    state.getNodes(),
-  )
-  expect(next.onNodeDragStart.mock.calls[0]?.[1]).toMatchObject({ id: 'a' })
+  expect(next.takeDragSnapshot).not.toHaveBeenCalled()
   expect(instance.getNode('a')?.selected).toBe(true)
   const changes = next.onNodesChange.mock.calls.length
   await act(() => {
