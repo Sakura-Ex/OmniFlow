@@ -973,10 +973,9 @@ it('keeps namespaced resource identity and category units from the recipe editor
   const textarea = packageLabel.querySelector('textarea')
   if (!textarea) throw new Error('Missing package JSON input')
   act(() => {
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(
-      textarea,
-      packageText,
-    )
+    const value = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')
+    if (!value?.set) throw new Error('Expected the native textarea value setter')
+    value.set.call(textarea, packageText)
     textarea.dispatchEvent(new Event('input', { bubbles: true }))
   })
   click(button(t('library.previewImport')))
@@ -1088,10 +1087,9 @@ it('keeps namespaced resource identity and category units from the recipe editor
   fixtureValue(malformedPackage.definitions.categories[0]).id = 'item:custom'
   const retainedText = JSON.stringify(malformedPackage)
   act(() => {
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(
-      textarea,
-      retainedText,
-    )
+    const value = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')
+    if (!value?.set) throw new Error('Expected the native textarea value setter')
+    value.set.call(textarea, retainedText)
     textarea.dispatchEvent(new Event('input', { bubbles: true }))
   })
   click(button(t('library.previewImport')))

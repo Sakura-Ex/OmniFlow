@@ -1,52 +1,7 @@
 {
-  "src/app/commands/canvasSelection.integration.test.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 6
-    }
-  },
-  "src/app/commands/fileCommands.integration.test.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    }
-  },
-  "src/app/components/MenuBar.keyboard.test.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    }
-  },
-  "src/app/components/MenuBar.test.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 6
-    }
-  },
-  "src/app/document/authorizedDocumentOperation.integration.test.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
-    }
-  },
-  "src/app/document/documentInputs.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    }
-  },
-  "src/app/document/instantiateLibrarySelection.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 9
-    }
-  },
   "src/app/document/requestUnloadConfirmation.ts": {
     "@typescript-eslint/no-deprecated": {
       "count": 1
-    }
-  },
-  "src/app/editors/editorCommit.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 6
-    }
-  },
-  "src/app/editors/endpointCalculation.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
     }
   },
   "src/features/calculation/batchMachineLimits.test.ts": {

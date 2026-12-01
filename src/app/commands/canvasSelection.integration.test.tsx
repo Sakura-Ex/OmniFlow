@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, useLayoutEffect } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
+import { fixtureValue } from '../../../fixtures/assertions'
 import type { Edge } from 'reactflow'
 import type { GraphNode } from '@/common/types/graphNode'
 import { createSelectCommands } from '@/app/commands/selectCommands'
@@ -63,7 +64,7 @@ it('applies live selection atomically and preserves every other authority and ob
   })
   // Retain an old action reference across graph replacement; membership comes from live state.
   useCanvasStore.setState(state => ({
-    nodes: [...state.nodes, { ...nodes[0]!, id: 'late', selected: true }],
+    nodes: [...state.nodes, { ...fixtureValue(nodes[0]), id: 'late', selected: true }],
     edges: [...state.edges, { id: 'late-edge', source: 'b', target: 'late', selected: true }],
     groups: [{ id: 'group', name: 'Retained', nodeIds: ['a'] }],
     networkConfiguration: {
@@ -99,15 +100,17 @@ it('applies live selection atomically and preserves every other authority and ob
       if (key !== 'nodes' && key !== 'edges') expect(after[key], key).toBe(before[key])
     }
     for (const [index, node] of after.nodes.entries()) {
+      const previousNode = fixtureValue(before.nodes[index])
       for (const key of Object.keys(node) as (keyof typeof node)[]) {
-        if (key !== 'selected') expect(node[key]).toBe(before.nodes[index]![key])
+        if (key !== 'selected') expect(node[key]).toBe(previousNode[key])
       }
-      expect(node.data).toBe(before.nodes[index]!.data)
-      expect(node.position).toBe(before.nodes[index]!.position)
+      expect(node.data).toBe(previousNode.data)
+      expect(node.position).toBe(previousNode.position)
     }
     for (const [index, edge] of after.edges.entries()) {
+      const previousEdge = fixtureValue(before.edges[index])
       for (const key of Object.keys(edge) as (keyof typeof edge)[]) {
-        if (key !== 'selected') expect(edge[key]).toBe(before.edges[index]![key])
+        if (key !== 'selected') expect(edge[key]).toBe(previousEdge[key])
       }
     }
     setSelection({ type: 'explicit', nodeIds: [], edgeIds: [] })
@@ -241,6 +244,6 @@ it('retains command authorization, synchronizes graph refs and leaves real histo
   expect(current.history.canUndo).toBe(false)
   expect(current.history.canRedo).toBe(true)
   act(() => current.history.redo())
-  expect(current.graph.nodes[0]?.position.x).toBe(nodes[0]!.position.x + 10)
+  expect(current.graph.nodes[0]?.position.x).toBe(fixtureValue(nodes[0]).position.x + 10)
   expect(selected()).toEqual([['a', 'b'], ['ab']])
 })

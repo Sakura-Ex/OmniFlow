@@ -11,6 +11,7 @@ import { createHistoryCommands } from '../commands/historyCommands'
 import { createFileCommands } from '../commands/fileCommands'
 import { createEditorGuard } from '../workspace/editorGuard'
 import { afterEach, expect, it, vi } from 'vitest'
+import { fixtureValue } from '../../../fixtures/assertions'
 import { isValidElement, type ReactElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MenuBar, type MenuBarProps } from './MenuBar'
@@ -58,9 +59,11 @@ it.each([
     ['paste', `${modifier}+V`],
     ['duplicate', `${modifier}+D`],
   ] as const) {
-    const command = menu.controls.find(
-      control => control.type === 'button' && text(control).startsWith(`action.${action}`),
-    )!
+    const command = fixtureValue(
+      menu.controls.find(
+        control => control.type === 'button' && text(control).startsWith(`action.${action}`),
+      ),
+    )
     expect(text(command)).toBe(`action.${action}${chord}`)
     expect(help).toContain(`<kbd>${chord}</kbd>`)
   }
@@ -87,16 +90,18 @@ it.each([
 ])('labels both redo alternatives with a modifier on %s', (platform, modifier) => {
   vi.stubGlobal('navigator', { platform })
   const menu = productionCommands(0, undefined, { openMenu: 'edit' })
-  const redo = menu.controls.find(
-    control => control.type === 'button' && text(control).startsWith('action.redo'),
-  )!
+  const redo = fixtureValue(
+    menu.controls.find(
+      control => control.type === 'button' && text(control).startsWith('action.redo'),
+    ),
+  )
   expect(text(redo)).toBe(`action.redo${modifier}+Shift+Z / ${modifier}+Y`)
 })
 
 it('renders Help from the current bound command rather than static shortcut metadata', () => {
   vi.stubGlobal('navigator', { platform: 'Win32' })
   const menu = productionCommands(0)
-  const command: Command = menu.registry.helpCommands[0]!
+  const command: Command = fixtureValue(menu.registry.helpCommands[0])
   command.labelKey = 'action.copy'
   command.keys = [{ key: 'K', primary: true }]
   command.enabled = false
@@ -159,9 +164,11 @@ it('closes the menu before dispatching the primary calculation command', () => {
       isCalculating: false,
     }),
   })
-  controls
-    .find(control => control.type === 'button' && text(control) === 'calculation.calculate')!
-    .props.onClick?.()
+  fixtureValue(
+    controls.find(
+      control => control.type === 'button' && text(control) === 'calculation.calculate',
+    ),
+  ).props.onClick?.()
   expect(calls).toEqual(['close', 'calculate'])
 })
 /** Supply all existing shell capabilities while isolating production-layout commands.
@@ -292,7 +299,7 @@ it('dispatches ordinary and grouped directions through the same application menu
   for (const button of menu.buttons) {
     if (!button) throw new Error('Missing arrangement button')
     expect(button.props.disabled).toBeFalsy()
-    button.props.onClick!()
+    fixtureValue(button.props.onClick)()
   }
   expect(onProductionLayout.mock.calls).toEqual([
     ['horizontal'],
@@ -329,8 +336,9 @@ it('opens recovery snapshots immediately after scenarios in the File menu', () =
   )
   const index = commands.findIndex(control => text(control).startsWith('recovery.title'))
   expect(index).toBeGreaterThan(0)
-  expect(text(commands[index - 1])).toContain('scenario.title')
-  commands[index].props.onClick!()
+  expect(text(fixtureValue(commands[index - 1]))).toContain('scenario.title')
+  const recoveryCommand = fixtureValue(commands[index])
+  fixtureValue(recoveryCommand.props.onClick)()
   expect(onOpenRecovery).toHaveBeenCalledOnce()
   expect(menu.handleMenuAction).toHaveBeenCalledOnce()
 })

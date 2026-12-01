@@ -3893,7 +3893,7 @@ it('keeps Calculate running-only availability, label and status with the real ca
   useCanvasStore.setState({
     nodes: input.nodes,
     edges: input.edges,
-    networkConfiguration: input.configuration!,
+    networkConfiguration: fixtureValue(input.configuration),
   })
   /** Fail if the test tries to reject a calculation before it is submitted. */
   let rejectRun: (error: Error) => void = () => {

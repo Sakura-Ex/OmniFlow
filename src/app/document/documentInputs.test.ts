@@ -228,7 +228,7 @@ it('accepts an actual compiled calculation response without encoding the documen
     key = vi.spyOn(calculation, 'calculationDocumentKey')
   const root = mount(createElement(Harness))
   click(button('Calculate'))
-  const request = vi.mocked(requestCalculation).mock.calls.at(-1)![0]
+  const request = fixtureValue(vi.mocked(requestCalculation).mock.calls.at(-1))[0]
   encode.mockClear()
   key.mockClear()
   await act(async () => {

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { fixtureValue } from '../../../fixtures/assertions'
 import type { PersistedCanvasDocument } from '@/features/file-io/canvasDocument'
 import { saveDocumentRecovery } from '@/features/file-io/documentRecovery'
 import { createRecoveryWriter as createWriter } from './recoveryWriter'
@@ -71,7 +72,7 @@ it('captures the final committed state after debounce and ignores unchanged obse
   expect(save).not.toHaveBeenCalled()
   await vi.advanceTimersByTimeAsync(1)
   expect(save).toHaveBeenCalledOnce()
-  expect(save.mock.calls[0][0]).toMatchObject({
+  expect(fixtureValue(save.mock.calls[0])[0]).toMatchObject({
     document: document(2),
     revision: 1,
     reason: 'automatic',
@@ -88,15 +89,17 @@ it('keeps one identity and createdAt per session and gives later writes higher r
   current = document(2)
   writer.observe(current)
   await vi.advanceTimersByTimeAsync(1000)
-  const [first, second] = save.mock.calls.map(([record]) => record)
+  const first = fixtureValue(save.mock.calls[0])[0]
+  const second = fixtureValue(save.mock.calls[1])[0]
   expect(second).toMatchObject({ id: first.id, createdAt: first.createdAt, revision: 2 })
   expect(second.updatedAt).not.toBe(first.updatedAt)
   writer.replace()
   current = document(3)
   writer.observe(current)
   await vi.advanceTimersByTimeAsync(1000)
-  expect(save.mock.calls[2][0].id).not.toBe(first.id)
-  expect(save.mock.calls[2][0].revision).toBe(1)
+  const replacement = fixtureValue(save.mock.calls[2])[0]
+  expect(replacement.id).not.toBe(first.id)
+  expect(replacement.revision).toBe(1)
   writer.dispose()
 })
 
@@ -113,7 +116,7 @@ it('retries the latest committed graph after failure and clears only the latest 
   writer.observe(current)
   writer.retry()
   await vi.advanceTimersByTimeAsync(0)
-  expect(save.mock.calls[1][0]).toMatchObject({ document: document(2), revision: 2 })
+  expect(fixtureValue(save.mock.calls[1])[0]).toMatchObject({ document: document(2), revision: 2 })
   expect(report).toHaveBeenLastCalledWith(null)
   await vi.advanceTimersByTimeAsync(1000)
   expect(save).toHaveBeenCalledTimes(2)
@@ -210,7 +213,7 @@ it('reports timer capture failures and retries the latest committed document', a
   current = document(2)
   writer.retry()
   await vi.advanceTimersByTimeAsync(0)
-  expect(save.mock.calls[0][0]).toMatchObject({ document: document(2), revision: 2 })
+  expect(fixtureValue(save.mock.calls[0])[0]).toMatchObject({ document: document(2), revision: 2 })
   expect(report).toHaveBeenLastCalledWith(null)
   writer.dispose()
 })
@@ -249,6 +252,6 @@ it('keeps a newer capture error when an earlier write succeeds, then isolates re
   current = document(3)
   writer.observe(current)
   await vi.advanceTimersByTimeAsync(1000)
-  expect(save.mock.calls[1][0].revision).toBe(1)
+  expect(fixtureValue(save.mock.calls[1])[0].revision).toBe(1)
   writer.dispose()
 })

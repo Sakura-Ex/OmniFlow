@@ -112,7 +112,7 @@ describe('node editor document transactions', () => {
 
   it('rejects stale drafts after an inline edit but ignores recomputation and selection', () => {
     const baseline = captureNodeEditor('r')?.baseline ?? null
-    useRecipeStore.getState().setRecipe('r', useRecipeStore.getState().recipes.r)
+    useRecipeStore.getState().setRecipe('r', fixtureValue(useRecipeStore.getState().recipes.r))
     useCanvasStore
       .getState()
       .setNodes(
@@ -128,7 +128,7 @@ describe('node editor document transactions', () => {
       reason: 'conflict',
     })
     expect(commit).not.toHaveBeenCalled()
-    expect(useRecipeStore.getState().recipes.r.machine_name).toBe('newer edit')
+    expect(fixtureValue(useRecipeStore.getState().recipes.r).machine_name).toBe('newer edit')
   })
 
   it('undoes recipe and disconnected wires together', () => {
@@ -140,11 +140,11 @@ describe('node editor document transactions', () => {
     expect(commitRecipeEditor('r', draft, baseline, edits.commit, setNodes)).toEqual({ ok: true })
     expect(useCanvasStore.getState().edges.some(edge => edge.id === 'in')).toBe(false)
     edits.undo()
-    expect(useRecipeStore.getState().recipes.r.machine_name).toBe('r')
+    expect(fixtureValue(useRecipeStore.getState().recipes.r).machine_name).toBe('r')
     expect(useCanvasStore.getState().edges.some(edge => edge.id === 'in')).toBe(true)
     expect(edits.canUndo()).toBe(false)
     edits.redo()
-    expect(useRecipeStore.getState().recipes.r.machine_name).toBe('edited')
+    expect(fixtureValue(useRecipeStore.getState().recipes.r).machine_name).toBe('edited')
   })
 
   it('rolls back recipe and routing writes if a later mutation fails', () => {
@@ -166,12 +166,13 @@ describe('node editor document transactions', () => {
 
   it('rejects ambiguous category drafts without committing or replacing their text', () => {
     const draft = recipe()
-    draft.base_inputs![0]!.category = 'item:custom'
+    const input = fixtureValue(draft.base_inputs?.[0])
+    input.category = 'item:custom'
     const baseline = captureNodeEditor('r')?.baseline ?? null
     const commit = vi.fn()
     const result = commitRecipeEditor('r', draft, baseline, commit, setNodes)
     expectInvalidCause(result)
-    expect(draft.base_inputs![0]!.category).toBe('item:custom')
+    expect(fixtureValue(draft.base_inputs?.[0]).category).toBe('item:custom')
     expect(captureNodeEditor('r')?.baseline ?? null).toBe(baseline)
     useCanvasStore.getState().setNodes([
       {
@@ -190,7 +191,7 @@ describe('node editor document transactions', () => {
       setNodes,
     )
     expectInvalidCause(endpointResult)
-    expect(patch.ports[0]!.category).toBe('item:custom')
+    expect(fixtureValue(patch.ports[0]).category).toBe('item:custom')
     expect(commit).not.toHaveBeenCalled()
   })
 
@@ -235,7 +236,9 @@ describe('node editor document transactions', () => {
     }
     const edits = history()
     expect(commitRecipeEditor('r', valid, baseline, edits.commit, setNodes)).toEqual({ ok: true })
-    expect(useRecipeStore.getState().recipes.r!.active_modifiers).toEqual(valid.active_modifiers)
+    expect(fixtureValue(useRecipeStore.getState().recipes.r).active_modifiers).toEqual(
+      valid.active_modifiers,
+    )
   })
 
   it('separates endpoint validation from failed transactions and preserves the original failure', () => {
@@ -298,30 +301,34 @@ describe('node editor document transactions', () => {
         setNodes,
       ),
     ).toEqual({ ok: true })
-    expect(useCanvasStore.getState().networkConfiguration.machines.s.installed).toBe(7)
+    expect(fixtureValue(useCanvasStore.getState().networkConfiguration.machines.s).installed).toBe(
+      7,
+    )
     edits.undo()
     expect(
       fixtureValue(endpointNode(useCanvasStore.getState().nodes[0]).data.ports[0]).amount,
     ).toBe(1)
-    expect(useCanvasStore.getState().networkConfiguration.machines.s.installed).toBe(7)
+    expect(fixtureValue(useCanvasStore.getState().networkConfiguration.machines.s).installed).toBe(
+      7,
+    )
   })
 
   it('accepts consecutive saves with refreshed baselines and records each complete change', () => {
     const edits = history()
     const firstBaseline = captureNodeEditor('r')?.baseline ?? null
-    const first = { ...useRecipeStore.getState().recipes.r, machine_name: 'first' }
+    const first = { ...fixtureValue(useRecipeStore.getState().recipes.r), machine_name: 'first' }
     expect(commitRecipeEditor('r', first, firstBaseline, edits.commit, setNodes).ok).toBe(true)
     const nextBaseline = captureNodeEditor('r')?.baseline ?? null
-    const second = { ...useRecipeStore.getState().recipes.r, machine_name: 'second' }
+    const second = { ...fixtureValue(useRecipeStore.getState().recipes.r), machine_name: 'second' }
     expect(commitRecipeEditor('r', second, firstBaseline, edits.commit, setNodes)).toEqual({
       ok: false,
       reason: 'conflict',
     })
     expect(commitRecipeEditor('r', second, nextBaseline, edits.commit, setNodes).ok).toBe(true)
     edits.undo()
-    expect(useRecipeStore.getState().recipes.r.machine_name).toBe('first')
+    expect(fixtureValue(useRecipeStore.getState().recipes.r).machine_name).toBe('first')
     edits.undo()
-    expect(useRecipeStore.getState().recipes.r.machine_name).toBe('r')
+    expect(fixtureValue(useRecipeStore.getState().recipes.r).machine_name).toBe('r')
   })
 
   it('requires reloading a draft after its unit environment changes', () => {
@@ -334,7 +341,7 @@ describe('node editor document transactions', () => {
     expect(
       commitRecipeEditor(
         'r',
-        useRecipeStore.getState().recipes.r,
+        fixtureValue(useRecipeStore.getState().recipes.r),
         baseline,
         edits.commit,
         setNodes,

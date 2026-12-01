@@ -67,7 +67,7 @@ beforeEach(() => {
   useCanvasStore.setState({
     nodes: input.nodes,
     edges: input.edges,
-    networkConfiguration: input.configuration!,
+    networkConfiguration: fixtureValue(input.configuration),
   })
   vi.mocked(requestCalculation).mockReset()
 })
@@ -85,14 +85,14 @@ it.each(['s', 't'])(
     mount(createElement(Controls))
     click(button('Calculate'))
     await eventually(() => expect(useCanvasStore.getState().calculationStatus).toBe('feasible'))
-    const node = useCanvasStore.getState().nodes.find(item => item.id === id)!
+    const node = fixtureValue(useCanvasStore.getState().nodes.find(item => item.id === id))
     if (node.type !== 'sourceNode' && node.type !== 'targetNode')
       throw new Error('Expected fixture endpoint')
     expect(node.data.actual_amounts).toBeDefined()
     act(() => {
       const result = commitEndpointEditor(
         id,
-        { ports: node.data.ports!.map(port => ({ ...port, amount: 12 })) },
+        { ports: fixtureValue(node.data.ports).map(port => ({ ...port, amount: 12 })) },
         captureNodeEditor(id)?.baseline ?? null,
         action => action(),
         nodes => useCanvasStore.getState().setNodes(nodes),
@@ -100,9 +100,9 @@ it.each(['s', 't'])(
       expect(result).toEqual({ ok: true })
     })
     await eventually(() => expect(useCanvasStore.getState().calculationStatus).toBe('stale'))
-    const edited = useCanvasStore.getState().nodes.find(item => item.id === id)!
+    const edited = fixtureValue(useCanvasStore.getState().nodes.find(item => item.id === id))
     if (edited.type !== 'sourceNode' && edited.type !== 'targetNode')
       throw new Error('Expected fixture endpoint')
-    expect(fixtureValue(fixtureValue(edited.data.ports)[0]).amount).toBe(12)
+    expect(fixtureValue(edited.data.ports?.[0]).amount).toBe(12)
   },
 )

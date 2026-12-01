@@ -12,6 +12,7 @@ import { createFileCommands } from '../commands/fileCommands'
 import { createEditorGuard } from '../workspace/editorGuard'
 import { act, useLayoutEffect, StrictMode } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { fixtureValue } from '../../../fixtures/assertions'
 import { click, key, mount, required } from '../../../tests/helpers/reactDom'
 import { MenuBar, type MenuBarProps } from './MenuBar'
 import { useMenuController } from './useMenuController'
@@ -256,7 +257,7 @@ it('selects and wraps only enabled items, including first and last entry focus',
   flushFrames()
   const first = required<HTMLButtonElement>('#canvas-menu-file button:not(:disabled)')
   const enabled = menu('file').querySelectorAll<HTMLButtonElement>('button:not(:disabled)')
-  const last = enabled[enabled.length - 1]!
+  const last = fixtureValue(enabled[enabled.length - 1])
   expect(first.textContent).toContain('action.open')
   expect(last.textContent).toContain('action.export')
   expect(document.activeElement).toBe(first)

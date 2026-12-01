@@ -1,4 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest'
+import { fixtureValue } from '../../../fixtures/assertions'
 import {
   commitRecipeInstantiation,
   type RecipeInstantiationPlan,
@@ -80,7 +81,7 @@ it('applies once after a fresh source read and synchronous draft authorization',
   const result = start()
   expect(sourceRead).toHaveBeenCalledOnce()
   expect(commit).not.toHaveBeenCalled()
-  pendingReads.shift()!()
+  fixtureValue(pendingReads.shift())()
   await result
   expect(commit).toHaveBeenCalledOnce()
   expect(apply).toHaveBeenCalledOnce()
@@ -90,7 +91,7 @@ it('rejects a different document session even if the plan content could still ma
   const result = start(),
     rejected = expect(result).rejects.toThrow('对象或环境已改变')
   identity = Symbol('replacement-with-equal-content')
-  pendingReads.shift()!()
+  fixtureValue(pendingReads.shift())()
   await rejected
   expect(commit).not.toHaveBeenCalled()
 })
@@ -98,7 +99,7 @@ it('rejects a different document session even if the plan content could still ma
 it('checks newly opened drafts after the read and rereads sources after they are discarded', async () => {
   const result = start(),
     editor = draft()
-  pendingReads.shift()!()
+  fixtureValue(pendingReads.shift())()
   await settle()
   expect(guard.getSnapshot().asking).toBe(true)
   expect(commit).not.toHaveBeenCalled()
@@ -107,7 +108,7 @@ it('checks newly opened drafts after the read and rereads sources after they are
   expect(editor.discard).toHaveBeenCalledOnce()
   expect(sourceRead).toHaveBeenCalledTimes(2)
   expect(commit).not.toHaveBeenCalled()
-  pendingReads.shift()!()
+  fixtureValue(pendingReads.shift())()
   await result
   expect(apply).toHaveBeenCalledOnce()
 })
@@ -116,7 +117,7 @@ it('rejects a source changed while a new draft was being resolved', async () => 
   const result = start(),
     rejected = expect(result).rejects.toThrow('library changed')
   draft()
-  pendingReads.shift()!()
+  fixtureValue(pendingReads.shift())()
   await settle()
   sourceRead.mockRejectedValueOnce(new Error('library changed'))
   await guard.save()
@@ -131,7 +132,7 @@ it.each(['cancel', 'failed-save'] as const)(
     const result = start(),
       rejected = expect(result).rejects.toThrow('已取消加入画布')
     const editor = draft()
-    pendingReads.shift()!()
+    fixtureValue(pendingReads.shift())()
     await settle()
     if (outcome === 'cancel') guard.cancel()
     else {
@@ -149,7 +150,7 @@ it('rejects replacement during delayed arbitration before rereading or inserting
   const result = start(),
     rejected = expect(result).rejects.toThrow('对象或环境已改变')
   draft()
-  pendingReads.shift()!()
+  fixtureValue(pendingReads.shift())()
   await settle()
   identity = Symbol('replacement')
   guard.discard()
@@ -185,12 +186,12 @@ it('propagates transaction failure and permits a fresh retry without retaining a
   })
   const failed = start(),
     rejected = expect(failed).rejects.toThrow('transaction rolled back')
-  pendingReads.shift()!()
+  fixtureValue(pendingReads.shift())()
   await rejected
   expect(apply).not.toHaveBeenCalled()
   expect(guard.getSnapshot().asking).toBe(false)
   const retry = start()
-  pendingReads.shift()!()
+  fixtureValue(pendingReads.shift())()
   await retry
   expect(sourceRead).toHaveBeenCalledTimes(2)
   expect(commit).toHaveBeenCalledTimes(2)
