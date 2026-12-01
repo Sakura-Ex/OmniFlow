@@ -1,3 +1,4 @@
+import { fixtureValue } from '../../../fixtures/assertions'
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as idGenerator from '@/common/utils/id'
@@ -38,7 +39,7 @@ beforeEach(async () => {
 const parse = (text = examplePackage) => {
   const result = parseRecipePackage(text)
   expect(result.issues).toEqual([])
-  return result.package!
+  return fixtureValue(result.package)
 }
 const accept = { 'crush-ore': 'accept', 'electric-smelting': 'accept' } as const
 
@@ -146,9 +147,11 @@ describe('local library import transactions', () => {
       false,
     )
     const snapshot = await readRecipeLibrary()
-    const active = currentLibraryEntries(snapshot).find(entry => entry.recipeId === 'crush-ore')!
+    const active = fixtureValue(
+      currentLibraryEntries(snapshot).find(entry => entry.recipeId === 'crush-ore'),
+    )
     expect(libraryEntryHistory(active, snapshot).map(entry => entry.id)).toEqual([ids[0]])
-    const preview = previewLibraryHistoryRestore(ids[0], snapshot)
+    const preview = previewLibraryHistoryRestore(fixtureValue(ids[0]), snapshot)
     expect(preview.rows[0].existing?.recipe.duration_seconds).toBe(7)
     expect(preview.rows[0].candidate.recipe.duration_seconds).toBe(2)
     expect(await readRecipeLibrary()).toEqual(snapshot)
@@ -161,12 +164,14 @@ describe('local library import transactions', () => {
     expect(restored.entries).toHaveLength(3)
     expect(
       libraryEntryHistory(
-        restored.entries.find(entry => entry.id === ids[0])!,
+        fixtureValue(restored.entries.find(entry => entry.id === ids[0])),
         restored,
       ).map(entry => entry.id),
     ).toEqual([active.id])
     expect(captureDocument()).toEqual(canvas)
-    expect(() => previewLibraryHistoryRestore(ids[0], restored)).toThrow('已是当前内容')
+    expect(() => previewLibraryHistoryRestore(fixtureValue(ids[0]), restored)).toThrow(
+      '已是当前内容',
+    )
     expect(() => previewLibraryHistoryRestore('missing', restored)).toThrow('已不存在')
   })
 
@@ -185,7 +190,7 @@ describe('local library import transactions', () => {
       accept,
       false,
     )
-    const preview = previewLibraryHistoryRestore(ids[0], await readRecipeLibrary())
+    const preview = previewLibraryHistoryRestore(fixtureValue(ids[0]), await readRecipeLibrary())
     changed.recipes = changed.recipes.map((recipe, index) =>
       index === 0 ? { ...recipe, duration_seconds: 9 } : recipe,
     )
@@ -218,8 +223,8 @@ describe('local library import transactions', () => {
     const first = previewRecipeImport(parse(JSON.stringify(input)), [], await readRecipeLibrary())
     await commitRecipeImport(first, accept, false)
     const next = previewRecipeImport(parse(), [], await readRecipeLibrary())
-    expect(next.rows[0].status).toBe('reuse')
-    expect(next.rows[1].status).toBe('new')
+    expect(fixtureValue(next.rows[0]).status).toBe('reuse')
+    expect(fixtureValue(next.rows[1]).status).toBe('new')
   })
 
   it('requires a conflict decision and keeps the earlier immutable content after replacement', async () => {
@@ -230,11 +235,14 @@ describe('local library import transactions', () => {
       index === 0 ? { ...recipe, duration_seconds: 7 } : recipe,
     )
     const next = previewRecipeImport(parse(JSON.stringify(changed)), [], await readRecipeLibrary())
-    expect(next.rows[0].status).toBe('conflict')
+    expect(fixtureValue(next.rows[0]).status).toBe('conflict')
     await expect(commitRecipeImport(next, {}, false)).rejects.toThrow('请决定')
     const ids = await commitRecipeImport(next, accept, false)
-    expect(ids[0]).not.toBe(oldIds[0])
-    expect((await db.recipeLibraryEntries.get(oldIds[0]))?.recipe.duration_seconds).toBe(2)
+    const newId = fixtureValue(ids[0])
+    const oldId = fixtureValue(oldIds[0])
+    expect(newId).not.toBe(oldId)
+    expect(fixtureValue(await db.recipeLibraryEntries.get(newId)).recipe.duration_seconds).toBe(7)
+    expect(fixtureValue(await db.recipeLibraryEntries.get(oldId)).recipe.duration_seconds).toBe(2)
     expect(await db.recipeLibraryEntries.count()).toBe(3)
     await expect(
       commitRecipeImport(next, { ...accept, 'crush-ore': 'keep' }, false),
@@ -278,7 +286,9 @@ describe('local library import transactions', () => {
 })
 
 it('rejects library content whose modifier state is not executable', async () => {
-  const candidate = previewRecipeImport(parse(), [], await readRecipeLibrary()).rows[0]!.candidate
+  const candidate = fixtureValue(
+    previewRecipeImport(parse(), [], await readRecipeLibrary()).rows[0],
+  ).candidate
   const content = {
     name: candidate.name,
     tags: candidate.tags,
@@ -305,9 +315,9 @@ it.each(['item:custom', 'item_custom'])(
   'validates unused category declarations before trimming old DB records: %s',
   async category => {
     const preview = previewRecipeImport(parse(), [], await readRecipeLibrary())
-    const entry = preview.rows[0]!.candidate
+    const entry = fixtureValue(preview.rows[0]).candidate
     entry.registry.categories[category] = {
-      ...entry.registry.categories.item!,
+      ...fixtureValue(entry.registry.categories.item),
       id: category,
       displayName: 'Retained',
       base_unit: 'g',
@@ -330,7 +340,7 @@ it.each(['name', 'tags', 'createdAt', 'environment', 'recipe', 'registry'] as co
   async field => {
     const plan = previewRecipeImport(parse(), [], await readRecipeLibrary())
     await commitRecipeImport(plan, accept, false)
-    const original = plan.rows[0]!.candidate
+    const original = fixtureValue(plan.rows[0]).candidate
     const damaged = { ...original, [field]: null }
     await db.recipeLibraryEntries.put(damaged)
     const snapshot = await readRecipeLibrary()
@@ -352,7 +362,7 @@ it.each(['name', 'tags', 'createdAt', 'environment', 'recipe', 'registry'] as co
 it('makes healthy orphan history explicitly recoverable without selecting a current record on read', async () => {
   const plan = previewRecipeImport(parse(), [], await readRecipeLibrary())
   await commitRecipeImport(plan, accept, false)
-  const original = plan.rows[0]!.candidate
+  const original = fixtureValue(plan.rows[0]).candidate
   const key = JSON.stringify([original.sourceId, original.recipeId])
   await db.recipeLibraryHeads.put({ key, entryId: 'missing' })
   const before = await readRecipeLibrary()
@@ -375,8 +385,8 @@ it('makes healthy orphan history explicitly recoverable without selecting a curr
 it('does not expose an entry through a mismatched source head', async () => {
   const plan = previewRecipeImport(parse(), [], await readRecipeLibrary())
   await commitRecipeImport(plan, accept, false)
-  const first = plan.rows[0]!.candidate,
-    second = plan.rows[1]!.candidate
+  const first = fixtureValue(plan.rows[0]).candidate,
+    second = fixtureValue(plan.rows[1]).candidate
   const key = JSON.stringify([first.sourceId, first.recipeId])
   await db.recipeLibraryHeads.put({ key, entryId: second.id })
   const read = await readRecipeLibrary()
@@ -390,7 +400,12 @@ it('does not expose an entry through a mismatched source head', async () => {
 it('keeps healthy reads and writes available around damaged non-JSON storage', async () => {
   const plan = previewRecipeImport(parse(), [], await readRecipeLibrary())
   await commitRecipeImport(plan, accept, false)
-  const bad = { ...plan.rows[0]!.candidate, id: 'non-json', recipe: null, extra: new Date(0) }
+  const bad = {
+    ...fixtureValue(plan.rows[0]).candidate,
+    id: 'non-json',
+    recipe: null,
+    extra: new Date(0),
+  }
   await db.recipeLibraryEntries.add(bad as never)
   const read = await readRecipeLibrary()
   expect(read.entries).toHaveLength(2)
@@ -457,7 +472,7 @@ it.each([
 it('rejects a new import candidate colliding with a quarantined record instead of activating that record', async () => {
   const incoming = parse()
   const plan = previewRecipeImport(incoming, [], await readRecipeLibrary())
-  const bad = { ...plan.rows[0]!.candidate, recipe: null }
+  const bad = { ...fixtureValue(plan.rows[0]).candidate, recipe: null }
   await db.recipeLibraryEntries.add(bad as never)
   // Exercise a generated-ID collision with quarantined storage at the database unique key boundary.
   const generate = vi

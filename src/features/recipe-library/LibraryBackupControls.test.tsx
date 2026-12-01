@@ -125,10 +125,11 @@ let source: InspectedRecipeLibrarySnapshot, backup: string, ids: string[]
 function enterBackup(value = backup) {
   const textarea = required<HTMLTextAreaElement>('textarea')
   act(() => {
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(
-      textarea,
-      value,
+    const descriptor = fixtureValue(
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value'),
     )
+    if (descriptor.set === undefined) throw new Error('Expected native textarea value setter')
+    descriptor.set.call(textarea, value)
     textarea.dispatchEvent(new Event('input', { bubbles: true }))
   })
 }

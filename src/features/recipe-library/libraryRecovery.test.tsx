@@ -1,3 +1,4 @@
+import { fixtureValue } from '../../../fixtures/assertions'
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto'
 import { act } from 'react'
@@ -54,7 +55,7 @@ beforeEach(async () => {
   await db.recipeLibraryHeads.clear()
   await db.recipeLibraryImports.clear()
   const plan = previewRecipeImport(
-    parseRecipePackage(sample).package!,
+    fixtureValue(parseRecipePackage(sample).package),
     [],
     await readRecipeLibrary(),
   )
@@ -63,7 +64,7 @@ beforeEach(async () => {
 
 it('shows damaged references and explicitly activates a healthy orphan through the real panel', async () => {
   const healthy = await readRecipeLibrary(),
-    entry = healthy.entries[0]!
+    entry = fixtureValue(healthy.entries[0])
   const key = JSON.stringify([entry.sourceId, entry.recipeId])
   await db.recipeLibraryHeads.put({ key, entryId: 'missing' })
   const onInstantiate = vi.fn()
@@ -85,7 +86,7 @@ it('shows damaged references and explicitly activates a healthy orphan through t
 
 it('requires an explicit backup repair choice and preserves the damaged original after the real transaction', async () => {
   const healthy = await readRecipeLibrary(),
-    entry = healthy.entries[0]!
+    entry = fixtureValue(healthy.entries[0])
   const text = exportRecipeLibrary(healthy)
   const damaged = { ...entry, recipe: null }
   await db.recipeLibraryEntries.put(damaged as never)
@@ -97,17 +98,20 @@ it('requires an explicit backup repair choice and preserves the damaged original
   mount(<LibraryBackupControls onRestored={onRestored} />)
   const textarea = required<HTMLTextAreaElement>('textarea')
   act(() => {
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(
-      textarea,
-      text,
+    const descriptor = fixtureValue(
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value'),
     )
+    if (descriptor.set === undefined) throw new Error('Expected native textarea value setter')
+    descriptor.set.call(textarea, text)
     textarea.dispatchEvent(new Event('input', { bubbles: true }))
   })
   click(button('library.previewRestore'))
   await eventually(() => expect(document.body.textContent).toContain('library.repairHint'))
-  const select = Array.from(document.querySelectorAll('select')).find(
-    element => element.getAttribute('aria-label') === entry.name,
-  )!
+  const select = fixtureValue(
+    Array.from(document.querySelectorAll('select')).find(
+      element => element.getAttribute('aria-label') === entry.name,
+    ),
+  )
   expect(select.value).toBe('')
   expect(Array.from(select.options).map(option => option.value)).not.toContain('keep')
   expect(button('library.restore').disabled).toBe(true)
@@ -122,9 +126,9 @@ it('requires an explicit backup repair choice and preserves the damaged original
 
 it('reports exclusions and downloads only after explicit partial-backup confirmation', async () => {
   const healthy = await readRecipeLibrary(),
-    orphan = healthy.entries[0]!
+    orphan = fixtureValue(healthy.entries[0])
   await db.recipeLibraryHeads.delete(JSON.stringify([orphan.sourceId, orphan.recipeId]))
-  const bad = { ...healthy.entries[1]!, id: 'damaged-history', recipe: null }
+  const bad = { ...fixtureValue(healthy.entries[1]), id: 'damaged-history', recipe: null }
   await db.recipeLibraryEntries.add(bad as never)
   let downloaded: Blob | undefined
   /**
@@ -165,9 +169,11 @@ it('reports exclusions and downloads only after explicit partial-backup confirma
     reader.onerror = () => {
       reject(reader.error ?? new Error('Failed to read the exported document'))
     }
-    reader.readAsText(downloaded!)
+    reader.readAsText(fixtureValue(downloaded))
   })
-  expect(parseLibraryBackup(text).entries.map(entry => entry.id)).toEqual([healthy.entries[1]!.id])
+  expect(parseLibraryBackup(text).entries.map(entry => entry.id)).toEqual([
+    fixtureValue(healthy.entries[1]).id,
+  ])
   expect(await db.recipeLibraryEntries.count()).toBe(3)
   expect(await db.recipeLibraryHeads.count()).toBe(1)
   expect(revokeObjectURL).toHaveBeenCalledWith('blob:checked')

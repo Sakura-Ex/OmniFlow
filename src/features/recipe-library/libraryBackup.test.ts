@@ -1,3 +1,4 @@
+import { fixtureValue } from '../../../fixtures/assertions'
 import 'fake-indexeddb/auto'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import sample from '../../../fixtures/recipes/basic-library.json?raw'
@@ -65,7 +66,7 @@ const importSample = async (text = sample) => {
   const parsed = parseRecipePackage(text)
   expect(parsed.issues).toEqual([])
   return commitRecipeImport(
-    previewRecipeImport(parsed.package!, [], await readRecipeLibrary()),
+    previewRecipeImport(fixtureValue(parsed.package), [], await readRecipeLibrary()),
     accept,
     false,
   )
@@ -369,7 +370,7 @@ describe('library backup and recovery', () => {
 it.each(['item:custom', 'item_custom'])(
   'validates unused category declarations in backup export and import: %s',
   async category => {
-    const parsed = parseRecipePackage(sample).package!
+    const parsed = fixtureValue(parseRecipePackage(sample).package)
     const snapshot = {
       entries: previewRecipeImport(parsed, [], await readRecipeLibrary()).rows.map(
         row => row.candidate,
@@ -391,16 +392,19 @@ it.each(['item:custom', 'item_custom'])(
     const [entry] = backup.entries
     assert.isDefined(entry)
     entry.content.registry.categories.push(declaration)
-    snapshot.entries[0]!.registry.categories[category] = declaration
+    fixtureValue(snapshot.entries[0]).registry.categories[category] = declaration
     if (category.includes(':')) {
       expect(() => parseLibraryBackup(JSON.stringify(backup))).toThrow(/category/)
       expect(() => exportRecipeLibrary(snapshot)).toThrow(/category/)
     } else {
       expect(
-        parseLibraryBackup(JSON.stringify(backup)).entries[0]!.registry.categories[category],
+        fixtureValue(parseLibraryBackup(JSON.stringify(backup)).entries[0]).registry.categories[
+          category
+        ],
       ).toEqual(declaration)
       expect(
-        parseLibraryBackup(exportRecipeLibrary(snapshot)).entries[0]!.registry.categories[category],
+        fixtureValue(parseLibraryBackup(exportRecipeLibrary(snapshot)).entries[0]).registry
+          .categories[category],
       ).toEqual(declaration)
     }
   },
@@ -410,7 +414,11 @@ it('isolates damaged inactive history while preserving healthy reads and backup 
   await importSample()
   const healthy = await readRecipeLibrary()
   const backup = parseLibraryBackup(exportRecipeLibrary(healthy))
-  const broken = { ...structuredClone(healthy.entries[0]!), id: 'damaged-history', recipe: null }
+  const broken = {
+    ...structuredClone(fixtureValue(healthy.entries[0])),
+    id: 'damaged-history',
+    recipe: null,
+  }
   await db.recipeLibraryEntries.add(broken as never)
   const local = await readRecipeLibrary()
   expect(local.entries).toHaveLength(2)
@@ -430,13 +438,13 @@ it('explicitly repairs a dangling head without overwriting a damaged incoming ID
   await importSample()
   const healthy = await readRecipeLibrary()
   const backup = parseLibraryBackup(exportRecipeLibrary(healthy))
-  const entry = healthy.entries[0]!
+  const entry = fixtureValue(healthy.entries[0])
   const broken = { ...entry, recipe: null }
   await db.recipeLibraryEntries.put(broken as never)
   const local = await readRecipeLibrary()
   expect(local.issues).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'head' })]))
   const plan = previewLibraryRestore(backup, local)
-  const row = plan.rows.find(item => item.incoming.recipeId === entry.recipeId)!
+  const row = fixtureValue(plan.rows.find(item => item.incoming.recipeId === entry.recipeId))
   expect(row.status).toBe('repair')
   expect(row.incoming.id).not.toBe(entry.id)
   expect(row.existing).toBeUndefined()
@@ -458,7 +466,7 @@ it('explicitly repairs a dangling head without overwriting a damaged incoming ID
 it('retains the latest quarantined history changes while restoring healthy content', async () => {
   await importSample()
   const backup = parseLibraryBackup(exportRecipeLibrary(await readRecipeLibrary()))
-  const broken = { ...backup.entries[0]!, id: 'broken', recipe: null, name: 'first' }
+  const broken = { ...fixtureValue(backup.entries[0]), id: 'broken', recipe: null, name: 'first' }
   await db.recipeLibraryEntries.add(broken as never)
   const plan = previewLibraryRestore(backup, await readRecipeLibrary())
   await db.recipeLibraryEntries.put({ ...broken, name: 'second' } as never)
@@ -475,9 +483,9 @@ it('exports an explicitly selected healthy subset while reporting orphan and dam
   const { previewLibraryExport } = await import('./libraryBackup')
   await importSample()
   const healthy = await readRecipeLibrary()
-  const orphan = healthy.entries[0]!
+  const orphan = fixtureValue(healthy.entries[0])
   await db.recipeLibraryHeads.delete(JSON.stringify([orphan.sourceId, orphan.recipeId]))
-  const damaged = { ...healthy.entries[1]!, id: 'damaged-history', recipe: null }
+  const damaged = { ...fixtureValue(healthy.entries[1]), id: 'damaged-history', recipe: null }
   await db.recipeLibraryEntries.add(damaged as never)
   const local = await readRecipeLibrary()
   const selected = previewLibraryExport(local)
@@ -485,7 +493,7 @@ it('exports an explicitly selected healthy subset while reporting orphan and dam
   expect(selected.excluded).toEqual([expect.objectContaining({ kind: 'entry', key: damaged.id })])
   expect(selected.snapshot.entries).toHaveLength(1)
   const backup = parseLibraryBackup(exportRecipeLibrary(selected.snapshot))
-  expect(backup.entries[0]!.id).toBe(healthy.entries[1]!.id)
+  expect(fixtureValue(backup.entries[0]).id).toBe(fixtureValue(healthy.entries[1]).id)
   expect(await db.recipeLibraryEntries.count()).toBe(3)
   expect(await db.recipeLibraryHeads.count()).toBe(1)
 })
@@ -493,7 +501,7 @@ it('exports an explicitly selected healthy subset while reporting orphan and dam
 it('uses actual occupied storage keys and rejects malformed numeric record identities', async () => {
   await importSample()
   const healthy = await readRecipeLibrary()
-  const broken = { ...healthy.entries[0]!, id: 42 }
+  const broken = { ...fixtureValue(healthy.entries[0]), id: 42 }
   await db.recipeLibraryEntries.add(broken as never)
   const read = await readRecipeLibrary()
   expect(read.issues).toEqual(
@@ -517,7 +525,12 @@ it.each([null, undefined, Number.NaN] as const)(
   async initial => {
     await importSample()
     const backup = parseLibraryBackup(exportRecipeLibrary(await readRecipeLibrary()))
-    const bad = { ...backup.entries[0]!, id: 'bad-raw', recipe: null, extra: [initial] }
+    const bad = {
+      ...fixtureValue(backup.entries[0]),
+      id: 'bad-raw',
+      recipe: null,
+      extra: [initial],
+    }
     await db.recipeLibraryEntries.add(bad as never)
     const plan = previewLibraryRestore(backup, await readRecipeLibrary())
     await db.recipeLibraryEntries.put({
@@ -543,17 +556,20 @@ it.each(['becomes-healthy', 'healthy-changes', 'new-occupied-id', 'head-changes'
     await importSample()
     const healthy = await readRecipeLibrary()
     const backup = parseLibraryBackup(exportRecipeLibrary(healthy))
-    const bad = { ...healthy.entries[0]!, id: 'was-bad', recipe: null }
+    const bad = { ...fixtureValue(healthy.entries[0]), id: 'was-bad', recipe: null }
     await db.recipeLibraryEntries.add(bad as never)
     const plan = previewLibraryRestore(backup, await readRecipeLibrary())
     if (change === 'becomes-healthy')
-      await db.recipeLibraryEntries.put({ ...healthy.entries[0]!, id: bad.id })
+      await db.recipeLibraryEntries.put({ ...fixtureValue(healthy.entries[0]), id: bad.id })
     if (change === 'healthy-changes')
-      await db.recipeLibraryEntries.put({ ...healthy.entries[0]!, name: 'Updated healthy name' })
+      await db.recipeLibraryEntries.put({
+        ...fixtureValue(healthy.entries[0]),
+        name: 'Updated healthy name',
+      })
     if (change === 'new-occupied-id')
       await db.recipeLibraryEntries.add({ ...bad, id: 'new-bad' } as never)
     if (change === 'head-changes')
-      await db.recipeLibraryHeads.put({ ...healthy.heads[0]!, entryId: 'missing' })
+      await db.recipeLibraryHeads.put({ ...fixtureValue(healthy.heads[0]), entryId: 'missing' })
     const before = {
       entries: await db.recipeLibraryEntries.toArray(),
       heads: await db.recipeLibraryHeads.toArray(),
@@ -594,7 +610,12 @@ it.each(['date', 'cycle', 'array-extra', 'map', 'set', 'typed-array', 'blob'] as
       if (type === 'typed-array') return new Uint8Array([version])
       return new Blob([String(version)])
     }
-    const bad = { ...backup.entries[0]!, id: 'quarantined', recipe: null, extra: extra(1) }
+    const bad = {
+      ...fixtureValue(backup.entries[0]),
+      id: 'quarantined',
+      recipe: null,
+      extra: extra(1),
+    }
     await db.recipeLibraryEntries.add(bad as never)
     const plan = previewLibraryRestore(backup, await readRecipeLibrary())
     const latest = { ...bad, extra: extra(2) }

@@ -129,10 +129,11 @@ const idle = () =>
 function enterPackage() {
   const textarea = required<HTMLTextAreaElement>('textarea[rows="7"]')
   act(() => {
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(
-      textarea,
-      examplePackage,
+    const descriptor = fixtureValue(
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value'),
     )
+    if (descriptor.set === undefined) throw new Error('Expected native textarea value setter')
+    descriptor.set.call(textarea, examplePackage)
     textarea.dispatchEvent(new Event('input', { bubbles: true }))
   })
 }

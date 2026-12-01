@@ -54,34 +54,9 @@
       "count": 12
     }
   },
-  "src/features/recipe-library/LibraryBackupControls.test.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    }
-  },
-  "src/features/recipe-library/RecipeLibraryPanel.test.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    }
-  },
   "src/features/recipe-library/instantiation.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 8
-    }
-  },
-  "src/features/recipe-library/library.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 12
-    }
-  },
-  "src/features/recipe-library/libraryBackup.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 20
-    }
-  },
-  "src/features/recipe-library/libraryRecovery.test.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 10
     }
   },
   "src/features/recipe-library/recipePackage.test.ts": {
