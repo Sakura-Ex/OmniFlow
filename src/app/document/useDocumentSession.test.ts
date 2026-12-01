@@ -25,14 +25,17 @@ vi.mock('@/features/file-io/documentRecovery', () => ({ saveDocumentRecovery: vi
 
 /** Mount the session with React-owned effects and expose its latest rendered state.
  * @param strict - Exercise React's development effect replay when enabled.
+ * @param observeNodes - Rerender on each renderer node update as App does.
  * @returns The current hook result and real root teardown.
  */
-function mountSession(strict = false) {
+function mountSession(strict = false, observeNodes = false) {
   let current: ReturnType<typeof useDocumentSession> | undefined
   /** Render the real session hook.
    * @returns No visible content.
    */
   function Harness() {
+    // App subscribes to renderer nodes and rerenders on each drag frame.
+    useCanvasStore(state => (observeNodes ? state.nodes : null))
     current = useDocumentSession()
     return null
   }
@@ -284,6 +287,10 @@ it('tracks and recovers recipe-owner edits to an attached recipe node', async ()
 })
 
 it('defers full document capture and recovery until node dragging ends', async () => {
+  const { applyNodeChanges, setNodes } = useCanvasStore.getState()
+  setNodes([
+    { id: 'drag-target', type: 'sourceNode', position: { x: 0, y: 0 }, data: { ports: [] } },
+  ])
   const encode = vi.spyOn(codec, 'encodeCanvasDocument')
   const createWriter = recoveryModule.createRecoveryWriter
   let writer!: ReturnType<typeof createWriter>
@@ -291,30 +298,25 @@ it('defers full document capture and recovery until node dragging ends', async (
     writer = createWriter(...args)
     return writer
   })
-  const { session } = mountSession()
+  const { session } = mountSession(false, true)
   const observe = vi.spyOn(writer, 'observe')
   encode.mockClear()
   const createdAt = new Date().toISOString()
-  /**
-   * Build a source node at the given horizontal position and drag state.
-   * @param x - Horizontal position in canvas coordinates.
-   * @param dragging - Whether the node is currently being dragged.
-   * @returns Source node fixture with the requested position and drag state.
-   */
-  const node = (x: number, dragging: boolean) => ({
-    id: 'drag-target',
-    type: 'sourceNode' as const,
-    position: { x, y: 0 },
-    dragging,
-    data: { ports: [] },
-  })
-  for (let frame = 1; frame <= 60; frame++) useCanvasStore.getState().setNodes([node(frame, true)])
+  for (let frame = 1; frame <= 60; frame++) {
+    act(() =>
+      applyNodeChanges([
+        { type: 'position', id: 'drag-target', position: { x: frame, y: 0 }, dragging: true },
+      ]),
+    )
+    expect(useCanvasStore.getState().nodes[0]?.position.x).toBe(frame)
+  }
   expect(useCanvasStore.getState().isDirty).toBe(true)
   await act(() => vi.advanceTimersByTimeAsync(1000))
   expect(saveDocumentRecovery).not.toHaveBeenCalled()
   expect(encode).not.toHaveBeenCalled()
   expect(observe).not.toHaveBeenCalled()
-  useCanvasStore.getState().setNodes([node(60, false)])
+  act(() => applyNodeChanges([{ type: 'position', id: 'drag-target', dragging: false }]))
+  expect(encode).toHaveBeenCalledOnce()
   const settled = captureDocument()
   await act(() => vi.advanceTimersByTimeAsync(1000))
   expect(saveDocumentRecovery).toHaveBeenCalledOnce()

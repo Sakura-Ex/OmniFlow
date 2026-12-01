@@ -1202,8 +1202,8 @@ it('rereads the real recovery source after backup and delayed draft authorizatio
   }
 })
 
-it.each(['discard', 'cancel'] as const)(
-  'retains the file input through deferred %s authorization before starting its read',
+it.each(['discard', 'cancel', 'stale'] as const)(
+  'captures the authorized file and clears the input before deferred %s authorization',
   decision => {
     view = mount(<Harness />)
     const before = captureDocument(),
@@ -1212,7 +1212,26 @@ it.each(['discard', 'cancel'] as const)(
     incoming.environment.ticksPerSecond = 40
     const input = required<HTMLInputElement>('input[type="file"]'),
       selected = new File(['{}'], 'deferred.json')
-    Object.defineProperty(input, 'files', { configurable: true, value: [selected] })
+    let files: File[] = []
+    const clear = vi.fn((value: string) => {
+      expect(value).toBe('')
+      files = []
+    })
+    Object.defineProperties(input, {
+      files: { configurable: true, get: () => files },
+      value: { configurable: true, set: clear },
+    })
+    /**
+     * Select a file through the mounted input.
+     * @param file - Browser file from the simulated picker.
+     */
+    const chooseFile = (file: File) => {
+      files = [file]
+      act(() => {
+        input.dispatchEvent(new Event('change', { bubbles: true }))
+      })
+      expect(files).toEqual([])
+    }
     const readers: FileReader[] = []
     const read = vi.spyOn(FileReader.prototype, 'readAsText').mockImplementation(function (
       this: FileReader,
@@ -1232,18 +1251,26 @@ it.each(['discard', 'cancel'] as const)(
       },
     }
     act(() => guard.register(draft))
-    act(() => {
-      input.dispatchEvent(new Event('change', { bubbles: true }))
-    })
+    chooseFile(selected)
     expect(guard.getSnapshot().asking).toBe(true)
+    chooseFile(new File(['{}'], 'busy.json'))
+    expect(clear).toHaveBeenCalledTimes(2)
     expect(read).not.toHaveBeenCalled()
     expect(required('input[type="file"]')).toBe(input)
     expect(captureDocument()).toEqual(before)
-    click(button(t(decision === 'discard' ? 'workspace.discard' : 'workspace.keepEditing')))
+    if (decision === 'stale') act(() => session.invalidateDocumentIdentity())
+    click(button(t(decision === 'cancel' ? 'workspace.keepEditing' : 'workspace.discard')))
     if (decision === 'cancel') {
       expect(read).not.toHaveBeenCalled()
       expect(session.getDocumentIdentity()).toBe(identity)
       expect(draft.dirty).toBe(true)
+      chooseFile(selected)
+      expect(read).not.toHaveBeenCalled()
+      click(button(t('workspace.discard')))
+      expect(read).toHaveBeenCalledExactlyOnceWith(selected)
+    } else if (decision === 'stale') {
+      expect(read).not.toHaveBeenCalled()
+      expect(captureDocument()).toEqual(before)
     } else {
       expect(read).toHaveBeenCalledExactlyOnceWith(selected)
       const activeReader = fixtureValue(readers.at(-1))
@@ -1255,7 +1282,6 @@ it.each(['discard', 'cancel'] as const)(
       expect(session.getDocumentIdentity()).not.toBe(identity)
       expect(useCanvasStore.getState().isDirty).toBe(false)
       expect(history.canUndo).toBe(false)
-      expect(input.value).toBe('')
       expect(closeNetworkInspection).toHaveBeenCalledOnce()
       expect(clearProblemLocation).toHaveBeenCalledOnce()
     }
@@ -3071,7 +3097,7 @@ it('inverts nodes and edges and toggles the bus without requesting draft authori
   expect(useCanvasStore.getState().isDirty).toBe(before.isDirty)
 })
 
-it('authorizes trace entry and final application separately, capturing the viewport only on admission', () => {
+it('authorizes trace entry and final application separately, capturing the viewport only on admission', async () => {
   seedMutations()
   view = mount(<Harness />)
   const before = useCanvasStore.getState()
@@ -3099,7 +3125,7 @@ it('authorizes trace entry and final application separately, capturing the viewp
   enter()
   click(button(t('workspace.discard')))
   expect(getTraceViewport).toHaveBeenCalledOnce()
-  expect(document.querySelector('#trace-title')).not.toBeNull()
+  await eventually(() => expect(document.querySelector('#trace-title')).not.toBeNull())
   expect(useCanvasStore.getState().nodes).toBe(before.nodes)
   click(button(t('trace.apply')))
   expect(guard.getSnapshot().asking).toBe(true)
@@ -3381,9 +3407,11 @@ it.each(['build.title', 'scan.title'] as const)(
     expect(document.querySelector('dialog')).toBeNull()
     chooseView(label)
     click(button(t('workspace.discard')))
-    expect(
-      document.querySelector('#construction-report-title, #parameter-scan-title'),
-    ).not.toBeNull()
+    await eventually(() =>
+      expect(
+        document.querySelector('#construction-report-title, #parameter-scan-title'),
+      ).not.toBeNull(),
+    )
     act(() =>
       guard.register({
         dirty: true,
@@ -3542,7 +3570,9 @@ it.each(['menu', 'planning'] as const)(
     open()
     click(button(t('workspace.discard')))
     expect(shell.showSettings).toBe(true)
-    expect(required<HTMLDialogElement>('#application-settings').open).toBe(true)
+    await eventually(() =>
+      expect(required<HTMLDialogElement>('#application-settings').open).toBe(true),
+    )
     act(() => shell.closeSettings())
     expect(shell.showSettings).toBe(false)
     expect(document.querySelector('#application-settings')).toBeNull()
@@ -3585,7 +3615,9 @@ it('opens Settings after a real draft save and keeps that edit as exactly one un
   expect(shell.showSettings).toBe(false)
   click(button(t('workspace.saveContinue')))
   await eventually(() => expect(shell.showSettings).toBe(true))
-  expect(required<HTMLDialogElement>('#application-settings').open).toBe(true)
+  await eventually(() =>
+    expect(required<HTMLDialogElement>('#application-settings').open).toBe(true),
+  )
   expect(save).toHaveBeenCalledOnce()
   const after = captureDocument()
   expect(after).not.toEqual(before)
@@ -3600,12 +3632,15 @@ it('opens Settings after a real draft save and keeps that edit as exactly one un
   expect(captureDocument()).toEqual(after)
 })
 
-it('shares real Settings transactions and preserves the modal and import input across owner updates', () => {
+it('shares real Settings transactions and preserves the modal and import input across owner updates', async () => {
   seedArrange(1)
   view = mount(<Harness />)
   const before = captureDocument()
   const input = required('input[type="file"]')
   click(required('#canvas-menu-trigger-settings'))
+  await eventually(() =>
+    expect(required<HTMLDialogElement>('#application-settings').open).toBe(true),
+  )
   const dialog = required<HTMLDialogElement>('#application-settings')
   expect(dialog.parentElement).toBe(view.host)
   expect(dialog.nextElementSibling).toBe(input)

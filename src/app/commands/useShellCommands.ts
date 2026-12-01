@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import type { RequestDocumentEdit } from '@/common/types/documentOperation'
 import { createShellCommands } from './shellCommands'
 
@@ -20,7 +20,8 @@ export function useShellCommands(actions: ShellActions) {
    * Open settings after processing any active draft.
    * @returns Admission status for the draft leave request.
    */
-  const openSettings = () => actions.request(() => setShowSettings(true))
+  const { request } = actions
+  const openSettings = useCallback(() => request(() => setShowSettings(true)), [request])
   return {
     commands: createShellCommands({
       ...actions,
@@ -42,6 +43,7 @@ export function useShellCommands(actions: ShellActions) {
       openAbout: () => setHelpPage('about'),
     }),
     showSettings,
+    openSettings,
     showShortcuts,
     helpPage,
     /**

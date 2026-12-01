@@ -1,5 +1,6 @@
 import { useCallback, type ChangeEvent } from 'react'
 import type { RequestDocumentEdit } from '@/common/types/documentOperation'
+import { publishGraphRefs } from '@/common/utils/graphRefs'
 import { useFileIO } from '@/features/file-io/hooks/useFileIO'
 import type { PersistedCanvasDocument } from '@/features/file-io/canvasDocument'
 import { applyDocumentSnapshot } from '@/features/file-io/replaceDocument'
@@ -65,7 +66,7 @@ export function useDocumentFacade({
   resetViewport,
   ...adapters
 }: DocumentFacadeOptions) {
-  const { markOpened, markSaved } = session
+  const { markOpened, markSaved, getDocumentIdentity } = session
   const { request, reset, getSignal } = guard
   /**
    * Start a document session, mark its baseline saved, and reset state from the prior document.
@@ -114,7 +115,7 @@ export function useDocumentFacade({
   const io = useFileIO({
     ...adapters,
     confirmReplace: session.confirmReplace,
-    getDocumentIdentity: session.getDocumentIdentity,
+    getDocumentIdentity,
     onLoaded,
     onSaved: markSaved,
     requestDocumentEdit: requestFileEdit,
@@ -134,28 +135,38 @@ export function useDocumentFacade({
    * @param document - Document selected for loading.
    */
   const applySavedDocument = (document: PersistedCanvasDocument) => {
-    adapters.nodesRef.current = applyDocumentSnapshot(document, adapters.commitEdit, adapters)
+    const nodes = applyDocumentSnapshot(document, adapters.commitEdit, adapters)
     session.invalidateDocumentIdentity()
-    adapters.edgesRef.current = useCanvasStore.getState().edges
+    publishGraphRefs(
+      adapters,
+      { nodes, edges: useCanvasStore.getState().edges },
+      adapters.syncGraphRefsFromStore,
+    )
     resetWorkspace()
     closeNetworkInspection()
     clearProblemLocation()
   }
-  const { handleNewCanvas, handleImportJson } = io
+  const { handleNewCanvas, handleImportFile } = io
   /** Create a blank document and reset the viewport after successful replacement. */
   const handleNewDocument = useCallback(() => {
     if (handleNewCanvas()) resetViewport()
   }, [handleNewCanvas, resetViewport])
   /**
-   * Import the file input selection after draft authorization.
+   * Capture the file selection before deferring its import to draft authorization.
    * @param event - Change event whose current target is the file input.
    */
   const handleImportSelection = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
       const input = event.currentTarget
-      request(() => handleImportJson({ target: input } as ChangeEvent<HTMLInputElement>))
+      const file = input.files?.[0]
+      input.value = ''
+      if (!file) return
+      const identity = getDocumentIdentity()
+      request(() => {
+        if (identity === getDocumentIdentity()) handleImportFile(file)
+      })
     },
-    [request, handleImportJson],
+    [request, getDocumentIdentity, handleImportFile],
   )
   return { ...io, handleNewDocument, handleImportSelection, applySavedDocument }
 }

@@ -36,7 +36,7 @@ export function useDocumentSession() {
     recovery.current?.replace()
   }, [invalidateDocumentIdentity])
   const [capture] = useState(createDocumentCapture)
-  const baseline = useRef(capture().key)
+  const baseline = useRef<string | null>(null)
   /** Refresh dirty state and observe recovery inputs once any canvas drag finishes. */
   const update = useCallback(() => {
     // Drag positions arrive at frame rate. Mark the document dirty immediately, but

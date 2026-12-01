@@ -11,7 +11,9 @@ import { replaceDocument } from '../replaceDocument'
 import { createBlankDocument } from '../createBlankDocument'
 import { createExampleDocument } from '../exampleDocuments'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { ChangeEvent, RefObject } from 'react'
+import type { RefObject } from 'react'
+import { publishGraphRefs } from '@/common/utils/graphRefs'
+import { useJsonFileTransfer } from './useJsonFileTransfer'
 import type { Edge } from 'reactflow'
 import type { GraphNode as Node } from '@/common/types/graphNode'
 import { documentKey } from '@/common/utils/saveBaseline'
@@ -29,6 +31,7 @@ type UseFileIOParams = {
   fileInputRef: RefObject<HTMLInputElement | null>
   nodesRef: RefObject<Node[]>
   edgesRef: RefObject<Edge[]>
+  syncGraphRefsFromStore?: () => void
   setNodes: (nodes: Node[]) => void
   setEdges: (edges: Edge[]) => void
   commitEdit: (action: () => void) => void
@@ -50,6 +53,7 @@ type UseFileIOParams = {
  * @param root0.fileInputRef - Hidden `<input>` ref triggered for JSON import.
  * @param root0.nodesRef - Mutable ref holding the current node array.
  * @param root0.edgesRef - Mutable ref holding the current edge array.
+ * @param root0.syncGraphRefsFromStore - Read the owner's published arrays when using store-backed refs.
  * @param root0.setNodes - State setter for nodes.
  * @param root0.setEdges - State setter for edges.
  * @param root0.commitEdit - Apply replacement atomically.
@@ -68,6 +72,7 @@ export function useFileIO({
   fileInputRef,
   nodesRef,
   edgesRef,
+  syncGraphRefsFromStore,
   setNodes,
   setEdges,
   commitEdit,
@@ -81,19 +86,11 @@ export function useFileIO({
   runDocumentOperation,
 }: UseFileIOParams) {
   const serializeGraph = captureDocument
-  const importGeneration = useRef(0)
   const operationLifetime = useRef(new AbortController())
   useEffect(() => {
     operationLifetime.current = new AbortController()
     return () => operationLifetime.current.abort()
   }, [])
-  useEffect(
-    () => () => {
-      // Invalidate pending reader callbacks and deferred import acceptance on teardown.
-      ++importGeneration.current
-    },
-    [],
-  )
   const savedDocument = useRef<LocalDocumentRecord | null>(null)
   const saveBusy = useRef(false)
   const saveGeneration = useRef(0)
@@ -115,8 +112,11 @@ export function useFileIO({
           normalizeCanvasNode,
           resetSystemStats,
         })
-        nodesRef.current = normalizedNodes
-        edgesRef.current = document.ui.edges
+        publishGraphRefs(
+          { nodesRef, edgesRef },
+          { nodes: normalizedNodes, edges: document.ui.edges },
+          syncGraphRefsFromStore,
+        )
       })
       onLoaded(captureDocument())
       savedDocument.current = null
@@ -129,6 +129,7 @@ export function useFileIO({
     [
       edgesRef,
       nodesRef,
+      syncGraphRefsFromStore,
       normalizeCanvasNode,
       resetSystemStats,
       setEdges,
@@ -301,75 +302,11 @@ export function useFileIO({
     [getDocumentIdentity, loadGraph, runDocumentOperation],
   )
 
-  /** Validate the current serialized document and download it as JSON. */
-  const handleExportJson = useCallback(() => {
-    const payload = serializeGraph()
-    readCanvasDocument(payload)
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `omniflow-canvas-${Date.now()}.json`
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-    URL.revokeObjectURL(url)
-  }, [serializeGraph])
-
-  /** Open the document file chooser through the mounted input. */
-  const handleImportClick = useCallback(() => {
-    fileInputRef.current?.click()
-  }, [fileInputRef])
-
-  /** Read the selected file and apply it only while the import generation and document identity match. */
-  const handleImportJson = useCallback(
-    (event: ChangeEvent<HTMLInputElement>) => {
-      const file = event.target.files?.[0]
-      if (!file) return
-      const identity = getDocumentIdentity()
-      const generation = ++importGeneration.current
-      /**
-       * Check whether both the import request and destination document are still current.
-       * @returns Whether this import can update the active document.
-       */
-      const isCurrent = () =>
-        identity === getDocumentIdentity() && generation === importGeneration.current
-      const reader = new FileReader()
-      /** Report the file read failure while the import still owns the document. */
-      /** Report the file read failure while the import still owns the document. */
-      reader.onerror = () => {
-        if (!isCurrent()) return
-        console.error('read import file failed', reader.error)
-        alert(t('canvas.import_failed_read_file'))
-      }
-      // Intentional aborts dispatch a separate event and need no failure notice.
-      /** Parse the imported JSON and recheck authorization before replacing the document. */
-      /** Parse the imported JSON and recheck authorization before replacing the document. */
-      reader.onload = () => {
-        if (!isCurrent()) return
-        try {
-          if (typeof reader.result !== 'string') throw new Error('Expected imported file text')
-          const payload: unknown = JSON.parse(reader.result)
-          // Reading may outlive a document switch or a newly opened editor draft.
-          // Recheck both before asking and when the guard eventually accepts.
-          requestDocumentEdit(() => {
-            if (!isCurrent()) return
-            try {
-              loadGraph(payload)
-            } catch (error) {
-              console.error('import canvas failed', error)
-              alert(t('canvas.import_failed_check_the_json_file_format'))
-            }
-          })
-        } catch (error) {
-          console.error('import canvas failed', error)
-          alert(t('canvas.import_failed_check_the_json_file_format'))
-        }
-      }
-      reader.readAsText(file)
-      event.target.value = ''
-    },
-    [loadGraph, getDocumentIdentity, requestDocumentEdit],
+  const json = useJsonFileTransfer(
+    fileInputRef,
+    loadGraph,
+    getDocumentIdentity,
+    requestDocumentEdit,
   )
 
   return {
@@ -380,8 +317,6 @@ export function useFileIO({
     handleOpenLocalDocument,
     activeDocumentName,
     handleLoadCanvas,
-    handleExportJson,
-    handleImportClick,
-    handleImportJson,
+    ...json,
   }
 }
