@@ -3,5 +3,4 @@
  */
 export function requestUnloadConfirmation(event: BeforeUnloadEvent): void {
   event.preventDefault()
-  event.returnValue = ''
 }

@@ -11,6 +11,8 @@
 
 Chromium 步骤用 `npx playwright install --with-deps chromium` 安装浏览器和系统依赖，再执行 `npm run test:e2e`，总超时 10 分钟。
 
+全仓 ESLint 由 `quality:check` 的 `source-lint` 步骤执行一次，扫描范围和规则与 `npm run lint` 一致。
+
 ## 比较基准
 
 `QUALITY_BASE_REF` 用于提交预算、诊断与结构基线，以及后端改动文件类型检查。`COVERAGE_BASE_REF` 用于覆盖率门禁。两者在 PR 中使用 PR 基准 SHA，普通推送使用上次推送 SHA，初始推送回退到 `HEAD^`。

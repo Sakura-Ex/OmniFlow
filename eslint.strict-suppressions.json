@@ -1,7 +1,2 @@
 {
-  "src/app/document/requestUnloadConfirmation.ts": {
-    "@typescript-eslint/no-deprecated": {
-      "count": 1
-    }
-  }
 }

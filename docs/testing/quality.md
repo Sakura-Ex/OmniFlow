@@ -19,9 +19,9 @@
 npm run test:source -- src/common/units/UnitSystem.test.ts src/features/canvas/splitterWeights.test.ts
 ```
 
-## 默认和严格 ESLint
+## ESLint
 
-`npm run lint` 使用 `eslint.config.js`。所有 `src/**/*.{ts,tsx}`，包括同目录测试，套用 `recommendedTypeChecked` 和 `tsconfig.audit.json` 中的 `strict`、`noUncheckedIndexedAccess`。其他路径使用无需类型信息的规则。源码规则由配置统一管理，禁止行内禁用。兼容命令 `npm run audit:lint` 单独运行同一配置的 `src/` 范围。
+`npm run lint` 和 `npm run lint:strict` 执行同一条 `eslint .` 命令，保留全仓扫描范围。`eslint.strict.config.js` 基于 `eslint.config.js`，对所有 `src/**/*.{ts,tsx}`（包括同目录测试）叠加 `strictTypeChecked`，继续使用 `tsconfig.audit.json` 中的 `strict` 和 `noUncheckedIndexedAccess`。其他路径沿用基础配置中无需类型信息的规则。源码禁止行内禁用。兼容命令 `npm run audit:lint` 继续用基础配置扫描 `src/`。
 
 | 场景 | 默认规则与改法 |
 |---|---|
@@ -34,18 +34,14 @@ npm run test:source -- src/common/units/UnitSystem.test.ts src/features/canvas/s
 | 布尔比较 | 直接使用布尔值表达条件。可空布尔值与字面量比较可以区分具体值和缺值（`no-unnecessary-boolean-literal-compare`）。 |
 | 类与返回类型 | 移除多余的类（`no-extraneous-class`）。用 `undefined` 表达缺值，回调返回 `void`、泛型 `Promise<void>` 和回调 `() => void \| Promise<void>` 仍有效（`no-invalid-void-type`）。 |
 
-`npm run lint:strict` 对 `src/` 叠加 `strictTypeChecked`，沿用上表规则选项，`restrict-template-expressions` 允许数字和布尔值。质量门禁的 `source-lint` 用同一配置扫描全仓一次。源码出现超出已登记额度的违规时，门禁和 CI 前端作业都会失败。
+质量门禁的 `source-lint` 通过 Node 直接运行 ESLint，使用与 `npm run lint` 相同的范围、配置和账本。门禁执行一次全仓扫描，有错误时阻断 CI 前端作业。
 
-严格审计读取 `eslint.strict-suppressions.json`，所有测试的豁免额度为零。ESLint 按文件和规则计数，超过额度时报告该文件内此规则的所有命中。新增文件和规则的初始额度也为零。
+全仓 lint 读取空账本 `eslint.strict-suppressions.json`，所有文件和规则的豁免额度均为零。`npm run lint:prune` 在同一条全仓命令上追加 ESLint 原生的 `--prune-suppressions`。
 
-生产代码保留一处 `@typescript-eslint/no-deprecated` 例外。文档、编辑器和设置草稿统一调用 `src/app/document/requestUnloadConfirmation.ts`，在 `preventDefault()` 后写入 `BeforeUnloadEvent.returnValue`，用于仍依赖该属性触发离开确认的浏览器。确认所有受支持浏览器仅调用 `preventDefault()` 即可保护未保存内容后，删除兼容写入和该文件的单次额度，再将账本契约更新为要求空账本。
-
-修复已有例外后，在仓库根目录运行 `npm run lint:prune` 并检查基线收缩。其余问题仍存在时，写入可能成功但命令返回 1。普通严格审计发现未用例外时返回 2。默认 lint 和 `audit:lint` 使用自己的配置。
-
-`tests/config/eslint-boundaries.test.ts` 直接验证默认与严格 CLI 的 TS/TSX 规则、JSON 赋值、空值及索引约束、路径解析和作用域。类型规则和边界探针使用 `artifacts/` 下各自的临时项目，可与源码扫描同时运行。修改 ESLint 后可单独运行该套件。该套件要求仓库账本仅包含上述卸载兼容例外，并在独立的临时项目中验证 ESLint 的超额报告和裁剪行为。
+`tests/config/eslint-boundaries.test.ts` 在 `artifacts/` 下的临时项目中运行 npm 脚本，验证 TS/TSX 规则、JSON 赋值、空值及索引约束、路径解析和作用域。该套件锁定仓库空账本，并用临时账本验证 ESLint 的超额报告、残留条目和裁剪行为。`tests/config/quality-gate.test.ts` 核对门禁实际执行的 ESLint 命令及其阻断结果。
 
 ```sh
-node node_modules/vitest/vitest.mjs run tests/config/eslint-boundaries.test.ts
+npm run test:infra -- tests/config/eslint-boundaries.test.ts
 ```
 
 ## 质量检查的步骤

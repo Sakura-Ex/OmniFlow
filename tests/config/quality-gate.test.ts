@@ -272,12 +272,17 @@ it.each([false, true])(
         step.command.includes('node_modules/eslint/bin/eslint.js'),
       )
       expect(lint).toHaveLength(1)
-      expect(lint[0].command.slice(2, 7)).toEqual([
-        '.',
-        '--config',
-        'eslint.strict.config.js',
-        '--suppressions-location',
-        'eslint.strict-suppressions.json',
+      const packageScripts = JSON.parse(
+        readFileSync(path.join(root, 'package.json'), 'utf8'),
+      ).scripts
+      const [eslint, ...lintArgs] = packageScripts.lint.split(' ')
+      const concurrency = lint[0].command.slice(2 + lintArgs.length)
+      expect([[], ['--concurrency', '3']]).toContainEqual(concurrency)
+      expect(lint[0].command).toEqual([
+        process.execPath,
+        `node_modules/${eslint}/bin/eslint.js`,
+        ...lintArgs,
+        ...concurrency,
       ])
       expect(structure.status).toBe('pass')
       expect(structure.command).toContain(hash)

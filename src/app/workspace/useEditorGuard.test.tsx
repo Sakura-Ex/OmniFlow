@@ -80,10 +80,8 @@ function Harness({
 it('requests browser confirmation while the registered draft is dirty', () => {
   const view = mount(<Harness />)
   const dirty = new Event('beforeunload', { cancelable: true })
-  const legacy = vi.spyOn(dirty, 'returnValue', 'set')
   window.dispatchEvent(dirty)
   expect(dirty.defaultPrevented).toBe(true)
-  expect(legacy).toHaveBeenCalledWith('')
   guard.register(null)
   expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(true)
   view.unmount()

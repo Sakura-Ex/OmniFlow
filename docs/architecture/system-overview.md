@@ -69,6 +69,8 @@ Add 的节点／配方创建与快照历史继续由 `useCanvasOperations` 管�
 `src/app/document/useDocumentFacade.ts` 组合普通文件生命周期：借用 App 唯一的 session、guard 和 history，普通加载成功才建立打开身份／保存基准、清空历史并重置工作区与定位；New 成功才通知视口复位。文件选择事件同步保留 input，草稿授权后开始读取，读取完成后的再次授权与身份复核仍由 `useFileIO` 执行。File 的同步请求与异步操作共用取消适配，继续调用 `runAuthorizedDocumentOperation` 并组合当前 guard 信号；仅取消、草稿保存失败或放弃失败时经注入的事件时回调关闭本地文档窗口，原因原样传递。facade 不创建 session、窗口状态或命令；App 与真实集成夹具仍把文件动作交给唯一 `useApplicationCommands` 组装，关闭回调延迟读取其 File owner，不引入模块循环或关闭锁。
 `useFileIO` 保留命名目标、保存冲突／基准、读取代次及每次异步后的身份复核；剪贴板异步授权、保存基准与历史仍由各自 owner 管理。情景／恢复的最终同步应用由同一 facade 的 `applySavedDocument` 组合：复用领域 `applyDocumentSnapshot` 与既有历史事务，成功后同步节点／连接 refs、使文档身份失效并清理工作区、网络检查与问题定位。该入口保留命名目标、手动保存基准、已有历史和自动恢复会话，不调用普通加载后处理、重置 guard 或复位视口；校验和事务失败继续由原 owner 回滚。草稿授权、恢复备份、来源重读及比较仍归原对话框，facade 不再追加授权或异步接口。菜单和键盘已删除组级 legacy 接线；规划链接的无目标入口也派发注册表中的设置命令。
 
+文档、编辑器和设置草稿各自维护脏态，触发浏览器离开保护时共用 `requestUnloadConfirmation()`，调用 `BeforeUnloadEvent.preventDefault()`。
+
 #### 窗口组合与焦点
 
 `src/common/components/useModalDialog.ts` 同步受控的原生 modal 生命周期，帮助、草稿离开确认、示例、建设清单、参数扫描、情景、恢复、本地文档、约束试算、网络追踪、配方补齐和粘贴审查窗口已复用。`modal` 只决定原生打开／释放，不决定内容挂载或表单状态；cancel 阻止默认关闭后调用当前 owner 请求，是否允许离开及异步操作仍由 owner 决定。hook 不设置 busy、关闭锁、遮罩关闭或原生 close 业务回调。初始焦点可指定，清理时默认同步恢复仍连接的原焦点，也可由当前恢复策略选择目标或返回 null；回调变化不重开窗口。草稿确认清理显式释放 modal 后保持同步焦点恢复，`useEditorGuard` 原有后续 RAF 再决定字段焦点。粘贴审查打开后将焦点放在首个 footer 按钮；选择和回调更新不重新打开或抢回焦点，规划、确认时重读及异步授权仍由 `useClipboard` 负责。
