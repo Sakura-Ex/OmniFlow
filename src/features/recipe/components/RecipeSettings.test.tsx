@@ -1,3 +1,4 @@
+import { fixtureValue } from '../../../../fixtures/assertions'
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { act, useEffect } from 'react'
@@ -173,13 +174,16 @@ it.each([
           document.querySelectorAll<HTMLInputElement>('[data-column="id"] input'),
         ).find(element => element.value === resourceId)
         expect(input).toBeDefined()
-        const row = input!.closest('[data-column="id"]')!.parentElement!
+        const columnCell = fixtureValue(input).closest('[data-column="id"]')
+        const row = columnCell?.parentElement
+        if (row === undefined || row === null) throw new Error('Expected resource row')
         for (const [column, locked] of Object.entries(expectedFixed)) {
           const control = row.querySelector<HTMLInputElement | HTMLButtonElement>(
             `[data-column="${column}"] input, [data-column="${column}"] button`,
           )
           expect(control, `${resourceId} ${column}`).not.toBeNull()
-          expect(control!.disabled, `${resourceId} ${column}`).toBe(resourceId === id && locked)
+          if (control === null) throw new Error('Expected control in resource row')
+          expect(control.disabled, `${resourceId} ${column}`).toBe(resourceId === id && locked)
         }
       }
     }

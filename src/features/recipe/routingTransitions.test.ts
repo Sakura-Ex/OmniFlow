@@ -1,3 +1,4 @@
+import { fixtureValue } from '../../../fixtures/assertions'
 import { describe, expect, it } from 'vitest'
 import type { Edge } from 'reactflow'
 import type { RecipeNodeData } from '@/common/types/recipe'
@@ -83,7 +84,7 @@ describe('explicit Wired to Global save transitions', () => {
   ] as const)('disconnects only changed %s port wires', (group, removed) => {
     const before = recipe(),
       after = structuredClone(before)
-    after[group]![0].routing_mode = 'global'
+    fixtureValue(fixtureValue(after[group])[0]).routing_mode = 'global'
     const result = disconnectNewGlobalPorts(
       'r',
       editableRoutingPorts('recipeNode', before),
@@ -94,11 +95,11 @@ describe('explicit Wired to Global save transitions', () => {
       edges.filter(edge => !(removed as readonly string[]).includes(edge.id)).map(edge => edge.id),
     )
     expect(edges).toHaveLength(7)
-    expect(before[group]![0].routing_mode).toBe('wired')
+    expect(fixtureValue(fixtureValue(before[group])[0]).routing_mode).toBe('wired')
   })
   it.each(['sourceNode', 'targetNode'] as const)('uses the endpoint direction for %s', type => {
     const before = { ports: [{ portId: 'port', category: 'item', id: 'resource', amount: 1 }] }
-    const after = { ports: [{ ...before.ports[0], routing_mode: 'global' as const }] }
+    const after = { ports: [{ ...fixtureValue(before.ports[0]), routing_mode: 'global' as const }] }
     const endpointEdges: Edge[] = [
       { id: 'output', source: 'endpoint', sourceHandle: 'port', target: 'target' },
       { id: 'input', source: 'source', target: 'endpoint', targetHandle: 'port' },
@@ -121,8 +122,8 @@ describe('explicit Wired to Global save transitions', () => {
       { portId: 'deleted', direction: 'input' as const },
     ]
     const after = [
-      { ...before[0] },
-      { ...before[1], routingMode: 'wired' as const },
+      { ...fixtureValue(before[0]) },
+      { ...fixtureValue(before[1]), routingMode: 'wired' as const },
       { portId: 'new', direction: 'input' as const, routingMode: 'global' as const },
     ]
     expect(disconnectNewGlobalPorts('r', before, after, edges)).toBe(edges)
@@ -134,7 +135,7 @@ describe('explicit Wired to Global save transitions', () => {
     try {
       const before = recipe(),
         after = structuredClone(before)
-      after.base_inputs![0].routing_mode = 'global'
+      fixtureValue(fixtureValue(after.base_inputs)[0]).routing_mode = 'global'
       useRecipeStore.getState().setRecipe('r', before)
       canvas.setNodes([{ id: 'r', type: 'recipeNode', position: { x: 0, y: 0 }, data: {} }])
       canvas.setEdges(edges)
@@ -153,12 +154,18 @@ describe('explicit Wired to Global save transitions', () => {
       canvas.setNodes(snapshot.nodes)
       canvas.setEdges(snapshot.edges)
       expect(useCanvasStore.getState().edges.map(edge => edge.id)).toContain('in')
-      expect(useRecipeStore.getState().recipes.r.base_inputs![0].routing_mode).toBe('wired')
+      expect(
+        fixtureValue(fixtureValue(fixtureValue(useRecipeStore.getState().recipes.r).base_inputs)[0])
+          .routing_mode,
+      ).toBe('wired')
       restoreSnapshot(saved)
       canvas.setNodes(saved.nodes)
       canvas.setEdges(saved.edges)
       expect(useCanvasStore.getState().edges.map(edge => edge.id)).not.toContain('in')
-      expect(useRecipeStore.getState().recipes.r.base_inputs![0].routing_mode).toBe('global')
+      expect(
+        fixtureValue(fixtureValue(fixtureValue(useRecipeStore.getState().recipes.r).base_inputs)[0])
+          .routing_mode,
+      ).toBe('global')
     } finally {
       restoreSnapshot(original)
       canvas.setNodes(original.nodes)

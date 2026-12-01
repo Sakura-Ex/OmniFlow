@@ -121,6 +121,11 @@ it('adds a modifier to a real GT store snapshot without changing its authoritati
     recipes,
     environment: useSettingsStore.getState().units,
   }
+  const original = fixtureValue(recipes.gt)
+  const expectedPorts = structuredClone({
+    base_inputs: fixtureValue(original.base_inputs),
+    base_utility_inputs: fixtureValue(original.base_utility_inputs),
+  })
   const preview = captureModifierAdditionBatch(input, {
     modifierId: 'gt_parallel',
     state: { parallelLimit: '4' },
@@ -128,17 +133,18 @@ it('adds a modifier to a real GT store snapshot without changing its authoritati
   })
   const result = prepareModifierAdditionBatch(preview, input)
   if (!result.ok) throw new Error(result.message)
-  expect(result.recipes.gt.base_inputs).toEqual(recipes.gt.base_inputs)
-  expect(result.recipes.gt.base_utility_inputs).toEqual(recipes.gt.base_utility_inputs)
-  store.setRecipe('gt', result.recipes.gt)
+  const prepared = fixtureValue(result.recipes.gt)
+  expect(prepared.base_inputs).toEqual(expectedPorts.base_inputs)
+  expect(prepared.base_utility_inputs).toEqual(expectedPorts.base_utility_inputs)
+  store.setRecipe('gt', prepared)
   expect(store.getPayload('gt')?.eligibility.eligible).toBe(true)
   expect(store.getPayload('gt')?.trace.map(step => step.definitionId)).toEqual([
     'gt_parallel',
     'gt_overclocker',
   ])
-  expect(store.dumpAll().gt.base_inputs?.map(port => port.portId)).toEqual(
-    recipes.gt.base_inputs?.map(port => port.portId),
-  )
+  const written = fixtureValue(store.dumpAll().gt)
+  expect(written.base_inputs).toEqual(expectedPorts.base_inputs)
+  expect(written.base_utility_inputs).toEqual(expectedPorts.base_utility_inputs)
 })
 
 it('normalizes endpoint units using registry defaults while preserving explicit units', () => {
@@ -187,13 +193,15 @@ it('invalidates cached recipes and subscribed previews when TPS changes', () => 
     outputs: [],
     metadata: {},
   })
-  const before = useRecipeStore.getState().getPayload('r')!
-  expect(before.recipe_inputs[0].amount).toBe(640)
+  const before = useRecipeStore.getState().getPayload('r')
+  if (before === null) throw new Error('Expected recipe r payload')
+  expect(fixtureValue(before.recipe_inputs[0]).amount).toBe(640)
   useSettingsStore.getState().setTps(40)
-  const after = useRecipeStore.getState().getPayload('r')!
-  expect(after.recipe_inputs[0].amount).toBe(1280)
+  const after = useRecipeStore.getState().getPayload('r')
+  if (after === null) throw new Error('Expected recipe r payload')
+  expect(fixtureValue(after.recipe_inputs[0]).amount).toBe(1280)
   expect(after.cache_key).not.toBe(before.cache_key)
-  expect(useRecipeStore.getState().dumpAll().r._computed).toBeUndefined()
+  expect(fixtureValue(useRecipeStore.getState().dumpAll().r)._computed).toBeUndefined()
 })
 
 it('resolves registered custom categories into units without filtering their rates', () => {
@@ -215,10 +223,11 @@ it('resolves registered custom categories into units without filtering their rat
     outputs: [{ category: 'service', id: 'work', amount: 4 }],
     metadata: {},
   })
-  const payload = useRecipeStore.getState().getPayload('r')!
+  const payload = useRecipeStore.getState().getPayload('r')
+  if (payload === null) throw new Error('Expected recipe r payload')
   expect(payload.eligibility.eligible).toBe(true)
-  expect(payload.recipe_outputs[0].amount).toBe(2)
-  expect(payload.recipe_outputs[0].unit).toEqual([
+  expect(fixtureValue(payload.recipe_outputs[0]).amount).toBe(2)
+  expect(fixtureValue(payload.recipe_outputs[0]).unit).toEqual([
     { baseUnitId: 'legacy:custom-unit', exponent: 1 },
   ])
 })
@@ -249,12 +258,13 @@ it('updates display prefixes without recompiling physical rates or changing the 
     ],
     metadata: {},
   })
-  const before = useRecipeStore.getState().getPayload('r')!
-  const output = useRecipeStore.getState().recipes.r.base_outputs![0]
+  const before = useRecipeStore.getState().getPayload('r')
+  if (before === null) throw new Error('Expected recipe r payload')
+  const output = fixtureValue(fixtureValue(useRecipeStore.getState().recipes.r).base_outputs)[0]
   useRecipeStore.getState().updateRecipe('r', {
     base_outputs: [
       {
-        ...output,
+        ...fixtureValue(output),
         displayUnit: [
           { baseUnitId: 'L', prefixId: 'milli', exponent: 1 },
           { baseUnitId: 's', exponent: -1 },
@@ -262,11 +272,14 @@ it('updates display prefixes without recompiling physical rates or changing the 
       },
     ],
   })
-  const after = useRecipeStore.getState().getPayload('r')!
+  const after = useRecipeStore.getState().getPayload('r')
+  if (after === null) throw new Error('Expected recipe r payload')
   expect(after.cache_key).toBe(before.cache_key)
   expect(after.trace).toBe(before.trace)
-  expect(after.recipe_outputs[0].amount).toBe(0.5)
-  expect(after.recipe_outputs[0].displayUnit?.[0].prefixId).toBe('milli')
+  expect(fixtureValue(after.recipe_outputs[0]).amount).toBe(0.5)
+  expect(fixtureValue(fixtureValue(after.recipe_outputs[0]).displayUnit?.[0]).prefixId).toBe(
+    'milli',
+  )
 })
 
 it('captures a custom category’s declared unit on endpoint creation', () => {
@@ -286,7 +299,7 @@ it('captures a custom category’s declared unit on endpoint creation', () => {
     {},
     useSettingsStore.getState().units,
   )
-  expect(ports[0].port.amount).toBe(0.25)
+  expect(fixtureValue(ports[0]).port.amount).toBe(0.25)
 })
 
 it('retains ambiguous endpoint draft text without resolving a colliding resource unit', () => {
@@ -294,7 +307,7 @@ it('retains ambiguous endpoint draft text without resolving a colliding resource
     ports: [{ category: 'item:custom', id: 'ore', amount: 1 }],
   })
   expect(ports[0]).toMatchObject({ category: 'item:custom', id: 'ore' })
-  expect(ports[0]!.unit).toBeUndefined()
+  expect(fixtureValue(ports[0]).unit).toBeUndefined()
 })
 
 it('preserves persisted integer hatch amperage range and rejects fractional amperage', () => {

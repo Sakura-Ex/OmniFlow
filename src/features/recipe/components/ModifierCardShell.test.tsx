@@ -1,3 +1,4 @@
+import { fixtureValue } from '../../../../fixtures/assertions'
 import { isValidElement, type ReactElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
@@ -152,23 +153,25 @@ describe('modifier card invalid value presentation', () => {
         onChange,
       ),
     )
-    const select = elements(tree).find(element => Array.isArray(element.props.options))!
+    const select = fixtureValue(
+      elements(tree).find(element => Array.isArray(element.props.options)),
+    )
     expect(select.props.value).toBe(INVALID_MODIFIER_OPTION)
     expect(select.props.options).toEqual(['legal', 'other', INVALID_MODIFIER_OPTION])
     expect(select.props.invalidLabel).toBe('非法值 · 对象')
     expect(select.props['aria-invalid']).toBe(true)
 
     const selectComponent = select.type as (selectProps: ElementProps) => ReactNode
-    const combobox = elements(selectComponent(select.props)).find(
-      element => element.type === Combobox,
-    )!
+    const combobox = fixtureValue(
+      elements(selectComponent(select.props)).find(element => element.type === Combobox),
+    )
     expect(combobox.props.options).toEqual([
       { value: 'legal', label: 'legal' },
       { value: 'other', label: 'other' },
       { value: INVALID_MODIFIER_OPTION, label: '非法值 · 对象', disabled: true },
     ])
     expect(combobox.props['aria-invalid']).toBe(true)
-    combobox.props.onChange!('legal')
+    fixtureValue(combobox.props.onChange)('legal')
     expect(onChange).toHaveBeenCalledWith('choice', 'legal')
   })
 
@@ -187,7 +190,9 @@ describe('modifier card invalid value presentation', () => {
         { choice: 'other' },
       ),
     )
-    const select = elements(tree).find(element => Array.isArray(element.props.options))!
+    const select = fixtureValue(
+      elements(tree).find(element => Array.isArray(element.props.options)),
+    )
     expect(select.props.value).toBe('other')
     expect(select.props.options).toEqual(['legal', 'other'])
     expect(select.props.invalidLabel).toBeUndefined()

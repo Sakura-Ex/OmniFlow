@@ -99,26 +99,6 @@
       "count": 14
     }
   },
-  "src/features/recipe/components/ModifierCardShell.test.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
-    }
-  },
-  "src/features/recipe/components/RecipeSettings.test.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
-    }
-  },
-  "src/features/recipe/recipe.environment.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 7
-    }
-  },
-  "src/features/recipe/routingTransitions.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 5
-    }
-  },
   "src/features/resource-registry/registry.store.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
