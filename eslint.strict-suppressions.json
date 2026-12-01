@@ -74,11 +74,6 @@
       "count": 11
     }
   },
-  "src/app/workspace/NetworkDiagnostics.test.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    }
-  },
   "src/app/workspace/ParameterScanDialog.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 7
@@ -89,19 +84,9 @@
       "count": 3
     }
   },
-  "src/app/workspace/ProblemBrowser.test.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    }
-  },
   "src/app/workspace/RecipeEditorSurface.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
-    }
-  },
-  "src/app/workspace/inspectionViewport.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
     }
   },
   "src/app/workspace/modifierActions.test.ts": {
@@ -109,24 +94,9 @@
       "count": 1
     }
   },
-  "src/app/workspace/traceSelection.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
-    }
-  },
   "src/app/workspace/trialDocument.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
-    }
-  },
-  "src/app/workspace/useWorkspace.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 13
-    }
-  },
-  "src/app/workspace/workspaceViewportBindings.test.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 14
     }
   },
   "src/features/calculation/batchMachineLimits.test.ts": {

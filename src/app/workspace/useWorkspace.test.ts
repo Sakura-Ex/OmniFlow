@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { fixtureValue } from '../../../fixtures/assertions'
 import type { EffectCallback } from 'react'
 import type { ReactFlowInstance, Viewport } from 'reactflow'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
@@ -223,7 +224,7 @@ it('locates fresh nodes with the current flow, preserving single and multi-node 
   const freshNodes = canvas.nodes
     .map(node => ({ ...node, position: { x: node.position.x + 120, y: node.position.y } }))
     .reverse()
-  const firstA = freshNodes.find(node => node.id === 'a')!
+  const firstA = fixtureValue(freshNodes.find(node => node.id === 'a'))
   const repeatedA = { ...firstA, position: { x: 999, y: 999 } }
   useCanvasStore.setState({ nodes: [...freshNodes, repeatedA] })
   const fitView = vi.fn()
@@ -367,7 +368,7 @@ it('shows one narrow-screen panel without dropping the property editor and guard
   requests.length = 0
   workspace.toggleObjects()
   expect(useWorkspacePreferences.getState()).toMatchObject({ objects: false, properties: true })
-  requests[0]()
+  fixtureValue(requests[0])()
   expect(useWorkspacePreferences.getState()).toMatchObject({ objects: true, properties: false })
   expect(activate).toHaveBeenCalledWith(null, 'boundaries')
 })
@@ -459,25 +460,25 @@ it('focuses only an explicitly accepted editor and restores its original externa
   workspace.openProperties('a', 'resources')
   renderAcceptedNavigation()
   expect(field.focus).not.toHaveBeenCalled()
-  requests.shift()!()
+  fixtureValue(requests.shift())()
   renderAcceptedNavigation()
   expect(field.focus).toHaveBeenCalledOnce()
   expect(field.focus).toHaveBeenCalledWith({ preventScroll: true })
-  expect(panel.querySelector.mock.calls[0][0]).toContain(':not([role="combobox"])')
+  expect(fixtureValue(panel.querySelector.mock.calls[0])[0]).toContain(':not([role="combobox"])')
 
   // Explicit in-panel tab switches focus the new form but do not replace the origin.
   documentStub.activeElement = tab
   workspace.openProperties('a', 'boundaries')
-  requests.shift()!()
+  fixtureValue(requests.shift())()
   renderAcceptedNavigation()
   expect(field.focus).toHaveBeenCalledTimes(2)
   workspace.select('b')
-  requests.shift()!()
+  fixtureValue(requests.shift())()
   renderAcceptedNavigation()
   expect(field.focus).toHaveBeenCalledTimes(2)
   workspace.closeProperties()
   expect(trigger.focus).not.toHaveBeenCalled()
-  requests.shift()!()
+  fixtureValue(requests.shift())()
   renderAcceptedNavigation()
   expect(trigger.focus).toHaveBeenCalledWith({ preventScroll: true })
   expect(tab.focus).not.toHaveBeenCalled()
@@ -485,10 +486,10 @@ it('focuses only an explicitly accepted editor and restores its original externa
   // A pointer click may leave the body active; closing must reach a real control.
   documentStub.activeElement = new Element(false, false)
   workspace.openProperties('a')
-  requests.shift()!()
+  fixtureValue(requests.shift())()
   renderAcceptedNavigation()
   workspace.closeProperties()
-  requests.shift()!()
+  fixtureValue(requests.shift())()
   renderAcceptedNavigation()
   expect(fallback.focus).toHaveBeenCalledWith({ preventScroll: true })
   expect(documentStub.activeElement).toBe(fallback)
@@ -496,11 +497,11 @@ it('focuses only an explicitly accepted editor and restores its original externa
   // The originally captured node button may be removed while browsing another node.
   documentStub.activeElement = trigger
   workspace.openProperties('b')
-  requests.shift()!()
+  fixtureValue(requests.shift())()
   renderAcceptedNavigation()
   trigger.isConnected = false
   workspace.closeProperties()
-  requests.shift()!()
+  fixtureValue(requests.shift())()
   renderAcceptedNavigation()
   expect(documentStub.activeElement).toBe(fallback)
 })
@@ -533,11 +534,11 @@ it('preserves the explicit tab when selection follows another machine, behind th
   })
   requests.length = 0
   workspace.openProperties('a', 'recipe')
-  requests.shift()!()
+  fixtureValue(requests.shift())()
   activate.mockClear()
   lifecycle.effects.forEach(effect => effect())
   expect(activate).not.toHaveBeenCalled()
-  requests.shift()!()
+  fixtureValue(requests.shift())()
   expect(activate).toHaveBeenCalledWith('b', 'recipe')
   expect(
     useCanvasStore
@@ -548,7 +549,7 @@ it('preserves the explicit tab when selection follows another machine, behind th
 
   // A generic panel reopening also preserves the explicitly chosen tab.
   workspace.openProperties('b')
-  requests.shift()!()
+  fixtureValue(requests.shift())()
   expect(activate).toHaveBeenLastCalledWith('b', 'recipe')
 })
 
@@ -596,7 +597,7 @@ it('guards whole-group selection and locates every member without mutating the d
   })
   workspace.selectMany(['a', 'b'])
   expect(useCanvasStore.getState().nodes.some(node => node.selected)).toBe(false)
-  requests.shift()!()
+  fixtureValue(requests.shift())()
   expect(useCanvasStore.getState().nodes.every(node => node.selected)).toBe(true)
   workspace.locateMany(['a', 'b'])
   expect(fitView.mock.calls[0]?.[0].nodes.map((node: { id: string }) => node.id)).toEqual([

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { fixtureValue } from '../../../fixtures/assertions'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
@@ -157,7 +158,7 @@ it('opens the menu name prompt only after draft resolution and leaves it unopene
   )
   state.guard.discard()
   expect(resolveName).toHaveBeenCalledOnce()
-  expect(useCanvasStore.getState().groups[0].name).toBe('Menu name')
+  expect(fixtureValue(useCanvasStore.getState().groups[0]).name).toBe('Menu name')
 })
 
 it.each(['selection', 'membership', 'target', 'document'] as const)(
@@ -179,12 +180,13 @@ it.each(['selection', 'membership', 'target', 'document'] as const)(
     const canvas = useCanvasStore.getState()
     if (change === 'selection')
       canvas.setNodes(canvas.nodes.map(node => ({ ...node, selected: node.id === 'c' })))
+    const firstGroup = fixtureValue(before[0])
     if (change === 'membership')
       canvas.setGroups([
-        { ...before[0], nodeIds: ['a'] },
-        { ...before[1], nodeIds: ['c', 'b'] },
+        { ...firstGroup, nodeIds: ['a'] },
+        { ...fixtureValue(before[1]), nodeIds: ['c', 'b'] },
       ])
-    if (change === 'target') canvas.setGroups([before[0]])
+    if (change === 'target') canvas.setGroups([firstGroup])
     if (change === 'document') state.switchDocument()
     const current = structuredClone(useCanvasStore.getState().groups)
     state.guard.discard()
@@ -370,7 +372,7 @@ it('keeps an explicit sidebar group target independent from unrelated selected n
   canvas.setNodes(useCanvasStore.getState().nodes.filter(node => node.id !== 'c'))
   state.guard.discard()
   expect(state.onRejected).not.toHaveBeenCalled()
-  expect(useCanvasStore.getState().groups[0].name).toBe('Explicit target')
+  expect(fixtureValue(useCanvasStore.getState().groups[0]).name).toBe('Explicit target')
 })
 
 it('keeps grouping and undo out of calculation identity and rolls back a failed group write', () => {

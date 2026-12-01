@@ -2,6 +2,7 @@
 import { captureNetworkInput } from '@/features/canvas/networkInput'
 import { act } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
+import { fixtureValue } from '../../../fixtures/assertions'
 import { button, click, key, modal, mount, required } from '../../../tests/helpers/reactDom'
 import { getLocale, setLocale, t, type Locale } from '@/common/i18n'
 import { portKey } from '@/common/utils/portAddress'
@@ -230,7 +231,7 @@ it('retains a stale preview for review, keeps its seed and uses the latest close
     useCanvasStore.setState({
       nodes: [
         {
-          ...useCanvasStore.getState().nodes[0]!,
+          ...fixtureValue(useCanvasStore.getState().nodes[0]),
           type: 'sourceNode',
           selected: false,
           data: { ports: [], label: 'updated seed' },
@@ -241,7 +242,7 @@ it('retains a stale preview for review, keeps its seed and uses the latest close
   click(button(t('trace.apply')))
   expect(required('[role=status]').textContent).toBe(t('trace.changed'))
   expect(dialog.textContent).toContain('updated seed')
-  expect(useCanvasStore.getState().nodes[0]!.selected).toBe(false)
+  expect(fixtureValue(useCanvasStore.getState().nodes[0]).selected).toBe(false)
   expect(oldClose).not.toHaveBeenCalled()
   root.render(render(nextClose))
   expect(required('dialog')).toBe(dialog)
@@ -255,7 +256,7 @@ it('retains a stale preview for review, keeps its seed and uses the latest close
   expect(dialog.open).toBe(true)
   click(button(t('trace.apply')))
   expect(request).toHaveBeenCalledTimes(2)
-  expect(useCanvasStore.getState().nodes[0]!.selected).toBe(true)
+  expect(fixtureValue(useCanvasStore.getState().nodes[0]).selected).toBe(true)
   expect(nextClose).toHaveBeenCalledTimes(2)
   required<HTMLButtonElement>('dialog button').focus()
   root.unmount()

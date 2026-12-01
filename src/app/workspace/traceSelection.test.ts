@@ -1,5 +1,6 @@
 import { captureNetworkInput } from '@/features/canvas/networkInput'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { fixtureValue } from '../../../fixtures/assertions'
 import { compilerFixture } from '../../../fixtures/compiler/cases'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { applyTraceSelection, traceInputKey, traceSelectionScope } from './traceSelection'
@@ -19,7 +20,7 @@ describe('trace preview boundaries', () => {
     useCanvasStore.setState({
       nodes: input.nodes,
       edges: input.edges,
-      networkConfiguration: input.configuration!,
+      networkConfiguration: fixtureValue(input.configuration),
     })
     useRecipeStore.setState({ recipes: input.recipes })
     const baseline = traceInputKey(captureNetworkInput().input),
@@ -36,7 +37,10 @@ describe('trace preview boundaries', () => {
        */
       save: () => {
         useRecipeStore.setState({
-          recipes: { ...input.recipes, r: { ...input.recipes.r, duration_seconds: 2 } },
+          recipes: {
+            ...input.recipes,
+            r: { ...fixtureValue(input.recipes.r), duration_seconds: 2 },
+          },
         })
         return true
       },
@@ -66,7 +70,7 @@ describe('trace preview boundaries', () => {
     useCanvasStore.setState({
       nodes: input.nodes,
       edges: input.edges,
-      networkConfiguration: input.configuration!,
+      networkConfiguration: fixtureValue(input.configuration),
       isDirty: false,
       calculationStatus: 'success',
     })
@@ -96,17 +100,20 @@ describe('trace preview boundaries', () => {
     const fixture = compilerFixture()
     const input = {
       ...fixture,
-      configuration: fixture.configuration!,
+      configuration: fixtureValue(fixture.configuration),
       environment: useSettingsStore.getState().units,
     }
     const before = traceInputKey(input)
-    input.nodes[0].selected = true
-    input.edges[0].selected = true
+    const node = fixtureValue(input.nodes[0])
+    const edge = fixtureValue(input.edges[0])
+    const recipe = fixtureValue(input.recipes.r)
+    node.selected = true
+    edge.selected = true
     expect(traceInputKey(input)).toBe(before)
-    input.recipes.r.duration_seconds = 2
+    recipe.duration_seconds = 2
     expect(traceInputKey(input)).not.toBe(before)
-    input.recipes.r.duration_seconds = 1
-    input.edges[0].targetHandle = 'missing'
+    recipe.duration_seconds = 1
+    edge.targetHandle = 'missing'
     expect(traceInputKey(input)).not.toBe(before)
   })
   it('keeps a trace applicable after revision and solver projection changes', () => {
@@ -114,7 +121,7 @@ describe('trace preview boundaries', () => {
     useCanvasStore.setState({
       nodes: input.nodes,
       edges: input.edges,
-      networkConfiguration: input.configuration!,
+      networkConfiguration: fixtureValue(input.configuration),
     })
     useRecipeStore.setState({ recipes: input.recipes })
     const baseline = traceInputKey(captureNetworkInput().input)

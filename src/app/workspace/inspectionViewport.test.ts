@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import { fixtureValue } from '../../../fixtures/assertions'
 import { inspectionViewport } from './inspectionViewport'
 import type { Node, Rect, Viewport } from 'reactflow'
 import { groupFrames } from '@/features/canvas/groupFrames'
@@ -25,7 +26,7 @@ it('keeps measured network members inside the canvas area unobscured by the insp
     { id: 'b', data: {}, position: { x: 500, y: 500 }, width: 200, height: 300 },
   ]
   const area = { x: 16, y: 84, width: 600, height: 450 }
-  const viewport = inspectionViewport(nodes, area)!
+  const viewport = fixtureValue(inspectionViewport(nodes, area))
   for (const node of nodes) {
     expect(node.position.x * viewport.zoom + viewport.x).toBeGreaterThanOrEqual(area.x)
     expect((node.position.x + node.width) * viewport.zoom + viewport.x).toBeLessThanOrEqual(
@@ -48,7 +49,7 @@ it('fits complete group title/border outlines below the top menu along with meas
   const outlines = frames.map(({ x, y, width, height }) => ({ x, y, width, height }))
   const area = { x: 16, y: 100, width: 800, height: 500 }
   const before = structuredClone({ nodes, outlines, area })
-  const viewport = inspectionViewport(nodes, area, outlines)!
+  const viewport = fixtureValue(inspectionViewport(nodes, area, outlines))
   expect(viewport).toBeDefined()
   for (const outline of outlines) expectInside(outline, viewport, area)
   for (const node of nodes)
@@ -67,7 +68,7 @@ it('unions overlapping extra outlines and preserves the original two-argument be
     { x: -100, y: -100, width: 400, height: 400 },
     { x: 100, y: -50, width: 500, height: 300 },
   ]
-  const viewport = inspectionViewport(nodes, area, outlines)!
+  const viewport = fixtureValue(inspectionViewport(nodes, area, outlines))
   outlines.forEach(outline => expectInside(outline, viewport, area))
 })
 
@@ -137,12 +138,14 @@ it('rejects overflowing envelopes and keeps the original zoom clamps for valid b
     { id: 'b', data: {}, position: { x: 1e308, y: 0 }, width: 100, height: 80 },
   ]
   expect(inspectionViewport(nodes, area)).toBeUndefined()
-  expect(inspectionViewport([nodes[1]], area)).toBeUndefined()
+  const oversized = fixtureValue(nodes[0])
+  const invalid = fixtureValue(nodes[1])
+  expect(inspectionViewport([invalid], area)).toBeUndefined()
   expect(
-    inspectionViewport([{ ...nodes[0], position: { x: 0, y: 0 }, width: 100000 }], area)?.zoom,
+    inspectionViewport([{ ...oversized, position: { x: 0, y: 0 }, width: 100000 }], area)?.zoom,
   ).toBe(0.08)
   expect(
-    inspectionViewport([{ ...nodes[0], position: { x: 0, y: 0 }, width: 1, height: 1 }], area)
+    inspectionViewport([{ ...oversized, position: { x: 0, y: 0 }, width: 1, height: 1 }], area)
       ?.zoom,
   ).toBe(1)
 })

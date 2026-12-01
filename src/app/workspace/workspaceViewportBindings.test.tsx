@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, useLayoutEffect } from 'react'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { assert, afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { fixtureValue } from '../../../fixtures/assertions'
 import type { Node, ReactFlowInstance, Rect, Viewport } from 'reactflow'
 import type { GraphNode } from '@/common/types/graphNode'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
@@ -117,15 +118,20 @@ function geometry(selector: string, x: number, y: number, width: number, height:
  * @param area - Unobscured world-space left, top, right and bottom.
  */
 function inside(viewport: Viewport, rect: Rect, area: number[]) {
-  expect(240 + rect.x * viewport.zoom + viewport.x).toBeGreaterThanOrEqual(area[0]!)
-  expect(70 + rect.y * viewport.zoom + viewport.y).toBeGreaterThanOrEqual(area[1]!)
-  expect(240 + (rect.x + rect.width) * viewport.zoom + viewport.x).toBeLessThanOrEqual(area[2]!)
-  expect(70 + (rect.y + rect.height) * viewport.zoom + viewport.y).toBeLessThanOrEqual(area[3]!)
+  const [left, top, right, bottom] = area
+  assert.isDefined(left)
+  assert.isDefined(top)
+  assert.isDefined(right)
+  assert.isDefined(bottom)
+  expect(240 + rect.x * viewport.zoom + viewport.x).toBeGreaterThanOrEqual(left)
+  expect(70 + rect.y * viewport.zoom + viewport.y).toBeGreaterThanOrEqual(top)
+  expect(240 + (rect.x + rect.width) * viewport.zoom + viewport.x).toBeLessThanOrEqual(right)
+  expect(70 + (rect.y + rect.height) * viewport.zoom + viewport.y).toBeLessThanOrEqual(bottom)
   expect(240 + (rect.x + rect.width / 2) * viewport.zoom + viewport.x).toBeCloseTo(
-    (area[0]! + area[2]!) / 2,
+    (left + right) / 2,
   )
   expect(70 + (rect.y + rect.height / 2) * viewport.zoom + viewport.y).toBeCloseTo(
-    (area[1]! + area[3]!) / 2,
+    (top + bottom) / 2,
   )
 }
 beforeEach(() => {
@@ -233,7 +239,7 @@ it('fits fresh renderer members and complete live group outlines, retaining one 
   } as ReactFlowInstance
   click(required('button'))
   inside(
-    setViewport.mock.calls.at(-1)![0],
+    fixtureValue(setViewport.mock.calls.at(-1))[0],
     { x: -324, y: -114, width: 748, height: 668 },
     [256, 170, 1424, 830],
   )
@@ -252,10 +258,14 @@ it.each(['missing', 'hidden', 'unmeasured', 'frame', 'canvas', 'area'])(
   failure => {
     mount(<Harness />)
     if (failure === 'missing') measured = measured.slice(0, 1)
-    if (failure === 'hidden') measured[0] = { ...measured[0]!, hidden: true }
-    if (failure === 'unmeasured') measured[0] = { ...measured[0]!, width: undefined }
+    if (failure === 'hidden') measured[0] = { ...fixtureValue(measured[0]), hidden: true }
+    if (failure === 'unmeasured') measured[0] = { ...fixtureValue(measured[0]), width: undefined }
     if (failure === 'frame') {
-      measured[0] = { ...measured[0]!, parentNode: 'parent', positionAbsolute: { x: 1, y: 2 } }
+      measured[0] = {
+        ...fixtureValue(measured[0]),
+        parentNode: 'parent',
+        positionAbsolute: { x: 1, y: 2 },
+      }
       useCanvasStore.setState({ groups: [{ id: 'g', name: 'Group', nodeIds: ['a', 'b'] }] })
     }
     if (failure === 'canvas') required('.react-flow').remove()
@@ -272,7 +282,7 @@ it('uses render nodes beside different world-space overlays and resolves problem
   act(() => first.locateProblem({ nodeIds: ['discarded-evidence'] }))
   expect(resolve).toHaveBeenLastCalledWith({ nodeIds: ['discarded-evidence'] })
   expect(order).toEqual(['close', 'resolve', 'navigate'])
-  const problemViewport = setViewport.mock.calls.at(-1)![0]
+  const problemViewport = fixtureValue(setViewport.mock.calls.at(-1))[0]
   inside(problemViewport, { x: 10000, y: 100, width: 1300, height: 80 }, [576, 154, 1424, 834])
   const moved = rendered.map(node => ({
     ...node,
@@ -283,7 +293,7 @@ it('uses render nodes beside different world-space overlays and resolves problem
   expect(current.bindings.locateBrowserMembers).not.toBe(first.locateBrowserMembers)
   expect(current.bindings.locateNetworkMembers).not.toBe(first.locateNetworkMembers)
   act(() => current.bindings.locateNetworkMembers(['a', 'b']))
-  const networkViewport = setViewport.mock.calls.at(-1)![0]
+  const networkViewport = fixtureValue(setViewport.mock.calls.at(-1))[0]
   inside(networkViewport, { x: 19000, y: -300, width: 1300, height: 80 }, [256, 154, 1024, 834])
   expect(fitView).not.toHaveBeenCalled()
   required('.canvas-notices').remove()

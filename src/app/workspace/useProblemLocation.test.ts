@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { fixtureValue } from '../../../fixtures/assertions'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
@@ -86,7 +87,7 @@ afterEach(() => {
 })
 
 it('does not mutate stores or selection and keeps highlights through view-only changes', () => {
-  const node = nodes[0]
+  const node = fixtureValue(nodes[0])
   const canvas = useCanvasStore.getState()
   useProblemLocation().locate({ nodeIds: [node.id] })
   expect(useCanvasStore.getState()).toBe(canvas)
@@ -104,7 +105,7 @@ it('does not mutate stores or selection and keeps highlights through view-only c
 })
 
 it('invalidates evidence on document revision even if undo restores identical inputs', () => {
-  const node = nodes[0]
+  const node = fixtureValue(nodes[0])
   useProblemLocation().locate({ nodeIds: [node.id] })
   useCanvasStore.getState().invalidateCalculation()
   expect(useProblemLocation().location).toBeNull()
@@ -113,7 +114,7 @@ it('invalidates evidence on document revision even if undo restores identical in
 })
 
 it('rejects changed calculation inputs even before revision invalidation', () => {
-  useProblemLocation().locate({ nodeIds: [nodes[0].id] })
+  useProblemLocation().locate({ nodeIds: [fixtureValue(nodes[0]).id] })
   useCanvasStore.setState({ nodes: nodes.slice(1) })
   expect(useProblemLocation().location).toBeNull()
 })

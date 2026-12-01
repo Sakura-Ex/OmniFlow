@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act } from 'react'
-import { afterEach, expect, it, vi } from 'vitest'
+import { assert, afterEach, expect, it, vi } from 'vitest'
 import { change, click, eventually, key, mount, required } from '../../../tests/helpers/reactDom'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import * as topology from '@/features/calculation/networkTopology'
@@ -68,8 +68,8 @@ it('keeps explicit node evidence locatable without changing selection', () => {
   const location = Array.from(host.querySelectorAll('button')).find(button =>
     button.textContent.includes('invalid boundary'),
   )
-  expect(location).toBeDefined()
-  click(location!)
+  assert.isDefined(location)
+  click(location)
   expect(onLocate).toHaveBeenCalledWith(expect.objectContaining({ nodeIds: ['source'] }))
   expect(useCanvasStore.getState()).toBe(before)
 })
