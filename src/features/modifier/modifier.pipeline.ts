@@ -10,8 +10,8 @@ import type { PipelineContext, RuntimeUtilityResource } from './modifier.types'
 import { ensureRecipeDataShape } from './modifier.normalize'
 import { requireModifierById, modifierRegistry } from './modifier.registry'
 import { validateModifierSequence, validateModifierState } from './modifier.validation'
-import { UnitSystem, positive, finite } from '@/common/units/UnitSystem'
-import { DEFAULT_UNIT_SNAPSHOT, defaultResourceUnit } from '@/common/units/defaults'
+import { UnitEnvironment, positive, finite } from '@/common/units/UnitSystem'
+import { DEFAULT_UNIT_ENVIRONMENT, defaultResourceUnit } from '@/common/units/defaults'
 import { portIdentity } from '@/common/utils/ports'
 export { ensureRecipeDataShape }
 
@@ -109,7 +109,7 @@ export function computationKey(data: RecipeNodeData, environment: UnitSnapshot):
 export function normalizeRate(
   res: Resource,
   duration: number,
-  units = new UnitSystem(DEFAULT_UNIT_SNAPSHOT),
+  units = DEFAULT_UNIT_ENVIRONMENT.units,
 ): number {
   positive(duration)
   finite(res.amount)
@@ -131,13 +131,13 @@ export function normalizeRate(
  * Compile final ports, eligibility, occupancy and trace using one explicit environment.
  * @returns Deterministic final ports, eligibility, occupancy and step trace.
  * @param rawData - Editable recipe snapshot before shaping.
- * @param environment - Serializable environment, definitions and prefixes.
+ * @param environment - Raw unit snapshot or the enclosing operation's validated environment.
  */
 export function runModifierPipeline(
   rawData: RecipeNodeData,
-  environment: UnitSnapshot = DEFAULT_UNIT_SNAPSHOT,
+  environment: UnitSnapshot | UnitEnvironment = DEFAULT_UNIT_ENVIRONMENT,
 ): ModifierPipelinePayload {
-  const units = new UnitSystem(environment)
+  const { units, snapshot } = UnitEnvironment.from(environment)
   validateRecipeResourceCategories(rawData)
   const normalized = ensureRecipeDataShape(rawData)
   // Resolve only runtime copies: custom utilities already default to per-cycle in
@@ -304,7 +304,7 @@ export function runModifierPipeline(
         amount: resource.amount,
       })),
     trace,
-    cache_key: computationKey(normalized, environment),
+    cache_key: computationKey(normalized, snapshot),
   }
 }
 

@@ -66,7 +66,7 @@ export function captureEndpointModeBatch(
   const configuration = NetworkConfigurationSchema.parse(input.configuration)
   if (new Set(input.nodes.map(node => node.id)).size !== input.nodes.length)
     throw new Error('Duplicate node identity')
-  const units = new UnitSystem(input.environment)
+  const units = UnitSystem.from(input.environment)
   const targets: EndpointModeBatchPreview['targets'] = [],
     skipped: EndpointModeBatchPreview['skipped'] = []
   const unitDefaults: Record<string, string | undefined> = {}

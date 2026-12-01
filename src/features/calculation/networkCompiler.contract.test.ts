@@ -8,6 +8,7 @@ import { fixtureValue } from '../../../fixtures/assertions'
 import { endpointNode } from '../../../fixtures/graphNodes'
 import { portKey } from '@/common/utils/portAddress'
 import { DEFAULT_UNIT_SNAPSHOT } from '@/common/units/defaults'
+import { UnitEnvironment, UnitSystem } from '@/common/units/UnitSystem'
 import { emptyNetworkConfiguration } from './networkConfig'
 import * as pipeline from '@/features/modifier/modifier.pipeline'
 import { compileNetwork, type NetworkCompileInput } from './networkCompiler'
@@ -128,13 +129,31 @@ describe('compileNetwork frozen contracts from 4b15231', () => {
       { id: 'c', source: 's', target: 'r2', sourceHandle: 's', targetHandle: 'in' },
       { id: 'd', source: 'r2', target: 't', sourceHandle: 'out', targetHandle: 't' },
     )
+    const raw = { ...structuredClone(DEFAULT_UNIT_SNAPSHOT), ticksPerSecond: 40 }
+    const rawKey = pipeline.runModifierPipeline(fixtureValue(input.recipes.r), raw).cache_key
+    const canonical = UnitSystem.from(raw).snapshot
+    const canonicalModel = compileNetwork({ ...input, environment: canonical })
     const spy = vi.spyOn(pipeline, 'runModifierPipeline')
+    const prepare = vi.spyOn(UnitSystem, 'from')
     try {
-      const model = compileNetwork(input)
+      const model = compileNetwork({ ...input, environment: raw })
+      const prepared = fixtureValue(spy.mock.calls[0])[1]
+      expect(prepared).toBeInstanceOf(UnitEnvironment)
+      expect(fixtureValue(spy.mock.calls[1])[1]).toBe(prepared)
       expect(spy.mock.calls).toEqual([
-        [input.recipes.r, model.environment],
-        [input.recipes.r2, model.environment],
+        [input.recipes.r, prepared],
+        [input.recipes.r2, prepared],
       ])
+      expect(prepare).toHaveBeenCalledExactlyOnceWith(raw)
+      expect(model.environment).toEqual(raw)
+      expect(model.environment).not.toBe(raw)
+      const recipe = fixtureValue(model.recipes.r)
+      expect(recipe.cache_key).toBe(rawKey)
+      expect(recipe.cache_key).not.toBe(fixtureValue(canonicalModel.recipes.r).cache_key)
+      expect(model.fingerprint).not.toBe(canonicalModel.fingerprint)
+      raw.ticksPerSecond = 80
+      expect(model.environment.ticksPerSecond).toBe(40)
+      expect(recipe.cache_key).toBe(rawKey)
       expect(model.request.variables.slice(0, 2)).toEqual([
         { id: 'operation:r', lower: 0, upper: null },
         { id: 'operation:r2', lower: 0, upper: null },
@@ -144,6 +163,7 @@ describe('compileNetwork frozen contracts from 4b15231', () => {
       ])
     } finally {
       spy.mockRestore()
+      prepare.mockRestore()
     }
   })
 

@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import type { UnitSnapshot } from '@/common/types/units'
 import { UnitSystem } from '@/common/units/UnitSystem'
-import { DEFAULT_UNIT_SNAPSHOT } from '@/common/units/defaults'
+import { DEFAULT_UNIT_ENVIRONMENT } from '@/common/units/defaults'
 
 /** State shape for the global application settings store. */
 interface SettingsState {
@@ -14,7 +14,7 @@ interface SettingsState {
 /** @description Zustand store for global application settings (e.g. ticks-per-second). */
 export const useSettingsStore = create<SettingsState>((set, get) => ({
   tps: 20,
-  units: new UnitSystem(DEFAULT_UNIT_SNAPSHOT).snapshot,
+  units: DEFAULT_UNIT_ENVIRONMENT.units.snapshot,
   /**
    * Replace the tick rate while retaining the rest of the unit environment.
    * @param tps - Ticks per second used to convert per-tick rates.
@@ -26,7 +26,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
    * @param snapshot - Unit definitions, prefixes, and tick rate to restore.
    */
   setEnvironment: snapshot => {
-    const units = new UnitSystem(snapshot).snapshot
+    const units = UnitSystem.from(snapshot).snapshot
     set({ tps: units.ticksPerSecond, units })
   },
 }))

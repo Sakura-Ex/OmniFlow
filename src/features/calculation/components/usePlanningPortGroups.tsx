@@ -26,7 +26,7 @@ export function usePlanningPortGroups(
   const { nodes, environment } = inputs
   const entries = useGlobalResourceTable(state => state.entries)
   const categories = useGlobalResourceTable(state => state.categories)
-  const units = new UnitSystem(environment)
+  const units = UnitSystem.from(environment)
   return (items: GraphPort[], view: PlanningPortView = 'boundary') =>
     groupPlanningPorts(items, Object.keys(categories)).map(([category, group]) => (
       <section key={category} className={styles.category}>

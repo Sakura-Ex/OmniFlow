@@ -1,7 +1,7 @@
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { UnitSystem, Quantity } from './UnitSystem'
-import { DEFAULT_UNIT_SNAPSHOT, legacyUnit } from './defaults'
+import { UnitEnvironment, UnitSystem, Quantity } from './UnitSystem'
+import { DEFAULT_UNIT_ENVIRONMENT, DEFAULT_UNIT_SNAPSHOT, legacyUnit } from './defaults'
 
 const units = new UnitSystem(DEFAULT_UNIT_SNAPSHOT)
 const g = units.unit('g'),
@@ -92,6 +92,127 @@ describe('composable unit algebra', () => {
     expect(Object.isFrozen(isolated.registry.definitions[0])).toBe(true)
     expect(Object.isFrozen(isolated.unit('g').expression[0])).toBe(true)
     expect(() => g.conversionScale(isolated.unit('g'))).toThrow('different environment')
+  })
+
+  it('caches only class-issued snapshots and validates repeated mutable input', () => {
+    const raw = structuredClone(DEFAULT_UNIT_SNAPSHOT)
+    const first = UnitSystem.from(raw)
+    const tick = first.snapshot.definitions.find(definition => definition.id === 'tick')
+    const rawTick = raw.definitions.find(definition => definition.id === 'tick')
+    if (!tick || !rawTick) throw new Error('Expected the built-in tick definition')
+    expect(UnitSystem.from(first.snapshot)).toBe(first)
+    for (const value of [
+      first.snapshot,
+      first.snapshot.definitions,
+      tick,
+      tick.derived,
+      tick.derived?.[0],
+      first.snapshot.prefixes,
+      first.snapshot.prefixes[0],
+    ])
+      expect(Object.isFrozen(value)).toBe(true)
+    expect(UnitSystem.from(raw)).not.toBe(first)
+    raw.ticksPerSecond = 40
+    expect(UnitSystem.from(raw).ticksToSeconds(20)).toBe(0.5)
+    expect(first.ticksToSeconds(20)).toBe(1)
+    rawTick.scale = 0
+    expect(() => UnitSystem.from(raw)).toThrow('Value must be positive')
+  })
+
+  it('captures raw identity independently of unit normalization and later edits', () => {
+    const raw = { ...structuredClone(DEFAULT_UNIT_SNAPSHOT), ticksPerSecond: 40 }
+    const before = JSON.stringify(raw)
+    const prepared = UnitEnvironment.from(raw)
+    const rawTick = raw.definitions.find(definition => definition.id === 'tick')
+    if (!rawTick?.derived?.[0]) throw new Error('Expected the built-in tick factor')
+    rawTick.derived[0].exponent = 2
+    raw.ticksPerSecond = 80
+
+    expect(JSON.stringify(prepared.snapshot)).toBe(before)
+    expect(
+      Object.isFrozen(prepared.snapshot.definitions.find(d => d.id === 'tick')?.derived?.[0]),
+    ).toBe(true)
+    expect(prepared.units.ticksToSeconds(20)).toBe(0.5)
+    expect(UnitSystem.from(prepared.snapshot)).toBe(prepared.units)
+    expect(UnitSystem.from(raw).ticksToSeconds(20)).toBe(0.25)
+    expect(UnitSystem.from(DEFAULT_UNIT_SNAPSHOT)).toBe(DEFAULT_UNIT_ENVIRONMENT.units)
+    expect(UnitEnvironment.from(prepared)).toBe(prepared)
+    expect(UnitSystem.from(DEFAULT_UNIT_ENVIRONMENT.units.snapshot)).toBe(
+      DEFAULT_UNIT_ENVIRONMENT.units,
+    )
+    expect(Object.isFrozen(DEFAULT_UNIT_SNAPSHOT)).toBe(true)
+  })
+
+  it('rejects unsafe dimension products before cancellation and unsafe dimension sums', () => {
+    const max = Number.MAX_SAFE_INTEGER
+    const system = UnitSystem.from({
+      ...DEFAULT_UNIT_SNAPSHOT,
+      definitions: [
+        ...DEFAULT_UNIT_SNAPSHOT.definitions,
+        {
+          id: 'wide',
+          symbol: 'wide',
+          derived: [{ baseUnitId: 's', exponent: max - 1 }],
+        },
+      ],
+    })
+    expect(() =>
+      system.expression([
+        { baseUnitId: 's', exponent: -max },
+        { baseUnitId: 'wide', exponent: 2 },
+      ]),
+    ).toThrow('Unit power overflow')
+    expect(() =>
+      system.expression([
+        { baseUnitId: 's', exponent: max },
+        { baseUnitId: 's', exponent: 1 },
+      ]),
+    ).toThrow('Unit power overflow')
+    expect(
+      system.expression([
+        { baseUnitId: 's', exponent: -max },
+        { baseUnitId: 'wide', exponent: 1 },
+      ]).dimensions,
+    ).toEqual({ s: -1 })
+  })
+
+  it('preserves validation of the supplied tick and supports environments without tick', () => {
+    const withoutTick = DEFAULT_UNIT_SNAPSHOT.definitions.filter(
+      definition => definition.id !== 'tick',
+    )
+    const raw = { ...DEFAULT_UNIT_SNAPSHOT, definitions: withoutTick }
+    expect(UnitSystem.from(raw).unit('s').canonicalScale).toBe(1)
+    expect(() => UnitSystem.from(raw).unit('tick')).toThrow('Unknown unit: tick')
+    expect(() =>
+      UnitSystem.from({
+        ...raw,
+        definitions: [
+          ...withoutTick,
+          {
+            id: 'tick',
+            symbol: 't',
+            derived: [{ baseUnitId: 'unknown', exponent: 1 }],
+          },
+        ],
+      }),
+    ).toThrow('Unknown unit: unknown')
+    expect(() =>
+      UnitSystem.from({
+        ...raw,
+        definitions: [...withoutTick, { id: 'tick', symbol: 't', offset: 1 }],
+      }),
+    ).toThrow('Tick must be a linear environment time unit')
+  })
+
+  it('reuses immutable normalized dimensions and scale after isolating the input expression', () => {
+    const factor = { baseUnitId: 'g', prefixId: 'k', exponent: 1 }
+    const kilogram = units.expression([factor])
+    factor.baseUnitId = 's'
+    expect(kilogram.dimensions).toEqual({ g: 1 })
+    expect(Object.isFrozen(kilogram.dimensions)).toBe(true)
+    expect(kilogram.canonicalScale).toBe(1000)
+    expect(kilogram.conversionScale(g)).toBe(1000)
+    expect(() => kilogram.conversionScale(s)).toThrow('Incompatible units')
   })
 })
 

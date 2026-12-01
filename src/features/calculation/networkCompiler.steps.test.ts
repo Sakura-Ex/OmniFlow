@@ -4,7 +4,7 @@ import { splitterFixture } from '../../../fixtures/compiler/splitterCases'
 import { fixtureValue } from '../../../fixtures/assertions'
 import { endpointNode } from '../../../fixtures/graphNodes'
 import { DEFAULT_UNIT_SNAPSHOT } from '@/common/units/defaults'
-import { UnitSystem } from '@/common/units/UnitSystem'
+import { UnitEnvironment } from '@/common/units/UnitSystem'
 import { portKey } from '@/common/utils/portAddress'
 import { NetworkConfigurationSchema, emptyNetworkConfiguration } from './networkConfig'
 import type { ModifierPipelinePayload } from '@/features/modifier/modifier.pipeline'
@@ -20,11 +20,11 @@ import { stable } from './networkCompiler/identity'
  */
 function collect(input: NetworkCompileInput) {
   const environment = input.environment ?? DEFAULT_UNIT_SNAPSHOT
-  const units = new UnitSystem(environment)
+  const units = new UnitEnvironment(environment)
   const configuration = NetworkConfigurationSchema.parse(
     input.configuration ?? emptyNetworkConfiguration(),
   )
-  return { collected: collectPorts(input, environment, units, configuration), configuration }
+  return { collected: collectPorts(input, units, configuration), configuration }
 }
 
 it('retains null placeholders for non-JSON values in sorted compiler identities', () => {

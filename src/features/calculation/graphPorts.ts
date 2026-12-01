@@ -7,8 +7,8 @@ import { portIdentity } from '@/common/utils/ports'
 import { buildResourceId } from '@/common/utils/resourceId'
 import { runModifierPipeline } from '@/features/modifier/modifier.pipeline'
 import { identifyPorts } from '@/common/utils/ports'
-import { UnitSystem } from '@/common/units/UnitSystem'
-import { defaultResourceUnit, DEFAULT_UNIT_SNAPSHOT } from '@/common/units/defaults'
+import { UnitEnvironment } from '@/common/units/UnitSystem'
+import { defaultResourceUnit, DEFAULT_UNIT_ENVIRONMENT } from '@/common/units/defaults'
 import { splitterPorts } from './splitter'
 import type { NetworkConfiguration } from './networkConfig'
 import { portKey } from '@/common/utils/portAddress'
@@ -28,15 +28,17 @@ export interface GraphPort {
  * @returns Final independent graph ports, checked for compatible resource quantities.
  * @param nodes - Canvas nodes.
  * @param recipes - Authoritative recipes keyed by node identity.
- * @param environment - Serializable environment, definitions and prefixes.
+ * @param environment - Raw unit snapshot or the enclosing operation's validated environment.
  * @param configuration - Optional mathematical semantics for current document ports.
  */
 export function graphPorts(
   nodes: Node[],
   recipes: Record<string, RecipeNodeData>,
-  environment: UnitSnapshot = DEFAULT_UNIT_SNAPSHOT,
+  environment: UnitSnapshot | UnitEnvironment = DEFAULT_UNIT_ENVIRONMENT,
   configuration?: NetworkConfiguration,
 ): GraphPort[] {
+  const unitEnvironment = UnitEnvironment.from(environment)
+  const { units } = unitEnvironment
   const ports = nodes.flatMap((node): GraphPort[] => {
     switch (node.type) {
       case 'splitterNode':
@@ -44,7 +46,7 @@ export function graphPorts(
       case 'recipeNode': {
         const data = recipes[node.id]
         if (!data) throw new Error(`Missing recipe: ${node.id}`)
-        const payload = runModifierPipeline(data, environment)
+        const payload = runModifierPipeline(data, unitEnvironment)
         return payload.final_ports.map(({ port, direction }) => ({
           nodeId: node.id,
           portId: portIdentity(port),
@@ -64,7 +66,6 @@ export function graphPorts(
         }))
     }
   })
-  const units = new UnitSystem(environment)
   const dimensions = new Map<string, string>()
   for (const p of ports) {
     const expression = p.port.unit ?? defaultResourceUnit(p.port.category, p.port.id)
@@ -73,7 +74,7 @@ export function graphPorts(
       semantics === 'flow'
         ? units.rateQuantity(1, expression, 'rate_per_sec', 1).unit
         : units.expression(expression)
-    const rateDimensions = units.registry.normalize(rateUnit.expression).dimensions
+    const rateDimensions = rateUnit.dimensions
     const signature = JSON.stringify(
       Object.entries(rateDimensions)
         .filter(([, e]) => e)

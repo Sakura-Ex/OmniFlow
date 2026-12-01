@@ -1,6 +1,6 @@
 import { LPRequestSchema, LP_SCHEMA_VERSION } from '@/common/types/lp'
-import { UnitSystem } from '@/common/units/UnitSystem'
-import { DEFAULT_UNIT_SNAPSHOT } from '@/common/units/defaults'
+import { UnitEnvironment } from '@/common/units/UnitSystem'
+import { DEFAULT_UNIT_ENVIRONMENT } from '@/common/units/defaults'
 import { NetworkConfigurationSchema, emptyNetworkConfiguration } from './networkConfig'
 import { collectPorts } from './networkCompiler/ports'
 import { assembleNetworks } from './networkCompiler/networks'
@@ -16,12 +16,12 @@ export type { CompiledNetwork, ModelOrigin, NetworkCompileInput } from './networ
  * @returns Validated LP request and complete domain provenance.
  */
 export function compileNetwork(input: NetworkCompileInput): CompiledNetwork {
-  const environment = input.environment ?? DEFAULT_UNIT_SNAPSHOT
-  const units = new UnitSystem(environment)
+  const unitEnvironment = UnitEnvironment.from(input.environment ?? DEFAULT_UNIT_ENVIRONMENT)
+  const environment = unitEnvironment.snapshot
   const configuration = NetworkConfigurationSchema.parse(
     input.configuration ?? emptyNetworkConfiguration(),
   )
-  const collected = collectPorts(input, environment, units, configuration)
+  const collected = collectPorts(input, unitEnvironment, configuration)
   const networks = assembleNetworks(collected, input.edges, configuration)
   const { mathematical, ports, provenance } = assembleModel(collected, networks, configuration)
   const modelFingerprint = fingerprint({

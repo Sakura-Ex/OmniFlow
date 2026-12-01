@@ -6,10 +6,10 @@ import type { GraphNode as Node } from '@/common/types/graphNode'
 import type { RecipeNodeData } from '@/common/types/recipe'
 import { portIdentity } from '@/common/utils/ports'
 import { buildResourceId } from '@/common/utils/resourceId'
-import { UnitSystem } from '@/common/units/UnitSystem'
+import { UnitEnvironment } from '@/common/units/UnitSystem'
 import { runModifierPipeline } from '@/features/modifier/modifier.pipeline'
 import type { UnitSnapshot } from '@/common/types/units'
-import { defaultResourceUnit, DEFAULT_UNIT_SNAPSHOT } from '@/common/units/defaults'
+import { defaultResourceUnit, DEFAULT_UNIT_ENVIRONMENT } from '@/common/units/defaults'
 import { generateId } from '@/common/utils/id'
 
 /**
@@ -71,8 +71,9 @@ export function computeAutoFillEndpoints(params: ComputeAutoFillParams): AutoFil
     makeId,
   } = params
 
-  const units = new UnitSystem(params.environment ?? DEFAULT_UNIT_SNAPSHOT)
-  const computed = runModifierPipeline(recipeNodeData, params.environment ?? DEFAULT_UNIT_SNAPSHOT)
+  const environment = UnitEnvironment.from(params.environment ?? DEFAULT_UNIT_ENVIRONMENT)
+  const { units } = environment
+  const computed = runModifierPipeline(recipeNodeData, environment)
   /**
    * Check whether a recipe port permits automatic endpoint creation.
    * @param port - Normalized recipe port to inspect.

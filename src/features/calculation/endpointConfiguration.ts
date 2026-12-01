@@ -20,7 +20,7 @@ export function configureEndpointPorts(
   environment: UnitSnapshot,
 ): NetworkConfiguration {
   if (node.type !== 'sourceNode' && node.type !== 'targetNode') return configuration
-  const units = new UnitSystem(environment)
+  const units = UnitSystem.from(environment)
   const ports = { ...configuration.ports }
   for (const port of identifyPorts<EndpointPort>(node.data.ports ?? [], 'endpoint')) {
     const key = portKey(node.id, port.portId)

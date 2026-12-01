@@ -2,14 +2,14 @@ import { multiplyFinite, divideFinite } from '@/common/numeric/finiteArithmetic'
 import { stripCalculationResults } from '@/common/utils/calculationState'
 import type { GraphNode as Node } from '@/common/types/graphNode'
 import type { EndpointPort } from '@/common/types/recipe'
-import type { UnitExpression, UnitSnapshot } from '@/common/types/units'
+import type { UnitExpression } from '@/common/types/units'
 import type { LPRequest } from '@/common/types/lp'
 import {
   type ModifierPipelinePayload,
   ResourceConversionError,
   runModifierPipeline,
 } from '@/features/modifier/modifier.pipeline'
-import type { UnitSystem } from '@/common/units/UnitSystem'
+import type { UnitEnvironment } from '@/common/units/UnitSystem'
 import { defaultResourceUnit } from '@/common/units/defaults'
 import { identifyPorts, portIdentity } from '@/common/utils/ports'
 import { buildResourceId } from '@/common/utils/resourceId'
@@ -47,17 +47,16 @@ export interface CollectedPorts {
 
 /** Collect final ports and node-local policies without reading application state.
  * @param input - Explicit graph and authoritative recipes.
- * @param environment - Resolved unit snapshot.
- * @param units - Unit system constructed before configuration validation.
+ * @param environment - Unit environment validated before configuration parsing.
  * @param configuration - Schema-validated document policies.
  * @returns Ports without network membership and ordered operation bounds.
  */
 export function collectPorts(
   input: Pick<NetworkCompileInput, 'nodes' | 'recipes'>,
-  environment: UnitSnapshot,
-  units: UnitSystem,
+  environment: UnitEnvironment,
   configuration: NetworkConfiguration,
 ): CollectedPorts {
+  const { units } = environment
   const nodes = [...input.nodes].sort((a, b) => a.id.localeCompare(b.id))
   const nodesById = new Map(nodes.map(node => [node.id, node]))
   if (nodesById.size !== nodes.length) throw new Error('Duplicate node identity')
@@ -190,11 +189,10 @@ export function collectPorts(
       const unitKey = stable([semantics, resourceUnit])
       let unit = rateUnitCache.get(unitKey)
       if (!unit) {
-        const rateDimensions = units.registry.normalize(
+        const rateDimensions =
           semantics === 'flow'
-            ? units.rateQuantity(1, resourceUnit, 'rate_per_sec', 1).unit.expression
-            : resourceUnit,
-        ).dimensions
+            ? units.rateQuantity(1, resourceUnit, 'rate_per_sec', 1).unit.dimensions
+            : units.registry.normalize(resourceUnit).dimensions
         unit = Object.entries(rateDimensions).map(([baseUnitId, exponent]) => ({
           baseUnitId,
           exponent,
