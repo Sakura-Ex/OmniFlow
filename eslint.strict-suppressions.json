@@ -59,11 +59,6 @@
       "count": 8
     }
   },
-  "src/features/recipe-library/recipePackage.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 21
-    }
-  },
   "src/features/recipe-library/recipeProducers.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3

@@ -1,3 +1,4 @@
+import { fixtureValue } from '../../../fixtures/assertions'
 import examplePackage from '../../../fixtures/recipes/basic-library.json?raw'
 import { assert, describe, expect, it } from 'vitest'
 import { instantiateLibraryRecipe, parseRecipePackage } from './recipePackage'
@@ -527,10 +528,10 @@ describe('recipe packages', () => {
     'rejects mismatched %s identity in the supplied registry context',
     kind => {
       const registry: RecipeLibraryRegistry = structuredClone(
-        parseRecipePackage(pack()).package!.registry,
+        fixtureValue(parseRecipePackage(pack()).package).registry,
       )
       if (kind === 'category') {
-        registry.categories.item = { ...registry.categories.item!, id: 'other' }
+        registry.categories.item = { ...fixtureValue(registry.categories.item), id: 'other' }
       } else {
         registry.entries['item:ore'] = { fullId: 'item:other' }
       }
@@ -553,16 +554,21 @@ describe('recipe packages', () => {
     expect(result.issues).toEqual([])
     expect(result.package?.recipes).toHaveLength(2)
     expect(parseRecipePackage(text)).toEqual(result)
-    const gt = result.package!.recipes.find(entry => entry.recipe.recipe_type_id === 'gt_electric')!
+    const gt = fixtureValue(
+      fixtureValue(result.package).recipes.find(
+        entry => entry.recipe.recipe_type_id === 'gt_electric',
+      ),
+    )
     expect(gt.recipe.base_utility_inputs?.[0]).toMatchObject({
       category: 'energy',
       amount: 32,
       time_base: 'rate_per_tick',
     })
-    expect(result.package!.recipes[0].recipe.base_inputs?.[0].unit).toEqual([
-      { baseUnitId: 'item', exponent: 1 },
-    ])
-    expect(result.package!.source.version).toBeUndefined()
+    expect(
+      fixtureValue(fixtureValue(fixtureValue(result.package).recipes[0]).recipe.base_inputs?.[0])
+        .unit,
+    ).toEqual([{ baseUnitId: 'item', exponent: 1 }])
+    expect(fixtureValue(result.package).source.version).toBeUndefined()
   })
 
   it('isolates finite GT utility rate overflow after resolving valid package declarations', () => {
@@ -625,10 +631,10 @@ describe('recipe packages', () => {
     const result = parseRecipePackage(
       pack([{ ...recipe(), recipeType: { id: 'gt_electric', parameters: { eu_per_tick: 32 } } }]),
     )
-    const entry = result.package!.recipes[0],
+    const entry = fixtureValue(result.package).recipes[0],
       original = structuredClone(entry)
-    const a = instantiateLibraryRecipe(entry, 'a'),
-      b = instantiateLibraryRecipe(entry, 'b')
+    const a = instantiateLibraryRecipe(fixtureValue(entry), 'a'),
+      b = instantiateLibraryRecipe(fixtureValue(entry), 'b')
     /**
      * Collect stable port identities across the recipe and utility sides.
      * @param value - Recipe instance produced from the package.
@@ -636,15 +642,21 @@ describe('recipe packages', () => {
      */
     const ports = (value: typeof a) =>
       [
-        ...value.base_inputs!,
-        ...value.base_outputs!,
-        ...value.base_utility_inputs!,
-        ...value.base_utility_outputs!,
+        ...fixtureValue(value.base_inputs),
+        ...fixtureValue(value.base_outputs),
+        ...fixtureValue(value.base_utility_inputs),
+        ...fixtureValue(value.base_utility_outputs),
       ].map(port => port.portId)
-    expect(new Set([...ports(a), ...ports(b)]).size).toBe(ports(a).length + ports(b).length)
-    expect(a.active_modifiers?.[0].instance_id).not.toBe(b.active_modifiers?.[0].instance_id)
-    expect(a.base_utility_inputs?.[0]._uid).toBe('utility-gt_energy')
-    expect(instantiateLibraryRecipe(entry, 'a')).toEqual(a)
+    const portIds = [...ports(a), ...ports(b)]
+    for (const id of portIds) expect(id).toMatch(/\S/)
+    expect(new Set(portIds).size).toBe(portIds.length)
+    const aModifierId = fixtureValue(a.active_modifiers?.[0]).instance_id
+    const bModifierId = fixtureValue(b.active_modifiers?.[0]).instance_id
+    expect(aModifierId).toMatch(/\S/)
+    expect(bModifierId).toMatch(/\S/)
+    expect(aModifierId).not.toBe(bModifierId)
+    expect(fixtureValue(a.base_utility_inputs?.[0])._uid).toBe('utility-gt_energy')
+    expect(instantiateLibraryRecipe(fixtureValue(entry), 'a')).toEqual(a)
     expect(entry).toEqual(original)
   })
 
@@ -717,12 +729,32 @@ describe('recipe packages', () => {
       parseRecipePackage(pack([{ ...recipe(), inputs }])).issues.map(issue => issue.code),
     ).toContain('PORT_KEY_REQUIRED')
     const keyed = inputs.map((port, index) => ({ ...port, key: `usage-${index}` }))
-    const first = parseRecipePackage(pack([{ ...recipe(), inputs: keyed }])).package!.recipes[0]
-    const reordered = parseRecipePackage(pack([{ ...recipe(), inputs: [...keyed].reverse() }]))
-      .package!.recipes[0]
-    expect(first.recipe.base_inputs?.map(port => port.portId)).toEqual(
-      reordered.recipe.base_inputs?.map(port => port.portId).reverse(),
+    const first = fixtureValue(parseRecipePackage(pack([{ ...recipe(), inputs: keyed }])).package)
+      .recipes[0]
+    const reversed = [...keyed].reverse()
+    const reordered = fixtureValue(
+      parseRecipePackage(pack([{ ...recipe(), inputs: reversed }])).package,
+    ).recipes[0]
+    const firstPorts = fixtureValue(fixtureValue(first).recipe.base_inputs)
+    const reorderedPorts = fixtureValue(fixtureValue(reordered).recipe.base_inputs)
+    expect(firstPorts).toHaveLength(2)
+    expect(reorderedPorts).toHaveLength(2)
+    const idsByKey = new Map(
+      keyed.map(({ key, amount }, index) => {
+        const port = fixtureValue(firstPorts[index])
+        expect(port.amount).toBe(amount)
+        const id = fixtureValue(port.portId)
+        expect(id).toMatch(/\S/)
+        return [key, id]
+      }),
     )
+    expect(new Set(idsByKey.values()).size).toBe(2)
+    reversed.forEach(({ key, amount }, index) => {
+      const port = fixtureValue(reorderedPorts[index])
+      expect(port.amount).toBe(amount)
+      expect(port.portId).toMatch(/\S/)
+      expect(port.portId).toBe(fixtureValue(idsByKey.get(key)))
+    })
     expect(
       parseRecipePackage(
         pack([{ ...recipe(), inputs: keyed.map(port => ({ ...port, key: 'same' })) }]),
@@ -732,19 +764,23 @@ describe('recipe packages', () => {
 
   it('rejects package identity duplication, missing dependencies, unknown protocol and executable type definitions', () => {
     const duplicate = parseRecipePackage(pack([recipe(), recipe()]))
-    expect(duplicate.issues[0].code).toBe('DUPLICATE_RECIPE')
-    expect(duplicate.issues[0].recipeKey).toBeUndefined()
+    expect(fixtureValue(duplicate.issues[0]).code).toBe('DUPLICATE_RECIPE')
+    expect(fixtureValue(duplicate.issues[0]).recipeKey).toBeUndefined()
     expect(duplicate.package).toBeUndefined()
     expect(
-      parseRecipePackage(pack(undefined, { dependencies: [{ id: 'absent', version: '1' }] }))
-        .issues[0].code,
+      fixtureValue(
+        parseRecipePackage(pack(undefined, { dependencies: [{ id: 'absent', version: '1' }] }))
+          .issues[0],
+      ).code,
     ).toBe('MISSING_DEPENDENCY')
     expect(parseRecipePackage(pack(undefined, { schema_version: 2 })).package).toBeUndefined()
     expect(
-      parseRecipePackage(pack(undefined, { definitions: { recipeTypes: [{ id: 'new' }] } }))
-        .issues[0].code,
+      fixtureValue(
+        parseRecipePackage(pack(undefined, { definitions: { recipeTypes: [{ id: 'new' }] } }))
+          .issues[0],
+      ).code,
     ).toBe('UNSUPPORTED_RECIPE_TYPES')
-    expect(parseRecipePackage('{broken').issues[0].code).toBe('INVALID_JSON')
+    expect(fixtureValue(parseRecipePackage('{broken').issues[0]).code).toBe('INVALID_JSON')
   })
 
   it('uses supplied TPS for per-tick ports and leaves per-cycle amounts tied to recipe duration', () => {
@@ -761,11 +797,11 @@ describe('recipe packages', () => {
     )
     expect(result.issues).toEqual([])
     const payload = runModifierPipeline(
-      result.package!.recipes[0].recipe,
-      result.package!.environment,
+      fixtureValue(fixtureValue(result.package).recipes[0]).recipe,
+      fixtureValue(result.package).environment,
     )
-    expect(payload.recipe_inputs[0].amount).toBe(80)
-    expect(payload.recipe_outputs[0].amount).toBe(0.5)
+    expect(fixtureValue(payload.recipe_inputs[0]).amount).toBe(80)
+    expect(fixtureValue(payload.recipe_outputs[0]).amount).toBe(0.5)
   })
 
   it('resolves closed custom unit/resource definitions and preserves them for later instantiation', () => {
@@ -808,44 +844,56 @@ describe('recipe packages', () => {
       ),
     )
     expect(result.issues).toEqual([])
-    expect(result.package?.registry.entries['custom:widgets'].displayName).toBe('Widgets')
     expect(
-      runModifierPipeline(result.package!.recipes[0].recipe, result.package!.environment)
-        .recipe_inputs[0].amount,
+      fixtureValue(fixtureValue(result.package?.registry).entries['custom:widgets']).displayName,
+    ).toBe('Widgets')
+    expect(
+      fixtureValue(
+        runModifierPipeline(
+          fixtureValue(fixtureValue(result.package).recipes[0]).recipe,
+          fixtureValue(result.package).environment,
+        ).recipe_inputs[0],
+      ).amount,
     ).toBe(12)
     expect(
-      parseRecipePackage(
-        pack(undefined, {
-          definitions: {
-            units: [
-              { id: 'bad', symbol: 'bad', derived: [{ baseUnitId: 'missing', exponent: 1 }] },
-            ],
-          },
-        }),
-      ).issues[0].code,
+      fixtureValue(
+        parseRecipePackage(
+          pack(undefined, {
+            definitions: {
+              units: [
+                { id: 'bad', symbol: 'bad', derived: [{ baseUnitId: 'missing', exponent: 1 }] },
+              ],
+            },
+          }),
+        ).issues[0],
+      ).code,
     ).toBe('INVALID_UNIT_ENVIRONMENT')
     expect(
-      parseRecipePackage(
-        pack(undefined, { definitions: { units: [{ id: 'EU', symbol: 'Different' }] } }),
-      ).issues[0].code,
+      fixtureValue(
+        parseRecipePackage(
+          pack(undefined, { definitions: { units: [{ id: 'EU', symbol: 'Different' }] } }),
+        ).issues[0],
+      ).code,
     ).toBe('DEFINITION_CONFLICT')
   })
 
   it('enforces UTF-8 size, recipe, per-recipe and total port limits before expansion', () => {
-    expect(parseRecipePackage(pack(), { limits: { bytes: 10 } }).issues[0].code).toBe(
+    expect(fixtureValue(parseRecipePackage(pack(), { limits: { bytes: 10 } }).issues[0]).code).toBe(
       'LIMIT_EXCEEDED',
     )
     expect(
-      parseRecipePackage(pack([recipe(), { ...recipe(), id: 'second' }]), {
-        limits: { recipes: 1 },
-      }).issues[0].code,
+      fixtureValue(
+        parseRecipePackage(pack([recipe(), { ...recipe(), id: 'second' }]), {
+          limits: { recipes: 1 },
+        }).issues[0],
+      ).code,
     ).toBe('LIMIT_EXCEEDED')
-    expect(parseRecipePackage(pack(), { limits: { portsPerRecipe: 1 } }).issues[0].code).toBe(
-      'LIMIT_EXCEEDED',
-    )
-    expect(parseRecipePackage(pack(), { limits: { totalPorts: 1 } }).issues[0].code).toBe(
-      'LIMIT_EXCEEDED',
-    )
+    expect(
+      fixtureValue(parseRecipePackage(pack(), { limits: { portsPerRecipe: 1 } }).issues[0]).code,
+    ).toBe('LIMIT_EXCEEDED')
+    expect(
+      fixtureValue(parseRecipePackage(pack(), { limits: { totalPorts: 1 } }).issues[0]).code,
+    ).toBe('LIMIT_EXCEEDED')
   })
 
   it('aggregates package checks before attempting environment or individual recipe validation', () => {
@@ -996,7 +1044,7 @@ describe('recipe packages', () => {
   })
 
   it('resolves dependencies, prefixes and package TPS without changing the supplied context', () => {
-    const initial = parseRecipePackage(pack()).package!
+    const initial = fixtureValue(parseRecipePackage(pack()).package)
     const context: RecipePackageContext = {
       environment: { ...initial.environment, ticksPerSecond: 40 },
       registry: initial.registry,
@@ -1156,7 +1204,9 @@ it.each(['item:custom', 'item_custom'])(
       ).toBe(true)
     } else {
       expect(result.issues).toEqual([])
-      expect(result.package!.recipes[0]!.recipe.inputs[0]!.id).toBe('example:ore')
+      expect(
+        fixtureValue(fixtureValue(fixtureValue(result.package).recipes[0]).recipe.inputs[0]).id,
+      ).toBe('example:ore')
     }
   },
 )
