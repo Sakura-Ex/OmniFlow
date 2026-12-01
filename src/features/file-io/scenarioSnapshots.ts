@@ -65,7 +65,7 @@ export interface ScenarioConditionDetail extends ScenarioConditionChange {
 function conditionObjects(
   snapshot: ScenarioSnapshot,
 ): Record<ScenarioConditionChange['category'], Record<string, unknown>> {
-  const document = readScenarioSnapshot(snapshot).document
+  const { document: expanded } = decodeScenarioSnapshot(snapshot)
   /**
    * Index environment definitions by their persisted IDs for comparison.
    * @param items - Definitions in the snapshot.
@@ -73,24 +73,22 @@ function conditionObjects(
    */
   const byId = (items: Array<{ id: string }>) =>
     Object.fromEntries(items.map(item => [item.id, item]))
-  const recipes = Object.fromEntries(
-    Object.entries(document.domain.recipes).map(([id, instance]) => {
-      const { definition: reference, portIds, ...settings } = instance
-      const definition = document.domain.definitions[reference]
-      const ports = Object.fromEntries(
-        (['inputs', 'outputs', 'utility_inputs', 'utility_outputs'] as const).map(direction => [
-          direction,
-          definition[direction].map((port, index) => ({
-            ...port,
-            portId: portIds[direction][index],
-          })),
-        ]),
-      )
-      return [id, { ...definition, ...settings, ...ports, portIds: { fixed: portIds.fixed } }]
-    }),
-  )
+  const recipes: [string, unknown][] = []
+  const document = encodeCanvasDocument(expanded, (id, instance, definition) => {
+    const { portIds, ...settings } = instance
+    const ports = Object.fromEntries(
+      (['inputs', 'outputs', 'utility_inputs', 'utility_outputs'] as const).map(direction => [
+        direction,
+        definition[direction].map((port, index) => ({
+          ...port,
+          portId: portIds[direction][index],
+        })),
+      ]),
+    )
+    recipes.push([id, { ...definition, ...settings, ...ports, portIds: { fixed: portIds.fixed } }])
+  })
   return {
-    recipes,
+    recipes: Object.fromEntries(recipes),
     nodes: byId(document.ui.nodes),
     edges: byId(document.ui.edges),
     ports: document.networkConfiguration.ports,
@@ -205,17 +203,23 @@ export function compareScenarioConditions(
   }))
 }
 
+/** Validate both layers before reading or comparing a saved scenario.
+ * @param value - Untrusted persisted snapshot.
+ * @returns Validated metadata with expanded editing inputs.
+ */
+function decodeScenarioSnapshot(value: unknown) {
+  const { document, ...fields } = metadata.parse(value)
+  return { ...fields, document: readCanvasDocument(document).document }
+}
+
 /** Validate stored metadata and rebuild/canonicalize the complete document without store writes.
  * @param value - Untrusted persisted snapshot.
  * @returns Independent current-format snapshot; unsupported/corrupt contents throw.
  */
 export function readScenarioSnapshot(value: unknown): ScenarioSnapshot {
-  const parsed = metadata.parse(value)
-  const { document } = readCanvasDocument(parsed.document)
+  const { document, ...fields } = decodeScenarioSnapshot(value)
   return {
-    id: parsed.id,
-    name: parsed.name,
-    createdAt: parsed.createdAt,
+    ...fields,
     document: encodeCanvasDocument(document),
   }
 }

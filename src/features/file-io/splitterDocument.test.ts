@@ -21,8 +21,8 @@ describe('fixed allocation splitter document semantics', () => {
     const input = splitterFixture()
     input.nodes = input.nodes.filter(node => node.id !== 'u')
     input.edges = input.edges.filter(edge => edge.target !== 'u')
-    Reflect.deleteProperty(input.configuration!.ports, portKey('u', 'u'))
-    input.configuration!.ports[portKey('f', 'b')] = {
+    Reflect.deleteProperty(fixtureValue(input.configuration).ports, portKey('u', 'u'))
+    fixtureValue(input.configuration).ports[portKey('f', 'b')] = {
       scopeId: 'document',
       busId: 'default',
       semantics: { kind: 'flow' },
@@ -30,23 +30,24 @@ describe('fixed allocation splitter document semantics', () => {
     }
     const model = compileNetwork(input)
     const response = LPResponseSchema.parse(
-      solverResponses.find(item => item.id === 'T13-explicit-spill-enables-branch')!.response,
+      fixtureValue(solverResponses.find(item => item.id === 'T13-explicit-spill-enables-branch'))
+        .response,
     )
     expect(response.compiler_fingerprint).toBe(model.fingerprint)
     const before = captureDocumentSnapshot(useCanvasStore.getState())
     try {
       useCanvasStore.getState().setNodes(input.nodes)
       useCanvasStore.getState().setEdges(input.edges)
-      useCanvasStore.getState().setNetworkConfiguration(input.configuration!)
+      useCanvasStore.getState().setNetworkConfiguration(fixtureValue(input.configuration))
       useCanvasStore.getState().setCalculationResult(mapCalculationResult(model, response))
       const solved = useCanvasStore.getState().nodes
-      const splitter = solved.find(node => node.id === 'f')!
+      const splitter = fixtureValue(solved.find(node => node.id === 'f'))
       expect(splitter.data.port_throughputs).toEqual({ in: 10, a: 4, b: 6 })
       expect(splitter.data.actual_amounts).toBeUndefined()
       expect(compileNetwork({ ...input, nodes: solved }).fingerprint).toBe(model.fingerprint)
       const copied = cloneSubgraph(solved, input.edges)
       expect(
-        copied.nodes.find(node => node.type === 'splitterNode')!.data.port_throughputs,
+        fixtureValue(copied.nodes.find(node => node.type === 'splitterNode')).data.port_throughputs,
       ).toBeUndefined()
       const saved = encodeCanvasDocument(
         validateCanvasDocument({
@@ -62,13 +63,17 @@ describe('fixed allocation splitter document semantics', () => {
         }).document,
       )
       const restored = readCanvasDocument(JSON.parse(JSON.stringify(saved))).document
-      expect(restored.ui.nodes.find(node => node.id === 'f')!.data.port_throughputs).toBeUndefined()
       expect(
-        captureDocumentSnapshot({
-          ...useCanvasStore.getState(),
-          nodes: solved,
-          edges: input.edges,
-        }).nodes.find(node => node.id === 'f')!.data.port_throughputs,
+        fixtureValue(restored.ui.nodes.find(node => node.id === 'f')).data.port_throughputs,
+      ).toBeUndefined()
+      expect(
+        fixtureValue(
+          captureDocumentSnapshot({
+            ...useCanvasStore.getState(),
+            nodes: solved,
+            edges: input.edges,
+          }).nodes.find(node => node.id === 'f'),
+        ).data.port_throughputs,
       ).toBeUndefined()
     } finally {
       restoreSnapshot(before)
@@ -140,7 +145,7 @@ describe('fixed allocation splitter document semantics', () => {
       }).document,
     )
     const { document } = readCanvasDocument(JSON.parse(JSON.stringify(saved)))
-    const splitter = document.ui.nodes.find(node => node.type === 'splitterNode')!
+    const splitter = fixtureValue(document.ui.nodes.find(node => node.type === 'splitterNode'))
     expect(splitter.data.input.portId).toBe('in')
     expect(splitter.data.outputs.map((output: { ratio: number }) => output.ratio)).toEqual([
       0.4, 0.6,
@@ -162,12 +167,12 @@ describe('fixed allocation splitter document semantics', () => {
     const input = splitterFixture()
     const original = captureDocumentSnapshot({ ...useCanvasStore.getState(), nodes: [], edges: [] })
     try {
-      useCanvasStore.getState().setNetworkConfiguration(input.configuration!)
+      useCanvasStore.getState().setNetworkConfiguration(fixtureValue(input.configuration))
       const before = captureDocumentSnapshot({
         nodes: input.nodes,
         edges: input.edges,
         groups: [],
-        networkConfiguration: input.configuration!,
+        networkConfiguration: fixtureValue(input.configuration),
       })
       fixtureValue(splitterNode(input.nodes[0]).data.outputs[0]).ratio = 0.25
       fixtureValue(splitterNode(input.nodes[0]).data.outputs[1]).ratio = 0.75
@@ -175,7 +180,7 @@ describe('fixed allocation splitter document semantics', () => {
         nodes: input.nodes,
         edges: input.edges,
         groups: [],
-        networkConfiguration: input.configuration!,
+        networkConfiguration: fixtureValue(input.configuration),
       })
       restoreSnapshot(before)
       useCanvasStore.getState().setNodes(before.nodes)

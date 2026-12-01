@@ -89,9 +89,17 @@ type EncodableDocument = Omit<ParsedCanvasDocument, 'ui'> & {
  * Capture is also used during synchronous store transactions, so only recipes belonging
  * to existing nodes are visited. Full reference validation occurs at the save boundary.
  * @param document - Expanded authoritative inputs.
+ * @param visitRecipe - Optionally consume each canonical instance alongside its resolved definition.
  * @returns Independent compact snapshot, without solver or UI runtime fields.
  */
-export function encodeCanvasDocument(document: EncodableDocument): PersistedCanvasDocument {
+export function encodeCanvasDocument(
+  document: EncodableDocument,
+  visitRecipe?: (
+    id: string,
+    instance: Omit<Instance, 'definition'>,
+    definition: Definition,
+  ) => void,
+): PersistedCanvasDocument {
   validateResourceRegistryIdentity(document.registry)
   for (const [id, recipe] of Object.entries(document.domain.recipes)) {
     validateRecipeResourceCategories(recipe, `domain.recipes[${JSON.stringify(id)}]`)
@@ -135,8 +143,7 @@ export function encodeCanvasDocument(document: EncodableDocument): PersistedCanv
     }
     const metadata = { ...recipe.metadata }
     delete metadata._calculated_preview
-    recipes[node.id] = {
-      definition: reference,
+    const instance: Omit<Instance, 'definition'> = {
       recipe_id: recipe.recipe_id,
       machine_name: recipe.machine_name,
       system: recipe.system,
@@ -161,6 +168,8 @@ export function encodeCanvasDocument(document: EncodableDocument): PersistedCanv
       ...(recipe.manual_machines !== undefined && { manual_machines: recipe.manual_machines }),
       ...(recipe.is_implemented !== undefined && { is_implemented: recipe.is_implemented }),
     }
+    recipes[node.id] = { definition: reference, ...instance }
+    visitRecipe?.(node.id, instance, definition)
   }
   const nodes = document.ui.nodes.map(node => {
     const options = [

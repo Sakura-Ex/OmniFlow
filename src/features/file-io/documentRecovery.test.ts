@@ -1,3 +1,4 @@
+import { fixtureValue } from '../../../fixtures/assertions'
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import Dexie from 'dexie'
@@ -77,7 +78,7 @@ it('captures detached current-format inputs before awaiting storage and leaves m
   original.updatedAt = '2026-10-26T00:00:00.000Z'
   await saving
   expect(await getDocumentRecovery(original.id)).toEqual(expected)
-  const read = (await getDocumentRecovery(original.id))!
+  const read = fixtureValue(await getDocumentRecovery(original.id))
   read.document.environment.ticksPerSecond = 40
   expect(await getDocumentRecovery(original.id)).toEqual(expected)
   expect(captureDocument()).toEqual(current)

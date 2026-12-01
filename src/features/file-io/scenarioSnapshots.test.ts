@@ -61,7 +61,7 @@ it('stores compact independent inputs and reconstructs the same calculation with
     requestId: 'before',
     documentRevision: 0,
   })
-  const recipeView = recipeNode(document.ui.nodes[0])
+  const recipeView = recipeNode(fixtureValue(document.ui.nodes[0]))
   recipeView.data = { ...recipeView.data, utilization: 0.5, machines_actual: 99 }
   const snapshot = createScenarioSnapshot('  Baseline  ', document)
   expect(snapshot.name).toBe('Baseline')
@@ -70,15 +70,18 @@ it('stores compact independent inputs and reconstructs the same calculation with
   expect(JSON.stringify(snapshot.document)).not.toContain('utilization')
   const saving = saveScenarioSnapshot(snapshot)
   snapshot.name = 'later edit'
-  document.domain.recipes.r.duration_seconds = 999
+  fixtureValue(document.domain.recipes.r).duration_seconds = 999
   await saving
   const read = await listScenarioSnapshots()
   expect(read.issues).toEqual([])
-  expect(read.snapshots[0].name).toBe('Baseline')
-  const rebuilt = scenarioCalculationInput(read.snapshots[0], 'after')
+  expect(fixtureValue(read.snapshots[0]).name).toBe('Baseline')
+  const rebuilt = scenarioCalculationInput(fixtureValue(read.snapshots[0]), 'after')
   expect(compileNetwork(rebuilt).fingerprint).toBe(expected.fingerprint)
-  rebuilt.recipes.r.duration_seconds = 100
-  expect(scenarioCalculationInput(read.snapshots[0], 'again').recipes.r.duration_seconds).toBe(1)
+  fixtureValue(rebuilt.recipes.r).duration_seconds = 100
+  expect(
+    fixtureValue(scenarioCalculationInput(fixtureValue(read.snapshots[0]), 'again').recipes.r)
+      .duration_seconds,
+  ).toBe(1)
   expect(captureDocument()).toEqual(current)
 })
 
@@ -214,15 +217,15 @@ it('compares saved inputs independently of snapshot metadata and isolates layout
   )
   expect(compareScenarioConditions(baseline, identical)).toEqual([])
   const { document } = readCanvasDocument(costDocument)
-  document.ui.nodes[0].position.x += 100
+  fixtureValue(document.ui.nodes[0]).position.x += 100
   const moved = createScenarioSnapshot('Moved', document)
   expect(compareScenarioConditions(baseline, moved)).toEqual([
-    { category: 'nodes', id: document.ui.nodes[0].id, kind: 'changed' },
+    { category: 'nodes', id: fixtureValue(document.ui.nodes[0]).id, kind: 'changed' },
   ])
   expect(compileNetwork(scenarioCalculationInput(baseline, 'before')).fingerprint).toBe(
     compileNetwork(scenarioCalculationInput(moved, 'after')).fingerprint,
   )
-  document.domain.recipes.r.base_duration_seconds = 2
+  fixtureValue(document.domain.recipes.r).base_duration_seconds = 2
   const changed = compareScenarioConditions(moved, createScenarioSnapshot('Slower', document))
   expect(changed).toContainEqual({ category: 'recipes', id: 'r', kind: 'changed' })
   expect(captureDocument()).toEqual(current)
@@ -248,9 +251,9 @@ it('shows exact machine bound changes and distinguishes absent policies from exp
   const missing = createScenarioSnapshot('Missing policy', document)
   document.networkConfiguration.machines.r = { installed: null, operatingUpper: null }
   const unlimited = createScenarioSnapshot('Unlimited', document)
-  const added = compareScenarioConditionDetails(missing, unlimited).find(
-    item => item.category === 'machines',
-  )!
+  const added = fixtureValue(
+    compareScenarioConditionDetails(missing, unlimited).find(item => item.category === 'machines'),
+  )
   expect(added.fields).toEqual([
     { path: ['installed'], baseline: undefined, candidate: null },
     { path: ['operatingUpper'], baseline: undefined, candidate: null },
@@ -270,13 +273,15 @@ it('shows exact machine bound changes and distinguishes absent policies from exp
 it('compares recipe source fields once without generated payloads or shared-definition references', () => {
   const { document } = readCanvasDocument(costDocument)
   const baseline = createScenarioSnapshot('Before', document)
-  document.domain.recipes.r.base_duration_seconds = 2
+  fixtureValue(document.domain.recipes.r).base_duration_seconds = 2
   fixtureValue(fixtureValue(document.domain.recipes.r).base_inputs[0]).amount = 2
   const changes = compareScenarioConditionDetails(
     baseline,
     createScenarioSnapshot('After', document),
   )
-  const fields = changes.find(item => item.category === 'recipes' && item.id === 'r')!.fields
+  const fields = fixtureValue(
+    changes.find(item => item.category === 'recipes' && item.id === 'r'),
+  ).fields
   expect(fields).toEqual([
     { path: ['duration_seconds'], baseline: 1, candidate: 2 },
     { path: ['inputs', '0', 'amount'], baseline: 1, candidate: 2 },
@@ -286,10 +291,22 @@ it('compares recipe source fields once without generated payloads or shared-defi
   expect(JSON.stringify(changes)).not.toContain('definition')
 })
 
+it('rejects a broken recipe definition reference through the scenario comparison entry', () => {
+  const baseline = createScenarioSnapshot('Baseline', readCanvasDocument(costDocument).document)
+  const damaged = structuredClone(baseline)
+  fixtureValue(Object.values(damaged.document.domain.recipes)[0]).definition = 'missing-definition'
+  expect(() => readScenarioSnapshot(damaged)).toThrow(
+    'Missing recipe definition: missing-definition',
+  )
+  expect(() => compareScenarioConditionDetails(baseline, damaged)).toThrow(
+    'Missing recipe definition: missing-definition',
+  )
+})
+
 it('ignores definition alias changes and retains arbitrary extension input paths', () => {
   const baseline = createScenarioSnapshot('Before', readCanvasDocument(costDocument).document),
     alias = structuredClone(baseline)
-  const instance = alias.document.domain.recipes.r,
+  const instance = fixtureValue(alias.document.domain.recipes.r),
     previous = instance.definition
   alias.document.domain.definitions['renamed-definition'] = fixtureValue(
     alias.document.domain.definitions[previous],
@@ -298,9 +315,9 @@ it('ignores definition alias changes and retains arbitrary extension input paths
   instance.definition = 'renamed-definition'
   expect(compareScenarioConditionDetails(baseline, alias)).toEqual([])
   instance.metadata.extension = { nested: { enabled: false, label: '' } }
-  const fields = compareScenarioConditionDetails(baseline, alias).find(
-    item => item.category === 'recipes',
-  )!.fields
+  const fields = fixtureValue(
+    compareScenarioConditionDetails(baseline, alias).find(item => item.category === 'recipes'),
+  ).fields
   expect(fields).toContainEqual({
     path: ['metadata', 'extension', 'nested', 'enabled'],
     baseline: undefined,
