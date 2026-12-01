@@ -128,8 +128,8 @@ describe('independent persistent port identities (T07/T08/T22)', () => {
   it('routes processing water and cooling water independently before aggregating', () => {
     const { recipes } = normalizeGraph(nodes, edges)
     const topology = buildTopologicalNets(nodes, edges, new Map(Object.entries(recipes)))
-    const process = topology.lookup.get(portKey('r', 'process'))!
-    const cooling = topology.lookup.get(portKey('r', 'cooling'))!
+    const process = fixtureValue(topology.lookup.get(portKey('r', 'process')))
+    const cooling = fixtureValue(topology.lookup.get(portKey('r', 'cooling')))
     expect(process).not.toBe(cooling)
     expect(topology.lookup.get(portKey('r', 'return'))).not.toBe(process)
     const model = compile(nodes, edges, recipes)
@@ -149,8 +149,8 @@ describe('independent persistent port identities (T07/T08/T22)', () => {
       { id: 'return', source: 'r', sourceHandle: 'return', target: 'r', targetHandle: 'process' },
     ]
     const model = compile(nodes, wiring, recipes)
-    const input = model.ports.find(port => port.portId === 'process')!
-    const output = model.ports.find(port => port.portId === 'return')!
+    const input = fixtureValue(model.ports.find(port => port.portId === 'process'))
+    const output = fixtureValue(model.ports.find(port => port.portId === 'return'))
     expect(input.netId).toBe(output.netId)
     expect(input.coefficient - output.coefficient).toBe(1)
   })
@@ -349,7 +349,7 @@ describe('independent persistent port identities (T07/T08/T22)', () => {
     const model = compile(graph.nodes, [...edges, ...wiring], graph.recipes)
     expect(model.ports.find(port => port.portId === 'dynamic:dyn:water')?.coefficient).toBe(7)
     expect(() =>
-      compile(graph.nodes, [{ ...wiring[0], sourceHandle: 'return' }], graph.recipes),
+      compile(graph.nodes, [{ ...fixtureValue(wiring[0]), sourceHandle: 'return' }], graph.recipes),
     ).toThrow('Missing output')
     const copied = cloneSubgraph(graph.nodes, [...edges, ...wiring])
     const copiedRecipe = fixtureValue(copied.recipes[fixtureValue(copied.nodeIds.r)])
@@ -488,13 +488,15 @@ describe('independent persistent port identities (T07/T08/T22)', () => {
       [],
     )
     const energy = fixtureValue(fixtureValue(graph.recipes.r).base_inputs[0])
-    const twenty = graphPorts(graph.nodes, graph.recipes).find(
-      port => port.portId === energy.portId,
-    )!
-    const forty = graphPorts(graph.nodes, graph.recipes, {
-      ...DEFAULT_UNIT_SNAPSHOT,
-      ticksPerSecond: 40,
-    }).find(port => port.portId === energy.portId)!
+    const twenty = fixtureValue(
+      graphPorts(graph.nodes, graph.recipes).find(port => port.portId === energy.portId),
+    )
+    const forty = fixtureValue(
+      graphPorts(graph.nodes, graph.recipes, {
+        ...DEFAULT_UNIT_SNAPSHOT,
+        ticksPerSecond: 40,
+      }).find(port => port.portId === energy.portId),
+    )
     expect(twenty.port.amount).toBe(640)
     expect(forty.port.amount).toBe(1280)
   })

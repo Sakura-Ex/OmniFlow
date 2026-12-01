@@ -64,12 +64,12 @@ describe('networkCompiler port collection boundary', () => {
       scaling: 'per_installed_machine',
       consumable: false,
     })
-    input.configuration!.ports[portKey('r', 'service')] = {
+    fixtureValue(input.configuration).ports[portKey('r', 'service')] = {
       scopeId: 'document',
       busId: 'default',
       semantics: { kind: 'capacity', available: 10 },
     }
-    input.configuration!.machines.r = { installed: 3, operatingUpper: 2 }
+    fixtureValue(input.configuration).machines.r = { installed: 3, operatingUpper: 2 }
     const before = structuredClone(input)
     const { collected } = collect(input)
     expect(collected.ports.find(port => port.portId === 'in')).toMatchObject({
@@ -154,7 +154,7 @@ describe('networkCompiler network boundary', () => {
 
   it('rejects flow and capacity sharing one pool', () => {
     const input = compilerFixture()
-    input.configuration!.ports[portKey('r', 'in')] = {
+    fixtureValue(input.configuration).ports[portKey('r', 'in')] = {
       scopeId: 'document',
       busId: 'default',
       semantics: { kind: 'capacity', available: 5 },
@@ -169,7 +169,7 @@ describe('networkCompiler network boundary', () => {
 describe('networkCompiler mathematical model boundary', () => {
   it('keeps a retained document machine objective off splitter throughput', () => {
     const input = splitterFixture()
-    input.configuration!.minimizeMachines = { priority: 10, weight: 1, scale: 1 }
+    fixtureValue(input.configuration).minimizeMachines = { priority: 10, weight: 1, scale: 1 }
     const { collected, configuration } = collect(input)
     const networks = assembleNetworks(collected, input.edges, configuration)
     const model = assembleModel(collected, networks, configuration)
@@ -237,14 +237,14 @@ describe('networkCompiler mathematical model boundary', () => {
 
   it('adds exact delivery bounds and the default operation objective after user objectives', () => {
     const input = compilerFixture()
-    delete input.configuration!.minimizeMachines
-    fixtureValue(input.configuration!.ports[portKey('t', 't')]).boundary = {
+    delete fixtureValue(input.configuration).minimizeMachines
+    fixtureValue(fixtureValue(input.configuration).ports[portKey('t', 't')]).boundary = {
       kind: 'delivery',
       mode: 'exact',
       amount: 2.5,
       capacity: 10,
     }
-    fixtureValue(input.configuration!.ports[portKey('s', 's')]).boundary = {
+    fixtureValue(fixtureValue(input.configuration).ports[portKey('s', 's')]).boundary = {
       kind: 'source',
       capacity: 10,
       cost: { priority: 4, weight: 2, scale: 5 },

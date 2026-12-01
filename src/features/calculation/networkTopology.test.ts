@@ -20,7 +20,7 @@ function fixture(): TopologyInspectionInput {
   return {
     ...input,
     environment: structuredClone(DEFAULT_UNIT_SNAPSHOT),
-    configuration: input.configuration!,
+    configuration: fixtureValue(input.configuration),
   }
 }
 
@@ -89,7 +89,7 @@ describe('current-document network inspection', () => {
   it('isolates global scope and bus identities and rejects physical global wires', () => {
     const input = fixture()
     fixtureValue(endpointNode(input.nodes[1]).data.ports[0]).routing_mode = 'global'
-    input.recipes.r.inputs[0].routing_mode = 'global'
+    fixtureValue(fixtureValue(input.recipes.r).inputs[0]).routing_mode = 'global'
     let inspected = inspectNetworkTopology(input)
     expect(inspected.netByPort.get(portKey('s', 's'))).toBe(
       inspected.netByPort.get(portKey('r', 'in')),
@@ -105,8 +105,8 @@ describe('current-document network inspection', () => {
     expect(inspected.netByPort.get(portKey('s', 's'))).not.toBe(
       inspected.netByPort.get(portKey('r', 'in')),
     )
-    input.configuration.ports[portKey('r', 'in')].scopeId = 'document'
-    input.configuration.ports[portKey('r', 'in')].busId = 'other'
+    fixtureValue(input.configuration.ports[portKey('r', 'in')]).scopeId = 'document'
+    fixtureValue(input.configuration.ports[portKey('r', 'in')]).busId = 'other'
     inspected = inspectNetworkTopology(input)
     expect(inspected.netByPort.get(portKey('s', 's'))).not.toBe(
       inspected.netByPort.get(portKey('r', 'in')),
@@ -160,7 +160,10 @@ describe('current-document network inspection', () => {
     const input = fixture()
     input.environment = {
       ...input.environment,
-      definitions: [...input.environment.definitions, input.environment.definitions[0]],
+      definitions: [
+        ...input.environment.definitions,
+        fixtureValue(input.environment.definitions[0]),
+      ],
     }
     const inspected = inspectNetworkTopology(input)
     expect(inspected.nets).toEqual([])

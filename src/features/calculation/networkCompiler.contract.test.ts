@@ -32,13 +32,13 @@ function capacityAndState(): NetworkCompileInput {
     },
     { portId: 'temperature', category: 'item', id: 'temperature', amount: 500 },
   )
-  input.configuration!.machines.r = { installed: 3, operatingUpper: 2 }
-  input.configuration!.ports[portKey('r', 'service')] = {
+  fixtureValue(input.configuration).machines.r = { installed: 3, operatingUpper: 2 }
+  fixtureValue(input.configuration).ports[portKey('r', 'service')] = {
     scopeId: 'document',
     busId: 'default',
     semantics: { kind: 'capacity', available: 5 },
   }
-  input.configuration!.ports[portKey('r', 'temperature')] = {
+  fixtureValue(input.configuration).ports[portKey('r', 'temperature')] = {
     scopeId: 'document',
     busId: 'default',
     semantics: { kind: 'state', actual: 500, minimum: 400, maximum: 600 },
@@ -51,7 +51,7 @@ function capacityAndState(): NetworkCompileInput {
  */
 function ratioDeliveries(): NetworkCompileInput {
   const input = compilerFixture()
-  delete input.configuration!.minimizeMachines
+  delete fixtureValue(input.configuration).minimizeMachines
   input.nodes.push({
     id: 'u',
     type: 'targetNode',
@@ -63,7 +63,7 @@ function ratioDeliveries(): NetworkCompileInput {
     ['t', 1],
     ['u', 3],
   ] as const) {
-    input.configuration!.ports[portKey(id, id)] = {
+    fixtureValue(input.configuration).ports[portKey(id, id)] = {
       scopeId: 'document',
       busId: 'default',
       semantics: { kind: 'flow' },
@@ -247,7 +247,7 @@ describe('compileNetwork frozen contracts from 4b15231', () => {
        * @param input - Mutable compiler input to corrupt for this validation case.
        */
       mutate: (input: NetworkCompileInput) => {
-        input.configuration!.ports[portKey('r', 'deleted')] = {
+        fixtureValue(input.configuration).ports[portKey('r', 'deleted')] = {
           scopeId: 'document',
           busId: 'default',
           semantics: { kind: 'flow' },
@@ -262,7 +262,7 @@ describe('compileNetwork frozen contracts from 4b15231', () => {
        * @param input - Mutable compiler input to corrupt for this validation case.
        */
       mutate: (input: NetworkCompileInput) => {
-        input.configuration!.machines.deleted = { installed: 1, operatingUpper: null }
+        fixtureValue(input.configuration).machines.deleted = { installed: 1, operatingUpper: null }
       },
       message: 'Configuration references missing machine: deleted',
     },
@@ -284,7 +284,7 @@ describe('compileNetwork frozen contracts from 4b15231', () => {
        * @param input - Mutable compiler input to corrupt for this validation case.
        */
       mutate: (input: NetworkCompileInput) => {
-        Reflect.deleteProperty(input.configuration!.ports, portKey('s', 's'))
+        Reflect.deleteProperty(fixtureValue(input.configuration).ports, portKey('s', 's'))
       },
       message: 'Endpoint requires explicit source/delivery/spill: ["s","s"]',
     },
@@ -306,7 +306,7 @@ describe('compileNetwork frozen contracts from 4b15231', () => {
        * @param input - Mutable compiler input to corrupt for this validation case.
        */
       mutate: (input: NetworkCompileInput) => {
-        fixtureValue(input.configuration!.ports[portKey('t', 't')]).boundary = {
+        fixtureValue(fixtureValue(input.configuration).ports[portKey('t', 't')]).boundary = {
           kind: 'delivery',
           mode: 'exact',
           amount: 11,
@@ -322,7 +322,7 @@ describe('compileNetwork frozen contracts from 4b15231', () => {
        * @param input - Mutable compiler input to corrupt for this validation case.
        */
       mutate: (input: NetworkCompileInput) => {
-        fixtureValue(input.configuration!.ports[portKey('s', 's')]).boundary = {
+        fixtureValue(fixtureValue(input.configuration).ports[portKey('s', 's')]).boundary = {
           kind: 'spill',
           capacity: null,
         }
@@ -336,7 +336,7 @@ describe('compileNetwork frozen contracts from 4b15231', () => {
        * @param input - Mutable compiler input to corrupt for this validation case.
        */
       mutate: (input: NetworkCompileInput) => {
-        input.configuration!.ports[portKey('r', 'out')] = {
+        fixtureValue(input.configuration).ports[portKey('r', 'out')] = {
           scopeId: 'document',
           busId: 'default',
           semantics: { kind: 'flow' },
@@ -352,7 +352,7 @@ describe('compileNetwork frozen contracts from 4b15231', () => {
        * @param input - Mutable compiler input to corrupt for this validation case.
        */
       mutate: (input: NetworkCompileInput) => {
-        fixtureValue(input.configuration!.ports[portKey('t', 't')]).boundary = {
+        fixtureValue(fixtureValue(input.configuration).ports[portKey('t', 't')]).boundary = {
           kind: 'delivery',
           mode: 'maximize',
           amount: 0,
@@ -393,7 +393,7 @@ describe('compileNetwork frozen contracts from 4b15231', () => {
         amount: 2,
         routing_mode: 'global',
       })
-      input.configuration!.ports[portKey('r', id)] = {
+      fixtureValue(input.configuration).ports[portKey('r', id)] = {
         scopeId: 'document',
         busId: 'default',
         semantics: { kind: 'capacity', available },
@@ -408,13 +408,13 @@ describe('compileNetwork frozen contracts from 4b15231', () => {
 
   it('rejects contradictory spill declarations for a wired pool', () => {
     const input = compilerFixture()
-    input.configuration!.ports[portKey('r', 'out')] = {
+    fixtureValue(input.configuration).ports[portKey('r', 'out')] = {
       scopeId: 'document',
       busId: 'default',
       semantics: { kind: 'flow' },
       boundary: { kind: 'forbid_spill' },
     }
-    fixtureValue(input.configuration!.ports[portKey('t', 't')]).boundary = {
+    fixtureValue(fixtureValue(input.configuration).ports[portKey('t', 't')]).boundary = {
       kind: 'spill',
       capacity: null,
     }
@@ -429,7 +429,7 @@ describe('compileNetwork frozen contracts from 4b15231', () => {
     const input = ratioDeliveries()
     input.nodes = input.nodes.filter(node => node.id !== 'u')
     input.edges = input.edges.filter(edge => edge.target !== 'u')
-    Reflect.deleteProperty(input.configuration!.ports, portKey('u', 'u'))
+    Reflect.deleteProperty(fixtureValue(input.configuration).ports, portKey('u', 'u'))
     expect(() => compileNetwork(input)).toThrow(
       new Error('Fixed-ratio group requires at least two members: products'),
     )
@@ -440,7 +440,7 @@ describe('compileNetwork frozen contracts from 4b15231', () => {
     mismatch => {
       const input = ratioDeliveries()
       if (mismatch === 'priority') {
-        fixtureValue(input.configuration!.ports[portKey('u', 'u')]).boundary = {
+        fixtureValue(fixtureValue(input.configuration).ports[portKey('u', 'u')]).boundary = {
           kind: 'delivery',
           mode: 'maximize',
           amount: 0,
@@ -448,7 +448,7 @@ describe('compileNetwork frozen contracts from 4b15231', () => {
           objective: { priority: 1, weight: 1, scale: 1, ratioGroup: 'products', ratio: 3 },
         }
       } else {
-        fixtureValue(input.configuration!.ports[portKey('s', 's')]).boundary = {
+        fixtureValue(fixtureValue(input.configuration).ports[portKey('s', 's')]).boundary = {
           kind: 'source',
           capacity: 10,
           cost: { priority: 0, weight: 1, scale: 1, ratioGroup: 'products', ratio: 1 },
@@ -463,7 +463,7 @@ describe('compileNetwork frozen contracts from 4b15231', () => {
   it('reports invalid recipe input before stale policies or wires', () => {
     const input = compilerFixture()
     fixtureValue(input.recipes.r).duration_seconds = 0
-    input.configuration!.ports[portKey('r', 'deleted')] = {
+    fixtureValue(input.configuration).ports[portKey('r', 'deleted')] = {
       scopeId: 'document',
       busId: 'default',
       semantics: { kind: 'flow' },
@@ -474,17 +474,17 @@ describe('compileNetwork frozen contracts from 4b15231', () => {
     expect(() => compileNetwork(input)).toThrow(
       new Error('Configuration references missing port: ["r","deleted"]'),
     )
-    Reflect.deleteProperty(input.configuration!.ports, portKey('r', 'deleted'))
+    Reflect.deleteProperty(fixtureValue(input.configuration).ports, portKey('r', 'deleted'))
     expect(() => compileNetwork(input)).toThrow(new Error('Edge a: Missing input port: r/deleted'))
   })
 
   it('requires a source for fixed installation consumption even when it has no operation column', () => {
     const input = compilerFixture()
     fixtureValue(fixtureValue(input.recipes.r).inputs[0]).scaling = 'per_installed_machine'
-    input.configuration!.machines.r = { installed: 3, operatingUpper: null }
+    fixtureValue(input.configuration).machines.r = { installed: 3, operatingUpper: null }
     input.nodes = input.nodes.filter(node => node.id !== 's')
     input.edges = input.edges.filter(edge => edge.source !== 's')
-    Reflect.deleteProperty(input.configuration!.ports, portKey('s', 's'))
+    Reflect.deleteProperty(fixtureValue(input.configuration).ports, portKey('s', 's'))
     expect(() => compileNetwork(input)).toThrow(
       new Error('Missing positive flow source: ["r","in"]'),
     )
@@ -492,8 +492,8 @@ describe('compileNetwork frozen contracts from 4b15231', () => {
 
   it('rejects an implicit machine objective after the maximum representable user priority', () => {
     const input = compilerFixture()
-    delete input.configuration!.minimizeMachines
-    fixtureValue(input.configuration!.ports[portKey('s', 's')]).boundary = {
+    delete fixtureValue(input.configuration).minimizeMachines
+    fixtureValue(fixtureValue(input.configuration).ports[portKey('s', 's')]).boundary = {
       kind: 'source',
       capacity: 10,
       cost: { priority: Number.MAX_SAFE_INTEGER, weight: 1, scale: 1 },
