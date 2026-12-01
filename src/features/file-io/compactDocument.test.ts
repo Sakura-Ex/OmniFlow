@@ -124,19 +124,21 @@ describe('minimal document reconstruction', () => {
     }
     document.networkConfiguration = { version: 1, ports: {}, machines: {} }
     const saved = encodeCanvasDocument(document)
-    expect(saved.domain.recipes.cooling.recipe_type_utility_overrides).toEqual({
+    expect(fixtureValue(saved.domain.recipes.cooling).recipe_type_utility_overrides).toEqual({
       'utility-cooling_water': { amount: 0, routing_mode: 'global' },
     })
-    expect(saved.domain.recipes.cooling).toMatchObject({
+    expect(fixtureValue(saved.domain.recipes.cooling)).toMatchObject({
       active_modifiers: [],
       manual_machines: 0,
       is_implemented: false,
     })
     const restored = readCanvasDocument(JSON.parse(JSON.stringify(saved))).document
-    expect(restored.domain.recipes.cooling.recipe_type_utility_overrides).toEqual(
-      saved.domain.recipes.cooling.recipe_type_utility_overrides,
+    expect(fixtureValue(restored.domain.recipes.cooling).recipe_type_utility_overrides).toEqual(
+      fixtureValue(saved.domain.recipes.cooling).recipe_type_utility_overrides,
     )
-    expect(fixtureValue(restored.domain.recipes.cooling).base_utility_inputs[0]).toMatchObject({
+    expect(
+      fixtureValue(fixtureValue(restored.domain.recipes.cooling)).base_utility_inputs[0],
+    ).toMatchObject({
       amount: 0,
       routing_mode: 'global',
     })
@@ -182,9 +184,13 @@ describe('minimal document reconstruction', () => {
   it('rejects omitted fixed modifiers instead of silently changing type-owned behavior on load', () => {
     const document = createExampleDocument('starter')
     const saved = encodeCanvasDocument(document)
-    const gt = Object.values(saved.domain.recipes).find(
-      instance => saved.domain.definitions[instance.definition].recipe_type_id === 'gt_electric',
-    )!
+    const gt = fixtureValue(
+      Object.values(saved.domain.recipes).find(
+        instance =>
+          fixtureValue(saved.domain.definitions[instance.definition]).recipe_type_id ===
+          'gt_electric',
+      ),
+    )
     gt.active_modifiers = []
     expect(() => readCanvasDocument(saved)).toThrow('Missing required modifier')
   })
@@ -237,7 +243,8 @@ describe('minimal document reconstruction', () => {
 
   it('shares definitions while restoring independent material, fixed utility and modifier identities', () => {
     const document = createExampleDocument('starter')
-    const item = parseRecipePackage(exampleJson).package!.recipes[1]
+    const parsed = fixtureValue(parseRecipePackage(exampleJson).package)
+    const item = fixtureValue(parsed.recipes[1])
     const a = instantiateLibraryRecipe(item, 'a'),
       b = instantiateLibraryRecipe(item, 'b')
     document.ui.nodes = ['a', 'b'].map(id => ({
@@ -252,23 +259,29 @@ describe('minimal document reconstruction', () => {
     document.domain.recipes = { a, b }
     const saved = encodeCanvasDocument(document)
     expect(Object.keys(saved.domain.definitions)).toHaveLength(1)
-    expect(saved.domain.recipes.a.definition).toBe(saved.domain.recipes.b.definition)
-    expect(Object.values(saved.domain.definitions)[0].utility_inputs).toEqual([])
+    expect(fixtureValue(saved.domain.recipes.a).definition).toBe(
+      fixtureValue(saved.domain.recipes.b).definition,
+    )
+    expect(fixtureValue(Object.values(saved.domain.definitions)[0]).utility_inputs).toEqual([])
     const restored = readCanvasDocument(saved).document.domain.recipes
     for (const id of ['a', 'b']) {
-      expect(fixtureValue(restored[id]).base_inputs.map(port => port.portId)).toEqual(
-        fixtureValue(document.domain.recipes[id]).base_inputs?.map(port => port.portId),
+      expect(fixtureValue(fixtureValue(restored[id])).base_inputs.map(port => port.portId)).toEqual(
+        fixtureValue(fixtureValue(document.domain.recipes[id])).base_inputs?.map(
+          port => port.portId,
+        ),
       )
-      expect(restored[id].base_utility_inputs).toEqual(
-        document.domain.recipes[id].base_utility_inputs,
+      expect(fixtureValue(restored[id]).base_utility_inputs).toEqual(
+        fixtureValue(document.domain.recipes[id]).base_utility_inputs,
       )
-      expect(restored[id].active_modifiers).toEqual(document.domain.recipes[id].active_modifiers)
+      expect(fixtureValue(restored[id]).active_modifiers).toEqual(
+        fixtureValue(document.domain.recipes[id]).active_modifiers,
+      )
     }
     expect(fixtureValue(fixtureValue(restored.a).base_utility_inputs[0]).portId).not.toBe(
       fixtureValue(fixtureValue(restored.b).base_utility_inputs[0]).portId,
     )
     const malformed = structuredClone(saved)
-    malformed.domain.recipes.a.portIds.inputs = []
+    fixtureValue(malformed.domain.recipes.a).portIds.inputs = []
     expect(() => readCanvasDocument(malformed)).toThrow('Port identity count mismatch')
     const wrongFixedIdentity = structuredClone(malformed)
     const wrongFixed = fixtureValue(wrongFixedIdentity.domain.recipes.a).portIds
@@ -290,7 +303,7 @@ describe('minimal document reconstruction', () => {
       ],
       prefixes: document.environment.prefixes.filter(prefix => prefix.id !== 'mega'),
     }
-    const endpoint = document.ui.nodes.find(node => node.type === 'sourceNode')!
+    const endpoint = fixtureValue(document.ui.nodes.find(node => node.type === 'sourceNode'))
     endpoint.draggable = false
     endpoint.data.label = 'Mine supply'
     const saved = encodeCanvasDocument(document)
@@ -313,7 +326,7 @@ it.each(['item:custom', 'item_custom'])(
   category => {
     const document = createExampleDocument('starter')
     const saved = encodeCanvasDocument(document)
-    const declaration = { ...document.registry.categories.item!, id: category }
+    const declaration = { ...fixtureValue(document.registry.categories.item), id: category }
     saved.registry.categories.push(declaration)
     document.registry.categories[category] = declaration
     const original = structuredClone(saved)
@@ -337,11 +350,11 @@ it.each([
   'base_utility_outputs',
 ] as const)('rejects ambiguous %s before encoding or normalizing away source fields', group => {
   const document = createExampleDocument('starter')
-  const recipe = Object.values(document.domain.recipes)[0]!
+  const recipe = fixtureValue(Object.values(document.domain.recipes)[0])
   recipe[group] = [{ portId: 'bad', category: 'item:custom', id: 'ore', amount: 1 }]
   expect(() => encodeCanvasDocument(document)).toThrow(/category/)
   expect(() => runModifierPipeline(recipe, document.environment)).toThrow(/category/)
-  expect(recipe[group][0]!.category).toBe('item:custom')
+  expect(fixtureValue(recipe[group][0]).category).toBe('item:custom')
 })
 
 it.each(['sourceNode', 'targetNode', 'splitterNode'] as const)(
@@ -385,11 +398,11 @@ it.each(['sourceNode', 'targetNode', 'splitterNode'] as const)(
     expect(
       encodeCanvasDocument(readCanvasDocument(JSON.parse(JSON.stringify(saved))).document),
     ).toEqual(saved)
-    const node = saved.ui.nodes[0]!
+    const node = fixtureValue(saved.ui.nodes[0])
     if (node.type === 'splitterNode') {
       node.data.input.category = 'item:custom'
-      node.data.outputs[0]!.category = 'item:custom'
-    } else if (node.type !== 'recipeNode') node.data.ports[0]!.category = 'item:custom'
+      fixtureValue(node.data.outputs[0]).category = 'item:custom'
+    } else if (node.type !== 'recipeNode') fixtureValue(node.data.ports[0]).category = 'item:custom'
     expect(() => readCanvasDocument(JSON.parse(JSON.stringify(saved)))).toThrow(/category/)
     port.category = 'item:custom'
     expect(() => encodeCanvasDocument(document)).toThrow(/category/)

@@ -1,3 +1,4 @@
+import { fixtureValue } from '../../../fixtures/assertions'
 import { afterEach, expect, it, vi } from 'vitest'
 import { DEFAULT_UNIT_SNAPSHOT } from '@/common/units/defaults'
 import { DEFAULT_RESOURCE_CATEGORIES } from '@/features/resource-registry/registry.defaults'
@@ -97,7 +98,7 @@ it('keeps old short-reference meanings and membership when runtime defaults chan
     themeColor: '#e5e7eb',
     preferred_time_base: 'per_cycle',
   })
-  expect(document.registry.categories.heat.base_unit).toBe('HU')
+  expect(fixtureValue(document.registry.categories.heat).base_unit).toBe('HU')
   expect(document.environment.definitions.map(unit => unit.id)).toEqual(
     saved.environment.definitions,
   )
@@ -169,18 +170,18 @@ it('rejects unknown and duplicate references rather than consulting new runtime 
 
 it('keeps the catalog private when a caller mutates a returned snapshot', () => {
   const first = getCompactBuiltinCatalog()
-  first.categories[0].displayName = 'Changed'
-  first.environment.definitions[0].symbol = 'Changed'
-  expect(getCompactBuiltinCatalog().categories[0].displayName).toBe('物品')
-  expect(getCompactBuiltinCatalog().environment.definitions[0].symbol).toBe('s')
+  fixtureValue(first.categories[0]).displayName = 'Changed'
+  fixtureValue(first.environment.definitions[0]).symbol = 'Changed'
+  expect(fixtureValue(getCompactBuiltinCatalog().categories[0]).displayName).toBe('物品')
+  expect(fixtureValue(getCompactBuiltinCatalog().environment.definitions[0]).symbol).toBe('s')
 })
 
 it('uses the same frozen references for library backup restoration and re-export', async () => {
   const { parseRecipePackage, instantiateLibraryRecipe } =
     await import('@/features/recipe-library/recipePackage')
   const { exportRecipeLibrary } = await import('@/features/recipe-library/libraryBackup')
-  const source = parseRecipePackage(exampleJson).package!
-  const template = source.recipes[0]
+  const source = fixtureValue(parseRecipePackage(exampleJson).package)
+  const template = fixtureValue(source.recipes[0])
   const entry = {
     id: 'record',
     sourceId: source.source.id,
@@ -200,7 +201,7 @@ it('uses the same frozen references for library backup restoration and re-export
   await futureRelease()
   const later = await import('@/features/recipe-library/libraryBackup')
   const restored = later.parseLibraryBackup(text)
-  expect(restored.entries[0].environment).toEqual(source.environment)
-  expect(restored.entries[0].registry).toEqual(source.registry)
+  expect(fixtureValue(restored.entries[0]).environment).toEqual(source.environment)
+  expect(fixtureValue(restored.entries[0]).registry).toEqual(source.registry)
   expect(later.exportRecipeLibrary(restored)).toBe(text)
 })
