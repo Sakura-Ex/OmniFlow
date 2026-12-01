@@ -314,45 +314,88 @@ it('blocks parent operations immediately while backup controls are busy', async 
   expect(readRecipeLibrary).toHaveBeenCalledTimes(3)
 })
 
-it('ignores the late initial catalog while a package file is being read', async () => {
+it.each(['catalog', 'file'] as const)(
+  'publishes the initial catalog and import draft independently when %s finishes first',
+  async first => {
+    const initial = deferred<InspectedRecipeLibrarySnapshot>()
+    const content = deferred<string>()
+    vi.mocked(readRecipeLibrary).mockReturnValueOnce(initial.promise)
+    render()
+    const file = new File(['pending'], 'recipes.json', { type: 'application/json' })
+    /**
+     * Hold the import file read until the test releases its contents.
+     * @returns The controlled file-text promise.
+     */
+    const text = vi.fn(() => content.promise)
+    Object.defineProperty(file, 'text', { value: text })
+    expand('library.import')
+    const input = fixtureValue(
+      Array.from(document.querySelectorAll<HTMLInputElement>('input[type="file"]')).find(
+        element => element.parentElement?.textContent === t('library.file'),
+      ),
+    )
+    Object.defineProperty(input, 'files', { configurable: true, value: [file] })
+    act(() => {
+      input.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    expect(text).toHaveBeenCalledOnce()
+    expect(control('library.reload').matches(':disabled')).toBe(true)
+    const catalog = populated()
+    /** Publish the delayed initial catalog and check its visible entries. */
+    const finishCatalog = async () => {
+      await act(async () => {
+        initial.resolve(catalog)
+        await initial.promise
+      })
+      expect(document.querySelectorAll('strong')).toHaveLength(catalog.heads.length)
+    }
+    /** Publish the file text and check that panel controls are available again. */
+    const finishFile = async () => {
+      await act(async () => {
+        content.resolve(examplePackage)
+        await content.promise
+      })
+      expect(required<HTMLTextAreaElement>('textarea[rows="7"]').value).toBe(examplePackage)
+      expect(control('library.reload').matches(':disabled')).toBe(false)
+    }
+    if (first === 'catalog') {
+      await finishCatalog()
+      expect(control('library.reload').matches(':disabled')).toBe(true)
+      await finishFile()
+    } else {
+      await finishFile()
+      await finishCatalog()
+    }
+    expect(messages('alert')).toEqual([])
+    expect(readRecipeLibrary).toHaveBeenCalledOnce()
+  },
+)
+
+it('keeps the refreshed catalog when the initial read finishes after an import commit', async () => {
   const initial = deferred<InspectedRecipeLibrarySnapshot>()
-  const content = deferred<string>()
-  vi.mocked(readRecipeLibrary).mockReturnValueOnce(initial.promise)
-  render()
-  const file = new File(['pending'], 'recipes.json', { type: 'application/json' })
-  /**
-   * Hold the import file read until the test releases its contents.
-   * @returns The controlled file-text promise.
-   */
-  const text = vi.fn(() => content.promise)
-  Object.defineProperty(file, 'text', { value: text })
-  expand('library.import')
-  const input = fixtureValue(
-    Array.from(document.querySelectorAll<HTMLInputElement>('input[type="file"]')).find(
-      element => element.parentElement?.textContent === t('library.file'),
-    ),
-  )
-  Object.defineProperty(input, 'files', { configurable: true, value: [file] })
-  act(() => {
-    input.dispatchEvent(new Event('change', { bubbles: true }))
-  })
-  expect(text).toHaveBeenCalledOnce()
-  expect(control('library.reload').matches(':disabled')).toBe(true)
+  const saved = deferred<string[]>()
+  const catalog = populated()
+  vi.mocked(readRecipeLibrary)
+    .mockReturnValueOnce(initial.promise)
+    .mockResolvedValueOnce(empty())
+    .mockResolvedValueOnce(catalog)
+  vi.mocked(commitRecipeImport).mockReturnValueOnce(saved.promise)
+  await preview()
+  click(control('library.save'))
   await act(async () => {
-    initial.resolve(populated())
+    saved.resolve(['saved'])
+    await saved.promise
+  })
+  await eventually(() =>
+    expect(document.querySelectorAll('strong')).toHaveLength(catalog.heads.length),
+  )
+  await act(async () => {
+    initial.resolve(empty())
     await initial.promise
   })
-  expect(document.querySelectorAll('strong')).toHaveLength(0)
-  await act(async () => {
-    content.resolve(examplePackage)
-    await content.promise
-  })
-  await idle()
-  expect(messages('alert')).toEqual([])
-  expect(required<HTMLTextAreaElement>('textarea[rows="7"]').value).toBe(examplePackage)
-  click(control('library.previewImport'))
-  await eventually(() => expect(hasControl('library.save')).toBe(true))
-  expect(readRecipeLibrary).toHaveBeenCalledTimes(2)
+  expect(document.querySelectorAll('strong')).toHaveLength(catalog.heads.length)
+  expect(control('library.reload').matches(':disabled')).toBe(false)
+  expect(readRecipeLibrary).toHaveBeenCalledTimes(3)
 })
 
 it('updates mounted controls through the real locale subscription', async () => {
