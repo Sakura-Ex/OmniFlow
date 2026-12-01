@@ -1,3 +1,4 @@
+import { fixtureValue } from '../../../fixtures/assertions'
 import { expect, it } from 'vitest'
 import type { CalculateResponse } from '@/common/types/api'
 import { DEFAULT_UNIT_SNAPSHOT } from '@/common/units/defaults'
@@ -74,10 +75,12 @@ it('compares canonical g/kg and L/mL quantities without applying display scales 
   ])
   expect(sorted.groups.map(group => group.unit)).toEqual(['kg/s', 'mL/s'])
   expect(
-    resourceResultList({ ...values, 'item:kg': 4000 }, input, options()).groups[0].rows[0]
-      .resourceId,
+    fixtureValue(
+      fixtureValue(resourceResultList({ ...values, 'item:kg': 4000 }, input, options()).groups[0])
+        .rows[0],
+    ).resourceId,
   ).toBe('item:kg')
-  expect(sorted.groups[0].rows[0].amount).toBe(3000)
+  expect(fixtureValue(fixtureValue(sorted.groups[0]).rows[0]).amount).toBe(3000)
 })
 
 it('groups native W and J/s together while keeping other dimensions in name-first group order', () => {
@@ -104,8 +107,10 @@ it('groups native W and J/s together while keeping other dimensions in name-firs
     ['item:mass'],
     ['energy:J', 'energy:Js', 'energy:W'],
   ])
-  expect(result.groups[1].unit).toBe('W')
-  expect(result.groups[0].dimensionKey).not.toBe(result.groups[1].dimensionKey)
+  expect(fixtureValue(result.groups[1]).unit).toBe('W')
+  expect(fixtureValue(result.groups[0]).dimensionKey).not.toBe(
+    fixtureValue(result.groups[1]).dimensionKey,
+  )
 })
 
 it('uses separate occupancy dimensions and captured occupancy units rather than flow display units', () => {
@@ -128,8 +133,10 @@ it('uses separate occupancy dimensions and captured occupancy units rather than 
   )
   const flow = resourceResultList({ 'item:tool': 2000 }, input, options())
   expect(occupancy.groups.map(group => group.unit)).toEqual(['个', 'kg'])
-  expect(occupancy.groups[1].dimensionKey).not.toBe(flow.groups[0].dimensionKey)
-  expect(flow.groups[0].unit).toBe('W')
+  expect(fixtureValue(occupancy.groups[1]).dimensionKey).not.toBe(
+    fixtureValue(flow.groups[0]).dimensionKey,
+  )
+  expect(fixtureValue(flow.groups[0]).unit).toBe('W')
 })
 
 it('puts unknown quantities or invalid units after comparable groups without treating them as zero', () => {
@@ -149,16 +156,24 @@ it('puts unknown quantities or invalid units after comparable groups without tre
     'item:small': 1e-15,
   }
   const result = resourceResultList(values, input, options())
-  expect(result.groups[0].rows.map(row => row.resourceId)).toEqual(['item:small', 'item:zero'])
+  expect(fixtureValue(result.groups[0]).rows.map(row => row.resourceId)).toEqual([
+    'item:small',
+    'item:zero',
+  ])
   expect(result.groups.at(-1)?.dimensionKey).toBeNull()
   expect(result.groups.at(-1)?.unit).toBeNull()
   expect(result.groups.at(-1)?.rows).toHaveLength(4)
   expect(
-    Number.isNaN(result.groups.at(-1)!.rows.find(row => row.resourceId === 'item:nan')!.amount),
+    Number.isNaN(
+      fixtureValue(
+        fixtureValue(result.groups.at(-1)).rows.find(row => row.resourceId === 'item:nan'),
+      ).amount,
+    ),
   ).toBe(true)
   const brokenEnvironment = { ...input, environment: { ...input.environment, ticksPerSecond: 0 } }
   expect(
-    resourceResultList({ 'item:a': 1 }, brokenEnvironment, options()).groups[0].dimensionKey,
+    fixtureValue(resourceResultList({ 'item:a': 1 }, brokenEnvironment, options()).groups[0])
+      .dimensionKey,
   ).toBeNull()
 })
 
@@ -178,9 +193,9 @@ it('combines token search and exact category filters, with stable name/ID orderi
   expect(result.total).toBe(3)
   expect(result.matched).toBe(2)
   expect(result.groups).toHaveLength(1)
-  expect(result.groups[0].dimensionKey).toBeNull()
-  expect(result.groups[0].unit).toBeNull()
-  expect(result.groups[0].rows.map(row => row.resourceId)).toEqual([
+  expect(fixtureValue(result.groups[0]).dimensionKey).toBeNull()
+  expect(fixtureValue(result.groups[0]).unit).toBeNull()
+  expect(fixtureValue(result.groups[0]).rows.map(row => row.resourceId)).toEqual([
     'item:mod:ore-2',
     'item:mod:ore-10',
   ])
@@ -270,6 +285,6 @@ it('breaks same-name ties by identity and preserves inputs, captured labels and 
   machineResultList(result, input, { query: 'missing', sort: 'name', locale: 'en-US' })
   expect(installationSummary(result, input.recipes)).toEqual(total)
   expect(deliverySummary(result, [])).toEqual(delivery)
-  rows[1].node.port_throughputs!.p = 999
+  fixtureValue(fixtureValue(rows[1]).node.port_throughputs).p = 999
   expect({ result, input }).toEqual(before)
 })

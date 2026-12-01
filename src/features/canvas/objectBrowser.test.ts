@@ -1,3 +1,4 @@
+import { fixtureValue } from '../../../fixtures/assertions'
 import { expect, it } from 'vitest'
 import type { GraphNode as Node } from '@/common/types/graphNode'
 import type { RecipeNodeData } from '@/common/types/recipe'
@@ -127,7 +128,7 @@ it('finds authoritative names, identities and registered resource names without 
   expect(filterBrowserObjects(objects, 'absent')).toEqual([])
   expect(filterBrowserObjects(objects, '   ')).toEqual(objects)
   expect(objects.every(row => !row.hasIssue)).toBe(true)
-  expect(objects[0].name).toBe(recipe.machine_name)
+  expect(fixtureValue(objects[0]).name).toBe(recipe.machine_name)
   expect(data).toEqual(before)
 })
 
@@ -211,7 +212,7 @@ it('combines type or issue filters with search and stable sorting without changi
   ])
   expect(filterBrowserObjects(objects, '', { sort: 'document' })).toEqual(objects)
   expect(objects).toEqual(before)
-  expect(data.nodes[0].selected).toBe(true)
+  expect(fixtureValue(data.nodes[0]).selected).toBe(true)
 })
 
 it('filters complete resource identities exactly, including equal names across categories', () => {
@@ -252,7 +253,7 @@ it('keeps explicit utility input/output resources searchable when a recipe canno
       'press-42',
     ])
   }
-  expect(objects[0].hasIssue).toBe(true)
+  expect(fixtureValue(objects[0]).hasIssue).toBe(true)
 })
 
 it('retains real type-generated utility resources from authoritative recipes after modifier failure', () => {
@@ -269,7 +270,7 @@ it('retains real type-generated utility resources from authoritative recipes aft
   })
   data.recipes['press-42'] = machine
   const objects = deriveBrowserObjects(data)
-  expect(objects[0].hasIssue).toBe(true)
+  expect(fixtureValue(objects[0]).hasIssue).toBe(true)
   expect(
     filterBrowserObjects(objects, '', { resourceId: 'energy:gt_eu' }).map(row => row.id),
   ).toEqual(['press-42'])
@@ -293,11 +294,13 @@ it.each([
         status: 'success',
         node_results: { 'press-42': { planned_installed: 999 } },
       }
-    Object.assign(acceptedResult.node_results!['press-42'], { operating_equivalent: value })
-    data.nodes[0].data.operating_equivalent = 123
+    Object.assign(fixtureValue(fixtureValue(acceptedResult.node_results)['press-42']), {
+      operating_equivalent: value,
+    })
+    fixtureValue(data.nodes[0]).data.operating_equivalent = 123
     const objects = deriveBrowserObjects({ ...data, acceptedResult, calculationStatus: 'success' })
-    expect(objects[0].operationStatus).toBe(expected)
-    expect(objects[1].operationStatus).toBeNull()
+    expect(fixtureValue(objects[0]).operationStatus).toBe(expected)
+    expect(fixtureValue(objects[1]).operationStatus).toBeNull()
     expect(filterBrowserObjects(objects, '', { status: expected }).map(row => row.id)).toEqual([
       'press-42',
     ])
@@ -315,7 +318,7 @@ it.each(['idle', 'running', 'stale', 'error'] as const)(
         node_results: { 'press-42': { operating_equivalent: 2 } },
       },
     })
-    expect(objects[0].operationStatus).toBe('unknown')
+    expect(fixtureValue(objects[0]).operationStatus).toBe('unknown')
     expect(filterBrowserObjects(objects, '', { status: 'running' })).toEqual([])
     expect(filterBrowserObjects(objects, '', { status: 'unknown' }).map(row => row.id)).toEqual([
       'press-42',
@@ -326,15 +329,18 @@ it.each(['idle', 'running', 'stale', 'error'] as const)(
 it('requires accepted evidence and verified limited solutions, and ignores failed results or missing rows', () => {
   const data = input(),
     node_results = { 'press-42': { operating_equivalent: 0 } }
-  expect(deriveBrowserObjects({ ...data, calculationStatus: 'success' })[0].operationStatus).toBe(
-    'unknown',
-  )
   expect(
-    deriveBrowserObjects({
-      ...data,
-      calculationStatus: 'success',
-      acceptedResult: { status: 'success', node_results: {} },
-    })[0].operationStatus,
+    fixtureValue(deriveBrowserObjects({ ...data, calculationStatus: 'success' })[0])
+      .operationStatus,
+  ).toBe('unknown')
+  expect(
+    fixtureValue(
+      deriveBrowserObjects({
+        ...data,
+        calculationStatus: 'success',
+        acceptedResult: { status: 'success', node_results: {} },
+      })[0],
+    ).operationStatus,
   ).toBe('unknown')
   for (const status of [
     'infeasible',
@@ -344,26 +350,32 @@ it('requires accepted evidence and verified limited solutions, and ignores faile
     'limit_reached',
   ] as const) {
     expect(
-      deriveBrowserObjects({
-        ...data,
-        calculationStatus: 'success',
-        acceptedResult: { status, node_results },
-      })[0].operationStatus,
+      fixtureValue(
+        deriveBrowserObjects({
+          ...data,
+          calculationStatus: 'success',
+          acceptedResult: { status, node_results },
+        })[0],
+      ).operationStatus,
     ).toBe('unknown')
   }
   expect(
-    deriveBrowserObjects({
-      ...data,
-      calculationStatus: 'success',
-      acceptedResult: { status: 'success', has_verified_solution: false, node_results },
-    })[0].operationStatus,
+    fixtureValue(
+      deriveBrowserObjects({
+        ...data,
+        calculationStatus: 'success',
+        acceptedResult: { status: 'success', has_verified_solution: false, node_results },
+      })[0],
+    ).operationStatus,
   ).toBe('unknown')
   expect(
-    deriveBrowserObjects({
-      ...data,
-      calculationStatus: 'feasible',
-      acceptedResult: { status: 'limit_reached', has_verified_solution: true, node_results },
-    })[0].operationStatus,
+    fixtureValue(
+      deriveBrowserObjects({
+        ...data,
+        calculationStatus: 'feasible',
+        acceptedResult: { status: 'limit_reached', has_verified_solution: true, node_results },
+      })[0],
+    ).operationStatus,
   ).toBe('idle')
 })
 

@@ -185,7 +185,8 @@ function csvCell(value: string | number | boolean | null): string {
   if (value === null) return ''
   if (typeof value !== 'string') return String(value)
   let start = 0
-  while (start < value.length && (value.charCodeAt(start) <= 32 || /\s/.test(value[start]))) start++
+  while (start < value.length && (value.charCodeAt(start) <= 32 || /\s/.test(value.charAt(start))))
+    start++
   const safe = /^[=+@-]/.test(value.slice(start)) || /^[\t\r\n]/.test(value) ? `'${value}` : value
   return `"${safe.replaceAll('"', '""')}"`
 }

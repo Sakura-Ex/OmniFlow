@@ -1,3 +1,4 @@
+import { fixtureValue } from '../../../fixtures/assertions'
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_UNIT_SNAPSHOT } from '@/common/units/defaults'
 import { compileNetwork } from '@/features/calculation/networkCompiler'
@@ -166,8 +167,8 @@ describe('construction report', () => {
         evidence(),
       )
       expect(report.hasVerifiedSolution).toBe(false)
-      expect(report.machines[0].planned).toBeNull()
-      expect(report.occupancy[0].canonicalAmount).toBeNull()
+      expect(fixtureValue(report.machines[0]).planned).toBeNull()
+      expect(fixtureValue(report.occupancy[0]).canonicalAmount).toBeNull()
     }
     const report = buildConstructionReport(
       {
@@ -224,7 +225,7 @@ describe('construction report', () => {
     const unit = [{ baseUnitId: 'item', exponent: 1 }]
     const rate = [...unit, { baseUnitId: 'min', exponent: -1 }]
     const prefixed = [{ baseUnitId: 'item', prefixId: 'k', exponent: 1 }]
-    document.domain.recipes['node-2'].base_inputs!.push(
+    fixtureValue(fixtureValue(document.domain.recipes['node-2']).base_inputs).push(
       {
         portId: 'catalyst',
         category: 'item',
@@ -253,10 +254,10 @@ describe('construction report', () => {
       requestId: 'occupancy',
       documentRevision: 1,
     })
-    expect(model.recipes['node-2'].bom_occupancy).toHaveLength(2)
+    expect(fixtureValue(model.recipes['node-2']).bom_occupancy).toHaveLength(2)
     const captured = compiledResultEvidence(model, {})
-    expect(captured.resources['item:catalyst'].occupancyUnit).toEqual(unit)
-    expect(captured.resources['item:tool'].occupancyUnit).toEqual(prefixed)
+    expect(fixtureValue(captured.resources['item:catalyst']).occupancyUnit).toEqual(unit)
+    expect(fixtureValue(captured.resources['item:tool']).occupancyUnit).toEqual(prefixed)
     const report = buildConstructionReport(
       { status: 'success', bom: { 'item:catalyst': 2, 'item:tool': 2 } },
       captured,
@@ -306,9 +307,9 @@ describe('construction report', () => {
 
   it('exports full numeric precision, empty unknowns, quoted multiline text and inert formula text', () => {
     const input = evidence()
-    input.recipes.a.machine_name = '=SUM(1,2)\n"quoted"'
-    input.recipes.b.machine_name = ' \t+formula'
-    input.recipes.b.system = '@system'
+    fixtureValue(input.recipes.a).machine_name = '=SUM(1,2)\n"quoted"'
+    fixtureValue(input.recipes.b).machine_name = ' \t+formula'
+    fixtureValue(input.recipes.b).system = '@system'
     const report = buildConstructionReport(
       {
         status: 'success',
@@ -385,12 +386,12 @@ describe('construction report', () => {
       expect(filtered.occupancyScope).toBe('document')
       expect(filtered.groups).toEqual(report.groups)
     }
-    groups[0].name = 'Renamed'
-    groups[0].nodeIds = []
-    groups[1].nodeIds.push('a')
+    fixtureValue(groups[0]).name = 'Renamed'
+    fixtureValue(groups[0]).nodeIds = []
+    fixtureValue(groups[1]).nodeIds.push('a')
     const refreshed = buildConstructionReport(result, evidence(), groups)
-    expect(report.groups[0].name).toBe('Same name')
-    expect(report.machines[0].groupId).toBe('null')
+    expect(fixtureValue(report.groups[0]).name).toBe('Same name')
+    expect(fixtureValue(report.machines[0]).groupId).toBe('null')
     expect(refreshed.machines[0]).toEqual({ ...report.machines[0], groupId: 'other' })
     expect(refreshed.occupancy).toEqual(report.occupancy)
   })
@@ -424,14 +425,16 @@ describe('construction report', () => {
     expect(json).toHaveProperty('selection', { query: 'furnace', mode: 'all', groupId: '-area' })
     expect(json).toHaveProperty('machines.0.groupId', '-area')
     const rows = csvRows(constructionReportCSV(report)),
-      header = rows[0]
+      header = fixtureValue(rows[0])
     expect(rows.every(row => row.length === header.length)).toBe(true)
-    const machine = rows.find(row => row[0] === 'machine')!
+    const machine = fixtureValue(rows.find(row => row[0] === 'machine'))
     expect(machine[header.indexOf('groupId')]).toBe("'-area")
     expect(machine[header.indexOf('groupName')]).toBe('\' \t=Group,"line"\nnext')
     expect(machine[header.indexOf('operating')]).toBe('0.3333333333333333')
     expect(rows.find(row => row[1] === 'groupScope')?.at(-1)).toBe('current-document')
-    const exportedGroups: unknown = JSON.parse(rows.find(row => row[1] === 'groups')!.at(-1)!)
+    const exportedGroups: unknown = JSON.parse(
+      fixtureValue(fixtureValue(rows.find(row => row[1] === 'groups')).at(-1)),
+    )
     expect(exportedGroups).toEqual(report.groups)
     expect(rows.find(row => row[0] === 'occupancy')?.[header.indexOf('groupId')]).toBe('')
     expect(rows.find(row => row[0] === 'occupancy')?.[header.indexOf('groupName')]).toBe('')

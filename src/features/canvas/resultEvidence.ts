@@ -46,7 +46,7 @@ export function compiledResultEvidence(
       port.port.unit ??
       defaultResourceUnit(port.port.category, port.port.id)
     const current = resources[port.resourceId]
-    resources[port.resourceId] = {
+    const resource = {
       ...current,
       name: entries[port.resourceId]?.displayName,
       unit: current?.unit ?? unit,
@@ -54,8 +54,9 @@ export function compiledResultEvidence(
     }
     if (targetKeys.has(port.key) && !targets.has(port.resourceId)) {
       targets.set(port.resourceId, { resourceId: port.resourceId, unit })
-      resources[port.resourceId].unit = unit
+      resource.unit = unit
     }
+    resources[port.resourceId] = resource
   }
   for (const recipe of Object.values(model.recipes))
     for (const { resource } of recipe.bom_occupancy) {

@@ -1,3 +1,4 @@
+import { fixtureValue } from '../../../fixtures/assertions'
 import { describe, expect, it } from 'vitest'
 import type { GraphNode as Node } from '@/common/types/graphNode'
 import type { CalculateResponse } from '@/common/types/api'
@@ -51,7 +52,8 @@ describe('core result evidence', () => {
     expect(nodes.map(node => node.data)).toEqual([{}, {}])
   })
   it('captures compiled delivery units and labels independently of later document edits', () => {
-    const unit = [{ baseUnitId: 'g', prefixId: 'k', exponent: 1 }]
+    const sourceDisplayUnit = [{ baseUnitId: 'g', exponent: 1 }]
+    const deliveryUnit = [{ baseUnitId: 'g', prefixId: 'k', exponent: 1 }]
     const nodes: Node[] = [
       {
         id: 's',
@@ -59,7 +61,16 @@ describe('core result evidence', () => {
         position: { x: 0, y: 0 },
         data: {
           mode: 'infinite',
-          ports: [{ portId: 'out', category: 'item', id: 'ore', amount: 1, unit }],
+          ports: [
+            {
+              portId: 'out',
+              category: 'item',
+              id: 'ore',
+              amount: 1,
+              unit: sourceDisplayUnit,
+              displayUnit: sourceDisplayUnit,
+            },
+          ],
         },
       },
       {
@@ -68,7 +79,16 @@ describe('core result evidence', () => {
         position: { x: 300, y: 0 },
         data: {
           mode: 'demand',
-          ports: [{ portId: 'in', category: 'item', id: 'ore', amount: 1, unit }],
+          ports: [
+            {
+              portId: 'in',
+              category: 'item',
+              id: 'ore',
+              amount: 1,
+              unit: deliveryUnit,
+              displayUnit: deliveryUnit,
+            },
+          ],
         },
       },
     ]
@@ -91,8 +111,9 @@ describe('core result evidence', () => {
     entries['item:ore'].displayName = 'New ore'
     environment.prefixes = []
     nodes.length = 0
-    expect(evidence.resources['item:ore'].name).toBe('Old ore')
-    expect(evidence.targets).toEqual([{ resourceId: 'item:ore', unit }])
+    expect(fixtureValue(evidence.resources['item:ore']).name).toBe('Old ore')
+    expect(evidence.targets).toEqual([{ resourceId: 'item:ore', unit: deliveryUnit }])
+    expect(fixtureValue(evidence.resources['item:ore']).unit).toEqual(deliveryUnit)
     expect(resultQuantity('item:ore', 2000, evidence)).toEqual({
       value: '2',
       unit: 'kg/s',
@@ -222,11 +243,17 @@ describe('core result evidence', () => {
     ])
     for (const amount of [NaN, Infinity, -1])
       expect(
-        deliverySummary({ status: 'success', system_outputs: { 'item:iron': amount } }, targets)[1]
-          .amount,
+        fixtureValue(
+          deliverySummary(
+            { status: 'success', system_outputs: { 'item:iron': amount } },
+            targets,
+          )[1],
+        ).amount,
       ).toBeUndefined()
     expect(
-      deliverySummary({ status: 'success', system_outputs: { 'item:iron': 0 } }, targets)[1].amount,
+      fixtureValue(
+        deliverySummary({ status: 'success', system_outputs: { 'item:iron': 0 } }, targets)[1],
+      ).amount,
     ).toBe(0)
   })
 
