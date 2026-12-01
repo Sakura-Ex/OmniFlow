@@ -1,3 +1,4 @@
+import { fixtureValue } from '../../../fixtures/assertions'
 import { assert, expect, it } from 'vitest'
 import { endpointNode, splitterNode } from '../../../fixtures/graphNodes'
 import type { Resource } from '@/common/types/resource'
@@ -92,7 +93,7 @@ it('does not prompt for valid unused source differences or import unrelated dict
     { id: 'min', symbol: 'min', scale: 60, derived: [{ baseUnitId: 's', exponent: 1 }] },
   ]
   source.registry.categories.unused = {
-    ...source.registry.categories.item!,
+    ...fixtureValue(source.registry.categories.item),
     id: 'unused',
     base_unit: 'EU',
   }
@@ -145,7 +146,12 @@ it('requires only TPS acceptance, keeps quantities/time inputs, and resolves tic
     1 / 40,
   )
   expect(
-    new UnitSystem(result.document.environment).toRate(port.amount, port.unit!, 'rate_per_tick', 1),
+    new UnitSystem(result.document.environment).toRate(
+      port.amount,
+      fixtureValue(port.unit),
+      'rate_per_tick',
+      1,
+    ),
   ).toBe(280)
   expect(result.replacedUnits).toEqual([])
 })
@@ -186,9 +192,9 @@ it.each(['current', 'source', 'rename'] as const)(
     const port = endpointNode(reopened.ui.nodes[0]).data.ports[0]
     assert.isDefined(port)
     expect(port.amount).toBe(7)
-    expect(new UnitSystem(reopened.environment).toRate(7, port.unit!, 'rate_per_sec', 1)).toBe(
-      choice === 'current' ? 35 : 14,
-    )
+    expect(
+      new UnitSystem(reopened.environment).toRate(7, fixtureValue(port.unit), 'rate_per_sec', 1),
+    ).toBe(choice === 'current' ? 35 : 14)
     expect(result.replacedUnits).toEqual(choice === 'source' ? ['cargo'] : [])
     expect(
       new UnitSystem(reopened.environment).toRate(
@@ -248,7 +254,12 @@ it.each(['current', 'source', 'rename'] as const)(
     const port = endpointNode(reopened.ui.nodes[0]).data.ports[0]
     assert.isDefined(port)
     expect(
-      new UnitSystem(reopened.environment).toRate(port.amount, port.unit!, 'rate_per_sec', 1),
+      new UnitSystem(reopened.environment).toRate(
+        port.amount,
+        fixtureValue(port.unit),
+        'rate_per_sec',
+        1,
+      ),
     ).toBe(7 * (choice === 'current' ? 2048 : 1000))
     expect(result.replacedPrefixes).toEqual(choice === 'source' ? ['k'] : [])
     if (choice === 'rename') {
@@ -265,7 +276,7 @@ it('keeps receiver dictionary presentation without dropping source structured un
   source.registry.overrides['item:ore'] = { unit_override: 'kg' }
   const target = structuredClone(createBlankDocument())
   target.registry.categories.item = {
-    ...target.registry.categories.item!,
+    ...fixtureValue(target.registry.categories.item),
     base_unit: 'mB',
     displayName: 'Target category',
   }
@@ -447,7 +458,7 @@ it('imports new dictionary declarations while retaining existing receiver presen
   const source = sourceDocument(),
     target = structuredClone(createBlankDocument())
   source.registry.categories.bulk = {
-    ...source.registry.categories.item!,
+    ...fixtureValue(source.registry.categories.item),
     id: 'bulk',
     base_unit: 'kg',
     displayName: 'Bulk',
@@ -465,7 +476,7 @@ it('imports new dictionary declarations while retaining existing receiver presen
     })),
   )
   target.registry.categories.item = {
-    ...target.registry.categories.item!,
+    ...fixtureValue(target.registry.categories.item),
     base_unit: 'mB',
     displayName: 'Receiver',
   }
@@ -497,7 +508,7 @@ it('retains ordinary GT overrides and custom occupied utilities through copy dep
     'utility-gt_energy': { amount: 0 },
   }
   recipe.base_utility_inputs = [
-    ...recipe.base_utility_inputs!,
+    ...fixtureValue(recipe.base_utility_inputs),
     {
       portId: 'tool',
       category: 'item',
@@ -587,7 +598,12 @@ it('isolates splitter derived and prefix units while preserving capacity, alloca
     ),
   ).toBe(true)
   expect(
-    new UnitSystem(result.document.environment).toRate(7, data.input.unit!, 'rate_per_sec', 1),
+    new UnitSystem(result.document.environment).toRate(
+      7,
+      fixtureValue(data.input.unit),
+      'rate_per_sec',
+      1,
+    ),
   ).toBe(7000)
 })
 
@@ -595,7 +611,10 @@ it.each(['unit', 'prefix'] as const)(
   'rejects an unresolved registry %s dependency at its dependency owner',
   missing => {
     const source = sourceDocument()
-    source.registry.categories.item = { ...source.registry.categories.item!, base_unit: 'kg' }
+    source.registry.categories.item = {
+      ...fixtureValue(source.registry.categories.item),
+      base_unit: 'kg',
+    }
     if (missing === 'unit')
       source.environment.definitions = source.environment.definitions.filter(
         unit => unit.id !== 'g',

@@ -82,7 +82,7 @@ it('preserves saved JSON addresses with special identities through file, compile
     copied.nodeIds,
     copied.portAddresses,
   )
-  const copiedNode = copied.nodes[0]!
+  const copiedNode = fixtureValue(copied.nodes[0])
   const copiedAddress = JSON.stringify([
     copiedNode.id,
     fixtureValue(endpointNode(copiedNode).data.ports[0]).portId,

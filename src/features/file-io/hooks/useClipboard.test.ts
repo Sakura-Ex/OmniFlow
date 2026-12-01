@@ -28,7 +28,7 @@ import { useClipboard as useActualClipboard } from './useClipboard'
 function createClipboard(
   parameters: Omit<Parameters<typeof useActualClipboard>[0], 'runDocumentOperation'>,
 ) {
-  let commands!: ReturnType<typeof useActualClipboard>
+  let commands: ReturnType<typeof useActualClipboard> | undefined
   /** Publish commands after React commits the mounted hook.
    * @returns No visible content.
    */
@@ -40,7 +40,7 @@ function createClipboard(
     return null
   }
   mount(createElement(ClipboardHarness))
-  return commands
+  return fixtureValue(commands)
 }
 
 const documentIdentity = {}
@@ -95,12 +95,12 @@ const useClipboard = ({ takeSnapshot, ...parameters }: ClipboardTestParameters) 
 async function runDocumentOperation<T>(
   operation: AuthorizedDocumentOperation<T>,
 ): Promise<DocumentOperationResult<T>> {
-  let value!: T
+  let result: { value: T } | undefined
   await operation.prepare(commit => {
     operation.verify()
-    value = commit()
+    result = { value: commit() }
   })
-  return { status: 'committed', value }
+  return { status: 'committed', ...fixtureValue(result) }
 }
 
 const initial = {
