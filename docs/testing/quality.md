@@ -65,6 +65,12 @@ node node_modules/vitest/vitest.mjs run tests/config/eslint-boundaries.test.ts
 
 门禁的严格 lint 关闭按文件缓存，以覆盖依赖和 tsconfig 变动引起的类型问题。单独做增量检查可运行 `node scripts/validation/changed-file-check.mjs --scope frontend`，可传 `--base <ref>`。包或相关配置变化时，这个入口会检查完整源码范围。
 
+## 默认 TypeScript 检查
+
+`npm run typecheck` 与 `npm run build` 都先通过 `tsc -b` 读取根 `tsconfig.json` 的项目引用。应用项目使用 `tsconfig.audit.json`，继承 `tsconfig.app.json` 的范围（`src`、`tests/browser` 和 TypeScript 夹具），启用 `strict` 和 `noUncheckedIndexedAccess`。Vite 与 Vitest 的 Node 配置项目使用启用 `strict` 的 `tsconfig.node.json`。任一项目报错都会使命令失败，生产构建会在调用 Vite 前停止。
+
+`npm run audit:types` 可单独检查应用项目。`npm run typecheck:compat` 继续使用兼容项目配置。
+
 ## TypeScript 诊断基线
 
 基线根据 `QUALITY_BASE_REF` 指定的 Git 提交验证，本机默认 `HEAD`。允许严格减少既有诊断及下文指定的身份迁移。新增或替换例外会失败。可信提交还没有基线时，可用 `--expected-baseline-sha256` 显式引入基线，后续继续使用真实比较基准。

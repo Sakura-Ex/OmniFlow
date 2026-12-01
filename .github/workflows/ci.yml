@@ -71,9 +71,6 @@ jobs:
           name: playwright-traces
           path: artifacts/playwright/test-results/**/trace.zip
           if-no-files-found: ignore
-      - name: Strict type audit
-        continue-on-error: true
-        run: npm run audit:types
       - uses: actions/upload-artifact@v4
         if: always()
         with:
