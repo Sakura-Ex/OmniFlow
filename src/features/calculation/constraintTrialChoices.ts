@@ -109,10 +109,19 @@ export interface ConstraintTrialChoice {
  * @returns One label record for each variable, in solver-vector order.
  */
 export function constraintTrialQuantities(model: CompiledNetwork) {
+  return constraintTrialQuantityColumns(model).map(({ quantity }) => quantity)
+}
+
+/** Pair solver column identities and origins with their display quantities.
+ * @param model - Compiled request and the provenance captured with it.
+ * @returns One entry for each variable in solver-vector order.
+ */
+export function constraintTrialQuantityColumns(model: CompiledNetwork) {
   const units = new UnitSystem(model.environment)
-  return model.provenance.variables.map(origin => {
+  return model.request.variables.map((variable, column) => {
+    const origin = variableOriginAt(model, column)
     const port = model.ports.find(item => origin.portKeys.includes(item.key))
-    return {
+    const quantity = {
       kind: origin.kind,
       nodeId: origin.nodeId,
       resourceId: origin.kind === 'operation' ? undefined : port?.resourceId,
@@ -123,6 +132,7 @@ export function constraintTrialQuantities(model: CompiledNetwork) {
             ? units.expression(port.unit).toString()
             : undefined,
     }
+    return { variable, origin, quantity }
   })
 }
 

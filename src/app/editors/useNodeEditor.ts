@@ -8,7 +8,6 @@ import type {
   EndpointPortPatch,
 } from '@/common/types/recipe'
 import type { EndpointEditorTarget } from '@/features/canvas/contexts/EndpointEditorContext'
-import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { replaceEndpointBoundaries } from '@/features/calculation/endpointBoundary'
 import type { Boundary } from '@/features/calculation/networkConfig'
@@ -18,6 +17,7 @@ import {
   captureNodeEditor,
   type EditorCommit,
   type EditorFailure,
+  type EditorSaveResult,
 } from './editorCommit'
 
 /** Application dependencies for opening and committing node edit sessions. */
@@ -40,6 +40,19 @@ type UseNodeEditorParams = {
   onError: (reason: EditorFailure) => void
 }
 
+/** Publish a complete editor session and expose the current value to queued callbacks.
+ * @returns The rendered session, its synchronous counterpart and the session publisher.
+ */
+function useEditorSession<T>() {
+  const [session, setSession] = useState<T | null>(null)
+  const active = useRef<T | null>(null)
+  const publish = useCallback((next: T | null) => {
+    active.current = next
+    setSession(next)
+  }, [])
+  return [session, active, publish] as const
+}
+
 /** Coordinate node drafts and immediate boundary edits through the document transaction.
  * @param params - Canvas mutations, history transaction and failure reporting.
  * @param params.setNodes - Apply authoritative canvas node changes.
@@ -55,16 +68,15 @@ export function useNodeEditor({
   onError,
 }: UseNodeEditorParams) {
   const sessionId = useRef(0)
-  const [editingNode, setEditingNode] = useState<{
+  const [editingNode, activeRecipe, setEditingNode] = useEditorSession<{
     id: string
     data: RecipeNodeData
     sessionId: number
-  } | null>(null)
-  const [editingEndpoint, setEditingEndpoint] = useState<
-    (EndpointEditorTarget & { sessionId: number }) | null
-  >(null)
-  const [recipeBaseline, setRecipeBaseline] = useState<string | null>(null)
-  const [endpointBaseline, setEndpointBaseline] = useState<string | null>(null)
+    baseline: string
+  }>()
+  const [editingEndpoint, activeEndpoint, setEditingEndpoint] = useEditorSession<
+    EndpointEditorTarget & { sessionId: number; baseline: string }
+  >()
 
   /**
    * Apply endpoint boundary changes as one history entry when any value differs.
@@ -101,18 +113,21 @@ export function useNodeEditor({
   const handleEditNode = useCallback(
     (id: string) => {
       const current = captureNodeEditor(id)
-      const recipe = useRecipeStore.getState().recipes[id]
-      if (current === null || !recipe) {
+      if (!current?.recipe) {
         onError('missing')
         return
       }
-      setRecipeBaseline(current.baseline)
-      setEditingNode({ id, data: structuredClone(recipe), sessionId: ++sessionId.current })
+      setEditingNode({
+        id,
+        data: structuredClone(current.recipe),
+        sessionId: ++sessionId.current,
+        baseline: current.baseline,
+      })
     },
-    [onError],
+    [onError, setEditingNode],
   )
   /** Clear the active recipe editor target. */
-  const handleCloseEditor = useCallback(() => setEditingNode(null), [])
+  const handleCloseEditor = useCallback(() => setEditingNode(null), [setEditingNode])
   /**
    * Commit a recipe draft and refresh its editor baseline and handle measurements.
    * @param id - Recipe node identifier.
@@ -120,14 +135,14 @@ export function useNodeEditor({
    * @returns Commit outcome, including a reason when the draft cannot be applied.
    */
   const handleSaveEditor = useCallback(
-    (id: string, data: RecipeNodeData) => {
-      const result = commitRecipeEditor(
-        id,
-        data,
-        editingNode?.id === id ? recipeBaseline : null,
-        commitEdit,
-        setNodes,
-      )
+    (id: string, data: RecipeNodeData): EditorSaveResult => {
+      if (!editingNode || activeRecipe.current !== editingNode)
+        return { ok: false, reason: 'conflict' }
+      if (editingNode.id !== id) {
+        onError('conflict')
+        return { ok: false, reason: 'conflict' }
+      }
+      const result = commitRecipeEditor(id, data, editingNode.baseline, commitEdit, setNodes)
       if (!result.ok) {
         if (result.reason === 'internal')
           console.error('Node editor commit failed', {
@@ -135,18 +150,21 @@ export function useNodeEditor({
             nodeId: id,
             cause: result.cause,
           })
-        onError(result.reason)
+        if (activeRecipe.current === editingNode) onError(result.reason)
         return result
       }
-      setRecipeBaseline(captureNodeEditor(id)?.baseline ?? null)
-      setEditingNode(
-        previous =>
-          previous && { ...previous, data: structuredClone(useRecipeStore.getState().recipes[id]) },
-      )
+      if (activeRecipe.current === editingNode) {
+        const current = captureNodeEditor(id)
+        setEditingNode(
+          current?.recipe
+            ? { ...editingNode, data: structuredClone(current.recipe), baseline: current.baseline }
+            : null,
+        )
+      }
       updateNodeInternals(id)
       return result
     },
-    [editingNode, recipeBaseline, commitEdit, setNodes, updateNodeInternals, onError],
+    [editingNode, activeRecipe, commitEdit, setNodes, updateNodeInternals, onError, setEditingNode],
   )
 
   /**
@@ -162,20 +180,23 @@ export function useNodeEditor({
         onError('missing')
         return
       }
-      setEndpointBaseline(captured.baseline)
       const { node } = captured
       const current = node.type === 'sourceNode' || node.type === 'targetNode' ? node.data : data
       setEditingEndpoint({
         id,
         role,
         data: structuredClone(current),
+        baseline: captured.baseline,
         sessionId: ++sessionId.current,
       })
     },
-    [onError],
+    [onError, setEditingEndpoint],
   )
   /** Clear the active endpoint editor target. */
-  const handleCloseEndpointEditor = useCallback(() => setEditingEndpoint(null), [])
+  const handleCloseEndpointEditor = useCallback(
+    () => setEditingEndpoint(null),
+    [setEditingEndpoint],
+  )
   /**
    * Commit endpoint port changes and refresh the draft baseline and handle measurements.
    * @param id - Endpoint node identifier.
@@ -183,14 +204,14 @@ export function useNodeEditor({
    * @returns Commit outcome, including a reason when the draft cannot be applied.
    */
   const handleSaveEndpoint = useCallback(
-    (id: string, patch: EndpointPortPatch) => {
-      const result = commitEndpointEditor(
-        id,
-        patch,
-        editingEndpoint?.id === id ? endpointBaseline : null,
-        commitEdit,
-        setNodes,
-      )
+    (id: string, patch: EndpointPortPatch): EditorSaveResult => {
+      if (!editingEndpoint || activeEndpoint.current !== editingEndpoint)
+        return { ok: false, reason: 'conflict' }
+      if (editingEndpoint.id !== id) {
+        onError('conflict')
+        return { ok: false, reason: 'conflict' }
+      }
+      const result = commitEndpointEditor(id, patch, editingEndpoint.baseline, commitEdit, setNodes)
       if (!result.ok) {
         if (result.reason === 'internal')
           console.error('Node editor commit failed', {
@@ -198,20 +219,30 @@ export function useNodeEditor({
             nodeId: id,
             cause: result.cause,
           })
-        onError(result.reason)
+        if (activeEndpoint.current === editingEndpoint) onError(result.reason)
         return result
       }
-      const current = captureNodeEditor(id)
-      setEndpointBaseline(current?.baseline ?? null)
-      const node = current?.node
-      if (node?.type === 'sourceNode' || node?.type === 'targetNode')
+      if (activeEndpoint.current === editingEndpoint) {
+        const current = captureNodeEditor(id)
+        const node = current?.node
         setEditingEndpoint(
-          previous => previous && { ...previous, data: structuredClone(node.data) },
+          current && (node?.type === 'sourceNode' || node?.type === 'targetNode')
+            ? { ...editingEndpoint, data: structuredClone(node.data), baseline: current.baseline }
+            : null,
         )
+      }
       updateNodeInternals(id)
       return result
     },
-    [editingEndpoint, endpointBaseline, commitEdit, setNodes, updateNodeInternals, onError],
+    [
+      editingEndpoint,
+      activeEndpoint,
+      commitEdit,
+      setNodes,
+      updateNodeInternals,
+      onError,
+      setEditingEndpoint,
+    ],
   )
 
   return {

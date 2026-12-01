@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, type ComponentProps } from 'react'
+import { act, useEffect, type ComponentProps } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { mount, click, button, required } from '../../../tests/helpers/reactDom'
 import { compilerFixture } from '../../../fixtures/compiler/cases'
@@ -44,12 +44,15 @@ afterEach(() =>
 
 /** Exercise editor actions with the real document transaction and subscription lifecycle.
  * @param root0 - Controlled external write boundary.
+ * @param root0.observe - Receive the editor actions from each committed render.
  * @param root0.writeNodes - Apply a canvas write or inject a storage failure.
  * @returns Editor controls and observable draft state.
  */
 function Harness({
+  observe,
   writeNodes = useCanvasStore.getState().setNodes,
 }: {
+  observe?: (editor: ReturnType<typeof useNodeEditor>) => void
   writeNodes?: ReturnType<typeof useCanvasStore.getState>['setNodes']
 }) {
   const canvas = useCanvasStore()
@@ -60,6 +63,7 @@ function Harness({
     onError,
     updateNodeInternals,
   })
+  useEffect(() => observe?.(editor), [editor, observe])
   return (
     <>
       <button onClick={() => editor.handleEditNode('r')}>Open recipe</button>
@@ -204,6 +208,115 @@ it('opens the endpoint payload and baseline from the same captured target', () =
   expect(onError).not.toHaveBeenCalled()
   expect(state('endpoint')).toMatchObject({ data: { ports: [{ amount: 11 }] } })
 })
+
+it.each(['recipe', 'endpoint'] as const)(
+  'keeps the next %s session saveable when an old save races with opening it',
+  kind => {
+    const canvas = useCanvasStore.getState()
+    const a = kind === 'recipe' ? 'r' : 's'
+    const original = fixtureValue(canvas.nodes.find(node => node.id === a))
+    canvas.setNodes([...canvas.nodes, { ...original, id: 'next' }])
+    if (kind === 'recipe') {
+      const recipes = useRecipeStore.getState()
+      recipes.setRecipe('next', {
+        ...fixtureValue(recipes.recipes.r),
+        machine_name: 'Next',
+      })
+    }
+    let current: ReturnType<typeof useNodeEditor> | undefined
+    const open = (id: string) => {
+      const actions = fixtureValue(current)
+      if (kind === 'recipe') actions.handleEditNode(id)
+      else actions.handleEditEndpoint(id, 'source', { ports: [] })
+    }
+    const save = (actions: ReturnType<typeof useNodeEditor>, id: string, amount: number) => {
+      if (kind === 'recipe')
+        return actions.handleSaveEditor(id, {
+          ...fixtureValue(actions.editingNode?.data),
+          machine_name: String(amount),
+        })
+      return actions.handleSaveEndpoint(id, {
+        ports: fixtureValue(actions.editingEndpoint?.data.ports).map(port => ({ ...port, amount })),
+      })
+    }
+    let openDuringWrite = false
+    const writeFailure = new Error('write failed after switching sessions')
+    let failAfterOpeningNext = false
+    mount(
+      <Harness
+        observe={editor => {
+          current = editor
+        }}
+        writeNodes={nodes => {
+          if (failAfterOpeningNext) {
+            failAfterOpeningNext = false
+            open('next')
+            throw writeFailure
+          }
+          canvas.setNodes(nodes)
+          if (openDuringWrite) {
+            openDuringWrite = false
+            open(a)
+          }
+        }}
+      />,
+    )
+    act(() => open(a))
+    const old = fixtureValue(current)
+    const outcomes: ReturnType<typeof save>[] = []
+    act(() => {
+      open('next')
+      outcomes.push(save(old, a, 11))
+    })
+    expect(state(kind)).toMatchObject({ id: 'next', sessionId: 2 })
+    const next = fixtureValue(current)
+    act(() => {
+      outcomes.push(save(old, a, 12), save(next, 'next', 13))
+    })
+    expect(state(kind)).toMatchObject(
+      kind === 'recipe' ? { data: { machine_name: '13' } } : { data: { ports: [{ amount: 13 }] } },
+    )
+    expect(outcomes).toEqual([
+      { ok: false, reason: 'conflict' },
+      { ok: false, reason: 'conflict' },
+      { ok: true },
+    ])
+    expect(onError).not.toHaveBeenCalled()
+    openDuringWrite = true
+    act(() => expect(save(fixtureValue(current), 'next', 14)).toEqual({ ok: true }))
+    expect(state(kind)).toMatchObject({ id: a, sessionId: 3 })
+    act(() => expect(save(fixtureValue(current), a, 15)).toEqual({ ok: true }))
+    expect(updateNodeInternals.mock.calls).toEqual([['next'], ['next'], [a]])
+
+    const diagnostic = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      failAfterOpeningNext = true
+      act(() =>
+        expect(save(fixtureValue(current), a, 16)).toEqual({
+          ok: false,
+          reason: 'internal',
+          cause: writeFailure,
+        }),
+      )
+      expect(diagnostic).toHaveBeenCalled()
+    } finally {
+      diagnostic.mockRestore()
+    }
+    expect(state(kind)).toMatchObject({ id: 'next', sessionId: 4 })
+    expect(onError).not.toHaveBeenCalled()
+    act(() => expect(save(fixtureValue(current), 'next', 17)).toEqual({ ok: true }))
+    expect(onError).not.toHaveBeenCalled()
+
+    click(button('Undo'))
+    act(() =>
+      expect(save(fixtureValue(current), 'next', 18)).toEqual({
+        ok: false,
+        reason: 'conflict',
+      }),
+    )
+    expect(onError).toHaveBeenCalledExactlyOnceWith('conflict')
+  },
+)
 
 it('preserves the endpoint draft after an external edit and refreshes both values after reopening', () => {
   mount(<Harness />)

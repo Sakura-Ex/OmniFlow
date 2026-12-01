@@ -9,7 +9,7 @@ import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
 import { configureEndpointPorts } from '@/features/calculation/endpointConfiguration'
-import { useRecipeStore } from '@/features/recipe/recipe.store'
+import { serializeRecipes, useRecipeStore } from '@/features/recipe/recipe.store'
 import {
   disconnectNewGlobalPorts,
   editableRoutingPorts,
@@ -26,7 +26,7 @@ export type EditorSaveResult =
 /** Execute all document mutations as one undoable transaction. */
 export type EditorCommit = (action: () => void) => void
 /** Target and editable identity captured together for one editor operation. */
-export type NodeEditorCapture = { node: Node; baseline: string }
+export type NodeEditorCapture = { node: Node; baseline: string; recipe?: RecipeNodeData }
 
 /** Capture editable data and its unit context without transient calculation fields.
  * @param id - Existing node identity.
@@ -35,13 +35,15 @@ export type NodeEditorCapture = { node: Node; baseline: string }
 export function captureNodeEditor(id: string): NodeEditorCapture | null {
   const node = useCanvasStore.getState().nodes.find(item => item.id === id)
   if (!node) return null
+  const recipe = node.type === 'recipeNode' ? useRecipeStore.getState().recipes[id] : undefined
   const data =
     node.type === 'recipeNode'
-      ? useRecipeStore.getState().dumpAll()[id]
+      ? recipe && serializeRecipes({ [id]: recipe })[id]
       : stripCalculationResults(node.data)
   if (data === undefined) return null
   return {
     node,
+    recipe,
     baseline: documentKey({
       type: node.type,
       data,

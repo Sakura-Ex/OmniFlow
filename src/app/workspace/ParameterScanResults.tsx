@@ -3,7 +3,7 @@ import { useTranslation } from '@/common/i18n'
 import { createQuantityFormatter } from '@/common/utils/format'
 import {
   constraintTrialInstallation,
-  constraintTrialQuantities,
+  constraintTrialQuantityColumns,
 } from '@/features/calculation/constraintTrialChoices'
 import type { ParameterScanRun } from '@/features/calculation/parameterScan'
 
@@ -20,20 +20,17 @@ export function ParameterScanResults({ result }: { result: ParameterScanRun }) {
       result.points.map(point => ({
         point,
         quantities: point.model
-          ? constraintTrialQuantities(point.model).map((quantity, column) => ({
-              ...quantity,
-              // Include meaning and environment so a reused identifier cannot join unrelated quantities.
-              key: JSON.stringify([
-                point.model.request.variables[column].id,
-                point.model.provenance.variables[column],
-                quantity,
-                point.model.environment,
-              ]),
-              name: quantity.nodeId
-                ? point.model.recipeDefinitions[quantity.nodeId]?.machine_name || quantity.nodeId
-                : '',
-              value: point.response.solution?.values[column] ?? null,
-            }))
+          ? constraintTrialQuantityColumns(point.model).map(
+              ({ quantity, origin, variable }, column) => ({
+                ...quantity,
+                // Include meaning and environment so a reused identifier cannot join unrelated quantities.
+                key: JSON.stringify([variable.id, origin, quantity, point.model.environment]),
+                name: quantity.nodeId
+                  ? point.model.recipeDefinitions[quantity.nodeId]?.machine_name || quantity.nodeId
+                  : '',
+                value: point.response.solution?.values[column] ?? null,
+              }),
+            )
           : [],
         installations: point.model ? constraintTrialInstallation(point.model, point.response) : [],
       })),
