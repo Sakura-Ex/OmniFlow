@@ -1,3 +1,4 @@
+import { fixtureValue } from '../../../../fixtures/assertions'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { isValidElement, type ComponentProps, type ReactElement, type ReactNode } from 'react'
 import { useCanvasStore } from '../canvas.store'
@@ -151,20 +152,29 @@ const render = (showDetails = true) => {
  * Find the HUD element in the rendered summary.
  * @returns The summary's SystemHUD element.
  */
-const hud = () => render().find(item => item.type === SystemHUD)!
+const hud = () => fixtureValue(render().find(item => item.type === SystemHUD))
 /**
  * Find the expanded detail section.
  * @returns The section labeled as the summary details.
  */
 const detailPanel = () =>
-  render().find(item => item.type === 'section' && item.props['aria-label'] === 'summary.details')!
+  fixtureValue(
+    render().find(
+      item => item.type === 'section' && item.props['aria-label'] === 'summary.details',
+    ),
+  )
 /**
  * Locate the summary’s disclosure button.
  * @returns The button that expands or collapses summary details.
  */
 const toggle = () =>
-  render().find(item => item.type === 'button' && item.props['aria-label'] === 'summary.details')!
-    .props.onClick!()
+  fixtureValue(
+    fixtureValue(
+      render().find(
+        item => item.type === 'button' && item.props['aria-label'] === 'summary.details',
+      ),
+    ).props.onClick,
+  )()
 const initial = useCanvasStore.getState()
 beforeEach(() => {
   hooks.slots = []
@@ -200,16 +210,18 @@ it('retains controlled filters and the detail subtree across close, menu hiding 
     machineQuery: 'machine',
     machineSort: 'planned',
   }
-  hud().props.onViewChange!(view)
+  fixtureValue(hud().props.onViewChange)(view)
   const before = useCanvasStore.getState()
   toggle()
   expect(detailPanel().props.hidden).toBe(true)
   expect(hud().props.view).toEqual(view)
   toggle()
   expect(
-    render(false).find(
-      item => item.type === 'section' && item.props['aria-label'] === 'summary.details',
-    )!.props.hidden,
+    fixtureValue(
+      render(false).find(
+        item => item.type === 'section' && item.props['aria-label'] === 'summary.details',
+      ),
+    ).props.hidden,
   ).toBe(true)
   expect(hud().props.view).toEqual(view)
   expect(useCanvasStore.getState()).toBe(before)
@@ -228,7 +240,7 @@ it('keeps list controls absent when no result exists without discarding their st
     machineQuery: '',
     machineSort: 'name',
   }
-  hud().props.onViewChange!(view)
+  fixtureValue(hud().props.onViewChange)(view)
   const result = useCanvasStore.getState().lastCalculationResult
   useCanvasStore.setState({ lastCalculationResult: null })
   expect(render().some(item => item.type === SystemHUD)).toBe(false)
@@ -238,7 +250,7 @@ it('keeps list controls absent when no result exists without discarding their st
 
 it('applies independent list controls and clears filters without resetting sort, summary or model', () => {
   const before = useCanvasStore.getState()
-  const preview = render().find(item => item.type === ResultResourceRow)!.props
+  const preview = fixtureValue(render().find(item => item.type === ResultResourceRow)).props
   /**
    * Render the HUD’s controls from its current props.
    * @returns HUD elements available for control lookup.
@@ -251,7 +263,9 @@ it('applies independent list controls and clears filters without resetting sort,
    * @returns {void} Applies the change to the control's handler.
    */
   const change = (label: string, value: string) =>
-    controls().find(item => item.props['aria-label'] === label)!.props.onChange!({
+    fixtureValue(
+      fixtureValue(controls().find(item => item.props['aria-label'] === label)).props.onChange,
+    )({
       target: { value },
     })
   change('summary.resourceSearch', 'iron')
@@ -266,8 +280,8 @@ it('applies independent list controls and clears filters without resetting sort,
     machineQuery: 'missing',
     machineSort: 'planned',
   })
-  const resourceClear = controls().filter(item => item.type === 'button')[0]
-  resourceClear.props.onClick!()
+  const resourceClear = fixtureValue(controls().filter(item => item.type === 'button')[0])
+  fixtureValue(resourceClear.props.onClick)()
   expect(hud().props.view).toEqual({
     resourceQuery: '',
     categoryId: '',
@@ -275,9 +289,11 @@ it('applies independent list controls and clears filters without resetting sort,
     machineQuery: 'missing',
     machineSort: 'planned',
   })
-  controls().filter(item => item.type === 'button')[1].props.onClick!()
+  fixtureValue(fixtureValue(controls().filter(item => item.type === 'button')[1]).props.onClick)()
   expect(hud().props.view?.machineQuery).toBe('')
   expect(hud().props.view?.machineSort).toBe('planned')
-  expect(render().find(item => item.type === ResultResourceRow)!.props).toEqual(preview)
+  expect(fixtureValue(render().find(item => item.type === ResultResourceRow)).props).toEqual(
+    preview,
+  )
   expect(useCanvasStore.getState()).toBe(before)
 })

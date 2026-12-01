@@ -36,7 +36,7 @@ it('displays the original capacity quantity rather than its cycle-normalized flo
   )
   expect(labels.amount).toBe('每台 2 个')
   expect(labels.rate).toBe('实际 4 个')
-  expect(payload.recipe_inputs[0].amount).toBe(0.2)
+  expect(fixtureValue(payload.recipe_inputs[0]).amount).toBe(0.2)
 })
 
 it('shows verified gross throughput separately from per-machine coefficients and unknown actual flow', () => {
@@ -254,7 +254,7 @@ it('localizes presentation prefixes while retaining numeric rate values and reso
     )
     expect(presentation.rate).toBe(`Actual ${presentation.rateValue}`)
     expect(presentation.amount).toContain('Per machine')
-    expect(payload.recipe_inputs[0].id).toBe('原始资源')
+    expect(fixtureValue(payload.recipe_inputs[0]).id).toBe('原始资源')
   } finally {
     setLocale('zh-CN')
   }

@@ -1,3 +1,4 @@
+import { fixtureValue } from '../../../fixtures/assertions'
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { SplitterNodeDataSchema } from '@/common/schemas/splitter.schema'
@@ -13,7 +14,7 @@ describe('relative splitter weight editing', () => {
     const weights = normalizeSplitterWeights([2, 3])
     expect(weights).toEqual({ ok: true, ratios: [0.4, 0.6] })
     if (!weights.ok) throw new Error('Expected valid weights')
-    const data = SplitterNodeDataSchema.parse(splitterFixture().nodes[0].data)
+    const data = SplitterNodeDataSchema.parse(fixtureValue(splitterFixture().nodes[0]).data)
     const saved = SplitterNodeDataSchema.parse({
       ...data,
       outputs: data.outputs.map((output, index) => ({ ...output, ratio: weights.ratios[index] })),
@@ -99,8 +100,8 @@ describe('relative splitter weight editing', () => {
     )
     expect(
       splitterAllocationKey([
-        { ...outputs[0], ratio: 0.5 },
-        { ...outputs[1], ratio: 0.5 },
+        { ...fixtureValue(outputs[0]), ratio: 0.5 },
+        { ...fixtureValue(outputs[1]), ratio: 0.5 },
       ]),
     ).not.toBe(splitterAllocationKey(outputs))
   })

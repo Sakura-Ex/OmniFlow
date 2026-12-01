@@ -1,3 +1,4 @@
+import { fixtureValue } from '../../../../fixtures/assertions'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
@@ -32,11 +33,12 @@ describe('modifier inspection', () => {
     const perfect = modifierPresentation(
       instance('oc', 'gt_overclocker', { perfectOverclock: true }),
     )
-    expect(normal.settings[0].value).toBe('关闭')
-    expect(perfect.settings[0].value).toBe('开启')
+    expect(fixtureValue(normal.settings[0]).value).toBe('关闭')
+    expect(fixtureValue(perfect.settings[0]).value).toBe('开启')
     expect(
-      modifierPresentation(instance('time', 'time_multiplier', { multiplier: 0 })).settings[0]
-        .value,
+      fixtureValue(
+        modifierPresentation(instance('time', 'time_multiplier', { multiplier: 0 })).settings[0],
+      ).value,
     ).toBe('0')
   })
 

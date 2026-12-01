@@ -1,3 +1,4 @@
+import { fixtureValue } from '../../../../../fixtures/assertions'
 // @vitest-environment jsdom
 import { act, StrictMode } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -42,7 +43,7 @@ it('retains the node detail DOM, labels and canvas event isolation across presen
   expect(trigger.textContent).toBe('+2')
   expect(trigger.title).toBe('Resource details')
   expect(trigger.getAttribute('aria-label')).toBe('Resource details')
-  expect(trigger.classList.contains(styles.inlineButton!)).toBe(true)
+  expect(trigger.classList.contains(fixtureValue(styles.inlineButton))).toBe(true)
   expect(trigger.classList.contains('nodrag')).toBe(true)
   expect(trigger.classList.contains('nopan')).toBe(true)
   expect(Array.from(dialog.classList)).toEqual([styles.dialog, 'nodrag', 'nopan', 'nowheel'])

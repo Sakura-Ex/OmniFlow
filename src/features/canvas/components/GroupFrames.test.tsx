@@ -1,3 +1,4 @@
+import { fixtureValue } from '../../../../fixtures/assertions'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { Node } from 'reactflow'
@@ -68,7 +69,7 @@ it('follows dragging, measurement, zoom and membership updates without retaining
   )
   flow.viewport = { x: 80, y: 40, zoom: 1.25 }
   const next = renderToStaticMarkup(
-    <GroupFrames groups={[{ ...groups[0], name: 'Renamed', nodeIds: ['a'] }]} />,
+    <GroupFrames groups={[{ ...fixtureValue(groups[0]), name: 'Renamed', nodeIds: ['a'] }]} />,
   )
   expect(next).not.toBe(first)
   expect(next).toContain('translate(80px, 40px) scale(1.25)')

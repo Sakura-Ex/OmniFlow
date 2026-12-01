@@ -1,3 +1,4 @@
+import { fixtureValue } from '../../../../fixtures/assertions'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { ReactElement } from 'react'
 import { useCanvasStore } from '../canvas.store'
@@ -100,11 +101,14 @@ afterEach(() => {
  * Locate the machine limit input in the rendered element tree.
  * @returns The input element for the current limit draft.
  */
-const field = () =>
-  (MachineLimit({ id: 'r' }).props as { children: ReactElement[] }).children[1].props as {
+const field = () => {
+  const container = MachineLimit({ id: 'r' }).props as { children: ReactElement[] }
+  const input = fixtureValue(container.children[1])
+  return input.props as {
     onChange: (event: { target: { value: string } }) => void
     onBlur: () => void
   }
+}
 
 it('keeps the existing fixed installation when a first inline operating bound is committed', () => {
   field().onChange({ target: { value: '2' } })

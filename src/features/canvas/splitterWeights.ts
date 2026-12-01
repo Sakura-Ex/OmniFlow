@@ -15,7 +15,7 @@ export function normalizeSplitterWeights(weights: readonly number[]): Normalized
   const scaled = Number.isFinite(sum) ? weights : weights.map(weight => weight / maximum)
   const total = Number.isFinite(sum) ? sum : scaled.reduce((value, weight) => value + weight, 0)
   const ratios = scaled.map(weight => weight / total)
-  if (ratios.some((ratio, index) => ratio === 0 && weights[index] > 0))
+  if (weights.some((weight, index) => weight > 0 && ratios[index] === 0))
     return { ok: false, reason: 'precision' }
   return { ok: true, ratios }
 }
