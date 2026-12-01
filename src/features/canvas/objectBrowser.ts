@@ -7,6 +7,7 @@ import type { CalculateResponse } from '@/common/types/api'
 import type { DiagnosticReport } from '@/features/calculation/diagnostics'
 import { connectionIssue, graphPorts, type GraphPort } from '@/features/calculation/graphPorts'
 import { buildResourceId, parseResourceId } from '@/common/utils/resourceId'
+import type { NodeGroup } from './nodeGroups'
 
 /** Machine operation evidence; non-machine rows do not have an operation status. */
 type BrowserOperationStatus = 'running' | 'idle' | 'unknown'
@@ -195,4 +196,41 @@ export function filterBrowserObjects(
     visible.sort((left, right) => left.name.localeCompare(right.name, undefined, { numeric: true }))
   if (options.sort === 'type') visible.sort((left, right) => left.type.localeCompare(right.type))
   return visible
+}
+
+/** Group visible rows while keeping counts and actions based on full membership.
+ * @param groups - Document groups in their saved order.
+ * @param objects - All derived rows in document order.
+ * @param visible - Filtered rows in the current sort order.
+ * @param sort - Current sort mode.
+ * @param ungroupedName - Localized label for objects outside a group.
+ * @returns Display sections with visible rows and full issue counts.
+ */
+export function groupBrowserObjects(
+  groups: NodeGroup[],
+  objects: BrowserObject[],
+  visible: BrowserObject[],
+  sort: NonNullable<BrowserFilterOptions['sort']>,
+  ungroupedName: string,
+) {
+  const assigned = new Set(groups.flatMap(group => group.nodeIds))
+  const issueIds = objects.filter(object => object.hasIssue).map(object => object.id)
+  return [
+    ...groups.map(group => ({
+      ...group,
+      issues: issueIds.filter(id => group.nodeIds.includes(id)).length,
+      members: visible
+        .filter(object => group.nodeIds.includes(object.id))
+        .sort((a, b) =>
+          sort === 'document' ? group.nodeIds.indexOf(a.id) - group.nodeIds.indexOf(b.id) : 0,
+        ),
+    })),
+    {
+      id: '',
+      name: ungroupedName,
+      nodeIds: objects.filter(object => !assigned.has(object.id)).map(object => object.id),
+      issues: issueIds.filter(id => !assigned.has(id)).length,
+      members: visible.filter(object => !assigned.has(object.id)),
+    },
+  ]
 }

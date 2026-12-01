@@ -10,9 +10,12 @@ import {
   required,
 } from '../../../../tests/helpers/reactDom'
 import { useCanvasStore } from '../canvas.store'
+import { deriveBrowserObjects } from '../objectBrowser'
 import { ObjectBrowser } from './ObjectBrowser'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
+
+vi.mock('../objectBrowser', { spy: true })
 
 vi.mock('@/common/i18n', () => ({
   /**
@@ -132,6 +135,35 @@ afterEach(() => {
     useRecipeStore.setState(initial.recipes, true)
     useGlobalResourceTable.setState(initial.registry, true)
   })
+})
+
+it('reuses object rows for position-only batches and updates for selection and payload changes', () => {
+  vi.mocked(deriveBrowserObjects).mockClear()
+  render()
+  const canvas = useCanvasStore.getState()
+  const row = required<HTMLButtonElement>('button[aria-pressed]')
+  for (let x = 1; x <= 30; x++) {
+    act(() => canvas.applyNodeChanges([{ id: 'a', type: 'position', position: { x, y: 0 } }]))
+  }
+  expect(useCanvasStore.getState().nodes[0]?.position.x).toBe(30)
+  expect(deriveBrowserObjects).toHaveBeenCalledOnce()
+  expect(required('button[aria-pressed]')).toBe(row)
+  expect(row.getAttribute('aria-pressed')).toBe('true')
+
+  act(() => canvas.applyNodeChanges([{ id: 'a', type: 'select', selected: false }]))
+  expect(row.getAttribute('aria-pressed')).toBe('false')
+  act(() =>
+    canvas.setNodes(
+      useCanvasStore
+        .getState()
+        .nodes.map(node =>
+          node.type === 'sourceNode'
+            ? { ...node, data: { ...node.data, label: 'Updated source' } }
+            : node,
+        ),
+    ),
+  )
+  expect(row.textContent).toContain('Updated source')
 })
 
 it('retains an inline create name until the guarded command actually succeeds', async () => {

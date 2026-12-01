@@ -1,10 +1,15 @@
-import { useState, type ComponentProps } from 'react'
+import { memo, useEffect, useLayoutEffect, useRef, useState, type ComponentProps } from 'react'
 import { Icon } from '@/common/components/Icon'
 import { useTranslation } from '@/common/i18n'
 import { ObjectBrowser } from '@/features/canvas/components/ObjectBrowser'
-import { RecipeLibraryPanel } from '@/features/recipe-library/RecipeLibraryPanel'
+import type { RecipeLibraryPanel } from '@/features/recipe-library/RecipeLibraryPanel'
 import { PanelTabs } from './PanelTabs'
 import styles from './Workspace.module.css'
+
+const PersistentObjectBrowser = memo(ObjectBrowser)
+
+/** Keep interaction capabilities current without rerendering the table on parent movement. */
+type ObjectActions = Omit<ComponentProps<typeof ObjectBrowser>, 'canReturn'>
 
 /** Borrow pane actions while keeping visibility and document reset independent. */
 interface WorkspaceBrowserProps
@@ -17,11 +22,12 @@ interface WorkspaceBrowserProps
 
 /** Compose the persistent browser panes with document-scoped object filters.
  * @param props - Visibility, document generation and application-owned browser actions.
- * @param props.open - Show the mounted sidebar.
+ * @param props.open - Show the sidebar and activate its selected pane.
  * @param props.generation - Reset object filters when the document is replaced.
  * @param props.onClose - Invoke the workspace sidebar action.
  * @param props.onInstantiate - Commit the reviewed library plan through the application.
  * @param props.getPosition - Read the current insertion origin at preview time.
+ * @param props.canReturn - Whether object navigation has a previous view.
  * @returns The workspace sidebar with its local tab selection.
  */
 export function WorkspaceBrowser({
@@ -30,10 +36,47 @@ export function WorkspaceBrowser({
   onClose,
   onInstantiate,
   getPosition,
+  canReturn,
   ...objectActions
 }: WorkspaceBrowserProps) {
   const { t } = useTranslation()
   const [tab, setTab] = useState<'production' | 'recipes'>('production')
+  const [visited, setVisited] = useState({ production: false, recipes: false })
+  const [library, setLibrary] = useState<typeof RecipeLibraryPanel | 'failed'>()
+  const [loadAttempt, retryLoad] = useState(0)
+
+  const latestActions = useRef(objectActions)
+  const [browserActions] = useState<ObjectActions>(() => ({
+    onGroup: (action, onApplied) => latestActions.current.onGroup(action, onApplied),
+    onSelectMany: ids => latestActions.current.onSelectMany(ids),
+    onLocateMany: ids => latestActions.current.onLocateMany(ids),
+    onSelect: id => latestActions.current.onSelect(id),
+    onLocate: id => latestActions.current.onLocate(id),
+    onReturn: () => latestActions.current.onReturn(),
+  }))
+  useLayoutEffect(() => {
+    latestActions.current = objectActions
+  }, [objectActions])
+
+  // Latch the first visible activation so hiding a pane preserves its state and work.
+  if (open && !visited[tab]) setVisited({ ...visited, [tab]: true })
+  useEffect(() => {
+    if (!visited.recipes) return
+    let active = true
+    void import('@/features/recipe-library/RecipeLibraryPanel').then(
+      module => {
+        if (active) setLibrary(() => module.RecipeLibraryPanel)
+      },
+      () => {
+        if (active) setLibrary('failed')
+      },
+    )
+    return () => {
+      active = false
+    }
+  }, [visited.recipes, loadAttempt])
+
+  const Library = typeof library === 'function' ? library : null
   return (
     <aside className={styles.sidebar} hidden={!open} aria-label={t('workspace.objects')}>
       <PanelTabs
@@ -58,7 +101,9 @@ export function WorkspaceBrowser({
         id="workspace-browser-panel-production"
         aria-labelledby="workspace-browser-tab-production"
       >
-        <ObjectBrowser key={generation} {...objectActions} />
+        {visited.production && (
+          <PersistentObjectBrowser key={generation} {...browserActions} canReturn={canReturn} />
+        )}
       </div>
       <div
         className={styles.browserBody}
@@ -67,7 +112,28 @@ export function WorkspaceBrowser({
         id="workspace-browser-panel-recipes"
         aria-labelledby="workspace-browser-tab-recipes"
       >
-        <RecipeLibraryPanel onInstantiate={onInstantiate} getPosition={getPosition} />
+        {Library && <Library onInstantiate={onInstantiate} getPosition={getPosition} />}
+        {visited.recipes &&
+          !Library &&
+          (library === 'failed' ? (
+            <div>
+              <p role="alert">
+                {t(loadAttempt > 0 ? 'library.panelLoadFailedAgain' : 'library.panelLoadFailed')}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setLibrary(undefined)
+                  retryLoad(attempt => attempt + 1)
+                  document.getElementById('workspace-browser-tab-recipes')?.focus()
+                }}
+              >
+                {t('library.retryPanelLoad')}
+              </button>
+            </div>
+          ) : (
+            <p role="status">{t('library.panelLoading')}</p>
+          ))}
       </div>
     </aside>
   )

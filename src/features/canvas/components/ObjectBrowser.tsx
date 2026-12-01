@@ -8,7 +8,13 @@ import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
 import { useCanvasStore } from '../canvas.store'
-import { deriveBrowserObjects, filterBrowserObjects, type BrowserObject } from '../objectBrowser'
+import { selectNonGeometryNodes } from '../flowNodeAdapter'
+import {
+  deriveBrowserObjects,
+  filterBrowserObjects,
+  groupBrowserObjects,
+  type BrowserObject,
+} from '../objectBrowser'
 import styles from './ObjectBrowser.module.css'
 
 const typeLabels = {
@@ -51,7 +57,7 @@ export function ObjectBrowser({
   canReturn,
 }: ObjectBrowserProps) {
   const { t } = useTranslation()
-  const nodes = useCanvasStore(state => state.nodes)
+  const nodes = useCanvasStore(selectNonGeometryNodes)
   const edges = useCanvasStore(state => state.edges)
   const issues = useCanvasStore(state => state.calculationIssues)
   const diagnostics = useCanvasStore(state => state.diagnosticReport)
@@ -145,24 +151,15 @@ export function ObjectBrowser({
   const filtering = Boolean(query.trim() || kind !== 'all' || resourceId || status !== 'all')
   const currentOperationEvidence =
     acceptedResult !== null && (calculationStatus === 'success' || calculationStatus === 'feasible')
-  const selected = new Set(nodes.filter(node => node.selected).map(node => node.id))
-  const assigned = new Set(groups.flatMap(group => group.nodeIds))
-  const sections = [
-    ...groups.map(group => ({
-      ...group,
-      members: visible
-        .filter(object => group.nodeIds.includes(object.id))
-        .sort((a, b) =>
-          sort === 'document' ? group.nodeIds.indexOf(a.id) - group.nodeIds.indexOf(b.id) : 0,
-        ),
-    })),
-    {
-      id: '',
-      name: t('workspace.ungrouped'),
-      nodeIds: objects.filter(object => !assigned.has(object.id)).map(object => object.id),
-      members: visible.filter(object => !assigned.has(object.id)),
-    },
-  ]
+  const selected = useMemo(
+    () => new Set(nodes.filter(node => node.selected).map(node => node.id)),
+    [nodes],
+  )
+  const ungroupedName = t('workspace.ungrouped')
+  const sections = useMemo(
+    () => groupBrowserObjects(groups, objects, visible, sort, ungroupedName),
+    [groups, objects, sort, ungroupedName, visible],
+  )
   return (
     <section className={styles.browser} aria-label={t('workspace.objects')}>
       <div className={styles.toolbar}>
@@ -372,9 +369,7 @@ export function ObjectBrowser({
               <p className={styles.count}>
                 {t('workspace.groupSummary', {
                   count: section.nodeIds.length,
-                  issues: objects.filter(
-                    object => section.nodeIds.includes(object.id) && object.hasIssue,
-                  ).length,
+                  issues: section.issues,
                 })}
               </p>
               {section.id && (
