@@ -12,6 +12,7 @@ import {
 } from '@/common/schemas/network.schema'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { normalizeGraph } from '../graphDocument'
+import { applyGraphNodeChanges, applyGraphPositionChanges } from '../flowNodeAdapter'
 import { normalizeCanvasNode, parseCanvasNode } from '../canvas.validators'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import type { CanvasStore } from '../canvas.store.types'
@@ -108,6 +109,19 @@ export const createDocumentSlice: StateCreator<CanvasStore, [], [], DocumentSlic
         networkConfiguration: { ...state.networkConfiguration, ports, machines },
       }
     }),
+  /**
+   * Update live geometry directly when membership and payloads are unchanged.
+   * @param changes - Renderer change batch.
+   */
+  applyNodeChanges: changes => {
+    const state = get()
+    const nodes = applyGraphPositionChanges(changes, state.nodes)
+    if (nodes === undefined) {
+      state.setNodes(applyGraphNodeChanges(changes, state.nodes))
+    } else if (nodes !== state.nodes) {
+      set({ nodes })
+    }
+  },
   /**
    * Replace the complete edge collection.
    * @param edges - Complete replacement edge collection.

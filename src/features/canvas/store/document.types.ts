@@ -1,5 +1,5 @@
 import type { GraphNode as Node, GraphNodeOf } from '@/common/types/graphNode'
-import type { Edge } from 'reactflow'
+import type { Edge, NodeChange } from 'reactflow'
 import type { RecipeNodeData } from '@/common/types/recipe'
 import type { NetworkConfiguration } from '@/common/schemas/network.schema'
 import type { NodeGroup } from '../nodeGroups'
@@ -18,6 +18,8 @@ export type DocumentSlice = {
   edges: Edge[]
   /** Replace all nodes on the canvas. */
   setNodes: (nodes: Node[]) => void
+  /** Apply a renderer change batch against the latest canvas nodes. */
+  applyNodeChanges: (changes: NodeChange[]) => void
   /** Replace all edges on the canvas. */
   setEdges: (edges: Edge[]) => void
   /** Append an edge using React Flow's connection deduplication rules. */

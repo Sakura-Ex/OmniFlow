@@ -3,6 +3,7 @@ import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { useCallback } from 'react'
 import type { RefObject } from 'react'
+import { publishGraphRefs } from '@/common/utils/graphRefs'
 import type { Edge } from 'reactflow'
 import type { GraphNode as Node } from '@/common/types/graphNode'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
@@ -12,6 +13,7 @@ import { computeAutoFillEndpoints } from '@/features/calculation/autoFillEndpoin
 type UseNodeOperationsParams = {
   nodesRef: RefObject<Node[]>
   edgesRef: RefObject<Edge[]>
+  syncGraphRefsFromStore?: () => void
   setNodes: (nodes: Node[]) => void
   setEdges: (edges: Edge[]) => void
   takeSnapshot: () => void
@@ -33,6 +35,7 @@ function makeId() {
  * @param root0 - Hook parameters.
  * @param root0.nodesRef - Mutable ref holding the current node array.
  * @param root0.edgesRef - Mutable ref holding the current edge array.
+ * @param root0.syncGraphRefsFromStore - Read the owner's published arrays when using store-backed refs.
  * @param root0.setNodes - State setter for nodes.
  * @param root0.setEdges - State setter for edges.
  * @param root0.takeSnapshot - Pushes the current state onto the undo stack.
@@ -46,6 +49,7 @@ function makeId() {
 export function useNodeOperations({
   nodesRef,
   edgesRef,
+  syncGraphRefsFromStore,
   setNodes,
   setEdges,
   takeSnapshot,
@@ -99,12 +103,16 @@ export function useNodeOperations({
       setNodes(nextNodes)
       setNetworkConfiguration(configuration)
       setEdges(nextEdges)
-      nodesRef.current = nextNodes
-      edgesRef.current = nextEdges
+      publishGraphRefs(
+        { nodesRef, edgesRef },
+        { nodes: nextNodes, edges: nextEdges },
+        syncGraphRefsFromStore,
+      )
     },
     [
       nodesRef,
       edgesRef,
+      syncGraphRefsFromStore,
       setNodes,
       setEdges,
       takeSnapshot,

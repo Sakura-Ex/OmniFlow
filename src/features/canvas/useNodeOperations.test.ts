@@ -11,6 +11,7 @@ import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import * as endpointComputation from '@/features/calculation/autoFillEndpoints'
+import { useCanvasGraphRefs } from './hooks/useCanvasState'
 import { useNodeOperations } from '@/features/recipe/hooks/useNodeOperations'
 
 const original = {
@@ -52,22 +53,19 @@ const recipe = (id: string): RecipeNodeData => ({
 })
 
 /**
- * Prepare controlled node refs and mount the hook harness.
+ * Seed the canvas store and mount the hook harness.
  * @returns The mounted hook harness, controlled refs, and last committed actions.
  */
 const setup = () => {
-  const nodesRef = {
-    current: ['first', 'second', 'unselected'].map(id => ({
-      id,
-      type: 'recipeNode',
-      selected: id !== 'unselected',
-      position: { x: 0, y: 0 },
-      data: {},
-    })) as Node[],
-  }
-  const edgesRef = { current: [] as Edge[] }
-  for (const node of nodesRef.current) useRecipeStore.getState().setRecipe(node.id, recipe(node.id))
-  useCanvasStore.getState().setNodes(nodesRef.current)
+  const nodes: Node[] = ['first', 'second', 'unselected'].map(id => ({
+    id,
+    type: 'recipeNode',
+    selected: id !== 'unselected',
+    position: { x: 0, y: 0 },
+    data: {},
+  }))
+  for (const node of nodes) useRecipeStore.getState().setRecipe(node.id, recipe(node.id))
+  useCanvasStore.getState().setNodes(nodes)
   /**
    * Apply the requested node update to the real canvas store.
    * @param nodes - Replacement canvas nodes.
@@ -86,14 +84,12 @@ const setup = () => {
    */
   const takeSnapshot = vi.fn(() =>
     structuredClone({
-      nodes: nodesRef.current,
-      edges: edgesRef.current,
+      nodes: useCanvasStore.getState().nodes,
+      edges: useCanvasStore.getState().edges,
       configuration: useCanvasStore.getState().networkConfiguration,
     }),
   )
   const params = {
-    nodesRef,
-    edgesRef,
     setNodes,
     setEdges,
     takeSnapshot,
@@ -101,14 +97,17 @@ const setup = () => {
     lastSystemOutputs: {},
   }
   let operations: ReturnType<typeof useNodeOperations> | undefined
+  let graph: ReturnType<typeof useCanvasGraphRefs> | undefined
   /**
    * Publish the hook’s current actions after React commits.
    * @returns Null because the harness publishes actions without rendering controls.
    */
   const Harness = () => {
-    const current = useNodeOperations(params)
+    const refs = useCanvasGraphRefs()
+    const current = useNodeOperations({ ...params, ...refs })
     useLayoutEffect(() => {
       operations = current
+      graph = refs
     })
     return null
   }
@@ -121,8 +120,7 @@ const setup = () => {
     get operations() {
       return fixtureValue(operations)
     },
-    nodesRef,
-    edgesRef,
+    ...fixtureValue(graph),
     setNodes,
     setEdges,
     takeSnapshot,
@@ -201,12 +199,11 @@ it('uses live policies, units, recipes and refs across consecutive fills before 
       ...recipe('first'),
       outputs: [{ portId: 'new-out', category: 'item', id: 'new-plate', amount: 2 }],
     })
-    action.nodesRef.current = action.nodesRef.current.map(node => ({
-      ...node,
-      selected: node.id === 'first',
-      position: { x: 600, y: 300 },
-    }))
-    useCanvasStore.getState().setNodes(action.nodesRef.current)
+    const { applyNodeChanges, setSelection } = useCanvasStore.getState()
+    setSelection({ type: 'explicit', nodeIds: ['first'], edgeIds: [] })
+    applyNodeChanges([
+      { type: 'position', id: 'first', position: { x: 600, y: 300 }, dragging: true },
+    ])
     action.operations.handleAutoFillSelected()
     action.operations.handleAutoFillSelected()
     action.operations.autoFillEndpoints('second')
@@ -223,6 +220,10 @@ it('uses live policies, units, recipes and refs across consecutive fills before 
     position: { x: 900, y: 300 },
     data: { ports: [{ id: 'new-plate' }] },
   })
+  expect(useCanvasStore.getState().nodes.find(node => node.id === 'first')?.position).toEqual({
+    x: 600,
+    y: 300,
+  })
   expect(useCanvasStore.getState().networkConfiguration.ports[boundary]?.boundary).toEqual({
     kind: 'source',
     capacity: 1,
@@ -230,8 +231,8 @@ it('uses live policies, units, recipes and refs across consecutive fills before 
   expect(Object.keys(useCanvasStore.getState().networkConfiguration.ports)).toHaveLength(4)
   expect(action.setNodes).toHaveBeenLastCalledWith(action.nodesRef.current)
   expect(action.setEdges).toHaveBeenLastCalledWith(action.edgesRef.current)
-  expect(action.nodesRef.current).toEqual(useCanvasStore.getState().nodes)
-  expect(action.edgesRef.current).toEqual(useCanvasStore.getState().edges)
+  expect(action.nodesRef.current).toBe(useCanvasStore.getState().nodes)
+  expect(action.edgesRef.current).toBe(useCanvasStore.getState().edges)
   expect(compute).toHaveBeenCalledWith(
     expect.objectContaining({
       environment: useSettingsStore.getState().units,

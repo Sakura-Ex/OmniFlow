@@ -1,4 +1,3 @@
-import { applyGraphNodeChanges } from '../flowNodeAdapter'
 import { configureEndpointPorts } from '@/features/calculation/endpointConfiguration'
 import {
   emptyNetworkConfiguration,
@@ -9,9 +8,30 @@ import type { UnitSnapshot } from '@/common/types/units'
 import { normalizeGraph } from '@/features/canvas/graphDocument'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useLayoutEffect, useRef, useCallback } from 'react'
-import { applyEdgeChanges, type Edge, type NodeChange, type EdgeChange } from 'reactflow'
+import { applyEdgeChanges, type Edge, type EdgeChange } from 'reactflow'
 import type { GraphNode as Node } from '@/common/types/graphNode'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
+import type { CanvasStore } from '../canvas.store.types'
+
+/** Keep imperative graph readers current during the same event as a store write.
+ * @returns Stable refs updated synchronously by the graph owner.
+ */
+export function useCanvasGraphRefs() {
+  const nodesRef = useRef<Node[]>([])
+  const edgesRef = useRef<Edge[]>([])
+  /** Mirror the graph published by the owner, including setter-side projection.
+   * @param state - Store notification state, or the current graph when a command finishes.
+   */
+  const syncGraphRefsFromStore = useCallback((state: CanvasStore = useCanvasStore.getState()) => {
+    nodesRef.current = state.nodes
+    edgesRef.current = state.edges
+  }, [])
+  useLayoutEffect(() => {
+    syncGraphRefsFromStore()
+    return useCanvasStore.subscribe(syncGraphRefsFromStore)
+  }, [syncGraphRefsFromStore])
+  return { nodesRef, edgesRef, syncGraphRefsFromStore }
+}
 
 /**
  * Manages React Flow node/edge state and synchronises it with the canvas store.
@@ -33,16 +53,11 @@ export function useCanvasState(
   const nodes = useCanvasStore(s => s.nodes)
   const edges = useCanvasStore(s => s.edges)
   const setNodes = useCanvasStore(s => s.setNodes)
+  const onNodesChange = useCanvasStore(s => s.applyNodeChanges)
   const setEdges = useCanvasStore(s => s.setEdges)
   const setNetworkConfiguration = useCanvasStore(s => s.setNetworkConfiguration)
 
-  const nodesRef = useRef(nodes.length > 0 ? nodes : initialNodes)
-  const edgesRef = useRef(edges.length > 0 ? edges : initialEdges)
-
-  useLayoutEffect(() => {
-    nodesRef.current = nodes
-    edgesRef.current = edges
-  }, [nodes, edges])
+  const { nodesRef, edgesRef, syncGraphRefsFromStore } = useCanvasGraphRefs()
 
   const initRef = useRef(false)
   useLayoutEffect(() => {
@@ -59,8 +74,6 @@ export function useCanvasState(
         initialConfiguration ?? emptyNetworkConfiguration(),
       ),
     )
-    nodesRef.current = graph.nodes
-    edgesRef.current = graph.edges
     initRef.current = true
   }, [
     initialNodes,
@@ -73,17 +86,6 @@ export function useCanvasState(
   ])
 
   /**
-   * Apply React Flow node changes to the latest canvas nodes.
-   * @param changes - Node change batch from React Flow.
-   */
-  const onNodesChange = useCallback(
-    (changes: NodeChange[]) => {
-      setNodes(applyGraphNodeChanges(changes, nodesRef.current))
-    },
-    [setNodes],
-  )
-
-  /**
    * Apply React Flow edge changes to the latest canvas edges.
    * @param changes - Edge change batch from React Flow.
    */
@@ -91,7 +93,7 @@ export function useCanvasState(
     (changes: EdgeChange[]) => {
       setEdges(applyEdgeChanges(changes, edgesRef.current))
     },
-    [setEdges],
+    [edgesRef, setEdges],
   )
 
   return {
@@ -103,5 +105,6 @@ export function useCanvasState(
     onEdgesChange,
     nodesRef,
     edgesRef,
+    syncGraphRefsFromStore,
   }
 }
