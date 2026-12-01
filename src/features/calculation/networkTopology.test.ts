@@ -127,6 +127,35 @@ describe('current-document network inspection', () => {
     )
   })
 
+  it('checks dimensions across nodes after excluding ports with invalid policies', () => {
+    const input = fixture()
+    const source = fixtureValue(endpointNode(input.nodes[1]).data.ports[0])
+    source.unit = [{ baseUnitId: 'g', exponent: 1 }]
+    const sourceKey = portKey('s', 's')
+    const inputKey = portKey('r', 'in')
+    const inspected = inspectNetworkTopology(input)
+    expect(inspected.validEdges.map(edge => edge.id)).toEqual(['a', 'b'])
+    expect(
+      inspected.issues
+        .filter(issue => issue.message === 'Incompatible resource units')
+        .map(issue => issue.portKey),
+    ).toEqual(expect.arrayContaining([sourceKey, inputKey]))
+
+    fixtureValue(input.configuration.ports[sourceKey]).scopeId = ''
+    const excluded = inspectNetworkTopology(input)
+    expect(excluded.netByPort.has(sourceKey)).toBe(false)
+    expect(excluded.validEdges.map(edge => edge.id)).toEqual(['b'])
+    expect(excluded.issues).toContainEqual(
+      expect.objectContaining({
+        kind: 'configuration',
+        portKey: sourceKey,
+      }),
+    )
+    expect(excluded.issues.some(issue => issue.message === 'Incompatible resource units')).toBe(
+      false,
+    )
+  })
+
   it('reports an invalid environment as incomplete inspection rather than throwing', () => {
     const input = fixture()
     input.environment = {

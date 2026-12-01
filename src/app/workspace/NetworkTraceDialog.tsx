@@ -48,18 +48,26 @@ export function NetworkTraceDialog({ mode, includeGlobalBus, viewport, request, 
   const setSelection = useCanvasStore(state => state.setSelection)
   const { ref: dialog, onCancel } = useModalDialog({ onRequestClose: onClose })
   const [input, setInput] = useState(() => captureNetworkInput().input)
-  const [seeds] = useState(() => input.nodes.filter(node => node.selected).map(node => node.id))
+  const { nodes } = input
+  const [seeds] = useState(() => nodes.filter(node => node.selected).map(node => node.id))
   const [start, setStart] = useState(''),
     [end, setEnd] = useState('')
   const [changed, setChanged] = useState(false)
   const [includeBus, setIncludeBus] = useState(includeGlobalBus)
   const topology = useMemo(() => inspectNetworkTopology(input), [input])
+  const nodesById = useMemo(() => {
+    const index = new Map<string, (typeof nodes)[number]>()
+    for (const node of nodes) {
+      if (!index.has(node.id)) index.set(node.id, node)
+    }
+    return index
+  }, [nodes])
   const ready = mode !== 'between' || Boolean(start && end && start !== end)
   const result = ready
     ? traceNetwork(topology, { mode, seeds, start, end, includeGlobalBus: includeBus })
     : null
   const ids = new Set(result?.nodeIds)
-  const members = input.nodes.filter(node => ids.has(node.id))
+  const members = nodes.filter(node => ids.has(node.id))
   const bounds = document.querySelector('.react-flow')?.getBoundingClientRect()
   const scope = traceSelectionScope(members, viewport, bounds ?? { width: 0, height: 0 })
   /**
@@ -68,7 +76,7 @@ export function NetworkTraceDialog({ mode, includeGlobalBus, viewport, request, 
    * @returns Node label with the context provided by its recipe or endpoint resources.
    */
   const name = (id: string) => {
-    const node = input.nodes.find(node => node.id === id)
+    const node = nodesById.get(id)
     const resources =
       node?.type === 'sourceNode' || node?.type === 'targetNode' ? node.data.ports : undefined
     return (
@@ -78,6 +86,7 @@ export function NetworkTraceDialog({ mode, includeGlobalBus, viewport, request, 
       id
     )
   }
+  const endpoints = mode === 'between' ? seeds.filter(id => nodesById.has(id)) : []
   /**
    * Apply the trace result as the current selection after draft authorization.
    * @returns {void}
@@ -108,26 +117,22 @@ export function NetworkTraceDialog({ mode, includeGlobalBus, viewport, request, 
             {t('workspace.source')}
             <select value={start} onChange={event => setStart(event.target.value)}>
               <option value="">{t('trace.chooseEndpoint')}</option>
-              {seeds
-                .filter(id => input.nodes.some(node => node.id === id))
-                .map(id => (
-                  <option key={id} value={id} disabled={id === end}>
-                    {name(id)} · {id}
-                  </option>
-                ))}
+              {endpoints.map(id => (
+                <option key={id} value={id} disabled={id === end}>
+                  {name(id)} · {id}
+                </option>
+              ))}
             </select>
           </label>
           <label>
             {t('workspace.target')}
             <select value={end} onChange={event => setEnd(event.target.value)}>
               <option value="">{t('trace.chooseEndpoint')}</option>
-              {seeds
-                .filter(id => input.nodes.some(node => node.id === id))
-                .map(id => (
-                  <option key={id} value={id} disabled={id === start}>
-                    {name(id)} · {id}
-                  </option>
-                ))}
+              {endpoints.map(id => (
+                <option key={id} value={id} disabled={id === start}>
+                  {name(id)} · {id}
+                </option>
+              ))}
             </select>
           </label>
         </div>

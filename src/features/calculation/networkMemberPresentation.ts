@@ -10,7 +10,7 @@ import type { NetworkMember } from './networkOverview'
  * @returns Formatters for flow rates and non-flow quantities, with unknown values explicit.
  */
 export function networkMemberFormatters(member: NetworkMember, environment: UnitSnapshot) {
-  const units = new UnitSystem(environment)
+  const units = UnitSystem.from(environment)
   const expression =
     member.port.displayUnit ??
     member.port.unit ??

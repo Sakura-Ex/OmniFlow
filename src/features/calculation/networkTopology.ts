@@ -7,7 +7,7 @@ import {
   NetworkConfigurationSchema,
   type NetworkConfiguration,
 } from '@/common/schemas/network.schema'
-import { UnitSystem } from '@/common/units/UnitSystem'
+import { UnitEnvironment } from '@/common/units/UnitSystem'
 import { defaultResourceUnit } from '@/common/units/defaults'
 import { resolveConnection, graphPorts, type GraphPort } from './graphPorts'
 import { portKey } from '@/common/utils/portAddress'
@@ -109,9 +109,9 @@ export interface TopologyInspectionInput {
 export function inspectNetworkTopology(input: TopologyInspectionInput): PortNetworkTopology {
   const ports: GraphPort[] = [],
     issues: TopologyIssue[] = []
-  let units: UnitSystem
+  let environment: UnitEnvironment
   try {
-    units = new UnitSystem(input.environment)
+    environment = new UnitEnvironment(input.environment)
   } catch (error) {
     return {
       netByPort: new Map(),
@@ -122,6 +122,7 @@ export function inspectNetworkTopology(input: TopologyInspectionInput): PortNetw
       ],
     }
   }
+  const { units } = environment
   const counts = new Map<string, number>()
   for (const node of input.nodes) counts.set(node.id, (counts.get(node.id) ?? 0) + 1)
   for (const node of input.nodes) {
@@ -129,7 +130,7 @@ export function inspectNetworkTopology(input: TopologyInspectionInput): PortNetw
       if (counts.get(node.id) !== 1) throw new Error('Duplicate node identity')
       if (!['recipeNode', 'sourceNode', 'targetNode', 'splitterNode'].includes(node.type))
         throw new Error('Unsupported node type')
-      const resolved = graphPorts([node], input.recipes, input.environment, input.configuration)
+      const resolved = graphPorts([node], input.recipes, environment, input.configuration)
       if (new Set(resolved.map(port => port.portId)).size !== resolved.length)
         throw new Error('Duplicate port identity')
       ports.push(...resolved)
@@ -174,11 +175,10 @@ export function inspectNetworkTopology(input: TopologyInspectionInput): PortNetw
         })
       const expression = port.port.unit ?? defaultResourceUnit(port.port.category, port.port.id)
       const kind = configuration.ports[key]?.semantics.kind ?? 'flow'
-      const dimension = units.registry.normalize(
+      const dimension =
         kind === 'flow'
-          ? units.rateQuantity(1, expression, 'rate_per_sec', 1).unit.expression
-          : expression,
-      ).dimensions
+          ? units.rateQuantity(1, expression, 'rate_per_sec', 1).unit.dimensions
+          : units.registry.normalize(expression).dimensions
       const signature = JSON.stringify(
         Object.entries(dimension).sort(([a], [b]) => a.localeCompare(b)),
       )

@@ -5,7 +5,7 @@ import {
   type LPResponse,
 } from '@/common/types/lp'
 import type { CompiledNetwork, ModelOrigin } from './networkCompiler'
-import { UnitSystem } from '@/common/units/UnitSystem'
+import { createDiagnosticPresentation } from './diagnosticPresentation'
 
 /** A hypothetical relaxation is evidence of a conflict, never an operating plan. */
 interface DiagnosticIssue {
@@ -59,41 +59,6 @@ const assumptions = [
   '可能存在多个冲突或同样代价的解释；这不是唯一原因或最小冲突集合，也不是可运行方案。',
 ]
 
-/** Locate a row through explicit port evidence.
- * @param model - Original compiled network.
- * @param origin - Constraint evidence.
- * @returns Node and port identities for UI navigation.
- */
-function location(model: CompiledNetwork, origin: ModelOrigin) {
-  return {
-    nodeIds: [
-      ...new Set([
-        ...(origin.nodeId ? [origin.nodeId] : []),
-        ...model.ports.filter(port => origin.portKeys.includes(port.key)).map(port => port.nodeId),
-      ]),
-    ],
-    portKeys: origin.portKeys,
-  }
-}
-
-/** Label a deficit in the same canonical unit as its constraint coefficients.
- * @param model - Immutable compiled model used for this diagnostic run.
- * @param origin - Original conservation or capacity row.
- * @returns Resource identity and the compiled flow or capacity unit when evidence exists.
- */
-function constraintLabels(model: CompiledNetwork, origin: ModelOrigin) {
-  if (origin.kind === 'operation') return {}
-  const net = model.nets.find(item => item.id === origin.netId)
-  const port = model.ports.find(item =>
-    net ? item.netId === net.id : origin.portKeys.includes(item.key),
-  )
-  const unit = origin.unit && origin.unit !== 'operating_equivalent' ? origin.unit : port?.unit
-  return {
-    resourceId: net?.resourceId ?? port?.resourceId,
-    unitLabel: unit ? new UnitSystem(model.environment).expression(unit).toString() : undefined,
-  }
-}
-
 /** Build a bounded elastic LP without relaxing unknown rows, ratios, state or variable bounds.
  * @param model - Original compiled network.
  * @param requestId - Unique diagnostic request identity.
@@ -122,6 +87,18 @@ export function buildDiagnosticModel(
     },
   ]
   const relaxations: Relaxation[] = []
+  const allowed = allowedRowIds && new Set(allowedRowIds)
+  const portsByKey = new Map<string, CompiledNetwork['ports']>()
+  for (const port of model.ports) {
+    const members = portsByKey.get(port.key)
+    if (members) members.push(port)
+    else portsByKey.set(port.key, [port])
+  }
+  const sourceNets = new Set(
+    model.provenance.variables
+      .filter(origin => origin.kind === 'source')
+      .map(origin => origin.netId),
+  )
   for (const name of ['equalities', 'inequalities'] as const) {
     const rows = request[name]
     const scales = rows.rhs.map(Math.abs)
@@ -130,7 +107,7 @@ export function buildDiagnosticModel(
     })
     rows.row_ids.forEach((rowId, row) => {
       const origin = model.provenance.rows[rowId]
-      if (allowedRowIds && !allowedRowIds.includes(rowId)) return
+      if (allowed && !allowed.has(rowId)) return
       if (
         !origin ||
         (name === 'equalities' ? origin.kind !== 'conservation' : origin.kind !== 'capacity')
@@ -150,7 +127,7 @@ export function buildDiagnosticModel(
         relaxations.push({ col, rowId, scale, kind, origin })
       }
       if (name === 'equalities') {
-        const members = model.ports.filter(port => origin.portKeys.includes(port.key))
+        const members = origin.portKeys.flatMap(key => portsByKey.get(key) ?? [])
         const hasRecipeOutput = members.some(
           port =>
             port.direction === 'output' &&
@@ -161,10 +138,7 @@ export function buildDiagnosticModel(
                   model.provenance.variables[port.variable].kind,
                 ))),
         )
-        const hasSource = model.provenance.variables.some(
-          item => item.kind === 'source' && item.netId === origin.netId,
-        )
-        if (hasSource) append('missing_supply', 1)
+        if (sourceNets.has(origin.netId)) append('missing_supply', 1)
         if (hasRecipeOutput) append('missing_outlet', -1)
       } else append('capacity_shortfall', -1)
     })
@@ -235,6 +209,7 @@ export async function runNetworkDiagnostics(
       solution.variable_ids.some((id, index) => id !== diagnostic.request.variables[index]?.id)
     )
       return report('unavailable', '诊断变量身份不匹配。')
+    const present = createDiagnosticPresentation(model)
     const issues = diagnostic.relaxations.flatMap(item => {
       const value = solution.values[item.col]
       if (value <= 1e-7) return []
@@ -245,8 +220,7 @@ export async function runNetworkDiagnostics(
           amount: value * item.scale,
           scale: item.scale,
           netId: item.origin.netId,
-          ...location(model, item.origin),
-          ...constraintLabels(model, item.origin),
+          ...present(item.origin),
         },
       ]
     })
@@ -270,6 +244,7 @@ export async function runNetworkDiagnostics(
 export function explainActiveLimits(model: CompiledNetwork, response: LPResponse): ActiveLimit[] {
   const evidence = response.solution?.feasibility
   if (!evidence) return []
+  const present = createDiagnosticPresentation(model)
   const rows = evidence.row_residuals.flatMap(row => {
     const origin = model.provenance.rows[row.row_id]
     if (origin?.kind !== 'capacity' || row.slack === null) return []
@@ -279,20 +254,23 @@ export function explainActiveLimits(model: CompiledNetwork, response: LPResponse
         kind: origin.kind,
         slack: row.slack,
         atLimit: row.slack <= row.tolerance,
-        ...location(model, origin),
-        ...constraintLabels(model, origin),
+        ...present(origin),
         benefit: 'unknown' as const,
       },
     ]
   })
+  let firstOrigins: Map<string, ModelOrigin | undefined> | undefined
   const bounds = evidence.bound_slacks.flatMap(bound => {
-    const index = model.request.variables.findIndex(variable => variable.id === bound.variable_id)
-    const origin = model.provenance.variables[index]
-    if (
-      !origin ||
-      bound.upper_slack === null ||
-      !['operation', 'source', 'splitter', 'delivery', 'spill'].includes(origin.kind)
-    )
+    if (bound.upper_slack === null) return []
+    if (!firstOrigins) {
+      const origins = new Map<string, ModelOrigin | undefined>()
+      model.request.variables.forEach(({ id }, index) => {
+        if (!origins.has(id)) origins.set(id, model.provenance.variables[index])
+      })
+      firstOrigins = origins
+    }
+    const origin = firstOrigins.get(bound.variable_id)
+    if (!origin || !['operation', 'source', 'splitter', 'delivery', 'spill'].includes(origin.kind))
       return []
     return [
       {
@@ -300,8 +278,7 @@ export function explainActiveLimits(model: CompiledNetwork, response: LPResponse
         kind: origin.kind,
         slack: bound.upper_slack,
         atLimit: bound.upper_slack <= bound.tolerance,
-        ...location(model, origin),
-        ...constraintLabels(model, origin),
+        ...present(origin),
         benefit: 'unknown' as const,
       },
     ]

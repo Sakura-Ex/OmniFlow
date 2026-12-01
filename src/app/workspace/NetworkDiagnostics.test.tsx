@@ -24,6 +24,80 @@ const portId = '端口-success'
 const canonical = `Edge ${edgeId}: Missing input port: ${nodeId}/${portId}`
 const chinese = `连线 ${edgeId}：缺少输入端口：${nodeId}/${portId}`
 
+it('keeps trace endpoint and member order and drops a missing seed after refresh', () => {
+  const port = { category: 'item', id: 'ore', amount: 1 }
+  const setSelection = vi.fn(initialCanvas.setSelection)
+  useCanvasStore.setState({
+    nodes: [
+      {
+        id: 'z-source',
+        type: 'sourceNode',
+        selected: true,
+        position: { x: 0, y: 0 },
+        data: { label: 'Mine', ports: [{ ...port, portId: 'out' }] },
+      },
+      {
+        id: 'a-target',
+        type: 'targetNode',
+        selected: true,
+        position: { x: 100, y: 0 },
+        data: { ports: [{ ...port, portId: 'in' }] },
+      },
+    ],
+    edges: [
+      {
+        id: 'route',
+        source: 'z-source',
+        target: 'a-target',
+        sourceHandle: 'out',
+        targetHandle: 'in',
+      },
+    ],
+    setSelection,
+  })
+  const onClose = vi.fn()
+  const { host } = mount(
+    <NetworkTraceDialog
+      mode="between"
+      includeGlobalBus={false}
+      viewport={{ x: 0, y: 0, zoom: 1 }}
+      request={action => action()}
+      onClose={onClose}
+    />,
+  )
+  const start = required<HTMLSelectElement>('dialog label:first-child > select')
+  const end = required<HTMLSelectElement>('dialog label:nth-child(2) > select')
+  const labels = ['Mine · z-source', 'ore · a-target']
+  for (const select of [start, end]) {
+    expect(
+      Array.from(select.options)
+        .slice(1)
+        .map(option => option.text),
+    ).toEqual(labels)
+  }
+  act(() => {
+    start.value = 'z-source'
+    start.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  expect(end.options[1]?.disabled).toBe(true)
+  act(() => {
+    end.value = 'a-target'
+    end.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  expect(start.options[2]?.disabled).toBe(true)
+  expect(Array.from(host.querySelectorAll('details li'), item => item.textContent)).toEqual(labels)
+
+  act(() => useCanvasStore.setState(state => ({ nodes: state.nodes.slice(0, 1), edges: [] })))
+  click(button(t('trace.apply')))
+  expect(required('dialog [role=status]').textContent).toBe(t('trace.changed'))
+  for (const select of [start, end]) {
+    expect(Array.from(select.options).map(option => option.value)).toEqual(['', 'z-source'])
+  }
+  expect(button(t('trace.apply')).disabled).toBe(true)
+  expect(setSelection).not.toHaveBeenCalled()
+  expect(onClose).not.toHaveBeenCalled()
+})
+
 it('waits for draft authorization, refreshes a stale trace and closes only after a live selection commit', async () => {
   useCanvasStore.setState({
     nodes: [

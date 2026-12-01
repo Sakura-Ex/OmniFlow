@@ -323,4 +323,84 @@ describe('bounded structured infeasibility diagnostics', () => {
       slack: 7.5,
     })
   })
+
+  it('uses the first request origin and keeps the order of reported bounds', () => {
+    const model = fixture()
+    const response = LPResponseSchema.parse(fixtureValue(responses[0]).response)
+    if (!response.solution) throw new Error('Expected a solved diagnostic fixture')
+    const evidence = response.solution.feasibility
+    const sample = fixtureValue(evidence.bound_slacks[0])
+    model.request.variables = ['first', 'second', 'first', 'no-origin'].map(id => ({
+      id,
+      lower: 0,
+      upper: 1,
+    }))
+    model.provenance.variables = ['first-node', 'second-node', 'duplicate-node'].map(nodeId => ({
+      kind: 'operation',
+      nodeId,
+      portKeys: [],
+    }))
+    evidence.row_residuals = []
+    evidence.bound_slacks = [
+      { ...sample, variable_id: 'second', upper_slack: 1 },
+      { ...sample, variable_id: 'absent', upper_slack: 1 },
+      { ...sample, variable_id: 'no-origin', upper_slack: 1 },
+      { ...sample, variable_id: 'first', upper_slack: null },
+      { ...sample, variable_id: 'first', upper_slack: 0 },
+      { ...sample, variable_id: 'second', upper_slack: 2 },
+    ]
+    expect(
+      explainActiveLimits(model, response).map(({ id, nodeIds, slack }) => ({
+        id,
+        nodeIds,
+        slack,
+      })),
+    ).toEqual([
+      { id: 'second', nodeIds: ['second-node'], slack: 1 },
+      { id: 'first', nodeIds: ['first-node'], slack: 0 },
+      { id: 'second', nodeIds: ['second-node'], slack: 2 },
+    ])
+  })
+
+  it('uses model order for labels and locations before and after indexing', () => {
+    const model = fixture()
+    const response = LPResponseSchema.parse(fixtureValue(responses[0]).response)
+    if (!response.solution) throw new Error('Expected a solved diagnostic fixture')
+    const evidence = response.solution.feasibility
+    const port = fixtureValue(model.ports[0])
+    const net = fixtureValue(model.nets[0])
+    model.nets = [
+      { ...net, id: 'known', resourceId: 'first-network' },
+      { ...net, id: 'known', resourceId: 'duplicate-network' },
+    ]
+    model.ports = [
+      { ...port, key: 'a', nodeId: 'first', netId: 'known', resourceId: 'first-port' },
+      { ...port, key: 'b', nodeId: 'second', netId: 'known', unit: [] },
+      { ...port, key: 'a', nodeId: 'third', netId: 'other' },
+      { ...port, key: 'b', nodeId: 'first', netId: 'other' },
+    ]
+    const variable = fixtureValue(model.request.variables[0])
+    const portKeys = ['b', 'a', 'b', 'missing']
+    const ids = ['scan', 'indexed', 'fallback']
+    model.request.variables = ids.map(id => ({ ...variable, id }))
+    model.provenance.variables = ids.map(id => ({
+      kind: 'source',
+      nodeId: 'second',
+      netId: id === 'fallback' ? 'missing' : 'known',
+      portKeys,
+    }))
+    const bound = fixtureValue(evidence.bound_slacks[0])
+    evidence.row_residuals = []
+    evidence.bound_slacks = ids.map(variable_id => ({ ...bound, variable_id, upper_slack: 0 }))
+
+    const [scan, indexed, fallback] = explainActiveLimits(model, response)
+    expect(scan).toMatchObject({
+      nodeIds: ['second', 'first', 'third'],
+      portKeys,
+      resourceId: 'first-network',
+      unitLabel: '个/s',
+    })
+    expect(indexed).toEqual({ ...scan, id: 'indexed' })
+    expect(fallback).toEqual({ ...scan, id: 'fallback', resourceId: 'first-port' })
+  })
 })
