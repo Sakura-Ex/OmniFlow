@@ -2,6 +2,8 @@ import { t, type Locale } from '@/common/i18n'
 import type { GraphNode } from '@/common/types/graphNode'
 import type { Edge } from 'reactflow'
 
+const highlightedNodes = new WeakMap<GraphNode, Map<string, GraphNode>>()
+
 /** Add transient inspection classes without replacing unaffected node identities.
  * @param nodes - Authoritative renderer nodes.
  * @param inspected - Nodes in the active network inspection.
@@ -18,10 +20,20 @@ export function presentFlowNodes(
     const isInspected = inspected.has(node.id),
       isLocated = located.has(node.id)
     if (!isInspected && !isLocated) return node
-    return {
-      ...node,
-      className: `${node.className ?? ''}${isInspected ? ' network-inspected' : ''}${isLocated ? ' problem-located' : ''}`,
+    const suffix = `${isInspected ? ' network-inspected' : ''}${isLocated ? ' problem-located' : ''}`
+    let variants = highlightedNodes.get(node)
+    if (!variants) {
+      variants = new Map()
+      highlightedNodes.set(node, variants)
     }
+    const cached = variants.get(suffix)
+    if (cached) return cached
+    const presented = {
+      ...node,
+      className: `${node.className ?? ''}${suffix}`,
+    }
+    variants.set(suffix, presented)
+    return presented
   })
 }
 

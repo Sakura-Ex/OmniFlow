@@ -1,7 +1,7 @@
 import { t, useTranslation } from '@/common/i18n'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
 import { resolveCategoryDef } from '@/features/recipe/recipe.endpointNorm'
-import { useEffect, useMemo } from 'react'
+import { useEffect } from 'react'
 import { useUpdateNodeInternals, type NodeProps } from 'reactflow'
 import { useNodeData } from '@/features/canvas/contexts/NodeDataContext'
 import styles from './SplitterNode.module.css'
@@ -35,7 +35,7 @@ export function SplitterNode({ id, data }: NodeProps<SplitterNodeDataWithThrough
   const overrides = useGlobalResourceTable(state => state.overrides)
   const entries = useGlobalResourceTable(state => state.entries)
   const environment = useSettingsStore(state => state.units)
-  const units = useMemo(() => new UnitSystem(environment), [environment])
+  const units = UnitSystem.from(environment)
   const draft = useSplitterDraft({ id, data, updateNodeData })
   const category = resolveCategoryDef(draft.shown.input.category, categories, overrides)
   const handleSignature = splitterGeometrySignature(

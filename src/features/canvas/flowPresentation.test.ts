@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import type { GraphNode } from '@/common/types/graphNode'
 import type { Edge } from 'reactflow'
+import { fixtureValue } from '../../../fixtures/assertions'
 import { presentFlowEdges, presentFlowNodes } from './flowPresentation'
 
 const nodes: GraphNode[] = [
@@ -32,6 +33,16 @@ it('replaces only highlighted nodes and edges while preserving unaffected identi
   const partial = presentFlowNodes(withExtra, new Set(['a']), new Set())
   expect(partial[1]).toBe(nodes[1])
   expect(partial[2]).toBe(extra)
+  const moved = [
+    { ...fixtureValue(withExtra[0]), position: { x: 42, y: 0 } },
+    fixtureValue(withExtra[1]),
+    extra,
+  ]
+  const inspected = new Set(['a', 'b'])
+  const beforeMove = presentFlowNodes(withExtra, inspected, new Set())
+  const afterMove = presentFlowNodes(moved, inspected, new Set())
+  expect(afterMove[0]?.position.x).toBe(42)
+  expect(afterMove[1]).toBe(beforeMove[1])
   const edge = { ...edges[0]!, ariaLabel: 'A to B' }
   const other = { id: 'f', source: 'b', target: 'a', ariaLabel: 'B to A' }
   const presentedEdges = presentFlowEdges([edge, other], new Set(), new Set(['e']), 'en')

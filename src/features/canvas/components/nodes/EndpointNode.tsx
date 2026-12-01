@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo } from 'react'
+import { useLayoutEffect } from 'react'
 import { useUpdateNodeInternals } from 'reactflow'
 import { classNames } from '@/common/components/classNames'
 import { t, useTranslation } from '@/common/i18n'
@@ -42,7 +42,7 @@ export function EndpointNode({
   const categories = useGlobalResourceTable(state => state.categories)
   const overrides = useGlobalResourceTable(state => state.overrides)
   const entries = useGlobalResourceTable(state => state.entries)
-  const units = useMemo(() => new UnitSystem(environment), [environment])
+  const units = UnitSystem.from(environment)
   const supply = role === 'source'
   const ports = groupPortsByCategory(normalizeEndpointPorts(data))
   const { sharedMode, hasNonFlow, changeMode } = useEndpointSharedMode({

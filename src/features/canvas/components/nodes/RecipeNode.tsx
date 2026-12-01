@@ -2,7 +2,7 @@ import { translateDiagnostic } from '@/common/i18n/translateDiagnostic'
 import { t, useTranslation } from '@/common/i18n'
 import { useSettingsStore } from '@/features/settings/settings.store'
 import { UnitSystem } from '@/common/units/UnitSystem'
-import { useLayoutEffect, useMemo } from 'react'
+import { memo, useLayoutEffect, useMemo } from 'react'
 import { useUpdateNodeInternals, type NodeProps } from 'reactflow'
 import type { RecipeNodeData } from '@/common/types/recipe'
 import type { GraphNodeOf } from '@/common/types/graphNode'
@@ -28,18 +28,18 @@ import { ModifierDetails } from '../ModifierBadges'
  * @param props.data - Editable recipe and verified presentation values.
  * @returns Recipe card with independent persistent resource handles.
  */
-export function RecipeNode(props: NodeProps<GraphNodeOf<'recipeNode'>['data']>) {
-  const recipe = useRecipeStore(state => state.recipes[props.id])
+export function RecipeNode({ id, data }: NodeProps<GraphNodeOf<'recipeNode'>['data']>) {
+  const recipe = useRecipeStore(state => state.recipes[id])
   const mode = useNodeDisplayStore(state => state.mode)
   useTranslation()
   if (!recipe)
     return (
       <NodeFrame mode={mode} className={styles.card}>
-        <NodeHeader title={props.data.label ?? props.id} actions={null} />
+        <NodeHeader title={data.label ?? id} actions={null} />
         <p role="status">{t('canvas.missing_recipe')}</p>
       </NodeFrame>
     )
-  return <AvailableRecipeNode {...props} recipe={recipe} />
+  return <AvailableRecipeNode id={id} data={data} recipe={recipe} />
 }
 
 /** Render a recipe card only after its authoritative record has been resolved.
@@ -49,16 +49,18 @@ export function RecipeNode(props: NodeProps<GraphNodeOf<'recipeNode'>['data']>) 
  * @param props.recipe - Authoritative recipe inputs.
  * @returns A fully interactive recipe card.
  */
-function AvailableRecipeNode({
+const AvailableRecipeNode = memo(function AvailableRecipeNode({
   id,
   data,
   recipe,
-}: NodeProps<GraphNodeOf<'recipeNode'>['data']> & { recipe: RecipeNodeData }) {
+}: Pick<NodeProps<GraphNodeOf<'recipeNode'>['data']>, 'id' | 'data'> & {
+  recipe: RecipeNodeData
+}) {
   const mode = useNodeDisplayStore(state => state.mode)
   useTranslation()
   const storedPayload = useRecipeStore(state => state.getPayload(id))
   const environment = useSettingsStore(state => state.units)
-  const units = useMemo(() => new UnitSystem(environment), [environment])
+  const units = UnitSystem.from(environment)
   const payload = useMemo(
     () => storedPayload ?? previewModifierPipeline(recipe, environment),
     [storedPayload, recipe, environment],
@@ -114,4 +116,4 @@ function AvailableRecipeNode({
       <RecipePortSections ports={ports} mode={mode} />
     </NodeFrame>
   )
-}
+})
