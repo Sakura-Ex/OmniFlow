@@ -51,6 +51,11 @@ describe('batch operating upper bounds', () => {
       ['r', 'test'],
       ['second', 'Second machine'],
     ])
+    fixtureValue(current.recipes.second).machine_name = ''
+    expect(captureMachineLimitBatch(current).targets).toContainEqual({
+      ...fixtureValue(common.targets[1]),
+      name: 'second',
+    })
     expect(common.operatingUpper).toEqual({ kind: 'common', value: null })
     expect(fixtureValue(common.targets[0]).limits).toMatchObject({
       installed: 3,

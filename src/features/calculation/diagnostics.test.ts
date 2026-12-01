@@ -248,26 +248,32 @@ describe('bounded structured infeasibility diagnostics', () => {
     expect(report).toMatchObject({ status: 'unavailable', issues: [] })
   })
 
-  it('allows a missing outlet for a fixed per-machine recipe output', () => {
-    const input = compilerFixture()
-    fixtureValue(input.configuration).machines.r = { installed: 2, operatingUpper: null }
-    fixtureValue(input.recipes.r).outputs.push({
-      portId: 'waste',
-      category: 'item',
-      id: 'waste',
-      amount: 2,
-      scaling: 'per_installed_machine',
-    })
-    const model = compileNetwork(input)
-    const waste = fixtureValue(model.ports.find(port => port.key === portKey('r', 'waste')))
-    expect(waste.constant).toBe(4)
-    const diagnostic = buildDiagnosticModel(model, 'fixed-output', 1000)
-    expect(
-      diagnostic.relaxations.some(
-        item => item.kind === 'missing_outlet' && item.origin.netId === waste.netId,
-      ),
-    ).toBe(true)
-  })
+  it.each([
+    { installed: 2, missingOutlet: true },
+    { installed: 0, missingOutlet: false },
+  ])(
+    'classifies a fixed recipe output with $installed installed machines',
+    ({ installed, missingOutlet }) => {
+      const input = compilerFixture()
+      fixtureValue(input.configuration).machines.r = { installed, operatingUpper: null }
+      fixtureValue(input.recipes.r).outputs.push({
+        portId: 'waste',
+        category: 'item',
+        id: 'waste',
+        amount: 2,
+        scaling: 'per_installed_machine',
+      })
+      const model = compileNetwork(input)
+      const waste = fixtureValue(model.ports.find(port => port.key === portKey('r', 'waste')))
+      expect(waste).toMatchObject({ direction: 'output', variable: null, constant: 2 * installed })
+      const diagnostic = buildDiagnosticModel(model, 'fixed-output', 1000)
+      expect(
+        diagnostic.relaxations.some(
+          item => item.kind === 'missing_outlet' && item.origin.netId === waste.netId,
+        ),
+      ).toBe(missingOutlet)
+    },
+  )
 
   it('rejects an entry referring to a missing diagnostic row', () => {
     const model = fixture()
