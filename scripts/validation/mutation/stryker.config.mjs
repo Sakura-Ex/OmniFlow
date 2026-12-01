@@ -7,8 +7,10 @@ export default {
   mutate: [
     'src/features/calculation/networkCompiler.ts',
     'src/features/calculation/diagnostics.ts',
+    'src/features/calculation/diagnosticPresentation.ts',
     'src/features/calculation/installation.ts',
     'src/common/units/UnitSystem.ts',
+    'src/common/units/UnitRegistry.ts',
     'src/features/modifier/modifier.pipeline.ts',
   ],
   testFiles: [

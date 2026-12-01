@@ -14,6 +14,8 @@ npm run test:mutation
 
 Stryker 使用现有 Vitest 配置，选取编译、诊断、安装、单位转换和修饰器流水线的九套测试。变异目标见 `scripts/validation/mutation/stryker.config.mjs`。按测试收集覆盖，两个并行 worker，单项基础超时 60 秒。报告阈值为 70 和 50，分数低于 40 时命令失败。
 
+单位定义校验和展开移入 `UnitRegistry.ts`，诊断来源及单位标签的呈现逻辑移入 `diagnosticPresentation.ts`。变异目标同时包含这些文件及其原调用模块。对比重构前后的分数时，同时核对报告的目标文件、变异总数、存活数和未覆盖数。
+
 试运行校验配置和用例选择。完整运行写入 `artifacts/mutation/frontend/report.json`，再次运行前保留当前报告。记录基线时保存 Node／npm 版本、源代码修订、JSON 报告，以及被忽略的 `scripts/validation/mutation/package-lock.json` 和 SHA-256。复现同一工具依赖时，恢复该锁文件并使用 `npm ci --prefix scripts/validation/mutation`。
 
 ## 后端数值求解
