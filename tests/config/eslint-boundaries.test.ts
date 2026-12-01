@@ -680,28 +680,16 @@ describe('Default type-aware lint', () => {
     })
   })
 
-  it('limits strict suppressions to source test assertions and one unload compatibility write', async () => {
+  it('allows only the unload compatibility write in the repository strict suppressions', async () => {
     await expect(stat(join(root, 'eslint-suppressions.json'))).rejects.toMatchObject({
       code: 'ENOENT',
     })
-    const baseline = JSON.parse(await readFile(join(root, strictBaseline), 'utf8')) as Record<
-      string,
-      Record<string, { count: number }>
-    >
+    const baseline: unknown = JSON.parse(await readFile(join(root, strictBaseline), 'utf8'))
     const unload = 'src/app/document/requestUnloadConfirmation.ts'
-    expect(baseline[unload]).toEqual({ '@typescript-eslint/no-deprecated': { count: 1 } })
-    for (const [file, rules] of Object.entries(baseline)) {
-      expect((await stat(join(root, file))).isFile(), file).toBe(true)
-      if (file === unload) continue
-      expect(file).toMatch(/^src\/(?:[^/\\]+\/)*[^/\\]+\.test\.tsx?$/)
-      expect(file.split('/')).not.toContain('.')
-      expect(file.split('/')).not.toContain('..')
-      expect(Object.keys(rules), file).toEqual([nonNullRule])
-      expect(Object.keys(rules[nonNullRule]), file).toEqual(['count'])
-      const { count } = rules[nonNullRule]
-      expect(Number.isSafeInteger(count), file).toBe(true)
-      expect(count, file).toBeGreaterThan(0)
-    }
+    expect(baseline).toStrictEqual({
+      [unload]: { '@typescript-eslint/no-deprecated': { count: 1 } },
+    })
+    expect((await stat(join(root, unload))).isFile(), unload).toBe(true)
   })
 
   it('reports an exceeded count and prunes a stale count through the real strict CLI', async () => {
