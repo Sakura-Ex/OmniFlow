@@ -8,6 +8,7 @@ import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
 import { useUndoRedo } from '@/features/canvas/hooks/useUndoRedo'
+import { useCanvasGraphRefs } from '@/features/canvas/hooks/useCanvasState'
 import { portKey } from '@/common/utils/portAddress'
 import { useClipboard } from './useClipboard'
 import { readCanvasDocument } from '../canvasDocument'
@@ -80,18 +81,14 @@ function Harness({
   requestDocumentEdit?: (action: () => void) => void
 }) {
   const canvas = useCanvasStore()
-  const nodesRef = useRef(canvas.nodes),
-    edgesRef = useRef(canvas.edges)
+  const graphRefs = useCanvasGraphRefs()
   const currentIdentity = useRef(documentIdentity)
   useLayoutEffect(() => {
-    nodesRef.current = canvas.nodes
-    edgesRef.current = canvas.edges
     currentIdentity.current = documentIdentity
-  }, [canvas.nodes, canvas.edges, documentIdentity])
+  }, [documentIdentity])
   const history = useUndoRedo({ setNodes: canvas.setNodes, setEdges: canvas.setEdges })
   const clipboard = useClipboard({
-    nodesRef,
-    edgesRef,
+    ...graphRefs,
     setNodes: canvas.setNodes,
     setEdges: canvas.setEdges,
     commitEdit: history.commitEdit,
@@ -120,6 +117,60 @@ function Harness({
     </>
   )
 }
+
+it('cuts the moved positions and latest connections when the command starts in the same event', async () => {
+  mount(<Harness />)
+  const { applyNodeChanges, setEdges } = useCanvasStore.getState()
+  const position = { x: 321, y: 123 }
+  await act(async () => {
+    applyNodeChanges([{ type: 'position', id: 'r', position, dragging: true }])
+    applyNodeChanges([{ type: 'position', id: 'r', dragging: false }])
+    setEdges([])
+    button('Cut').click()
+    await fixtureValue(commands.mock.lastCall)[0]
+  })
+  const text = fixtureValue(writeText.mock.calls[0])[0]
+  const copied = readCanvasDocument(JSON.parse(text)).document
+  expect(copied.ui.nodes.find(node => node.id === 'r')?.position).toEqual(position)
+  expect(copied.ui.edges).toEqual([])
+  expect(useCanvasStore.getState().nodes).toEqual([])
+  click(button('Undo'))
+  expect(useCanvasStore.getState().nodes.find(node => node.id === 'r')?.position).toEqual(position)
+})
+
+it('cuts pasted nodes when only the dirty flag changes during the clipboard write', async () => {
+  mount(<Harness />)
+  const original = useCanvasStore.getState().nodes
+  click(button('Copy'))
+  await act(() => fixtureValue(commands.mock.lastCall)[0])
+  click(button('Paste'))
+  await act(() => fixtureValue(commands.mock.lastCall)[0])
+
+  const pasted = useCanvasStore.getState().nodes
+  expect(pasted).toHaveLength(original.length * 2)
+  expect(pasted.filter(node => node.selected)).toHaveLength(original.length)
+  let finish: (() => void) | undefined
+  writeText.mockImplementationOnce(
+    () =>
+      new Promise<void>(resolve => {
+        finish = resolve
+      }),
+  )
+  click(button('Cut'))
+  expect(writeText).toHaveBeenCalledTimes(2)
+  act(() => {
+    const { setDirty, isDirty } = useCanvasStore.getState()
+    setDirty(!isDirty)
+  })
+  expect(useCanvasStore.getState().nodes).toBe(pasted)
+  await act(async () => {
+    fixtureValue(finish)()
+    await fixtureValue(commands.mock.lastCall)[0]
+  })
+  expect(useCanvasStore.getState().nodes.map(node => node.id)).toEqual(
+    original.map(node => node.id),
+  )
+})
 
 it.each(['rejected', 'unavailable'] as const)(
   'preserves nodes when clipboard writing is %s even when reading old data succeeds',
