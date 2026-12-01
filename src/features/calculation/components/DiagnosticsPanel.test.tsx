@@ -1,3 +1,4 @@
+import { fixtureValue } from '../../../../fixtures/assertions'
 import { expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ActiveLimit, DiagnosticReport } from '../diagnostics'
@@ -73,7 +74,9 @@ it('labels deficits with captured resource and unit evidence', () => {
     <DiagnosticsPanel
       report={{
         ...report,
-        issues: [{ ...report.issues[0], resourceId: 'fluid:water', unitLabel: 'm^3/s' }],
+        issues: [
+          { ...fixtureValue(report.issues[0]), resourceId: 'fluid:water', unitLabel: 'm^3/s' },
+        ],
       }}
       onLocate={() => {}}
     />,
@@ -86,7 +89,10 @@ it('labels deficits with captured resource and unit evidence', () => {
 it('does not label unknown capacity dimensions as a per-second flow', () => {
   const markup = renderToStaticMarkup(
     <DiagnosticsPanel
-      report={{ ...report, issues: [{ ...report.issues[0], kind: 'capacity_shortfall' }] }}
+      report={{
+        ...report,
+        issues: [{ ...fixtureValue(report.issues[0]), kind: 'capacity_shortfall' }],
+      }}
       onLocate={() => {}}
     />,
   )

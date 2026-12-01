@@ -19,15 +19,24 @@ type DiagnosticSolve = Parameters<typeof runNetworkDiagnostics>[2]['solve']
  */
 function fixture(index = 0) {
   const input = compilerFixture()
-  input.configuration!.ports[portKey('t', 't')].boundary = {
+  fixtureValue(fixtureValue(input.configuration).ports[portKey('t', 't')]).boundary = {
     kind: 'delivery',
     mode: 'exact',
     amount: 10,
     capacity: null,
   }
   if (index === 0)
-    input.configuration!.ports[portKey('s', 's')].boundary = { kind: 'source', capacity: 5 }
-  else input.recipes.r.outputs.push({ portId: 'waste', category: 'item', id: 'waste', amount: 2 })
+    fixtureValue(fixtureValue(input.configuration).ports[portKey('s', 's')]).boundary = {
+      kind: 'source',
+      capacity: 5,
+    }
+  else
+    fixtureValue(input.recipes.r).outputs.push({
+      portId: 'waste',
+      category: 'item',
+      id: 'waste',
+      amount: 2,
+    })
   return compileNetwork(input)
 }
 
@@ -36,8 +45,8 @@ describe('bounded structured infeasibility diagnostics', () => {
     const input = splitterFixture()
     input.nodes = input.nodes.filter(node => node.id !== 'u')
     input.edges = input.edges.filter(edge => edge.target !== 'u')
-    Reflect.deleteProperty(input.configuration!.ports, portKey('u', 'u'))
-    input.configuration!.ports[portKey('t', 't')].boundary = {
+    Reflect.deleteProperty(fixtureValue(input.configuration).ports, portKey('u', 'u'))
+    fixtureValue(fixtureValue(input.configuration).ports[portKey('t', 't')]).boundary = {
       kind: 'delivery',
       mode: 'exact',
       amount: 4,
@@ -45,8 +54,8 @@ describe('bounded structured infeasibility diagnostics', () => {
     }
     const model = compileNetwork(input)
     const diagnostic = buildDiagnosticModel(model, 'blocked-splitter', 1000)
-    const blockedNet = model.ports.find(port => port.key === portKey('f', 'b'))!.netId
-    const targetNet = model.ports.find(port => port.key === portKey('t', 't'))!.netId
+    const blockedNet = fixtureValue(model.ports.find(port => port.key === portKey('f', 'b'))).netId
+    const targetNet = fixtureValue(model.ports.find(port => port.key === portKey('t', 't'))).netId
     expect(
       diagnostic.relaxations.some(
         item => item.origin.netId === blockedNet && item.kind === 'missing_outlet',
@@ -74,12 +83,12 @@ describe('bounded structured infeasibility diagnostics', () => {
     'maps real solver evidence to located deficits without replacing original infeasibility (%s)',
     async index => {
       const model = fixture(index)
-      const original = LPResponseSchema.parse(responses[index].original)
+      const original = LPResponseSchema.parse(fixtureValue(responses[index]).original)
       const before = structuredClone(original)
-      const diagnostic = LPResponseSchema.parse(responses[index].response)
+      const diagnostic = LPResponseSchema.parse(fixtureValue(responses[index]).response)
       const report = await runNetworkDiagnostics(model, original, {
         deadline: performance.now() + 1000,
-        requestId: diagnostic.request_id!,
+        requestId: diagnosticId(diagnostic.request_id),
         solve: vi.fn<DiagnosticSolve>().mockResolvedValue(diagnostic),
         /**
          * Keep this fixture generation current throughout the operation.
@@ -89,12 +98,16 @@ describe('bounded structured infeasibility diagnostics', () => {
       })
       expect(report.status).toBe('explained')
       expect(report.issues).toHaveLength(1)
-      expect(report.issues[0].kind).toBe(models[index].expected.kind)
-      expect(report.issues[0].amount).toBeCloseTo(models[index].expected.amount)
-      expect(report.issues[0].nodeIds).toContain(index === 0 ? 's' : 'r')
-      expect(report.issues[0].portKeys.length).toBeGreaterThan(0)
-      expect(report.issues[0].resourceId).toBe(index === 0 ? 'item:ore' : 'item:waste')
-      expect(report.issues[0].unitLabel).toBe('个/s')
+      expect(fixtureValue(report.issues[0]).kind).toBe(fixtureValue(models[index]).expected.kind)
+      expect(fixtureValue(report.issues[0]).amount).toBeCloseTo(
+        fixtureValue(models[index]).expected.amount,
+      )
+      expect(fixtureValue(report.issues[0]).nodeIds).toContain(index === 0 ? 's' : 'r')
+      expect(fixtureValue(report.issues[0]).portKeys.length).toBeGreaterThan(0)
+      expect(fixtureValue(report.issues[0]).resourceId).toBe(
+        index === 0 ? 'item:ore' : 'item:waste',
+      )
+      expect(fixtureValue(report.issues[0]).unitLabel).toBe('个/s')
       expect(report.assumptions.join(' ')).toContain('多个冲突')
       expect(original).toEqual(before)
       expect('solution' in report).toBe(false)
@@ -129,11 +142,11 @@ describe('bounded structured infeasibility diagnostics', () => {
         unit.symbol === '个' ? { ...unit, symbol: 'piece' } : unit,
       ),
     }
-    const original = LPResponseSchema.parse(responses[0].original)
-    const diagnostic = LPResponseSchema.parse(responses[0].response)
+    const original = LPResponseSchema.parse(fixtureValue(responses[0]).original)
+    const diagnostic = LPResponseSchema.parse(fixtureValue(responses[0]).response)
     const report = await runNetworkDiagnostics(model, original, {
       deadline: performance.now() + 1000,
-      requestId: diagnostic.request_id!,
+      requestId: diagnosticId(diagnostic.request_id),
       solve: vi.fn<DiagnosticSolve>().mockResolvedValue(diagnostic),
       /**
        * Keep this fixture generation current throughout the operation.
@@ -141,9 +154,9 @@ describe('bounded structured infeasibility diagnostics', () => {
        */
       isCurrent: () => true,
     })
-    expect(report.issues[0].unitLabel).toBe('piece/s')
+    expect(fixtureValue(report.issues[0]).unitLabel).toBe('piece/s')
     model.environment = { ...model.environment, definitions: [] }
-    expect(report.issues[0].unitLabel).toBe('piece/s')
+    expect(fixtureValue(report.issues[0]).unitLabel).toBe('piece/s')
   })
   it('captures unit symbols from the diagnosed environment rather than later mutable definitions', async () => {
     const model = fixture()
@@ -154,11 +167,11 @@ describe('bounded structured infeasibility diagnostics', () => {
         unit.symbol === '个' ? { ...unit, symbol: 'piece' } : unit,
       ),
     }
-    const original = LPResponseSchema.parse(responses[0].original)
-    const diagnostic = LPResponseSchema.parse(responses[0].response)
+    const original = LPResponseSchema.parse(fixtureValue(responses[0]).original)
+    const diagnostic = LPResponseSchema.parse(fixtureValue(responses[0]).response)
     const report = await runNetworkDiagnostics(model, original, {
       deadline: performance.now() + 1000,
-      requestId: diagnostic.request_id!,
+      requestId: diagnosticId(diagnostic.request_id),
       solve: vi.fn<DiagnosticSolve>().mockResolvedValue(diagnostic),
       /**
        * Keep this fixture generation current throughout the operation.
@@ -166,9 +179,9 @@ describe('bounded structured infeasibility diagnostics', () => {
        */
       isCurrent: () => true,
     })
-    expect(report.issues[0].unitLabel).toBe('piece/s')
+    expect(fixtureValue(report.issues[0]).unitLabel).toBe('piece/s')
     model.environment = { ...model.environment, definitions: [] }
-    expect(report.issues[0].unitLabel).toBe('piece/s')
+    expect(fixtureValue(report.issues[0]).unitLabel).toBe('piece/s')
   })
   it('relaxes only capacity inequalities and includes their explicit scale', () => {
     const model = fixture()
@@ -179,14 +192,14 @@ describe('bounded structured infeasibility diagnostics', () => {
     }
     model.provenance.rows.capacity = { kind: 'capacity', portKeys: [] }
     const diagnostic = buildDiagnosticModel(model, 'capacity', 100)
-    const relaxation = diagnostic.relaxations.find(item => item.rowId === 'capacity')!
+    const relaxation = fixtureValue(diagnostic.relaxations.find(item => item.rowId === 'capacity'))
     expect(relaxation.kind).toBe('capacity_shortfall')
     expect(relaxation.scale).toBe(5)
     expect(diagnostic.relaxations.some(item => item.rowId === 'unknown')).toBe(false)
   })
   it('does not diagnose after the total deadline or when a newer edit supersedes the run', async () => {
     const model = fixture(),
-      original = LPResponseSchema.parse(responses[0].original)
+      original = LPResponseSchema.parse(fixtureValue(responses[0]).original)
     const solve = vi.fn<DiagnosticSolve>()
     expect(
       (
@@ -218,9 +231,57 @@ describe('bounded structured infeasibility diagnostics', () => {
     ).toBe('stale')
     expect(solve).not.toHaveBeenCalled()
   })
+  it('rejects a diagnostic response with fewer values than variable IDs', async () => {
+    const shared = fixtureValue(responses[0])
+    const response = LPResponseSchema.parse(shared.response)
+    requireSolution(response.solution).values.pop()
+    const parsed = LPResponseSchema.safeParse(response)
+    expect(parsed.success).toBe(false)
+    expect(parsed.error?.issues.map(issue => issue.path)).toContainEqual(['solution', 'values'])
+    const report = await runNetworkDiagnostics(fixture(), LPResponseSchema.parse(shared.original), {
+      deadline: performance.now() + 1000,
+      requestId: diagnosticId(response.request_id),
+      solve: vi.fn<DiagnosticSolve>().mockResolvedValue(response),
+      /** @returns Whether the diagnostic generation is current. */
+      isCurrent: () => true,
+    })
+    expect(report).toMatchObject({ status: 'unavailable', issues: [] })
+  })
+
+  it('allows a missing outlet for a fixed per-machine recipe output', () => {
+    const input = compilerFixture()
+    fixtureValue(input.configuration).machines.r = { installed: 2, operatingUpper: null }
+    fixtureValue(input.recipes.r).outputs.push({
+      portId: 'waste',
+      category: 'item',
+      id: 'waste',
+      amount: 2,
+      scaling: 'per_installed_machine',
+    })
+    const model = compileNetwork(input)
+    const waste = fixtureValue(model.ports.find(port => port.key === portKey('r', 'waste')))
+    expect(waste.constant).toBe(4)
+    const diagnostic = buildDiagnosticModel(model, 'fixed-output', 1000)
+    expect(
+      diagnostic.relaxations.some(
+        item => item.kind === 'missing_outlet' && item.origin.netId === waste.netId,
+      ),
+    ).toBe(true)
+  })
+
+  it('rejects an entry referring to a missing diagnostic row', () => {
+    const model = fixture()
+    model.request.equalities.entries.push({
+      row: model.request.equalities.rhs.length,
+      col: 0,
+      value: 1,
+    })
+    expect(() => buildDiagnosticModel(model, 'missing-row', 1000)).toThrow('Missing diagnostic row')
+  })
+
   it('keeps the original result after diagnostic failure, identity mismatch or in-flight edits', async () => {
     const model = fixture(),
-      original = LPResponseSchema.parse(responses[0].original)
+      original = LPResponseSchema.parse(fixtureValue(responses[0]).original)
     const base = {
       deadline: performance.now() + 1000,
       requestId: 'diagnostic-T03',
@@ -277,27 +338,39 @@ describe('bounded structured infeasibility diagnostics', () => {
   })
   it('reports unknown gain rather than calling every binding row a beneficial expansion', () => {
     const model = fixture(),
-      response = LPResponseSchema.parse(responses[0].response)
+      response = LPResponseSchema.parse(fixtureValue(responses[0]).response)
     const limits = explainActiveLimits(model, response)
     expect(limits.some(limit => limit.atLimit)).toBe(true)
     for (const limit of limits) expect(limit.benefit).toBe('unknown')
-    expect(explainActiveLimits(model, LPResponseSchema.parse(responses[0].original))).toEqual([])
+    expect(
+      explainActiveLimits(model, LPResponseSchema.parse(fixtureValue(responses[0]).original)),
+    ).toEqual([])
   })
   it('keeps machine, flow and capacity bounds in their original units', () => {
     const input = compilerFixture()
-    input.configuration!.machines.r = { installed: null, operatingUpper: 3 }
-    input.recipes.r.inputs.push({ portId: 'service', category: 'item', id: 'service', amount: 2 })
-    input.configuration!.ports[portKey('r', 'service')] = {
+    fixtureValue(input.configuration).machines.r = { installed: null, operatingUpper: 3 }
+    fixtureValue(input.recipes.r).inputs.push({
+      portId: 'service',
+      category: 'item',
+      id: 'service',
+      amount: 2,
+    })
+    fixtureValue(input.configuration).ports[portKey('r', 'service')] = {
       scopeId: 'document',
       busId: 'default',
       semantics: { kind: 'capacity', available: 5 },
     }
     const model = compileNetwork(input)
-    const response = LPResponseSchema.parse(responses[0].response)
-    const evidence = response.solution!.feasibility
-    const capacityId = model.request.inequalities.row_ids[0]
+    const response = LPResponseSchema.parse(fixtureValue(responses[0]).response)
+    const evidence = requireSolution(response.solution).feasibility
+    const capacityId = fixtureValue(model.request.inequalities.row_ids[0])
     evidence.row_residuals = [
-      { ...evidence.row_residuals[0], row_id: capacityId, kind: 'inequality', slack: 0 },
+      {
+        ...fixtureValue(evidence.row_residuals[0]),
+        row_id: capacityId,
+        kind: 'inequality',
+        slack: 0,
+      },
     ]
     evidence.bound_slacks = [
       { ...fixtureValue(evidence.bound_slacks[0]), variable_id: 'operation:r', upper_slack: 0.5 },
@@ -314,7 +387,7 @@ describe('bounded structured infeasibility diagnostics', () => {
       unitLabel: '个',
       atLimit: true,
     })
-    const machine = limits.find(item => item.kind === 'operation')!
+    const machine = fixtureValue(limits.find(item => item.kind === 'operation'))
     expect(machine).toMatchObject({ slack: 0.5, atLimit: false, benefit: 'unknown' })
     expect(machine.resourceId).toBeUndefined()
     expect(limits.find(item => item.kind === 'source')).toMatchObject({
@@ -404,3 +477,23 @@ describe('bounded structured infeasibility diagnostics', () => {
     expect(fallback).toEqual({ ...scan, id: 'fallback', resourceId: 'first-port' })
   })
 })
+
+/**
+ * Require a solved fixture while retaining the original solution object.
+ * @param solution - The fixture response's solution.
+ * @returns The existing solution.
+ */
+function requireSolution<T>(solution: T | null): T {
+  if (solution === null) throw new Error('Expected a solved fixture')
+  return solution
+}
+
+/**
+ * Read the diagnostic request ID from a solver fixture.
+ * @param value - Captured response request ID.
+ * @returns The existing request ID.
+ */
+function diagnosticId(value: string | null | undefined): string {
+  if (value === null) throw new Error('Expected a diagnostic request ID')
+  return fixtureValue(value)
+}

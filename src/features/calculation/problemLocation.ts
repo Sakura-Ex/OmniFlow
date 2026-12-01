@@ -25,14 +25,12 @@ export function resolveProblemLocation(
   for (const key of evidence.portKeys ?? []) {
     try {
       const address: unknown = JSON.parse(key)
-      if (
-        Array.isArray(address) &&
-        address.length === 2 &&
-        address.every(part => typeof part === 'string') &&
-        existing.has(address[0])
-      ) {
-        ports.add(portKey(address[0], address[1]))
-        nodeIds.add(address[0])
+      if (!Array.isArray(address) || address.length !== 2) continue
+      const nodeId: unknown = address[0]
+      const handleId: unknown = address[1]
+      if (typeof nodeId === 'string' && typeof handleId === 'string' && existing.has(nodeId)) {
+        ports.add(portKey(nodeId, handleId))
+        nodeIds.add(nodeId)
       }
     } catch {
       /* An ordinary error path is not a persistent port address. */

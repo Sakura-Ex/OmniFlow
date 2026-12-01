@@ -76,16 +76,15 @@ export function buildDiagnosticModel(
   request.request_id = requestId
   request.compiler_fingerprint = `${model.fingerprint}:diagnostic`
   request.solver_options.time_limit_ms = Math.min(60000, budgetMs)
-  request.objectives = [
-    {
-      id: 'diagnostic:normalized-deficit',
-      priority: 0,
-      coefficients: [],
-      normalization_scale: 1,
-      abs_tolerance: 0,
-      rel_tolerance: 0,
-    },
-  ]
+  const objective: LPRequest['objectives'][number] = {
+    id: 'diagnostic:normalized-deficit',
+    priority: 0,
+    coefficients: [],
+    normalization_scale: 1,
+    abs_tolerance: 0,
+    rel_tolerance: 0,
+  }
+  request.objectives = [objective]
   const relaxations: Relaxation[] = []
   const allowed = allowedRowIds && new Set(allowedRowIds)
   const portsByKey = new Map<string, CompiledNetwork['ports']>()
@@ -103,7 +102,9 @@ export function buildDiagnosticModel(
     const rows = request[name]
     const scales = rows.rhs.map(Math.abs)
     rows.entries.forEach(entry => {
-      scales[entry.row] = Math.max(scales[entry.row], Math.abs(entry.value))
+      const scale = scales[entry.row]
+      if (scale === undefined) throw new Error(`Missing diagnostic row ${entry.row}`)
+      scales[entry.row] = Math.max(scale, Math.abs(entry.value))
     })
     rows.row_ids.forEach((rowId, row) => {
       const origin = model.provenance.rows[rowId]
@@ -123,21 +124,18 @@ export function buildDiagnosticModel(
         const col = request.variables.length
         request.variables.push({ id: `diagnostic:${rowId}:${kind}`, lower: 0, upper: 1e6 })
         rows.entries.push({ row, col, value: sign * scale })
-        request.objectives[0].coefficients.push({ col, value: 1 })
+        objective.coefficients.push({ col, value: 1 })
         relaxations.push({ col, rowId, scale, kind, origin })
       }
       if (name === 'equalities') {
         const members = origin.portKeys.flatMap(key => portsByKey.get(key) ?? [])
-        const hasRecipeOutput = members.some(
-          port =>
-            port.direction === 'output' &&
-            port.coefficient > 0 &&
-            (port.constant > 0 ||
-              (port.variable !== null &&
-                ['operation', 'splitter'].includes(
-                  model.provenance.variables[port.variable].kind,
-                ))),
-        )
+        const hasRecipeOutput = members.some(port => {
+          if (port.direction !== 'output' || port.coefficient <= 0) return false
+          if (port.constant > 0) return true
+          const kind =
+            port.variable === null ? undefined : model.provenance.variables[port.variable]?.kind
+          return kind === 'operation' || kind === 'splitter'
+        })
         if (sourceNets.has(origin.netId)) append('missing_supply', 1)
         if (hasRecipeOutput) append('missing_outlet', -1)
       } else append('capacity_shortfall', -1)
@@ -210,9 +208,12 @@ export async function runNetworkDiagnostics(
     )
       return report('unavailable', '诊断变量身份不匹配。')
     const present = createDiagnosticPresentation(model)
-    const issues = diagnostic.relaxations.flatMap(item => {
-      const value = solution.values[item.col]
-      if (value <= 1e-7) return []
+    // The schema aligns values with response IDs. The check above matches those IDs
+    // in order to the request columns, including the appended relaxation columns.
+    const relaxations = new Map(diagnostic.relaxations.map(item => [item.col, item]))
+    const issues = solution.values.flatMap((value, column) => {
+      const item = relaxations.get(column)
+      if (!item || value <= 1e-7) return []
       return [
         {
           rowId: item.rowId,
