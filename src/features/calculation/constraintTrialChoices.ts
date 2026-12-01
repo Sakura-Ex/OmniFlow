@@ -6,17 +6,35 @@ import type { LPResponse } from '@/common/types/lp'
 import { createMachineInstallationProjector } from './installation'
 import { createSolutionValueReader } from './results/solutionValues'
 
+/** Validate the dimensions before any compiled variable columns are read.
+ * @param model - Compiled request and its variable origins.
+ */
+function assertVariableProvenanceDimensions(model: CompiledNetwork) {
+  const columns = model.request.variables.length
+  const origins = model.provenance.variables.length
+  if (origins !== columns)
+    throw new Error(
+      `Variable provenance dimension mismatch: ${origins} origins for ${columns} compiled columns`,
+    )
+}
+
 /** Locate the provenance written alongside an LP variable during compilation.
  * @param model - Compiled request and its variable origins.
  * @param column - Column in that request.
  * @returns The original domain identity for the column.
  */
 export function variableOriginAt(model: CompiledNetwork, column: number) {
-  const origins = model.provenance.variables
-  const origin =
-    origins.length === model.request.variables.length && Object.hasOwn(origins, column)
-      ? origins[column]
-      : undefined
+  assertVariableProvenanceDimensions(model)
+  return readVariableOrigin(model.provenance.variables, column)
+}
+
+/** Read an own provenance slot from an array whose dimensions have been validated.
+ * @param origins - Provenance in solver-vector order.
+ * @param column - Column in that array.
+ * @returns The original domain identity for the column.
+ */
+function readVariableOrigin(origins: CompiledNetwork['provenance']['variables'], column: number) {
+  const origin = Object.hasOwn(origins, column) ? origins[column] : undefined
   if (!origin) throw new Error(`Missing variable provenance at column ${column}`)
   return origin
 }
@@ -117,9 +135,10 @@ export function constraintTrialQuantities(model: CompiledNetwork) {
  * @returns One entry for each variable in solver-vector order.
  */
 export function constraintTrialQuantityColumns(model: CompiledNetwork) {
+  assertVariableProvenanceDimensions(model)
   const units = new UnitSystem(model.environment)
   return model.request.variables.map((variable, column) => {
-    const origin = variableOriginAt(model, column)
+    const origin = readVariableOrigin(model.provenance.variables, column)
     const port = model.ports.find(item => origin.portKeys.includes(item.key))
     const quantity = {
       kind: origin.kind,

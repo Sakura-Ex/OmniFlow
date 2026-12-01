@@ -1,7 +1,10 @@
 import type { LPRequest, LPResponse } from '@/common/types/lp'
 import { documentKey } from '@/common/utils/saveBaseline'
 import { compileNetwork, type CompiledNetwork, type NetworkCompileInput } from './networkCompiler'
-import { constraintTrialQuantities, constraintTrialInstallation } from './constraintTrialChoices'
+import {
+  constraintTrialInstallation,
+  constraintTrialQuantityColumns,
+} from './constraintTrialChoices'
 import type { CalculationNodeResult } from '@/common/types/api'
 
 /** A result always retains the exact model used to interpret its vector. */
@@ -265,21 +268,16 @@ export function compareScenarioQuantities(
    * @returns Quantity descriptions keyed by their stable IDs.
    */
   const describe = (calculation: ScenarioCalculation) => {
-    const labels = constraintTrialQuantities(calculation.model)
     return new Map(
-      calculation.model.request.variables.map((variable, column) => {
-        // The compiler creates one provenance record per variable; labels preserve that order.
-        const label = labels[column]
-        const origin = calculation.model.provenance.variables[column]
-        if (!label || !origin) throw new Error(`Missing variable provenance at column ${column}`)
-        return [
+      constraintTrialQuantityColumns(calculation.model).map(
+        ({ variable, origin, quantity }, column) => [
           variable.id,
           {
             meaning: variableMeaning(calculation.model, origin),
-            quantity: { ...label, value: calculation.response.solution?.values[column] ?? null },
+            quantity: { ...quantity, value: calculation.response.solution?.values[column] ?? null },
           },
-        ]
-      }),
+        ],
+      ),
     )
   }
   const before = describe(baseline),

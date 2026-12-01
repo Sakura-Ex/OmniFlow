@@ -361,10 +361,19 @@ it('projects machine policies independently and preserves unknown inventory and 
   ).toMatchObject({ candidatePresent: false, candidate: null, comparable: false, delta: null })
 })
 
-it('rejects a quantity column with missing provenance through scenario comparison', () => {
+it('rejects mismatched variable and provenance dimensions through scenario comparison', () => {
+  const model = compileNetwork(compilerFixture())
+  model.provenance.variables.pop()
+  const calculation = { model, response: response() }
+  expect(() => compareScenarioQuantities(calculation, calculation)).toThrow(
+    `Variable provenance dimension mismatch: ${model.provenance.variables.length} origins for ${model.request.variables.length} compiled columns`,
+  )
+})
+
+it('locates a missing provenance slot in an equal-length model through scenario comparison', () => {
   const model = compileNetwork(compilerFixture())
   const column = model.provenance.variables.length - 1
-  model.provenance.variables.pop()
+  Reflect.deleteProperty(model.provenance.variables, column)
   const calculation = { model, response: response() }
   expect(() => compareScenarioQuantities(calculation, calculation)).toThrow(
     `Missing variable provenance at column ${column}`,
