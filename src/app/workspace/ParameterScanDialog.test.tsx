@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { fixtureValue } from '../../../fixtures/assertions'
 import { act } from 'react'
 import {
   button,
@@ -68,7 +69,7 @@ const render = () => mount(<ParameterScanDialog onClose={onClose} />)
  * @returns {void}
  */
 const field = (index: number, value: string) =>
-  change(document.querySelectorAll('input')[index]!, value)
+  change(fixtureValue(document.querySelectorAll('input')[index]), value)
 /**
  * Select a bound parameter in the scan dialog.
  * @returns {void}
@@ -109,7 +110,7 @@ it('validates finite ranges/counts, dispatches explicit parameters and clears re
     expect(document.querySelector('[aria-label="scan.results"]')).not.toBeNull(),
   )
   expect(runParameterScan).toHaveBeenCalledOnce()
-  expect(vi.mocked(runParameterScan).mock.calls[0]![0]).toMatchObject({
+  expect(fixtureValue(vi.mocked(runParameterScan).mock.calls[0])[0]).toMatchObject({
     parameter: { kind: 'boundary', portKey: '["s","s"]' },
     min: 0,
     max: 10,
@@ -153,13 +154,14 @@ it.each(['range', 'document', 'cancel', 'close', 'escape', 'unmount'] as const)(
     selectBound()
     click(button('scan.run'))
     expect(button('scan.run').disabled).toBe(true)
-    const options = vi.mocked(runParameterScan).mock.calls[0]![0]
+    const options = fixtureValue(vi.mocked(runParameterScan).mock.calls[0])[0]
     const request = { solver_options: { time_limit_ms: 5000 } } as Parameters<
       typeof options.solve
     >[0]
     const pending = options.solve(request)
     const rejection = expect(pending).rejects.toThrow()
-    const signal = fetcher.mock.calls[0]![1]!.signal!
+    const [, init] = fixtureValue(fetcher.mock.calls[0])
+    const signal = fixtureValue(init?.signal ?? undefined)
     expect(signal.aborted).toBe(false)
     if (reason === 'range') field(1, '20')
     if (reason === 'document') {
@@ -229,7 +231,7 @@ it('restores origin focus after aborting and unsubscribing, and ignores late err
     const root = render()
     selectBound()
     click(button('scan.run'))
-    const options = vi.mocked(runParameterScan).mock.calls[0]![0]
+    const options = fixtureValue(vi.mocked(runParameterScan).mock.calls[0])[0]
     expect(options.isCurrent()).toBe(true)
     expect(subscriptions).toBeGreaterThan(0)
     modal.close.mockImplementationOnce(() => {

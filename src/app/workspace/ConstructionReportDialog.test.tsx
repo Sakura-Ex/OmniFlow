@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { fixtureValue } from '../../../fixtures/assertions'
 import { act } from 'react'
 import { button, change, click, modal, mount, required } from '../../../tests/helpers/reactDom'
 import { useSettingsStore } from '@/features/settings/settings.store'
@@ -95,7 +96,7 @@ it('exports visible selection with document-wide occupancy and revokes URLs', as
   expect(document.querySelectorAll('tr')).toHaveLength(4)
   click(button('build.exportJSON'))
   click(button('build.exportCSV'))
-  const exported = JSON.parse(await readBlob(blobs[0]!)) as {
+  const exported = JSON.parse(await readBlob(fixtureValue(blobs[0]))) as {
     machines: Array<{ nodeId: string }>
     selection: unknown
     occupancyScope: string
@@ -104,8 +105,8 @@ it('exports visible selection with document-wide occupancy and revokes URLs', as
   expect(exported.machines.map(item => item.nodeId)).toEqual(['a'])
   expect(exported.selection).toEqual({ query: 'FURN', mode: 'additional' })
   expect(exported.occupancyScope).toBe('document')
-  expect(exported.occupancy[0]!.canonicalAmount).toBe(5)
-  const csv = await readBlob(blobs[1]!)
+  expect(fixtureValue(exported.occupancy[0]).canonicalAmount).toBe(5)
+  const csv = await readBlob(fixtureValue(blobs[1]))
   expect(csv).toContain('"machine","a"')
   expect(csv).not.toContain('"machine","b"')
   expect(csv).toContain('"occupancy","item:catalyst"')
@@ -131,7 +132,7 @@ it('requires verified evidence but permits verified limited results', () => {
   act(() =>
     useCanvasStore.setState({
       lastCalculationResult: {
-        ...useCanvasStore.getState().lastCalculationResult!,
+        ...fixtureValue(useCanvasStore.getState().lastCalculationResult ?? undefined),
         has_verified_solution: undefined,
       },
     }),
@@ -141,7 +142,7 @@ it('requires verified evidence but permits verified limited results', () => {
     useCanvasStore.setState({
       calculationStatus: 'feasible',
       lastCalculationResult: {
-        ...useCanvasStore.getState().lastCalculationResult!,
+        ...fixtureValue(useCanvasStore.getState().lastCalculationResult ?? undefined),
         status: 'limit_reached',
         has_verified_solution: true,
       },
@@ -168,8 +169,12 @@ it.each(['result', 'evidence', 'groups', 'status'] as const)(
     expect(exportButton.disabled).toBe(false)
     act(() => {
       useCanvasStore.setState({
-        ...(changed === 'result' && { lastCalculationResult: { ...state.lastCalculationResult! } }),
-        ...(changed === 'evidence' && { resultEvidence: { ...state.resultEvidence! } }),
+        ...(changed === 'result' && {
+          lastCalculationResult: { ...fixtureValue(state.lastCalculationResult ?? undefined) },
+        }),
+        ...(changed === 'evidence' && {
+          resultEvidence: { ...fixtureValue(state.resultEvidence ?? undefined) },
+        }),
         ...(changed === 'groups' && { groups: [...state.groups] }),
         ...(changed === 'status' && { calculationStatus: 'running' }),
       })
@@ -213,7 +218,7 @@ it('follows live group rename/membership and refuses a deleted selected group', 
   expect(document.body.textContent).toContain('Same name · first')
   act(() =>
     useCanvasStore.setState({
-      groups: [{ id: 'first', name: 'Renamed', nodeIds: ['a'] }, original.groups[1]!],
+      groups: [{ id: 'first', name: 'Renamed', nodeIds: ['a'] }, fixtureValue(original.groups[1])],
     }),
   )
   expect(document.body.textContent).toContain('Renamed')
@@ -221,7 +226,7 @@ it('follows live group rename/membership and refuses a deleted selected group', 
     useCanvasStore.setState({
       groups: [
         { id: 'first', name: 'Renamed', nodeIds: [] },
-        { ...original.groups[1]!, nodeIds: ['a', 'b'] },
+        { ...fixtureValue(original.groups[1]), nodeIds: ['a', 'b'] },
       ],
     }),
   )
@@ -244,12 +249,14 @@ it('distinguishes ungrouped objects from a literal null group ID and combines fi
   change(required<HTMLInputElement>('input'), '')
   change(required<HTMLSelectElement>('select'), 'additional')
   click(button('build.exportJSON'))
-  const first = JSON.parse(await readBlob(blobs[0]!)) as { machines: Array<{ nodeId: string }> }
+  const first = JSON.parse(await readBlob(fixtureValue(blobs[0]))) as {
+    machines: Array<{ nodeId: string }>
+  }
   expect(first.machines.map(item => item.nodeId)).toEqual(['a'])
   selectGroup(null)
   change(required<HTMLSelectElement>('select'), 'all')
   click(button('build.exportJSON'))
-  const ungrouped = JSON.parse(await readBlob(blobs[1]!)) as {
+  const ungrouped = JSON.parse(await readBlob(fixtureValue(blobs[1]))) as {
     machines: Array<{ nodeId: string }>
     selection: { groupId: null }
   }

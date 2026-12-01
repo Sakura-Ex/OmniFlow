@@ -49,31 +49,6 @@
       "count": 4
     }
   },
-  "src/app/workspace/ConstraintTrialDialog.test.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 17
-    }
-  },
-  "src/app/workspace/ConstructionReportDialog.test.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 11
-    }
-  },
-  "src/app/workspace/ParameterScanDialog.test.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 7
-    }
-  },
-  "src/app/workspace/ParameterScanResults.test.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    }
-  },
-  "src/app/workspace/trialDocument.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    }
-  },
   "src/features/calculation/batchMachineLimits.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3

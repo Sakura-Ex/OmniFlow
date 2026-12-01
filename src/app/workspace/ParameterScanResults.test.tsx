@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import { fixtureValue } from '../../../fixtures/assertions'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { LPResponseSchema } from '@/common/types/lp'
 import { compileNetwork } from '@/features/calculation/networkCompiler'
@@ -15,8 +16,10 @@ import { ParameterScanResults } from './ParameterScanResults'
 const sample = (value: number) => {
   const input = compilerFixture(),
     model = compileNetwork(input)
-  const response = LPResponseSchema.parse(responses[0].response)
-  response.solution!.values = model.request.variables.map((_, column) => value + column * 10)
+  const response = LPResponseSchema.parse(fixtureValue(responses[0]).response)
+  fixtureValue(response.solution ?? undefined).values = model.request.variables.map(
+    (_, column) => value + column * 10,
+  )
   return { status: response.status, value, input, model, response }
 }
 /**
@@ -38,7 +41,7 @@ it('maps cross-sample quantities by meaning and each model column, with single-p
     second = sample(3)
   second.model.request.variables.reverse()
   second.model.provenance.variables.reverse()
-  second.response.solution!.values.reverse()
+  fixtureValue(second.response.solution ?? undefined).values.reverse()
   const html = renderToStaticMarkup(<ParameterScanResults result={run([first, second])} />)
   const overview = html.slice(html.indexOf('<tbody>'), html.indexOf('</tbody>'))
   expect(overview).toMatch(/<td>2 [^<]+<\/td>/)
@@ -96,7 +99,7 @@ it('does not combine quantities whose captured units or meaning changed', () => 
 
 it('presents solver negative zero as zero', () => {
   const point = sample(0)
-  point.response.solution!.values[0] = -0
+  fixtureValue(point.response.solution ?? undefined).values[0] = -0
   const html = renderToStaticMarkup(<ParameterScanResults result={run([point])} />)
   expect(html).toContain('0 等效台数')
   expect(html).not.toContain('-0 等效台数')

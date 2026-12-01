@@ -1,5 +1,6 @@
 import { splitterNode } from '../../../fixtures/graphNodes'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { fixtureValue } from '../../../fixtures/assertions'
 import { compilerFixture } from '../../../fixtures/compiler/cases'
 import { splitterFixture } from '../../../fixtures/compiler/splitterCases'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
@@ -17,7 +18,7 @@ beforeEach(() => {
   useCanvasStore.setState({
     nodes: input.nodes,
     edges: input.edges,
-    networkConfiguration: input.configuration!,
+    networkConfiguration: fixtureValue(input.configuration),
     documentRevision: 1,
   })
   useRecipeStore.setState({ recipes: input.recipes })
@@ -65,14 +66,14 @@ it('applies once with undo and preserves geometry and selection changed since ca
   expect(applyConstraintTrial(input, [change], transaction.commit)).toBe('applied')
   expect(useCanvasStore.getState().nodes).toBe(before.nodes)
   expect(
-    useCanvasStore.getState().networkConfiguration.ports[change.portKey].boundary,
+    fixtureValue(useCanvasStore.getState().networkConfiguration.ports[change.portKey]).boundary,
   ).toMatchObject({ capacity: 15 })
   transaction.undo()
   expect(useCanvasStore.getState().networkConfiguration).toEqual(before.networkConfiguration)
   expect(useCanvasStore.getState().nodes).toEqual(before.nodes)
   transaction.redo()
   expect(
-    useCanvasStore.getState().networkConfiguration.ports[change.portKey].boundary,
+    fixtureValue(useCanvasStore.getState().networkConfiguration.ports[change.portKey]).boundary,
   ).toMatchObject({ capacity: 15 })
 })
 
@@ -106,7 +107,7 @@ it('applies splitter bounds to presentation updated inside the transaction', () 
   useCanvasStore.setState({
     nodes: fixture.nodes,
     edges: fixture.edges,
-    networkConfiguration: fixture.configuration!,
+    networkConfiguration: fixtureValue(fixture.configuration),
   })
   useRecipeStore.setState({ recipes: fixture.recipes })
   const input = captureTrialInput()
@@ -140,14 +141,18 @@ it('commits all joint bounds in one notification and restores them with one undo
   expect(applyConstraintTrial(input, changes, transaction.commit)).toBe('applied')
   expect(notified).toHaveBeenCalledOnce()
   stop()
-  expect(useCanvasStore.getState().networkConfiguration.machines.r.operatingUpper).toBe(15)
   expect(
-    useCanvasStore.getState().networkConfiguration.ports[change.portKey].boundary,
+    fixtureValue(useCanvasStore.getState().networkConfiguration.machines.r).operatingUpper,
+  ).toBe(15)
+  expect(
+    fixtureValue(useCanvasStore.getState().networkConfiguration.ports[change.portKey]).boundary,
   ).toMatchObject({ capacity: 15 })
   transaction.undo()
   expect(useCanvasStore.getState().networkConfiguration).toEqual(before)
   transaction.redo()
-  expect(useCanvasStore.getState().networkConfiguration.machines.r.operatingUpper).toBe(15)
+  expect(
+    fixtureValue(useCanvasStore.getState().networkConfiguration.machines.r).operatingUpper,
+  ).toBe(15)
 })
 
 it('restores both node-owned and policy-owned bounds after a joint commit or rollback', () => {
@@ -156,7 +161,7 @@ it('restores both node-owned and policy-owned bounds after a joint commit or rol
   useCanvasStore.setState({
     nodes: fixture.nodes,
     edges: fixture.edges,
-    networkConfiguration: fixture.configuration!,
+    networkConfiguration: fixtureValue(fixture.configuration),
   })
   useRecipeStore.setState({ recipes: fixture.recipes })
   const input = captureTrialInput(),

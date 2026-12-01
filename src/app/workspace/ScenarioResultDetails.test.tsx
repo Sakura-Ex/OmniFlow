@@ -34,7 +34,7 @@ it('shows unknown inventory and independently labeled resource units instead of 
 it('shows absent entries and incompatible quantities distinctly from unknown solutions', () => {
   const model = compileNetwork(compilerFixture()),
     candidate = structuredClone(model)
-  candidate.request.variables[1].id = 'new-supply'
+  fixtureValue(candidate.request.variables[1]).id = 'new-supply'
   candidate.environment.ticksPerSecond = 60
   const html = renderToStaticMarkup(
     <ScenarioResultDetails baseline={scenario(model)} candidate={scenario(candidate)} />,

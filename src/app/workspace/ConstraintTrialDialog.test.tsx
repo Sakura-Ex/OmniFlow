@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { fixtureValue } from '../../../fixtures/assertions'
 import {
   button,
   change,
@@ -81,8 +82,8 @@ function selectTrial() {
   if (!choice || !model.request.objectives[0])
     throw new Error('Fixture needs a finite source and an objective')
   const selects = document.querySelectorAll('select')
-  change(selects[1]!, choice.id)
-  change(selects[2]!, model.request.objectives[0].id)
+  change(fixtureValue(selects[1]), choice.id)
+  change(fixtureValue(selects[2]), model.request.objectives[0].id)
   change(required<HTMLInputElement>('input[type="number"]'), String(choice.change.upper + 5))
 }
 /** Keep solver settlement under test control even when cancellation is ignored.
@@ -159,7 +160,7 @@ beforeEach(() => {
   useCanvasStore.setState({
     nodes: input.nodes,
     edges: input.edges,
-    networkConfiguration: input.configuration!,
+    networkConfiguration: fixtureValue(input.configuration),
     documentRevision: 1,
     isDirty: false,
   })
@@ -243,7 +244,7 @@ it.each(['cancel', 'button'] as const)(
     const pending = deferred()
     vi.mocked(requestCalculation).mockReturnValueOnce(pending.promise)
     click(button('trial.run'))
-    const [submitted, options] = vi.mocked(requestCalculation).mock.calls[2]!
+    const [submitted, options] = fixtureValue(vi.mocked(requestCalculation).mock.calls[2])
     expect(applicationSignal).not.toBe(options.signal)
     expect(applicationSignal?.aborted).toBe(false)
     expect(options.signal.aborted).toBe(false)
@@ -284,7 +285,7 @@ it('requires a finite increase and an existing objective, solves isolated models
     expect(button('trial.run').disabled).toBe(true)
   }
   change(upper, '15')
-  const objective = document.querySelectorAll('select')[2]!
+  const objective = fixtureValue(document.querySelectorAll('select')[2])
   const id = objective.value
   change(objective, '')
   expect(button('trial.run').disabled).toBe(true)
@@ -292,22 +293,28 @@ it('requires a finite increase and an existing objective, solves isolated models
   await finish()
   const requests = vi.mocked(requestCalculation).mock.calls.map(([request]) => request)
   expect(requests).toHaveLength(2)
-  expect(requests[0]!.request_id).not.toBe(requests[1]!.request_id)
+  const baselineRequest = fixtureValue(requests[0])
+  const candidateRequest = fixtureValue(requests[1])
+  expect(baselineRequest.request_id).not.toBe(candidateRequest.request_id)
   expect(
     requests.map(
       request => request.variables.find(variable => variable.id === `source:${source}`)?.upper,
     ),
   ).toEqual([10, 15])
-  expect(requests[1]!.objectives).toEqual(requests[0]!.objectives)
+  expect(candidateRequest.objectives).toEqual(baselineRequest.objectives)
   expect(document.body.textContent).toContain('trial.conclusion.unproven')
-  expect(useCanvasStore.getState().networkConfiguration.ports[source]!.boundary).toMatchObject({
+  expect(
+    fixtureValue(useCanvasStore.getState().networkConfiguration.ports[source]).boundary,
+  ).toMatchObject({
     capacity: 10,
   })
   expect(commit).not.toHaveBeenCalled()
   click(button('trial.apply'))
   expect(commit).toHaveBeenCalledOnce()
   expect(onClose).toHaveBeenCalledOnce()
-  expect(useCanvasStore.getState().networkConfiguration.ports[source]!.boundary).toMatchObject({
+  expect(
+    fixtureValue(useCanvasStore.getState().networkConfiguration.ports[source]).boundary,
+  ).toMatchObject({
     capacity: 15,
   })
 })
@@ -320,7 +327,7 @@ it.each(['resolve', 'reject'] as const)(
     render()
     selectTrial()
     click(button('trial.run'))
-    const [request, options] = vi.mocked(requestCalculation).mock.calls[0]!
+    const [request, options] = fixtureValue(vi.mocked(requestCalculation).mock.calls[0])
     expect(options.signal.aborted).toBe(false)
     click(button('trial.cancel'))
     expect(options.signal.aborted).toBe(true)
@@ -334,7 +341,7 @@ it.each(['resolve', 'reject'] as const)(
     expect(document.body.textContent).toContain('trial.cancelled')
     expect(document.body.textContent).not.toContain('late transport failure')
     expect(button('trial.run').disabled).toBe(false)
-    expect(document.querySelector('footer')!.textContent).not.toContain('trial.apply')
+    expect(required('footer').textContent).not.toContain('trial.apply')
     expect(requestCalculation).toHaveBeenCalledOnce()
     expect(commit).not.toHaveBeenCalled()
   },
@@ -348,7 +355,7 @@ it.each(['resolve', 'reject'] as const)(
     const first = render()
     selectTrial()
     click(button('trial.run'))
-    const [request, options] = vi.mocked(requestCalculation).mock.calls[0]!
+    const [request, options] = fixtureValue(vi.mocked(requestCalculation).mock.calls[0])
     first.unmount()
     expect(options.signal.aborted).toBe(true)
     expect(modal.close).toHaveBeenCalledOnce()
@@ -393,7 +400,7 @@ it.each(Object.entries(edits))(
     render()
     selectTrial()
     click(button('trial.run'))
-    const [request] = vi.mocked(requestCalculation).mock.calls[0]!
+    const [request] = fixtureValue(vi.mocked(requestCalculation).mock.calls[0])
     act(edit)
     expect(document.body.textContent).toContain('trial.stale')
     await act(async () => {
@@ -402,7 +409,7 @@ it.each(Object.entries(edits))(
     })
     await eventually(() => expect(button('trial.run').disabled).toBe(true))
     expect(document.querySelector('[aria-label="trial.comparison"]')).toBeNull()
-    expect(document.querySelector('footer')!.textContent).not.toContain('trial.apply')
+    expect(required('footer').textContent).not.toContain('trial.apply')
     expect(requestCalculation).toHaveBeenCalledOnce()
     expect(commit).not.toHaveBeenCalled()
   },
@@ -442,7 +449,9 @@ it.each(['document', 'unmount', 'new-run'] as const)(
     act(() => apply())
     expect(commit).not.toHaveBeenCalled()
     expect(onClose).not.toHaveBeenCalled()
-    expect(useCanvasStore.getState().networkConfiguration.ports[source]!.boundary).toMatchObject({
+    expect(
+      fixtureValue(useCanvasStore.getState().networkConfiguration.ports[source]).boundary,
+    ).toMatchObject({
       capacity: 10,
     })
   },
