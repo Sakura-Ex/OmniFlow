@@ -42,11 +42,11 @@ const infeasible: Solve = request =>
 
 it('produces the same candidate from scanning and expansion for every adjustable bound kind', () => {
   const machine = compilerFixture()
-  machine.configuration!.machines.r = { installed: 3, existing: 1, operatingUpper: 10 }
+  fixtureValue(machine.configuration).machines.r = { installed: 3, existing: 1, operatingUpper: 10 }
   const splitter = splitterFixture()
   splitterNode(splitter.nodes[0]).data.capacity = 5
   const delivery = compilerFixture()
-  delivery.configuration!.ports[portKey('t', 't')].boundary = {
+  fixtureValue(fixtureValue(delivery.configuration).ports[portKey('t', 't')]).boundary = {
     kind: 'delivery',
     mode: 'maximize',
     amount: 0,
@@ -54,21 +54,21 @@ it('produces the same candidate from scanning and expansion for every adjustable
     objective: { priority: 0, weight: 1, scale: 1 },
   }
   const spill = compilerFixture()
-  spill.configuration!.ports[portKey('t', 't')].boundary = {
+  fixtureValue(fixtureValue(spill.configuration).ports[portKey('t', 't')]).boundary = {
     kind: 'spill',
     capacity: 5,
     cost: { priority: 2, weight: 3, scale: 2 },
   }
   const pool = compilerFixture()
   for (const id of ['a', 'b']) {
-    pool.recipes.r.inputs.push({
+    fixtureValue(pool.recipes.r).inputs.push({
       portId: id,
       category: 'item',
       id: 'service',
       amount: 1,
       routing_mode: 'global',
     })
-    pool.configuration!.ports[portKey('r', id)] = {
+    fixtureValue(pool.configuration).ports[portKey('r', id)] = {
       scopeId: 'document',
       busId: 'pool',
       semantics: { kind: 'capacity', available: 5 },
@@ -99,7 +99,7 @@ it('produces the same candidate from scanning and expansion for every adjustable
 it('shares address, finite-bound and exact-target rejection while retaining each exploration direction', () => {
   const input = compilerFixture(),
     splitter = splitterFixture()
-  input.configuration!.ports[portKey('t', 't')].boundary = {
+  fixtureValue(fixtureValue(input.configuration).ports[portKey('t', 't')]).boundary = {
     kind: 'delivery',
     mode: 'exact',
     amount: 5,
@@ -148,7 +148,7 @@ it('creates inclusive finite sampling grids and refuses invalid or indistinguish
 
 it('samples operation downwards and upwards while retaining fixed installation, inventory and all objectives', () => {
   const input = compilerFixture()
-  input.configuration!.machines.r = { installed: 3, existing: 1, operatingUpper: 10 }
+  fixtureValue(input.configuration).machines.r = { installed: 3, existing: 1, operatingUpper: 10 }
   const original = structuredClone(input),
     model = compileNetwork(input)
   for (const value of [0, 1, 10, 20]) {
@@ -159,14 +159,14 @@ it('samples operation downwards and upwards while retaining fixed installation, 
       `sample:${value}`,
     )
     expect(point).toMatchObject({ before: 10, after: value, unit: 'operating_equivalent' })
-    expect(point.input.configuration!.machines.r).toEqual({
+    expect(fixtureValue(point.input.configuration).machines.r).toEqual({
       installed: 3,
       existing: 1,
       operatingUpper: value,
     })
-    expect(point.model.request.variables.find(item => item.id === 'operation:r')!.upper).toBe(
-      Math.min(value, 3),
-    )
+    expect(
+      fixtureValue(point.model.request.variables.find(item => item.id === 'operation:r')).upper,
+    ).toBe(Math.min(value, 3))
     expect(point.model.request.objectives).toEqual(model.request.objectives)
   }
   expect(input).toEqual(original)
@@ -181,21 +181,23 @@ it('changes splitter throughput without changing allocation ratios or target def
   expect(splitterNode(point.input.nodes[0]).data.outputs).toEqual(
     splitterNode(input.nodes[0]).data.outputs,
   )
-  expect(point.model.request.variables.find(item => item.id === 'splitter:f')!.upper).toBe(2)
+  expect(
+    fixtureValue(point.model.request.variables.find(item => item.id === 'splitter:f')).upper,
+  ).toBe(2)
   expect(input).toEqual(original)
 })
 
 it('updates every declaration in a shared capacity pool using quantity rather than rate units', () => {
   const input = compilerFixture()
   for (const id of ['a', 'b']) {
-    input.recipes.r.inputs.push({
+    fixtureValue(input.recipes.r).inputs.push({
       portId: id,
       category: 'item',
       id: 'service',
       amount: 1,
       routing_mode: 'global',
     })
-    input.configuration!.ports[portKey('r', id)] = {
+    fixtureValue(input.configuration).ports[portKey('r', id)] = {
       scopeId: 'document',
       busId: 'pool',
       semantics: { kind: 'capacity', available: 5 },
@@ -209,11 +211,15 @@ it('updates every declaration in a shared capacity pool using quantity rather th
   )
   expect(point).toMatchObject({ before: 5, after: 0, unit: '个', resourceId: 'item:service' })
   for (const id of ['a', 'b']) {
-    expect(point.input.configuration!.ports[portKey('r', id)].semantics).toEqual({
+    expect(
+      fixtureValue(fixtureValue(point.input.configuration).ports[portKey('r', id)]).semantics,
+    ).toEqual({
       kind: 'capacity',
       available: 0,
     })
-    expect(input.configuration!.ports[portKey('r', id)].semantics).toEqual({
+    expect(
+      fixtureValue(fixtureValue(input.configuration).ports[portKey('r', id)]).semantics,
+    ).toEqual({
       kind: 'capacity',
       available: 5,
     })
@@ -223,7 +229,7 @@ it('updates every declaration in a shared capacity pool using quantity rather th
 it('rejects missing, unbounded and exact-delivery selections before dispatch', async () => {
   const input = compilerFixture(),
     solve = vi.fn<Solve>(infeasible)
-  input.configuration!.ports[portKey('t', 't')].boundary = {
+  fixtureValue(fixtureValue(input.configuration).ports[portKey('t', 't')]).boundary = {
     kind: 'delivery',
     mode: 'exact',
     amount: 5,
@@ -267,7 +273,10 @@ it('captures each sample from the original inputs, binds unique requests and ret
    * @returns A promise resolving to infeasible evidence for the point.
    */
   const solve = vi.fn<Solve>((request: LPRequest) => {
-    input.configuration!.ports[portKey('s', 's')].boundary = { kind: 'source', capacity: 999 }
+    fixtureValue(fixtureValue(input.configuration).ports[portKey('s', 's')]).boundary = {
+      kind: 'source',
+      capacity: 999,
+    }
     parameter.portKey = 'later-change'
     options.requestPrefix = 'later-prefix'
     options.samples = 31
@@ -303,12 +312,16 @@ it('captures each sample from the original inputs, binds unique requests and ret
   expect(
     solve.mock.calls.map(
       ([request]) =>
-        request.variables.find(variable => variable.id === `source:${portKey('s', 's')}`)!.upper,
+        fixtureValue(
+          request.variables.find(variable => variable.id === `source:${portKey('s', 's')}`),
+        ).upper,
     ),
   ).toEqual([0, 10, 20])
   expect(
     result.points.every(
-      point => point.input.recipes.r.duration_seconds === original.recipes.r.duration_seconds,
+      point =>
+        fixtureValue(point.input.recipes.r).duration_seconds ===
+        fixtureValue(original.recipes.r).duration_seconds,
     ),
   ).toBe(true)
   expect(solve.mock.calls.map(([request]) => request.objectives)).toEqual(
@@ -331,13 +344,13 @@ it('captures each sample from the original inputs, binds unique requests and ret
       },
     ]),
   )
-  result.points[0].input.recipes.r.duration_seconds = 500
-  expect(result.points[1].input.recipes.r.duration_seconds).toBe(1)
+  fixtureValue(fixtureValue(result.points[0]).input.recipes.r).duration_seconds = 500
+  expect(fixtureValue(fixtureValue(result.points[1]).input.recipes.r).duration_seconds).toBe(1)
 })
 
 it('records local invalid input separately and continues solving the remaining valid range', async () => {
   const input = compilerFixture()
-  input.configuration!.ports[portKey('t', 't')].boundary = {
+  fixtureValue(fixtureValue(input.configuration).ports[portKey('t', 't')]).boundary = {
     kind: 'delivery',
     mode: 'at_least',
     amount: 5,

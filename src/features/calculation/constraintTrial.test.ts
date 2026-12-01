@@ -57,14 +57,14 @@ it('enumerates every selected combination once, with small sets first and a boun
     ...Array.from({ length: 5 }, () => 4),
     5,
   ])
-  changes[0].upper = 99
-  expect(groups[0][0].upper).toBe(1)
+  fixtureValue(changes[0]).upper = 99
+  expect(fixtureValue(fixtureValue(groups[0])[0]).upper).toBe(1)
   expect(() => constraintTrialGroups([...changes, source], 'combinations')).toThrow('at most 5')
 })
 
 it('solves subsets against one baseline and retains captured change values across async work', async () => {
   const input = compilerFixture()
-  input.configuration!.machines.r = { installed: null, operatingUpper: 10 }
+  fixtureValue(input.configuration).machines.r = { installed: null, operatingUpper: 10 }
   const changes = [{ ...source }, { kind: 'operation' as const, nodeId: 'r', upper: 15 }]
   /**
    * Mutate the caller's first change during the run to exercise captured inputs.
@@ -131,12 +131,12 @@ it('solves subsets against one baseline and retains captured change values acros
 
 it('promotes a whole configured cost layer without changing weights, ratios, bounds or other objective order', () => {
   const input = splitterFixture()
-  input.configuration!.ports[portKey('s', 's')].boundary = {
+  fixtureValue(fixtureValue(input.configuration).ports[portKey('s', 's')]).boundary = {
     kind: 'source',
     capacity: 10,
     cost: { priority: 5, weight: 2, scale: 3, ratioGroup: 'supply', ratio: 2 },
   }
-  input.configuration!.ports[portKey('s2', 's')] = {
+  fixtureValue(input.configuration).ports[portKey('s2', 's')] = {
     scopeId: 'document',
     busId: 'default',
     semantics: { kind: 'flow' },
@@ -146,33 +146,42 @@ it('promotes a whole configured cost layer without changing weights, ratios, bou
       cost: { priority: 5, weight: 4, scale: 2, ratioGroup: 'supply', ratio: 1 },
     },
   }
-  input.nodes.push({ ...structuredClone(input.nodes.find(node => node.id === 's')!), id: 's2' })
-  input.edges.push({ ...structuredClone(input.edges[0]), id: 'second-source', source: 's2' })
-  input.configuration!.minimizeMachines = { priority: 99, weight: 1, scale: 1 }
+  input.nodes.push({
+    ...structuredClone(fixtureValue(input.nodes.find(node => node.id === 's'))),
+    id: 's2',
+  })
+  input.edges.push({
+    ...fixtureValue(structuredClone(input.edges[0])),
+    id: 'second-source',
+    source: 's2',
+  })
+  fixtureValue(input.configuration).minimizeMachines = { priority: 99, weight: 1, scale: 1 }
   const before = structuredClone(input),
     model = compileNetwork(input)
   expect(costAnalysisTargets(model).map(item => item.id)).toEqual(['priority:5'])
   const analysis = prepareCostAnalysis(input, 'priority:5'),
     analyzed = compileNetwork(analysis)
   expect(input).toEqual(before)
-  expect(analyzed.request.objectives[0].coefficients).toEqual(
-    model.request.objectives[1].coefficients,
+  expect(fixtureValue(analyzed.request.objectives[0]).coefficients).toEqual(
+    fixtureValue(model.request.objectives[1]).coefficients,
   )
-  expect(analyzed.request.objectives[1].coefficients).toEqual(
-    model.request.objectives[0].coefficients,
+  expect(fixtureValue(analyzed.request.objectives[1]).coefficients).toEqual(
+    fixtureValue(model.request.objectives[0]).coefficients,
   )
   expect(analyzed.request.equalities).toEqual(model.request.equalities)
   expect(analyzed.request.variables).toEqual(model.request.variables)
-  expect(analysis.configuration!.ports[portKey('s', 's')].boundary).toMatchObject({
+  expect(
+    fixtureValue(fixtureValue(analysis.configuration).ports[portKey('s', 's')]).boundary,
+  ).toMatchObject({
     cost: { priority: 0, weight: 2, scale: 3, ratioGroup: 'supply', ratio: 2 },
   })
   expect(() => prepareCostAnalysis(input, 'priority:0')).toThrow('cost layer')
-  input.configuration!.ports[portKey('s', 's')].boundary = {
+  fixtureValue(fixtureValue(input.configuration).ports[portKey('s', 's')]).boundary = {
     kind: 'source',
     capacity: 10,
     cost: { priority: 0, weight: 2, scale: 3 },
   }
-  input.configuration!.ports[portKey('s2', 's')].boundary = {
+  fixtureValue(fixtureValue(input.configuration).ports[portKey('s2', 's')]).boundary = {
     kind: 'source',
     capacity: 5,
     cost: { priority: 0, weight: 4, scale: 2 },
@@ -181,41 +190,62 @@ it('promotes a whole configured cost layer without changing weights, ratios, bou
   expect(() => prepareCostAnalysis(input, 'priority:0')).toThrow('cost layer')
 })
 
+it('promotes a spill-only cost layer and retains its compiled coefficients', () => {
+  const input = splitterFixture()
+  fixtureValue(fixtureValue(input.configuration).ports[portKey('u', 'u')]).boundary = {
+    kind: 'spill',
+    capacity: 3,
+    cost: { priority: 5, weight: 4, scale: 2 },
+  }
+  const model = compileNetwork(input)
+  const layer = fixtureValue(model.request.objectives.find(item => item.id === 'priority:5'))
+  expect(model.request.objectives[0]?.id).not.toBe(layer.id)
+  expect(
+    layer.coefficients.map(term => fixtureValue(model.provenance.variables[term.col]).kind),
+  ).toEqual(['spill'])
+  expect(costAnalysisTargets(model).map(item => item.id)).toEqual([layer.id])
+  const promoted = compileNetwork(prepareCostAnalysis(input, layer.id))
+  expect(promoted.request.objectives[0]).toMatchObject({
+    priority: 0,
+    coefficients: layer.coefficients,
+  })
+})
+
 it('explores a fixed delivery with identical analysis goals for baseline and candidate, preserving original inputs', () => {
   const input = compilerFixture()
   const target = portKey('t', 't')
-  input.configuration!.ports[target].boundary = {
+  fixtureValue(fixtureValue(input.configuration).ports[target]).boundary = {
     kind: 'delivery',
     mode: 'exact',
     amount: 5,
     capacity: 25,
   }
   input.nodes.push({
-    ...structuredClone(input.nodes.find(node => node.id === 't')!),
+    ...structuredClone(fixtureValue(input.nodes.find(node => node.id === 't'))),
     id: 'other-target',
   })
   input.edges.push({
-    ...structuredClone(input.edges.find(edge => edge.target === 't')!),
+    ...structuredClone(fixtureValue(input.edges.find(edge => edge.target === 't'))),
     id: 'other-delivery',
     target: 'other-target',
   })
   const other = portKey('other-target', 't')
-  input.configuration!.ports[other] = {
-    ...structuredClone(input.configuration!.ports[target]),
+  fixtureValue(input.configuration).ports[other] = {
+    ...structuredClone(fixtureValue(fixtureValue(input.configuration).ports[target])),
     boundary: { kind: 'delivery', mode: 'exact', amount: 2, capacity: null },
   }
-  input.configuration!.ports[source.portKey].boundary = {
+  fixtureValue(fixtureValue(input.configuration).ports[source.portKey]).boundary = {
     kind: 'source',
     capacity: 10,
     cost: { priority: 4, weight: 2, scale: 3 },
   }
-  input.configuration!.minimizeMachines = { priority: 9, weight: 1, scale: 1 }
+  fixtureValue(input.configuration).minimizeMachines = { priority: 9, weight: 1, scale: 1 }
   const before = structuredClone(input)
   const analysis = prepareCapacityAnalysis(input, target)
   const baseline = compileNetwork(analysis)
   const candidate = prepareConstraintTrial(analysis, source, 'capacity')
   expect(input).toEqual(before)
-  expect(analysis.configuration!.ports[target].boundary).toEqual({
+  expect(fixtureValue(fixtureValue(analysis.configuration).ports[target]).boundary).toEqual({
     kind: 'delivery',
     mode: 'maximize',
     amount: 0,
@@ -223,16 +253,22 @@ it('explores a fixed delivery with identical analysis goals for baseline and can
     objective: { priority: 0, weight: 1, scale: 1 },
   })
   expect(baseline.request.objectives.map(item => item.priority)).toEqual([0, 1, 2])
-  expect(baseline.request.objectives[1].coefficients[0].value).toBeCloseTo(2 / 3)
+  expect(
+    fixtureValue(fixtureValue(baseline.request.objectives[1]).coefficients[0]).value,
+  ).toBeCloseTo(2 / 3)
   expect(candidate.model.request.objectives).toEqual(baseline.request.objectives)
-  expect(analysis.configuration!.ports[other]).toEqual(input.configuration!.ports[other])
+  expect(fixtureValue(analysis.configuration).ports[other]).toEqual(
+    fixtureValue(input.configuration).ports[other],
+  )
   expect(
     baseline.request.variables[
       baseline.provenance.variables.findIndex(item => item.portKeys.includes(other))
     ],
   ).toMatchObject({ lower: 2, upper: 2 })
   expect(
-    candidate.model.request.variables.find(item => item.id === baseline.request.variables[2].id),
+    candidate.model.request.variables.find(
+      item => item.id === fixtureValue(baseline.request.variables[2]).id,
+    ),
   ).toMatchObject({ lower: 0, upper: 25 })
   expect(() => prepareCapacityAnalysis(input, source.portKey)).toThrow('delivery')
   expect(() => prepareCapacityAnalysis(analysis, target)).toThrow('delivery')
@@ -247,24 +283,26 @@ it('changes one boundary on a detached snapshot and preserves objectives, ratios
   expect(trial.model.request.objectives).toEqual(baseline.request.objectives)
   expect(trial.model.request.equalities).toEqual(baseline.request.equalities)
   expect(trial).toMatchObject({ before: 10, after: 15, unit: '个/s', resourceId: 'item:ore' })
-  trial.input.recipes.r.machine_name = 'changed'
-  expect(input.recipes.r.machine_name).toBe(before.recipes.r.machine_name)
+  fixtureValue(trial.input.recipes.r).machine_name = 'changed'
+  expect(fixtureValue(input.recipes.r).machine_name).toBe(
+    fixtureValue(before.recipes.r).machine_name,
+  )
 })
 
 it('keeps fixed installation and splitter ratios when trialing their operating bounds', () => {
   const input = compilerFixture()
-  input.configuration!.machines.r = { installed: 2, existing: 1, operatingUpper: 1 }
+  fixtureValue(input.configuration).machines.r = { installed: 2, existing: 1, operatingUpper: 1 }
   const machine = prepareConstraintTrial(
     input,
     { kind: 'operation', nodeId: 'r', upper: 3 },
     'machine',
   )
-  expect(machine.input.configuration!.machines.r).toEqual({
+  expect(fixtureValue(machine.input.configuration).machines.r).toEqual({
     installed: 2,
     existing: 1,
     operatingUpper: 3,
   })
-  expect(machine.model.request.variables[0].upper).toBe(2)
+  expect(fixtureValue(machine.model.request.variables[0]).upper).toBe(2)
   const split = splitterFixture()
   splitterNode(split.nodes.find(node => node.id === 'f')).data.capacity = 5
   const trial = prepareConstraintTrial(split, { kind: 'splitter', nodeId: 'f', upper: 10 }, 'split')
@@ -277,14 +315,14 @@ it('keeps fixed installation and splitter ratios when trialing their operating b
 it('updates every declaration of the selected shared capacity pool in quantity units', () => {
   const input = compilerFixture()
   for (const id of ['a', 'b']) {
-    input.recipes.r.inputs.push({
+    fixtureValue(input.recipes.r).inputs.push({
       portId: id,
       category: 'item',
       id: 'service',
       amount: 1,
       routing_mode: 'global',
     })
-    input.configuration!.ports[portKey('r', id)] = {
+    fixtureValue(input.configuration).ports[portKey('r', id)] = {
       scopeId: 'document',
       busId: 'pool',
       semantics: { kind: 'capacity', available: 5 },
@@ -296,11 +334,15 @@ it('updates every declaration of the selected shared capacity pool in quantity u
     'pool',
   )
   expect(trial.unit).toBe('个')
-  expect(trial.input.configuration!.ports[portKey('r', 'b')].semantics).toEqual({
+  expect(
+    fixtureValue(fixtureValue(trial.input.configuration).ports[portKey('r', 'b')]).semantics,
+  ).toEqual({
     kind: 'capacity',
     available: 8,
   })
-  expect(input.configuration!.ports[portKey('r', 'a')].semantics).toEqual({
+  expect(
+    fixtureValue(fixtureValue(input.configuration).ports[portKey('r', 'a')]).semantics,
+  ).toEqual({
     kind: 'capacity',
     available: 5,
   })
@@ -318,7 +360,7 @@ it('updates every declaration of the selected shared capacity pool in quantity u
 
 it('compiles and dispatches joint increases together while preserving baseline and failure atomicity', async () => {
   const input = compilerFixture()
-  input.configuration!.machines.r = { installed: null, operatingUpper: 10 }
+  fixtureValue(input.configuration).machines.r = { installed: null, operatingUpper: 10 }
   const operation = { kind: 'operation' as const, nodeId: 'r', upper: 15 }
   const before = structuredClone(input)
   const group = prepareConstraintTrialGroup(input, [source, operation], 'joint')
@@ -355,14 +397,14 @@ it('compiles and dispatches joint increases together while preserving baseline a
     'joint:0',
   ])
   expect(result.trials).toHaveLength(1)
-  expect(result.trials[0].trial.changes).toHaveLength(2)
+  expect(fixtureValue(result.trials[0]).trial.changes).toHaveLength(2)
 })
 
 it('rejects unbounded, nonincreasing and fixed-delivery targets before dispatch', () => {
   const input = compilerFixture()
   expect(() => prepareConstraintTrial(input, { ...source, upper: 10 }, 'x')).toThrow('increase')
   expect(() => prepareConstraintTrial(input, { ...source, upper: Infinity }, 'x')).toThrow('finite')
-  input.configuration!.ports[portKey('t', 't')].boundary = {
+  fixtureValue(fixtureValue(input.configuration).ports[portKey('t', 't')]).boundary = {
     kind: 'delivery',
     mode: 'exact',
     amount: 10,
@@ -375,13 +417,13 @@ it('rejects unbounded, nonincreasing and fixed-delivery targets before dispatch'
 
 it('reports tradeoffs across all priorities and withholds ranking for incomplete optimization', () => {
   const model = compileNetwork(compilerFixture())
-  const before = LPResponseSchema.parse(responses[0].response)
+  const before = LPResponseSchema.parse(fixtureValue(responses[0]).response)
   const after = structuredClone(before)
-  before.solution!.values = [5, 5, 5]
-  after.solution!.values = [10, 10, 10]
+  requireSolution(before.solution).values = [5, 5, 5]
+  requireSolution(after.solution).values = [10, 10, 10]
   const comparison = compareTrialObjectives(model.request, before, after)
   expect(comparison.map(item => item.conclusion)).toEqual(['improved', 'worsened'])
-  after.solution!.values = [5, 5, 5]
+  requireSolution(after.solution).values = [5, 5, 5]
   expect(compareTrialObjectives(model.request, before, after).map(item => item.conclusion)).toEqual(
     ['unchanged', 'unchanged'],
   )
@@ -411,7 +453,7 @@ it('uses unique identities and independent candidates without writing the input'
     solve,
   })
   expect(result.status).toBe('complete')
-  expect(result.trials.map(item => item.trial.changes[0].before)).toEqual([10, 10])
+  expect(result.trials.map(item => fixtureValue(item.trial.changes[0]).before)).toEqual([10, 10])
   expect(solve.mock.calls.map(([request]) => request.request_id)).toEqual([
     'run:baseline',
     'run:0',
@@ -552,3 +594,13 @@ it('retains completed evidence when transport reaches the deadline and preserves
     }),
   ).toEqual({ status: 'cancelled', objectiveId: 'priority:0', plannedTrials: 2, trials: [] })
 })
+
+/**
+ * Require a solved fixture while retaining the original solution object.
+ * @param solution - The fixture response's solution.
+ * @returns The existing solution.
+ */
+function requireSolution<T>(solution: T | null): T {
+  if (solution === null) throw new Error('Expected a solved fixture')
+  return solution
+}

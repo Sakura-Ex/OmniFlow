@@ -21,9 +21,10 @@ export function prepareCostAnalysis(
     !selected ||
     !selected.coefficients.length ||
     selected.coefficients.some(term => term.value <= 0) ||
-    !selected.coefficients.some(term =>
-      ['source', 'spill'].includes(original.provenance.variables[term.col].kind),
-    )
+    !selected.coefficients.some(term => {
+      const kind = original.provenance.variables[term.col]?.kind
+      return kind === 'source' || kind === 'spill'
+    })
   )
     throw new Error('Choose a configured supply or disposal cost layer')
   const order = [

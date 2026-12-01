@@ -69,7 +69,7 @@ describe('installation, operation and startup', () => {
      * @returns Node results carrying a recommended installation count.
      */
     normal: (model: CompiledNetwork, solved: LPResponse) =>
-      Object.values(mapCalculationResult(model, solved).node_results!).filter(
+      Object.values(fixtureValue(mapCalculationResult(model, solved).node_results)).filter(
         row => row.recommended_installed !== undefined,
       ),
     /**
@@ -79,7 +79,10 @@ describe('installation, operation and startup', () => {
      * @returns Installation quantities from the trial projection.
      */
     trial: (model: CompiledNetwork, solved: LPResponse) =>
-      constraintTrialInstallation(model, solved).map(row => row.quantities!),
+      constraintTrialInstallation(model, solved).map(row => {
+        if (row.quantities === null) throw new Error('Expected installation quantities')
+        return row.quantities
+      }),
   }
 
   describe.each(Object.entries(projections))('%s installation projection', (_, project) => {
@@ -158,16 +161,19 @@ describe('installation, operation and startup', () => {
           entries: [{ row: 0, col: 0, value: 4096 }],
         }
         const solved = response(model, [value, value, value])
-        fixtureValue(solved.solution!.feasibility.bound_slacks[0]).tolerance = delta * boundScale
-        const row = fixtureValue(solved.solution!.feasibility.row_residuals[0])
-        solved.solution!.feasibility.row_residuals = [
+        fixtureValue(requireSolution(solved.solution).feasibility.bound_slacks[0]).tolerance =
+          delta * boundScale
+        const row = fixtureValue(requireSolution(solved.solution).feasibility.row_residuals[0])
+        requireSolution(solved.solution).feasibility.row_residuals = [
           { ...row, row_id: 'objective-lock', tolerance: 0 },
           { ...row, row_id: 'ineq', kind: 'inequality', tolerance: 4096 * delta * inequalityScale },
           { ...row, row_id: 'eq', tolerance: coefficient * delta * equalityScale },
         ]
         expect(fixtureValue(project(model, solved)[0]).recommended_installed).toBe(expected)
         const otherResponse = structuredClone(solved)
-        fixtureValue(otherResponse.solution!.feasibility.bound_slacks[0]).tolerance = 0
+        fixtureValue(
+          requireSolution(otherResponse.solution).feasibility.bound_slacks[0],
+        ).tolerance = 0
         expect(fixtureValue(project(model, otherResponse)[0]).recommended_installed).toBe(2)
       },
     )
@@ -175,16 +181,16 @@ describe('installation, operation and startup', () => {
     it('keeps missing incident evidence unsafe, and handles unconnected, idle and negative loads', () => {
       const model = compileNetwork(compilerFixture())
       const solved = response(model, [1, 1, 1])
-      solved.solution!.feasibility.row_residuals = []
+      requireSolution(solved.solution).feasibility.row_residuals = []
       // For a near integer, missing evidence must not turn into zero tolerance.
-      solved.solution!.values[0] = 1.00000001
+      requireSolution(solved.solution).values[0] = 1.00000001
       expect(fixtureValue(project(model, solved)[0]).recommended_installed).toBe(2)
       model.request.equalities.entries = []
       expect(fixtureValue(project(model, solved)[0]).recommended_installed).toBe(1)
       fixtureValue(solved.solution ?? undefined).feasibility.bound_slacks = []
       expect(fixtureValue(project(model, solved)[0]).recommended_installed).toBe(2)
       for (const value of [0, -1]) {
-        solved.solution!.values[0] = value
+        requireSolution(solved.solution).values[0] = value
         expect(project(model, solved)[0]).toMatchObject({
           recommended_installed: 0,
           utilization: null,
@@ -199,7 +205,7 @@ describe('installation, operation and startup', () => {
         input.nodes = []
         input.edges = []
         input.recipes = {}
-        input.configuration!.ports = {}
+        fixtureValue(input.configuration).ports = {}
         for (let i = 0; i < count; i++) {
           const suffix = `-${i}`
           input.nodes.push(
@@ -214,9 +220,9 @@ describe('installation, operation and startup', () => {
             })),
           )
           input.recipes[`r${suffix}`] = structuredClone(fixtureValue(template.recipes.r))
-          for (const [key, config] of Object.entries(template.configuration!.ports)) {
+          for (const [key, config] of Object.entries(fixtureValue(template.configuration).ports)) {
             const [node, port] = JSON.parse(key) as [string, string]
-            input.configuration!.ports[JSON.stringify([node + suffix, port])] =
+            fixtureValue(input.configuration).ports[JSON.stringify([node + suffix, port])] =
               structuredClone(config)
           }
         }
@@ -241,7 +247,7 @@ describe('installation, operation and startup', () => {
               },
             })
           }
-        for (const row of solved.solution!.feasibility.row_residuals) {
+        for (const row of requireSolution(solved.solution).feasibility.row_residuals) {
           const id = row.row_id
           Object.defineProperty(row, 'row_id', {
             /**
@@ -261,7 +267,7 @@ describe('installation, operation and startup', () => {
           model.request.equalities.entries.length + model.request.inequalities.entries.length
         expect(columns).toBeLessThanOrEqual(2 * nonzeros)
         expect(identities).toBeLessThanOrEqual(
-          2 * solved.solution!.feasibility.row_residuals.length,
+          2 * requireSolution(solved.solution).feasibility.row_residuals.length,
         )
       }
     })
@@ -300,11 +306,15 @@ describe('installation, operation and startup', () => {
         const reach = ids.map(a => ids.map(b => links.some(([s, t]) => s === a && t === b)))
         for (let k = 0; k < 3; k++)
           for (let i = 0; i < 3; i++)
-            for (let j = 0; j < 3; j++) reach[i]![j] ||= reach[i]![k]! && reach[k]![j]!
+            for (let j = 0; j < 3; j++)
+              fixtureValue(reach[i])[j] ||=
+                fixtureValue(fixtureValue(reach[i])[k]) && fixtureValue(fixtureValue(reach[k])[j])
         const expected: string[][] = []
         for (let i = 0; i < 3; i++)
-          if (reach[i]![i] && !expected.flat().includes(ids[i]!))
-            expected.push(ids.filter((_, j) => reach[i]![j] && reach[j]![i]))
+          if (fixtureValue(reach[i])[i] && !expected.flat().includes(fixtureValue(ids[i])))
+            expected.push(
+              ids.filter((_, j) => fixtureValue(reach[i])[j] && fixtureValue(reach[j])[i]),
+            )
         for (const ordered of [ids, [...ids].reverse()]) {
           const model = {
             environment: DEFAULT_UNIT_SNAPSHOT,
@@ -392,7 +402,7 @@ describe('installation, operation and startup', () => {
       })),
     )
     input.recipes = { a: structuredClone(recipe), b: structuredClone(recipe) }
-    input.configuration!.ports = {
+    fixtureValue(input.configuration).ports = {
       [portKey('b', 'in')]: {
         scopeId: 'document',
         busId: 'default',
@@ -445,7 +455,7 @@ describe('installation, operation and startup', () => {
         data: {},
       }))
       input.recipes = { a: structuredClone(recipe), b: structuredClone(recipe) }
-      input.configuration!.ports = {}
+      fixtureValue(input.configuration).ports = {}
       input.edges = [
         ['a', 'b'],
         ['b', 'a'],
@@ -464,7 +474,7 @@ describe('installation, operation and startup', () => {
             : { kind, actual: 1 }
       for (const node of input.nodes)
         for (const port of ['in', 'out'])
-          input.configuration!.ports[portKey(node.id, port)] = {
+          fixtureValue(input.configuration).ports[portKey(node.id, port)] = {
             scopeId: 'document',
             busId: 'default',
             semantics,
@@ -486,7 +496,7 @@ describe('installation, operation and startup', () => {
     const ids = ['\uE000', 'a-2', 'z', 'Z', 'a', '\u{10000}', 'a-1']
     input.nodes = ids.map(id => ({ id, type: 'recipeNode', position: { x: 0, y: 0 }, data: {} }))
     input.recipes = Object.fromEntries(ids.map(id => [id, structuredClone(recipe)]))
-    input.configuration!.ports = {}
+    fixtureValue(input.configuration).ports = {}
     const links: [string, string][] = [
       ['z', 'a'],
       ['a', 'z'],
@@ -522,12 +532,14 @@ describe('installation, operation and startup', () => {
     'projects actual solver evidence for $id',
     ({ id, input }) => {
       const model = compileNetwork(input)
-      const solved = LPResponseSchema.parse(solverResponses.find(item => item.id === id)!.response)
+      const solved = LPResponseSchema.parse(
+        fixtureValue(solverResponses.find(item => item.id === id)).response,
+      )
       expect(solved.compiler_fingerprint).toBe(model.fingerprint)
-      expect(solved.solution!.feasibility.passed).toBe(true)
+      expect(requireSolution(solved.solution).feasibility.passed).toBe(true)
       const result = mapCalculationResult(model, solved)
       if (id.startsWith('T14')) {
-        expect(result.node_results!.r).toMatchObject({
+        expect(fixtureValue(result.node_results).r).toMatchObject({
           operating_equivalent: 1.2,
           recommended_installed: 2,
           planned_installed: 2,
@@ -535,15 +547,17 @@ describe('installation, operation and startup', () => {
         })
         expect(result.bom).toEqual({ 'item:catalyst': 2 })
       } else if (id.startsWith('T24')) {
-        expect(fixtureValue(result.node_results!.r).operating_equivalent).toBe(0)
+        expect(fixtureValue(fixtureValue(result.node_results).r).operating_equivalent).toBe(0)
         expect(result.bom).toEqual(id.includes('-fixed-') ? { 'item:catalyst': 3 } : {})
       } else {
-        expect(result.node_results!.r).toMatchObject({
+        expect(fixtureValue(result.node_results).r).toMatchObject({
           operating_equivalent: 60,
           fixed_installed: 100,
           utilization: 0.6,
         })
-        expect(solved.solution!.feasibility.bound_slacks[0]!.upper_slack).toBe(40)
+        expect(
+          fixtureValue(requireSolution(solved.solution).feasibility.bound_slacks[0]).upper_slack,
+        ).toBe(40)
         expect(result.system_spills).toEqual({})
       }
     },
@@ -557,10 +571,14 @@ describe('installation, operation and startup', () => {
       amount: 1,
       consumable: false,
     })
-    input.configuration!.machines.r = { installed: null, existing: 1, operatingUpper: null }
+    fixtureValue(input.configuration).machines.r = {
+      installed: null,
+      existing: 1,
+      operatingUpper: null,
+    }
     const model = compileNetwork(input),
       result = mapCalculationResult(model, response(model, [1.2, 1.2, 1.2]))
-    expect(result.node_results!.r).toMatchObject({
+    expect(fixtureValue(result.node_results).r).toMatchObject({
       operating_equivalent: 1.2,
       recommended_installed: 2,
       planned_installed: 2,
@@ -569,8 +587,10 @@ describe('installation, operation and startup', () => {
       utilization: 0.6,
     })
     expect(result.bom).toEqual({ 'item:catalyst': 2 })
-    expect(fixtureValue(result.startup!.catalysts[0]).canonicalAmount).toBe(2)
-    expect(fixtureValue(result.node_results!.r).port_throughputs!.out).toBe(1.2)
+    expect(fixtureValue(fixtureValue(result.startup).catalysts[0]).canonicalAmount).toBe(2)
+    expect(
+      fixtureValue(fixtureValue(fixtureValue(result.node_results).r).port_throughputs).out,
+    ).toBe(1.2)
   })
   it('T24 excludes idle automatic occupancy but charges fixed installed occupancy', () => {
     const input = compilerFixture()
@@ -583,7 +603,7 @@ describe('installation, operation and startup', () => {
     })
     let model = compileNetwork(input)
     expect(mapCalculationResult(model, response(model, [0, 0, 0])).bom).toEqual({})
-    input.configuration!.machines.r = { installed: 3, operatingUpper: null }
+    fixtureValue(input.configuration).machines.r = { installed: 3, operatingUpper: null }
     model = compileNetwork(input)
     expect(mapCalculationResult(model, response(model, [0, 0, 0])).bom).toEqual({
       'item:catalyst': 3,
@@ -593,7 +613,7 @@ describe('installation, operation and startup', () => {
   it('maps compiler-owned constant flow loads independently of operating equivalents', () => {
     const input = compilerFixture()
     fixtureValue(fixtureValue(input.recipes.r).inputs[0]).scaling = 'per_installed_machine'
-    input.configuration!.machines.r = { installed: 3, operatingUpper: null }
+    fixtureValue(input.configuration).machines.r = { installed: 3, operatingUpper: null }
     const model = compileNetwork(input)
     expect(model.ports.find(port => port.key === portKey('r', 'in'))).toMatchObject({
       semantics: 'flow',
@@ -602,7 +622,10 @@ describe('installation, operation and startup', () => {
     })
     const values = model.provenance.variables.map(origin => (origin.kind === 'source' ? 3 : 1.25))
     const result = mapCalculationResult(model, response(model, values))
-    expect(fixtureValue(result.node_results!.r).port_throughputs).toEqual({ in: 3, out: 1.25 })
+    expect(fixtureValue(fixtureValue(result.node_results).r).port_throughputs).toEqual({
+      in: 3,
+      out: 1.25,
+    })
     expect(result.system_inputs).toEqual({ 'item:ore': 3 })
     expect(result.system_outputs).toEqual({ 'item:plate': 1.25 })
   })
@@ -610,8 +633,8 @@ describe('installation, operation and startup', () => {
     const input = compilerFixture()
     fixtureValue(input.recipes.r).mode = 'limit'
     fixtureValue(input.recipes.r).manual_machines = 3
-    input.configuration!.machines.r = { installed: null, operatingUpper: null }
-    expect(compileNetwork(input).request.variables[0]!.upper).toBeNull()
+    fixtureValue(input.configuration).machines.r = { installed: null, operatingUpper: null }
+    expect(fixtureValue(compileNetwork(input).request.variables[0]).upper).toBeNull()
     fixtureValue(fixtureValue(input.recipes.r).inputs[0]).scaling = 'per_installed_machine'
     expect(() => compileNetwork(input)).toThrow('Fixed installation required')
   })
@@ -627,7 +650,7 @@ describe('installation, operation and startup', () => {
       amount: 2,
     }
     fixtureValue(input.recipes.r).metadata.startup_requirement = 'Seed ore and preheat'
-    input.configuration!.ports = {
+    fixtureValue(input.configuration).ports = {
       [portKey('r', 'out')]: {
         scopeId: 'document',
         busId: 'default',
@@ -725,7 +748,7 @@ describe('installation, operation and startup', () => {
   it('uses the captured unit scale and does not apply parallel slot scaling twice', () => {
     const input = compilerFixture()
     input.environment = structuredClone(DEFAULT_UNIT_SNAPSHOT)
-    input.environment.prefixes.find(prefix => prefix.id === 'k')!.scale = 250
+    fixtureValue(input.environment.prefixes.find(prefix => prefix.id === 'k')).scale = 250
     Object.assign(fixtureValue(input.recipes.r), {
       system: 'gregtech',
       recipe_type_id: 'gt_electric',
@@ -755,7 +778,7 @@ describe('installation, operation and startup', () => {
         scaling: 'per_installed_machine',
       },
     )
-    input.configuration!.ports[portKey('r', 'utility-gt_energy')] = {
+    fixtureValue(input.configuration).ports[portKey('r', 'utility-gt_energy')] = {
       scopeId: 'document',
       busId: 'default',
       semantics: { kind: 'flow' },
@@ -775,3 +798,13 @@ describe('installation, operation and startup', () => {
     })
   })
 })
+
+/**
+ * Require a solved fixture while retaining the original solution object.
+ * @param solution - The fixture response's solution.
+ * @returns The existing solution.
+ */
+function requireSolution<T>(solution: T | null): T {
+  if (solution === null) throw new Error('Expected a solved fixture')
+  return solution
+}
