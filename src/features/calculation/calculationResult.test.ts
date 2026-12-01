@@ -69,7 +69,11 @@ describe('compiled result presentation', () => {
     const mapped = mapCalculationResult(model, response)
     expect(mapped.system_inputs).toEqual({ 'item:water': 10 })
     expect(mapped.system_outputs).toEqual({ 'item:water': 10 })
-    expect(mapped.net_summaries![0]).toMatchObject({ source: 10, delivery: 10, spill: 0 })
+    expect(fixtureValue(mapped.net_summaries)[0]).toMatchObject({
+      source: 10,
+      delivery: 10,
+      spill: 0,
+    })
     expect(mapped.node_results).toEqual({
       s: { actual_amounts: { out: 10 }, port_throughputs: { out: 10 } },
       t: { actual_amounts: { in: 10 }, port_throughputs: { in: 10 } },
@@ -132,13 +136,13 @@ describe('compiled result presentation', () => {
 
   it('retains shared boundary ownership, exact quantities, ordering and call isolation', () => {
     const input = compilerFixture()
-    input.configuration!.ports[portKey('r', 'in')] = {
+    fixtureValue(input.configuration).ports[portKey('r', 'in')] = {
       scopeId: 'document',
       busId: 'default',
       semantics: { kind: 'flow' },
       boundary: { kind: 'source', capacity: null },
     }
-    input.configuration!.ports[portKey('r', 'out')] = {
+    fixtureValue(input.configuration).ports[portKey('r', 'out')] = {
       scopeId: 'document',
       busId: 'default',
       semantics: { kind: 'flow' },
@@ -146,7 +150,7 @@ describe('compiled result presentation', () => {
     }
     const recipe = fixtureValue(input.recipes.r)
     recipe.inputs.push({ portId: 'state', category: 'item', id: 'temperature', amount: 300 })
-    input.configuration!.ports[portKey('r', 'state')] = {
+    fixtureValue(input.configuration).ports[portKey('r', 'state')] = {
       scopeId: 'document',
       busId: 'default',
       semantics: { kind: 'state', actual: 300 },
@@ -230,9 +234,11 @@ describe('compiled result presentation', () => {
     ])
     for (const [i, net] of fixtureValue(result.net_summaries).entries())
       expect(net.portKeys).toBe(fixtureValue(model.nets[i]).ports)
-    fixtureValue(result.net_summaries)[0]!.source = 999
+    fixtureValue(fixtureValue(result.net_summaries)[0]).source = 999
     expect(mapCalculationResult(model, solved).system_inputs).toEqual({ 'item:ore': 1.25 })
-    expect(fixtureValue(mapCalculationResult(model, solved).net_summaries)[0]!.source).toBe(1.25)
+    expect(
+      fixtureValue(fixtureValue(mapCalculationResult(model, solved).net_summaries)[0]).source,
+    ).toBe(1.25)
     expect({ model, solved }).toEqual(before)
   })
 

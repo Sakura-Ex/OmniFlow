@@ -67,20 +67,23 @@ it('merges only focused machine and port edits while preserving concurrent chang
   const current = inputs()
   const baseline = capturePlanningBaseline(current, 'machine')
   const draft = structuredClone(current.configuration)
-  draft.machines.machine.operatingUpper = 7
+  fixtureValue(draft.machines.machine).operatingUpper = 7
   Reflect.deleteProperty(draft.ports, machinePort)
-  current.configuration.ports[sourcePort].boundary = { kind: 'source', capacity: 9 }
+  fixtureValue(current.configuration.ports[sourcePort]).boundary = { kind: 'source', capacity: 9 }
   current.configuration.minimizeMachines = { priority: 3, scale: 1, weight: 2 }
   current.configuration.machines.another = { installed: 5, operatingUpper: null }
   const before = structuredClone(current)
   const result = preparePlanningCommit(baseline, draft, current)
   expect(result.ok).toBe(true)
   if (!result.ok) throw new Error('Expected valid merge')
-  expect(result.configuration.machines.machine.operatingUpper).toBe(7)
+  expect(fixtureValue(result.configuration.machines.machine).operatingUpper).toBe(7)
   expect(result.configuration.ports[machinePort]).toBeUndefined()
-  expect(result.configuration.ports[sourcePort].boundary).toEqual({ kind: 'source', capacity: 9 })
+  expect(fixtureValue(result.configuration.ports[sourcePort]).boundary).toEqual({
+    kind: 'source',
+    capacity: 9,
+  })
   expect(result.configuration.minimizeMachines).toEqual(current.configuration.minimizeMachines)
-  expect(result.configuration.machines.another.installed).toBe(5)
+  expect(fixtureValue(result.configuration.machines.another).installed).toBe(5)
   expect(current).toEqual(before)
 })
 
@@ -95,17 +98,17 @@ it('ignores view changes and results but rejects edits to the focused recipe, po
     width: 450,
     data: { operating_equivalent: 2, planned_installed: 2 },
   }
-  current.edges[0].selected = true
+  fixtureValue(current.edges[0]).selected = true
   expect(planningConflict(baseline, current)).toBeNull()
   const cases: ((value: PlanningInputs) => void)[] = [
     value => {
-      value.recipes.machine.duration_seconds = 3
+      fixtureValue(value.recipes.machine).duration_seconds = 3
     },
     value => {
-      value.configuration.machines.machine.installed = 4
+      fixtureValue(value.configuration.machines.machine).installed = 4
     },
     value => {
-      value.configuration.ports[machinePort].busId = 'other'
+      fixtureValue(value.configuration.ports[machinePort]).busId = 'other'
     },
     value => {
       value.environment.ticksPerSecond += 1
@@ -139,7 +142,10 @@ it('rejects endpoint edits and missing objects instead of applying settings to s
 it('prevents a whole-document draft from overwriting any concurrent configuration edit', () => {
   const current = inputs()
   const baseline = capturePlanningBaseline(current)
-  current.configuration.ports[sourcePort].boundary = { kind: 'source', capacity: null }
+  fixtureValue(current.configuration.ports[sourcePort]).boundary = {
+    kind: 'source',
+    capacity: null,
+  }
   expect(preparePlanningCommit(baseline, baseline.inputs.configuration, current)).toEqual({
     ok: false,
     reason: 'conflict',
@@ -150,17 +156,17 @@ it('validates a merged draft before mutation and refreshes a reusable baseline a
   const current = inputs()
   const baseline = capturePlanningBaseline(current, 'machine')
   const draft = structuredClone(current.configuration)
-  draft.machines.machine.installed = 2.5
+  fixtureValue(draft.machines.machine).installed = 2.5
   const invalid = preparePlanningCommit(baseline, draft, current)
   expect(invalid.ok).toBe(false)
   if (invalid.ok) throw new Error('Expected invalid installation')
   expect(invalid.reason).toBe('invalid')
-  expect(current.configuration.machines.machine.installed).toBeNull()
-  draft.machines.machine.installed = 3
+  expect(fixtureValue(current.configuration.machines.machine).installed).toBeNull()
+  fixtureValue(draft.machines.machine).installed = 3
   const prepared = preparePlanningCommit(baseline, draft, current)
   if (!prepared.ok) throw new Error('Expected valid installation')
   current.configuration = prepared.configuration
   const nextBaseline = capturePlanningBaseline(current, 'machine')
   expect(planningConflict(nextBaseline, current)).toBeNull()
-  expect(nextBaseline.inputs.configuration.machines.machine.installed).toBe(3)
+  expect(fixtureValue(nextBaseline.inputs.configuration.machines.machine).installed).toBe(3)
 })

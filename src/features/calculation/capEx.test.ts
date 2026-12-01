@@ -1,3 +1,4 @@
+import { fixtureValue } from '../../../fixtures/assertions'
 import { describe, expect, it } from 'vitest'
 import type { RecipeNodeData } from '@/common/types/recipe'
 import { computeCapexList as compiledCapex } from './capEx'
@@ -117,7 +118,7 @@ it('converts mixed prefixes before adding occupancy and rejects incompatible dim
     'fluid:water': 2,
   })
   const incompatible = water(1)
-  incompatible.base_inputs[0].unit[0].baseUnitId = 'g'
+  fixtureValue(fixtureValue(incompatible.base_inputs[0]).unit[0]).baseUnitId = 'g'
   expect(() => computeCapexList({ a: water(1), b: incompatible }, results)).toThrow(
     'Incompatible occupancy units',
   )

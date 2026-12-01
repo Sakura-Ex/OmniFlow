@@ -31,8 +31,11 @@ function objectiveDefinitions(model: CompiledNetwork) {
       coefficients: objective.coefficients
         .map(term => {
           const origin = model.provenance.variables[term.col]
+          const variable = model.request.variables[term.col]
+          if (origin === undefined || variable === undefined)
+            throw new Error(`Missing objective variable at column ${term.col}`)
           return {
-            id: model.request.variables[term.col].id,
+            id: variable.id,
             value: term.value,
             kind: origin.kind,
             ports: origin.portKeys
@@ -211,11 +214,13 @@ export interface ScenarioQuantityComparison {
 
 /** Match semantic variable identities independently from vector and network ordering.
  * @param model - Captured model owning the variable.
- * @param column - Its local vector column.
+ * @param origin - Provenance of the confirmed local column.
  * @returns Stable meaning and units of a variable, excluding changed bounds or coefficients.
  */
-function variableMeaning(model: CompiledNetwork, column: number): string {
-  const origin = model.provenance.variables[column]
+function variableMeaning(
+  model: CompiledNetwork,
+  origin: CompiledNetwork['provenance']['variables'][number],
+): string {
   return documentKey({
     kind: origin.kind,
     nodeId: origin.nodeId,
@@ -265,11 +270,12 @@ export function compareScenarioQuantities(
       calculation.model.request.variables.map((variable, column) => {
         // The compiler creates one provenance record per variable; labels preserve that order.
         const label = labels[column]
-        if (!label) throw new Error(`Missing variable provenance at column ${column}`)
+        const origin = calculation.model.provenance.variables[column]
+        if (!label || !origin) throw new Error(`Missing variable provenance at column ${column}`)
         return [
           variable.id,
           {
-            meaning: variableMeaning(calculation.model, column),
+            meaning: variableMeaning(calculation.model, origin),
             quantity: { ...label, value: calculation.response.solution?.values[column] ?? null },
           },
         ]

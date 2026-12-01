@@ -50,11 +50,11 @@ describe('versioned LP response acceptance', () => {
     result.status = 'limit_reached'
     result.solution = null
     if (mutation === 'extra-stage')
-      result.objective_results.push(structuredClone(result.objective_results[0]!))
+      result.objective_results.push(structuredClone(fixtureValue(result.objective_results[0])))
     if (mutation === 'invalid-model-stage') result.status = 'invalid_model'
     if (mutation === 'mismatched-status' || mutation === 'value-without-vector') {
       result.objective_results = result.objective_results.slice(0, 1)
-      Object.assign(result.objective_results[0]!, {
+      Object.assign(fixtureValue(result.objective_results[0]), {
         status: mutation === 'mismatched-status' ? 'solver_error' : 'limit_reached',
         proven_optimal: false,
         lock_upper: null,
@@ -76,7 +76,7 @@ describe('versioned LP response acceptance', () => {
     result.status = 'limit_reached'
     result.solution = null
     result.objective_results = result.objective_results.slice(0, 1)
-    Object.assign(result.objective_results[0]!, {
+    Object.assign(fixtureValue(result.objective_results[0]), {
       status: 'limit_reached',
       proven_optimal: false,
       lock_upper: null,
@@ -354,7 +354,9 @@ describe('versioned LP response acceptance', () => {
     )
   })
   it.each(models)('validates the $id response against its exact request', async model => {
-    const expected = LPResponseSchema.parse(responses.find(item => item.id === model.id)!.response)
+    const expected = LPResponseSchema.parse(
+      fixtureValue(responses.find(item => item.id === model.id)).response,
+    )
     expect(
       await readCalculationResponse(Response.json(expected), LPRequestSchema.parse(model.request)),
     ).toEqual(JSON.parse(JSON.stringify(expected)))
@@ -390,8 +392,8 @@ describe('versioned LP response acceptance', () => {
   })
   it('rejects variable vectors from a different model', async () => {
     const result = response()
-    result.solution!.variable_ids[0] = 'other'
-    fixtureValue(result.solution!.feasibility.bound_slacks[0]).variable_id = 'other'
+    requireSolution(result.solution).variable_ids[0] = 'other'
+    fixtureValue(requireSolution(result.solution).feasibility.bound_slacks[0]).variable_id = 'other'
     await expect(readCalculationResponse(Response.json(result), request())).rejects.toThrow(
       'variable identities',
     )
@@ -405,3 +407,13 @@ describe('versioned LP response acceptance', () => {
     ).toContain('s: port — Required')
   })
 })
+
+/**
+ * Require a solved fixture while retaining the original solution object.
+ * @param solution - The fixture response's solution.
+ * @returns The existing solution.
+ */
+function requireSolution<T>(solution: T | null): T {
+  if (solution === null) throw new Error('Expected a solved fixture')
+  return solution
+}

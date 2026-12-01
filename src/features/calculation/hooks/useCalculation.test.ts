@@ -1,3 +1,4 @@
+import { fixtureValue } from '../../../../fixtures/assertions'
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { act, createElement } from 'react'
@@ -115,7 +116,7 @@ beforeEach(() => {
   useCanvasStore.setState({
     nodes: input.nodes,
     edges: input.edges,
-    networkConfiguration: input.configuration!,
+    networkConfiguration: fixtureValue(input.configuration),
   })
   vi.mocked(requestCalculation).mockReset()
 })
@@ -133,9 +134,10 @@ it('compiles real stores and publishes accepted projections through a real React
   await eventually(() => expect(useCanvasStore.getState().calculationStatus).toBe('feasible'))
   expect(useCanvasStore.getState().systemInputs).toEqual({ 'item:ore': 10 })
   expect(useCanvasStore.getState().systemOutputs).toEqual({ 'item:plate': 10 })
-  expect(document.querySelector('output')!.textContent).toContain('"item:plate":10')
+  expect(output().textContent).toContain('"item:plate":10')
   expect(
-    useCanvasStore.getState().nodes.find(node => node.id === 'r')!.data.operating_equivalent,
+    fixtureValue(useCanvasStore.getState().nodes.find(node => node.id === 'r')).data
+      .operating_equivalent,
   ).toBe(10)
   expect(useCanvasStore.getState().resultEvidence?.recipes.r?.machine_name).toBe('test')
   expect(useCanvasStore.getState().activeLimits).toEqual([
@@ -154,7 +156,10 @@ it.each([false, true])(
       if (edited || state.calculationStatus !== 'running') return
       edited = true
       const configuration = structuredClone(state.networkConfiguration)
-      configuration.ports[portKey('s', 's')]!.boundary = { kind: 'source', capacity: 8 }
+      fixtureValue(configuration.ports[portKey('s', 's')]).boundary = {
+        kind: 'source',
+        capacity: 8,
+      }
       useCanvasStore.setState({
         nodes: state.nodes.toReversed().map(node => ({ ...node, dragging })),
         edges: state.edges.toReversed(),
@@ -174,7 +179,7 @@ it.each([false, true])(
         environment: useSettingsStore.getState().units,
         documentRevision: state.documentRevision,
       })
-      const [request, options] = vi.mocked(requestCalculation).mock.calls[0]!
+      const [request, options] = fixtureValue(vi.mocked(requestCalculation).mock.calls[0])
       expect(request.document_revision).toBe(state.documentRevision)
       expect(options.signal.aborted).toBe(!dragging)
       await act(async () => {
@@ -262,7 +267,7 @@ it('rejects a late failure after a revision-only change', async () => {
       documentRevision: useCanvasStore.getState().documentRevision + 1,
     }),
   )
-  expect(vi.mocked(requestCalculation).mock.calls[0]![1].signal.aborted).toBe(false)
+  expect(fixtureValue(vi.mocked(requestCalculation).mock.calls[0])[1].signal.aborted).toBe(false)
   await act(async () => {
     pending.reject(new Error('obsolete failure'))
     await pending.promise.catch(() => {})
@@ -284,7 +289,7 @@ it('rejects old limits after a result subscriber synchronously edits inputs', as
     await eventually(() => expect(useCanvasStore.getState().calculationStatus).toBe('stale'))
     expect(useCanvasStore.getState().activeLimits).toEqual([])
     expect(useCanvasStore.getState().diagnosticReport).toBeUndefined()
-    expect(vi.mocked(requestCalculation).mock.calls[0]![1].signal.aborted).toBe(true)
+    expect(fixtureValue(vi.mocked(requestCalculation).mock.calls[0])[1].signal.aborted).toBe(true)
   } finally {
     dispose()
   }
@@ -293,15 +298,15 @@ it.each(['publish', 'recipe', 'reset', 'unmount'] as const)(
   'keeps diagnostic evidence separate from operating results on %s',
   async reason => {
     const configuration = structuredClone(useCanvasStore.getState().networkConfiguration)
-    configuration.ports[portKey('s', 's')]!.boundary = { kind: 'source', capacity: 5 }
-    configuration.ports[portKey('t', 't')]!.boundary = {
+    fixtureValue(configuration.ports[portKey('s', 's')]).boundary = { kind: 'source', capacity: 5 }
+    fixtureValue(configuration.ports[portKey('t', 't')]).boundary = {
       kind: 'delivery',
       mode: 'exact',
       amount: 10,
       capacity: null,
     }
     useCanvasStore.getState().setNetworkConfiguration(configuration)
-    const fixture = diagnosticResponses[0]!
+    const fixture = fixtureValue(diagnosticResponses[0])
     const pending = deferred()
     vi.mocked(requestCalculation)
       .mockImplementationOnce(request => Promise.resolve(bindResponse(request, fixture.original)))
@@ -309,7 +314,7 @@ it.each(['publish', 'recipe', 'reset', 'unmount'] as const)(
     const root = mount(createElement(Controls))
     click(button('Calculate'))
     await eventually(() => expect(requestCalculation).toHaveBeenCalledTimes(2))
-    const [request, options] = vi.mocked(requestCalculation).mock.calls[1]!
+    const [request, options] = fixtureValue(vi.mocked(requestCalculation).mock.calls[1])
     expect(request.variables.map(variable => variable.id)).toEqual(
       fixture.response.solution.variable_ids,
     )
@@ -351,7 +356,7 @@ it.each(['recipe', 'settings', 'topology', 'unmount', 'reset'] as const)(
     vi.mocked(requestCalculation).mockReturnValueOnce(pending.promise)
     const root = mount(createElement(Controls))
     click(button('Calculate'))
-    const [submitted, options] = vi.mocked(requestCalculation).mock.calls[0]!
+    const [submitted, options] = fixtureValue(vi.mocked(requestCalculation).mock.calls[0])
     expect(options.signal.aborted).toBe(false)
     act(() => {
       if (reason === 'recipe') useRecipeStore.getState().updateRecipe('r', { duration_seconds: 2 })
@@ -386,7 +391,7 @@ it.each(['revision', 'drag'] as const)(
     vi.mocked(requestCalculation).mockReturnValueOnce(pending.promise)
     mount(createElement(Controls))
     click(button('Calculate'))
-    const [request, options] = vi.mocked(requestCalculation).mock.calls[0]!
+    const [request, options] = fixtureValue(vi.mocked(requestCalculation).mock.calls[0])
     act(() => {
       const current = useCanvasStore.getState()
       if (reason === 'revision') {
@@ -422,7 +427,7 @@ it('keeps presentation edits current and rejects an older run after a newer resu
     .mockReturnValueOnce(second.promise)
   mount(createElement(Controls))
   click(button('Calculate'))
-  const [oldRequest, oldOptions] = vi.mocked(requestCalculation).mock.calls[0]!
+  const [oldRequest, oldOptions] = fixtureValue(vi.mocked(requestCalculation).mock.calls[0])
   act(() =>
     useCanvasStore.setState({
       nodes: useCanvasStore
@@ -432,7 +437,7 @@ it('keeps presentation edits current and rejects an older run after a newer resu
   )
   expect(oldOptions.signal.aborted).toBe(false)
   click(button('Calculate'))
-  const [newRequest] = vi.mocked(requestCalculation).mock.calls[1]!
+  const [newRequest] = fixtureValue(vi.mocked(requestCalculation).mock.calls[1])
   expect(oldOptions.signal.aborted).toBe(true)
   await act(async () => {
     second.resolve(response(newRequest, 5))
@@ -451,7 +456,7 @@ it('unsubscribes stores on unmount and presents transport failures without accep
   vi.mocked(requestCalculation).mockRejectedValueOnce(new Error('offline'))
   const root = mount(createElement(Controls))
   click(button('Calculate'))
-  await eventually(() => expect(document.querySelector('output')!.textContent).toContain('offline'))
+  await eventually(() => expect(output().textContent).toContain('offline'))
   root.unmount()
   const revision = useCanvasStore.getState().documentRevision
   useSettingsStore.getState().setTps(35)
@@ -508,10 +513,10 @@ it.each([
   'locates conversion failure through the real hook for $nodeId quantity=$quantity',
   async ({ nodeId, portId, resourceId, quantity }) => {
     const input = recirculationFixture([Number.MIN_VALUE])
-    const recipe = input.recipes.r!
+    const recipe = fixtureValue(input.recipes.r)
     recipe.duration_seconds = quantity ? 0.001 : 2
     recipe.inputs[0] = {
-      ...recipe.inputs[0]!,
+      ...fixtureValue(recipe.inputs[0]),
       portId,
       id: resourceId,
       ...(quantity ? { unit: [{ baseUnitId: 'item', prefixId: 'milli', exponent: 1 }] } : {}),
@@ -521,7 +526,7 @@ it.each([
     useCanvasStore.setState({
       nodes: input.nodes,
       edges: [],
-      networkConfiguration: input.configuration!,
+      networkConfiguration: fixtureValue(input.configuration),
     })
     mount(createElement(Controls))
     click(button('Calculate'))
@@ -539,3 +544,10 @@ it.each([
     expect(document.querySelector('output')?.textContent).toContain('underflow to zero')
   },
 )
+
+/** @returns The mounted calculation output element. */
+function output(): HTMLOutputElement {
+  const element = document.querySelector('output')
+  if (element === null) throw new Error('Expected calculation output')
+  return element
+}

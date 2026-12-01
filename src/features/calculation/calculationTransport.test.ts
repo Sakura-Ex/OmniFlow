@@ -273,8 +273,8 @@ describe('calculation HTTP lifetime', () => {
     await vi.advanceTimersByTimeAsync(20)
     await rejection
     expect(controller.signal.aborted).toBe(false)
-    expect(send.mock.calls[1][1]?.method).toBe('DELETE')
-    expect(send.mock.calls[1][1]?.signal?.aborted).toBe(false)
+    expect(fixtureValue(send.mock.calls[1])[1]?.method).toBe('DELETE')
+    expect(fixtureValue(send.mock.calls[1])[1]?.signal?.aborted).toBe(false)
     expect(vi.getTimerCount()).toBe(0)
   })
 
@@ -303,7 +303,9 @@ describe('calculation HTTP lifetime', () => {
                * @param stream - Response-body controller that receives the POST abort reason.
                */
               start(stream) {
-                init?.signal?.addEventListener('abort', () => stream.error(init.signal!.reason), {
+                const signal = init?.signal
+                if (signal == null) throw new Error('Expected a request abort signal')
+                signal.addEventListener('abort', () => stream.error(signal.reason), {
                   once: true,
                 })
                 headersReceived()

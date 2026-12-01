@@ -4,36 +4,6 @@
       "count": 1
     }
   },
-  "src/features/calculation/calculationClient.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 6
-    }
-  },
-  "src/features/calculation/calculationResult.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 6
-    }
-  },
-  "src/features/calculation/calculationTransport.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    }
-  },
-  "src/features/calculation/hooks/useCalculation.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 19
-    }
-  },
-  "src/features/calculation/networkOverview.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 19
-    }
-  },
-  "src/features/calculation/scenarioComparison.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 8
-    }
-  },
   "src/features/file-io/canvasDocument.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 10

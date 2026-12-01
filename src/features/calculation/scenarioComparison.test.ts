@@ -18,7 +18,7 @@ import {
  * Parse recorded solver evidence for the comparison.
  * @returns Validated shared LP response for the comparison.
  */
-const response = () => LPResponseSchema.parse(responses[0].response)
+const response = () => LPResponseSchema.parse(fixtureValue(responses[0]).response)
 /**
  * Correlate an infeasible fixture response to the current request.
  * @param request - Scenario request providing the correlation identity.
@@ -26,7 +26,7 @@ const response = () => LPResponseSchema.parse(responses[0].response)
  */
 const infeasible = (request: LPRequest) =>
   LPResponseSchema.parse({
-    ...responses[0].original,
+    ...fixtureValue(responses[0]).original,
     request_id: request.request_id,
     document_revision: request.document_revision,
     compiler_fingerprint: request.compiler_fingerprint,
@@ -38,8 +38,8 @@ it('evaluates each final vector with its own columns and compares stable objecti
     candidate = structuredClone(model)
   const before = response(),
     after = response()
-  before.solution!.values = [5, 6, 7]
-  after.solution!.values = [9, 8, 7]
+  requireSolution(before.solution).values = [5, 6, 7]
+  requireSolution(after.solution).values = [9, 8, 7]
   candidate.request.variables.reverse()
   candidate.provenance.variables.reverse()
   candidate.request.objectives.forEach(objective =>
@@ -92,13 +92,13 @@ it('withholds differences for changed objective weights, priorities, resources a
   const model = compileNetwork(compilerFixture())
   for (const mutate of [
     (candidate: typeof model) => {
-      candidate.request.objectives[0].coefficients[0].value *= 2
+      fixtureValue(fixtureValue(candidate.request.objectives[0]).coefficients[0]).value *= 2
     },
     (candidate: typeof model) => {
-      candidate.request.objectives[0].priority = 9
+      fixtureValue(candidate.request.objectives[0]).priority = 9
     },
     (candidate: typeof model) => {
-      candidate.ports.find(port => port.nodeId === 't')!.resourceId = 'item:other'
+      fixtureValue(candidate.ports.find(port => port.nodeId === 't')).resourceId = 'item:other'
     },
     (candidate: typeof model) => {
       candidate.environment.ticksPerSecond = 60
@@ -119,7 +119,7 @@ it('withholds differences for changed objective weights, priorities, resources a
 
 it('keeps missing solutions unknown and never treats them as zero', () => {
   const model = compileNetwork(compilerFixture()),
-    missing = LPResponseSchema.parse(responses[0].original)
+    missing = LPResponseSchema.parse(fixtureValue(responses[0]).original)
   const result = compareScenarioObjectives(
     { model, response: response() },
     { model, response: missing },
@@ -144,7 +144,7 @@ it('captures both inputs before dispatch, validates separate responses and prese
   const solve = vi.fn(
     (request: LPRequest) =>
       new Promise<LPResponse>(resolve => {
-        candidate.recipes.r!.duration_seconds = 100
+        fixtureValue(candidate.recipes.r).duration_seconds = 100
         resolve(infeasible(request))
       }),
   )
@@ -235,10 +235,10 @@ it('aligns numerical quantities by variable identity across column permutations 
     candidate = structuredClone(model)
   const before = response(),
     after = response()
-  before.solution!.values = [2, 3, 4]
+  requireSolution(before.solution).values = [2, 3, 4]
   candidate.request.variables.reverse()
   candidate.provenance.variables.reverse()
-  after.solution!.values = [4, 5, 2]
+  requireSolution(after.solution).values = [4, 5, 2]
   after.status = 'limit_reached'
   const rows = compareScenarioQuantities(
     { model, response: before },
@@ -246,8 +246,12 @@ it('aligns numerical quantities by variable identity across column permutations 
   )
   expect(rows.map(row => row.delta)).toEqual([0, 2, 0])
   expect(rows.every(row => row.comparable)).toBe(true)
-  expect(rows[0].baseline).toMatchObject({ kind: 'operation', nodeId: 'r', value: 2 })
-  expect(rows[0].candidate).toMatchObject({ kind: 'operation', nodeId: 'r', value: 2 })
+  expect(fixtureValue(rows[0]).baseline).toMatchObject({ kind: 'operation', nodeId: 'r', value: 2 })
+  expect(fixtureValue(rows[0]).candidate).toMatchObject({
+    kind: 'operation',
+    nodeId: 'r',
+    value: 2,
+  })
 })
 
 it('distinguishes absent quantities from present variables with an unknown solution', () => {
@@ -255,8 +259,8 @@ it('distinguishes absent quantities from present variables with an unknown solut
     candidate = structuredClone(model)
   const before = response(),
     after = response()
-  const oldId = candidate.request.variables[1].id
-  candidate.request.variables[1].id = 'new-source'
+  const oldId = fixtureValue(candidate.request.variables[1]).id
+  fixtureValue(candidate.request.variables[1]).id = 'new-source'
   after.solution = null
   const rows = compareScenarioQuantities(
     { model, response: before },
@@ -321,8 +325,8 @@ it('projects machine policies independently and preserves unknown inventory and 
   const before = response(),
     after = response()
   for (const [compiled, solution, operation] of [
-    [model, before.solution!, 1.2],
-    [candidate, after.solution!, 2.2],
+    [model, requireSolution(before.solution), 1.2],
+    [candidate, requireSolution(after.solution), 2.2],
   ] as const) {
     solution.variable_ids = compiled.request.variables.map(variable => variable.id)
     solution.values = solution.variable_ids.map(() => operation)
@@ -356,3 +360,33 @@ it('projects machine policies independently and preserves unknown inventory and 
     )[0],
   ).toMatchObject({ candidatePresent: false, candidate: null, comparable: false, delta: null })
 })
+
+it('rejects a quantity column with missing provenance through scenario comparison', () => {
+  const model = compileNetwork(compilerFixture())
+  const column = model.provenance.variables.length - 1
+  model.provenance.variables.pop()
+  const calculation = { model, response: response() }
+  expect(() => compareScenarioQuantities(calculation, calculation)).toThrow(
+    `Missing variable provenance at column ${column}`,
+  )
+})
+
+it('rejects an unknown objective column through scenario comparison', () => {
+  const model = compileNetwork(compilerFixture())
+  const objective = fixtureValue(model.request.objectives[0])
+  objective.coefficients.push({ col: model.request.variables.length, value: 1 })
+  const calculation = { model, response: response() }
+  expect(() => compareScenarioObjectives(calculation, calculation)).toThrow(
+    'Missing objective variable at column',
+  )
+})
+
+/**
+ * Require a solved fixture while retaining the original solution object.
+ * @param solution - The fixture response's solution.
+ * @returns The existing solution.
+ */
+function requireSolution<T>(solution: T | null): T {
+  if (solution === null) throw new Error('Expected a solved fixture')
+  return solution
+}

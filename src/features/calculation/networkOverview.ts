@@ -85,13 +85,14 @@ export function inspectResourceNetworks(
   const limitsByNode = new Map<string, NetworkNodeLimits>()
   for (const node of input.nodes) {
     try {
-      if (node.type === 'recipeNode' && input.recipes[node.id]) {
+      const recipe = input.recipes[node.id]
+      if (node.type === 'recipeNode' && recipe) {
         const configured = input.configuration.machines[node.id]
         const policy =
           configured !== undefined
             ? NetworkConfigurationSchema.shape.machines.parse({ [node.id]: configured })[node.id]
             : undefined
-        const values = resolveMachineLimits(node.id, input.recipes[node.id], policy)
+        const values = resolveMachineLimits(node.id, recipe, policy)
         if (
           [values.installed, values.operatingUpper].some(
             value => value !== null && (!Number.isFinite(value) || value < 0),

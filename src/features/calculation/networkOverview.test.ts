@@ -16,15 +16,15 @@ function fixture() {
   return {
     ...input,
     environment: structuredClone(DEFAULT_UNIT_SNAPSHOT),
-    configuration: input.configuration!,
+    configuration: fixtureValue(input.configuration),
   }
 }
 
 describe('resource network overview', () => {
   it('shows the same effective machine bounds as compilation, including explicit null and zero overrides', () => {
     const input = fixture()
-    input.recipes.r.mode = 'limit'
-    input.recipes.r.manual_machines = 5
+    fixtureValue(input.recipes.r).mode = 'limit'
+    fixtureValue(input.recipes.r).manual_machines = 5
     for (const policy of [
       undefined,
       { installed: 3, operatingUpper: 2, existing: 0 },
@@ -32,13 +32,15 @@ describe('resource network overview', () => {
       { installed: 0, operatingUpper: 3 },
     ]) {
       input.configuration.machines = policy ? { r: policy } : {}
-      const network = inspectResourceNetworks(input).networkByPort.get(portKey('r', 'in'))!
+      const network = fixtureValue(
+        inspectResourceNetworks(input).networkByPort.get(portKey('r', 'in')),
+      )
       const limit = fixtureValue(network.limits[0])
       expect(limit.kind).toBe('machine')
       if (limit.kind !== 'machine') throw new Error('Expected machine')
       const model = compileNetwork({ ...input, requestId: 'limits', documentRevision: 1 })
       expect(limit.values.effectiveUpper).toBe(
-        model.request.variables.find(variable => variable.id === 'operation:r')!.upper,
+        fixtureValue(model.request.variables.find(variable => variable.id === 'operation:r')).upper,
       )
       expect(limit.values.installed).toBe(policy ? policy.installed : 5)
       expect(limit.values.existing).toBe(
@@ -49,7 +51,11 @@ describe('resource network overview', () => {
 
   it('shows shared splitter capacity and all branch ratios on each affected network', () => {
     const raw = splitterFixture(),
-      input = { ...raw, configuration: raw.configuration!, environment: DEFAULT_UNIT_SNAPSHOT }
+      input = {
+        ...raw,
+        configuration: fixtureValue(raw.configuration),
+        environment: DEFAULT_UNIT_SNAPSHOT,
+      }
     splitterNode(input.nodes[0]).data.capacity = 8
     const overview = inspectResourceNetworks(input)
     for (const port of ['in', 'a', 'b']) {
@@ -68,9 +74,13 @@ describe('resource network overview', () => {
       ])
     }
     expect(
-      compileNetwork({ ...input, requestId: 'split', documentRevision: 1 }).request.variables.find(
-        variable => variable.id === 'splitter:f',
-      )!.upper,
+      fixtureValue(
+        compileNetwork({
+          ...input,
+          requestId: 'split',
+          documentRevision: 1,
+        }).request.variables.find(variable => variable.id === 'splitter:f'),
+      ).upper,
     ).toBe(8)
   })
 
@@ -79,7 +89,7 @@ describe('resource network overview', () => {
     input.configuration.machines.r = { installed: -1, operatingUpper: null }
     input.configuration.machines.missing = { installed: 1, operatingUpper: null }
     const overview = inspectResourceNetworks(input)
-    const network = overview.networkByPort.get(portKey('r', 'in'))!
+    const network = fixtureValue(overview.networkByPort.get(portKey('r', 'in')))
     expect(network.nodeIds).toEqual(['r', 's'])
     expect(network.limits).toEqual([])
     expect(network.issues).toContainEqual(
@@ -101,7 +111,7 @@ describe('resource network overview', () => {
       boundary: { kind: 'source', capacity: 0 },
     }
     const overview = inspectResourceNetworks(input)
-    const ore = overview.networkByPort.get(portKey('r', 'in'))!
+    const ore = fixtureValue(overview.networkByPort.get(portKey('r', 'in')))
     expect(ore.nodeIds).toEqual(['r', 's'])
     expect(ore.edgeIds).toEqual(['a'])
     expect(ore.members.find(member => member.nodeId === 'r')).toMatchObject({
@@ -112,11 +122,13 @@ describe('resource network overview', () => {
       direction: 'output',
       policy: { boundary: { kind: 'source', capacity: 10 } },
     })
-    const plate = overview.networkByPort.get(portKey('r', 'out'))!
-    expect(plate.members.find(member => member.nodeId === 'r')!.policy.boundary).toBeUndefined()
-    expect(plate.members.find(member => member.nodeId === 't')!.policy.boundary).toEqual(
-      input.configuration.ports[portKey('t', 't')].boundary,
-    )
+    const plate = fixtureValue(overview.networkByPort.get(portKey('r', 'out')))
+    expect(
+      fixtureValue(plate.members.find(member => member.nodeId === 'r')).policy.boundary,
+    ).toBeUndefined()
+    expect(
+      fixtureValue(plate.members.find(member => member.nodeId === 't')).policy.boundary,
+    ).toEqual(fixtureValue(input.configuration.ports[portKey('t', 't')]).boundary)
   })
 
   it('keeps identical resources in separate wired or scoped global networks', () => {
@@ -125,7 +137,7 @@ describe('resource network overview', () => {
     let overview = inspectResourceNetworks(input)
     expect(overview.networks.filter(net => net.resourceId === 'item:ore')).toHaveLength(2)
     fixtureValue(endpointNode(input.nodes[1]).data.ports[0]).routing_mode = 'global'
-    input.recipes.r.inputs[0].routing_mode = 'global'
+    fixtureValue(fixtureValue(input.recipes.r).inputs[0]).routing_mode = 'global'
     input.configuration.ports[portKey('r', 'in')] = {
       scopeId: 'document',
       busId: 'separate',
@@ -154,16 +166,17 @@ describe('resource network overview', () => {
     const compiled = compileNetwork(input)
     expect(compiled.nets.find(net => net.id === scoped.id)?.ports).toEqual([portKey('r', 'in')])
     policy.scopeId = 'document'
-    expect(inspectResourceNetworks(input).networkByPort.get(portKey('r', 'in'))!.nodeIds).toEqual([
-      'r',
-      's',
-    ])
+    expect(
+      fixtureValue(inspectResourceNetworks(input).networkByPort.get(portKey('r', 'in'))).nodeIds,
+    ).toEqual(['r', 's'])
   })
 
   it('summarizes cross-group members without cutting or inventing network flow', () => {
     const input = fixture()
     const groups = [{ id: 'machines', name: 'Processing', nodeIds: ['r'] }]
-    const ore = inspectResourceNetworks(input, groups).networkByPort.get(portKey('r', 'in'))!
+    const ore = fixtureValue(
+      inspectResourceNetworks(input, groups).networkByPort.get(portKey('r', 'in')),
+    )
     expect(ore.groups).toEqual([
       {
         groupId: 'machines',
@@ -182,11 +195,13 @@ describe('resource network overview', () => {
         hasOutsideMembers: true,
       },
     ])
-    const together = inspectResourceNetworks(input, [
-      { ...groups[0], nodeIds: ['r', 's'] },
-    ]).networkByPort.get(portKey('r', 'in'))!
+    const together = fixtureValue(
+      inspectResourceNetworks(input, [
+        { ...fixtureValue(groups[0]), nodeIds: ['r', 's'] },
+      ]).networkByPort.get(portKey('r', 'in')),
+    )
     expect(together.id).toBe(ore.id)
-    expect(together.groups[0].hasOutsideMembers).toBe(false)
+    expect(fixtureValue(together.groups[0]).hasOutsideMembers).toBe(false)
   })
 
   it('locates invalid attached edges and preserves all document-wide errors', () => {
@@ -199,10 +214,10 @@ describe('resource network overview', () => {
       targetHandle: 'x',
     })
     const overview = inspectResourceNetworks(input)
-    expect(overview.networkByPort.get(portKey('s', 's'))!.issues).toContainEqual(
+    expect(fixtureValue(overview.networkByPort.get(portKey('s', 's'))).issues).toContainEqual(
       expect.objectContaining({ edgeId: 'bad' }),
     )
-    expect(overview.networkByPort.get(portKey('t', 't'))!.issues).toEqual([])
+    expect(fixtureValue(overview.networkByPort.get(portKey('t', 't'))).issues).toEqual([])
     expect(overview.issues).toContainEqual(expect.objectContaining({ edgeId: 'bad' }))
     delete input.recipes.r
     const incomplete = inspectResourceNetworks(input)
@@ -218,16 +233,16 @@ describe('resource network overview', () => {
       busId: 'default',
       semantics: { kind: 'capacity', available: 3 },
     }
-    const ore = inspectResourceNetworks(input).networkByPort.get(portKey('s', 's'))!
+    const ore = fixtureValue(inspectResourceNetworks(input).networkByPort.get(portKey('s', 's')))
     expect(new Set(ore.issues.map(issue => issue.portKey))).toEqual(
       new Set([portKey('r', 'in'), portKey('s', 's')]),
     )
     input.nodes.reverse()
     expect(
       new Set(
-        inspectResourceNetworks(input)
-          .networkByPort.get(portKey('s', 's'))!
-          .issues.map(issue => issue.portKey),
+        fixtureValue(
+          inspectResourceNetworks(input).networkByPort.get(portKey('s', 's')),
+        ).issues.map(issue => issue.portKey),
       ),
     ).toEqual(new Set(ore.issues.map(issue => issue.portKey)))
   })
@@ -240,12 +255,12 @@ describe('resource network overview', () => {
     ]
     const overview = inspectResourceNetworks(input)
     for (const key of [portKey('r', 'in'), portKey('s', 's')]) {
-      expect(overview.networkByPort.get(key)!.issues).toContainEqual(
+      expect(fixtureValue(overview.networkByPort.get(key)).issues).toContainEqual(
         expect.objectContaining({ portKey: key, message: 'Incompatible resource units' }),
       )
     }
     expect(overview.networks.filter(net => net.resourceId === 'item:ore')).toHaveLength(2)
-    expect(overview.networkByPort.get(portKey('r', 'out'))!.issues).toEqual([])
+    expect(fixtureValue(overview.networkByPort.get(portKey('r', 'out'))).issues).toEqual([])
   })
 
   it('does not infer external supply or disposal when boundaries are missing', () => {
