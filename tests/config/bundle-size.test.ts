@@ -55,19 +55,80 @@ it('measures direct initial JS/CSS with fixed gzip; excludes lazy assets and rec
   expect(measureBundle(path.join(p.root, 'dist')).files).toHaveLength(2)
 })
 
-it('does not silently misreport static chunks or missing/escaping entry resources', () => {
+it('counts the static import graph once, including a shared preload and cyclic re-export', () => {
+  const p = fixture({
+    ...buildFiles,
+    'dist/index.html': html + '<link rel=modulepreload href=/assets/shared.js>',
+    'dist/assets/entry.js':
+      'import "./shared.js"; import "./nested/bridge.js"; import("./lazy.js")',
+    'dist/assets/shared.js': 'export { value } from "./nested/bridge.js"',
+    'dist/assets/nested/bridge.js': 'import "../shared.js"; export const value = 1',
+    'dist/assets/lazy.js': 'import "./missing.js"',
+  })
+  const measured = measureBundle(path.join(p.root, 'dist'))
+  const expected = [
+    'assets/entry.css',
+    'assets/entry.js',
+    'assets/nested/bridge.js',
+    'assets/shared.js',
+  ]
+  expect(measured.files.map(file => file.path)).toEqual(expected)
+  expect(measured.gzipBytes).toBe(
+    expected.reduce(
+      (sum, file) =>
+        sum + gzipSync(fs.readFileSync(path.join(p.root, 'dist', file)), { level: 9 }).length,
+      0,
+    ),
+  )
+})
+
+it('rejects unowned preloads and unsafe, missing or escaping references', () => {
   const p = fixture(buildFiles)
+  const dist = path.join(p.root, 'dist')
   p.write('dist/assets/entry.js', 'import "./shared.js"')
-  expect(() => measureBundle(path.join(p.root, 'dist'))).toThrow('Static imports')
+  expect(() => measureBundle(dist)).toThrow('ENOENT')
+  p.write('dist/assets/shared.js', 'export const value = 1')
   p.write('dist/index.html', html + '<link rel="modulepreload" href="/assets/shared.js">')
-  expect(() => measureBundle(path.join(p.root, 'dist'))).toThrow('Static imports')
-  p.write('dist/assets/entry.js', 'console.log(1)')
-  expect(() => measureBundle(path.join(p.root, 'dist'))).toThrow('Static chunks')
-  p.write('dist/index.html', '<script type="module" src="../outside.js"></script>')
+  p.write('dist/assets/entry.js', 'import("./shared.js")')
+  expect(() => measureBundle(dist)).toThrow('no static entry owner')
+  p.write('dist/index.html', html)
+  for (const specifier of [
+    '//example.org/chunk.js',
+    'https://example.org/chunk.js',
+    'package',
+    './bad%2fchunk.js',
+  ]) {
+    p.write('dist/assets/entry.js', `import ${JSON.stringify(specifier)}`)
+    expect(() => measureBundle(dist)).toThrow(/static module import|local asset URL/)
+  }
+  p.write('dist/assets/entry.js', 'export * from "../../outside.js"')
   p.write('outside.js', 'console.log(1)')
+  expect(() => measureBundle(dist)).toThrow('escapes')
+  p.write('dist/index.html', '<script type="module" src="../outside.js"></script>')
+  expect(() => measureBundle(dist)).toThrow('escapes')
+  p.write('dist/index.html', '<base href="/elsewhere/">' + html)
+  expect(() => measureBundle(dist)).toThrow('Unsupported asset URL mapping')
+  p.write('dist/index.html', '<script type="importmap">{}</script>' + html)
+  expect(() => measureBundle(dist)).toThrow('Unsupported asset URL mapping')
+  p.write(
+    'dist/index.html',
+    html + '<link rel="stylesheet" href="&#47;&#47;example.org/style.css">',
+  )
+  expect(() => measureBundle(dist)).toThrow('Expected a local asset URL')
+})
+
+it('rejects a build-directory link that resolves to a static module outside the output', () => {
+  const p = fixture({
+    ...buildFiles,
+    'dist/assets/entry.js': 'import "./linked/chunk.js"',
+    'outside/chunk.js': 'export const value = 1',
+  })
+  fs.symlinkSync(
+    path.join(p.root, 'outside'),
+    path.join(p.root, 'dist/assets/linked'),
+    process.platform === 'win32' ? 'junction' : 'dir',
+  )
   expect(() => measureBundle(path.join(p.root, 'dist'))).toThrow('escapes')
-  p.write('dist/index.html', '<script type="module" src="/assets/missing.js"></script>')
-  expect(() => measureBundle(path.join(p.root, 'dist'))).toThrow()
 })
 
 it('keeps exactly +2% inclusive, warns one byte above, and rejects unset/mismatched budgets', () => {

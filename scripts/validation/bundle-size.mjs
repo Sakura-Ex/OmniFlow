@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { gzipSync, constants } from 'node:zlib'
 import ts from 'typescript'
+import { JSDOM } from 'jsdom'
 import { createHash } from 'node:crypto'
 
 export const algorithm = 'node:gzipSync;level=9;windowBits=15;memLevel=8;strategy=0'
@@ -12,63 +13,104 @@ const gzipOptions = {
   strategy: constants.Z_DEFAULT_STRATEGY,
 }
 
+/** Reject paths outside the build, before and after resolving symbolic links. */
+function assertInside(root, filename) {
+  const relative = path.relative(root, filename)
+  if (
+    !relative ||
+    relative === '..' ||
+    relative.startsWith('..' + path.sep) ||
+    path.isAbsolute(relative)
+  )
+    throw new Error('Entry asset escapes build directory')
+}
+
+/** Resolve a local asset URL against the owning HTML or JavaScript file. */
+function resolveAsset(root, owner, url, extension) {
+  const pathname = url?.split(/[?#]/)[0]
+  if (!pathname || /[\\\s\p{Cc}]|%(?:2f|5c)/iu.test(pathname))
+    throw new Error('Expected a local asset URL')
+  const decoded = decodeURIComponent(pathname)
+  if (/^\/\/|[\\:\p{Cc}]/u.test(decoded)) throw new Error('Expected a local asset URL')
+  const filename = decoded.startsWith('/')
+    ? path.resolve(root, decoded.slice(1))
+    : path.resolve(path.dirname(owner), decoded)
+  assertInside(root, filename)
+  const real = fs.realpathSync(filename)
+  assertInside(root, real)
+  if (!filename.endsWith(extension) || !real.endsWith(extension))
+    throw new Error('Unexpected entry asset extension')
+  if (!fs.statSync(real).isFile()) throw new Error('Expected a build asset file')
+  return { filename, real }
+}
+
+/** Collect static module imports and re-exports. */
+function staticImports(filename, bytes) {
+  const source = ts.createSourceFile(
+    filename,
+    bytes.toString('utf8'),
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.JS,
+  )
+  if (source.parseDiagnostics.length) throw new Error('Invalid entry JavaScript')
+  return source.statements.flatMap(node => {
+    if (!ts.isImportDeclaration(node) && !ts.isExportDeclaration(node)) return []
+    const specifier = node.moduleSpecifier
+    if (!specifier) return []
+    if (!ts.isStringLiteral(specifier) || !/^(?:\.{1,2}\/|\/)/.test(specifier.text))
+      throw new Error('Expected a relative or root-relative static module import')
+    return [specifier.text]
+  })
+}
+
 /**
- * Measure the assets loaded by the built HTML entry.
+ * Measure the static assets loaded by the built HTML entry.
  * @param directory - Build output directory containing index.html and its referenced assets.
  * @returns Asset paths and byte counts, including gzip totals.
  * @throws Error if the entry references unsupported or invalid assets.
  */
 export function measureBundle(directory) {
   const root = fs.realpathSync(directory)
-  const htmlBytes = fs.readFileSync(path.join(root, 'index.html'))
-  const html = htmlBytes.toString('utf8').replace(/<!--[\s\S]*?-->/g, '')
-  const assets = new Set()
-  let scripts = 0
-  for (const tag of html.matchAll(/<(script|link)\b[^>]*>/gi)) {
-    const attrs = Object.fromEntries(
-      [...tag[0].matchAll(/([\w-]+)\s*=\s*["']([^"']*)["']/g)].map(([, key, value]) => [
-        key.toLowerCase(),
-        value,
-      ]),
-    )
-    if (attrs.rel === 'modulepreload')
-      throw new Error('Static chunks need an updated initial-bundle scope')
-    const script = tag[1].toLowerCase() === 'script' && attrs.type === 'module'
-    const stylesheet = tag[1].toLowerCase() === 'link' && attrs.rel === 'stylesheet'
-    if (!script && !stylesheet) continue
-    const url = script ? attrs.src : attrs.href
-    if (!url || /^(?:[a-z]+:|\/\/)/i.test(url))
-      throw new Error('Expected local external entry asset')
-    const relative = decodeURIComponent(url.split(/[?#]/)[0]).replace(/^\//, '')
-    const filename = fs.realpathSync(path.resolve(root, relative))
-    if (!filename.startsWith(root + path.sep))
-      throw new Error('Entry asset escapes build directory')
-    if (!relative.endsWith(script ? '.js' : '.css'))
-      throw new Error('Unexpected entry asset extension')
-    if (script) {
-      scripts++
-      const source = ts.createSourceFile(
-        filename,
-        fs.readFileSync(filename, 'utf8'),
-        ts.ScriptTarget.Latest,
-        true,
-        ts.ScriptKind.JS,
-      )
-      if (source.parseDiagnostics.length) throw new Error('Invalid entry JavaScript')
-      if (
-        source.statements.some(
-          node =>
-            ts.isImportDeclaration(node) || (ts.isExportDeclaration(node) && node.moduleSpecifier),
-        )
-      ) {
-        throw new Error('Static imports need an updated initial-bundle scope')
-      }
+  const index = path.join(root, 'index.html')
+  assertInside(root, fs.realpathSync(index))
+  const htmlBytes = fs.readFileSync(index)
+  const html = JSDOM.fragment(htmlBytes.toString('utf8'))
+  const assets = new Map()
+  const modules = new Set()
+  const preloads = []
+  const entries = []
+  for (const tag of html.querySelectorAll('script, link, base')) {
+    const element = tag.localName
+    const type = tag.getAttribute('type')?.trim().toLowerCase()
+    const relations = tag.getAttribute('rel')?.toLowerCase().split(/\s+/) ?? []
+    if (element === 'base' || (element === 'script' && type === 'importmap'))
+      throw new Error('Unsupported asset URL mapping in the HTML entry')
+    if (element === 'script' && type === 'module') {
+      entries.push(resolveAsset(root, index, tag.getAttribute('src'), '.js'))
+    } else if (element === 'link' && relations.includes('stylesheet')) {
+      const { real } = resolveAsset(root, index, tag.getAttribute('href'), '.css')
+      if (!assets.has(real)) assets.set(real, fs.readFileSync(real))
+    } else if (element === 'link' && relations.includes('modulepreload')) {
+      preloads.push(resolveAsset(root, index, tag.getAttribute('href'), '.js'))
     }
-    assets.add(filename)
   }
-  if (scripts !== 1) throw new Error('Expected the current single Vite module entry')
-  const files = [...assets].sort().map(filename => {
-    const bytes = fs.readFileSync(filename)
+  if (entries.length !== 1) throw new Error('Expected the current single Vite module entry')
+  while (entries.length) {
+    const { filename, real } = entries.pop()
+    if (modules.has(filename)) continue
+    modules.add(filename)
+    const bytes = assets.get(real) ?? fs.readFileSync(real)
+    assets.set(real, bytes)
+    for (const specifier of staticImports(filename, bytes)) {
+      entries.push(resolveAsset(root, filename, specifier, '.js'))
+    }
+  }
+  for (const { filename } of preloads) {
+    if (!modules.has(filename)) throw new Error('Module preload has no static entry owner')
+  }
+  const files = [...assets.keys()].sort().map(filename => {
+    const bytes = assets.get(filename)
     return {
       path: path.relative(root, filename).replaceAll('\\', '/'),
       bytes: bytes.length,
@@ -82,7 +124,8 @@ export function measureBundle(directory) {
     algorithm,
     indexSha256: createHash('sha256').update(htmlBytes).digest('hex'),
     runtime: { node: process.version, zlib: process.versions.zlib },
-    scope: 'index.html direct module JS and stylesheet CSS; dynamic imports excluded',
+    scope:
+      'index.html module JS and its static dependency graph, plus linked CSS; dynamic imports excluded',
   }
 }
 
