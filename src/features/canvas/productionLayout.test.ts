@@ -1,3 +1,4 @@
+import { fixtureValue } from '../../../fixtures/assertions'
 import { expect, it } from 'vitest'
 import { internalsSymbol, Position, type Node, type Edge } from 'reactflow'
 import { arrangeProduction, type ProductionLayoutDirection } from './productionLayout'
@@ -12,7 +13,13 @@ import type { NodeGroup } from './nodeGroups'
  * @param height - Measured node height in canvas units.
  * @returns A selected node with geometry for the layout.
  */
-const node = (id: string, x = 0, y = 0, width = 100, height = 80): Node => ({
+const node = (
+  id: string,
+  x = 0,
+  y = 0,
+  width = 100,
+  height = 80,
+): Node & { width: number; height: number } => ({
   id,
   position: { x, y },
   width,
@@ -45,11 +52,15 @@ it('orders a reversed chain by production direction and leaves unselected object
   const original = structuredClone(wires)
   const result = arrangeProduction(nodes, wires)
   if (!result.ok) throw new Error(result.reason)
-  expect(result.nodes[0].position.x + nodes[0].width!).toBeLessThan(result.nodes[1].position.x)
-  expect(result.nodes[1].position.x + nodes[1].width!).toBeLessThan(result.nodes[2].position.x)
+  const first = fixtureValue(result.nodes[0])
+  const second = fixtureValue(result.nodes[1])
+  const third = fixtureValue(result.nodes[2])
+  const originalFirst = fixtureValue(nodes[0])
+  expect(first.position.x + originalFirst.width).toBeLessThan(second.position.x)
+  expect(second.position.x + fixtureValue(nodes[1]).width).toBeLessThan(third.position.x)
   expect(result.nodes[3]).toBe(nodes[3])
   expect(wires).toEqual(original)
-  expect(nodes[0].position.x).toBe(700)
+  expect(originalFirst.position.x).toBe(700)
 })
 
 it('keeps a cycle together, preserves return edges, and ranks upstream and downstream around it', () => {
@@ -57,23 +68,26 @@ it('keeps a cycle together, preserves return edges, and ranks upstream and downs
   const wires = [edge('source', 'a'), edge('a', 'b'), edge('b', 'a'), edge('b', 'target')]
   const result = arrangeProduction(nodes, wires)
   if (!result.ok) throw new Error(result.reason)
-  const [source, a, b, target] = result.nodes
+  const source = fixtureValue(result.nodes[0])
+  const a = fixtureValue(result.nodes[1])
+  const b = fixtureValue(result.nodes[2])
+  const target = fixtureValue(result.nodes[3])
   expect(source.position.x).toBeLessThan(a.position.x)
   expect(a.position.x).toBe(b.position.x)
-  expect(b.position.y).toBeGreaterThanOrEqual(a.position.y + a.height!)
+  expect(b.position.y).toBeGreaterThanOrEqual(a.position.y + a.height)
   expect(target.position.x).toBeGreaterThan(b.position.x)
   expect(wires).toHaveLength(4)
 })
 
 it('aligns measured connection anchors instead of node centers', () => {
   const nodes = [node('a', 0, 0, 200, 400), node('b')]
-  nodes[0][internalsSymbol] = {
+  fixtureValue(nodes[0])[internalsSymbol] = {
     handleBounds: {
       target: null,
       source: [{ id: 'out', position: Position.Right, x: 200, y: 300, width: 10, height: 10 }],
     },
   }
-  nodes[1][internalsSymbol] = {
+  fixtureValue(nodes[1])[internalsSymbol] = {
     handleBounds: {
       source: null,
       target: [{ id: 'in', position: Position.Left, x: 0, y: 20, width: 10, height: 10 }],
@@ -81,7 +95,9 @@ it('aligns measured connection anchors instead of node centers', () => {
   }
   const result = arrangeProduction(nodes, [edge('a', 'b')])
   if (!result.ok) throw new Error(result.reason)
-  expect(result.nodes[0].position.y + 305).toBe(result.nodes[1].position.y + 25)
+  expect(fixtureValue(result.nodes[0]).position.y + 305).toBe(
+    fixtureValue(result.nodes[1]).position.y + 25,
+  )
 })
 
 it('counts parallel selected wires for alignment and ignores wires outside the selection', () => {
@@ -115,7 +131,8 @@ it('packs branches with different heights without overlap and is deterministic',
   const result = arrangeProduction(nodes, wires)
   if (!result.ok) throw new Error(result.reason)
   const branches = result.nodes.slice(1, 3).sort((a, b) => a.position.y - b.position.y)
-  expect(branches[0].position.y + branches[0].height!).toBeLessThan(branches[1].position.y)
+  const upper = fixtureValue(branches[0])
+  expect(upper.position.y + upper.height).toBeLessThan(fixtureValue(branches[1]).position.y)
   expect(arrangeProduction(nodes, wires)).toEqual(result)
 })
 
@@ -127,13 +144,13 @@ it('refuses fixed positions without changing the graph', () => {
 
 it('ranks a vertical chain using heights and aligns measured top/bottom anchors by x', () => {
   const nodes = [node('a', 0, 800, 500, 250), node('b', 0, 0, 120, 400), node('c', 0, 300, 80, 100)]
-  nodes[0][internalsSymbol] = {
+  fixtureValue(nodes[0])[internalsSymbol] = {
     handleBounds: {
       target: null,
       source: [{ id: 'out', position: Position.Bottom, x: 300, y: 250, width: 10, height: 10 }],
     },
   }
-  nodes[1][internalsSymbol] = {
+  fixtureValue(nodes[1])[internalsSymbol] = {
     handleBounds: {
       source: null,
       target: [{ id: 'in', position: Position.Top, x: 20, y: 0, width: 10, height: 10 }],
@@ -143,10 +160,18 @@ it('ranks a vertical chain using heights and aligns measured top/bottom anchors 
     before = JSON.stringify(nodes)
   const result = arrangeProduction(nodes, wires, nodes, { direction: 'vertical' })
   if (!result.ok) throw new Error(result.reason)
-  expect(result.nodes[0].position.y + 250 + 160).toBe(result.nodes[1].position.y)
-  expect(result.nodes[1].position.y + 400 + 160).toBe(result.nodes[2].position.y)
-  expect(result.nodes[0].position.x + 305).toBe(result.nodes[1].position.x + 25)
-  expect(result.nodes[0][internalsSymbol]).toBe(nodes[0][internalsSymbol])
+  expect(fixtureValue(result.nodes[0]).position.y + 250 + 160).toBe(
+    fixtureValue(result.nodes[1]).position.y,
+  )
+  expect(fixtureValue(result.nodes[1]).position.y + 400 + 160).toBe(
+    fixtureValue(result.nodes[2]).position.y,
+  )
+  expect(fixtureValue(result.nodes[0]).position.x + 305).toBe(
+    fixtureValue(result.nodes[1]).position.x + 25,
+  )
+  expect(fixtureValue(result.nodes[0])[internalsSymbol]).toBe(
+    fixtureValue(nodes[0])[internalsSymbol],
+  )
   expect(JSON.stringify(nodes)).toBe(before)
 })
 
@@ -177,11 +202,14 @@ it('keeps a vertical cycle on one rank and packs wide unequal branches across it
   const wires = [edge('source', 'a'), edge('a', 'b'), edge('b', 'a'), edge('b', 'target')]
   const result = arrangeProduction(nodes, wires, nodes, { direction: 'vertical' })
   if (!result.ok) throw new Error(result.reason)
-  const [source, a, b, target] = result.nodes
+  const source = fixtureValue(result.nodes[0])
+  const a = fixtureValue(result.nodes[1])
+  const b = fixtureValue(result.nodes[2])
+  const target = fixtureValue(result.nodes[3])
   expect(a.position.y).toBe(b.position.y)
   expect(a.position.x + 500 + 64).toBe(b.position.x)
-  expect(source.position.y + source.height!).toBeLessThan(a.position.y)
-  expect(b.position.y + b.height!).toBeLessThan(target.position.y)
+  expect(source.position.y + source.height).toBeLessThan(a.position.y)
+  expect(b.position.y + b.height).toBeLessThan(target.position.y)
   expect(arrangeProduction(nodes, wires, nodes, { direction: 'vertical' })).toEqual(result)
 })
 
@@ -207,11 +235,13 @@ it.each(['horizontal', 'vertical'] as ProductionLayoutDirection[])(
     if (!result.ok) throw new Error(result.reason)
     const main = direction === 'horizontal' ? 'x' : 'y',
       cross = direction === 'horizontal' ? 'y' : 'x'
-    expect(result.nodes[0].position[cross]).toBe(344)
-    expect(result.nodes[1].position[main] - result.nodes[0].position[main]).toBe(
-      direction === 'horizontal' ? 260 : 240,
+    expect(fixtureValue(result.nodes[0]).position[cross]).toBe(344)
+    expect(
+      fixtureValue(result.nodes[1]).position[main] - fixtureValue(result.nodes[0]).position[main],
+    ).toBe(direction === 'horizontal' ? 260 : 240)
+    expect(fixtureValue(result.nodes[0]).position[cross]).toBe(
+      fixtureValue(result.nodes[1]).position[cross],
     )
-    expect(result.nodes[0].position[cross]).toBe(result.nodes[1].position[cross])
     expect(result.nodes[2]).toBe(nodes[2])
     expect(result.nodes[3]).toBe(nodes[3])
     expect(result.nodes[4]).toBe(nodes[4])
@@ -271,7 +301,7 @@ it('uses actual absolute coordinates for parent obstacles or refuses unsupported
     { ...obstacle, positionAbsolute: { x: 0, y: 0 } },
   ])
   if (!result.ok) throw new Error(result.reason)
-  expect(result.nodes[0].position.y).toBe(144)
+  expect(fixtureValue(result.nodes[0]).position.y).toBe(144)
   expect(result.nodes[2]).toBe(obstacle)
   for (const selected of [
     { ...node('a'), parentNode: 'parent' },
@@ -317,25 +347,30 @@ it.each(['horizontal', 'vertical'] as ProductionLayoutDirection[])(
      * @param ids - Placed node identities whose bounds are measured.
      * @returns The minimum and maximum coordinates across the layout axis.
      */
-    const envelope = (ids: string[]) => ({
-      start: Math.min(...ids.map(id => placed.get(id)!.position[cross])),
-      end: Math.max(
-        ...ids.map(id => placed.get(id)!.position[cross] + placed.get(id)![crossSize]!),
-      ),
-    })
+    const envelope = (ids: string[]) => {
+      const members = ids.map(id => fixtureValue(placed.get(id)))
+      return {
+        start: Math.min(...members.map(member => member.position[cross])),
+        end: Math.max(...members.map(member => member.position[cross] + member[crossSize])),
+      }
+    }
     const first = envelope(['a', 'c']),
       second = envelope(['b', 'd']),
       last = envelope(['ungrouped'])
     expect(first.end + 160).toBe(second.start)
     expect(second.end + 160).toBe(last.start)
-    for (const wire of wires)
-      expect(
-        placed.get(wire.source)!.position[main] + placed.get(wire.source)![mainSize]!,
-      ).toBeLessThan(placed.get(wire.target)!.position[main])
+    for (const wire of wires) {
+      const source = fixtureValue(placed.get(wire.source))
+      const target = fixtureValue(placed.get(wire.target))
+      expect(source.position[main] + source[mainSize]).toBeLessThan(target.position[main])
+    }
     expect(result.nodes[5]).toBe(nodes[5])
     expect(result.nodes[6]).toBe(nodes[6])
     expect(
-      arrangeProduction(nodes, wires, nodes, { direction, groups: [groups[1], groups[3]] }),
+      arrangeProduction(nodes, wires, nodes, {
+        direction,
+        groups: [fixtureValue(groups[1]), fixtureValue(groups[3])],
+      }),
     ).toEqual(result)
     expect(arrangeProduction(nodes, wires, nodes, { direction, groups })).toEqual(result)
     expect(arrangeProduction(result.nodes, wires, result.nodes, { direction, groups })).toEqual(
@@ -364,12 +399,15 @@ it.each(['horizontal', 'vertical'] as ProductionLayoutDirection[])(
     const main = direction === 'horizontal' ? 'x' : 'y',
       cross = direction === 'horizontal' ? 'y' : 'x'
     const size = direction === 'horizontal' ? 'height' : 'width'
-    const [source, a, b, target] = result.nodes
+    const source = fixtureValue(result.nodes[0])
+    const a = fixtureValue(result.nodes[1])
+    const b = fixtureValue(result.nodes[2])
+    const target = fixtureValue(result.nodes[3])
     expect(source.position[main]).toBeLessThan(a.position[main])
     expect(a.position[main]).toBe(b.position[main])
     expect(b.position[main]).toBeLessThan(target.position[main])
     expect(
-      Math.max(source.position[cross] + source[size]!, a.position[cross] + a[size]!),
+      Math.max(source.position[cross] + source[size], a.position[cross] + a[size]),
     ).toBeLessThan(Math.min(b.position[cross], target.position[cross]))
     expect(arrangeProduction(result.nodes, wires, result.nodes, { direction, groups })).toEqual(
       result,
@@ -425,23 +463,29 @@ it.each(['horizontal', 'vertical'] as ProductionLayoutDirection[])(
     if (!result.ok || !unobstructed.ok) throw new Error('Expected complete grouped arrangements')
     const cross = direction === 'horizontal' ? 'y' : 'x',
       main = direction === 'horizontal' ? 'x' : 'y'
-    const shift = result.nodes[0].position[cross] - unobstructed.nodes[0].position[cross]
+    const first = fixtureValue(result.nodes[0])
+    const originalFirst = fixtureValue(unobstructed.nodes[0])
+    const shift = first.position[cross] - originalFirst.position[cross]
     expect(shift).toBe(1564)
-    for (let index = 0; index < 3; index++) {
-      expect(result.nodes[index].position[cross] - unobstructed.nodes[index].position[cross]).toBe(
-        shift,
-      )
-      expect(result.nodes[index].position[main]).toBe(unobstructed.nodes[index].position[main])
+    for (const [index, original] of unobstructed.nodes.entries()) {
+      const moved = fixtureValue(result.nodes[index])
+      expect(moved.position[cross] - original.position[cross]).toBe(shift)
+      expect(moved.position[main]).toBe(original.position[main])
     }
     expect(result.nodes[3]).toBe(obstacle)
     expect(arrangeProduction(result.nodes, wires, result.nodes, { direction, groups })).toEqual(
       result,
     )
     expect(
-      arrangeProduction([{ ...nodes[0], draggable: false }, ...nodes.slice(1)], wires, undefined, {
-        direction,
-        groups,
-      }),
+      arrangeProduction(
+        [{ ...fixtureValue(nodes[0]), draggable: false }, ...nodes.slice(1)],
+        wires,
+        undefined,
+        {
+          direction,
+          groups,
+        },
+      ),
     ).toEqual({ ok: false, reason: 'locked' })
     expect(
       arrangeProduction(
@@ -470,7 +514,7 @@ it.each(['horizontal', 'vertical'] as ProductionLayoutDirection[])(
       direction === 'horizontal'
         ? { position: Position.Left, x: 0, y: 20 }
         : { position: Position.Top, x: 20, y: 0 }
-    nodes[0][internalsSymbol] = {
+    fixtureValue(nodes[0])[internalsSymbol] = {
       handleBounds: { target: null, source: [{ id: 'out', ...source, width: 10, height: 10 }] },
     }
     for (const current of nodes.slice(1))
@@ -485,8 +529,10 @@ it.each(['horizontal', 'vertical'] as ProductionLayoutDirection[])(
     const result = arrangeProduction(nodes, wires, nodes, { direction, groups })
     if (!result.ok) throw new Error(result.reason)
     const cross = direction === 'horizontal' ? 'y' : 'x'
-    expect(result.nodes[0].position[cross] + 305).toBe(result.nodes[1].position[cross] + 25)
-    expect(result.nodes[2].position[cross]).toBe(560)
+    expect(fixtureValue(result.nodes[0]).position[cross] + 305).toBe(
+      fixtureValue(result.nodes[1]).position[cross] + 25,
+    )
+    expect(fixtureValue(result.nodes[2]).position[cross]).toBe(560)
     expect(arrangeProduction(nodes, wires, nodes, { direction })).toEqual(
       arrangeProduction(nodes, wires, nodes, { direction, groups: [] }),
     )

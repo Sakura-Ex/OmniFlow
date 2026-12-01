@@ -10,12 +10,20 @@ afterEach(() => useRecipeStore.setState(initial, true))
 
 it('resolves persistent source and target ports including evaluated recipe outputs', () => {
   const input = compilerFixture()
-  useRecipeStore.getState().setRecipe('r', input.recipes.r)
+  useRecipeStore.getState().setRecipe('r', fixtureValue(input.recipes.r))
   const recipe = useRecipeStore.getState().recipes.r
   expect(
-    edgePresentation(input.edges[0], input.nodes[1], input.nodes[0], undefined, recipe),
+    edgePresentation(
+      fixtureValue(input.edges[0]),
+      input.nodes[1],
+      input.nodes[0],
+      undefined,
+      recipe,
+    ),
   ).toMatchObject({ resourceId: 'item:ore', reason: null })
-  expect(edgePresentation(input.edges[1], input.nodes[0], input.nodes[2], recipe)).toMatchObject({
+  expect(
+    edgePresentation(fixtureValue(input.edges[1]), input.nodes[0], input.nodes[2], recipe),
+  ).toMatchObject({
     resourceId: 'item:plate',
     reason: null,
   })

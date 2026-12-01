@@ -45,12 +45,12 @@ it('moves membership in stable order and clones only copied members with new gro
   const groups = useCanvasStore.getState().groups
   const moved = assignGroupMembers(groups, ['b', 'c'], 'g1')
   expect(moved.map(group => group.nodeIds)).toEqual([['a', 'b', 'c'], []])
-  expect(assignGroupMembers(moved, ['b'], null)[0].nodeIds).toEqual(['a', 'c'])
+  expect(fixtureValue(assignGroupMembers(moved, ['b'], null)[0]).nodeIds).toEqual(['a', 'c'])
   const copied = cloneNodeGroups(groups, { b: 'new-b' })
   expect(copied).toEqual([{ id: copied[0]?.id, name: 'Area', nodeIds: ['new-b'] }])
   expect(copied[0]?.id).toEqual(expect.any(String))
-  expect(copied[0].id).not.toBe('g1')
-  expect(groups[0].nodeIds).toEqual(['a', 'b'])
+  expect(fixtureValue(copied[0]).id).not.toBe('g1')
+  expect(fixtureValue(groups[0]).nodeIds).toEqual(['a', 'b'])
 })
 
 it.each(['constructor', 'toString', 'hasOwnProperty'])(
@@ -100,7 +100,7 @@ it('removes deleted membership, retains empty groups and resets groups with the 
   const canvas = useCanvasStore.getState()
   canvas.setNodes(canvas.nodes.map(node => ({ ...node, selected: node.id === 'a' })))
   canvas.deleteSelected('nodes')
-  expect(useCanvasStore.getState().groups[0].nodeIds).toEqual(['b'])
+  expect(fixtureValue(useCanvasStore.getState().groups[0]).nodeIds).toEqual(['b'])
   canvas.setGroups([])
   expect(useCanvasStore.getState().nodes.map(node => node.id)).toEqual(['b', 'c'])
   canvas.resetCanvas()
@@ -168,10 +168,10 @@ it('undoes organization and layout without invalidating accepted or in-flight ca
   })
   expect(captureDocument().ui.groups[1]?.nodeIds).toEqual(['c', 'a'])
   history.undo()
-  expect(useCanvasStore.getState().groups[0].nodeIds).toEqual(['a', 'b'])
-  expect(useCanvasStore.getState().nodes[0].position.x).toBe(0)
+  expect(fixtureValue(useCanvasStore.getState().groups[0]).nodeIds).toEqual(['a', 'b'])
+  expect(fixtureValue(useCanvasStore.getState().nodes[0]).position.x).toBe(0)
   history.redo()
-  expect(useCanvasStore.getState().groups[1].nodeIds).toEqual(['c', 'a'])
+  expect(fixtureValue(useCanvasStore.getState().groups[1]).nodeIds).toEqual(['c', 'a'])
   expect(useCanvasStore.getState().calculationStatus).toBe('success')
   expect(useCanvasStore.getState().documentRevision).toBe(revision)
   expect(seen.every(value => value === before)).toBe(true)
@@ -263,7 +263,7 @@ it.each(['horizontal', 'vertical'] as const)(
     const original = useCanvasStore.getState(),
       before = captureDocumentSnapshot(original)
     const groups = structuredClone(original.groups),
-      outside = original.nodes.find(node => node.id === 'd')!
+      outside = fixtureValue(original.nodes.find(node => node.id === 'd'))
     /**
      * Compute the calculation identity across a grouping operation.
      * @returns The calculation key for the current group and selection state.
@@ -329,9 +329,9 @@ it.each(['horizontal', 'vertical'] as const)(
         planned.nodes.map(node => node.position),
       )
       expect(useCanvasStore.getState().groups).toEqual(groups)
-      expect(useCanvasStore.getState().nodes.find(node => node.id === 'd')!.position).toEqual(
-        outside.position,
-      )
+      expect(
+        fixtureValue(useCanvasStore.getState().nodes.find(node => node.id === 'd')).position,
+      ).toEqual(outside.position)
       expect(useCanvasStore.getState().calculationStatus).toBe('success')
       expect(useCanvasStore.getState().documentRevision).toBe(revision)
       expect(seen.every(value => value === expected)).toBe(true)

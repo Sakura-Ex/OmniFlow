@@ -13,7 +13,7 @@ const edges: Edge[] = [{ id: 'e', source: 'a', target: 'b' }]
 it('returns the original node and edge arrays when no transient presentation is required', () => {
   expect(presentFlowNodes(nodes, new Set(), new Set())).toBe(nodes)
   const labelled = [
-    { ...edges[0]!, className: 'custom-edge', ariaLabel: 'A to B' },
+    { ...fixtureValue(edges[0]), className: 'custom-edge', ariaLabel: 'A to B' },
     { id: 'f', source: 'b', target: 'a', ariaLabel: '' },
   ]
   expect(presentFlowEdges(labelled, new Set(), new Set(), 'zh-CN')).toBe(labelled)
@@ -43,7 +43,7 @@ it('replaces only highlighted nodes and edges while preserving unaffected identi
   const afterMove = presentFlowNodes(moved, inspected, new Set())
   expect(afterMove[0]?.position.x).toBe(42)
   expect(afterMove[1]).toBe(beforeMove[1])
-  const edge = { ...edges[0]!, ariaLabel: 'A to B' }
+  const edge = { ...fixtureValue(edges[0]), ariaLabel: 'A to B' }
   const other = { id: 'f', source: 'b', target: 'a', ariaLabel: 'B to A' }
   const presentedEdges = presentFlowEdges([edge, other], new Set(), new Set(['e']), 'en')
   expect(presentedEdges[0]).not.toBe(edge)

@@ -1,3 +1,4 @@
+import { fixtureValue } from '../../../fixtures/assertions'
 import { expect, it } from 'vitest'
 import type { Node } from 'reactflow'
 import type { NodeGroup } from './nodeGroups'
@@ -52,8 +53,8 @@ it('updates immediately as members move or change measured size without mutating
   expect(next[0]).toMatchObject({ x: -324, y: -64, width: 498, height: 788 })
   expect(groupFrames(groups, nodes)).toEqual(first)
   expect({ nodes, groups }).toEqual(before)
-  next[0].nodeIds.push('changed')
-  expect(groups[0].nodeIds).toEqual(['a', 'b'])
+  fixtureValue(next[0]).nodeIds.push('changed')
+  expect(fixtureValue(groups[0]).nodeIds).toEqual(['a', 'b'])
 })
 
 it('keeps same-name groups in document order, permits overlapping outlines and ignores empty groups', () => {
@@ -68,8 +69,12 @@ it('keeps same-name groups in document order, permits overlapping outlines and i
     ['second', 'Same'],
     ['first', 'Same'],
   ])
-  expect(frames[0].x).toBeLessThan(frames[1].x + frames[1].width)
-  expect(frames[0].y).toBeLessThan(frames[1].y + frames[1].height)
+  expect(fixtureValue(frames[0]).x).toBeLessThan(
+    fixtureValue(frames[1]).x + fixtureValue(frames[1]).width,
+  )
+  expect(fixtureValue(frames[0]).y).toBeLessThan(
+    fixtureValue(frames[1]).y + fixtureValue(frames[1]).height,
+  )
   expect(groupFrames(groups, [...nodes].reverse())).toEqual(frames)
 })
 
@@ -77,9 +82,9 @@ it('derives full and partial selection from all real members, independently of u
   const groups = [{ id: 'g', name: 'Group', nodeIds: ['a', 'b'] }]
   const nodes = [node('a'), node('b'), { ...node('other'), selected: true }]
   expect(groupFrames(groups, nodes)[0]).toMatchObject({ selected: false, partiallySelected: false })
-  nodes[0].selected = true
+  fixtureValue(nodes[0]).selected = true
   expect(groupFrames(groups, nodes)[0]).toMatchObject({ selected: false, partiallySelected: true })
-  nodes[1].selected = true
+  fixtureValue(nodes[1]).selected = true
   expect(groupFrames(groups, nodes)[0]).toMatchObject({ selected: true, partiallySelected: false })
 })
 

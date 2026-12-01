@@ -1,3 +1,4 @@
+import { fixtureValue } from '../../../fixtures/assertions'
 import { describe, expect, it } from 'vitest'
 import type { Node } from 'reactflow'
 import { arrangeNodes, type ManualLayoutAction } from './manualLayout'
@@ -19,7 +20,14 @@ const node = (
   width: number,
   height: number,
   selected = true,
-): Node => ({ id, position: { x, y }, width, height, selected, data: { value: id } })
+): Node & { width: number; height: number } => ({
+  id,
+  position: { x, y },
+  width,
+  height,
+  selected,
+  data: { value: id },
+})
 
 describe('manual layout', () => {
   it.each<[ManualLayoutAction, 'x' | 'y', number[]]>([
@@ -40,8 +48,8 @@ describe('manual layout', () => {
     if (!result.ok) return
     expect(result.nodes.slice(0, 2).map(n => n.position[axis])).toEqual(expected)
     expect(result.nodes[2]).toBe(nodes[2])
-    result.nodes.forEach((n, index) => expect(n.data).toBe(nodes[index].data))
-    expect(nodes[0].position).toEqual({ x: -20, y: 10 })
+    result.nodes.forEach((n, index) => expect(n.data).toBe(fixtureValue(nodes[index]).data))
+    expect(fixtureValue(nodes[0]).position).toEqual({ x: -20, y: 10 })
   })
 
   it.each(['horizontal', 'vertical'] as const)(
@@ -68,11 +76,21 @@ describe('manual layout', () => {
   it('rejects an incomplete selection, unmeasured node or fixed node atomically', () => {
     const nodes = [node('a', 0, 0, 100, 80), node('b', 200, 200, 100, 80)]
     expect(arrangeNodes(nodes, 'horizontal')).toEqual({ ok: false, reason: 'selection' })
-    expect(arrangeNodes([{ ...nodes[0], width: undefined }, nodes[1]], 'left')).toEqual({
+    expect(
+      arrangeNodes(
+        [{ ...fixtureValue(nodes[0]), width: undefined }, fixtureValue(nodes[1])],
+        'left',
+      ),
+    ).toEqual({
       ok: false,
       reason: 'dimensions',
     })
-    expect(arrangeNodes([{ ...nodes[0], draggable: false }, nodes[1]], 'left')).toEqual({
+    expect(
+      arrangeNodes(
+        [{ ...fixtureValue(nodes[0]), draggable: false }, fixtureValue(nodes[1])],
+        'left',
+      ),
+    ).toEqual({
       ok: false,
       reason: 'locked',
     })
