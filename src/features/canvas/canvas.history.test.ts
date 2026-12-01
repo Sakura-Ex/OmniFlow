@@ -16,6 +16,17 @@ import {
 } from './hooks/useUndoRedo'
 import { useCanvasStore } from './canvas.store'
 
+/**
+ * Read authoritative input ports from the current recipe store.
+ * @param id - Recipe identity in the test.
+ * @returns The current base input ports.
+ */
+function readBaseInputs(id: string) {
+  const recipe = useRecipeStore.getState().recipes[id]
+  if (!recipe?.base_inputs) throw new Error('Expected base inputs for recipe ' + id)
+  return recipe.base_inputs
+}
+
 beforeEach(() => {
   useCanvasStore.getState().resetCanvas()
   useRecipeStore.setState({ recipes: {} })
@@ -66,17 +77,14 @@ it('captures pre-edit authoritative ports and restores their identities for undo
   expect(before.edges[0]?.data).toEqual({ label: 'Candidate' })
   expect(before.edges[0]).not.toHaveProperty('selected')
   expect(before.nodes[0]?.position.x).toBe(0)
-  useRecipeStore
-    .getState()
-    .updateRecipe('r', { base_inputs: [useRecipeStore.getState().recipes.r.base_inputs![1]] })
+  useRecipeStore.getState().updateRecipe('r', {
+    base_inputs: [fixtureValue(readBaseInputs('r')[1])],
+  })
   const after = captureNodes(nodes)
   restoreRecipes(before.nodes)
-  expect(useRecipeStore.getState().recipes.r.base_inputs!.map(p => p.portId)).toEqual([
-    'process',
-    'cooling',
-  ])
+  expect(readBaseInputs('r').map(port => port.portId)).toEqual(['process', 'cooling'])
   restoreRecipes(after)
-  expect(useRecipeStore.getState().recipes.r.base_inputs!.map(p => p.portId)).toEqual(['cooling'])
+  expect(readBaseInputs('r').map(port => port.portId)).toEqual(['cooling'])
   expect(fixtureValue(before.nodes[0]).data).not.toHaveProperty('_computed')
 })
 
@@ -119,8 +127,8 @@ it('loads database graph identities using authoritative recipes and replaces the
   expect(fixtureValue(graph.edges[0]).sourceHandle).toBe(
     fixtureValue(endpointNode(graph.nodes[1]).data.ports[0]).portId,
   )
-  expect(graph.edges[0].targetHandle).toBe(
-    useRecipeStore.getState().recipes.r.base_inputs![0].portId,
+  expect(fixtureValue(graph.edges[0]).targetHandle).toBe(
+    fixtureValue(readBaseInputs('r')[0]).portId,
   )
   expect(graph.isDirty).toBe(false)
 })
@@ -207,14 +215,14 @@ it('undoes and redoes TPS, registry units and installed quantities through the r
         .getState()
         .units.definitions.some(definition => definition.symbol === 'history-widget'),
     ).toBe(true)
-    expect(useGlobalResourceTable.getState().categories['history-custom'].base_unit).toBe(
-      'history-widget',
-    )
+    expect(
+      fixtureValue(useGlobalResourceTable.getState().categories['history-custom']).base_unit,
+    ).toBe('history-widget')
     expect(useCanvasStore.getState().networkConfiguration.machines.machine).toEqual({
       installed: 3,
       operatingUpper: 1.2,
     })
-    expect(useRecipeStore.getState().recipes.machine.machine_name).toBe('Machine')
+    expect(fixtureValue(useRecipeStore.getState().recipes.machine).machine_name).toBe('Machine')
     expect(useCanvasStore.getState().calculationStatus).toBe('stale')
     expect(history.canRedo()).toBe(false)
   } finally {

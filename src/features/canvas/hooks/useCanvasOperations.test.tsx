@@ -1,3 +1,4 @@
+import { fixtureValue } from '../../../../fixtures/assertions'
 // @vitest-environment jsdom
 import { act, type MouseEvent } from 'react'
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest'
@@ -105,7 +106,9 @@ it('keeps real history and graph refs synchronized through consecutive connectio
   expect(useCanvasStore.getState().edges).toMatchObject([{ id: 'e-s-s-t-t-42', selected: true }])
   act(() => read().history.redo())
   expect(useCanvasStore.getState().edges).toHaveLength(2)
-  act(() => read().operations.onEdgeDoubleClick(event, { ...connected[0]!, source: 'stale' }))
+  act(() =>
+    read().operations.onEdgeDoubleClick(event, { ...fixtureValue(connected[0]), source: 'stale' }),
+  )
   expect(useCanvasStore.getState().edges.map(edge => edge.id)).toEqual(['e-s-s-u-u-42'])
   act(() => read().history.undo())
   expect(useCanvasStore.getState().edges).toHaveLength(2)
@@ -122,7 +125,7 @@ it('mutates the current edge list after snapshot notifications and preserves tho
     state.setEdges([...state.edges, extra])
   })
   act(() => read().operations.onConnect(connection))
-  const connected = useCanvasStore.getState().edges[1]!
+  const connected = fixtureValue(useCanvasStore.getState().edges[1])
   expect(useCanvasStore.getState().edges).toEqual([injected, connected])
   extra = { ...injected, id: 'second' }
   act(() => read().operations.onEdgeDoubleClick(event, connected))
@@ -167,7 +170,11 @@ it('validates fresh nodes, authoritative recipes and units before React rerender
   act(() => {
     useCanvasStore.setState({
       nodes: [
-        { ...nodes[0]!, type: 'sourceNode', data: { ports: [{ ...port, portId: 'out' }] } },
+        {
+          ...fixtureValue(nodes[0]),
+          type: 'sourceNode',
+          data: { ports: [{ ...port, portId: 'out' }] },
+        },
         { id: 'r', type: 'recipeNode', position: { x: 1, y: 0 }, data: { ...recipe, inputs: [] } },
       ],
     })
@@ -235,7 +242,7 @@ it('rejects invalid or throwing port validation without history and propagates s
     useRecipeStore.setState({ recipes: {} })
     useCanvasStore.setState({
       nodes: [
-        nodes[0]!,
+        fixtureValue(nodes[0]),
         {
           id: 'r',
           type: 'recipeNode',
@@ -301,7 +308,7 @@ it('keeps React Flow deduplication and notification semantics while selected act
   act(() => read().operations.onConnect(connection))
   expect(useCanvasStore.getState().edges).toBe(edges)
   expect(read().history.canUndo).toBe(true)
-  act(() => read().operations.onEdgeDoubleClick(event, { ...edges[0]!, id: 'absent' }))
+  act(() => read().operations.onEdgeDoubleClick(event, { ...fixtureValue(edges[0]), id: 'absent' }))
   expect(useCanvasStore.getState().edges).not.toBe(edges)
   expect(useCanvasStore.getState().edges[0]).toBe(edges[0])
   expect(notify).toHaveBeenCalledTimes(3)

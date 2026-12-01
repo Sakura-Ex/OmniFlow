@@ -1,3 +1,4 @@
+import { fixtureValue } from '../../../fixtures/assertions'
 import { describe, expect, it } from 'vitest'
 import {
   initialNodes,
@@ -18,7 +19,9 @@ describe('starter steel line', () => {
       initialConfiguration,
     )
     expect(graph.nodes).toHaveLength(8)
-    expect(configuration.ports[portKey('target-1', 'endpoint:0')].boundary).toMatchObject({
+    expect(
+      fixtureValue(configuration.ports[portKey('target-1', 'endpoint:0')]).boundary,
+    ).toMatchObject({
       kind: 'delivery',
       mode: 'at_least',
       amount: 10 / 60,
@@ -38,7 +41,7 @@ describe('starter steel line', () => {
     // A real feasible witness: 10 furnaces, 5/3 macerators and 5/6 electrolyzers.
     const operations: Record<string, number> = { 'node-1': 5 / 6, 'node-2': 5 / 3, 'node-3': 10 }
     const x = model.provenance.variables.map(origin =>
-      origin.kind === 'operation' ? operations[origin.nodeId!] : 0,
+      origin.kind === 'operation' ? fixtureValue(operations[fixtureValue(origin.nodeId)]) : 0,
     )
     for (const net of model.nets) {
       const ports = model.ports.filter(port => port.netId === net.id)
@@ -48,7 +51,7 @@ describe('starter steel line', () => {
           (port.direction === 'output' ? 1 : -1) *
             (port.variable === null
               ? port.constant
-              : port.coefficient * x[port.variable] + port.constant),
+              : port.coefficient * fixtureValue(x[port.variable]) + port.constant),
         0,
       )
       const boundary = model.provenance.variables.findIndex(
@@ -60,7 +63,7 @@ describe('starter steel line', () => {
       rows.rhs.forEach((rhs, row) => {
         const actual = rows.entries
           .filter(entry => entry.row === row)
-          .reduce((sum, entry) => sum + entry.value * x[entry.col], 0)
+          .reduce((sum, entry) => sum + entry.value * fixtureValue(x[entry.col]), 0)
         if (rows === model.request.equalities) expect(actual).toBeCloseTo(rhs, 8)
         else expect(actual).toBeLessThanOrEqual(rhs + 1e-8)
       })
