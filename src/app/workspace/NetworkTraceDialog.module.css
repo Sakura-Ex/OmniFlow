@@ -1,0 +1,14 @@
+.dialog { width: min(540px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow: auto; box-sizing: border-box; padding: 20px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); color: var(--text); }
+.dialog::backdrop { background: var(--overlay); }
+.dialog h2 { margin: 0 0 16px; font-size: 18px; }
+.dialog p, .dialog li { font-size: 13px; overflow-wrap: anywhere; }
+.dialog details { margin: 12px 0; }
+.dialog ul { max-height: 180px; overflow: auto; padding-left: 22px; }
+.dialog button, .dialog select { min-height: 32px; padding: 5px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); }
+.dialog button { cursor: pointer; }
+.dialog button:disabled { opacity: .5; cursor: default; }
+.dialog footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.endpoints { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+.endpoints label { flex: 1; min-width: 180px; display: grid; gap: 6px; }
+.endpoints select { width: 100%; }
+.issues { color: var(--text); }

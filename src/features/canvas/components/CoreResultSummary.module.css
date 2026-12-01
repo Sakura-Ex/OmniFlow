@@ -1,0 +1,19 @@
+.summary { position: absolute; left: 16px; bottom: 16px; z-index: 35; width: min(380px, calc(100% - 88px)); height: 108px; box-sizing: border-box; padding: 10px 12px; color: var(--text-strong); background: var(--panel); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 4px 18px var(--shadow-color); font-size: 12px; }
+.header { display: flex; align-items: center; gap: 10px; height: 30px; }
+.machineCount { display: flex; gap: 8px; align-items: baseline; white-space: nowrap; color: var(--muted); }
+.machineCount strong { color: var(--text-strong); font: 19px var(--mono); }
+.status { margin-left: auto; display: grid; gap: 2px; min-width: 0; max-width: 160px; font-size: 10px; text-align: right; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.retained { color: var(--accent); font-size: 11px; }
+.status .retained { overflow: hidden; text-overflow: ellipsis; font-size: 10px; }
+.expand { composes: button from '@/common/styles/primitives.module.css'; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; border: 0; border-radius: 5px; padding: 4px; color: var(--muted); background: transparent; cursor: pointer; }
+.expand:hover { color: var(--text-strong); background: var(--surface); }
+.delivery { display: flex; gap: 12px; border-top: 1px solid var(--border); padding-top: 8px; margin-top: 4px; }
+.label { color: var(--muted); font-size: 10px; flex-shrink: 0; padding-top: 2px; }
+.preview { display: grid; gap: 4px; min-width: 0; flex: 1; font-size: 11px; }
+.empty { color: var(--muted); line-height: 1.5; }
+.details { position: absolute; bottom: calc(100% + 8px); left: 0; width: min(440px, calc(100vw - 32px)); box-sizing: border-box; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); box-shadow: 0 6px 24px var(--shadow-color); }
+.details > header { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; }
+.details > header > strong { font-size: 13px; }
+.detailScroll { padding: 0 14px 8px; max-height: min(55vh, 560px); overflow-y: auto; scrollbar-width: thin; }
+.message { line-height: 1.5; overflow-wrap: anywhere; }
+@media (max-width: 650px) { .summary { left: 10px; bottom: 10px; width: min(360px, calc(100% - 70px)); padding-inline: 10px; } .header { gap: 6px; } .status { max-width: 135px; } .delivery { gap: 8px; } .details { width: min(440px, calc(100vw - 20px)); } .detailScroll { max-height: 45vh; } }

@@ -1,0 +1,286 @@
+.row {
+  display: grid;
+  grid-template-columns: var(--resource-columns, minmax(0, 1fr) 74px 82px auto);
+  gap: 6px;
+  min-width: 0;
+}
+
+.row--resource-route {
+  margin-bottom: 4px;
+}
+
+.row--resource-route-header {
+  padding: 0 0 4px;
+}
+
+.row--resource-route .row-rate {
+  overflow-wrap: anywhere;
+  white-space: normal;
+  height: auto;
+  min-height: 32px;
+}
+
+.row-header-item {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 10px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  display: block;
+  white-space: nowrap;
+}
+
+.row-label {
+  font-size: 12px;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.row-rate {
+  font-size: 12px;
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  justify-content: flex-end;
+  min-width: 0;
+  height: 32px;
+  padding: 4px 8px;
+  border: 1px solid var(--accent-border);
+  border-radius: 8px;
+  background: var(--accent-soft);
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.row input:not([type='checkbox']) {
+  min-width: 0;
+  height: 32px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--input-bg);
+  color: var(--text-strong);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+
+.route-btn,
+.icon-action {
+  width: 34px;
+  min-width: 34px;
+  height: 32px;
+  padding: 0;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+
+.io-btn {
+  composes: button from '@/common/styles/primitives.module.css';
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-strong);
+  width: 34px;
+  min-width: 34px;
+  height: 32px;
+  padding: 0;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 12px;
+  font-family: var(--mono);
+}
+
+.is-output {
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.route-btn:disabled,
+.io-btn:disabled,
+.icon-action:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.icon-action {
+  composes: button from '@/common/styles/primitives.module.css';
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-strong);
+  font-size: 14px;
+}
+
+.icon-action.icon-action--danger {
+  background: rgba(248, 113, 113, 0.15);
+  border-color: rgba(248, 113, 113, 0.4);
+  color: #fca5a5;
+}
+
+.routingCell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  cursor: pointer;
+}
+
+.row .routingCheckbox {
+  appearance: none;
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--input-bg);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: background var(--motion-fast), border-color var(--motion-fast), box-shadow var(--motion-fast);
+}
+
+.routingMark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  color: var(--accent-strong);
+  pointer-events: none;
+  display: flex;
+}
+
+.row .routingCheckbox:checked {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.routingCell:hover .routingCheckbox:not(:disabled) {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.routingCheckbox:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.routingCell:has(:disabled),
+.row .routingCheckbox:disabled { cursor: not-allowed; }
+
+.row .routingCheckbox:disabled { opacity: 0.45; }
+.routingCheckbox:disabled + .routingMark { opacity: 0.45; }
+
+.empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.btn {
+  composes: button from '@/common/styles/primitives.module.css';
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-strong);
+  padding: 8px 14px;
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.btn--ghost {
+  background: transparent;
+  border: 1px dashed var(--border);
+  color: var(--muted);
+  font-size: 12px;
+  padding: 4px 12px;
+  height: 32px;
+}
+
+.input-wrap {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+
+.input-wrap input {
+  width: 100%;
+  min-width: 0;
+  padding-right: 28px;
+}
+
+.input-wrap[data-has-suffix='false'] input {
+  padding-right: 6px;
+}
+
+.input-suffix {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 11px;
+  color: var(--muted);
+  pointer-events: none;
+  user-select: none;
+  font-family: var(--mono);
+}
+
+.tableViewport {
+  min-width: 0;
+  container: resource-fields / inline-size;
+}
+
+.cell { min-width: 0; order: var(--field-order); }
+.cellLabel, .moreFields { display: none; }
+.advancedFields { display: contents; }
+
+/* Follow the editor region's width, including narrow panes on a wide display. */
+@container resource-fields (max-width: 699px) {
+  .row--resource-route-header { display: none; }
+  .row--resource-route {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 8px;
+    padding: 10px;
+    margin-bottom: 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--panel-soft);
+    align-items: end;
+  }
+  .cell { grid-column: span 2; display: grid; gap: 4px; order: 10; }
+  .cellLabel { display: block; min-width: 0; color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
+  .cell[data-column='category'] { grid-column: span 2; order: 0; }
+  .cell[data-column='id'] { grid-column: span 4; order: 1; }
+  .cell[data-column='label'] { grid-column: 1 / -1; order: 0; }
+  .cell[data-column='unit'], .cell[data-column='amount'], .cell[data-column='time_base'] { order: 2; }
+  .cell[data-column='routing'] { grid-column: span 2; }
+  .cell[data-column='delete'], .cell[data-column='io_toggle'] { grid-column: span 1; justify-items: start; }
+  .cell[data-column='spacer'] { display: none; }
+  .cell[data-column='preview_rate'] { grid-column: 1 / -1; order: 20; grid-template-columns: auto minmax(0, 1fr); align-items: center; }
+  .cell[data-column='preview_rate'] .row-rate { justify-content: flex-end; }
+  .routingCell { justify-content: flex-start; }
+  .routingMark { left: 11px; }
+  .row-label { white-space: normal; overflow-wrap: anywhere; }
+  .moreFields { display: flex; grid-column: 1 / -1; order: 30; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; border: 0; background: transparent; color: var(--muted); font-size: 11px; cursor: pointer; }
+  .advancedFields { display: none; }
+  .advancedFields[data-expanded='true'] { display: grid; grid-column: 1 / -1; order: 40; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .advancedFields .cell { grid-column: auto; }
+}
+
+/* The original window uses compact resource tables; cards belong to the sidebar. */
+:global([data-recipe-layout='window']) .tableViewport { container-name: none; overflow-x: auto; }

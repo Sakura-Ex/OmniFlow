@@ -1,0 +1,1149 @@
+{
+  "version": "1.0.0",
+  "environment": {
+    "ticksPerSecond": 20,
+    "definitions": [
+      "s",
+      "g",
+      "m",
+      "L",
+      "J",
+      "EU",
+      "RF",
+      "HU",
+      "su",
+      "RPM",
+      "mB",
+      "item",
+      "tick",
+      "W"
+    ],
+    "prefixes": [
+      "k",
+      "milli",
+      "micro",
+      "mega"
+    ]
+  },
+  "registry": {
+    "categories": [
+      "item",
+      "fluid",
+      "energy",
+      "stress",
+      "heat"
+    ],
+    "overrides": {
+      "stress:create_su": {
+        "unit_override": "RPM"
+      },
+      "energy:thermal_rf": {
+        "unit_override": "RF"
+      }
+    },
+    "entries": {
+      "item:精密输入-0-ultra-long-feedstock-name": {
+        "displayName": "超长资源名称 0 / Precision feedstock with multilingual label"
+      },
+      "item:最终产品-0-extended-product-description": {
+        "displayName": "多类别产出 0 / High-purity engineered product"
+      },
+      "item:精密输入-1-ultra-long-feedstock-name": {
+        "displayName": "超长资源名称 1 / Precision feedstock with multilingual label"
+      },
+      "item:最终产品-1-extended-product-description": {
+        "displayName": "多类别产出 1 / High-purity engineered product"
+      },
+      "item:精密输入-2-ultra-long-feedstock-name": {
+        "displayName": "超长资源名称 2 / Precision feedstock with multilingual label"
+      },
+      "item:最终产品-2-extended-product-description": {
+        "displayName": "多类别产出 2 / High-purity engineered product"
+      },
+      "item:精密输入-3-ultra-long-feedstock-name": {
+        "displayName": "超长资源名称 3 / Precision feedstock with multilingual label"
+      },
+      "item:最终产品-3-extended-product-description": {
+        "displayName": "多类别产出 3 / High-purity engineered product"
+      },
+      "item:精密输入-4-ultra-long-feedstock-name": {
+        "displayName": "超长资源名称 4 / Precision feedstock with multilingual label"
+      },
+      "item:最终产品-4-extended-product-description": {
+        "displayName": "多类别产出 4 / High-purity engineered product"
+      },
+      "item:精密输入-5-ultra-long-feedstock-name": {
+        "displayName": "超长资源名称 5 / Precision feedstock with multilingual label"
+      },
+      "item:最终产品-5-extended-product-description": {
+        "displayName": "多类别产出 5 / High-purity engineered product"
+      },
+      "fluid:精密输入-6-ultra-long-feedstock-name": {
+        "displayName": "超长资源名称 6 / Precision feedstock with multilingual label"
+      },
+      "fluid:最终产品-6-extended-product-description": {
+        "displayName": "多类别产出 6 / High-purity engineered product"
+      },
+      "fluid:精密输入-7-ultra-long-feedstock-name": {
+        "displayName": "超长资源名称 7 / Precision feedstock with multilingual label"
+      },
+      "fluid:最终产品-7-extended-product-description": {
+        "displayName": "多类别产出 7 / High-purity engineered product"
+      },
+      "fluid:精密输入-8-ultra-long-feedstock-name": {
+        "displayName": "超长资源名称 8 / Precision feedstock with multilingual label"
+      },
+      "fluid:最终产品-8-extended-product-description": {
+        "displayName": "多类别产出 8 / High-purity engineered product"
+      },
+      "fluid:精密输入-9-ultra-long-feedstock-name": {
+        "displayName": "超长资源名称 9 / Precision feedstock with multilingual label"
+      },
+      "fluid:最终产品-9-extended-product-description": {
+        "displayName": "多类别产出 9 / High-purity engineered product"
+      },
+      "fluid:精密输入-10-ultra-long-feedstock-name": {
+        "displayName": "超长资源名称 10 / Precision feedstock with multilingual label"
+      },
+      "fluid:最终产品-10-extended-product-description": {
+        "displayName": "多类别产出 10 / High-purity engineered product"
+      },
+      "energy:精密输入-11-ultra-long-feedstock-name": {
+        "displayName": "超长资源名称 11 / Precision feedstock with multilingual label"
+      },
+      "energy:最终产品-11-extended-product-description": {
+        "displayName": "多类别产出 11 / High-purity engineered product"
+      },
+      "energy:精密输入-12-ultra-long-feedstock-name": {
+        "displayName": "超长资源名称 12 / Precision feedstock with multilingual label"
+      },
+      "energy:最终产品-12-extended-product-description": {
+        "displayName": "多类别产出 12 / High-purity engineered product"
+      },
+      "energy:精密输入-13-ultra-long-feedstock-name": {
+        "displayName": "超长资源名称 13 / Precision feedstock with multilingual label"
+      },
+      "energy:最终产品-13-extended-product-description": {
+        "displayName": "多类别产出 13 / High-purity engineered product"
+      }
+    }
+  },
+  "networkConfiguration": {
+    "version": 1,
+    "ports": {
+      "[\"dense\",\"in-1\"]": {
+        "scopeId": "document",
+        "busId": "default",
+        "semantics": {
+          "kind": "flow"
+        },
+        "boundary": {
+          "kind": "source",
+          "capacity": 100
+        }
+      },
+      "[\"dense\",\"out-1\"]": {
+        "scopeId": "document",
+        "busId": "default",
+        "semantics": {
+          "kind": "flow"
+        },
+        "boundary": {
+          "kind": "spill",
+          "capacity": null
+        }
+      },
+      "[\"dense\",\"in-2\"]": {
+        "scopeId": "document",
+        "busId": "default",
+        "semantics": {
+          "kind": "flow"
+        },
+        "boundary": {
+          "kind": "source",
+          "capacity": 100
+        }
+      },
+      "[\"dense\",\"out-2\"]": {
+        "scopeId": "document",
+        "busId": "default",
+        "semantics": {
+          "kind": "flow"
+        },
+        "boundary": {
+          "kind": "spill",
+          "capacity": 50
+        }
+      },
+      "[\"dense\",\"in-3\"]": {
+        "scopeId": "document",
+        "busId": "default",
+        "semantics": {
+          "kind": "flow"
+        },
+        "boundary": {
+          "kind": "source",
+          "capacity": 100
+        }
+      },
+      "[\"dense\",\"out-3\"]": {
+        "scopeId": "document",
+        "busId": "default",
+        "semantics": {
+          "kind": "flow"
+        },
+        "boundary": {
+          "kind": "spill",
+          "capacity": null
+        }
+      },
+      "[\"dense\",\"in-4\"]": {
+        "scopeId": "document",
+        "busId": "default",
+        "semantics": {
+          "kind": "flow"
+        },
+        "boundary": {
+          "kind": "source",
+          "capacity": 100
+        }
+      },
+      "[\"dense\",\"out-4\"]": {
+        "scopeId": "document",
+        "busId": "default",
+        "semantics": {
+          "kind": "flow"
+        },
+        "boundary": {
+          "kind": "spill",
+          "capacity": 50
+        }
+      },
+      "[\"dense\",\"in-5\"]": {
+        "scopeId": "document",
+        "busId": "default",
+        "semantics": {
+          "kind": "flow"
+        },
+        "boundary": {
+          "kind": "source",
+          "capacity": 100
+        }
+      },
+      "[\"dense\",\"out-5\"]": {
+        "scopeId": "document",
+        "busId": "default",
+        "semantics": {
+          "kind": "flow"
+        },
+        "boundary": {
+          "kind": "spill",
+          "capacity": null
+        }
+      },
+      "[\"dense\",\"in-6\"]": {
+        "scopeId": "document",
+        "busId": "default",
+        "semantics": {
+          "kind": "flow"
+        },
+        "boundary": {
+          "kind": "source",
+          "capacity": 100
+        }
+      },
+      "[\"dense\",\"out-6\"]": {
+        "scopeId": "document",
+        "busId": "default",
+        "semantics": {
+          "kind": "flow"
+        },
+        "boundary": {
+          "kind": "spill",
+          "capacity": 50
+        }
+      },
+      "[\"dense\",\"in-7\"]": {
+        "scopeId": "document",
+        "busId": "default",
+        "semantics": {
+          "kind": "flow"
+        },
+        "boundary": {
+          "kind": "source",
+          "capacity": 100
+        }
+      },
+      "[\"dense\",\"out-7\"]": {
+        "scopeId": "document",
+        "busId": "default",
+        "semantics": {
+          "kind": "flow"
+        },
+        "boundary": {
+          "kind": "spill",
+          "capacity": null
+        }
+      },
+      "[\"dense\",\"in-8\"]": {
+        "scopeId": "document",
+        "busId": "default",
+        "semantics": {
+          "kind": "flow"
+        },
+        "boundary": {
+          "kind": "source",
+          "capacity": 100
+        }
+      },
+      "[\"dense\",\"out-8\"]": {
+        "scopeId": "document",
+        "busId": "default",
+        "semantics": {
+          "kind": "flow"
+        },
+        "boundary": {
+          "kind": "spill",
+          "capacity": 50
+        }
+      },
+      "[\"dense\",\"in-9\"]": {
+        "scopeId": "document",
+        "busId": "default",
+        "semantics": {
+          "kind": "flow"
+        },
+        "boundary": {
+          "kind": "source",
+          "capacity": 100
+        }
+      },
+      "[\"dense\",\"out-9\"]": {
+        "scopeId": "document",
+        "busId": "default",
+        "semantics": {
+          "kind": "flow"
+        },
+        "boundary": {
+          "kind": "spill",
+          "capacity": null
+        }
+      },
+      "[\"dense\",\"in-10\"]": {
+        "scopeId": "document",
+        "busId": "default",
+        "semantics": {
+          "kind": "flow"
+        },
+        "boundary": {
+          "kind": "source",
+          "capacity": 100
+        }
+      },
+      "[\"dense\",\"out-10\"]": {
+        "scopeId": "document",
+        "busId": "default",
+        "semantics": {
+          "kind": "flow"
+        },
+        "boundary": {
+          "kind": "spill",
+          "capacity": 50
+        }
+      },
+      "[\"dense\",\"in-11\"]": {
+        "scopeId": "document",
+        "busId": "default",
+        "semantics": {
+          "kind": "flow"
+        },
+        "boundary": {
+          "kind": "source",
+          "capacity": 100
+        }
+      },
+      "[\"dense\",\"out-11\"]": {
+        "scopeId": "document",
+        "busId": "default",
+        "semantics": {
+          "kind": "flow"
+        },
+        "boundary": {
+          "kind": "spill",
+          "capacity": null
+        }
+      },
+      "[\"dense\",\"in-12\"]": {
+        "scopeId": "document",
+        "busId": "default",
+        "semantics": {
+          "kind": "flow"
+        },
+        "boundary": {
+          "kind": "source",
+          "capacity": 100
+        }
+      },
+      "[\"dense\",\"out-12\"]": {
+        "scopeId": "document",
+        "busId": "default",
+        "semantics": {
+          "kind": "flow"
+        },
+        "boundary": {
+          "kind": "spill",
+          "capacity": 50
+        }
+      },
+      "[\"dense\",\"in-13\"]": {
+        "scopeId": "document",
+        "busId": "default",
+        "semantics": {
+          "kind": "flow"
+        },
+        "boundary": {
+          "kind": "source",
+          "capacity": 100
+        }
+      },
+      "[\"dense\",\"out-13\"]": {
+        "scopeId": "document",
+        "busId": "default",
+        "semantics": {
+          "kind": "flow"
+        },
+        "boundary": {
+          "kind": "spill",
+          "capacity": null
+        }
+      },
+      "[\"dense\",\"utility-in\"]": {
+        "scopeId": "document",
+        "busId": "default",
+        "semantics": {
+          "kind": "flow"
+        },
+        "boundary": {
+          "kind": "source",
+          "capacity": 100
+        }
+      },
+      "[\"dense\",\"utility-out\"]": {
+        "scopeId": "document",
+        "busId": "default",
+        "semantics": {
+          "kind": "flow"
+        },
+        "boundary": {
+          "kind": "spill",
+          "capacity": null
+        }
+      },
+      "[\"dense-source\",\"feed\"]": {
+        "scopeId": "document",
+        "busId": "default",
+        "semantics": {
+          "kind": "flow"
+        },
+        "boundary": {
+          "kind": "source",
+          "capacity": 10
+        }
+      },
+      "[\"dense-source\",\"capacity\"]": {
+        "scopeId": "document",
+        "busId": "default",
+        "semantics": {
+          "kind": "capacity",
+          "available": 100
+        }
+      },
+      "[\"dense-source\",\"state\"]": {
+        "scopeId": "document",
+        "busId": "default",
+        "semantics": {
+          "kind": "state",
+          "actual": 500,
+          "minimum": 400,
+          "maximum": 600
+        }
+      },
+      "[\"dense-target\",\"product\"]": {
+        "scopeId": "document",
+        "busId": "default",
+        "semantics": {
+          "kind": "flow"
+        },
+        "boundary": {
+          "kind": "delivery",
+          "mode": "exact",
+          "amount": 2,
+          "capacity": null
+        }
+      },
+      "[\"dense-target\",\"capacity\"]": {
+        "scopeId": "document",
+        "busId": "default",
+        "semantics": {
+          "kind": "capacity",
+          "available": 100
+        }
+      },
+      "[\"dense-target\",\"state\"]": {
+        "scopeId": "document",
+        "busId": "default",
+        "semantics": {
+          "kind": "state",
+          "actual": 500,
+          "minimum": 400,
+          "maximum": 600
+        }
+      }
+    },
+    "machines": {
+      "dense": {
+        "installed": 4,
+        "existing": 1,
+        "operatingUpper": 3
+      }
+    },
+    "minimizeMachines": {
+      "priority": 10,
+      "weight": 1,
+      "scale": 1
+    }
+  },
+  "ui": {
+    "nodes": [
+      {
+        "id": "dense",
+        "type": "recipeNode",
+        "position": {
+          "x": 600,
+          "y": 0
+        },
+        "data": {}
+      },
+      {
+        "id": "dense-source",
+        "type": "sourceNode",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "data": {
+          "mode": "limit",
+          "ports": [
+            {
+              "category": "item",
+              "id": "精密输入-0-ultra-long-feedstock-name",
+              "amount": 10,
+              "unit": [
+                {
+                  "baseUnitId": "item",
+                  "exponent": 1
+                }
+              ],
+              "routing_mode": "wired",
+              "portId": "feed"
+            },
+            {
+              "category": "item",
+              "id": "厂务容量 / Shared service capacity",
+              "amount": 2,
+              "unit": [
+                {
+                  "baseUnitId": "item",
+                  "exponent": 1
+                }
+              ],
+              "routing_mode": "wired",
+              "portId": "capacity"
+            },
+            {
+              "category": "item",
+              "id": "温度状态 / Qualified temperature",
+              "amount": 500,
+              "unit": [
+                {
+                  "baseUnitId": "item",
+                  "exponent": 1
+                }
+              ],
+              "routing_mode": "wired",
+              "portId": "state"
+            }
+          ]
+        }
+      },
+      {
+        "id": "dense-target",
+        "type": "targetNode",
+        "position": {
+          "x": 1200,
+          "y": 0
+        },
+        "data": {
+          "mode": "demand",
+          "ports": [
+            {
+              "category": "item",
+              "id": "最终产品-0-extended-product-description",
+              "amount": 2,
+              "unit": [
+                {
+                  "baseUnitId": "item",
+                  "exponent": 1
+                }
+              ],
+              "routing_mode": "wired",
+              "portId": "product"
+            },
+            {
+              "category": "item",
+              "id": "出口容量 / Export capacity",
+              "amount": 1,
+              "unit": [
+                {
+                  "baseUnitId": "item",
+                  "exponent": 1
+                }
+              ],
+              "routing_mode": "wired",
+              "portId": "capacity"
+            },
+            {
+              "category": "item",
+              "id": "交付状态 / Delivery qualification",
+              "amount": 500,
+              "unit": [
+                {
+                  "baseUnitId": "item",
+                  "exponent": 1
+                }
+              ],
+              "routing_mode": "wired",
+              "portId": "state"
+            }
+          ]
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "edge-33",
+        "source": "dense-source",
+        "target": "dense",
+        "sourceHandle": "feed",
+        "targetHandle": "in-0"
+      },
+      {
+        "id": "edge-34",
+        "source": "dense",
+        "target": "dense-target",
+        "sourceHandle": "out-0",
+        "targetHandle": "product"
+      }
+    ],
+    "groups": [],
+    "nodeDisplayMode": "compact"
+  },
+  "domain": {
+    "definitions": {
+      "d0": {
+        "recipe_type_id": "custom_generic",
+        "recipe_type_parameters": {},
+        "duration_seconds": 1,
+        "inputs": [
+          {
+            "category": "item",
+            "id": "精密输入-0-ultra-long-feedstock-name",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "item",
+            "id": "精密输入-1-ultra-long-feedstock-name",
+            "amount": 1.1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "item",
+            "id": "精密输入-2-ultra-long-feedstock-name",
+            "amount": 1.2,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "item",
+            "id": "精密输入-3-ultra-long-feedstock-name",
+            "amount": 1.3,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "item",
+            "id": "精密输入-4-ultra-long-feedstock-name",
+            "amount": 1.4,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "item",
+            "id": "精密输入-5-ultra-long-feedstock-name",
+            "amount": 1.5,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "fluid",
+            "id": "精密输入-6-ultra-long-feedstock-name",
+            "amount": 1.6,
+            "unit": [
+              {
+                "baseUnitId": "L",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "fluid",
+            "id": "精密输入-7-ultra-long-feedstock-name",
+            "amount": 1.7,
+            "unit": [
+              {
+                "baseUnitId": "L",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "fluid",
+            "id": "精密输入-8-ultra-long-feedstock-name",
+            "amount": 1.8,
+            "unit": [
+              {
+                "baseUnitId": "L",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "fluid",
+            "id": "精密输入-9-ultra-long-feedstock-name",
+            "amount": 1.9,
+            "unit": [
+              {
+                "baseUnitId": "L",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "fluid",
+            "id": "精密输入-10-ultra-long-feedstock-name",
+            "amount": 2,
+            "unit": [
+              {
+                "baseUnitId": "L",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "energy",
+            "id": "精密输入-11-ultra-long-feedstock-name",
+            "amount": 2.1,
+            "unit": [
+              {
+                "baseUnitId": "J",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "energy",
+            "id": "精密输入-12-ultra-long-feedstock-name",
+            "amount": 2.2,
+            "unit": [
+              {
+                "baseUnitId": "J",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "energy",
+            "id": "精密输入-13-ultra-long-feedstock-name",
+            "amount": 2.3,
+            "unit": [
+              {
+                "baseUnitId": "J",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "outputs": [
+          {
+            "category": "item",
+            "id": "最终产品-0-extended-product-description",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "item",
+            "id": "最终产品-1-extended-product-description",
+            "amount": 1.05,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "item",
+            "id": "最终产品-2-extended-product-description",
+            "amount": 1.1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "item",
+            "id": "最终产品-3-extended-product-description",
+            "amount": 1.15,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "item",
+            "id": "最终产品-4-extended-product-description",
+            "amount": 1.2,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "item",
+            "id": "最终产品-5-extended-product-description",
+            "amount": 1.25,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "fluid",
+            "id": "最终产品-6-extended-product-description",
+            "amount": 1.3,
+            "unit": [
+              {
+                "baseUnitId": "L",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "fluid",
+            "id": "最终产品-7-extended-product-description",
+            "amount": 1.35,
+            "unit": [
+              {
+                "baseUnitId": "L",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "fluid",
+            "id": "最终产品-8-extended-product-description",
+            "amount": 1.4,
+            "unit": [
+              {
+                "baseUnitId": "L",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "fluid",
+            "id": "最终产品-9-extended-product-description",
+            "amount": 1.45,
+            "unit": [
+              {
+                "baseUnitId": "L",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "fluid",
+            "id": "最终产品-10-extended-product-description",
+            "amount": 1.5,
+            "unit": [
+              {
+                "baseUnitId": "L",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "energy",
+            "id": "最终产品-11-extended-product-description",
+            "amount": 1.55,
+            "unit": [
+              {
+                "baseUnitId": "J",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "energy",
+            "id": "最终产品-12-extended-product-description",
+            "amount": 1.6,
+            "unit": [
+              {
+                "baseUnitId": "J",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "energy",
+            "id": "最终产品-13-extended-product-description",
+            "amount": 1.65,
+            "unit": [
+              {
+                "baseUnitId": "J",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "utility_inputs": [
+          {
+            "category": "energy",
+            "id": "高温循环热源",
+            "amount": 2,
+            "unit": [
+              {
+                "baseUnitId": "J",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "utility_type": "heat"
+          }
+        ],
+        "utility_outputs": [
+          {
+            "category": "energy",
+            "id": "余热回收",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "J",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "utility_type": "heat"
+          }
+        ]
+      }
+    },
+    "recipes": {
+      "dense": {
+        "definition": "d0",
+        "recipe_id": "dense",
+        "machine_name": "多资源联合制造机 · Integrated multi-resource manufacturing / extended machine name",
+        "system": "vanilla",
+        "metadata": {},
+        "portIds": {
+          "inputs": [
+            "in-0",
+            "in-1",
+            "in-2",
+            "in-3",
+            "in-4",
+            "in-5",
+            "in-6",
+            "in-7",
+            "in-8",
+            "in-9",
+            "in-10",
+            "in-11",
+            "in-12",
+            "in-13"
+          ],
+          "outputs": [
+            "out-0",
+            "out-1",
+            "out-2",
+            "out-3",
+            "out-4",
+            "out-5",
+            "out-6",
+            "out-7",
+            "out-8",
+            "out-9",
+            "out-10",
+            "out-11",
+            "out-12",
+            "out-13"
+          ],
+          "utility_inputs": [
+            "utility-in"
+          ],
+          "utility_outputs": [
+            "utility-out"
+          ],
+          "fixed": {}
+        },
+        "recipe_type_configuration": {},
+        "recipe_type_utility_overrides": {},
+        "active_modifiers": [
+          {
+            "instance_id": "time-a",
+            "definition_id": "time_multiplier",
+            "uiState": {
+              "multiplier": 1.25
+            }
+          },
+          {
+            "instance_id": "efficiency-a",
+            "definition_id": "base_chassis_efficiency",
+            "uiState": {
+              "efficiency": 1.1
+            }
+          },
+          {
+            "instance_id": "time-b",
+            "definition_id": "time_multiplier",
+            "uiState": {
+              "multiplier": 0.8
+            }
+          },
+          {
+            "instance_id": "chance-a",
+            "definition_id": "chance_output",
+            "uiState": {
+              "targetResourceId": "最终产品-1-extended-product-description",
+              "probability": 0.75
+            }
+          },
+          {
+            "instance_id": "efficiency-b",
+            "definition_id": "base_chassis_efficiency",
+            "uiState": {
+              "efficiency": 1
+            }
+          }
+        ],
+        "mode": "auto"
+      }
+    }
+  }
+}

@@ -1,0 +1,59 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: var(--overlay);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 120;
+}
+
+.panel {
+  composes: panel from '@/common/styles/primitives.module.css';
+  border-radius: 18px;
+  border: 1px solid var(--border);
+  background: linear-gradient(180deg, var(--panel), var(--panel));
+  box-shadow: 0 24px 60px var(--shadow-color);
+  color: var(--text-strong);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.eyebrow {
+  margin: 0 0 6px;
+  color: var(--accent);
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.closeBtn {
+  composes: button from '@/common/styles/primitives.module.css';
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-strong);
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+/* Light theme */
+:global(.app-shell[data-theme='light']) .panel {
+  background: linear-gradient(180deg, var(--surface), var(--surface));
+  border-color: var(--border);
+  box-shadow: 0 24px 56px var(--shadow-color);
+}
+
+:global(.app-shell[data-theme='light']) .overlay {
+  background: var(--overlay);
+}

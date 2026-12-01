@@ -1,0 +1,127 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      # Node contracts exercise the Python adapter against real instrumentation.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - run: python -m pip install -r backend/requirements-dev.txt
+      - run: npm ci
+      - name: Commit and net range change budgets
+        env:
+          QUALITY_BASE_REF: ${{ github.event.pull_request.base.sha || (github.event.before != '0000000000000000000000000000000000000000' && github.event.before) || 'HEAD^' }}
+        run: npm run diff:budget -- --range "$QUALITY_BASE_REF..HEAD" --output artifacts/diff-budget/latest.json
+      - name: Diagnostic ratchet, strict ESLint and guardrail contracts
+        env:
+          QUALITY_BASE_REF: ${{ github.event.pull_request.base.sha || (github.event.before != '0000000000000000000000000000000000000000' && github.event.before) || 'HEAD^' }}
+        run: npm run quality:check
+      - run: npm run typecheck
+      - run: npm run typecheck:compat
+      - run: npm run build
+      - name: Frontend full coverage and incremental coverage gate
+        env:
+          COVERAGE_BASE_REF: ${{ github.event.pull_request.base.sha || (github.event.before != '0000000000000000000000000000000000000000' && github.event.before) || 'HEAD^' }}
+        run: npm run coverage:gate
+      - name: Advisory review metrics
+        if: always()
+        continue-on-error: true
+        run: >-
+          npm run metrics:review -- --root . --dist dist
+          --tests artifacts/coverage-gate/latest/coverage/tests.json
+          --test-summary artifacts/coverage-gate/latest/summary.json
+          --test-origin current-ci --stage ci
+          --budget scripts/validation/bundle-budget.json
+          --output artifacts/metrics/latest.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: review-metrics
+          path: artifacts/metrics/latest.json
+      - run: npm run test:compat
+      - name: Chromium workspace journeys
+        timeout-minutes: 10
+        env:
+          PLAYWRIGHT_PYTHON: python
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-traces
+          path: artifacts/playwright/test-results/**/trace.zip
+          if-no-files-found: ignore
+      - name: Strict type audit
+        continue-on-error: true
+        run: npm run audit:types
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frontend-coverage
+          path: artifacts/coverage-gate/latest
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: quality-gate-evidence
+          path: artifacts/quality/latest
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: diff-budget-evidence
+          path: artifacts/diff-budget/latest.json
+
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - run: python -m pip install -r backend/requirements-dev.txt
+      - name: Python lint
+        run: python -m ruff check backend
+      - name: Solver type check
+        run: python -m mypy backend/solver
+      - name: Changed Python files type check
+        env:
+          QUALITY_BASE_REF: ${{ github.event.pull_request.base.sha || (github.event.before != '0000000000000000000000000000000000000000' && github.event.before) || 'HEAD^' }}
+        run: node scripts/validation/changed-file-check.mjs --scope backend
+      - name: Backend full coverage and incremental coverage gate
+        env:
+          COVERAGE_BASE_REF: ${{ github.event.pull_request.base.sha || (github.event.before != '0000000000000000000000000000000000000000' && github.event.before) || 'HEAD^' }}
+        run: npm run coverage:gate:backend
+      - name: Python type audit
+        continue-on-error: true
+        run: python -m mypy
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backend-coverage
+          path: artifacts/coverage-gate/backend-latest

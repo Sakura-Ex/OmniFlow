@@ -1,0 +1,32 @@
+.card { width: 440px; border-color: color-mix(in srgb, var(--endpoint-color) 32%, var(--border)); }
+.supply { --endpoint-color: var(--source); --node-accent: var(--source); }
+.demand { --endpoint-color: var(--target); --node-accent: var(--target); }
+:global(.react-flow__node.selected) .card { border-color: var(--endpoint-color); box-shadow: 0 0 0 2px color-mix(in srgb, var(--endpoint-color) 15%, transparent); }
+.mode { width: 134px; min-width: 0; }
+.iconButton { composes: iconButton from './node-chrome.module.css'; background: transparent; border-color: transparent; color: var(--muted); }
+.iconButton:hover { border-color: var(--border); color: var(--endpoint-color); background: var(--surface); }
+.ports { list-style: none; padding: 12px 0 8px; margin: 0; }
+.categoryHeading { --node-category-height: 18px; --node-category-padding-x: 16px; --node-category-padding-y: 0px; }
+.port {
+  --node-resource-height: 48px;
+  --node-resource-padding-top: 4px;
+  --node-resource-padding-bottom: 2px;
+  --node-resource-padding-x: 16px;
+  --node-resource-main-height: 28px;
+  --node-resource-column-gap: 8px;
+  --node-resource-quantity-width: 156px;
+  --endpoint-port-y: 18px;
+}
+.editablePort { --node-resource-quantity-width: 258px; }
+.quantities { display: grid; grid-template-columns: 106px 42px; align-items: center; gap: 8px; min-width: 0; height: 28px; }
+.quantities[data-editable] { grid-template-columns: 106px 94px 42px; }
+.field { display: grid; grid-template-columns: 14px var(--node-input-width); align-items: center; gap: 8px; min-width: 0; }
+.field > span { color: var(--muted); text-align: center; font-size: var(--node-input-font-size); }
+.field input { box-sizing: border-box; width: var(--node-input-width); min-width: 0; height: var(--node-input-height); padding: 2px 5px; border: 1px solid var(--border); border-radius: 5px; background: var(--input-bg); color: var(--text-strong); font: var(--node-input-font-size) var(--mono); text-align: right; }
+.field input:hover { border-color: var(--border-strong); }
+.field input:focus-visible { outline: 2px solid var(--endpoint-color); outline-offset: 2px; }
+.unit { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--node-unit-font-size); text-align: right; }
+.fieldError { display: block; max-width: 100%; text-align: right; overflow: hidden; text-overflow: ellipsis; color: var(--danger); font-size: var(--node-unit-font-size); line-height: 14px; white-space: nowrap; }
+.insufficient input { border-color: var(--danger); }
+.handle { background: var(--port-color) !important; border: 2px solid var(--panel) !important; width: 10px !important; height: 10px !important; top: var(--endpoint-port-y) !important; }
+.port > svg { top: calc(var(--endpoint-port-y) - 8px); }

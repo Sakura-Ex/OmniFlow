@@ -4,33 +4,73 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "test": "vitest run",
+    "test:source": "vitest run --project source",
+    "test:infra": "vitest run --project infrastructure",
+    "test:e2e": "tsc -p tsconfig.e2e.json && playwright test",
+    "test:watch": "vitest",
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "lint:strict": "eslint src --config eslint.strict.config.js --suppressions-location eslint.strict-suppressions.json",
+    "lint:prune": "eslint src --config eslint.strict.config.js --suppressions-location eslint.strict-suppressions.json --prune-suppressions",
+    "format": "node scripts/format-source.mjs \"src/**/*.{ts,tsx}\" \"tests/**/*.{ts,tsx}\" \"scripts/**/*.{mjs,mts,ts}\"",
+    "format:check": "prettier --check \"src/**/*.{ts,tsx}\" \"tests/**/*.{ts,tsx}\" \"scripts/**/*.{mjs,mts,ts}\"",
+    "preview": "vite preview",
+    "metrics:review": "node scripts/validation/review-metrics.mjs",
+    "typecheck": "tsc -b",
+    "audit:types": "tsc -p tsconfig.audit.json --noEmit",
+    "audit:lint": "eslint src --config eslint.audit.config.js",
+    "test:coverage": "vitest run --coverage",
+    "typecheck:compat": "tsc -p scripts/compat/tsconfig.json --noEmit",
+    "test:compat": "vitest run --config scripts/compat/vitest.config.mjs",
+    "test:mutation": "node scripts/validation/mutation/node_modules/@stryker-mutator/core/bin/stryker.js run scripts/validation/mutation/stryker.config.mjs",
+    "diff:budget": "node scripts/validation/diff-budget.mjs",
+    "hooks:install": "node scripts/validation/install-hooks.mjs",
+    "quality:check": "node scripts/quality-gate.mjs",
+    "quality:prune": "node scripts/validation/type-diagnostic-ratchet.mjs prune",
+    "coverage:gate:backend": "node scripts/validation/coverage-gate.mjs --scope backend --expected-baseline-sha256 958f3b616f33e34b79a49ef03698e11c69b4f2afe2e3e3f1ccc7851f509cc760 --expected-policy-sha256 1125d887fb773036ca493f5d40a99d884054880ef78191a345b73e69cba2ba22",
+    "coverage:gate": "node scripts/validation/coverage-gate.mjs --expected-baseline-sha256 2f0501751b6eb11e29471f89b52290c8ab80f578e8bfca0eeb7df7d9d0f78af1 --expected-policy-sha256 1125d887fb773036ca493f5d40a99d884054880ef78191a345b73e69cba2ba22"
+  },
+  "overrides": {
+    "@boundaries/elements@1.2.0": {
+      "handlebars": "4.7.10"
+    }
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
+    "dexie": "^4.4.0",
     "react": "^19.2.5",
     "react-dom": "^19.2.5",
     "react-hook-form": "^7.75.0",
     "reactflow": "^11.11.4",
+    "zod": "^4.6.7",
     "zustand": "^5.0.12"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "1.65.0",
     "@types/node": "^24.12.2",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.1",
+    "@vitest/coverage-v8": "5.0.5",
     "eslint": "^10.2.1",
+    "eslint-import-resolver-typescript": "^4.4.5",
+    "eslint-plugin-boundaries": "^5.0.0",
+    "eslint-plugin-jsdoc": "^63.0.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.2",
+    "fake-indexeddb": "^6.2.6",
+    "fast-check": "4.10.2",
     "globals": "^17.5.0",
+    "jsdom": "29.1.1",
+    "prettier": "3.9.10",
     "typescript": "~6.0.2",
     "typescript-eslint": "^8.58.2",
-    "vite": "^8.0.10"
+    "vite": "^8.1.6",
+    "vitest": "5.0.5"
   }
 }

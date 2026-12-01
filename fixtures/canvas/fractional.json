@@ -1,0 +1,241 @@
+{
+  "version": "1.0.0",
+  "environment": {
+    "ticksPerSecond": 20,
+    "definitions": [
+      "s",
+      "g",
+      "m",
+      "L",
+      "J",
+      "EU",
+      "RF",
+      "HU",
+      "su",
+      "RPM",
+      "mB",
+      "item",
+      "tick",
+      "W"
+    ],
+    "prefixes": [
+      "k",
+      "milli",
+      "micro",
+      "mega"
+    ]
+  },
+  "registry": {
+    "categories": [
+      "item",
+      "fluid",
+      "energy",
+      "stress",
+      "heat"
+    ],
+    "overrides": {
+      "stress:create_su": {
+        "unit_override": "RPM"
+      },
+      "energy:thermal_rf": {
+        "unit_override": "RF"
+      }
+    },
+    "entries": {}
+  },
+  "networkConfiguration": {
+    "version": 1,
+    "ports": {
+      "[\"s\",\"s\"]": {
+        "scopeId": "document",
+        "busId": "default",
+        "semantics": {
+          "kind": "flow"
+        },
+        "boundary": {
+          "kind": "source",
+          "capacity": 10
+        }
+      },
+      "[\"t\",\"t\"]": {
+        "scopeId": "document",
+        "busId": "default",
+        "semantics": {
+          "kind": "flow"
+        },
+        "boundary": {
+          "kind": "delivery",
+          "mode": "exact",
+          "amount": 1.2,
+          "capacity": null
+        }
+      }
+    },
+    "machines": {},
+    "minimizeMachines": {
+      "priority": 10,
+      "weight": 1,
+      "scale": 1
+    }
+  },
+  "ui": {
+    "nodes": [
+      {
+        "id": "r",
+        "type": "recipeNode",
+        "position": {
+          "x": 330,
+          "y": 100
+        },
+        "data": {}
+      },
+      {
+        "id": "s",
+        "type": "sourceNode",
+        "position": {
+          "x": 0,
+          "y": 100
+        },
+        "data": {
+          "mode": "infinite",
+          "ports": [
+            {
+              "category": "item",
+              "id": "ore",
+              "amount": 10,
+              "unit": [
+                {
+                  "baseUnitId": "item",
+                  "exponent": 1
+                }
+              ],
+              "portId": "s"
+            }
+          ]
+        }
+      },
+      {
+        "id": "t",
+        "type": "targetNode",
+        "position": {
+          "x": 880,
+          "y": 100
+        },
+        "data": {
+          "mode": "maximize",
+          "ports": [
+            {
+              "category": "item",
+              "id": "plate",
+              "amount": 10,
+              "unit": [
+                {
+                  "baseUnitId": "item",
+                  "exponent": 1
+                }
+              ],
+              "portId": "t"
+            }
+          ]
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "a",
+        "source": "s",
+        "target": "r",
+        "sourceHandle": "s",
+        "targetHandle": "in"
+      },
+      {
+        "id": "b",
+        "source": "r",
+        "target": "t",
+        "sourceHandle": "out",
+        "targetHandle": "t"
+      }
+    ],
+    "groups": []
+  },
+  "domain": {
+    "definitions": {
+      "d0": {
+        "recipe_type_id": "custom_generic",
+        "recipe_type_parameters": {},
+        "duration_seconds": 1,
+        "inputs": [
+          {
+            "category": "item",
+            "id": "ore",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "item",
+            "id": "catalyst",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "consumable": false,
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "outputs": [
+          {
+            "category": "item",
+            "id": "plate",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "utility_inputs": [],
+        "utility_outputs": []
+      }
+    },
+    "recipes": {
+      "r": {
+        "definition": "d0",
+        "recipe_id": "r",
+        "machine_name": "Regression production",
+        "system": "vanilla",
+        "metadata": {},
+        "portIds": {
+          "inputs": [
+            "in",
+            "catalyst"
+          ],
+          "outputs": [
+            "out"
+          ],
+          "utility_inputs": [],
+          "utility_outputs": [],
+          "fixed": {}
+        },
+        "recipe_type_configuration": {},
+        "recipe_type_utility_overrides": {},
+        "active_modifiers": [],
+        "mode": "auto"
+      }
+    }
+  }
+}

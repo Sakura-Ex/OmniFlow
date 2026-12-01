@@ -1,0 +1,104 @@
+[
+  {
+    "id": "numeric-recirculation",
+    "request": {
+      "schema_version": "omniflow.solver.lp.v2",
+      "request_id": "compiler-test",
+      "document_revision": 1,
+      "compiler_fingerprint": "network-v1:433a2a0",
+      "variables": [
+        {
+          "id": "operation:r",
+          "lower": 0,
+          "upper": null
+        },
+        {
+          "id": "source:[\"s\",\"s\"]",
+          "lower": 0,
+          "upper": 10
+        },
+        {
+          "id": "delivery:[\"t\",\"t\"]",
+          "lower": 0,
+          "upper": null
+        }
+      ],
+      "equalities": {
+        "row_ids": [
+          "flow:0",
+          "flow:1"
+        ],
+        "rhs": [
+          0,
+          0
+        ],
+        "entries": [
+          {
+            "row": 0,
+            "col": 0,
+            "value": -0.25
+          },
+          {
+            "row": 0,
+            "col": 1,
+            "value": 1
+          },
+          {
+            "row": 1,
+            "col": 0,
+            "value": 1
+          },
+          {
+            "row": 1,
+            "col": 2,
+            "value": -1
+          }
+        ]
+      },
+      "inequalities": {
+        "row_ids": [],
+        "rhs": [],
+        "entries": []
+      },
+      "objectives": [
+        {
+          "id": "priority:0",
+          "priority": 0,
+          "coefficients": [
+            {
+              "col": 2,
+              "value": -1
+            }
+          ],
+          "normalization_scale": 1,
+          "abs_tolerance": 1e-8,
+          "rel_tolerance": 1e-9
+        },
+        {
+          "id": "priority:10",
+          "priority": 10,
+          "coefficients": [
+            {
+              "col": 0,
+              "value": 1
+            }
+          ],
+          "normalization_scale": 1,
+          "abs_tolerance": 1e-8,
+          "rel_tolerance": 1e-9
+        }
+      ],
+      "solver_options": {
+        "time_limit_ms": 10000
+      }
+    },
+    "expected": {
+      "status": "success",
+      "values": [
+        40,
+        10,
+        40
+      ]
+    }
+  }
+]

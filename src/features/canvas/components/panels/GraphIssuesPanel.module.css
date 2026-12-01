@@ -1,0 +1,38 @@
+:global(.canvas-notices) {
+  position: relative;
+  z-index: 20;
+  width: min(380px, calc(100% - 32px));
+  max-height: 40vh;
+  display: grid;
+  gap: 10px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.panel {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  max-height: min(220px, 25vh);
+  overflow: auto;
+  border: 1px solid var(--warning);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--warning);
+  padding: 12px;
+  font-size: 12px;
+}
+
+.panel p { margin: 6px 0; }
+
+.issue {
+  display: block;
+  width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  padding: 6px 0;
+  cursor: pointer;
+}

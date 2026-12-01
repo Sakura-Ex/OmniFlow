@@ -1,0 +1,207 @@
+{
+  "version": "1.0.0",
+  "environment": {
+    "ticksPerSecond": 20,
+    "definitions": [
+      "s",
+      "g",
+      "m",
+      "L",
+      "J",
+      "EU",
+      "RF",
+      "HU",
+      "su",
+      "RPM",
+      "mB",
+      "item",
+      "tick",
+      "W"
+    ],
+    "prefixes": [
+      "k",
+      "milli",
+      "micro",
+      "mega"
+    ]
+  },
+  "registry": {
+    "categories": [
+      "item",
+      "fluid",
+      "energy",
+      "stress",
+      "heat"
+    ],
+    "overrides": {
+      "stress:create_su": {
+        "unit_override": "RPM"
+      },
+      "energy:thermal_rf": {
+        "unit_override": "RF"
+      }
+    },
+    "entries": {}
+  },
+  "networkConfiguration": {
+    "version": 1,
+    "ports": {
+      "[\"s\",\"s\"]": {
+        "scopeId": "document",
+        "busId": "default",
+        "semantics": {
+          "kind": "flow"
+        },
+        "boundary": {
+          "kind": "source",
+          "capacity": 10
+        }
+      },
+      "[\"t\",\"t\"]": {
+        "scopeId": "document",
+        "busId": "default",
+        "semantics": {
+          "kind": "flow"
+        },
+        "boundary": {
+          "kind": "delivery",
+          "mode": "maximize",
+          "amount": 0,
+          "capacity": null,
+          "objective": {
+            "priority": 0,
+            "weight": 1,
+            "scale": 1
+          }
+        }
+      }
+    },
+    "machines": {}
+  },
+  "ui": {
+    "nodes": [
+      {
+        "id": "f",
+        "type": "splitterNode",
+        "position": {
+          "x": 300,
+          "y": 100
+        },
+        "data": {
+          "capacity": null,
+          "input": {
+            "category": "item",
+            "id": "ore",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "portId": "in"
+          },
+          "outputs": [
+            {
+              "category": "item",
+              "id": "ore",
+              "amount": 1,
+              "unit": [
+                {
+                  "baseUnitId": "item",
+                  "exponent": 1
+                }
+              ],
+              "portId": "a",
+              "ratio": 0.4
+            },
+            {
+              "category": "item",
+              "id": "ore",
+              "amount": 1,
+              "unit": [
+                {
+                  "baseUnitId": "item",
+                  "exponent": 1
+                }
+              ],
+              "portId": "b",
+              "ratio": 0.6
+            }
+          ]
+        }
+      },
+      {
+        "id": "s",
+        "type": "sourceNode",
+        "position": {
+          "x": 0,
+          "y": 100
+        },
+        "data": {
+          "mode": "infinite",
+          "ports": [
+            {
+              "category": "item",
+              "id": "ore",
+              "amount": 1,
+              "unit": [
+                {
+                  "baseUnitId": "item",
+                  "exponent": 1
+                }
+              ],
+              "portId": "s"
+            }
+          ]
+        }
+      },
+      {
+        "id": "t",
+        "type": "targetNode",
+        "position": {
+          "x": 630,
+          "y": 100
+        },
+        "data": {
+          "mode": "maximize",
+          "ports": [
+            {
+              "category": "item",
+              "id": "ore",
+              "amount": 1,
+              "unit": [
+                {
+                  "baseUnitId": "item",
+                  "exponent": 1
+                }
+              ],
+              "portId": "t"
+            }
+          ]
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "in",
+        "source": "s",
+        "target": "f",
+        "sourceHandle": "s",
+        "targetHandle": "in"
+      },
+      {
+        "id": "a",
+        "source": "f",
+        "target": "t",
+        "sourceHandle": "a",
+        "targetHandle": "t"
+      }
+    ],
+    "groups": []
+  },
+  "domain": {
+    "definitions": {},
+    "recipes": {}
+  }
+}

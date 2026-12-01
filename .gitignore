@@ -21,6 +21,7 @@ Desktop.ini
 # 2. 前端 (React / Vite / Node)
 # ==============================
 node_modules/
+/scripts/validation/mutation/package-lock.json
 dist/
 dist-ssr/
 *.local
@@ -28,6 +29,7 @@ dist-ssr/
 # 日志文件
 logs
 *.log
+lint_output.txt
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
@@ -82,3 +84,6 @@ htmlcov/
 build/
 coverage/
 .todo.md
+
+# Disposable screenshots, local reports and benchmark measurements
+/artifacts/

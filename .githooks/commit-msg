@@ -1,0 +1,2 @@
+#!/bin/sh
+exec node scripts/validation/diff-budget.mjs --staged --message-file "$1"

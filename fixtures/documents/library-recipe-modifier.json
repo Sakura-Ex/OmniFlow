@@ -1,0 +1,291 @@
+{
+  "version": "1.0.0",
+  "environment": {
+    "ticksPerSecond": 20,
+    "definitions": [
+      "s",
+      "g",
+      "m",
+      "L",
+      "J",
+      "EU",
+      "RF",
+      "HU",
+      "su",
+      "RPM",
+      "mB",
+      "item",
+      "tick",
+      "W"
+    ],
+    "prefixes": [
+      "k",
+      "milli",
+      "micro",
+      "mega"
+    ]
+  },
+  "registry": {
+    "categories": [
+      "item",
+      "fluid",
+      "energy",
+      "stress",
+      "heat"
+    ],
+    "overrides": {
+      "stress:create_su": {
+        "unit_override": "RPM"
+      },
+      "energy:thermal_rf": {
+        "unit_override": "RF"
+      }
+    },
+    "entries": {
+      "item:example:ore": {},
+      "item:example:dust": {}
+    }
+  },
+  "networkConfiguration": {
+    "version": 1,
+    "ports": {
+      "[\"ore-supply\",\"ore\"]": {
+        "scopeId": "document",
+        "busId": "default",
+        "semantics": {
+          "kind": "flow"
+        },
+        "boundary": {
+          "kind": "source",
+          "capacity": 10
+        }
+      },
+      "[\"dust-delivery\",\"dust\"]": {
+        "scopeId": "document",
+        "busId": "default",
+        "semantics": {
+          "kind": "flow"
+        },
+        "boundary": {
+          "kind": "delivery",
+          "mode": "maximize",
+          "amount": 0,
+          "capacity": null,
+          "objective": {
+            "priority": 0,
+            "weight": 1,
+            "scale": 1
+          }
+        }
+      }
+    },
+    "machines": {},
+    "minimizeMachines": {
+      "priority": 10,
+      "weight": 1,
+      "scale": 1
+    }
+  },
+  "ui": {
+    "nodes": [
+      {
+        "id": "ore-supply",
+        "type": "sourceNode",
+        "position": {
+          "x": 0,
+          "y": 240
+        },
+        "data": {
+          "mode": "limit",
+          "ports": [
+            {
+              "category": "item",
+              "id": "example:ore",
+              "amount": 10,
+              "unit": [
+                {
+                  "baseUnitId": "item",
+                  "exponent": 1
+                }
+              ],
+              "portId": "ore"
+            }
+          ]
+        }
+      },
+      {
+        "id": "crusher-standard",
+        "type": "recipeNode",
+        "position": {
+          "x": 400,
+          "y": 0
+        },
+        "data": {}
+      },
+      {
+        "id": "crusher-slow",
+        "type": "recipeNode",
+        "position": {
+          "x": 400,
+          "y": 480
+        },
+        "data": {}
+      },
+      {
+        "id": "dust-delivery",
+        "type": "targetNode",
+        "position": {
+          "x": 800,
+          "y": 240
+        },
+        "data": {
+          "mode": "maximize",
+          "ports": [
+            {
+              "category": "item",
+              "id": "example:dust",
+              "amount": 0,
+              "unit": [
+                {
+                  "baseUnitId": "item",
+                  "exponent": 1
+                }
+              ],
+              "portId": "dust"
+            }
+          ]
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "ore-to-crusher-standard",
+        "source": "ore-supply",
+        "target": "crusher-standard",
+        "sourceHandle": "ore",
+        "targetHandle": "[\"node-port\",\"crusher-standard\",\"[\\\"recipe-port\\\",\\\"inputs\\\",\\\"item:example:ore\\\"]\"]"
+      },
+      {
+        "id": "crusher-standard-to-dust",
+        "source": "crusher-standard",
+        "target": "dust-delivery",
+        "sourceHandle": "[\"node-port\",\"crusher-standard\",\"[\\\"recipe-port\\\",\\\"outputs\\\",\\\"item:example:dust\\\"]\"]",
+        "targetHandle": "dust"
+      },
+      {
+        "id": "ore-to-crusher-slow",
+        "source": "ore-supply",
+        "target": "crusher-slow",
+        "sourceHandle": "ore",
+        "targetHandle": "[\"node-port\",\"crusher-slow\",\"[\\\"recipe-port\\\",\\\"inputs\\\",\\\"item:example:ore\\\"]\"]"
+      },
+      {
+        "id": "crusher-slow-to-dust",
+        "source": "crusher-slow",
+        "target": "dust-delivery",
+        "sourceHandle": "[\"node-port\",\"crusher-slow\",\"[\\\"recipe-port\\\",\\\"outputs\\\",\\\"item:example:dust\\\"]\"]",
+        "targetHandle": "dust"
+      }
+    ],
+    "groups": []
+  },
+  "domain": {
+    "definitions": {
+      "d0": {
+        "recipe_type_id": "custom_generic",
+        "recipe_type_parameters": {},
+        "duration_seconds": 2,
+        "inputs": [
+          {
+            "category": "item",
+            "id": "example:ore",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "scaling": "per_cycle",
+            "time_base": "per_cycle",
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "outputs": [
+          {
+            "category": "item",
+            "id": "example:dust",
+            "amount": 2,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "scaling": "per_cycle",
+            "time_base": "per_cycle",
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "utility_inputs": [],
+        "utility_outputs": []
+      }
+    },
+    "recipes": {
+      "crusher-standard": {
+        "definition": "d0",
+        "recipe_id": "crush-ore",
+        "machine_name": "矿石粉碎",
+        "system": "custom",
+        "metadata": {},
+        "portIds": {
+          "inputs": [
+            "[\"node-port\",\"crusher-standard\",\"[\\\"recipe-port\\\",\\\"inputs\\\",\\\"item:example:ore\\\"]\"]"
+          ],
+          "outputs": [
+            "[\"node-port\",\"crusher-standard\",\"[\\\"recipe-port\\\",\\\"outputs\\\",\\\"item:example:dust\\\"]\"]"
+          ],
+          "utility_inputs": [],
+          "utility_outputs": [],
+          "fixed": {}
+        },
+        "recipe_type_configuration": {},
+        "recipe_type_utility_overrides": {},
+        "active_modifiers": [],
+        "mode": "auto"
+      },
+      "crusher-slow": {
+        "definition": "d0",
+        "recipe_id": "crush-ore",
+        "machine_name": "矿石粉碎",
+        "system": "custom",
+        "metadata": {},
+        "portIds": {
+          "inputs": [
+            "[\"node-port\",\"crusher-slow\",\"[\\\"recipe-port\\\",\\\"inputs\\\",\\\"item:example:ore\\\"]\"]"
+          ],
+          "outputs": [
+            "[\"node-port\",\"crusher-slow\",\"[\\\"recipe-port\\\",\\\"outputs\\\",\\\"item:example:dust\\\"]\"]"
+          ],
+          "utility_inputs": [],
+          "utility_outputs": [],
+          "fixed": {}
+        },
+        "recipe_type_configuration": {},
+        "recipe_type_utility_overrides": {},
+        "active_modifiers": [
+          {
+            "instance_id": "slow-cycle",
+            "definition_id": "time_multiplier",
+            "uiState": {
+              "multiplier": 2
+            }
+          }
+        ],
+        "mode": "auto"
+      }
+    }
+  }
+}

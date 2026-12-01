@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "algorithm": "node:gzipSync;level=9;windowBits=15;memLevel=8;strategy=0",
+  "baselineGzipBytes": 410321,
+  "maxGzipBytes": 418527,
+  "baseline": {
+    "generatedAt": "2026-10-31T14:43:23.956Z",
+    "stage": "before-P3",
+    "head": "fc263bc6e7ba955a5d3839a40e9e7fa8444c71ca",
+    "build": {
+      "source": "artifacts/remediation/prettier-baseline/after-dist",
+      "evidence": "artifacts/remediation/prettier-baseline/after-build.json",
+      "evidenceSha256": "83f27158ddf49e4b14e849e48cef4470bb2ff27754e444878d13bf230926f18d",
+      "createdAt": "2026-10-31T13:02:34.005Z",
+      "inputFilesVerified": 524
+    },
+    "runtime": {
+      "node": "v24.13.0",
+      "zlib": "1.3.1-470d3a2"
+    },
+    "indexSha256": "f9744754963b0e321d1c36f1cdcf84b03a8e7bd96499210e216dcda82270f1cc",
+    "files": [
+      {
+        "path": "assets/index-RWd3MinG.css",
+        "bytes": 116284,
+        "sha256": "ba1656ae38eb13f1040145e32430660c00a27c0de47c896bbc7830e1e09589c6",
+        "gzipBytes": 20259
+      },
+      {
+        "path": "assets/index-yrWlU5mq.js",
+        "bytes": 1304535,
+        "sha256": "df2c65cec01dd0254ff1fc10aa599c92cae333c3ad8997a3c9176d2f2bcf9446",
+        "gzipBytes": 390062
+      }
+    ]
+  }
+}

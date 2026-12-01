@@ -1,0 +1,21 @@
+{
+  "schema_version": "omniflow.solver.lp.v2",
+  "request_id": "production",
+  "document_revision": 1,
+  "compiler_fingerprint": "production:v2",
+  "status": "solver_error",
+  "solution": null,
+  "objective_results": [],
+  "model_stats": null,
+  "diagnostics": [
+    {
+      "code": "request_execution_error",
+      "message": "The calculation service failed to execute",
+      "path": [],
+      "row_id": null,
+      "variable_id": null,
+      "objective_id": null
+    }
+  ],
+  "timings": { "queue_ms": 0, "solve_ms": 0, "total_ms": 0 }
+}

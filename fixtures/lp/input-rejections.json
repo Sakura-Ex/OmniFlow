@@ -1,0 +1,64 @@
+[
+  {
+    "id": "invalid-utf8",
+    "http_status": 422,
+    "response": {
+      "schema_version": "omniflow.solver.lp.v2",
+      "request_id": null,
+      "document_revision": null,
+      "compiler_fingerprint": null,
+      "status": "invalid_model",
+      "solution": null,
+      "objective_results": [],
+      "diagnostics": [
+        {
+          "code": "body_invalid_encoding",
+          "message": "Request body must contain valid Unicode JSON",
+          "path": [
+            "body"
+          ],
+          "row_id": null,
+          "variable_id": null,
+          "objective_id": null
+        }
+      ],
+      "model_stats": null,
+      "timings": {
+        "queue_ms": 0.0,
+        "solve_ms": 0.0,
+        "total_ms": 0.0
+      }
+    }
+  },
+  {
+    "id": "excessive-depth",
+    "http_status": 422,
+    "response": {
+      "schema_version": "omniflow.solver.lp.v2",
+      "request_id": null,
+      "document_revision": null,
+      "compiler_fingerprint": null,
+      "status": "invalid_model",
+      "solution": null,
+      "objective_results": [],
+      "diagnostics": [
+        {
+          "code": "body_json_depth_exceeded",
+          "message": "Request JSON exceeds the supported nesting depth",
+          "path": [
+            "body"
+          ],
+          "row_id": null,
+          "variable_id": null,
+          "objective_id": null
+        }
+      ],
+      "model_stats": null,
+      "timings": {
+        "queue_ms": 0.0,
+        "solve_ms": 0.0,
+        "total_ms": 0.0
+      }
+    }
+  }
+]

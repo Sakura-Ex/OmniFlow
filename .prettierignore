@@ -1,0 +1,20 @@
+# Keep dependency, build, fixture and documentation content outside the source baseline.
+/node_modules/
+/dist/
+/dist-ssr/
+/build/
+/coverage/
+/artifacts/
+/fixtures/
+/docs/
+/logs/
+/package-lock.json
+**/__snapshots__/
+*.snap
+**/generated/
+**/__generated__/
+*.generated.*
+
+# Coverage policy is trusted as exact text (apart from CRLF normalization).
+# Preserve its bytes; semantic policy changes require separate review.
+/scripts/validation/coverage-policy.mjs

@@ -1,0 +1,115 @@
+{
+  "version": 2,
+  "ui": {
+    "nodes": [
+      {
+        "id": "source",
+        "type": "sourceNode",
+        "position": {
+          "x": 0,
+          "y": 100
+        },
+        "data": {
+          "mode": "limit",
+          "ports": [
+            {
+              "id": "oak_planks",
+              "amount": 24,
+              "category": "item"
+            }
+          ]
+        }
+      },
+      {
+        "id": "craft",
+        "type": "recipeNode",
+        "position": {
+          "x": 280,
+          "y": 100
+        },
+        "data": {
+          "recipe_id": "vanilla_chest",
+          "machine_name": "Crafting Table",
+          "system": "vanilla",
+          "inputs": [
+            {
+              "id": "oak_planks",
+              "category": "item",
+              "amount": 8
+            }
+          ],
+          "outputs": [
+            {
+              "id": "chest",
+              "category": "item",
+              "amount": 1
+            }
+          ],
+          "duration_seconds": 2,
+          "mode": "auto",
+          "metadata": {}
+        }
+      },
+      {
+        "id": "target",
+        "type": "targetNode",
+        "position": {
+          "x": 560,
+          "y": 100
+        },
+        "data": {
+          "mode": "maximize",
+          "ports": [
+            {
+              "id": "chest",
+              "amount": 2,
+              "category": "item"
+            }
+          ]
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "planks",
+        "source": "source",
+        "sourceHandle": "item:oak_planks",
+        "target": "craft",
+        "targetHandle": "item:oak_planks"
+      },
+      {
+        "id": "chests",
+        "source": "craft",
+        "sourceHandle": "item:chest",
+        "target": "target",
+        "targetHandle": "item:chest"
+      }
+    ]
+  },
+  "domain": {
+    "recipes": {
+      "craft": {
+        "recipe_id": "vanilla_chest",
+        "machine_name": "Crafting Table",
+        "system": "vanilla",
+        "inputs": [
+          {
+            "id": "oak_planks",
+            "category": "item",
+            "amount": 8
+          }
+        ],
+        "outputs": [
+          {
+            "id": "chest",
+            "category": "item",
+            "amount": 1
+          }
+        ],
+        "duration_seconds": 2,
+        "mode": "auto",
+        "metadata": {}
+      }
+    }
+  }
+}

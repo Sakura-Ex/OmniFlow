@@ -1,0 +1,308 @@
+{
+  "version": "1.0.0",
+  "environment": {
+    "ticksPerSecond": 20,
+    "definitions": [
+      "s",
+      "g",
+      "m",
+      "L",
+      "J",
+      "EU",
+      "RF",
+      "HU",
+      "su",
+      "RPM",
+      "mB",
+      "item",
+      "tick",
+      "W"
+    ],
+    "prefixes": [
+      "k",
+      "milli",
+      "micro",
+      "mega"
+    ]
+  },
+  "registry": {
+    "categories": [
+      "item"
+    ],
+    "overrides": {},
+    "entries": {
+      "item:ore": {
+        "displayName": "同名资源 / Shared resource"
+      }
+    }
+  },
+  "networkConfiguration": {
+    "version": 1,
+    "ports": {},
+    "machines": {}
+  },
+  "ui": {
+    "nodes": [
+      {
+        "id": "geometry-recipe",
+        "type": "recipeNode",
+        "position": {
+          "x": 560,
+          "y": 80
+        },
+        "data": {}
+      },
+      {
+        "id": "geometry-source",
+        "type": "sourceNode",
+        "position": {
+          "x": 0,
+          "y": 80
+        },
+        "data": {
+          "mode": "infinite",
+          "label": "Geometry source",
+          "ports": [
+            {
+              "category": "item",
+              "id": "ore",
+              "amount": 1,
+              "unit": [
+                {
+                  "baseUnitId": "item",
+                  "exponent": 1
+                }
+              ],
+              "routing_mode": "global",
+              "routing_locked": false,
+              "portId": "source-out-global-a"
+            },
+            {
+              "category": "item",
+              "id": "ore",
+              "amount": 1,
+              "unit": [
+                {
+                  "baseUnitId": "item",
+                  "exponent": 1
+                }
+              ],
+              "routing_mode": "wired",
+              "routing_locked": false,
+              "portId": "source-out-wired"
+            },
+            {
+              "category": "item",
+              "id": "ore",
+              "amount": 1,
+              "unit": [
+                {
+                  "baseUnitId": "item",
+                  "exponent": 1
+                }
+              ],
+              "routing_mode": "global",
+              "routing_locked": false,
+              "portId": "source-out-global-b"
+            }
+          ]
+        }
+      },
+      {
+        "id": "geometry-target",
+        "type": "targetNode",
+        "position": {
+          "x": 1160,
+          "y": 80
+        },
+        "data": {
+          "mode": "maximize",
+          "label": "Geometry target",
+          "ports": [
+            {
+              "category": "item",
+              "id": "ore",
+              "amount": 1,
+              "unit": [
+                {
+                  "baseUnitId": "item",
+                  "exponent": 1
+                }
+              ],
+              "routing_mode": "global",
+              "routing_locked": false,
+              "portId": "target-in-global-a"
+            },
+            {
+              "category": "item",
+              "id": "ore",
+              "amount": 1,
+              "unit": [
+                {
+                  "baseUnitId": "item",
+                  "exponent": 1
+                }
+              ],
+              "routing_mode": "wired",
+              "routing_locked": false,
+              "portId": "target-in-wired"
+            },
+            {
+              "category": "item",
+              "id": "ore",
+              "amount": 1,
+              "unit": [
+                {
+                  "baseUnitId": "item",
+                  "exponent": 1
+                }
+              ],
+              "routing_mode": "global",
+              "routing_locked": false,
+              "portId": "target-in-global-b"
+            }
+          ]
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "geometry-source-to-recipe",
+        "source": "geometry-source",
+        "target": "geometry-recipe",
+        "sourceHandle": "source-out-wired",
+        "targetHandle": "recipe-in-wired"
+      },
+      {
+        "id": "geometry-recipe-to-target",
+        "source": "geometry-recipe",
+        "target": "geometry-target",
+        "sourceHandle": "recipe-out-wired",
+        "targetHandle": "target-in-wired"
+      }
+    ],
+    "groups": [],
+    "nodeDisplayMode": "compact"
+  },
+  "domain": {
+    "definitions": {
+      "d0": {
+        "recipe_type_id": "custom_generic",
+        "recipe_type_parameters": {},
+        "duration_seconds": 1,
+        "inputs": [
+          {
+            "category": "item",
+            "id": "ore",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "global",
+            "routing_locked": false
+          },
+          {
+            "category": "item",
+            "id": "ore",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "item",
+            "id": "ore",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "global",
+            "routing_locked": false
+          }
+        ],
+        "outputs": [
+          {
+            "category": "item",
+            "id": "ore",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "global",
+            "routing_locked": false
+          },
+          {
+            "category": "item",
+            "id": "ore",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          },
+          {
+            "category": "item",
+            "id": "ore",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "global",
+            "routing_locked": false
+          }
+        ],
+        "utility_inputs": [],
+        "utility_outputs": []
+      }
+    },
+    "recipes": {
+      "geometry-recipe": {
+        "definition": "d0",
+        "recipe_id": "geometry-recipe",
+        "machine_name": "Geometry recipe",
+        "system": "vanilla",
+        "metadata": {},
+        "portIds": {
+          "inputs": [
+            "recipe-in-global-a",
+            "recipe-in-wired",
+            "recipe-in-global-b"
+          ],
+          "outputs": [
+            "recipe-out-global-a",
+            "recipe-out-wired",
+            "recipe-out-global-b"
+          ],
+          "utility_inputs": [],
+          "utility_outputs": [],
+          "fixed": {}
+        },
+        "recipe_type_configuration": {},
+        "recipe_type_utility_overrides": {},
+        "active_modifiers": [],
+        "mode": "auto"
+      }
+    }
+  }
+}

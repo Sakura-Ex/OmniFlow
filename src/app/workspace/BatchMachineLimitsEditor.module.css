@@ -1,0 +1,8 @@
+.editor { width: 100%; height: auto; max-height: none; flex-shrink: 0; }
+.editor .body { gap: 8px; overflow: visible; }
+.body h3 { margin: 0; font-size: 15px; }
+.body p { margin: 0; }
+.body ul { margin: 0; padding-left: 20px; font-size: 13px; }
+.body li { overflow-wrap: anywhere; }
+.body small { color: var(--muted); }
+.editor button:disabled { opacity: .45; cursor: default; }

@@ -1,0 +1,338 @@
+{
+  "version": "1.0.0",
+  "environment": {
+    "ticksPerSecond": 20,
+    "definitions": [
+      "s",
+      "g",
+      "m",
+      "L",
+      "J",
+      "EU",
+      "RF",
+      "HU",
+      "su",
+      "RPM",
+      "mB",
+      "item",
+      "tick",
+      "W"
+    ],
+    "prefixes": [
+      "k",
+      "milli",
+      "micro",
+      "mega"
+    ]
+  },
+  "registry": {
+    "categories": [
+      "item",
+      "fluid",
+      "energy",
+      "stress",
+      "heat"
+    ],
+    "overrides": {
+      "stress:create_su": {
+        "unit_override": "RPM"
+      },
+      "energy:thermal_rf": {
+        "unit_override": "RF"
+      }
+    },
+    "entries": {
+      "item:ore": {
+        "displayName": "高杂质多金属硫化物原矿及伴生微量矿物混合进料"
+      },
+      "item:concentrate": {
+        "displayName": "精密分选及连续除杂后的多金属硫化物细粒精矿"
+      },
+      "item:plate": {
+        "displayName": "分阶段热处理并经表面精整的耐腐蚀合金成品板材"
+      }
+    }
+  },
+  "networkConfiguration": {
+    "version": 1,
+    "ports": {
+      "[\"s\",\"s\"]": {
+        "scopeId": "document",
+        "busId": "default",
+        "semantics": {
+          "kind": "flow"
+        },
+        "boundary": {
+          "kind": "source",
+          "capacity": 24
+        }
+      },
+      "[\"t\",\"t\"]": {
+        "scopeId": "document",
+        "busId": "default",
+        "semantics": {
+          "kind": "flow"
+        },
+        "boundary": {
+          "kind": "delivery",
+          "mode": "maximize",
+          "amount": 0,
+          "capacity": null,
+          "objective": {
+            "priority": 0,
+            "weight": 1,
+            "scale": 1
+          }
+        }
+      }
+    },
+    "machines": {},
+    "minimizeMachines": {
+      "priority": 10,
+      "weight": 1,
+      "scale": 1
+    }
+  },
+  "ui": {
+    "nodes": [
+      {
+        "id": "s",
+        "type": "sourceNode",
+        "position": {
+          "x": -440,
+          "y": 80
+        },
+        "data": {
+          "mode": "limit",
+          "ports": [
+            {
+              "category": "item",
+              "id": "ore",
+              "amount": 24,
+              "unit": [
+                {
+                  "baseUnitId": "item",
+                  "exponent": 1
+                }
+              ],
+              "portId": "s"
+            }
+          ]
+        }
+      },
+      {
+        "id": "r",
+        "type": "recipeNode",
+        "position": {
+          "x": -80,
+          "y": 100
+        },
+        "data": {}
+      },
+      {
+        "id": "finishing",
+        "type": "recipeNode",
+        "position": {
+          "x": 360,
+          "y": 140
+        },
+        "data": {}
+      },
+      {
+        "id": "t",
+        "type": "targetNode",
+        "position": {
+          "x": 800,
+          "y": 160
+        },
+        "data": {
+          "mode": "maximize",
+          "ports": [
+            {
+              "category": "item",
+              "id": "plate",
+              "amount": 10,
+              "unit": [
+                {
+                  "baseUnitId": "item",
+                  "exponent": 1
+                }
+              ],
+              "portId": "t"
+            }
+          ]
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "a",
+        "source": "s",
+        "target": "r",
+        "sourceHandle": "s",
+        "targetHandle": "in"
+      },
+      {
+        "id": "b",
+        "source": "r",
+        "target": "finishing",
+        "sourceHandle": "out",
+        "targetHandle": "in"
+      },
+      {
+        "id": "c",
+        "source": "finishing",
+        "target": "t",
+        "sourceHandle": "out",
+        "targetHandle": "t"
+      }
+    ],
+    "groups": [
+      {
+        "id": "pretreatment",
+        "name": "原矿连续进料与多级精密分选联合预处理生产区域",
+        "nodeIds": [
+          "r",
+          "s"
+        ]
+      },
+      {
+        "id": "finishing",
+        "name": "分阶段热处理与耐腐蚀合金成品板材表面精整工段",
+        "nodeIds": [
+          "finishing"
+        ]
+      },
+      {
+        "id": "reserve",
+        "name": "预留检修区域",
+        "nodeIds": []
+      }
+    ],
+    "nodeDisplayMode": "standard"
+  },
+  "domain": {
+    "definitions": {
+      "d0": {
+        "recipe_type_id": "custom_generic",
+        "recipe_type_parameters": {},
+        "duration_seconds": 2,
+        "inputs": [
+          {
+            "category": "item",
+            "id": "ore",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "outputs": [
+          {
+            "category": "item",
+            "id": "concentrate",
+            "amount": 2,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "utility_inputs": [],
+        "utility_outputs": []
+      },
+      "d1": {
+        "recipe_type_id": "custom_generic",
+        "recipe_type_parameters": {},
+        "duration_seconds": 4,
+        "inputs": [
+          {
+            "category": "item",
+            "id": "concentrate",
+            "amount": 3,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "outputs": [
+          {
+            "category": "item",
+            "id": "plate",
+            "amount": 1,
+            "unit": [
+              {
+                "baseUnitId": "item",
+                "exponent": 1
+              }
+            ],
+            "routing_mode": "wired",
+            "routing_locked": false
+          }
+        ],
+        "utility_inputs": [],
+        "utility_outputs": []
+      }
+    },
+    "recipes": {
+      "r": {
+        "definition": "d0",
+        "recipe_id": "r",
+        "machine_name": "多金属硫化物原矿连续进料与多级精密分选一体化设备",
+        "system": "vanilla",
+        "metadata": {},
+        "portIds": {
+          "inputs": [
+            "in"
+          ],
+          "outputs": [
+            "out"
+          ],
+          "utility_inputs": [],
+          "utility_outputs": [],
+          "fixed": {}
+        },
+        "recipe_type_configuration": {},
+        "recipe_type_utility_overrides": {},
+        "active_modifiers": [],
+        "mode": "auto"
+      },
+      "finishing": {
+        "definition": "d1",
+        "recipe_id": "finishing",
+        "machine_name": "高耐蚀合金板材分阶段热处理与表面精整联合生产设备",
+        "system": "vanilla",
+        "metadata": {},
+        "portIds": {
+          "inputs": [
+            "in"
+          ],
+          "outputs": [
+            "out"
+          ],
+          "utility_inputs": [],
+          "utility_outputs": [],
+          "fixed": {}
+        },
+        "recipe_type_configuration": {},
+        "recipe_type_utility_overrides": {},
+        "active_modifiers": [],
+        "mode": "auto"
+      }
+    }
+  }
+}
