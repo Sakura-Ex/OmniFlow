@@ -56,6 +56,10 @@ export const recipeLibraryZhCN = {
   'library.backupDownloaded': '已发起配方库备份下载。',
   'library.backupTooLarge': '备份文件超过 50 MiB 限制。',
   'library.title': '本机配方库',
+  'library.panelLoading': '正在加载配方库…',
+  'library.panelLoadFailed': '无法加载配方库。请重试。',
+  'library.panelLoadFailedAgain': '配方库仍无法加载。请先保存当前文档，再刷新页面。',
+  'library.retryPanelLoad': '重试加载配方库',
   'library.scope': '配方库跨画布保存；入库和加入画布分别提交。',
   'library.import': '导入配方 JSON',
   'library.file': '选择配方包文件',
@@ -170,6 +174,11 @@ export const recipeLibraryEn: Record<keyof typeof recipeLibraryZhCN, string> = {
   'library.backupDownloaded': 'Library backup download started.',
   'library.backupTooLarge': 'Backup exceeds the 50 MiB limit.',
   'library.title': 'Local recipe library',
+  'library.panelLoading': 'Loading recipe library…',
+  'library.panelLoadFailed': 'Could not load the recipe library. Please try again.',
+  'library.panelLoadFailedAgain':
+    'The recipe library still could not load. Save your current document before refreshing the page.',
+  'library.retryPanelLoad': 'Retry loading the recipe library',
   'library.scope':
     'Shared across canvases on this device. Saving recipes and adding nodes are separate actions.',
   'library.import': 'Import recipe JSON',
