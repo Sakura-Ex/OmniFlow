@@ -1,3 +1,4 @@
+import { fixtureValue } from '../../../fixtures/assertions'
 import { expect, it } from 'vitest'
 import type { RecipeNodeData } from '@/common/types/recipe'
 import { DEFAULT_UNIT_SNAPSHOT } from '@/common/units/defaults'
@@ -70,7 +71,7 @@ it('reviews mixed selections and skips existing rules even when multiple placeme
     position: { x: 0, y: 0 },
     data: {},
   })
-  value.recipes.b.active_modifiers = [
+  fixtureValue(value.recipes.b).active_modifiers = [
     { instance_id: 'existing', definition_id: 'time_multiplier', uiState: { multiplier: 3 } },
   ]
   const before = structuredClone(value),
@@ -84,7 +85,9 @@ it('reviews mixed selections and skips existing rules even when multiple placeme
   const result = prepareModifierAdditionBatch(preview, value)
   if (!result.ok) throw new Error(result.message)
   expect(Object.keys(result.recipes)).toEqual(['a'])
-  expect(runModifierPipeline(result.recipes.a, value.environment).duration_seconds).toBe(8)
+  expect(
+    runModifierPipeline(fixtureValue(result.recipes.a), value.environment).duration_seconds,
+  ).toBe(8)
   expect(value).toEqual(before)
 })
 
@@ -129,11 +132,10 @@ it('uses explicit start/end positions without repairing dependencies or ordering
   const preview = captureModifierAdditionBatch(value, { ...insert, position: 'start' })
   const result = prepareModifierAdditionBatch(preview, value)
   if (!result.ok) throw new Error(result.message)
-  expect(result.recipes.a.active_modifiers?.map(instance => instance.definition_id)).toEqual([
-    'gt_parallel',
-    'gt_overclocker',
-  ])
-  expect(result.recipes.a.inputs).toEqual(value.recipes.a.inputs)
+  expect(
+    fixtureValue(result.recipes.a).active_modifiers?.map(instance => instance.definition_id),
+  ).toEqual(['gt_parallel', 'gt_overclocker'])
+  expect(fixtureValue(result.recipes.a).inputs).toEqual(value.recipes.a.inputs)
 })
 
 it.each(['constructor', 'toString', '__proto__'])(
@@ -155,7 +157,7 @@ it('rejects unknown definitions, invalid originals and invalid candidates atomic
     captureModifierAdditionBatch(value, { ...action, state: { multiplier: -1 } }),
   ).toThrow('Machine (a): Invalid modifier addition')
   expect(value).toEqual(before)
-  value.recipes.b.duration_seconds = -1
+  fixtureValue(value.recipes.b).duration_seconds = -1
   expect(() => captureModifierAdditionBatch(value, action)).toThrow(
     'Machine (b): Invalid original recipe',
   )
@@ -163,7 +165,7 @@ it('rejects unknown definitions, invalid originals and invalid candidates atomic
 
 it('creates deterministic independent instances and preserves existing port and modifier identities', () => {
   const value = input()
-  value.recipes.a.active_modifiers = [
+  fixtureValue(value.recipes.a).active_modifiers = [
     {
       instance_id: 'batch:time_multiplier:0',
       definition_id: 'chance_output',
@@ -172,18 +174,35 @@ it('creates deterministic independent instances and preserves existing port and 
   ]
   const preview = captureModifierAdditionBatch(value, action)
   expect(captureModifierAdditionBatch(value, action)).toEqual(preview)
-  expect(preview.targets[0].instanceId).toBe('batch:time_multiplier:1')
+  expect(fixtureValue(preview.targets[0]).instanceId).toBe('batch:time_multiplier:1')
   const result = prepareModifierAdditionBatch(preview, value)
   if (!result.ok) throw new Error(result.message)
-  expect(result.recipes.a.active_modifiers?.[0]).toEqual(value.recipes.a.active_modifiers[0])
-  expect(result.recipes.a.active_modifiers?.[0]).not.toBe(value.recipes.a.active_modifiers[0])
-  expect(result.recipes.a.active_modifiers?.at(-1)?.uiState).not.toBe(
-    result.recipes.b.active_modifiers?.at(-1)?.uiState,
+  expect(fixtureValue(result.recipes.a).active_modifiers?.[0]).toEqual(
+    fixtureValue(fixtureValue(value.recipes.a).active_modifiers)[0],
   )
-  expect(runModifierPipeline(result.recipes.a).final_ports.map(item => item.port.portId)).toEqual([
-    'ore',
-    'plate',
-  ])
+  expect(fixtureValue(result.recipes.a).active_modifiers?.[0]).not.toBe(
+    fixtureValue(fixtureValue(value.recipes.a).active_modifiers)[0],
+  )
+  const additions = ['a', 'b'].map(nodeId => {
+    const target = fixtureValue(preview.targets.find(target => target.nodeId === nodeId))
+    const expectedId = nodeId === 'a' ? 'batch:time_multiplier:1' : 'batch:time_multiplier:0'
+    expect(target.instanceId).toBe(expectedId)
+    const recipe = fixtureValue(result.recipes[nodeId])
+    const addition = fixtureValue(
+      recipe.active_modifiers?.find(modifier => modifier.instance_id === expectedId),
+    )
+    expect(addition.instance_id).toBe(expectedId)
+    expect(addition.definition_id).toBe('time_multiplier')
+    expect(addition.uiState).toEqual({ multiplier: 2 })
+    return addition
+  })
+  const first = fixtureValue(additions[0])
+  const second = fixtureValue(additions[1])
+  expect(first).not.toBe(second)
+  expect(first.uiState).not.toBe(second.uiState)
+  expect(
+    runModifierPipeline(fixtureValue(result.recipes.a)).final_ports.map(item => item.port.portId),
+  ).toEqual(['ore', 'plate'])
 })
 
 it('accepts a structurally valid stopped machine instead of treating eligibility as a schema error', () => {
@@ -201,7 +220,7 @@ it('accepts a structurally valid stopped machine instead of treating eligibility
   })
   const result = prepareModifierAdditionBatch(preview, value)
   if (!result.ok) throw new Error(result.message)
-  const payload = runModifierPipeline(result.recipes.a, value.environment)
+  const payload = runModifierPipeline(fixtureValue(result.recipes.a), value.environment)
   expect(payload.eligibility.eligible).toBe(false)
   expect(payload.trace).toHaveLength(2)
 })
@@ -209,16 +228,16 @@ it('accepts a structurally valid stopped machine instead of treating eligibility
 it('ignores labels, results and unrelated recipe changes while preserving fresh unrelated fields', () => {
   const value = input(),
     preview = captureModifierAdditionBatch(value, action)
-  value.nodes[0].position.x = 200
-  value.nodes[0].data.label = 'Renamed'
-  value.recipes.a.machine_name = 'New name'
-  value.recipes.a.machines_actual = 42
-  value.recipes.a._computed = runModifierPipeline(value.recipes.a)
+  fixtureValue(value.nodes[0]).position.x = 200
+  fixtureValue(value.nodes[0]).data.label = 'Renamed'
+  fixtureValue(value.recipes.a).machine_name = 'New name'
+  fixtureValue(value.recipes.a).machines_actual = 42
+  fixtureValue(value.recipes.a)._computed = runModifierPipeline(fixtureValue(value.recipes.a))
   value.recipes.unselected = { ...recipe(), duration_seconds: 99 }
   const result = prepareModifierAdditionBatch(preview, value)
   if (!result.ok) throw new Error(result.message)
-  expect(result.recipes.a.machine_name).toBe('New name')
-  expect(result.recipes.a.machines_actual).toBe(42)
+  expect(fixtureValue(result.recipes.a).machine_name).toBe('New name')
+  expect(fixtureValue(result.recipes.a).machines_actual).toBe(42)
   expect(result.recipes.unselected).toBeUndefined()
 })
 
@@ -227,22 +246,22 @@ it('refuses changed selection, original rules, quantities and unit environment',
     preview = captureModifierAdditionBatch(value, action)
   for (const mutate of [
     (next: ModifierAdditionBatchInput) => {
-      next.nodes[0].selected = false
+      fixtureValue(next.nodes[0]).selected = false
     },
     (next: ModifierAdditionBatchInput) => {
-      next.edges[0].selected = false
+      fixtureValue(next.edges[0]).selected = false
     },
     (next: ModifierAdditionBatchInput) => {
-      next.recipes.a.inputs[0].amount = 8
+      fixtureValue(fixtureValue(next.recipes.a).inputs[0]).amount = 8
     },
     (next: ModifierAdditionBatchInput) => {
-      next.recipes.a.inputs[0].unit = [{ baseUnitId: 'g', exponent: 1 }]
+      fixtureValue(fixtureValue(next.recipes.a).inputs[0]).unit = [{ baseUnitId: 'g', exponent: 1 }]
     },
     (next: ModifierAdditionBatchInput) => {
       next.environment.ticksPerSecond = 40
     },
     (next: ModifierAdditionBatchInput) => {
-      next.recipes.a.active_modifiers = [
+      fixtureValue(next.recipes.a).active_modifiers = [
         { instance_id: 'chance', definition_id: 'chance_output', uiState: { probability: 0.5 } },
       ]
     },
@@ -258,7 +277,7 @@ it('refuses changed selection, original rules, quantities and unit environment',
 
 it('requires resolved original units rather than silently applying a different registry default', () => {
   const value = input()
-  delete value.recipes.a.inputs[0].unit
+  delete fixtureValue(fixtureValue(value.recipes.a).inputs[0]).unit
   expect(() => captureModifierAdditionBatch(value, action)).toThrow(
     'Machine (a): Original recipe requires explicit port units',
   )
@@ -272,5 +291,5 @@ it('detaches the reviewed action from subsequent edits to the requested settings
   expect(preview.action.state.multiplier).toBe(2)
   const result = prepareModifierAdditionBatch(preview, value)
   if (!result.ok) throw new Error(result.message)
-  expect(runModifierPipeline(result.recipes.a!).duration_seconds).toBe(8)
+  expect(runModifierPipeline(fixtureValue(result.recipes.a)).duration_seconds).toBe(8)
 })

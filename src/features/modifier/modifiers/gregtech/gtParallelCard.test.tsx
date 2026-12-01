@@ -1,3 +1,4 @@
+import { fixtureValue } from '../../../../../fixtures/assertions'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
@@ -53,7 +54,7 @@ const render = (state: Record<string, unknown>) => {
       Input: () => null,
     }),
   )
-  return { received: received!, onChange }
+  return { received: fixtureValue(received), onChange }
 }
 
 describe('GT parallel card value presentation', () => {

@@ -1,3 +1,4 @@
+import { fixtureValue } from '../../../fixtures/assertions'
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('react', () => {
@@ -120,7 +121,7 @@ describe('modifier calculation entry point', () => {
         { instance_id: 'time', definition_id: 'time_multiplier', uiState: { multiplier: 2 } },
       ],
     })
-    expect(result.recipe_outputs[0]!.amount).toBe(0.25)
+    expect(fixtureValue(result.recipe_outputs[0]).amount).toBe(0.25)
     const { computePowerPool } = await import('@/data/recipeTypes/gtPower')
     expect(computePowerPool([{ tier: 'HV', amps: 2 }])).toEqual({
       totalEuPerTick: 1024,

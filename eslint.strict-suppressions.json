@@ -54,31 +54,6 @@
       "count": 12
     }
   },
-  "src/features/modifier/batchModifierAddition.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    }
-  },
-  "src/features/modifier/modifier.isolation.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    }
-  },
-  "src/features/modifier/modifier.pipeline.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 51
-    }
-  },
-  "src/features/modifier/modifier.state.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    }
-  },
-  "src/features/modifier/modifiers/gregtech/gtParallelCard.test.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    }
-  },
   "src/features/recipe-library/LibraryBackupControls.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2

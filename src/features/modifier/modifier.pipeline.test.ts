@@ -1,3 +1,4 @@
+import { fixtureValue } from '../../../fixtures/assertions'
 import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 import type { RecipeNodeData } from '@/common/types/recipe'
 import type {
@@ -226,8 +227,12 @@ describe('built-in modifier arithmetic contracts', () => {
     }
     expect(() => runModifierPipeline(source)).toThrow('Chassis ore amount: underflow')
     expect(
-      runModifierPipeline({ ...source, inputs: [{ ...source.inputs[0]!, amount: 0 }] })
-        .recipe_inputs[0]!.amount,
+      fixtureValue(
+        runModifierPipeline({
+          ...source,
+          inputs: [{ ...fixtureValue(source.inputs[0]), amount: 0 }],
+        }).recipe_inputs[0],
+      ).amount,
     ).toBe(0)
   })
 
@@ -262,20 +267,22 @@ describe('built-in modifier arithmetic contracts', () => {
       })
       const factor = multipliers.reduce((product, value) => product * value, 1)
       expect(result.duration_seconds).toBe(4 * factor)
-      expect(result.recipe_inputs[0]!.quantity_amount).toBe(8 * factor)
-      expect(result.recipe_inputs[0]!.amount).toBe((8 * 0.5) / 4)
-      expect(result.recipe_outputs[0]!.quantity_amount).toBe(12 * factor)
-      expect(result.recipe_outputs[0]!.amount).toBe(12 / 4)
-      expect(result.utility_inputs[0]!.quantity_amount).toBeCloseTo(2 * factor)
-      expect(result.utility_inputs[0]!.amount).toBeCloseTo(2 * 20 * factor)
-      expect(result.utility_outputs[0]!.amount).toBe(6 * factor)
-      expect(result.utility_outputs[0]!.quantity_amount).toBe(6 * factor)
+      expect(fixtureValue(result.recipe_inputs[0]).quantity_amount).toBe(8 * factor)
+      expect(fixtureValue(result.recipe_inputs[0]).amount).toBe((8 * 0.5) / 4)
+      expect(fixtureValue(result.recipe_outputs[0]).quantity_amount).toBe(12 * factor)
+      expect(fixtureValue(result.recipe_outputs[0]).amount).toBe(12 / 4)
+      expect(fixtureValue(result.utility_inputs[0]).quantity_amount).toBeCloseTo(2 * factor)
+      expect(fixtureValue(result.utility_inputs[0]).amount).toBeCloseTo(2 * 20 * factor)
+      expect(fixtureValue(result.utility_outputs[0]).amount).toBe(6 * factor)
+      expect(fixtureValue(result.utility_outputs[0]).quantity_amount).toBe(6 * factor)
       expect(result.final_ports.map(({ port }) => port.portId)).toEqual(
         baseline.final_ports.map(({ port }) => port.portId),
       )
-      expect(result.recipe_inputs[0]!.probability).toBe(0.5)
-      expect(result.utility_inputs[0]!.unit).toEqual(source.base_utility_inputs![0]!.unit)
-      expect(source.inputs[0]!.amount).toBe(8)
+      expect(fixtureValue(result.recipe_inputs[0]).probability).toBe(0.5)
+      expect(fixtureValue(result.utility_inputs[0]).unit).toEqual(
+        fixtureValue(fixtureValue(source.base_utility_inputs)[0]).unit,
+      )
+      expect(fixtureValue(source.inputs[0]).amount).toBe(8)
     },
   )
 
@@ -328,17 +335,23 @@ describe('built-in modifier arithmetic contracts', () => {
         ],
       })
       const dustChance = 0.2 + 0.15 * tierDifference
-      expect(result.recipe_outputs[0]!.probability).toBeCloseTo(dustChance)
-      expect(result.recipe_outputs[0]!.amount).toBeCloseTo(
+      expect(fixtureValue(result.recipe_outputs[0]).probability).toBeCloseTo(dustChance)
+      expect(fixtureValue(result.recipe_outputs[0]).amount).toBeCloseTo(
         (8 * dustChance) / result.duration_seconds,
       )
-      expect(result.recipe_outputs[1]!.probability).toBe(tierDifference === 0 ? 0.9 : 1)
-      expect(result.recipe_outputs[1]!.amount).toBeCloseTo(
+      expect(fixtureValue(result.recipe_outputs[1]).probability).toBe(
+        tierDifference === 0 ? 0.9 : 1,
+      )
+      expect(fixtureValue(result.recipe_outputs[1]).amount).toBeCloseTo(
         (4 * (tierDifference === 0 ? 0.9 : 1)) / result.duration_seconds,
       )
       expect(result.recipe_outputs.slice(2)).toEqual(baseline.recipe_outputs.slice(2))
-      expect(result.utility_outputs[0]!.probability).toBeCloseTo(0.1 + 0.2 * tierDifference)
-      expect(result.utility_outputs[0]!.amount).toBeCloseTo(12 * (0.1 + 0.2 * tierDifference))
+      expect(fixtureValue(result.utility_outputs[0]).probability).toBeCloseTo(
+        0.1 + 0.2 * tierDifference,
+      )
+      expect(fixtureValue(result.utility_outputs[0]).amount).toBeCloseTo(
+        12 * (0.1 + 0.2 * tierDifference),
+      )
       expect(result.recipe_inputs).toEqual(baseline.recipe_inputs)
       expect(result.utility_inputs).toEqual(baseline.utility_inputs)
       expect(result.duration_seconds).toBe(baseline.duration_seconds)
@@ -377,10 +390,10 @@ describe('built-in modifier arithmetic contracts', () => {
         { ...DEFAULT_UNIT_SNAPSHOT, ticksPerSecond: 40 },
       )
       // LV recipe to HV hardware spans two tiers even after the earlier overclock step.
-      expect(result.recipe_outputs[0]!.probability).toBe(0.5)
+      expect(fixtureValue(result.recipe_outputs[0]).probability).toBe(0.5)
       expect(result.duration_seconds).toBe(1)
-      expect(result.recipe_outputs[0]!.amount).toBe((8 * 0.5) / 1)
-      expect(result.utility_inputs[0]!.amount).toBe(32 * 4 ** 2 * 40)
+      expect(fixtureValue(result.recipe_outputs[0]).amount).toBe((8 * 0.5) / 1)
+      expect(fixtureValue(result.utility_inputs[0]).amount).toBe(32 * 4 ** 2 * 40)
     },
   )
 })
@@ -473,7 +486,9 @@ describe('declared modifier state boundaries', () => {
       const text = run(String(parallelLimit))
       expect(numeric.actual_parallel).toBe(parallelLimit)
       expect(numeric.final_ports).toEqual(text.final_ports)
-      expect(numeric.recipe_outputs[0]!.amount).toBe(parallelLimit / recipe.duration_seconds)
+      expect(fixtureValue(numeric.recipe_outputs[0]).amount).toBe(
+        parallelLimit / recipe.duration_seconds,
+      )
     },
   )
 
@@ -529,7 +544,7 @@ describe('declared modifier state boundaries', () => {
         ],
       })
       expect(result.duration_seconds).toBe(recipe.duration_seconds * Number(multiplier))
-      expect(result.recipe_outputs[0]!.amount).toBe(1 / result.duration_seconds)
+      expect(fixtureValue(result.recipe_outputs[0]).amount).toBe(1 / result.duration_seconds)
     },
   )
 
@@ -575,7 +590,9 @@ describe('declared modifier state boundaries', () => {
         { instance_id: 'number', definition_id: 'chance_output', uiState: { probability } },
       ],
     })
-    expect(result.recipe_outputs[0]!.amount).toBe(Number(probability) / recipe.duration_seconds)
+    expect(fixtureValue(result.recipe_outputs[0]).amount).toBe(
+      Number(probability) / recipe.duration_seconds,
+    )
   })
 
   it.each([-0.001, 1.001, '-0.001', '1.001'])(
@@ -602,7 +619,7 @@ describe('declared modifier state boundaries', () => {
   const declaration = (
     control: RecipeModifierDefinition['ui_schema'][number],
   ): RecipeModifierDefinition => ({
-    ...modifierRegistry.time_multiplier!,
+    ...fixtureValue(modifierRegistry.time_multiplier),
     ui_schema: [control],
   })
   it('accepts a select declaration without options, including its default', () => {
@@ -851,7 +868,7 @@ describe('recipeType parameter and utility ownership', () => {
         recipe_type_utility_overrides: { 'utility-gt_energy': override },
       }
       const result = runModifierPipeline(source)
-      expect(result.utility_inputs[0]!).toMatchObject({
+      expect(fixtureValue(result.utility_inputs[0])).toMatchObject({
         category: 'energy',
         id: 'gt_eu',
         _uid: 'utility-gt_energy',
@@ -890,14 +907,14 @@ describe('recipeType parameter and utility ownership', () => {
     expect(() =>
       captureRecipeTypeUtilityOverrides({
         ...shaped,
-        base_utility_inputs: [{ ...shaped.base_utility_inputs[0]!, ...patch }],
+        base_utility_inputs: [{ ...fixtureValue(shaped.base_utility_inputs[0]), ...patch }],
       }),
     ).toThrow('Fixed recipe type port field')
   })
 
   it('rejects duplicated or reversed type-owned ports and injected port identities', () => {
     const shaped = ensureRecipeDataShape(gt)
-    const port = shaped.base_utility_inputs[0]!
+    const port = fixtureValue(shaped.base_utility_inputs[0])
     expect(() =>
       ensureRecipeDataShape({
         ...shaped,
@@ -1011,7 +1028,7 @@ describe('recipeType parameter and utility ownership', () => {
       ...recipe,
       inputs: [{ category: 'energy', id: 'gt_eu', amount: 32, time_base: 'rate_per_tick' }],
     })
-    expect(generic.recipe_inputs[0]!.amount).toBe(640)
+    expect(fixtureValue(generic.recipe_inputs[0]).amount).toBe(640)
     expect(generic.utility_inputs).toEqual([])
     expect(generic.trace).toEqual([])
     expect(generic.eligibility).toEqual({ eligible: true, reasons: [] })
@@ -1066,7 +1083,7 @@ describe('recipeType parameter and utility ownership', () => {
   it('includes type definition versions in computation identity', () => {
     const shaped = ensureRecipeDataShape(recipe)
     const before = computationKey(shaped, DEFAULT_UNIT_SNAPSHOT)
-    const definition = recipeTypeRegistry.custom_generic!
+    const definition = fixtureValue(recipeTypeRegistry.custom_generic)
     const original = definition.version
     try {
       definition.version++
@@ -1094,17 +1111,21 @@ describe('recipeType parameter and utility ownership', () => {
       ...shaped,
       recipe_type_parameters: { eu_per_tick: 64 },
     })
-    expect(changed.base_utility_inputs[0]!.amount).toBe(64)
-    expect(changed.base_utility_inputs[0]!.portId).toBe(shaped.base_utility_inputs[0]!.portId)
+    expect(fixtureValue(changed.base_utility_inputs[0]).amount).toBe(64)
+    const originalPortId = fixtureValue(shaped.base_utility_inputs[0]).portId
+    const changedPortId = fixtureValue(changed.base_utility_inputs[0]).portId
+    expect(originalPortId).toBe('utility-gt_energy')
+    expect(changedPortId).toMatch(/\S/)
+    expect(changedPortId).toBe(originalPortId)
     const edited = captureRecipeTypeUtilityOverrides({
       ...shaped,
-      base_utility_inputs: [{ ...shaped.base_utility_inputs[0]!, amount: 48 }],
+      base_utility_inputs: [{ ...fixtureValue(shaped.base_utility_inputs[0]), amount: 48 }],
     })
     const restored = ensureRecipeDataShape({
       ...edited,
       recipe_type_parameters: { eu_per_tick: 64 },
     })
-    expect(restored.base_utility_inputs[0]!.amount).toBe(48)
+    expect(fixtureValue(restored.base_utility_inputs[0]).amount).toBe(48)
     expect(restored.recipe_type_utility_overrides?.['utility-gt_energy']).toEqual({ amount: 48 })
   })
 
@@ -1159,7 +1180,7 @@ describe('deterministic Context → Effect compilation', () => {
         })
         expect(conversion).toHaveBeenCalledTimes(2 * (recipe.inputs.length + recipe.outputs.length))
         expect(result.duration_seconds).toBe(4 * 2 ** count)
-        expect(result.recipe_inputs[0]!.amount).toBe(2 / (4 * 2 ** count))
+        expect(fixtureValue(result.recipe_inputs[0]).amount).toBe(2 / (4 * 2 ** count))
         expect(result.trace).toHaveLength(count)
       } finally {
         conversion.mockRestore()
@@ -1189,8 +1210,8 @@ describe('deterministic Context → Effect compilation', () => {
     expect(() =>
       runModifierPipeline({
         ...recipe,
-        inputs: [{ ...recipe.inputs[0]!, portId: 'shared' }],
-        outputs: [{ ...recipe.outputs[0]!, portId: 'shared' }],
+        inputs: [{ ...fixtureValue(recipe.inputs[0]), portId: 'shared' }],
+        outputs: [{ ...fixtureValue(recipe.outputs[0]), portId: 'shared' }],
       }),
     ).toThrow('Duplicate portId: shared')
   })
@@ -1221,13 +1242,13 @@ describe('deterministic Context → Effect compilation', () => {
       ],
     })
     expect(result.duration_seconds).toBe(1)
-    expect(result.recipe_outputs[0]!.amount).toBe(Number.MIN_VALUE)
+    expect(fixtureValue(result.recipe_outputs[0]).amount).toBe(Number.MIN_VALUE)
     expect(result.trace.map(step => step.durationAfter)).toEqual([2, 1])
   })
 
   it('returns identical snapshots including identities and trace', () => {
     expect(runModifierPipeline(gt)).toEqual(runModifierPipeline(gt))
-    expect(gt.inputs[0]!.portId).toBeUndefined()
+    expect(fixtureValue(gt.inputs[0]).portId).toBeUndefined()
   })
   it('parallel configuration affects subsequent overclocking and rejects the reverse order', () => {
     const instances = [
@@ -1250,12 +1271,12 @@ describe('deterministic Context → Effect compilation', () => {
     })
     expect(stopped.eligibility.eligible).toBe(false)
     expect(stopped.eligibility.reasons[0]).toContain('供电不足')
-    expect(stopped.recipe_outputs[0]!.amount).toBeGreaterThan(0)
+    expect(fixtureValue(stopped.recipe_outputs[0]).amount).toBeGreaterThan(0)
   })
   it('accepts legitimate energy-consuming facilities without ordinary material outputs', () => {
     const result = runModifierPipeline({ ...gt, outputs: [] })
     expect(result.eligibility.eligible).toBe(true)
-    expect(result.utility_inputs[0]!.amount).toBeGreaterThan(0)
+    expect(fixtureValue(result.utility_inputs[0]).amount).toBeGreaterThan(0)
   })
   it('preserves custom resource categories and applies probability once', () => {
     const result = runModifierPipeline({
@@ -1386,7 +1407,7 @@ describe('deterministic Context → Effect compilation', () => {
     const base = computationKey(recipe, DEFAULT_UNIT_SNAPSHOT)
     expect(computationKey(recipe, { ...DEFAULT_UNIT_SNAPSHOT, ticksPerSecond: 40 })).not.toBe(base)
     expect(computationKey({ ...recipe, duration_seconds: 5 }, DEFAULT_UNIT_SNAPSHOT)).not.toBe(base)
-    const definition = modifierRegistry.time_multiplier!
+    const definition = fixtureValue(modifierRegistry.time_multiplier)
     const version = definition.version
     try {
       definition.version++
@@ -1417,7 +1438,9 @@ it('keeps GT capacity and overclock results invariant under input energy prefixe
     ],
   })
   expect(prefixed.duration_seconds).toBe(base.duration_seconds)
-  expect(prefixed.utility_inputs[0]!.amount).toBe(base.utility_inputs[0]!.amount)
+  expect(fixtureValue(prefixed.utility_inputs[0]).amount).toBe(
+    fixtureValue(base.utility_inputs[0]).amount,
+  )
 })
 
 it.each([false, true])(
@@ -1448,7 +1471,7 @@ it.each([false, true])(
         ],
       })
       expect(result.duration_seconds).toBe(perfectOverclock ? 1 : 2)
-      expect(result.utility_inputs[0]!.amount).toBe(2560)
+      expect(fixtureValue(result.utility_inputs[0]).amount).toBe(2560)
     }
   },
 )
@@ -1466,8 +1489,12 @@ it('rejects probability underflow at normalization and modifier boundaries while
   }
   expect(() => runModifierPipeline(tiny)).toThrow(/probability: underflow/)
   expect(
-    runModifierPipeline({ ...tiny, outputs: [{ ...tiny.outputs[0]!, probability: 0 }] })
-      .recipe_outputs[0]!.amount,
+    fixtureValue(
+      runModifierPipeline({
+        ...tiny,
+        outputs: [{ ...fixtureValue(tiny.outputs[0]), probability: 0 }],
+      }).recipe_outputs[0],
+    ).amount,
   ).toBe(0)
   const chance = {
     ...recipe,

@@ -1,3 +1,4 @@
+import { fixtureValue } from '../../../fixtures/assertions'
 import { expect, it } from 'vitest'
 import { modifierRegistry } from './modifier.registry'
 import { createDefaultModifierState, patchModifierSchemaWithNodeResources } from './modifier.state'
@@ -10,14 +11,14 @@ it('offers the all-output state used by the pipeline alongside distinct resource
     { category: 'fluid', id: 'plate', amount: 4 },
   ]
   const definition = modifierRegistry.chance_output
-  const patched = patchModifierSchemaWithNodeResources(definition, outputs)
+  const patched = patchModifierSchemaWithNodeResources(fixtureValue(definition), outputs)
   expect(patched.ui_schema.find(control => control.key === 'targetResourceId')?.options).toEqual([
     '',
     'plate',
   ])
-  expect(definition.ui_schema.find(control => control.key === 'targetResourceId')?.options).toEqual(
-    [],
-  )
+  expect(
+    fixtureValue(definition).ui_schema.find(control => control.key === 'targetResourceId')?.options,
+  ).toEqual([])
   const recipe: RecipeNodeData = {
     recipe_id: 'r',
     machine_name: 'R',
@@ -44,5 +45,7 @@ it('keeps editable built-in settings independent between instances and the share
   first.multiplier = 3
   expect(second.multiplier).toBe(1)
   expect(createDefaultModifierState('time_multiplier').multiplier).toBe(1)
-  expect(modifierRegistry.time_multiplier!.ui_schema[0]!.defaultValue).toBe(1)
+  expect(
+    fixtureValue(fixtureValue(modifierRegistry.time_multiplier).ui_schema[0]).defaultValue,
+  ).toBe(1)
 })
