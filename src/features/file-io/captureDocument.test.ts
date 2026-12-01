@@ -204,16 +204,18 @@ it('saves authoritative recipe data and isolates the snapshot from subsequent st
     },
   )
   const snapshot = captureDocument()
-  expect(snapshot.domain.recipes.r.machine_name).toBe('Authoritative')
-  expect(snapshot.domain.recipes.r).not.toHaveProperty('_computed')
-  expect(snapshot.ui.nodes[0].data).toEqual({})
+  const recipe = fixtureValue(snapshot.domain.recipes.r)
+  const view = fixtureValue(snapshot.ui.nodes[0])
+  expect(recipe.machine_name).toBe('Authoritative')
+  expect(recipe).not.toHaveProperty('_computed')
+  expect(view.data).toEqual({})
   useRecipeStore.getState().updateRecipe('r', { machine_name: 'Edited later' })
   useSettingsStore.getState().setTps(40)
   useCanvasStore
     .getState()
     .setNodes([{ ...fixtureValue(useCanvasStore.getState().nodes[0]), position: { x: 90, y: 80 } }])
-  expect(snapshot.domain.recipes.r.machine_name).toBe('Authoritative')
-  expect(snapshot.ui.nodes[0].position).toEqual({ x: 10, y: 20 })
+  expect(recipe.machine_name).toBe('Authoritative')
+  expect(view.position).toEqual({ x: 10, y: 20 })
   expect(snapshot.environment.ticksPerSecond).toBe(settingsInitial.tps)
 })
 
@@ -246,15 +248,15 @@ it('keeps selection, measured geometry and solver results out of saved identity'
   }
   useCanvasStore.setState({
     nodes: [resultProjection],
-    edges: [{ ...useCanvasStore.getState().edges[0], selected: true }],
+    edges: [{ ...fixtureValue(useCanvasStore.getState().edges[0]), selected: true }],
     calculationStatus: 'success',
     documentRevision: 99,
     systemInputs: { ore: 10 },
     isDirty: true,
   })
   expect(baseline.isDirty(captureDocument())).toBe(false)
-  const saved = captureDocument().ui.nodes[0]
-  expect('ports' in saved.data && saved.data.ports[0].amount).toBe(2)
+  const saved = fixtureValue(captureDocument().ui.nodes[0])
+  expect('ports' in saved.data && fixtureValue(saved.data.ports[0]).amount).toBe(2)
 })
 
 it('tracks document changes in environment, resource dictionary, planning policy and graph position', () => {

@@ -1,3 +1,4 @@
+import { fixtureValue } from '../../../fixtures/assertions'
 import { describe, expect, it, vi } from 'vitest'
 import {
   initialConfiguration,
@@ -57,8 +58,9 @@ describe('built-in example documents', () => {
       ]),
     )
     expect(policies).toHaveLength(3)
-    expect(document.domain.recipes['node-2'].base_inputs?.[0].id).toBe('iron_ore')
-    expect(document.domain.recipes['node-2'].base_outputs?.[0].id).toBe('iron_dust')
+    const recipe = fixtureValue(document.domain.recipes['node-2'])
+    expect(fixtureValue(fixtureValue(recipe.base_inputs)[0]).id).toBe('iron_ore')
+    expect(fixtureValue(fixtureValue(recipe.base_outputs)[0]).id).toBe('iron_dust')
   })
 
   it('isolates edits from subsequent examples and shipped initialization data', () => {
@@ -71,10 +73,11 @@ describe('built-in example documents', () => {
     const first = createExampleDocument('starter'),
       second = createExampleDocument('starter')
     const expected = structuredClone(second)
-    first.ui.nodes[0].position.x = 999
-    first.ui.edges[0].target = 'changed'
-    first.domain.recipes['node-2'].base_inputs![0].amount = 999
-    first.registry.categories.item.displayName = 'Changed'
+    fixtureValue(first.ui.nodes[0]).position.x = 999
+    fixtureValue(first.ui.edges[0]).target = 'changed'
+    const recipe = fixtureValue(first.domain.recipes['node-2'])
+    fixtureValue(fixtureValue(recipe.base_inputs)[0]).amount = 999
+    fixtureValue(first.registry.categories.item).displayName = 'Changed'
     first.networkConfiguration.ports = {}
     expect(second).toEqual(expected)
     expect({ initialNodes, initialEdges, initialConfiguration, initialEnvironment }).toEqual(

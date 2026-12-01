@@ -1,3 +1,4 @@
+import { fixtureValue } from '../../../fixtures/assertions'
 import fc from 'fast-check'
 import { assert, expect, it } from 'vitest'
 import type { LPRequest } from '@/common/types/lp'
@@ -455,6 +456,6 @@ it('reopens a scenario with fixed cooling loads and a qualified state endpoint',
   })
   expect(Object.values(model.provenance.rows).flatMap(row => row.portKeys)).not.toContain(state)
 
-  ports[state]!.semantics = { kind: 'state', actual: 4, minimum: 1, maximum: 3 }
+  fixtureValue(ports[state]).semantics = { kind: 'state', actual: 4, minimum: 1, maximum: 3 }
   expect(() => compile(reopened)).toThrow(new Error(`Fixed state requirement failed: ${state}`))
 })

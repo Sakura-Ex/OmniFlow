@@ -4,11 +4,6 @@
       "count": 1
     }
   },
-  "src/features/file-io/canvasDocument.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 10
-    }
-  },
   "src/features/file-io/clipboardPastePlan.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 10
@@ -24,17 +19,7 @@
       "count": 9
     }
   },
-  "src/features/file-io/documentCorpus.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    }
-  },
   "src/features/file-io/documentRecovery.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    }
-  },
-  "src/features/file-io/exampleDocuments.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     }

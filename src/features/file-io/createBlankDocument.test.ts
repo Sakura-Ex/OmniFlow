@@ -1,3 +1,4 @@
+import { fixtureValue } from '../../../fixtures/assertions'
 import { expect, it } from 'vitest'
 import { DEFAULT_UNIT_SNAPSHOT } from '@/common/units/defaults'
 import {
@@ -40,9 +41,9 @@ it('does not share mutable environment, registry or empty collections between ne
   expect(first.environment.definitions[0]).not.toBe(second.environment.definitions[0])
   first.environment = structuredClone(first.environment)
   first.environment.ticksPerSecond = 60
-  first.environment.definitions[0].symbol = 'changed'
-  first.registry.categories.item.displayName = 'Changed'
-  first.registry.overrides['energy:thermal_rf'].unit_override = 'changed'
+  fixtureValue(first.environment.definitions[0]).symbol = 'changed'
+  fixtureValue(first.registry.categories.item).displayName = 'Changed'
+  fixtureValue(first.registry.overrides['energy:thermal_rf']).unit_override = 'changed'
   first.ui.groups.push({ id: 'g', name: 'Changed', nodeIds: [] })
   first.networkConfiguration.machines.r = { installed: 3, operatingUpper: 2 }
   expect(second).toEqual(expected)

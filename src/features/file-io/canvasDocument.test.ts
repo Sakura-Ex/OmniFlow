@@ -69,7 +69,7 @@ describe('current document validation', () => {
 
   it('rejects a recipe view without its authoritative domain record even when view data remains', () => {
     const expanded = document()
-    const view = expanded.ui.nodes.find(node => node.type === 'recipeNode')!
+    const view = fixtureValue(expanded.ui.nodes.find(node => node.type === 'recipeNode'))
     expect(view.data).toBe(expanded.domain.recipes[view.id])
     Reflect.deleteProperty(expanded.domain.recipes, view.id)
     const before = structuredClone(expanded)
@@ -79,7 +79,7 @@ describe('current document validation', () => {
 
   it('requires current recipe-type references and validates fixed-port overrides', () => {
     const expanded = createExampleDocument('starter'),
-      recipe = expanded.domain.recipes['node-1']
+      recipe = fixtureValue(expanded.domain.recipes['node-1'])
     delete recipe.recipe_type_id
     expect(() => validateCanvasDocument(expanded)).toThrow()
     recipe.recipe_type_id = 'gt_electric'
@@ -202,20 +202,21 @@ describe('current document validation', () => {
 
   it('resolves optional current units against the owning registry and rejects undeclared atoms', () => {
     const expanded = document(),
-      recipe = expanded.domain.recipes.r
-    delete recipe.base_inputs![0].unit
-    delete recipe.inputs[0].unit
+      recipe = fixtureValue(expanded.domain.recipes.r)
+    delete fixtureValue(fixtureValue(recipe.base_inputs)[0]).unit
+    delete fixtureValue(recipe.inputs[0]).unit
     const restored = fixtureValue(validateCanvasDocument(expanded).document.domain.recipes.r)
     expect(fixtureValue(restored.base_inputs[0]).unit).toEqual([
       { baseUnitId: 'item', exponent: 1 },
     ])
-    expanded.registry.categories.item.base_unit = 'unregistered'
+    fixtureValue(expanded.registry.categories.item).base_unit = 'unregistered'
     expect(() => validateCanvasDocument(expanded)).toThrow('Unknown unit')
   })
 
   it('rejects missing persistent port identities rather than creating them on read', () => {
     const expanded = document()
-    delete expanded.domain.recipes.r.base_inputs![0].portId
+    const recipe = fixtureValue(expanded.domain.recipes.r)
+    delete fixtureValue(fixtureValue(recipe.base_inputs)[0]).portId
     expect(() => validateCanvasDocument(expanded)).toThrow('Missing persisted port identity')
   })
 
@@ -227,7 +228,7 @@ describe('current document validation', () => {
     expanded.ui.edges.push(structuredClone(fixtureValue(expanded.ui.edges[0])))
     expect(() => validateCanvasDocument(expanded)).toThrow('Duplicate graph identity')
     expanded.ui.edges.pop()
-    const source = expanded.ui.nodes.find(node => node.type === 'sourceNode')!
+    const source = fixtureValue(expanded.ui.nodes.find(node => node.type === 'sourceNode'))
     fixtureValue(fixtureValue(source.data.ports)[0]).amount = Infinity
     expect(() => validateCanvasDocument(expanded)).toThrow()
     fixtureValue(fixtureValue(source.data.ports)[0]).amount = 1
@@ -237,7 +238,7 @@ describe('current document validation', () => {
 
   it('rejects incompatible endpoint display units while preserving valid rate prefixes', () => {
     const expanded = document(),
-      source = expanded.ui.nodes.find(node => node.type === 'sourceNode')!
+      source = fixtureValue(expanded.ui.nodes.find(node => node.type === 'sourceNode'))
     fixtureValue(fixtureValue(source.data.ports)[0]).displayUnit = [
       { baseUnitId: 'item', prefixId: 'k', exponent: 1 },
       { baseUnitId: 's', exponent: -1 },
@@ -252,7 +253,7 @@ describe('current document validation', () => {
 
   it('accepts declared modifier state and rejects non-scalar values at document ingress', () => {
     const expanded = document(),
-      recipe = expanded.domain.recipes.r!
+      recipe = fixtureValue(expanded.domain.recipes.r)
     recipe.active_modifiers = [
       {
         instance_id: 'chance',
@@ -260,9 +261,9 @@ describe('current document validation', () => {
         uiState: { targetResourceId: 'item:ore', probability: 0.5 },
       },
     ]
-    expect(validateCanvasDocument(expanded).document.domain.recipes.r!.active_modifiers).toEqual(
-      recipe.active_modifiers,
-    )
+    expect(
+      fixtureValue(validateCanvasDocument(expanded).document.domain.recipes.r).active_modifiers,
+    ).toEqual(recipe.active_modifiers)
     const invalidStates: [Record<string, unknown>, string][] = [
       [{ targetResourceId: {}, probability: 0.5 }, 'targetResourceId'],
       [{ targetResourceId: [], probability: 0.5 }, 'targetResourceId'],
@@ -271,7 +272,7 @@ describe('current document validation', () => {
       [{ targetResourceId: 'item:ore', probability: null }, 'probability'],
     ]
     for (const [uiState, key] of invalidStates) {
-      recipe.active_modifiers[0]!.uiState = uiState
+      fixtureValue(recipe.active_modifiers[0]).uiState = uiState
       expect(() => validateCanvasDocument(expanded)).toThrow(
         new RegExp(`recipe "r".*chance.*chance_output.*${key}`),
       )
@@ -286,7 +287,7 @@ describe('current document validation', () => {
 
   it('validates toggle modifier state at document ingress', () => {
     const expanded = document(),
-      recipe = expanded.domain.recipes.r!
+      recipe = fixtureValue(expanded.domain.recipes.r)
     recipe.recipe_type_id = 'gt_electric'
     recipe.active_modifiers = [
       {
@@ -296,7 +297,7 @@ describe('current document validation', () => {
       },
     ]
     expect(() => validateCanvasDocument(expanded)).not.toThrow()
-    recipe.active_modifiers[0]!.uiState = { perfectOverclock: 'true' }
+    fixtureValue(recipe.active_modifiers[0]).uiState = { perfectOverclock: 'true' }
     expect(() => validateCanvasDocument(expanded)).toThrow(
       /recipe "r".*overclock.*gt_overclocker.*perfectOverclock/,
     )
@@ -307,8 +308,8 @@ describe('current document validation', () => {
       ids = expanded.ui.nodes.map(node => node.id)
     expanded.networkConfiguration.machines.r = { installed: 2, operatingUpper: 1.2 }
     expanded.ui.groups = [
-      { id: 'first', name: 'Area', nodeIds: [ids[0]] },
-      { id: 'second', name: 'Area', nodeIds: [ids[1]] },
+      { id: 'first', name: 'Area', nodeIds: [fixtureValue(ids[0])] },
+      { id: 'second', name: 'Area', nodeIds: [fixtureValue(ids[1])] },
     ]
     const original = structuredClone(expanded)
     expect(
@@ -317,7 +318,7 @@ describe('current document validation', () => {
     expect(validateCanvasDocument(expanded).document.ui.groups).toEqual(expanded.ui.groups)
     expect(expanded).toEqual(original)
     for (const groups of [
-      [...expanded.ui.groups, { id: 'third', name: 'Other', nodeIds: [ids[0]] }],
+      [...expanded.ui.groups, { id: 'third', name: 'Other', nodeIds: [fixtureValue(ids[0])] }],
       [{ id: 'first', name: 'Area', nodeIds: ['missing'] }],
       [expanded.ui.groups[0], { ...expanded.ui.groups[1], id: 'first' }],
     ])

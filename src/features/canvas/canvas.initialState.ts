@@ -190,11 +190,13 @@ export const initialEdges: Edge[] = [
   },
 ]
 
-/** Explicit power supply for the starter line; endpoint policies are seeded normally. */
-export const initialConfiguration: NetworkConfiguration = {
-  version: 1,
-  ports: Object.fromEntries(
-    ['node-1', 'node-2', 'node-3'].map(nodeId => [
+/** Create explicit unlimited power policies for built-in example machines.
+ * @param nodeIds - Starter machines to connect to the document bus.
+ * @returns Port policies keyed by the machine and its fixed power port.
+ */
+export function starterPowerPorts(...nodeIds: string[]): NetworkConfiguration['ports'] {
+  return Object.fromEntries(
+    nodeIds.map(nodeId => [
       portKey(nodeId, 'utility-gt_energy'),
       {
         scopeId: 'document',
@@ -203,6 +205,12 @@ export const initialConfiguration: NetworkConfiguration = {
         boundary: { kind: 'source' as const, capacity: null },
       },
     ]),
-  ),
+  )
+}
+
+/** Explicit power supply for the starter line; endpoint policies are seeded normally. */
+export const initialConfiguration: NetworkConfiguration = {
+  version: 1,
+  ports: starterPowerPorts('node-1', 'node-2', 'node-3'),
   machines: {},
 }

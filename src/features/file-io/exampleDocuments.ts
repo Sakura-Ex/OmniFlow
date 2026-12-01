@@ -8,10 +8,10 @@ import {
   initialEdges,
   initialEnvironment,
   initialNodes,
+  starterPowerPorts,
 } from '@/features/canvas/canvas.initialState'
 import { normalizeGraph } from '@/features/canvas/graphDocument'
 import { configureEndpointPorts } from '@/features/calculation/endpointConfiguration'
-import { portKey } from '@/common/utils/portAddress'
 import { validateCanvasDocument, type ParsedCanvasDocument } from './canvasDocument'
 import { createBlankDocument } from './createBlankDocument'
 
@@ -81,8 +81,7 @@ export function createExampleDocument(id: string): ParsedCanvasDocument {
         targetHandle: 'endpoint:0',
       },
     ]
-    const powerKey = portKey('node-2', 'utility-gt_energy')
-    configuration.ports = { [powerKey]: configuration.ports[powerKey] }
+    configuration.ports = starterPowerPorts('node-2')
   }
   const graph = normalizeGraph(nodes, edges, {})
   configuration = graph.nodes.reduce(
