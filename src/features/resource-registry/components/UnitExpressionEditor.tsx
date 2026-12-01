@@ -73,7 +73,7 @@ export function UnitExpressionEditor(props: UnitExpressionEditorProps) {
   const { t } = useTranslation()
   const { expression, amount, onChange, displayExpression, onDisplayChange } = props
   const snapshot = useSettingsStore(s => s.units)
-  const units = useMemo(() => new UnitSystem(snapshot), [snapshot])
+  const units = useMemo(() => UnitSystem.from(snapshot), [snapshot])
   const popoverId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
   const [draft, setDraft] = useState<UnitExpression>(expression)

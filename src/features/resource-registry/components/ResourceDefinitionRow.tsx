@@ -1,22 +1,19 @@
-import { buildResourceId, isResourceCategory, parseResourceId } from '@/common/utils/resourceId'
 import { useTranslation } from '@/common/i18n'
-import { categoryDisplayName } from '@/common/i18n/resourceLabels'
 import { Icon } from '@/common/components/Icon'
 import { classNames } from '@/common/components/classNames'
-import { useGlobalResourceTable } from '@/features/resource-registry/registry.store'
-import { legacyUnit } from '@/common/units/defaults'
 import type { UnitExpression } from '@/common/types/units'
-import { defaultResourceUnit } from '@/common/units/defaults'
-import { UnitExpressionEditor } from './UnitExpressionEditor'
+import {
+  ResourceCategoryField,
+  ResourceIdField,
+  ResourceUnitField,
+} from './ResourceDefinitionFields'
 import { Combobox } from '@/common/components/Combobox'
 import type { TimeBase } from '@/common/types/resource'
 import type { ColumnDef } from './ResourceDefinitionRow.config'
 import { TIME_BASE_OPTIONS } from './ResourceDefinitionRow.config'
 import styles from './ResourceDefinitionRow.module.css'
 import { useState, type CSSProperties } from 'react'
-import { useSettingsStore } from '@/features/settings/settings.store'
-import { UnitSystem } from '@/common/units/UnitSystem'
-import { formatPreviewRate } from '../registry.units'
+import { useResourceDefinitionUnits } from './useResourceDefinitionUnits'
 
 /**
  *
@@ -67,80 +64,34 @@ export interface ResourceDefinitionRowProps {
 
 /**
  * Renders a single row in a resource definition table.
- * Each column is rendered based on its `col.id`:
- *  - `id` / `amount` / `time_base` / `category` / `probability` – editable inputs or selects.
- *  - `routing` / `io_toggle` – toggle buttons.
- *  - `delete` – a remove button.
- *  - `preview_rate` / `label` / `spacer` – read-only display.
- *
- * @param root0
- * @param root0.item
- * @param root0.index
- * @param root0.columns
- * @param root0.onUpdate
- * @param root0.onRemove
- * @param root0.onToggleRouting
- * @param root0.onIoTToggle
- * @param root0.previewRate
- * @param root0.unitSuffix
- * @param root0.suggestions
- * @param root0.categoryOptions
- * @param root0.routingLocked
- * @param root0.amountLocked
- * @param root0.canDelete
- * @param root0.rowLabel
- * @param root0.categoryLocked
- * @param root0.idLocked
- * @param root0.timeBaseLocked
- * @param root0.probabilityLocked
- * @param root0.ioToggleLocked
+ * @param props - Resource data, visible columns and the owning editor's actions.
  * @returns Rendered JSX for the resource definition row.
  */
-export function ResourceDefinitionRow({
-  item,
-  index,
-  columns,
-  onUpdate,
-  onRemove,
-  onToggleRouting,
-  onIoTToggle,
-  previewRate,
-  unitSuffix,
-  suggestions,
-  categoryOptions,
-  routingLocked,
-  amountLocked,
-  canDelete,
-  rowLabel,
-  categoryLocked,
-  idLocked,
-  timeBaseLocked,
-  probabilityLocked,
-  ioToggleLocked,
-}: ResourceDefinitionRowProps) {
-  const { t } = useTranslation()
-  const categoryDefinitions = useGlobalResourceTable(s => s.categories)
-  const unitOverrides = useGlobalResourceTable(s => s.overrides)
-  // Draft category text stays editable; invalid identities must not resolve another resource's units.
-  const category = item.category ?? 'item'
-  const validCategory = isResourceCategory(category)
-  const declaredLabel = validCategory
-    ? (unitOverrides[buildResourceId(category, item.id ?? '')]?.unit_override ??
-      categoryDefinitions[category]?.base_unit)
-    : undefined
-  const expression =
-    item.unit ??
-    (declaredLabel
-      ? legacyUnit(declaredLabel)
-      : validCategory
-        ? defaultResourceUnit(category, item.id ?? '')
-        : [])
-  const environment = useSettingsStore(state => state.units)
-  const rateText = formatPreviewRate(
+export function ResourceDefinitionRow(props: ResourceDefinitionRowProps) {
+  const {
+    item,
+    index,
+    columns,
+    onUpdate,
+    onRemove,
+    onToggleRouting,
+    onIoTToggle,
     previewRate,
-    item.displayUnit ?? expression,
-    new UnitSystem(environment),
-  )
+    unitSuffix,
+    suggestions,
+    categoryOptions,
+    routingLocked,
+    amountLocked,
+    canDelete,
+    rowLabel,
+    categoryLocked,
+    idLocked,
+    timeBaseLocked,
+    probabilityLocked,
+    ioToggleLocked,
+  } = props
+  const { t } = useTranslation()
+  const { validCategory, expression, rateText } = useResourceDefinitionUnits(item, previewRate)
   const gridTemplate = columns.map(c => c.width ?? 'auto').join(' ')
   const [expanded, setExpanded] = useState(false)
   const advancedColumns = columns.filter(column => column.id === 'probability')
@@ -156,31 +107,20 @@ export function ResourceDefinitionRow({
     switch (col.id) {
       case 'id':
         return (
-          <Combobox
-            key={col.id}
-            aria-label={t('editor.resourceId')}
-            placeholder={t('editor.resourceId')}
-            value={item.id ?? ''}
-            disabled={idLocked}
-            allowCustom
-            options={(suggestions ?? []).map(value => ({ value, label: value }))}
-            onChange={value => onUpdate(index, { id: value })}
-            onSelect={value => onUpdate(index, { ...parseResourceId(value) })}
+          <ResourceIdField
+            id={item.id}
+            locked={idLocked}
+            suggestions={suggestions}
+            update={patch => onUpdate(index, patch)}
           />
         )
 
       case 'unit':
-        if (!validCategory)
-          return (
-            <span key={col.id} role="alert">
-              Category must not contain ':'
-            </span>
-          )
         return (
-          <UnitExpressionEditor
-            key={col.id}
+          <ResourceUnitField
+            validCategory={validCategory}
             expression={expression}
-            amount={item.amount ?? 0}
+            amount={item.amount}
             displayExpression={item.displayUnit}
             onDisplayChange={displayUnit => onUpdate(index, { displayUnit })}
             onChange={(unit, amount) => onUpdate(index, { unit, amount })}
@@ -216,15 +156,10 @@ export function ResourceDefinitionRow({
 
       case 'category':
         return (
-          <Combobox
-            key={col.id}
-            aria-label={t('editor.category')}
-            value={item.category ?? ''}
-            disabled={categoryLocked}
-            options={(categoryOptions ?? []).map(option => ({
-              value: option.id,
-              label: categoryDisplayName(option.id, option.displayName),
-            }))}
+          <ResourceCategoryField
+            category={item.category}
+            locked={categoryLocked}
+            options={categoryOptions}
             onChange={value => onUpdate(index, { category: value })}
           />
         )

@@ -153,12 +153,13 @@ it.each([
 })
 
 it('switches between input and display unit controls in the resource row', () => {
+  const update = vi.fn()
   mount(
     <ResourceDefinitionRow
       item={{ category: 'item', id: 'ore', amount: 2 }}
-      index={0}
+      index={2}
       columns={RECIPE_INPUT_COLUMNS}
-      onUpdate={() => {}}
+      onUpdate={update}
       onRemove={() => {}}
     />,
   )
@@ -174,6 +175,13 @@ it('switches between input and display unit controls in the resource row', () =>
   expect(input.getAttribute('aria-pressed')).toBe('false')
   expect(display.getAttribute('aria-pressed')).toBe('true')
   expect(button(t('editor.applyDisplayUnit')).disabled).toBe(false)
+  click(button(t('editor.applyDisplayUnit')))
+  expect(update).toHaveBeenCalledExactlyOnceWith(2, {
+    displayUnit: [
+      { baseUnitId: 'item', exponent: 1 },
+      { baseUnitId: 's', exponent: -1 },
+    ],
+  })
 })
 
 it.each(['overrides', 'usedResources'] as const)(
