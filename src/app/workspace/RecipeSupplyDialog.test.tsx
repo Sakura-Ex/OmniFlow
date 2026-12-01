@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, expect, it, vi } from 'vitest'
+import { fixtureValue } from '../../../fixtures/assertions'
 import { act } from 'react'
 import {
   button,
@@ -208,7 +209,7 @@ it('filters exact candidates, previews without writes and applies one connected 
     'out',
   )
   expect(onInstantiate).toHaveBeenCalledOnce()
-  expect(onInstantiate.mock.calls[0]![0].edges).toHaveLength(1)
+  expect(fixtureValue(onInstantiate.mock.calls[0])[0].edges).toHaveLength(1)
 })
 it('requires a choice for ambiguous output ports and rejects empty previews', async () => {
   vi.mocked(previewRecipeSupply).mockReturnValue(preview(['first', 'second']))
@@ -355,7 +356,7 @@ it.each(['resolve', 'reject'] as const)(
 )
 it('renders preview quantity units without exposing generated identities', async () => {
   const planned = preview(),
-    node = planned.plan.nodes[0]!
+    node = fixtureValue(planned.plan.nodes[0])
   node.id = 'generated-node-id-that-should-not-be-visible'
   node.data.outputs = [
     {

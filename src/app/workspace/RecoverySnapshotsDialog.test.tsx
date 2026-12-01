@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { fixtureValue } from '../../../fixtures/assertions'
 import { act } from 'react'
 import {
   button,
@@ -132,8 +133,8 @@ it('backs up committed inputs before applying the selected recovery exactly once
     expect.objectContaining({ reason: 'before_restore', revision: 0, document: current }),
   )
   expect(onApply).toHaveBeenCalledExactlyOnceWith(source.document)
-  expect(vi.mocked(saveDocumentRecovery).mock.invocationCallOrder[0]!).toBeLessThan(
-    onApply.mock.invocationCallOrder[0]!,
+  expect(fixtureValue(vi.mocked(saveDocumentRecovery).mock.invocationCallOrder[0])).toBeLessThan(
+    fixtureValue(onApply.mock.invocationCallOrder[0]),
   )
   expect(getDocumentRecovery).toHaveBeenCalledTimes(2)
 })
@@ -194,7 +195,7 @@ it('re-enters draft arbitration after storage and re-reads after delayed accepta
   click(button('recovery.restore'))
   await eventually(() => expect(pending).toBeTypeOf('function'))
   source = { ...source, revision: 4 }
-  act(() => pending!())
+  act(() => fixtureValue(pending)())
   await eventually(() =>
     expect(required('[role=alert]').textContent).toContain('recovery.sourceChanged'),
   )
@@ -316,7 +317,7 @@ it('settles cancellation after backup and rejects replacement during the initial
     })
   click(button('recovery.restore'))
   await eventually(() => expect(cancelled).toBeTypeOf('function'))
-  act(() => cancelled!())
+  act(() => fixtureValue(cancelled)())
   await eventually(() => expect(onClose).toHaveBeenCalledOnce())
   expect(onApply).not.toHaveBeenCalled()
   expect(saveDocumentRecovery).toHaveBeenCalledOnce()
@@ -329,7 +330,7 @@ it('settles cancellation after backup and rejects replacement during the initial
   })
   click(button('recovery.restore'))
   identity = Symbol('replacement')
-  act(() => pending!())
+  act(() => fixtureValue(pending)())
   await eventually(() => expect(button('recovery.restore').disabled).toBe(false))
   expect(saveDocumentRecovery).not.toHaveBeenCalled()
   expect(onApply).not.toHaveBeenCalled()

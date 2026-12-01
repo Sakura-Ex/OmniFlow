@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { fixtureValue } from '../../../fixtures/assertions'
 import { act } from 'react'
 import {
   button,
@@ -110,7 +111,7 @@ it.each(['close', 'escape'] as const)(
     for (const select of document.querySelectorAll('select')) change(select, snapshot.id)
     click(button('scenario.calculate'))
     expect(requestCalculation).toHaveBeenCalledOnce()
-    const signal = vi.mocked(requestCalculation).mock.calls[0]![1].signal
+    const signal = fixtureValue(vi.mocked(requestCalculation).mock.calls[0])[1].signal
     expect(signal).toBeDefined()
     expect(signal.aborted).toBe(false)
     expect(button('common.close').disabled).toBe(false)
@@ -167,7 +168,7 @@ it('arbitrates applying a selected snapshot through the same draft guard', async
   vi.mocked(listScenarioSnapshots).mockResolvedValue({ snapshots: [snapshot], issues: [] })
   render()
   await eventually(() => expect(document.querySelectorAll('option')).toHaveLength(4))
-  change(document.querySelectorAll('select')[1]!, snapshot.id)
+  change(fixtureValue(document.querySelectorAll('select')[1]), snapshot.id)
   guard.register({
     dirty: true,
     /**

@@ -74,11 +74,6 @@
       "count": 11
     }
   },
-  "src/app/workspace/LocalDocumentsDialog.test.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 5
-    }
-  },
   "src/app/workspace/NetworkDiagnostics.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
@@ -100,26 +95,6 @@
     }
   },
   "src/app/workspace/RecipeEditorSurface.test.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    }
-  },
-  "src/app/workspace/RecipeSupplyDialog.test.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    }
-  },
-  "src/app/workspace/RecoverySnapshotsDialog.test.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 5
-    }
-  },
-  "src/app/workspace/ScenarioDialog.test.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    }
-  },
-  "src/app/workspace/WorkspaceBrowser.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
     }

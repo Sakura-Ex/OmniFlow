@@ -264,10 +264,9 @@ it('retains tab and library state across hiding and generation changes, resettin
   click(choice)
   const text = required<HTMLTextAreaElement>('textarea[rows="7"]')
   act(() => {
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(
-      text,
-      'draft',
-    )
+    const value = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')
+    if (!value?.set) throw new Error('Expected the native textarea value setter')
+    value.set.call(text, 'draft')
     text.dispatchEvent(new Event('input', { bubbles: true }))
   })
   const before = useCanvasStore.getState()

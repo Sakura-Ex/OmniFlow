@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { assert, afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { fixtureValue } from '../../../fixtures/assertions'
 import { act } from 'react'
 import {
   button,
@@ -85,7 +86,7 @@ beforeEach(() => {
   vi.mocked(listLocalDocuments).mockReset().mockResolvedValue({ records, issues: [] })
   vi.mocked(hideLocalDocumentFromRecent)
     .mockReset()
-    .mockResolvedValue({ ...records[0]!, openedAt: null })
+    .mockResolvedValue({ ...fixtureValue(records[0]), openedAt: null })
   onSaveAs.mockReset().mockResolvedValue(undefined)
   onOpen.mockReset().mockResolvedValue(true)
 })
@@ -156,7 +157,7 @@ it('orders recent identities and preserves failed removal for retry', async () =
   click(button('localDocument.removeRecent'))
   await eventually(() => expect(options()).toEqual(['', 'first']))
   expect(hideLocalDocumentFromRecent).toHaveBeenLastCalledWith('second')
-  expect(records[1]!.openedAt).not.toBeNull()
+  expect(fixtureValue(records[1]).openedAt).not.toBeNull()
   expect(onOpen).not.toHaveBeenCalled()
   expect(onClose).not.toHaveBeenCalled()
 })
@@ -182,7 +183,8 @@ it('blocks duplicate/open cancel while busy and ignores completion after real un
   void act(() => required('dialog').dispatchEvent(new Event('cancel', { cancelable: true })))
   expect(onOpen).toHaveBeenCalledOnce()
   expect(onClose).not.toHaveBeenCalled()
-  const signal = onOpen.mock.calls[0]![1]!
+  const [, signal] = fixtureValue(onOpen.mock.calls[0])
+  assert.isDefined(signal)
   const close = vi.spyOn(HTMLDialogElement.prototype, 'close').mockImplementation(function (
     this: HTMLDialogElement,
   ) {
@@ -206,7 +208,7 @@ it('distinguishes read failure and damaged records from an empty library', async
   await eventually(() => expect(required('[role=alert]').textContent).toBe('read failed'))
   expect(document.body.textContent).not.toContain('localDocument.empty')
   vi.mocked(listLocalDocuments).mockResolvedValueOnce({
-    records: [records[1]!],
+    records: [fixtureValue(records[1])],
     issues: [{ id: 'broken', message: 'bad format' }],
   })
   click(button('localDocument.refresh'))
