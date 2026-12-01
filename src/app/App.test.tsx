@@ -191,11 +191,14 @@ it('toggles the actual sidebars from Layout and persists their visibility', () =
   expect(required('[data-workspace-properties]')).toBe(properties)
 })
 
-it('opens Settings and changes the rendered theme while preserving the dialog and import input', () => {
+it('opens Settings and changes the rendered theme while preserving the dialog and import input', async () => {
   app = mount(<App />)
   const input = importInput()
   const settingsTrigger = required<HTMLElement>('#canvas-menu-trigger-settings')
   click(settingsTrigger)
+  await eventually(() =>
+    expect(required<HTMLDialogElement>('#application-settings').open).toBe(true),
+  )
   const settings = required<HTMLDialogElement>('#application-settings')
   expect(settingsTrigger.getAttribute('aria-controls')).toBe(settings.id)
   expect(settings.open).toBe(true)

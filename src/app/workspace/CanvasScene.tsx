@@ -1,5 +1,11 @@
-import type { ComponentProps } from 'react'
-import ReactFlow, { Background, BackgroundVariant, type Edge, type ReactFlowProps } from 'reactflow'
+import { useCallback, useRef, type ComponentProps } from 'react'
+import ReactFlow, {
+  Background,
+  BackgroundVariant,
+  type Edge,
+  type NodeChange,
+  type ReactFlowProps,
+} from 'reactflow'
 import type { GraphNode } from '@/common/types/graphNode'
 import {
   PlanningEditorProvider,
@@ -23,7 +29,6 @@ type CanvasSceneProps = Required<
     ReactFlowProps,
     | 'onNodesChange'
     | 'onEdgesChange'
-    | 'onNodeDragStart'
     | 'onConnect'
     | 'isValidConnection'
     | 'onEdgeDoubleClick'
@@ -33,6 +38,8 @@ type CanvasSceneProps = Required<
   nodes: GraphNode[]
   edges: Edge[]
   groups: NodeGroup[]
+  /** Record history before the first position change of a drag. */
+  takeDragSnapshot: () => void
   /** Handle a click on empty canvas space. */
   onCanvasClick: () => void
   networkInspector: ComponentProps<typeof NetworkInspectorProvider>['value']
@@ -55,12 +62,37 @@ const defaultEdgeOptions = {
 }
 const fitViewOptions = { padding: 0.2 }
 const proOptions = { hideAttribution: true }
+const connectionLineStyle = { stroke: 'var(--edge-default)', strokeWidth: 2 }
 
 /** Compose the renderer and feature contexts using application-owned graph and editing capabilities.
  * @param props - Current graph, bound editor actions and renderer lifecycle callbacks.
  * @returns The canvas subtree, sharing the application's existing owner lifetimes.
  */
 export function CanvasScene(props: CanvasSceneProps) {
+  const { onNodesChange, takeDragSnapshot } = props
+  const recordedDrag = useRef(false)
+  /** Start a gesture without creating an undo entry for a press and release. */
+  const beginDrag = useCallback(() => {
+    recordedDrag.current = false
+  }, [])
+  /**
+   * React Flow emits dragging positions only after an actual coordinate change.
+   * Record the first such batch before forwarding it to the document owner.
+   * @param changes - The renderer's current change batch.
+   */
+  const changeNodes = useCallback(
+    (changes: NodeChange[]) => {
+      if (
+        !recordedDrag.current &&
+        changes.some(change => change.type === 'position' && change.dragging && change.position)
+      ) {
+        takeDragSnapshot()
+        recordedDrag.current = true
+      }
+      onNodesChange(changes)
+    },
+    [onNodesChange, takeDragSnapshot],
+  )
   return (
     <NetworkInspectorProvider value={props.networkInspector}>
       <PlanningEditorProvider value={props.planning}>
@@ -73,18 +105,19 @@ export function CanvasScene(props: CanvasSceneProps) {
                     deleteKeyCode={null}
                     nodes={props.nodes}
                     edges={props.edges}
-                    onNodesChange={props.onNodesChange}
+                    onNodesChange={changeNodes}
                     onEdgesChange={props.onEdgesChange}
                     minZoom={0.08}
                     maxZoom={1.35}
-                    onNodeDragStart={props.onNodeDragStart}
+                    onNodeDragStart={beginDrag}
+                    onSelectionDragStart={beginDrag}
                     onConnect={props.onConnect}
                     isValidConnection={props.isValidConnection}
                     onEdgeDoubleClick={props.onEdgeDoubleClick}
                     onPaneClick={props.onCanvasClick}
                     onNodeClick={props.onCanvasClick}
                     defaultEdgeOptions={defaultEdgeOptions}
-                    connectionLineStyle={{ stroke: 'var(--edge-default)', strokeWidth: 2 }}
+                    connectionLineStyle={connectionLineStyle}
                     nodeTypes={nodeTypes}
                     edgeTypes={edgeTypes}
                     onInit={props.onInit}
