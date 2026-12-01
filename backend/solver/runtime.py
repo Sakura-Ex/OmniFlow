@@ -9,7 +9,7 @@ from collections.abc import Callable
 
 from pydantic import BaseModel, ValidationError
 from .schema import LPRequest, LPResponse, Diagnostic, Timings, Identifier, Index, SolverOptions, Status
-from .service import SolverLimits, _invalid_request, _solve_validated
+from .policy import SolverLimits, invalid_request
 
 logger = logging.getLogger(__name__)
 
@@ -39,14 +39,14 @@ class SolverRuntime:
     """Use a finite queue and dedicated worker slots; timeouts never free running slots."""
 
     def __init__(self, *, workers: int = 2, queue_size: int = 8,
-                 limits: SolverLimits | None = None, solver: Callable = _solve_validated):
+                 limits: SolverLimits | None = None, solver: Callable | None = None):
         """Configure capacity for the asynchronous queue and dedicated thread pool.
 
         Args:
             workers: Positive number of worker slots.
             queue_size: Extra requests that may wait beyond the worker slots.
             limits: Optional server-owned model and time limits.
-            solver: Synchronous callable accepting a validated request and remaining limits.
+            solver: Optional synchronous solver override accepting a validated request and remaining limits.
 
         Raises:
             ValueError: If workers is below one or queue_size is negative.
@@ -234,14 +234,23 @@ class SolverRuntime:
         try:
             request = LPRequest.model_validate(job.payload)
         except ValidationError as error:
-            return _invalid_request(error, started=validation_started)
+            return invalid_request(error, started=validation_started)
         remaining_ms = (job.deadline - perf_counter()) * 1000
         if remaining_ms <= 0:
             return self.outcome(job.request, "request_budget_exhausted", job.started, job.queue_ms)
         if request.solver_options.time_limit_ms > self.limits.max_time_limit_ms:
             return self.outcome(job.request, "time_limit_exceeded", job.started, job.queue_ms, "invalid_model")
+        solver = self.solver
+        if solver is None:
+            # Load native dependencies in the admitted worker and charge the import to its deadline.
+            from .service import _solve_validated
+
+            solver = _solve_validated
+            remaining_ms = (job.deadline - perf_counter()) * 1000
+            if remaining_ms <= 0:
+                return self.outcome(job.request, "request_budget_exhausted", job.started, job.queue_ms)
         request.solver_options.time_limit_ms = remaining_ms
-        return self.solver(request, limits=self.limits)
+        return solver(request, limits=self.limits)
 
     async def close(self) -> None:
         """Reject queued work and await genuine completion before releasing the executor."""

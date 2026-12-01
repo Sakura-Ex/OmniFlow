@@ -3,6 +3,7 @@ import { fixtureValue } from '../../../fixtures/assertions'
 import models from '../../../fixtures/diagnostics/models.json'
 import { requestCalculation } from './calculationTransport'
 import responses from '../../../fixtures/diagnostics/responses.json'
+import runtimeFailure from '../../../fixtures/lp/runtime-failure.json'
 import { LPRequestSchema, LPResponseSchema } from '@/common/types/lp'
 
 /**
@@ -53,6 +54,36 @@ afterEach(() => {
 })
 
 describe('calculation HTTP lifetime', () => {
+  it.each([true, false])(
+    'binds a sanitized HTTP 500 diagnostic to the submitted identity (matching: %s)',
+    async matching => {
+      const { request_id, document_revision, compiler_fingerprint } = runtimeFailure
+      const model = LPRequestSchema.parse({
+        ...request(request_id),
+        document_revision,
+        compiler_fingerprint,
+      })
+      const body = {
+        ...runtimeFailure,
+        compiler_fingerprint: matching ? compiler_fingerprint : 'different-model',
+      }
+      const send = vi.fn<typeof fetch>().mockResolvedValue(Response.json(body, { status: 500 }))
+      const result = requestCalculation(model, {
+        backendUrl,
+        signal: new AbortController().signal,
+        fetch: send,
+      })
+      if (matching) {
+        await expect(result).resolves.toEqual(runtimeFailure)
+        expect(send).toHaveBeenCalledTimes(1)
+      } else {
+        await expect(result).rejects.toThrow(
+          'Calculation response identity does not match the requested document',
+        )
+      }
+    },
+  )
+
   it.each(['headers', 'body'] as const)(
     'binds evidence to submitted values while awaiting %s',
     async phase => {

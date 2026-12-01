@@ -7,7 +7,73 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from starlette.exceptions import HTTPException
 from backend.main import app
-from backend.solver import LPResponse
+from backend.solver import LPRequest, LPResponse
+
+
+@pytest.fixture
+def crashing_runtime(client, monkeypatch):
+    """Make an exception escape the runtime through the real HTTP routes."""
+    class CrashingRuntime:
+        """Stand in for a runtime that fails before returning an outcome."""
+
+        async def submit(self, payload, *, started):
+            """Raise an exception with text that must stay out of the wire response."""
+            raise RuntimeError("private runtime detail")
+
+    monkeypatch.setattr(app.state, "solver_runtime", CrashingRuntime())
+
+
+@pytest.mark.parametrize("route", ["/api/calculate", "/api/debug"])
+def test_unexpected_runtime_error_echoes_admission_identity(
+    client, production_graph, crashing_runtime, route, caplog,
+):
+    """A legal request can bind the sanitized HTTP 500 to its submitted model."""
+    request = LPRequest.model_validate(production_graph)
+    response = client.post(route, json=production_graph)
+    assert response.status_code == 500
+    result = LPResponse.model_validate(response.json())
+    assert (result.request_id, result.document_revision, result.compiler_fingerprint) == (
+        request.request_id, request.document_revision, request.compiler_fingerprint,
+    )
+    actual = response.json()
+    assert actual["timings"]["total_ms"] >= 0
+    actual["timings"]["total_ms"] = 0
+    fixture = Path(__file__).parents[2] / "fixtures/lp/runtime-failure.json"
+    assert actual == json.loads(fixture.read_text(encoding="utf-8"))
+    assert "private runtime detail" not in response.text
+    assert any(
+        record.getMessage() == f"Calculation request failed request_id={request.request_id}"
+        and record.exc_info
+        and isinstance(record.exc_info[1], RuntimeError)
+        for record in caplog.records
+    )
+
+
+@pytest.mark.parametrize("field, value", [
+    ("request_id", ""), ("request_id", "\ud800"), ("request_id", "x" * 201),
+    ("document_revision", "1"), ("document_revision", True),
+    ("document_revision", 9_007_199_254_740_992),
+    ("compiler_fingerprint", {"private": "fingerprint"}), ("compiler_fingerprint", "x" * 201),
+])
+def test_unexpected_runtime_error_does_not_echo_invalid_identity(
+    client, production_graph, crashing_runtime, field, value, caplog,
+):
+    """An invalid identity remains anonymous as a whole, even during a runtime crash."""
+    production_graph[field] = value
+    response = client.post(
+        "/api/calculate", content=json.dumps(production_graph), headers={"content-type": "application/json"},
+    )
+    assert response.status_code == 500
+    result = LPResponse.model_validate(response.json())
+    assert result.request_id is result.document_revision is result.compiler_fingerprint is None
+    assert [item.code for item in result.diagnostics] == ["request_execution_error"]
+    assert "private" not in response.text
+    assert any(
+        record.getMessage() == "Calculation request failed request_id=None"
+        and record.exc_info
+        and isinstance(record.exc_info[1], RuntimeError)
+        for record in caplog.records
+    )
 
 
 @pytest.mark.parametrize("route", ["/api/calculate", "/api/debug"])

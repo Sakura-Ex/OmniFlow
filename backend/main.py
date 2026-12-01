@@ -9,10 +9,11 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
+from pydantic import ValidationError
 from starlette.exceptions import HTTPException
 
 from backend.solver import LPResponse
-from backend.solver.runtime import SolverRuntime
+from backend.solver.runtime import AdmissionIdentity, SolverRuntime
 from backend.solver.schema import Diagnostic, Timings, Identifier
 from backend.http_policy import BodyLimitMiddleware, allowed_origins
 
@@ -134,10 +135,16 @@ async def run_calculation(payload: dict, request: Request) -> JSONResponse:
     try:
         result, status = await request.app.state.solver_runtime.submit(payload, started=request.state.started)
     except Exception:
-        request_id = payload.get("request_id")
-        logger.exception("Calculation request failed request_id=%s", request_id if isinstance(request_id, str) and len(request_id) <= 200 else None)
+        try:
+            identity = AdmissionIdentity.model_validate(payload)
+        except ValidationError:
+            identity = None
+        request_id = identity.request_id if identity is not None else None
+        logger.exception("Calculation request failed request_id=%s", request_id)
         result = LPResponse(
-            request_id=None, document_revision=None, compiler_fingerprint=None,
+            request_id=request_id,
+            document_revision=identity.document_revision if identity else None,
+            compiler_fingerprint=identity.compiler_fingerprint if identity else None,
             status="solver_error", solution=None, objective_results=[], model_stats=None,
             diagnostics=[Diagnostic(code="request_execution_error", message="The calculation service failed to execute")],
             timings=Timings(queue_ms=0, solve_ms=0, total_ms=(perf_counter() - request.state.started) * 1000),
