@@ -495,7 +495,7 @@ describe('gate decisions and fail-closed execution', () => {
     const root = project()
     write(root, 'artifacts/coverage-gate/latest/summary.json', '{"status":"pass"}')
     write(root, 'artifacts/coverage-gate/latest/coverage/coverage-final.json', '{}')
-    const result = runCoverageGate({ root })
+    const result = runCoverageGate({ root, base: 'HEAD' })
     expect(result.status).toBe('tool-error')
     expect(result.error).toMatch(/process failed/)
     const output = path.join(root, 'artifacts/coverage-gate/latest')
@@ -521,6 +521,7 @@ describe('gate decisions and fail-closed execution', () => {
     enableFormatting(root)
     const original = 'export function choose(value:boolean){if(value)return 1;return 2;}\n'
     commitSource(root, original)
+    const base = git(root, 'rev-parse', 'HEAD')
     const current = await formatted(original)
     write(root, 'src/common/utils/example.ts', current)
     write(
@@ -528,13 +529,15 @@ describe('gate decisions and fail-closed execution', () => {
       'src/common/utils/example.test.ts',
       `import { expect, it } from 'vitest'\nimport { choose } from './example'\nit('positive case', () => { expect(choose(true)).toBe(1) })\n`,
     )
-    const formatOnly = runCoverageGate({ root })
+    const formatOnly = runCoverageGate({ root, base })
     expect(formatOnly.error).toBeUndefined()
-    expect(formatOnly.status).toBe('pass')
+    expect(formatOnly.status, JSON.stringify(formatOnly.violations)).toBe('pass')
+    expect(formatOnly.base).toBe(base)
     expect(formatOnly.coreDiff.branches.pct).toBeNull()
     expect(formatOnly.overall.branches.covered).toBeLessThan(formatOnly.overall.branches.total)
     const formatChange = formatOnly.changes['src/common/utils/example.ts']
     expect(formatChange.lines).toEqual([])
+    expect(formatChange.comparison.mode).toBe('prettier')
     expect(formatChange.comparison.currentSha256).toBe(
       formatOnly.inputs['src/common/utils/example.ts'],
     )
@@ -543,19 +546,26 @@ describe('gate decisions and fail-closed execution', () => {
       fs.readFileSync(path.join(root, 'artifacts/coverage-gate/latest/summary.json'), 'utf8'),
     )
     expect(saved.changes['src/common/utils/example.ts'].comparison).toEqual(formatChange.comparison)
-    const semanticResults = []
-    for (const [from, to] of [
-      ['return 2', 'return 3'],
-      ['if (value)', 'if (value === true)'],
-    ]) {
-      write(root, 'src/common/utils/example.ts', current.replace(from, to))
-      const semantic = runCoverageGate({ root })
-      expect(semantic.error).toBeUndefined()
-      expect(semantic.status).toBe('fail')
-      expect(semantic.violations).toContainEqual(expect.objectContaining({ rule: 'core-diff' }))
-      semanticResults.push(semantic)
+    write(root, 'src/common/utils/example.ts', current.replace('return 2', 'return 3'))
+    const semantic = runCoverageGate({ root, base })
+    expect(semantic.error).toBeUndefined()
+    expect(semantic.status).toBe('fail')
+    expect(semantic.violations).toContainEqual(expect.objectContaining({ rule: 'core-diff' }))
+
+    write(root, 'src/common/utils/example.ts', current.replace('if (value)', 'if (value === true)'))
+    git(root, 'add', '.')
+    git(root, 'commit', '-qm', 'semantic coverage change')
+
+    const previousBaseRef = process.env.COVERAGE_BASE_REF
+    let result: ReturnType<typeof runCoverageGate>
+    try {
+      process.env.COVERAGE_BASE_REF = base
+      result = runCoverageGate({ root })
+    } finally {
+      if (previousBaseRef === undefined) delete process.env.COVERAGE_BASE_REF
+      else process.env.COVERAGE_BASE_REF = previousBaseRef
     }
-    const result = semanticResults[semanticResults.length - 1]
+    expect(result.base).toBe(base)
     const evidenceParent = path.join(repository, 'artifacts/coverage-gate')
     fs.mkdirSync(evidenceParent, { recursive: true })
     fs.cpSync(

@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { expect, it } from 'vitest'
 
@@ -12,6 +13,9 @@ const harness = fileURLToPath(new URL('./start-launcher.ps1', import.meta.url))
 const launcher = fileURLToPath(new URL('../../scripts/launch.mjs', import.meta.url))
 const frontend = new URL('../../scripts/start-frontend.mjs', import.meta.url)
 const installedVite = fileURLToPath(new URL('../../node_modules/vite', import.meta.url))
+const fixtureTitle = '<title>OmniFlow</title>'
+const frontendTimeout = 10_000
+const shutdownTimeout = 5_000
 
 const cases = [
   { scenario: 'normal', code: 0, commands: ['-m backend.launcher --check'] },
@@ -90,7 +94,7 @@ it('rejects an occupied port without stopping its existing service', async () =>
   }
 })
 
-/** Launch the production frontend fixture, return its HTML/output, and stop it. */
+/** Launch the production frontend fixture, fetch its built asset, and stop it. */
 async function runFrontend(project: string, expanded: string) {
   const socket = createServer().listen(0, '127.0.0.1')
   await once(socket, 'listening')
@@ -98,43 +102,95 @@ async function runFrontend(project: string, expanded: string) {
   await new Promise<void>(resolve => socket.close(() => resolve()))
   if (!address || typeof address === 'string') throw new Error('Expected a TCP listener')
   const { port } = address
+  const url = new URL(`http://127.0.0.1:${port}/`)
   const child = spawn(process.execPath, ['scripts/start-frontend.mjs', String(port)], {
     cwd: project,
     env: { ...process.env, LAUNCHER_TEST_INPUT: expanded },
     stdio: ['ignore', 'pipe', 'pipe'],
     windowsHide: true,
   })
-  const done = once(child, 'exit')
+  const done = new Promise<void>(resolve => child.once('close', () => resolve()))
+  let spawnError: Error | undefined
   let output = ''
   let errors = ''
+  child.on('error', error => {
+    spawnError = error
+  })
+  child.stdout.on('data', data => (output += String(data)))
   child.stderr.on('data', data => (errors += String(data)))
+  const deadline = AbortSignal.timeout(frontendTimeout)
+  let result: { entry: string; js: string } | Error
   try {
-    const url = await new Promise<string>((resolve, reject) => {
-      const timeout = setTimeout(() => reject(new Error(output + errors)), 8000)
-      child.stdout.on('data', data => {
-        output += String(data)
-        const location = /http:\/\/127\.0\.0\.1:\d+/.exec(output)?.[0]
-        if (location) {
-          clearTimeout(timeout)
-          resolve(location)
-        }
+    let html: string | undefined
+    // Vite's terminal output can include ANSI escapes inside the displayed URL.
+    while (!deadline.aborted && child.exitCode === null && child.signalCode === null) {
+      if (spawnError) throw spawnError
+      const page = await fetch(url, {
+        headers: { connection: 'close' },
+        signal: AbortSignal.any([deadline, AbortSignal.timeout(1000)]),
       })
-      child.once('exit', () => {
-        clearTimeout(timeout)
-        reject(new Error(output + errors))
-      })
-    })
-    const page = await fetch(url)
-    const html = await page.text()
+        .then(async response => ({
+          ok: response.ok,
+          body: await response.text(),
+        }))
+        .catch(() => undefined)
+      if (page?.ok && page.body.includes(fixtureTitle)) {
+        html = page.body
+        break
+      }
+      await sleep(50)
+    }
+    if (html === undefined) {
+      throw new Error(
+        `Frontend did not serve the fixture at ${url} (exit ${child.exitCode}, signal ${child.signalCode})`,
+      )
+    }
     const entry = /src="([^"]+\.js)"/.exec(html)?.[1]
     if (!entry) throw new Error(html)
-    const asset = await fetch(new URL(entry, url))
+    const asset = await fetch(new URL(entry, url), {
+      headers: { connection: 'close' },
+      signal: AbortSignal.timeout(frontendTimeout),
+    })
     expect(asset.ok).toBe(true)
-    return { output, entry, js: await asset.text() }
-  } finally {
-    child.kill()
-    await done
+    expect(asset.headers.get('content-type')).toMatch(/(?:java|ecma)script/)
+    result = { entry, js: await asset.text() }
+  } catch (error) {
+    result = new Error(`Frontend check failed at ${url}\n${output}${errors}`, {
+      cause: error,
+    })
   }
+
+  try {
+    child.kill('SIGTERM')
+    const timer = new AbortController()
+    const closed = await Promise.race([
+      done.then(() => true),
+      sleep(shutdownTimeout, false, { signal: timer.signal }),
+    ]).finally(() => timer.abort())
+    if (!closed) {
+      child.kill('SIGKILL')
+      await done
+      throw new Error(
+        `Frontend at ${url} did not close within ${shutdownTimeout} ms of SIGTERM and was stopped with SIGKILL`,
+      )
+    }
+    await expect(
+      fetch(url, {
+        signal: AbortSignal.timeout(1000),
+      }),
+    ).rejects.toMatchObject({
+      cause: { code: 'ECONNREFUSED' },
+    })
+  } catch (error) {
+    if (result instanceof Error) {
+      throw new AggregateError([result, error], `Frontend check and cleanup failed at ${url}`, {
+        cause: error,
+      })
+    }
+    throw error
+  }
+  if (result instanceof Error) throw result
+  return result
 }
 
 it('keys cached builds by expanded Vite env and source and republishes missing assets', async () => {
@@ -145,18 +201,19 @@ it('keys cached builds by expanded Vite env and source and republishes missing a
     await writeFile(join(project, 'scripts/start-frontend.mjs'), await readFile(frontend))
     await writeFile(
       join(project, 'index.html'),
-      '<title>OmniFlow</title><script type="module" src="/src/main.js"></script>',
+      `${fixtureTitle}<script type="module" src="/src/main.js"></script>`,
     )
     await writeFile(join(project, '.env'), 'VITE_VALUE=${LAUNCHER_TEST_INPUT}\n')
     await writeFile(join(project, 'src/main.js'), 'window.value = import.meta.env.VITE_VALUE')
+    const cache = join(project, 'node_modules/.cache/omniflow-launcher')
     const initial = await runFrontend(project, 'fixture-a')
     expect(initial.js).toContain('fixture-a')
-    expect((await runFrontend(project, 'fixture-a')).output).toContain(
-      'Reusing cached frontend build.',
-    )
+    const initialGenerations = await readdir(cache)
+    expect(initialGenerations).toHaveLength(1)
+    expect(await runFrontend(project, 'fixture-a')).toEqual(initial)
+    expect(await readdir(cache)).toEqual(initialGenerations)
     const changed = await runFrontend(project, 'fixture-b')
     expect(changed.js).toContain('fixture-b')
-    const cache = join(project, 'node_modules/.cache/omniflow-launcher')
     const generations = await readdir(cache)
     expect(generations).toHaveLength(2)
     await Promise.all(
@@ -173,15 +230,14 @@ it('keys cached builds by expanded Vite env and source and republishes missing a
     await rm(join(cache, repaired!, '.launcher-ready'), { recursive: true })
     const unpublished = await runFrontend(project, 'fixture-b')
     expect(unpublished.js).toContain('fixture-b')
-    expect(unpublished.output).not.toContain('Reusing cached frontend build.')
     expect(await readdir(cache)).toHaveLength(4)
     await writeFile(join(project, 'src/main.js'), 'window.value = "source-updated"')
     expect((await runFrontend(project, 'fixture-b')).js).toContain('source-updated')
+    expect(await readdir(cache)).toHaveLength(5)
     await writeFile(join(project, 'package-lock.json'), '{}')
-    expect((await runFrontend(project, 'fixture-b')).output).not.toContain(
-      'Reusing cached frontend build.',
-    )
+    expect((await runFrontend(project, 'fixture-b')).js).toContain('source-updated')
+    expect(await readdir(cache)).toHaveLength(6)
   } finally {
     await rm(project, { recursive: true, force: true })
   }
-}, 30_000)
+}, 150_000)

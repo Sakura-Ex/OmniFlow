@@ -405,6 +405,7 @@ describe('Python shared coverage gate', () => {
     write(root, 'artifacts/coverage-gate/backend-latest/coverage/coverage.json', '{}')
     const result = runCoverageGate({
       root,
+      base: 'HEAD',
       scope: 'backend',
       python: path.join(root, 'missing-python'),
     })
@@ -427,7 +428,10 @@ describe('Python shared coverage gate', () => {
     ])
       write(root, `artifacts/coverage-gate/backend-latest/${name}`, 'stale success')
     fs.unlinkSync(path.join(root, backendBaselinePath))
-    expect(runCoverageGate({ root, scope: 'backend', python }).status).toBe('tool-error')
+    const gate = runCoverageGate({ root, base: 'HEAD', scope: 'backend', python })
+    expect(gate.status).toBe('tool-error')
+    expect(gate.error).toMatch(/^ENOENT:/)
+    expect(gate.error).toContain(path.join(root, backendBaselinePath))
     for (const name of [
       'coverage/coverage.json',
       'coverage/tests.xml',
@@ -484,7 +488,7 @@ describe('Python shared coverage gate', () => {
         'backend/tests/test_example.py',
         `from pathlib import Path\n\ndef test_mutation():\n    target = Path(${JSON.stringify(name)})\n    target.write_text(target.read_text() + "\\n# changed during execution\\n")\n`,
       )
-      const result = runCoverageGate({ root, scope: 'backend', python })
+      const result = runCoverageGate({ root, base: 'HEAD', scope: 'backend', python })
       expect(result.status).toBe('tool-error')
       expect(result.error).toMatch(/inputs changed/)
     },
@@ -498,7 +502,13 @@ describe('Python shared coverage gate', () => {
       'backend/tests/test_example.py',
       'from backend.example import choose\n\ndef test_both():\n    assert choose(True) == 1\n    assert choose(False) == 2\n',
     )
-    const result = runCoverageGate({ root, scope: 'backend', python, mode: 'measure' })
+    const result = runCoverageGate({
+      root,
+      base: 'HEAD',
+      scope: 'backend',
+      python,
+      mode: 'measure',
+    })
     expect(result.error).toBeUndefined()
     expect(result.status).toBe('measurement-only')
     expect(result.baseline).toBeNull()
@@ -508,7 +518,10 @@ describe('Python shared coverage gate', () => {
       path.join(root, 'artifacts/coverage-gate/backend-latest/baseline-candidate.json'),
     )
     expect(sha256(bytes)).toBe(result.candidateSha256)
-    expect(runCoverageGate({ root, scope: 'backend', python }).status).toBe('tool-error')
+    const gate = runCoverageGate({ root, base: 'HEAD', scope: 'backend', python })
+    expect(gate.status).toBe('tool-error')
+    expect(gate.error).toMatch(/^ENOENT:/)
+    expect(gate.error).toContain(path.join(root, backendBaselinePath))
     expect(
       fs.existsSync(
         path.join(root, 'artifacts/coverage-gate/backend-latest/baseline-candidate.json'),
@@ -528,7 +541,7 @@ describe('Python shared coverage gate', () => {
     (_label, source, error) => {
       const root = project()
       write(root, 'backend/tests/test_example.py', source as string)
-      const result = runCoverageGate({ root, scope: 'backend', python })
+      const result = runCoverageGate({ root, base: 'HEAD', scope: 'backend', python })
       expect(result.status).toBe('tool-error')
       expect(result.error).toMatch(error as RegExp)
     },
@@ -548,7 +561,7 @@ describe('Python shared coverage gate', () => {
       'backend/tests/test_example.py',
       'from backend.example import choose\n\ndef test_positive():\n    assert choose(1) == 1\n',
     )
-    const result = runCoverageGate({ root, scope: 'backend', python })
+    const result = runCoverageGate({ root, base: 'HEAD', scope: 'backend', python })
     const evidence = path.join(
       repository,
       'artifacts/fixes/30/python-implementation/instrumentation',
