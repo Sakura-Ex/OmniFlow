@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { fixtureValue } from '../../../fixtures/assertions'
 import { isValidElement, type ReactElement, type ReactNode } from 'react'
 import type { EditorDraft } from '@/common/components/EditorDraftContext'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
@@ -178,8 +179,10 @@ const render = () => {
  * @returns {void}
  */
 const choose = (value: string) =>
-  render().find(control => control.props['aria-label'] === 'batchModifier.modifier')!.props
-    .onChange!(value)
+  fixtureValue(
+    render().find(control => control.props['aria-label'] === 'batchModifier.modifier')?.props
+      .onChange,
+  )(value)
 /**
  * Read the modifier card in the test render tree.
  * @returns Modifier card element in the rendered tree.
@@ -193,7 +196,9 @@ const card = () =>
  * @returns {void}
  */
 const apply = () =>
-  render().find(control => control.type === 'form')!.props.onSubmit!({ preventDefault: vi.fn() })
+  fixtureValue(render().find(control => control.type === 'form')?.props.onSubmit)({
+    preventDefault: vi.fn(),
+  })
 /**
  * Check whether this node or any child starts with the specified text.
  * @param node - Current test render node.
@@ -211,10 +216,12 @@ const startsWithText = (node: ReactNode, prefix: string): boolean =>
  * @returns Matching editor button, when present.
  */
 const button = () =>
-  render().find(
-    control =>
-      control.type === 'button' && startsWithText(control.props.children, 'batchModifier.apply'),
-  )!
+  fixtureValue(
+    render().find(
+      control =>
+        control.type === 'button' && startsWithText(control.props.children, 'batchModifier.apply'),
+    ),
+  )
 beforeEach(() => {
   hooks.slots = []
   hooks.cursor = 0
@@ -297,23 +304,27 @@ it('shows the shared custom card with the deduplicated union of applicable proba
 it('uses common parameters and explicit insertion position in one undoable apply', () => {
   choose('time_multiplier')
   card().props.onChange('multiplier', 2)
-  render().find(control => control.props['aria-label'] === 'batchModifier.position')!.props
-    .onChange!('start')
+  fixtureValue(
+    render().find(control => control.props['aria-label'] === 'batchModifier.position')?.props
+      .onChange,
+  )('start')
   apply()
   render()
   expect(hooks.commit).toHaveBeenCalledOnce()
   for (const id of ['a', 'b', 'generic'])
-    expect(useRecipeStore.getState().recipes[id].active_modifiers?.[0]).toMatchObject({
-      definition_id: 'time_multiplier',
-      uiState: { multiplier: 2 },
-    })
+    expect(fixtureValue(useRecipeStore.getState().recipes[id]).active_modifiers?.[0]).toMatchObject(
+      {
+        definition_id: 'time_multiplier',
+        uiState: { multiplier: 2 },
+      },
+    )
   expect(hooks.draft?.dirty).toBe(false)
   expect(render().some(control => control.props.role === 'status')).toBe(true)
   history.undo()
   expect(
-    useRecipeStore
-      .getState()
-      .recipes.a.active_modifiers?.some(modifier => modifier.definition_id === 'time_multiplier'),
+    fixtureValue(useRecipeStore.getState().recipes.a).active_modifiers?.some(
+      modifier => modifier.definition_id === 'time_multiplier',
+    ),
   ).toBe(false)
   expect(render().some(control => control.props.role === 'status')).toBe(false)
 })
@@ -321,7 +332,9 @@ it('uses common parameters and explicit insertion position in one undoable apply
 it('offers all outputs explicitly and deduplicates shared resource choices across applicable recipes', () => {
   choose('chance_output')
   const body = card().props,
-    options = body.modifier.ui_schema.find(control => control.key === 'targetResourceId')!.options!
+    options = fixtureValue(
+      body.modifier.ui_schema.find(control => control.key === 'targetResourceId')?.options,
+    )
   expect(body.state.targetResourceId).toBe('')
   expect(options).toContain('')
   expect(options.filter(value => value === 'shared')).toHaveLength(1)
@@ -347,11 +360,13 @@ it('keeps a dirty stale draft frozen until reload, including parameter changes',
   card().props.onChange('multiplier', 3)
   expect(card().props.state.multiplier).toBe(3)
   expect(button().props.disabled).toBe(true)
-  expect(hooks.draft!.save()).toBe(false)
+  expect(fixtureValue(hooks.draft ?? undefined).save()).toBe(false)
   expect(hooks.commit).not.toHaveBeenCalled()
-  render().find(
-    control => control.type === 'button' && control.props.children === 'workspace.reload',
-  )!.props.onClick!()
+  fixtureValue(
+    render().find(
+      control => control.type === 'button' && control.props.children === 'workspace.reload',
+    )?.props.onClick,
+  )()
   choose('time_multiplier')
   apply()
   expect(hooks.commit).toHaveBeenCalledOnce()
@@ -380,16 +395,18 @@ it('rejects document and actual selection changes without discarding the propose
   choose('time_multiplier')
   identity = {}
   render()
-  expect(hooks.draft!.save()).toBe(false)
+  expect(fixtureValue(hooks.draft ?? undefined).save()).toBe(false)
   expect(card().props.state.multiplier).toBe(1)
-  render().find(
-    control => control.type === 'button' && control.props.children === 'workspace.reload',
-  )!.props.onClick!()
+  fixtureValue(
+    render().find(
+      control => control.type === 'button' && control.props.children === 'workspace.reload',
+    )?.props.onClick,
+  )()
   choose('time_multiplier')
   useCanvasStore
     .getState()
     .setNodes(useCanvasStore.getState().nodes.map(node => ({ ...node, selected: node.id === 'a' })))
   render()
-  expect(hooks.draft!.save()).toBe(false)
+  expect(fixtureValue(hooks.draft ?? undefined).save()).toBe(false)
   expect(hooks.commit).not.toHaveBeenCalled()
 })

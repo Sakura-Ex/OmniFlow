@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { fixtureValue } from '../../../fixtures/assertions'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
 import { captureMachineLimitBatch } from '@/features/calculation/batchMachineLimits'
@@ -106,7 +107,9 @@ it('applies only operation bounds once and restores all original policies with o
   expect(useCanvasStore.getState().networkConfiguration).toEqual(before)
   expect(state.history.canUndo()).toBe(false)
   state.history.redo()
-  expect(useCanvasStore.getState().networkConfiguration.machines.a.operatingUpper).toBe(0)
+  expect(
+    fixtureValue(useCanvasStore.getState().networkConfiguration.machines.a).operatingUpper,
+  ).toBe(0)
 })
 
 it.each(['document', 'selection', 'target'] as const)(

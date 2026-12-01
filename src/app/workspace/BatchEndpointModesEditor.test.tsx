@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { fixtureValue } from '../../../fixtures/assertions'
 import { isValidElement, type ReactElement, type ReactNode } from 'react'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
@@ -176,15 +177,17 @@ const render = () => {
  * @returns {void}
  */
 const mode = (value: string) =>
-  render().find(control => control.props['aria-label'] === 'batchEndpoint.mode')!.props.onChange!(
-    value,
-  )
+  fixtureValue(
+    render().find(control => control.props['aria-label'] === 'batchEndpoint.mode')?.props.onChange,
+  )(value)
 /**
  * Submit the endpoint mode editor form.
  * @returns {void}
  */
 const apply = () =>
-  render().find(control => control.type === 'form')!.props.onSubmit!({ preventDefault: vi.fn() })
+  fixtureValue(render().find(control => control.type === 'form')?.props.onSubmit)({
+    preventDefault: vi.fn(),
+  })
 /**
  * Check whether this node or any child starts with the specified text.
  * @param node - Current test render node.
@@ -202,17 +205,19 @@ const startsWithText = (node: ReactNode, prefix: string): boolean =>
  * @returns Apply button in the rendered editor tree, when present.
  */
 const applyButton = () =>
-  render().find(
-    control =>
-      control.type === 'button' && startsWithText(control.props.children, 'batchEndpoint.apply'),
-  )!
+  fixtureValue(
+    render().find(
+      control =>
+        control.type === 'button' && startsWithText(control.props.children, 'batchEndpoint.apply'),
+    ),
+  )
 /**
  * Read the active boundary for the fixture node's port.
  * @param id - Identifier to resolve in the test fixture.
  * @returns Boundary for the fixture node's port.
  */
 const boundary = (id: string) =>
-  useCanvasStore.getState().networkConfiguration.ports[portKey(id, 'p')].boundary
+  fixtureValue(useCanvasStore.getState().networkConfiguration.ports[portKey(id, 'p')]).boundary
 beforeEach(() => {
   hooks.slots = []
   hooks.cursor = 0
@@ -344,7 +349,7 @@ it('keeps a stale draft while changing modes instead of silently rebasing it', (
   mode('exact')
   const canvas = useCanvasStore.getState(),
     configuration = structuredClone(canvas.networkConfiguration)
-  configuration.ports[portKey('a', 'p')].boundary = {
+  fixtureValue(configuration.ports[portKey('a', 'p')]).boundary = {
     kind: 'delivery',
     mode: 'at_least',
     amount: 4,
@@ -353,14 +358,17 @@ it('keeps a stale draft while changing modes instead of silently rebasing it', (
   canvas.setNetworkConfiguration(configuration)
   mode('spill')
   expect(
-    render().find(control => control.props['aria-label'] === 'batchEndpoint.mode')!.props.value,
+    fixtureValue(render().find(control => control.props['aria-label'] === 'batchEndpoint.mode'))
+      .props.value,
   ).toBe('spill')
   expect(applyButton().props.disabled).toBe(true)
-  expect(hooks.draft!.save()).toBe(false)
+  expect(fixtureValue(hooks.draft ?? undefined).save()).toBe(false)
   expect(hooks.commit).not.toHaveBeenCalled()
-  render().find(
-    control => control.type === 'button' && control.props.children === 'workspace.reload',
-  )!.props.onClick!()
+  fixtureValue(
+    render().find(
+      control => control.type === 'button' && control.props.children === 'workspace.reload',
+    )?.props.onClick,
+  )()
   expect(render().some(control => control.props.role === 'alert')).toBe(false)
   expect(hooks.draft?.dirty).toBe(false)
 })
@@ -369,17 +377,19 @@ it('rejects a replaced document or changed actual selection and retains the mode
   mode('spill')
   identity = {}
   render()
-  expect(hooks.draft!.save()).toBe(false)
+  expect(fixtureValue(hooks.draft ?? undefined).save()).toBe(false)
   expect(hooks.commit).not.toHaveBeenCalled()
-  render().find(
-    control => control.type === 'button' && control.props.children === 'workspace.reload',
-  )!.props.onClick!()
+  fixtureValue(
+    render().find(
+      control => control.type === 'button' && control.props.children === 'workspace.reload',
+    )?.props.onClick,
+  )()
   mode('exact')
   useCanvasStore
     .getState()
     .setNodes(useCanvasStore.getState().nodes.map(node => ({ ...node, selected: node.id === 'a' })))
   render()
-  expect(hooks.draft!.save()).toBe(false)
+  expect(fixtureValue(hooks.draft ?? undefined).save()).toBe(false)
   expect(hooks.commit).not.toHaveBeenCalled()
 })
 
@@ -466,7 +476,7 @@ it('follows authoritative changes after a no-op choice before capturing the next
   expect(hooks.draft?.dirty).toBe(false)
   const canvas = useCanvasStore.getState(),
     configuration = structuredClone(canvas.networkConfiguration)
-  configuration.ports[portKey('a', 'p')].boundary = {
+  fixtureValue(configuration.ports[portKey('a', 'p')]).boundary = {
     kind: 'delivery',
     mode: 'at_least',
     amount: 4,

@@ -2,6 +2,7 @@
 import { act, type ComponentProps, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactFlowInstance } from 'reactflow'
 import { afterEach, beforeEach, expect, expectTypeOf, it, vi } from 'vitest'
+import { fixtureValue } from '../../../fixtures/assertions'
 import {
   button,
   change,
@@ -207,8 +208,8 @@ it('retains the dialog, editor, RHF fields, caret and draft through float/dock t
   expect(amounts).toHaveLength(2)
   change(name, 'Draft machine')
   change(duration, '3')
-  change(amounts[0]!, '4')
-  change(amounts[1]!, '5')
+  change(fixtureValue(amounts[0]), '4')
+  change(fixtureValue(amounts[1]), '5')
   act(() => {
     name.focus()
     name.setSelectionRange(2, 6)

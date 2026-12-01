@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { fixtureValue } from '../../../fixtures/assertions'
 import { createHistory } from '@/common/utils/history'
 import type { RecipeNodeData } from '@/common/types/recipe'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
@@ -101,7 +102,7 @@ it('commits all prepared recipes once, preserves unrelated references and suppor
   expect(commitModifierAddition(preview(), ctx)).toEqual({ ok: true })
   expect(ctx.commit).toHaveBeenCalledOnce()
   expect(useRecipeStore.getState().recipes.other).toBe(untouched)
-  expect(useRecipeStore.getState().recipes.a.active_modifiers?.at(-1)).toMatchObject({
+  expect(fixtureValue(useRecipeStore.getState().recipes.a).active_modifiers?.at(-1)).toMatchObject({
     definition_id: 'time_multiplier',
     uiState: { multiplier: 2 },
   })
@@ -161,7 +162,8 @@ it('applies prepared global-routing transitions and restores their wires in the 
   const reviewed = preview(),
     prepared = batch.prepareModifierAdditionBatch(reviewed, readModifierAdditionInput())
   if (!prepared.ok) throw new Error(prepared.message)
-  prepared.recipes.a.base_outputs![0].routing_mode = 'global'
+  const output = fixtureValue(prepared.recipes.a?.base_outputs?.[0])
+  output.routing_mode = 'global'
   vi.spyOn(batch, 'prepareModifierAdditionBatch').mockReturnValueOnce(prepared)
   const before = capture()
   expect(commitModifierAddition(reviewed, context())).toEqual({ ok: true })

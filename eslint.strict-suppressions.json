@@ -49,21 +49,6 @@
       "count": 4
     }
   },
-  "src/app/workspace/BatchEndpointModesEditor.test.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 13
-    }
-  },
-  "src/app/workspace/BatchMachineLimitsEditor.test.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 17
-    }
-  },
-  "src/app/workspace/BatchModifiersEditor.test.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 16
-    }
-  },
   "src/app/workspace/ConstraintTrialDialog.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 17
@@ -82,16 +67,6 @@
   "src/app/workspace/ParameterScanResults.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
-    }
-  },
-  "src/app/workspace/RecipeEditorSurface.test.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    }
-  },
-  "src/app/workspace/modifierActions.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
     }
   },
   "src/app/workspace/trialDocument.test.ts": {

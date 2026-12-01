@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { fixtureValue } from '../../../fixtures/assertions'
 import { isValidElement, type ReactElement, type ReactNode } from 'react'
 import { useCanvasStore } from '@/features/canvas/canvas.store'
 import { useRecipeStore } from '@/features/recipe/recipe.store'
@@ -155,16 +156,18 @@ const render = () => {
  * @returns {void}
  */
 const mode = (value: string) =>
-  render().find(control => control.props['aria-label'] === 'batchMachine.upper')!.props.onChange!(
-    value,
-  )
+  fixtureValue(
+    render().find(control => control.props['aria-label'] === 'batchMachine.upper')?.props.onChange,
+  )(value)
 /**
  * Set the draft machine limit quantity.
  * @param value - Value chosen for this test case.
  * @returns {void}
  */
 const amount = (value: string) =>
-  render().find(control => control.props['aria-label'] === 'batchMachine.amount')!.props.onChange!({
+  fixtureValue(
+    render().find(control => control.props['aria-label'] === 'batchMachine.amount')?.props.onChange,
+  )({
     target: { value },
   })
 /**
@@ -172,7 +175,9 @@ const amount = (value: string) =>
  * @returns {void}
  */
 const apply = () =>
-  render().find(control => control.type === 'form')!.props.onSubmit!({ preventDefault: vi.fn() })
+  fixtureValue(render().find(control => control.type === 'form')?.props.onSubmit)({
+    preventDefault: vi.fn(),
+  })
 /**
  * Check whether this node or any child starts with the specified text.
  * @param node - Current test render node.
@@ -190,10 +195,12 @@ const startsWithText = (node: ReactNode, prefix: string): boolean =>
  * @returns Apply button in the rendered editor tree, when present.
  */
 const applyButton = () =>
-  render().find(
-    control =>
-      control.type === 'button' && startsWithText(control.props.children, 'batchMachine.apply'),
-  )!
+  fixtureValue(
+    render().find(
+      control =>
+        control.type === 'button' && startsWithText(control.props.children, 'batchMachine.apply'),
+    ),
+  )
 beforeEach(() => {
   hooks.slots = []
   hooks.cursor = 0
@@ -281,7 +288,8 @@ it('shows applicable names, skipped scope and current value without creating an 
   expect(all).toContain('batchMachine.skippedNodes')
   expect(all).toContain('batchMachine.skippedEdges')
   expect(
-    controls.find(control => control.props['aria-label'] === 'batchMachine.amount')!.props.value,
+    fixtureValue(controls.find(control => control.props['aria-label'] === 'batchMachine.amount'))
+      .props.value,
   ).toBe('2')
   expect(hooks.draft?.dirty).toBe(false)
   expect(applyButton().props.disabled).toBe(true)
@@ -291,7 +299,9 @@ it('does not apply on field change; applies explicitly once and follows undo wit
   amount('3')
   render()
   expect(hooks.draft?.dirty).toBe(true)
-  expect(useCanvasStore.getState().networkConfiguration.machines.a.operatingUpper).toBe(2)
+  expect(
+    fixtureValue(useCanvasStore.getState().networkConfiguration.machines.a).operatingUpper,
+  ).toBe(2)
   apply()
   render()
   expect(hooks.commit).toHaveBeenCalledOnce()
@@ -299,7 +309,8 @@ it('does not apply on field change; applies explicitly once and follows undo wit
   expect(render().some(control => control.props.role === 'status')).toBe(true)
   history.undo()
   expect(
-    render().find(control => control.props['aria-label'] === 'batchMachine.amount')!.props.value,
+    fixtureValue(render().find(control => control.props['aria-label'] === 'batchMachine.amount'))
+      .props.value,
   ).toBe('2')
   expect(render().some(control => control.props.role === 'status')).toBe(false)
 })
@@ -313,7 +324,8 @@ it('preserves dirty input on external policy or same-content document changes un
     machines: { ...canvas.networkConfiguration.machines, a: { installed: 4, operatingUpper: 5 } },
   })
   expect(
-    render().find(control => control.props['aria-label'] === 'batchMachine.amount')!.props.value,
+    fixtureValue(render().find(control => control.props['aria-label'] === 'batchMachine.amount'))
+      .props.value,
   ).toBe('4')
   expect(
     render().some(
@@ -322,11 +334,13 @@ it('preserves dirty input on external policy or same-content document changes un
   ).toBe(true)
   expect(applyButton().props.disabled).toBe(true)
   identity = {}
-  expect(hooks.draft!.save()).toBe(false)
+  expect(fixtureValue(hooks.draft ?? undefined).save()).toBe(false)
   expect(hooks.commit).not.toHaveBeenCalled()
-  render().find(
-    control => control.type === 'button' && control.props.children === 'workspace.reload',
-  )!.props.onClick!()
+  fixtureValue(
+    render().find(
+      control => control.type === 'button' && control.props.children === 'workspace.reload',
+    )?.props.onClick,
+  )()
   expect(render().some(control => control.props.role === 'alert')).toBe(false)
   expect(hooks.draft?.dirty).toBe(false)
 })
@@ -341,20 +355,25 @@ it('requires an explicit choice for mixed values and supports zero, unlimited an
     },
   })
   expect(
-    render().find(control => control.props['aria-label'] === 'batchMachine.upper')!.props.value,
+    fixtureValue(render().find(control => control.props['aria-label'] === 'batchMachine.upper'))
+      .props.value,
   ).toBe('')
   expect(applyButton().props.disabled).toBe(true)
   mode('limited')
   amount('-1')
   render()
-  expect(hooks.draft!.save()).toBe(false)
+  expect(fixtureValue(hooks.draft ?? undefined).save()).toBe(false)
   expect(hooks.commit).not.toHaveBeenCalled()
   amount('0')
   apply()
-  expect(useCanvasStore.getState().networkConfiguration.machines.b.operatingUpper).toBe(0)
+  expect(
+    fixtureValue(useCanvasStore.getState().networkConfiguration.machines.b).operatingUpper,
+  ).toBe(0)
   mode('unlimited')
   apply()
-  expect(useCanvasStore.getState().networkConfiguration.machines.a.operatingUpper).toBeNull()
+  expect(
+    fixtureValue(useCanvasStore.getState().networkConfiguration.machines.a).operatingUpper,
+  ).toBeNull()
 })
 
 it('retains the edited amount and clears success after a failed transaction', () => {
@@ -367,11 +386,12 @@ it('retains the edited amount and clears success after a failed transaction', ()
   )
   amount('3')
   render()
-  expect(hooks.draft!.save()).toBe(false)
+  expect(fixtureValue(hooks.draft ?? undefined).save()).toBe(false)
   const controls = render()
   expect(useCanvasStore.getState().networkConfiguration).toEqual(before)
   expect(
-    controls.find(control => control.props['aria-label'] === 'batchMachine.amount')!.props.value,
+    fixtureValue(controls.find(control => control.props['aria-label'] === 'batchMachine.amount'))
+      .props.value,
   ).toBe('3')
   expect(hooks.draft?.dirty).toBe(true)
   expect(controls.some(control => control.props.role === 'alert')).toBe(true)
