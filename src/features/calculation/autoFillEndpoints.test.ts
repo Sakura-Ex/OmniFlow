@@ -135,7 +135,7 @@ describe('auto-fill respects explicit mathematical policies', () => {
     { routing_mode: 'global' as const },
   ])('does not fabricate positive flow for zero, inventory, or global inputs: %j', patch => {
     const input = params()
-    Object.assign(input.recipeNodeData.inputs[0], patch)
+    Object.assign(fixtureValue(input.recipeNodeData.inputs[0]), patch)
     input.recipeNodeData.outputs = []
     expect(computeAutoFillEndpoints(input)).toEqual({ nodesToAdd: [], edgesToAdd: [] })
   })
@@ -144,8 +144,8 @@ describe('auto-fill respects explicit mathematical policies', () => {
     input.configuration.ports[portKey('r', 'input')] = policy()
     const result = computeAutoFillEndpoints(input)
     expect(result.nodesToAdd.map(node => node.type)).toEqual(['sourceNode', 'targetNode'])
-    expect(result.edgesToAdd[0].targetHandle).toBe('input')
-    expect(result.edgesToAdd[1].sourceHandle).toBe('output')
+    expect(fixtureValue(result.edgesToAdd[0]).targetHandle).toBe('input')
+    expect(fixtureValue(result.edgesToAdd[1]).sourceHandle).toBe('output')
     expect(
       computeAutoFillEndpoints({ ...input, configuration: undefined }).nodesToAdd,
     ).toHaveLength(2)

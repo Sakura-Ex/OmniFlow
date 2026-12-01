@@ -1,3 +1,4 @@
+import { fixtureValue } from '../../../fixtures/assertions'
 import { assert, describe, expect, it } from 'vitest'
 import { compilerFixture } from '../../../fixtures/compiler/cases'
 import {
@@ -21,34 +22,37 @@ const input = (): MachineLimitBatchInput => {
     edges: fixture.edges,
     recipes: {
       ...fixture.recipes,
-      second: { ...structuredClone(fixture.recipes.r), machine_name: 'Second machine' },
+      second: {
+        ...structuredClone(fixtureValue(fixture.recipes.r)),
+        machine_name: 'Second machine',
+      },
     },
-    configuration: fixture.configuration!,
+    configuration: fixtureValue(fixture.configuration),
   }
 }
 
 describe('batch operating upper bounds', () => {
   it('treats omitted and normalized automatic installation modes as the same baseline', () => {
     const current = input()
-    delete current.recipes.r.mode
+    delete fixtureValue(current.recipes.r).mode
     const preview = captureMachineLimitBatch(current)
-    current.recipes.r.mode = 'auto'
+    fixtureValue(current.recipes.r).mode = 'auto'
     expect(prepareMachineLimitBatch(preview, 3, current)).toMatchObject({ ok: true, changed: true })
   })
 
   it('previews common, mixed and empty operation settings with skipped objects separately', () => {
     const current = input()
-    current.nodes[1].selected = true
-    current.edges[0].selected = true
-    current.recipes.r.mode = 'limit'
-    current.recipes.r.manual_machines = 3
+    fixtureValue(current.nodes[1]).selected = true
+    fixtureValue(current.edges[0]).selected = true
+    fixtureValue(current.recipes.r).mode = 'limit'
+    fixtureValue(current.recipes.r).manual_machines = 3
     const common = captureMachineLimitBatch(current)
     expect(common.targets.map(target => [target.nodeId, target.name])).toEqual([
       ['r', 'test'],
       ['second', 'Second machine'],
     ])
     expect(common.operatingUpper).toEqual({ kind: 'common', value: null })
-    expect(common.targets[0].limits).toMatchObject({
+    expect(fixtureValue(common.targets[0]).limits).toMatchObject({
       installed: 3,
       operatingUpper: null,
       effectiveUpper: 3,
@@ -75,10 +79,10 @@ describe('batch operating upper bounds', () => {
     value => {
       const current = input()
       current.configuration.machines.r = { installed: null, operatingUpper: 1, existing: 0 }
-      current.recipes.r.mode = 'limit'
-      current.recipes.r.manual_machines = 99
-      current.recipes.second.mode = 'limit'
-      current.recipes.second.manual_machines = 6
+      fixtureValue(current.recipes.r).mode = 'limit'
+      fixtureValue(current.recipes.r).manual_machines = 99
+      fixtureValue(current.recipes.second).mode = 'limit'
+      fixtureValue(current.recipes.second).manual_machines = 6
       const before = structuredClone(current),
         preview = captureMachineLimitBatch(current)
       const result = prepareMachineLimitBatch(preview, value, current)
@@ -101,7 +105,7 @@ describe('batch operating upper bounds', () => {
 
   it('preserves fixed/existing counts for existing policies and only changes the selected machines', () => {
     const current = input()
-    current.nodes.find(node => node.id === 'second')!.selected = false
+    fixtureValue(current.nodes.find(node => node.id === 'second')).selected = false
     current.configuration.machines.r = { installed: 4, existing: 2, operatingUpper: 1 }
     current.configuration.machines.second = { installed: 9, existing: 0, operatingUpper: 7 }
     const result = prepareMachineLimitBatch(captureMachineLimitBatch(current), 12, current)
@@ -113,7 +117,12 @@ describe('batch operating upper bounds', () => {
     })
     expect(result.configuration.machines.second).toEqual(current.configuration.machines.second)
     expect(
-      machinePolicyWithOperatingUpper('r', current.recipes.r, current.configuration.machines.r, 12),
+      machinePolicyWithOperatingUpper(
+        'r',
+        fixtureValue(current.recipes.r),
+        current.configuration.machines.r,
+        12,
+      ),
     ).toEqual(result.configuration.machines.r)
   })
 
@@ -132,19 +141,33 @@ describe('batch operating upper bounds', () => {
 
   it('shares single-edit policy updates and no-ops without releasing inherited installation limits', () => {
     const current = input()
-    current.recipes.r.mode = 'limit'
-    current.recipes.r.manual_machines = 4
-    expect(updateMachineOperatingUpper(current.configuration, 'r', current.recipes.r, null)).toBe(
+    fixtureValue(current.recipes.r).mode = 'limit'
+    fixtureValue(current.recipes.r).manual_machines = 4
+    expect(
+      updateMachineOperatingUpper(
+        current.configuration,
+        'r',
+        fixtureValue(current.recipes.r),
+        null,
+      ),
+    ).toBe(current.configuration)
+    const single = updateMachineOperatingUpper(
       current.configuration,
+      'r',
+      fixtureValue(current.recipes.r),
+      0,
     )
-    const single = updateMachineOperatingUpper(current.configuration, 'r', current.recipes.r, 0)
     expect(single.machines.r).toEqual({ installed: 4, operatingUpper: 0 })
-    current.nodes.find(node => node.id === 'second')!.selected = false
+    fixtureValue(current.nodes.find(node => node.id === 'second')).selected = false
     const batch = prepareMachineLimitBatch(captureMachineLimitBatch(current), 0, current)
     if (!batch.ok) throw new Error(batch.message)
     expect(batch.configuration).toEqual(single)
-    expect(updateMachineOperatingUpper(single, 'r', current.recipes.r, 0)).toBe(single)
-    expect(() => updateMachineOperatingUpper(single, 'r', current.recipes.r, -1)).toThrow()
+    expect(updateMachineOperatingUpper(single, 'r', fixtureValue(current.recipes.r), 0)).toBe(
+      single,
+    )
+    expect(() =>
+      updateMachineOperatingUpper(single, 'r', fixtureValue(current.recipes.r), -1),
+    ).toThrow()
   })
 
   it.each([-1, NaN, Infinity, -Infinity])(
@@ -168,8 +191,8 @@ describe('batch operating upper bounds', () => {
     expect(() => captureMachineLimitBatch(badPolicy)).toThrow()
     for (const count of [undefined, -1, 1.5, Infinity]) {
       const badRecipe = input()
-      badRecipe.recipes.second.mode = 'limit'
-      badRecipe.recipes.second.manual_machines = count
+      fixtureValue(badRecipe.recipes.second).mode = 'limit'
+      fixtureValue(badRecipe.recipes.second).manual_machines = count
       expect(() => captureMachineLimitBatch(badRecipe)).toThrow()
     }
   })
@@ -204,16 +227,16 @@ describe('batch operating upper bounds', () => {
     const current = input()
     current.configuration.machines.r = { installed: 4, existing: 1, operatingUpper: 2 }
     const preview = captureMachineLimitBatch(current)
-    if (change === 'selection') current.nodes[0].selected = false
-    if (change === 'edge selection') current.edges[0].selected = true
-    if (change === 'node type') current.nodes[0].type = 'targetNode'
+    if (change === 'selection') fixtureValue(current.nodes[0]).selected = false
+    if (change === 'edge selection') fixtureValue(current.edges[0]).selected = true
+    if (change === 'node type') fixtureValue(current.nodes[0]).type = 'targetNode'
     if (change === 'missing recipe') delete current.recipes.r
     if (change === 'operating bound') current.configuration.machines.r.operatingUpper = 3
     if (change === 'installation') current.configuration.machines.r.installed = 8
     if (change === 'inventory') current.configuration.machines.r.existing = 0
     if (change === 'recipe installation') {
-      current.recipes.r.mode = 'limit'
-      current.recipes.r.manual_machines = 2
+      fixtureValue(current.recipes.r).mode = 'limit'
+      fixtureValue(current.recipes.r).manual_machines = 2
     }
     const before = structuredClone(current)
     expect(prepareMachineLimitBatch(preview, 7, current)).toMatchObject({
@@ -226,9 +249,9 @@ describe('batch operating upper bounds', () => {
   it('accepts unrelated edits and retains fresh policies without requiring a feasible graph', () => {
     const current = input(),
       preview = captureMachineLimitBatch(current)
-    current.nodes[0].position = { x: 999, y: 321 }
-    current.recipes.r.machine_name = 'Saved draft name'
-    current.recipes.r.inputs = []
+    fixtureValue(current.nodes[0]).position = { x: 999, y: 321 }
+    fixtureValue(current.recipes.r).machine_name = 'Saved draft name'
+    fixtureValue(current.recipes.r).inputs = []
     current.edges = [] // Unselected connectivity changes do not change the reviewed machine field.
     current.configuration.minimizeMachines = { priority: 20, weight: 2, scale: 3 }
     const [address] = Object.keys(current.configuration.ports)

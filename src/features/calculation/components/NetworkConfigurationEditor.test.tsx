@@ -35,7 +35,7 @@ beforeEach(() => {
   useCanvasStore.setState({
     nodes: input.nodes,
     edges: input.edges,
-    networkConfiguration: input.configuration!,
+    networkConfiguration: fixtureValue(input.configuration),
   })
   vi.clearAllMocks()
 })
@@ -304,7 +304,7 @@ it('drives the whole-document sections from the toolbar search and status', () =
   click(required(`button[aria-label="${t('settings.clearSearch')}"]`))
   expect(search.value).toBe('')
   expect(status().textContent).toBe(t('settings.matching', { count: 4 }))
-  root!.unmount()
+  fixtureValue(root).unmount()
   open('embedded', 'recipe')
   expect(document.querySelector('nav')).toBeNull()
   expect(document.querySelector('input[type="search"]')).toBeNull()

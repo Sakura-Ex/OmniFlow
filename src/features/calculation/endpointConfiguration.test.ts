@@ -86,7 +86,7 @@ describe('explicit endpoint creation defaults', () => {
       endpoint(type, mode),
       DEFAULT_UNIT_SNAPSHOT,
     )
-    expect(result.ports[portKey('endpoint', 'port')].boundary).toEqual(boundary)
+    expect(fixtureValue(result.ports[portKey('endpoint', 'port')]).boundary).toEqual(boundary)
   })
   it('does not turn an auto-filled zero overflow reference into a zero-delivery constraint', () => {
     const target = endpoint('targetNode', 'overflow', 0)
@@ -113,7 +113,7 @@ describe('explicit endpoint creation defaults', () => {
     const spill = model.request.variables.findIndex(variable => variable.id.startsWith('spill:'))
     expect(spill).toBeGreaterThanOrEqual(0)
     expect(model.request.variables[spill]).toMatchObject({ lower: 0, upper: null })
-    expect(model.provenance.variables[spill].kind).toBe('spill')
+    expect(fixtureValue(model.provenance.variables[spill]).kind).toBe('spill')
     expect(model.request.variables.some(variable => variable.id.startsWith('delivery:'))).toBe(
       false,
     )
@@ -128,14 +128,17 @@ describe('explicit endpoint creation defaults', () => {
       node,
       DEFAULT_UNIT_SNAPSHOT,
     )
-    expect(configuration.ports[portKey('endpoint', 'port')].boundary).toEqual({
+    expect(fixtureValue(configuration.ports[portKey('endpoint', 'port')]).boundary).toEqual({
       kind: 'source',
       capacity: 1,
     })
-    configuration.ports[portKey('endpoint', 'port')].boundary = { kind: 'source', capacity: 0.25 }
+    fixtureValue(configuration.ports[portKey('endpoint', 'port')]).boundary = {
+      kind: 'source',
+      capacity: 0.25,
+    }
     endpointNode(node).data.mode = 'infinite'
     configuration = configureEndpointPorts(configuration, node, DEFAULT_UNIT_SNAPSHOT)
-    expect(configuration.ports[portKey('endpoint', 'port')].boundary).toEqual({
+    expect(fixtureValue(configuration.ports[portKey('endpoint', 'port')]).boundary).toEqual({
       kind: 'source',
       capacity: 0.25,
     })
@@ -146,7 +149,7 @@ describe('explicit endpoint creation defaults', () => {
       endpoint('targetNode', 'maximize', 0),
       DEFAULT_UNIT_SNAPSHOT,
     )
-    expect(result.ports[portKey('endpoint', 'port')].boundary).toMatchObject({
+    expect(fixtureValue(result.ports[portKey('endpoint', 'port')]).boundary).toMatchObject({
       kind: 'delivery',
       mode: 'maximize',
       objective: { scale: 1 },

@@ -167,13 +167,13 @@ it('changes target mode while retaining distinct canonical demands and receive c
   boundary(value, 'b', { kind: 'delivery', mode: 'at_least', amount: 17, capacity: null })
   const result = prepareEndpointModeBatch(captureEndpointModeBatch(value, 'exact'), 'exact', value)
   if (!result.ok) throw new Error(result.message)
-  expect(result.configuration.ports[portKey('a', 'p')].boundary).toEqual({
+  expect(fixtureValue(result.configuration.ports[portKey('a', 'p')]).boundary).toEqual({
     kind: 'delivery',
     mode: 'exact',
     amount: 1.25,
     capacity: 9,
   })
-  expect(result.configuration.ports[portKey('b', 'p')].boundary).toEqual({
+  expect(fixtureValue(result.configuration.ports[portKey('b', 'p')]).boundary).toEqual({
     kind: 'delivery',
     mode: 'exact',
     amount: 17,
@@ -190,7 +190,7 @@ it('matches direct mode changes without retaining quantities after leaving numer
     const result = prepareEndpointModeBatch(captureEndpointModeBatch(value, mode), mode, value)
     if (!result.ok) throw new Error(result.message)
     value.configuration = result.configuration
-    expect(value.configuration.ports[portKey('a', 'p')].boundary).toEqual(direct)
+    expect(fixtureValue(value.configuration.ports[portKey('a', 'p')]).boundary).toEqual(direct)
   }
   expect(direct).toMatchObject({ kind: 'delivery', mode: 'exact', amount: 1000 })
 })
@@ -206,8 +206,8 @@ it('preserves existing spill caps and costs when a mixed batch changes other tar
   boundary(value, 'demand', { kind: 'delivery', mode: 'at_least', amount: 5, capacity: null })
   const result = prepareEndpointModeBatch(captureEndpointModeBatch(value, 'spill'), 'spill', value)
   if (!result.ok) throw new Error(result.message)
-  expect(result.configuration.ports[portKey('spill', 'p')].boundary).toEqual(existing)
-  expect(result.configuration.ports[portKey('demand', 'p')].boundary).toEqual({
+  expect(fixtureValue(result.configuration.ports[portKey('spill', 'p')]).boundary).toEqual(existing)
+  expect(fixtureValue(result.configuration.ports[portKey('demand', 'p')]).boundary).toEqual({
     kind: 'spill',
     capacity: null,
   })
@@ -241,10 +241,10 @@ it('rejects changed selected resource inputs, policies, selection or units befor
       fixtureValue(endpointNode(next.nodes[0]).data.ports[0]).amount = 8
     },
     (next: EndpointModeBatchInput) => {
-      next.nodes[0].selected = false
+      fixtureValue(next.nodes[0]).selected = false
     },
     (next: EndpointModeBatchInput) => {
-      next.edges[0].selected = false
+      fixtureValue(next.edges[0]).selected = false
     },
     (next: EndpointModeBatchInput) => {
       next.environment.ticksPerSecond = 60
@@ -265,10 +265,10 @@ it('rejects changed selected resource inputs, policies, selection or units befor
 it('accepts position and display-only changes and retains unrelated new policies', () => {
   const value = input([node('s')]),
     preview = captureEndpointModeBatch(value, 'limited')
-  value.nodes[0].position.x = 200
-  value.nodes[0].data.actual_amounts = { p: 400 }
+  fixtureValue(value.nodes[0]).position.x = 200
+  fixtureValue(value.nodes[0]).data.actual_amounts = { p: 400 }
   value.registry.entries['item:ore'] = { fullId: 'item:ore', displayName: 'Renamed ore' }
-  value.registry.categories.item.themeColor = 'blue'
+  fixtureValue(value.registry.categories.item).themeColor = 'blue'
   value.registry.overrides['item:unrelated'] = { unit_override: 'kg' }
   value.registry.categories.mass = {
     id: 'mass',
@@ -281,11 +281,11 @@ it('accepts position and display-only changes and retains unrelated new policies
   const result = prepareEndpointModeBatch(preview, 'limited', value)
   expect(result.ok).toBe(true)
   if (result.ok)
-    expect(result.configuration.ports[portKey('unrelated', 'p')].boundary).toEqual({
+    expect(fixtureValue(result.configuration.ports[portKey('unrelated', 'p')]).boundary).toEqual({
       kind: 'source',
       capacity: 12,
     })
-  expect(preview.targets[0].boundaries.p).toEqual({ kind: 'source', capacity: 3 })
+  expect(fixtureValue(preview.targets[0]).boundaries.p).toEqual({ kind: 'source', capacity: 3 })
 })
 
 it('ignores invalid ports on endpoints of the other role while retaining the role selection baseline', () => {
@@ -297,7 +297,7 @@ it('ignores invalid ports on endpoints of the other role while retaining the rol
     ok: true,
     changed: true,
   })
-  value.nodes[1].type = 'sourceNode'
+  fixtureValue(value.nodes[1]).type = 'sourceNode'
   expect(prepareEndpointModeBatch(preview, 'limited', value)).toMatchObject({ ok: false })
 })
 

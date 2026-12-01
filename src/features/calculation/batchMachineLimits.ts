@@ -40,12 +40,20 @@ export type MachineLimitBatchResult =
  * @returns Detached preview; any missing or invalid selected machine rejects the whole capture.
  */
 export function captureMachineLimitBatch(input: MachineLimitBatchInput): MachineLimitBatchPreview {
+  return recaptureMachineLimitBatch(input).preview
+}
+
+/** Capture the preview and retain validated inputs for a synchronous write.
+ * @param input - Current graph selection, recipes and policies.
+ * @returns Preview and the inputs used to build it.
+ */
+function recaptureMachineLimitBatch(input: MachineLimitBatchInput) {
   const configuration = NetworkConfigurationSchema.parse(input.configuration)
   const selected = input.nodes.filter(node => node.selected)
   if (new Set(selected.map(node => node.id)).size !== selected.length)
     throw new Error('Duplicate selected node identity')
   const machines = selected.filter(node => node.type === 'recipeNode')
-  const targets = machines.map(node => {
+  const reviewed = machines.map(node => {
     const recipe = Object.hasOwn(input.recipes, node.id) ? input.recipes[node.id] : undefined
     if (!recipe) throw new Error(`Missing selected recipe: ${node.id}`)
     if (!RecipeNodeDataSchema.shape.mode.safeParse(recipe.mode).success)
@@ -54,34 +62,45 @@ export function captureMachineLimitBatch(input: MachineLimitBatchInput): Machine
     const limits = resolveMachineLimits(node.id, recipe, policy)
     // The resolver supplies semantics; the existing policy schema supplies numeric validation.
     machinePolicyWithOperatingUpper(node.id, recipe, policy, limits.operatingUpper)
-    return { nodeId: node.id, name: recipe.machine_name || node.id, limits }
+    return {
+      target: { nodeId: node.id, name: recipe.machine_name || node.id, limits },
+      recipe,
+      policy,
+    }
   })
+  const targets = reviewed.map(item => item.target)
+  const [first] = targets
   const selectedEdgeIds = input.edges.filter(edge => edge.selected).map(edge => edge.id)
-  const operatingUpper: MachineLimitBatchPreview['operatingUpper'] = !targets.length
-    ? { kind: 'empty' }
-    : targets.every(target => target.limits.operatingUpper === targets[0].limits.operatingUpper)
-      ? { kind: 'common', value: targets[0].limits.operatingUpper }
-      : { kind: 'mixed' }
+  const operatingUpper: MachineLimitBatchPreview['operatingUpper'] =
+    first === undefined
+      ? { kind: 'empty' }
+      : targets.every(target => target.limits.operatingUpper === first.limits.operatingUpper)
+        ? { kind: 'common', value: first.limits.operatingUpper }
+        : { kind: 'mixed' }
   const baseline = documentKey({
     selection: selected
       .map(node => ({ id: node.id, type: node.type }))
       .sort((a, b) => a.id.localeCompare(b.id)),
     edges: [...selectedEdgeIds].sort(),
-    targets: machines
-      .map(node => ({
-        id: node.id,
-        policy: configuration.machines[node.id],
-        mode: input.recipes[node.id].mode ?? 'auto',
-        manual_machines: input.recipes[node.id].manual_machines,
+    targets: reviewed
+      .map(({ target, recipe, policy }) => ({
+        id: target.nodeId,
+        policy,
+        mode: recipe.mode ?? 'auto',
+        manual_machines: recipe.manual_machines,
       }))
       .sort((a, b) => a.id.localeCompare(b.id)),
   })
   return {
-    targets,
-    skippedNodeIds: selected.filter(node => node.type !== 'recipeNode').map(node => node.id),
-    selectedEdgeIds,
-    operatingUpper,
-    baseline,
+    configuration,
+    reviewed,
+    preview: {
+      targets,
+      skippedNodeIds: selected.filter(node => node.type !== 'recipeNode').map(node => node.id),
+      selectedEdgeIds,
+      operatingUpper,
+      baseline,
+    } satisfies MachineLimitBatchPreview,
   }
 }
 
@@ -102,25 +121,24 @@ export function prepareMachineLimitBatch(
       reason: 'invalid',
       message: 'Machine operation bound must be finite and nonnegative, or null',
     }
-  let fresh: MachineLimitBatchPreview
+  let fresh: ReturnType<typeof recaptureMachineLimitBatch>
   try {
-    fresh = captureMachineLimitBatch(current)
+    fresh = recaptureMachineLimitBatch(current)
   } catch (failure) {
     return { ok: false, reason: 'stale', message: String(failure) }
   }
-  if (fresh.baseline !== preview.baseline)
+  if (fresh.preview.baseline !== preview.baseline)
     return { ok: false, reason: 'stale', message: 'Selected machines or their limits changed' }
-  if (!fresh.targets.length)
+  if (!fresh.reviewed.length)
     return { ok: false, reason: 'invalid', message: 'Select at least one recipe machine' }
-  const changed = fresh.targets.filter(target => target.limits.operatingUpper !== value)
+  const changed = fresh.reviewed.filter(({ target }) => target.limits.operatingUpper !== value)
   if (!changed.length) return { ok: true, configuration: current.configuration, changed: false }
-  const configuration = NetworkConfigurationSchema.parse(current.configuration)
-  for (const target of changed)
-    configuration.machines[target.nodeId] = machinePolicyWithOperatingUpper(
+  for (const { target, recipe, policy } of changed)
+    fresh.configuration.machines[target.nodeId] = machinePolicyWithOperatingUpper(
       target.nodeId,
-      current.recipes[target.nodeId],
-      configuration.machines[target.nodeId],
+      recipe,
+      policy,
       value,
     )
-  return { ok: true, configuration, changed: true }
+  return { ok: true, configuration: fresh.configuration, changed: true }
 }

@@ -4,11 +4,6 @@
       "count": 1
     }
   },
-  "src/features/calculation/batchMachineLimits.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    }
-  },
   "src/features/calculation/calculationClient.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 6
@@ -22,11 +17,6 @@
   "src/features/calculation/calculationTransport.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    }
-  },
-  "src/features/calculation/components/NetworkConfigurationEditor.test.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
     }
   },
   "src/features/calculation/hooks/useCalculation.test.ts": {

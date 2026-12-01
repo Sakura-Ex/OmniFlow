@@ -1,3 +1,4 @@
+import { fixtureValue } from '../../../fixtures/assertions'
 import { describe, expect, it } from 'vitest'
 import { UnitSystem } from '@/common/units/UnitSystem'
 import { DEFAULT_UNIT_SNAPSHOT, defaultResourceUnit } from '@/common/units/defaults'
@@ -58,8 +59,14 @@ describe('direct endpoint boundary controls', () => {
       a: { kind: 'source', capacity: 2 },
       b: { kind: 'source', capacity: 7 },
     })
-    expect(next.ports[portKey('s', 'a')].boundary).toEqual({ kind: 'source', capacity: 2 })
-    expect(next.ports[portKey('s', 'b')].boundary).toEqual({ kind: 'source', capacity: 7 })
+    expect(fixtureValue(next.ports[portKey('s', 'a')]).boundary).toEqual({
+      kind: 'source',
+      capacity: 2,
+    })
+    expect(fixtureValue(next.ports[portKey('s', 'b')]).boundary).toEqual({
+      kind: 'source',
+      capacity: 7,
+    })
     expect(next.ports[portKey('other', 'a')]).toEqual(configuration.ports[portKey('other', 'a')])
     expect(Object.keys(configuration.ports)).toEqual([portKey('other', 'a')])
   })
@@ -157,7 +164,7 @@ describe('direct endpoint boundary controls', () => {
     })
     expect(next.ports[portKey('s', 'b')]).toEqual(configuration.ports[portKey('s', 'b')])
     expect(next.machines).toEqual(configuration.machines)
-    expect(configuration.ports[portKey('s', 'a')].boundary).toEqual({
+    expect(fixtureValue(configuration.ports[portKey('s', 'a')]).boundary).toEqual({
       kind: 'source',
       capacity: null,
     })

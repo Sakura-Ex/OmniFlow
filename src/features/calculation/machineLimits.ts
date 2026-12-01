@@ -54,13 +54,13 @@ export function machinePolicyWithOperatingUpper(
   value: number | null,
 ): NetworkConfiguration['machines'][string] {
   const limits = resolveMachineLimits(nodeId, recipe, policy)
-  return NetworkConfigurationSchema.shape.machines.parse({
-    [nodeId]: {
-      installed: limits.installed,
-      operatingUpper: value,
-      ...(limits.existing !== undefined ? { existing: limits.existing } : {}),
-    },
-  })[nodeId]
+  const next = {
+    installed: limits.installed,
+    operatingUpper: value,
+    ...(limits.existing !== undefined ? { existing: limits.existing } : {}),
+  }
+  NetworkConfigurationSchema.shape.machines.parse({ [nodeId]: next })
+  return next
 }
 
 /** Update a single machine through the same bound primitive, preserving semantic no-ops.
